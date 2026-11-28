@@ -2688,6 +2688,19 @@ MUTANTS = {
         'self.resume_after_failure(true);\n        self.create(None);',
         'self.resume_after_failure(false);\n        self.create(None);',
         'the new instance stays failed, so a child whose failure it escalates is never the perpetrator'),
+    # --- a thrown InterruptedException (AC-CELL-021, AC-CELL-030; killed by integration tests, see UNIT_MUTANTS) ---
+    'interruption-reaches-the-supervisor-bare': ('src/actor/cell.rs',
+        'cause: Throwable::reported_to_supervisor(cause),',
+        'cause,', 'the supervisor is told of the `InterruptedException` itself'),
+    'interrupted-creation-is-an-ordinary-one': ('src/actor/cell.rs',
+        'if thrown.is_interruption() {',
+        'if thrown.is_interruption() && false {', 'an interrupted creation reads as any other failed creation'),
+    'interrupted-creation-can-be-made-again': ('src/actor/cell.rs',
+        'self.st.lock().unwrap().failed = FailedInfo::FailedFatally;\n            let text',
+        'let text', 'a resume or restart makes the interrupted actor again'),
+    'interrupted-send-reads-as-swallowed': ('src/actor/cell.rs',
+        'let message = if cause.is_interruption() {',
+        'let message = if cause.is_interruption() && false {', 'an interrupted send is reported as any swallowed one'),
     'waiting-cell-takes-resume-at-once': ('src/dispatch/sysmsg.rs',
         '| Self::Suspend | Self::Resume { .. }',
         '| Self::Suspend', 'a `Resume` overtakes the deferred `Suspend`, and the restarted cell stays suspended'),
@@ -2818,6 +2831,10 @@ def classify_evaluation(ev):
 # Mutants that the replay cannot see because they need an interleaving of two threads: they are killed by a deterministic
 # unit test (no threads, no sleeps) that the harness runs instead of the replay.
 UNIT_MUTANTS = {
+    "interruption-reaches-the-supervisor-bare": ("test:classic_interrupted_exception", "an_interrupted_receive_reaches_the_supervisor_wrapped_and_the_actor_goes_on"),
+    "interrupted-creation-is-an-ordinary-one": ("test:classic_interrupted_exception", "an_interrupted_creation_fails_the_initialization_and_stops_the_actor"),
+    "interrupted-creation-can-be-made-again": ("test:classic_interrupted_exception", "an_interrupted_creation_is_not_made_again_by_resume_or_restart"),
+    "interrupted-send-reads-as-swallowed": ("test:classic_queue_spi_failure", "an_enqueue_that_is_interrupted_is_reported_as_an_interrupted_send"),
     "creation-again-for-another-failure-is-accepted": ("actor::cell::fault_create_tests", "creating_again_for_a_failure_of_another_actor_fails_the_actor"),
     "restart-failure-drops-the-original-cause": ("test:classic_exception_original_cause", "the_original_restart_cause_is_found_through_nested_restart_failures"),
     "pre-restart-failure-keeps-no-original-cause": ("test:classic_exception_actor", "the_exceptions_of_a_failed_restart_name_the_actor_that_restarted"),

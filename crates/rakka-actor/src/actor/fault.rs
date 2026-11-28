@@ -150,6 +150,7 @@ fn known_superclass(class: &str) -> Option<Option<&'static str>> {
         "java.lang.Error"
         | "java.lang.Exception"
         | "org.apache.pekko.event.Logging$Error$NoCause$" => "java.lang.Throwable",
+        "java.lang.InterruptedException" => "java.lang.Exception",
         "java.lang.IllegalStateException"
         | "java.lang.IllegalArgumentException"
         | "java.util.concurrent.RejectedExecutionException"
@@ -158,6 +159,7 @@ fn known_superclass(class: &str) -> Option<Option<&'static str>> {
         "org.apache.pekko.ConfigurationException"
         | "org.apache.pekko.actor.ActorInitializationException"
         | "org.apache.pekko.actor.ActorKilledException"
+        | "org.apache.pekko.actor.ActorInterruptedException"
         | "org.apache.pekko.actor.DeathPactException"
         | "org.apache.pekko.actor.InvalidActorNameException" => "org.apache.pekko.PekkoException",
         "org.apache.pekko.actor.PreRestartException"
@@ -276,6 +278,22 @@ impl Throwable {
             Throwable::new("org.apache.pekko.actor.DeathPactException", Some(&message));
         thrown.payload = Some(Box::new(Payload::DeathPact { dead }));
         thrown
+    }
+
+    /// Whether this is a `java.lang.InterruptedException`. Only the exception means something here: the interrupt flag of
+    /// a JVM thread, which Pekko sets again wherever it catches one, has no counterpart.
+    pub(crate) fn is_interruption(&self) -> bool {
+        self.is_a("java.lang.InterruptedException")
+    }
+
+    /// What a supervisor is told of `thrown`: an interruption goes wrapped in `ActorInterruptedException(cause)`, whose
+    /// message is that of its cause; anything else goes as it is.
+    pub(crate) fn reported_to_supervisor(thrown: Throwable) -> Throwable {
+        if !thrown.is_interruption() {
+            return thrown;
+        }
+        let class = "org.apache.pekko.actor.ActorInterruptedException";
+        Throwable::new(class, thrown.message()).with_cause(thrown)
     }
 
     /// The same exception caused by `cause` (the constructor argument of the same name on the JVM).
