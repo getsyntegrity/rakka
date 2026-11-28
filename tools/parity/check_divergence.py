@@ -2588,7 +2588,9 @@ MUTANTS = {
         "drop(dead);",
         "`DeathPactException.dead` cannot be extracted",
     ),
-    # --- `NoStackTrace` (Q-CELL-11); killed by the replay (nst-*, mb-0043, mb-0044) ---
+    # --- `NoStackTrace` (Q-CELL-11). `kill-is-...` and `death-pact-...` are left to the replay of the `nst-*` cases, which
+    # arrive with NoStackTrace 2/2: without them the replay of 1/2 does not judge these two, so 1/2 must be merged with 2/2.
+    # `no-stack-trace-is-not-inherited` is a UNIT_MUTANTS entry. ---
     "kill-is-no-no-stack-trace": (
         "src/actor/fault.rs",
         "\"org.apache.pekko.actor.ActorKilledException\" | \"org.apache.pekko.actor.DeathPactException\"\n",

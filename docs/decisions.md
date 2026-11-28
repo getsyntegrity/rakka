@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 293 decisiones: 0 bloqueantes, 193 propuestas, 73 aceptadas, 24 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 293 decisiones: 0 bloqueantes, 192 propuestas, 73 aceptadas, 25 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -356,16 +356,6 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Alternativas:** (a) implementar como hook opcional detrás de feature de test cuando exista la unidad de serialización / (b) omitir / (c) comprobación en tiempo de compilación (Serialize bound)
 - **Recomendación:** (a), depende de AC-SER y de Q-X-3; hasta entonces las filas quedan en alcance con impl=pending [2026-10-31 cierre documental] Clasificación: arquitectura (modo de pruebas opcional) y exclusión parcial. Resuelto leyendo: el algoritmo vive en AC-SER-008.1/008.2 (classic-io-ser); AC-CELL-028/029 son sólo los puntos de integración (sendMessage / makeChild, antes de reservar el nombre) y se definen como fachadas. Consecuencia: sin SER no hay hook; con Box<dyn Any> sólo se verifican tipos registrados (ver Q-SER-4). Bloquea: `impl` de AC-CELL-028/029 hasta que exista SER. Puede avanzar: todo CELL.
 - **Filas afectadas:** AC-CELL-028 ; AC-CELL-029
-- **Unidades afectadas:** CELL
-- **Origen:** classic-cell
-
-### Q-CELL-11 — Marca NoStackTrace de DeathPactException y ActorKilledException: un decider que clasifica por scala.util.control.NoStackTrace
-
-- **Estado:** propuesta (sin decisión del Owner)
-- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/Actor.scala:177,281-284 ; crates/rakka-actor/src/actor/fault.rs ; crates/rakka-actor/src/actor/cell.rs
-- **Alternativas:** (a) sin marca: los Throwable de Rakka no llevan traza y is_a("scala.util.control.NoStackTrace") es falso para las dos / (b) que las clases conocidas DeathPactException y ActorKilledException respondan también is_a("scala.util.control.NoStackTrace") / (c) modelar interfaces en Throwable
-- **Recomendación:** (b), sin implementar. Consecuencia de la conducta actual (a): un decider con `case _: NoStackTrace` atrapa el death pact y el Kill en Pekko y no en Rakka (no hay caso grabado)
-- **Filas afectadas:** AC-CELL-004 ; AC-DW-007
 - **Unidades afectadas:** CELL
 - **Origen:** classic-cell
 
@@ -2239,6 +2229,17 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Unidades afectadas:** CELL
 - **Origen:** classic-cell
 - **Respuesta del Owner:** ACCEPTED (a). Preservar las instancias fallidas exclusivamente para limpieza cuando corresponda. No reutilizar instancias cuya construcción falló para procesar mensajes. Documentar el fallback de class_name() y verificar que no comprometa la limpieza ni la supervisión. Registrada en representación del Owner por su autorización expresa. (Owner (instrucción en la sesión), 2026-11-28)
+
+### Q-CELL-11 — Marca NoStackTrace de DeathPactException y ActorKilledException: un decider que clasifica por scala.util.control.NoStackTrace
+
+- **Estado:** aceptada con cambios
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/Actor.scala:177,281-284 ; crates/rakka-actor/src/actor/fault.rs ; crates/rakka-actor/src/actor/cell.rs
+- **Alternativas:** (a) sin marca: los Throwable de Rakka no llevan traza y is_a("scala.util.control.NoStackTrace") es falso para las dos / (b) que las clases conocidas DeathPactException y ActorKilledException respondan también is_a("scala.util.control.NoStackTrace") / (c) modelar interfaces en Throwable
+- **Recomendación:** Recomendación inicial: (b). Decidida por el Owner (aceptada el 2026-11-28, registrada el 2026-11-28; owner-decisions.tsv): alternativa (b) con condiciones: conservar la semántica observable del decider; las diferencias de logging quedan trazadas y no se consideran excluidas. Registrada y todavía no implementada en este árbol: un decider con `case _: NoStackTrace` atrapa el death pact y el Kill en Pekko y no en Rakka (no hay caso grabado)
+- **Filas afectadas:** AC-CELL-004 ; AC-DW-007
+- **Unidades afectadas:** CELL
+- **Origen:** classic-cell
+- **Respuesta del Owner:** Autorización de registro (2026-11-28): «Q-CELL-11 — Autorizo su registro en owner-decisions.tsv, conforme a la alternativa B previamente aceptada. No excluyas las diferencias de logging pendientes.» Texto aceptado antes (2026-11-28): «F — Q-CELL-11: acepto la alternativa B para reproducir la clasificación NoStackTrace de ActorKilledException y DeathPactException. Conservá la semántica observable del decider. Las diferencias de logging deben quedar trazadas y no se consideran excluidas automáticamente.» Registrada en representación del Owner por su autorización expresa. (Owner (instrucción en la sesión), 2026-11-28)
 
 ### Q-CFG-3 — checkValid contra reference.conf (Typesafe Config) con un parser propio
 
