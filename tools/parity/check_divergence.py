@@ -2615,6 +2615,9 @@ MUTANTS = {
     'receive-timeout-message-has-no-class': ('src/actor/cell.rs',
         '=> "org.apache.pekko.actor.ReceiveTimeout",',
         '=> "?",', '`PreRestartException` does not name it'),
+    'poison-pill-reaches-receive': ('src/actor/cell.rs',
+        'if env.message.is::<PoisonPill>() {',
+        'if env.message.is::<PoisonPill>() && false {', 'the cell no longer handles `PoisonPill`: the actor does not stop'),
 }
 
 # Mutants of the Python tools (tools/parity): killed by the unit tests of the tool, no replay needed.
