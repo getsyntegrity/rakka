@@ -22,6 +22,7 @@ pub(crate) mod jstring;
 mod nonblocking_mailbox_tests;
 mod path;
 pub mod props;
+mod receive_timeout;
 #[cfg(test)]
 mod refailure_tests;
 pub(crate) mod repointable;

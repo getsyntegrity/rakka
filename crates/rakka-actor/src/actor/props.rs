@@ -9,6 +9,7 @@ use crate::actor::cell::{ActorCell, DEFAULT_DISPATCHER_ID};
 use crate::actor::deploy::{Deploy, NO_MAILBOX_GIVEN};
 use crate::actor::errors::IllegalArgumentError;
 use crate::actor::fault::Throwable;
+pub use crate::actor::receive_timeout::ReceiveTimeout;
 use crate::actor::supervision::{OneForOneStrategy, SupervisorStrategy};
 use crate::actor::watching::CustomTermination;
 use crate::dispatch::mailboxes::{MailboxSelectionError, Mailboxes};

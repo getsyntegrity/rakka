@@ -15,6 +15,7 @@ use crate::actor::fault::{Throwable, throw};
 use crate::actor::props::{
     Actor, ActorContext, ActorIdentity, AnyMessage, Identify, Kill, PoisonPill, Props,
 };
+use crate::actor::receive_timeout::{ReceiveTimeout, ReceiveTimer, influences_receive_timeout};
 use crate::actor::repointable::{PushPolicy, RepointableActorRef};
 use crate::actor::supervision::{Directive, RestartStats, SupervisorStrategy};
 use crate::actor::system::SystemInner;
@@ -158,6 +159,7 @@ pub(crate) struct ActorCell {
     children: Mutex<Children>,
     name_counter: AtomicU64,
     st: Mutex<CellState>,
+    pub(crate) receive_timer: ReceiveTimer,
 }
 
 /// The class of the dispatcher that reports a rejected registration (`getClass.getName`).
@@ -178,6 +180,7 @@ fn message_class(message: &AnyMessage) -> &'static str {
         _ if message.is::<ActorIdentity>() => "org.apache.pekko.actor.ActorIdentity",
         _ if message.is::<Terminated>() => "org.apache.pekko.actor.Terminated",
         _ if message.is::<Failed>() => "org.apache.pekko.dispatch.sysmsg.Failed",
+        _ if message.is::<ReceiveTimeout>() => "org.apache.pekko.actor.ReceiveTimeout",
         _ => "?",
     }
 }
@@ -390,6 +393,7 @@ impl ActorCell {
             children: Mutex::new(Children::Empty),
             name_counter: AtomicU64::new(0),
             st: Mutex::new(CellState::default()),
+            receive_timer: ReceiveTimer::default(),
         });
         // `Dispatch.init`: an unmet queue requirement is a failure delayed into `Create`
         let creation_failure = creation_failure.or_else(|| {
@@ -765,6 +769,8 @@ impl ActorCell {
 
     /// `invoke`: the message is the current one while it is processed, and stays so if processing it fails.
     fn invoke(self: &Arc<Self>, env: Envelope) {
+        let influences = influences_receive_timeout(&env.message);
+        self.receive_timer.message_starts(influences);
         self.set_current(Some(Envelope {
             message: env.message.clone(),
             sender: env.sender.clone(),
@@ -772,6 +778,11 @@ impl ActorCell {
         match self.process_message(env) {
             Ok(()) => self.set_current(None),
             Err(cause) => self.handle_invoke_failure(cause),
+        }
+        // failed or not. What the scheduler refuses here leaves the turn, as the queue's failures do: `run_mailbox` ends it,
+        // registers the mailbox again and reports it as uncaught
+        if let Err(refused) = self.check_receive_timeout(influences) {
+            throw(refused);
         }
     }
 
@@ -875,7 +886,11 @@ impl ActorCell {
             }
         };
         self.install_actor(actor);
-        if let Err(thrown) = self.with_actor(|a, ctx| a.pre_start(ctx)) {
+        // what `pre_start` set is scheduled in the same step: what the scheduler refuses fails the creation too
+        let started = self
+            .with_actor(|a, ctx| a.pre_start(ctx))
+            .and_then(|()| self.check_receive_timeout(true));
+        if let Err(thrown) = started {
             // the half-built actor is dropped (so `postStop` never runs) and the supervisor decides (default: stop)
             self.remove_actor();
             let cause = self.creation_failure(thrown);
@@ -1184,7 +1199,7 @@ impl ActorCell {
     }
 
     /// `eventStream.publish(Error(self.path.toString, clazz(actor), message))`: an `Error` with no cause.
-    fn publish_error(&self, message: String) {
+    pub(crate) fn publish_error(&self, message: String) {
         let no_cause = Throwable::new("org.apache.pekko.event.Logging$Error$NoCause$", None);
         self.publish_caused_error(no_cause, Some(message));
     }
@@ -1202,6 +1217,7 @@ impl ActorCell {
 
     /// `faultCreate`: stop the children, then create the actor again (`finishCreate`) once they are gone.
     fn fault_create(self: &Arc<Self>) {
+        self.receive_timer.turn_off();
         let children = self.children.lock().unwrap().children();
         for child in &children {
             self.stop_actor(child);
@@ -1246,7 +1262,10 @@ impl ActorCell {
         };
         self.install_actor(fresh);
         drop_guarded(replaced);
-        if let Err(thrown) = self.with_actor(|a, ctx| a.post_restart(ctx, &cause)) {
+        let restarted = self
+            .with_actor(|a, ctx| a.post_restart(ctx, &cause))
+            .and_then(|()| self.check_receive_timeout(true));
+        if let Err(thrown) = restarted {
             // the new instance stays in place (Pekko keeps `_actor`): it gets its `postStop` when the actor stops
             self.fail_restart(thrown, &cause, &survivors);
             return;
@@ -1272,6 +1291,7 @@ impl ActorCell {
 
     /// `FaultHandling.terminate`
     fn terminate(self: &Arc<Self>) {
+        self.receive_timer.turn_off();
         self.unwatch_watched_actors();
         let kids = self.children.lock().unwrap().children();
         for k in &kids {
@@ -1770,6 +1790,7 @@ mod logged_message_tests {
 #[cfg(test)]
 mod reporter_class_tests {
     use super::*;
+    use std::time::Duration;
 
     #[test]
     fn the_reporter_is_the_class_of_the_instance_when_there_is_one() {
@@ -1787,13 +1808,14 @@ mod reporter_class_tests {
         let (actor, cause) = (system.dead_letters(), Throwable::illegal_state("x"));
         let (correlation_id, actor_ref) = (Arc::new(1_u8), None);
         #[rustfmt::skip] // one case per line
-        let cases: [(AnyMessage, &str); 7] = [
+        let cases: [(AnyMessage, &str); 8] = [
             (Arc::new("text"), "java.lang.String"),
             (Arc::new(String::new()), "java.lang.String"),
             (Arc::new(Kill), "org.apache.pekko.actor.Kill$"),
             (Arc::new(ActorIdentity { correlation_id, actor_ref }), "org.apache.pekko.actor.ActorIdentity"),
             (Arc::new(Terminated { actor: actor.clone(), existence_confirmed: true, address_terminated: false }), "org.apache.pekko.actor.Terminated"),
             (Arc::new(Failed { child: actor, cause }), "org.apache.pekko.dispatch.sysmsg.Failed"),
+            (Arc::new(ReceiveTimeout { timeout: Duration::from_millis(1) }), "org.apache.pekko.actor.ReceiveTimeout"),
             (Arc::new(1_u8), "?"), // a user type has no JVM class (Q-CELL-6)
         ];
         for (message, class) in cases {
