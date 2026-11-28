@@ -3,14 +3,64 @@
 //! Rust has no checked exceptions, so an actor fails by unwinding with a [`Throwable`] payload
 //! ([`throw`]) or with any ordinary panic, which is reported as a `java.lang.RuntimeException`.
 
+use std::collections::HashSet;
 use std::fmt;
+use std::sync::Arc;
 
 use crate::actor::ActorRef;
 
 /// The constructor arguments of a runtime exception that its class, message and cause do not already hold.
-#[derive(Clone, PartialEq, Debug)]
+#[derive(Clone)]
 enum Payload {
-    DeathPact { dead: ActorRef },
+    DeathPact {
+        dead: ActorRef,
+    },
+    /// `ActorInitializationException` and its subtypes
+    Initialization {
+        actor: ActorRef,
+        /// of the restart exceptions; shared, as it may itself be a restart exception with its own, to any length
+        original_cause: Option<Arc<Throwable>>,
+    },
+}
+
+/// Everything but what an original cause holds, which [`Throwable::eq`] compares without recursion.
+impl PartialEq for Payload {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Payload::DeathPact { dead }, Payload::DeathPact { dead: other }) => dead == other,
+            (
+                Payload::Initialization {
+                    actor,
+                    original_cause,
+                },
+                Payload::Initialization {
+                    actor: other_actor,
+                    original_cause: other_cause,
+                },
+            ) => actor == other_actor && original_cause.is_some() == other_cause.is_some(),
+            _ => false,
+        }
+    }
+}
+
+/// The original cause by its text (`toString`), so a chain of restarts does not nest.
+impl fmt::Debug for Payload {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Payload::DeathPact { dead } => f.debug_struct("DeathPact").field("dead", dead).finish(),
+            Payload::Initialization {
+                actor,
+                original_cause,
+            } => {
+                let mut shown = f.debug_struct("Initialization");
+                shown.field("actor", actor);
+                if let Some(cause) = original_cause {
+                    shown.field("original_cause", &cause.to_string());
+                }
+                shown.finish()
+            }
+        }
+    }
 }
 
 /// A JVM exception as seen by Pekko: class name, optional message, optional cause and the superclasses deciders classify it by.
@@ -26,11 +76,15 @@ enum Payload {
 /// `ActorInitializationException` and not an `Error`. To classify differently, use another class name.
 ///
 /// **The data of a runtime exception.** The exceptions the runtime raises also keep the constructor arguments Pekko
-/// exposes, read by accessors that answer `None` for any other throwable: [`dead`](Throwable::dead). Only the runtime sets
-/// them (the constructors are `private[pekko]`). Like the fields of a case class they take part in equality, so a
-/// `Throwable` built with the same class and message as a runtime one is not equal to it; `Debug` prints them.
+/// exposes, read by accessors that answer `None` for any other throwable: [`dead`](Throwable::dead),
+/// [`actor`](Throwable::actor) and [`original_cause`](Throwable::original_cause), with the extractor
+/// [`original_restart_cause`](Throwable::original_restart_cause). Only the runtime sets them (the constructors are
+/// `private[pekko]`). Like the fields of a case class they take part in equality, so a `Throwable` built with the same
+/// class and message as a runtime one is not equal to it; `Debug` prints them, an original cause by its text.
 /// The references among them are **strong**, and nothing collects cycles: a `Throwable` that is kept keeps the cells of
 /// the actors it names alive, and one that an actor's own cell holds for ever keeps that cell for ever.
+/// `PreRestartException.messageOption` is **not** kept, although Pekko's equality compares it: two of them that differ
+/// only in a message of the same class are equal here and not on the JVM.
 ///
 /// A cause chain can be of any length: `Clone`, `PartialEq`, `Debug` and `Drop` walk it without a stack frame per cause. As
 /// `PartialEq` is not derived, a `const Throwable` cannot be used as a pattern.
@@ -158,7 +212,61 @@ impl Throwable {
     pub fn dead(&self) -> Option<&ActorRef> {
         match self.payload.as_deref()? {
             Payload::DeathPact { dead } => Some(dead),
+            Payload::Initialization { .. } => None,
         }
+    }
+
+    /// `ActorInitializationException.getActor`, its subtypes `PreRestartException` and `PostRestartException` included;
+    /// `None` for anything the runtime did not raise as one.
+    pub fn actor(&self) -> Option<&ActorRef> {
+        match self.payload.as_deref()? {
+            Payload::Initialization { actor, .. } => Some(actor),
+            Payload::DeathPact { .. } => None,
+        }
+    }
+
+    /// `originalCause` of `PreRestartException` and `PostRestartException`: the failure that caused the restart; `None`
+    /// for anything the runtime did not raise as one of them.
+    pub fn original_cause(&self) -> Option<&Throwable> {
+        match self.payload.as_deref()? {
+            Payload::Initialization { original_cause, .. } => original_cause.as_deref(),
+            Payload::DeathPact { .. } => None,
+        }
+    }
+
+    /// `OriginalRestartException.unapply`: for a `PostRestartException`, the first failure behind it, found through the
+    /// original causes that are themselves `PostRestartException`s; `None` for any other throwable.
+    pub fn original_restart_cause(&self) -> Option<&Throwable> {
+        const POST_RESTART: &str = "org.apache.pekko.actor.PostRestartException";
+        if self.class != POST_RESTART {
+            return None;
+        }
+        let mut found = self.original_cause()?;
+        while found.class == POST_RESTART
+            && let Some(earlier) = found.original_cause()
+        {
+            found = earlier;
+        }
+        Some(found)
+    }
+
+    /// The `actor` argument of the exception, set by the runtime when it raises one (`private[pekko]`).
+    pub(crate) fn of_actor(mut self, actor: ActorRef) -> Self {
+        self.payload = Some(Box::new(Payload::Initialization {
+            actor,
+            original_cause: None,
+        }));
+        self
+    }
+
+    /// The `actor` and `originalCause` arguments of `PreRestartException` and `PostRestartException`.
+    pub(crate) fn of_restart(mut self, actor: ActorRef, original_cause: Throwable) -> Self {
+        let original_cause = Some(Arc::new(original_cause));
+        self.payload = Some(Box::new(Payload::Initialization {
+            actor,
+            original_cause,
+        }));
+        self
     }
 
     /// `DeathPactException(dead)`, which only the runtime builds (`private[pekko]`).
@@ -214,6 +322,26 @@ impl Throwable {
     /// This throwable, its cause, the cause of that one and so on.
     fn chain(&self) -> impl Iterator<Item = &Throwable> {
         std::iter::successors(Some(self), |link| link.cause.as_deref())
+    }
+
+    /// The original cause this link alone holds.
+    fn shared_original_cause(&self) -> Option<&Arc<Throwable>> {
+        match self.payload.as_deref()? {
+            Payload::Initialization { original_cause, .. } => original_cause.as_ref(),
+            Payload::DeathPact { .. } => None,
+        }
+    }
+
+    /// Moves what this link holds of other throwables, and nobody else holds, to `detached`.
+    fn detach_into(&mut self, detached: &mut Vec<Throwable>) {
+        if let Some(cause) = self.cause.take() {
+            detached.push(*cause);
+        }
+        if let Some(Payload::Initialization { original_cause, .. }) = self.payload.as_deref_mut()
+            && let Some(last) = original_cause.take().and_then(Arc::into_inner)
+        {
+            detached.push(last);
+        }
     }
 
     /// A copy of this link alone, caused by `cause`.
@@ -301,11 +429,12 @@ fn indent(f: &mut fmt::Formatter<'_>, mut width: usize) -> fmt::Result {
 }
 
 impl Drop for Throwable {
-    /// Unlinks the causes one by one: each is dropped when it no longer has a cause of its own.
+    /// Unlinks the causes and original causes one by one: each is dropped when it no longer holds one of its own.
     fn drop(&mut self) {
-        let mut next = self.cause.take();
-        while let Some(mut link) = next {
-            next = link.cause.take();
+        let mut detached = Vec::new();
+        self.detach_into(&mut detached);
+        while let Some(mut link) = detached.pop() {
+            link.detach_into(&mut detached);
         }
     }
 }
@@ -341,8 +470,26 @@ impl PartialEq for Throwable {
             } = link;
             (class, message, superclasses, payload)
         }
-        let own = self.chain().map(own_fields);
-        own.eq(other.chain().map(own_fields))
+        // chains still to compare, and the pairs of shared original causes that have been queued
+        let mut pending = vec![(self, other)];
+        let mut queued = HashSet::new();
+        while let Some((left, right)) = pending.pop() {
+            let own = left.chain().map(own_fields);
+            if !own.eq(right.chain().map(own_fields)) {
+                return false;
+            }
+            for (left, right) in left.chain().zip(right.chain()) {
+                // equal `own_fields` say that both have an original cause or neither does
+                if let Some(left) = left.shared_original_cause()
+                    && let Some(right) = right.shared_original_cause()
+                    && !Arc::ptr_eq(left, right)
+                    && queued.insert((Arc::as_ptr(left), Arc::as_ptr(right)))
+                {
+                    pending.push((left, right));
+                }
+            }
+        }
+        true
     }
 }
 
@@ -507,6 +654,54 @@ mod tests {
         shorter.cause.as_mut().unwrap().cause = None;
         assert_ne!(shorter, t);
         assert_ne!(t, shorter);
+    }
+
+    /// `restarts` failed restarts after a first failure with the message `root`, each the original cause of the next, whose
+    /// `postRestart` threw what `thrown` makes of it.
+    fn failed_restarts(
+        restarts: usize,
+        root: &str,
+        thrown: impl Fn(&Throwable) -> Throwable,
+    ) -> Throwable {
+        let actor = crate::dispatch::test_support::recorder("pekko://t/user/a").1;
+        (0..restarts).fold(Throwable::new("E", Some(root)), |original, _| {
+            Throwable::new("org.apache.pekko.actor.PostRestartException", None)
+                .with_cause(thrown(&original))
+                .of_restart(actor.clone(), original)
+        })
+    }
+
+    /// A stack overflow aborts the test run: an original cause must not cost a stack frame.
+    #[test]
+    fn a_long_chain_of_failed_restarts_is_walked_without_recursion() {
+        let on_a_small_stack = std::thread::Builder::new().stack_size(128 << 10);
+        let scenario = || {
+            let chain = |restarts, root| {
+                failed_restarts(restarts, root, |_| Throwable::illegal_state("again"))
+            };
+            let one = chain(100_000, "root");
+            assert!(one == chain(100_000, "root"));
+            assert!(one != chain(100_000, "toor"));
+            assert!(one != chain(99_999, "root"));
+            assert!(one.clone() == one);
+            let first = one.original_restart_cause().unwrap();
+            assert_eq!(first.message(), Some("root"));
+            // the original cause is shown by its text alone
+            assert!(format!("{one:?}{one:#?}").len() < 2_000);
+        };
+        on_a_small_stack.spawn(scenario).unwrap().join().unwrap();
+    }
+
+    /// A `postRestart` that wraps the failure it was given refers to it twice: comparing must visit it once, not 2^60 times.
+    #[test]
+    fn an_original_cause_referred_to_twice_is_compared_once() {
+        let wrapping = |root| {
+            failed_restarts(60, root, |original| {
+                Throwable::illegal_state("again").with_cause(original.clone())
+            })
+        };
+        assert!(wrapping("root") == wrapping("root"));
+        assert!(wrapping("root") != wrapping("toor"));
     }
 
     #[test]

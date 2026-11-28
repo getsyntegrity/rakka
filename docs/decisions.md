@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 289 decisiones: 0 bloqueantes, 194 propuestas, 71 aceptadas, 21 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 290 decisiones: 0 bloqueantes, 195 propuestas, 71 aceptadas, 21 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -1316,6 +1316,16 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Alternativas:** (a) corregir la frase del contrato según el código: handleInvokeFailure llama siempre suspendNonRecursive (:218), sin guarda isFailed, y cada fallo incrementa suspendCount; isFailed sólo decide el perpetrador y qué hijo se salta (:220-225) / (b) mantener la frase, que repite el comentario de :57-58, y cambiar la conducta de Rakka para no suspender de nuevo, apartándose del código de Pekko
 - **Recomendación:** (a): la conducta de Rakka ya sigue el código (AC-SUP-001); sólo cambia el texto del contrato. La frase no se modifica hasta que el Owner responda
 - **Filas afectadas:** AC-SUP-010
+- **Unidades afectadas:** SUP
+- **Origen:** classic-cell
+
+### Q-SUP-10 — PreRestartException.messageOption: si la carga del fallo conserva el mensaje que se procesaba
+
+- **Estado:** propuesta (sin decisión del Owner)
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/Actor.scala:224-236 ; crates/rakka-actor/src/actor/fault.rs ; crates/rakka-actor/src/actor/cell.rs
+- **Alternativas:** (a) no conservarlo / (b) `Throwable::message_option() -> Option<&AnyMessage>`, fuera de la igualdad y de Debug / (c) igual que (b) pero en la igualdad por identidad del Arc
+- **Recomendación:** (a), implementada provisionalmente y sin respaldo del Owner: es dato específico de la excepción según la redacción de Q-DW-5 y Rakka no lo representa. PreRestartException es una case class y messageOption entra en su igualdad (Actor.scala:225-229): dos que difieren sólo en un mensaje de la misma clase son iguales en Rakka y distintas en Pekko; además un suscriptor de Error no puede leer el mensaje. Motivo del aplazamiento: un AnyMessage no tiene igualdad ni Debug, y un fallo que lo retenga suelta un valor del usuario allí donde se suelte el fallo
+- **Filas afectadas:** AC-SUP-017 ; AC-CELL-007.1
 - **Unidades afectadas:** SUP
 - **Origen:** classic-cell
 
