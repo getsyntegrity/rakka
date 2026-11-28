@@ -22,7 +22,7 @@ Filas ya `done` en esta unidad (no se reabren): AC-CELL-006, AC-CELL-012, AC-CEL
 Decisiones:
 
 - Bloqueantes: ninguna.
-- Propuestas aún sin decisión del Owner: `Q-CELL-11`, `Q-CELL-12`, `Q-CELL-13`, `Q-CELL-2`, `Q-CELL-3`, `Q-CELL-4`, `Q-MBX-11`, `Q-REF-2`, `Q-REF-5`, `Q-SUP-6`.
+- Propuestas aún sin decisión del Owner: `Q-CELL-11`, `Q-CELL-12`, `Q-CELL-13`, `Q-CELL-2`, `Q-CELL-3`, `Q-CELL-4`, `Q-DW-5`, `Q-MBX-11`, `Q-REF-2`, `Q-REF-5`, `Q-SUP-10`, `Q-SUP-6`.
 - Regla: una fila con decisión abierta se implementa hasta donde el contrato no depende de ella y queda `partial`; nunca se cierra sobre una recomendación no aceptada.
 
 ## Estrategia de oráculo y procedencia
@@ -86,10 +86,10 @@ Filas: AC-CELL-021, AC-CELL-022, AC-CELL-023, AC-CELL-024, AC-CELL-025, AC-CELL-
 | AC-CELL-003 | Procesamiento de mensajes uno a la vez; AutoReceivedMessage antes del receive… | tarea por actor que drena el mailbox; `&mut self` garantiza exclusión | actor-tests/src/test/scala/org/apache/pekko/actor/dispatch/ActorModelSpec.scala:312-345… | Q-MBX-11, Q-X-4 |
 | AC-CELL-004 | unhandled(): Terminated → DeathPactException; resto → UnhandledMessage en… | resultado `Unhandled` → la celda llama `actor.unhandled(msg)` | actor-tests/src/test/scala/org/apache/pekko/actor/DeathWatchSpec.scala:215-244 ;… | Q-CELL-11 |
 | AC-CELL-005 | become / unbecome (pila de conductas) | `Vec<Box<dyn Behavior>>` en la celda | actor-tests/src/test/scala/org/apache/pekko/actor/HotSwapSpec.scala:27-133 ;… | Q-CELL-1 |
-| AC-CELL-007.1 | Restart 1/4: Recreate, suspensión y preRestart de la instancia vieja | estado de celda `Restarting{cause}`; `fault_recreate(cause)` | actor-tests/src/test/scala/org/apache/pekko/actor/ActorLifeCycleSpec.scala:49-82 ;… | Q-CELL-6, Q-SUP-3, Q-X-5 |
+| AC-CELL-007.1 | Restart 1/4: Recreate, suspensión y preRestart de la instancia vieja | estado de celda `Restarting{cause}`; `fault_recreate(cause)` | actor-tests/src/test/scala/org/apache/pekko/actor/ActorLifeCycleSpec.scala:49-82 ;… | Q-CELL-6, Q-DW-5, Q-SUP-10, Q-SUP-3, Q-X-5 |
 | AC-CELL-007.2 | Restart 2/4: espera a la parada de los hijos (Recreation) | contenedor de hijos `Terminating{ reason: Recreation(cause) }` | actor-tests/src/test/scala/org/apache/pekko/actor/SupervisorMiscSpec.scala:86-99 ;… | Q-CELL-8 |
 | AC-CELL-007.3 | Restart 3/4: nueva instancia, postRestart y reinicio de hijos sobrevivientes | `finish_recreate(cause)` | actor-tests/src/test/scala/org/apache/pekko/actor/SupervisorTreeSpec.scala:27-45 ;… | Q-X-21 |
-| AC-CELL-007.4 | Restart 4/4: fallo en postRestart o constructor → PostRestartException | `PostRestartError { actor, cause, original_cause }` | actor-tests/src/test/scala/org/apache/pekko/actor/SupervisorSpec.scala:421-460 | Q-SUP-3, Q-X-5 |
+| AC-CELL-007.4 | Restart 4/4: fallo en postRestart o constructor → PostRestartException | `PostRestartError { actor, cause, original_cause }` | actor-tests/src/test/scala/org/apache/pekko/actor/SupervisorSpec.scala:421-460 | Q-DW-5, Q-SUP-3, Q-X-5 |
 | AC-CELL-008.1 | Stop 1/2: terminate() — cancelación, unwatch y parada de hijos | estado `Terminating` + conjunto de hijos pendientes | actor-tests/src/test/scala/org/apache/pekko/actor/ActorRefSpec.scala:422-440 ;… | - |
 | AC-CELL-008.2 | Stop 2/2: finishTerminate — postStop, detach y notificaciones | `finish_terminate()` con orden fijo | actor-tests/src/test/scala/org/apache/pekko/actor/ActorLifeCycleSpec.scala:132-140 ;… | - |
 | AC-CELL-009 | Fallo en postStop se loguea y no impide la terminación | capturar panic/Err del hook y publicar Error | actor-tests/src/test/scala/org/apache/pekko/actor/ActorLifeCycleSpec.scala:132-140 ;… | Q-CELL-2, Q-SUP-6, Q-X-5 |

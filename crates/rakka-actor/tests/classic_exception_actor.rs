@@ -244,7 +244,7 @@ fn an_actor_stopped_while_its_restart_waits_for_children_is_released() {
     next(&dropped);
 }
 
-/// `SupervisorHierarchySpec.scala:266` (`PostRestartException(\`self\`, ..)`), and the same field of `PreRestartException`.
+/// `SupervisorHierarchySpec.scala:266` (`PostRestartException(\`self\`, ..)`), and the same fields of `PreRestartException`.
 #[test]
 fn the_exceptions_of_a_failed_restart_name_the_actor_that_restarted() {
     for (hook, class) in [
@@ -257,6 +257,10 @@ fn the_exceptions_of_a_failed_restart_name_the_actor_that_restarted() {
 
         child.tell("fail", None);
 
-        assert_eq!(next_of(&published, class).actor(), Some(&child), "{hook}");
+        let failure = next_of(&published, class);
+
+        assert_eq!(failure.actor(), Some(&child), "{hook}");
+        let asked = Throwable::illegal_state("asked to fail");
+        assert_eq!(failure.original_cause(), Some(&asked), "{hook}");
     }
 }

@@ -2789,6 +2789,10 @@ def classify_evaluation(ev):
 # Mutants that the replay cannot see because they need an interleaving of two threads: they are killed by a deterministic
 # unit test (no threads, no sleeps) that the harness runs instead of the replay.
 UNIT_MUTANTS = {
+    "restart-failure-drops-the-original-cause": ("test:classic_exception_original_cause", "the_original_restart_cause_is_found_through_nested_restart_failures"),
+    "pre-restart-failure-keeps-no-original-cause": ("test:classic_exception_actor", "the_exceptions_of_a_failed_restart_name_the_actor_that_restarted"),
+    "post-restart-original-cause-is-not-the-failure": ("test:classic_exception_original_cause", "the_original_restart_cause_is_found_through_nested_restart_failures"),
+    "original-restart-cause-stops-at-a-nested-restart-failure": ("test:classic_exception_original_cause", "the_original_restart_cause_is_found_through_nested_restart_failures"),
     "equality-ignores-original-causes": ("actor::fault", "a_long_chain_of_failed_restarts_is_walked_without_recursion"),
     "abandoned-restart-cause-is-kept": ("test:classic_exception_actor", "an_actor_stopped_while_its_restart_waits_for_children_is_released"),
     "config-creation-checks-the-name-after-the-settings": ("test:classic_system_from_config", "the_name_is_checked_before_the_settings_are_read"),
