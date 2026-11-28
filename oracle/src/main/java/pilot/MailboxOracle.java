@@ -171,7 +171,7 @@ final class MailboxOracle {
   }
 
   /** The mailbox operation that throws in a {@link FaultyQueue} (the {@code MBX-TQ} cases): the public SPI is user code and may fail. */
-  enum Fault { ENQUEUE, DEQUEUE, HAS_MESSAGES, ENQUEUE_OF_UNCAUGHT_REPORT, CLEAN_UP, EVERY_ENQUEUE }
+  enum Fault { ENQUEUE, DEQUEUE, HAS_MESSAGES, ENQUEUE_OF_UNCAUGHT_REPORT, CLEAN_UP, EVERY_ENQUEUE, ENQUEUE_INTERRUPTED }
   static volatile Fault nextFault;
 
   /** A FIFO queue with one operation that throws: {@code enqueue}/{@code dequeue} of "bad", the {@code hasMessages} that follows the dequeue of "bad", or {@code cleanUp}. */
@@ -180,7 +180,8 @@ final class MailboxOracle {
     final Fault fault = nextFault;
     final AtomicBoolean armed = new AtomicBoolean();
     public void enqueue(ActorRef r, Envelope e) {
-      if (fault == Fault.ENQUEUE && "bad".equals(e.message()) || fault == Fault.EVERY_ENQUEUE) throw new IllegalStateException("enqueue boom");
+      if (fault == Fault.ENQUEUE_INTERRUPTED && "bad".equals(e.message())) ThrownClasses.raise("interrupted", "enqueue boom");
+      if (fault == Fault.ENQUEUE &&"bad".equals(e.message()) || fault == Fault.EVERY_ENQUEUE) throw new IllegalStateException("enqueue boom");
       if (fault == Fault.ENQUEUE_OF_UNCAUGHT_REPORT && e.message() instanceof Logging.Error error && String.valueOf(error.message()).startsWith("Uncaught")) throw new IllegalStateException("enqueue boom");
       q.add(e);
     }
@@ -1740,6 +1741,18 @@ final class MailboxOracle {
         String half = view(box(c)) + " log=" + e.log;
         in(c).resume(null); awaitUntil(() -> e.log.size() == 1); idle(c);
         return "child: " + suspended + " | oneResume: " + half + " | twoResumes: " + view(box(c)) + " log=" + e.log;
+      }
+    });
+    run("MBX-TQ-07 an enqueue that throws InterruptedException does not reach the caller of tell: the Error names the interrupted send", () -> {
+      try (Env e = new Env(5, "0ms")) {
+        ActorRef a = faulty(e, Fault.ENQUEUE_INTERRUPTED);
+        a.tell("a", ActorRef.noSender());
+        String told;
+        try { a.tell("bad", ActorRef.noSender()); told = "returned"; } catch (Throwable t) { told = "threw " + t; }
+        Thread.interrupted(); // the send marks this thread again; the flag itself is not part of the case
+        a.tell("c", ActorRef.noSender());
+        awaitUntil(() -> e.log.size() == 2 && !e.errors.isEmpty());
+        return "tell=" + told + " log=" + e.log + " dead=" + e.dead + " errors=" + e.errors + " terminated=" + in(a).isTerminated();
       }
     });
   }

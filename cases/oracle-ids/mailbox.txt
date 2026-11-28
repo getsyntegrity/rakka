@@ -77,6 +77,8 @@ MBX-GRD-01 the root, user and system guardians take the registered default mailb
 MBX-GRD-02 Kill to /user: the strategy of the root guardian logs and stops it, and the system terminates
 MBX-GRD-03 Kill to the root guardian: the bubble walker logs, /user stops, and whenTerminated stays pending
 MBX-GRD-04 Kill to /system: the strategy of the root guardian logs and stops it, and the system terminates
+MBX-GRD-05 a configured guardian strategy that escalates: a top-level actor fails, the root guardian logs and stops /user and the system terminates
+MBX-GRD-06 a guardian-supervisor-strategy that names no class: ActorSystem creation throws
 MBX-RJ-08 an attach rejected twice while /user supervises: the root guardian stops /user and the system terminates
 MBX-DQ-01 the unbounded deque based queue takes an envelope enqueued first at its head, counts it and cleans up from the head
 MBX-SCQ-01 the single consumer only unbounded queue is first in first out, counts and cleans up in order, and declares the semantics of Pekko's NodeMessageQueue
@@ -91,3 +93,4 @@ MBX-TQ-06 a subscriber whose enqueue throws on the uncaught-error report: the ot
 MBX-SU-01 an actor that is already failed and fails again is suspended again, with its other child: two resumes are needed
 MBX-SU-02 an actor that fails inside a suspension that is not its own failure is suspended again, with its other child: the resume of its supervisor does not suffice
 MBX-SU-03 a child created under a parent suspended twice inherits both suspensions
+MBX-TQ-07 an enqueue that throws InterruptedException does not reach the caller of tell: the Error names the interrupted send

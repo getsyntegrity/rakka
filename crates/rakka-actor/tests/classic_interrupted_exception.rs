@@ -169,7 +169,33 @@ fn an_interrupted_receive_reaches_the_supervisor_wrapped_and_the_actor_goes_on()
     }
 }
 
-/// `ActorCell.create`: the actor was never made, so the default decider stops it and nothing post-stops.
+/// The same spec with its sequence: two interruptions between messages, none of which is lost. Its `ask`s are tells here
+/// (the replies of the interrupting messages come from the actor itself, not from supervision). Written after the code.
+#[test]
+fn messages_between_two_interruptions_are_all_processed() {
+    let ping = interrupted(Some("Ping!"));
+    let family = family("t-ie-spec", At::Receive, ping.clone(), default_decider);
+    let sent = ["foo", "bar", "boom", "foo2", "boom", "bar2"];
+
+    for text in sent {
+        family.child.tell(text, None);
+    }
+
+    for _ in 0..2 {
+        let cause = next(&family.decided);
+        assert_eq!(cause.class(), WRAPPER);
+        assert_eq!(cause.cause().and_then(Throwable::message), Some("Ping!"));
+    }
+    let mut received = Vec::new();
+    while received.len() < sent.len() {
+        if let Some(text) = next(&family.seen).strip_prefix("received ") {
+            received.push(text.to_owned());
+        }
+    }
+    assert_eq!(received, sent);
+}
+
+/// `ActorCell.create`: the actor was never made,so the default decider stops it and nothing post-stops.
 #[test]
 fn an_interrupted_creation_fails_the_initialization_and_stops_the_actor() {
     for (name, at) in [

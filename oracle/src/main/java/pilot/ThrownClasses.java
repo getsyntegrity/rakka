@@ -16,6 +16,13 @@ final class ThrownClasses {
     InitFailure(String m, Throwable cause) { super(null, m, cause); }
   }
 
+  public static final class LocalInterrupt extends InterruptedException { LocalInterrupt(String m) { super(m); } }
+
+  /** `interrupt-in: [moment, ..]` of a behaviour or its supervisor: that moment throws `InterruptedException(moment)`. */
+  static void interruptIn(java.util.Map<String, Object> cfg, String moment) {
+    if (cfg.get("interrupt-in") instanceof java.util.List<?> moments && moments.contains(moment)) raise("interrupted", moment);
+  }
+
   /** Throws the throwable of `kind` with `message`, checked or not. */
   static void raise(String kind, String message) {
     ThrownClasses.<RuntimeException>rethrow(of(kind, message));
@@ -36,6 +43,9 @@ final class ThrownClasses {
       case "assertion": return new AssertionError((Object) message);
       case "user-error": return new UserError(message);
       case "bare": return new BareFailure(message);
+      case "interrupted": return new InterruptedException(message);
+      case "interrupted-silent": return new InterruptedException();
+      case "interrupted-sub": return new LocalInterrupt(message);
       default: throw new IllegalArgumentException("unknown throwable kind " + kind);
     }
   }

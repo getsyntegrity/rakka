@@ -881,6 +881,7 @@ enum Fault {
     HasMessages,
     EnqueueOfUncaughtReport,
     CleanUp,
+    InterruptedEnqueue,
 }
 
 struct FaultyMailbox(Fault);
@@ -926,6 +927,12 @@ impl MessageQueue for FaultyQueue {
         {
             boom("enqueue");
         }
+        if self.fault == Fault::InterruptedEnqueue && is_bad(&envelope) {
+            throw(Throwable::new(
+                "java.lang.InterruptedException",
+                Some("enqueue boom"),
+            ));
+        }
         self.inner.enqueue(receiver, envelope)
     }
     fn dequeue(&self) -> Option<Envelope> {
@@ -963,11 +970,11 @@ fn say(actor: &ActorRef, texts: &[&str]) {
     }
 }
 
-/// `MBX-TQ-01`
-fn an_enqueue_that_throws_stays_with_the_send() -> String {
+/// `MBX-TQ-01`, and with an interrupted enqueue `MBX-TQ-07`
+fn an_enqueue_that_throws_stays_with_the_send(fault: Fault) -> String {
     let env = Arc::new(SpiEnv::default());
     let system = env.system();
-    let actor = env.faulty(&system, Fault::Enqueue);
+    let actor = env.faulty(&system, fault);
     say(&actor, &["a", "bad", "c"]);
     wait_until(|| env.logged("r:c") && !env.errors.lock().unwrap().is_empty());
     let line = format!(
@@ -2584,7 +2591,11 @@ pub fn rust_lines() -> Vec<(String, String)> {
         ),
         (
             "MBX-TQ-01 an enqueue that throws does not reach the caller of tell: an Error is published and the actor goes on",
-            an_enqueue_that_throws_stays_with_the_send(),
+            an_enqueue_that_throws_stays_with_the_send(Fault::Enqueue),
+        ),
+        (
+            "MBX-TQ-07 an enqueue that throws InterruptedException does not reach the caller of tell: the Error names the interrupted send",
+            an_enqueue_that_throws_stays_with_the_send(Fault::InterruptedEnqueue),
         ),
         (
             "MBX-TQ-02 a dequeue that throws ends the turn with an uncaught-error report: the thread survives and the queued messages are processed",
