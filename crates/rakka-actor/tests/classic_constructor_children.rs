@@ -1,6 +1,7 @@
 // Derived from Apache Pekko 2.0.0 actor/src/main/scala/org/apache/pekko/actor/ActorCell.scala and actor/src/main/scala/org/apache/pekko/actor/dungeon/FaultHandling.scala (Apache-2.0).
 //! `Props::new_with_context`: what an actor does with its context in its constructor (Q-CELL-8, AC-CELL-002.1), with real actors.
-//! The expected behaviour is the one recorded from Pekko 2.0.0 (`cc-*` cases).
+//! The behaviour asserted is the one of `ActorCell.create` and `FaultHandling.finishRecreate`, recorded from Pekko 2.0.0 in the
+//! `cc-*` cases.
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
@@ -162,8 +163,8 @@ fn entries(log: &Receiver<String>, count: usize) -> Vec<String> {
     (0..count).map(|_| next(log)).collect()
 }
 
-/// cc-registered, cc-top-level: the context is the one of the actor being created, and the child is registered under it before the
-/// constructor returns. The child gets `Create` before what the constructor told it.
+/// The context is the one of the actor being created, and the child is registered under it before the constructor returns. The
+/// child gets `Create` before what the constructor told it.
 #[test]
 fn a_constructor_sees_its_own_actor_and_registers_the_child_it_makes() {
     let system = RunningSystem::create("t-ctor-registers");
@@ -186,7 +187,7 @@ fn a_constructor_sees_its_own_actor_and_registers_the_child_it_makes() {
     assert_eq!(next(&observed.children), [seen.kid]);
 }
 
-/// cc-supervised: the failure of a child made by the constructor is decided by that actor's strategy.
+/// The failure of a child made by the constructor is decided by that actor's strategy.
 #[test]
 fn a_child_made_by_the_constructor_is_supervised_by_that_actor() {
     let system = RunningSystem::create("t-ctor-supervises");
@@ -211,7 +212,7 @@ fn a_child_made_by_the_constructor_is_supervised_by_that_actor() {
     assert_eq!(entries(&observed.log, 4), expected);
 }
 
-/// cc-restart-replaces: the child is stopped by the restart and, once it is gone, the new constructor takes its name again.
+/// The child is stopped by the restart and, once it is gone, the new constructor takes its name again.
 #[test]
 fn a_restart_stops_the_child_and_the_new_constructor_takes_its_name_again() {
     let system = RunningSystem::create("t-ctor-restart");
@@ -235,7 +236,7 @@ fn a_restart_stops_the_child_and_the_new_constructor_takes_its_name_again() {
     assert_eq!(second.children, std::slice::from_ref(&second.kid));
 }
 
-/// cc-restart-keeps: only the children that were there before the new constructor ran are restarted.
+/// Only the children that were there before the new constructor ran are restarted.
 #[test]
 fn a_restart_does_not_restart_the_child_the_new_constructor_makes() {
     let system = RunningSystem::create("t-ctor-keeps");
@@ -269,7 +270,7 @@ fn a_restart_does_not_restart_the_child_the_new_constructor_makes() {
     assert_eq!(after, expected);
 }
 
-/// cc-receive-timeout: `setReceiveTimeout` in the constructor starts to count once the actor has been created.
+/// `setReceiveTimeout` in the constructor starts to count once the actor has been created.
 #[test]
 fn a_receive_timeout_set_in_the_constructor_arrives() {
     struct Idle(Sender<Duration>);
