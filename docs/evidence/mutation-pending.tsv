@@ -99,4 +99,8 @@ slice/classic-receive-timeout-2	15e1c682	431	none	none	431 not run (Q-X-23)	PEND
 slice/classic-receive-timeout-3	2de04181	431	none	none	431 not run (Q-X-23)	PENDING
 slice/classic-receive-timeout-4	be79abec	431	none	none	431 not run (Q-X-23)	PENDING
 chore/register-sup-8-util-009	-	0	none	none	0 selected (documentation only); none run (Q-X-23)	PENDING
-slice/classic-throwable-payload-1	03be6289	434	death-pact-carries-no-dead (death-pact-names-the-watcher re-anchored)	none	434 not run (Q-X-23)	PENDING
+slice/classic-deathwatch-1	d06161ec	434	poison-pill-reaches-receive	none	434 not run (Q-X-23); test-only and recorded cases, characterisation (no RED)	PENDING
+slice/classic-constructor-children-1	bf6ed16a	434	constructor-child-restarted-with-the-survivors	none	434 not run (Q-X-23)	PENDING
+slice/classic-constructor-children-2	bb300b91	434	none	none	434 not run (Q-X-23)	PENDING
+slice/classic-constructor-children-3	ae1c5f58	435	creation-made-again-keeps-the-children	none	435 not run (Q-X-23)	PENDING
+slice/classic-constructor-children-4	8c6cf0b9	435	none	none	435 not run (Q-X-23)	PENDING

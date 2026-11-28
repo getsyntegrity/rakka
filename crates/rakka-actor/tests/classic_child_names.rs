@@ -1,8 +1,8 @@
 // Derived from Apache Pekko 2.0.0 actor-tests/src/test/scala/org/apache/pekko/actor/LocalActorRefProviderSpec.scala:133-165, actor-tests/src/test/scala/org/apache/pekko/actor/SupervisorMiscSpec.scala:101-141 and actor-tests/src/test/scala/org/apache/pekko/actor/ActorRefSpec.scala:465-477 (Apache-2.0).
 //! Child names (AC-REF-009.2) and child lookup (AC-REF-010).
 //!
-//! The Scala specs create their child in the actor's constructor; a `Props` factory gets no `ActorContext` here (Q-CELL-8), so
-//! these ports create it in `pre_start`.
+//! The Scala specs create their child in the actor's constructor; these ports still create it in `pre_start`. They were written
+//! before `Props::new_with_context` (Q-CELL-8) existed and have not been moved to it.
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
