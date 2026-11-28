@@ -1,0 +1,1 @@
+{"system": "sys", "steps": [{"op": "subscribe", "channel": "debug", "as": "d", "source": "pekko://sys/user/a"}, {"op": "spawn", "name": "a", "as": "a", "behavior": {"kind": "log", "throw-in-prestart": true}}, {"op": "await-events", "target": "d", "count": 1}, {"op": "await-quiet", "target": "d", "count": 1, "ms": 300}], "debug-lifecycle": true}
