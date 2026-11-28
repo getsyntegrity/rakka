@@ -144,19 +144,31 @@ impl Actor for Slow {
     }
 }
 
-/// Fails on a message; its `postRestart` leaves a child that is still stopping and fails the restart.
+/// Says when it is stopped.
+struct SaysItStopped(Sender<()>);
+impl Actor for SaysItStopped {
+    fn post_stop(&mut self, _: &mut ActorContext) {
+        self.0.send(()).unwrap();
+    }
+}
+
+/// Fails on a message; its `postRestart` fails the restart, leaving a child that is still stopping and one that only the
+/// stop of this actor ends.
 struct FailsRestartWithAChildStopping {
     gate: Arc<Mutex<Receiver<()>>>,
+    stopped: Sender<()>,
     /// held by the props too, so it is dropped with the cell
     _released: Arc<DropSignal>,
 }
 impl Actor for FailsRestartWithAChildStopping {
     fn post_restart(&mut self, ctx: &mut ActorContext, _: &Throwable) {
-        let gate = self.gate.clone();
+        let (gate, stopped) = (self.gate.clone(), self.stopped.clone());
         let slow = ctx
             .actor_of(Props::new(move || Slow(gate.clone())))
             .unwrap();
         ctx.stop(&slow);
+        ctx.actor_of(Props::new(move || SaysItStopped(stopped.clone())))
+            .unwrap();
         throw(Throwable::illegal_state("postRestart"));
     }
     fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
@@ -203,10 +215,12 @@ fn an_actor_stopped_while_its_restart_waits_for_children_is_released() {
         .unwrap();
     let (open, gate) = channel();
     let (released, dropped) = channel();
+    let (stopped, others_stopped) = channel();
     let gate = Arc::new(Mutex::new(gate));
     let signal = Arc::new(DropSignal(released));
     let props = Props::new(move || FailsRestartWithAChildStopping {
         gate: gate.clone(),
+        stopped: stopped.clone(),
         _released: signal.clone(),
     });
     let (born, child) = channel();
@@ -221,6 +235,8 @@ fn an_actor_stopped_while_its_restart_waits_for_children_is_released() {
     );
     // queued behind that decision: the `Recreate` reaches the child before the stop does
     supervisor.tell(Order::Stop(child.clone()), None);
+    // the child has begun to stop, so the `Recreate` before that found the gated child still there
+    next(&others_stopped);
     open.send(()).unwrap();
     wait_until("the child to stop", || child.is_terminated());
     drop(child);
