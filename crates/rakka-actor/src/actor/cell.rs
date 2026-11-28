@@ -549,15 +549,21 @@ impl ActorCell {
         reporter_class(self.st.lock().unwrap().actor_class)
     }
 
-    /// `ActorCell.handleException` for a failed dispatch (`Dispatch.scala:136-148`): the sender swallows the exception and reports it.
+    /// `ActorCell.handleException` for a failed dispatch (`Dispatch.scala:136-148`): the sender swallows the exception and reports
+    /// it, naming an interrupted send apart.
     fn swallow_failed_send(&self, cause: Throwable) {
+        let message = if cause.is_interruption() {
+            "interrupted during message send"
+        } else {
+            "swallowing exception during message send"
+        };
         report_dispatch_failure(
             &self.system.events,
             ErrorEvent {
                 cause,
                 log_source: self.path.to_string(),
                 log_class: self.log_class(),
-                message: Some("swallowing exception during message send".to_owned()),
+                message: Some(message.to_owned()),
             },
         );
     }
@@ -757,7 +763,7 @@ impl ActorCell {
         }
         self.parent.send_system(SystemMessage::Failed {
             child: self.self_ref(),
-            cause,
+            cause: Throwable::reported_to_supervisor(cause),
         });
     }
 
@@ -900,7 +906,19 @@ impl ActorCell {
     }
 
     /// `ActorInitializationException(self, "exception during creation, root cause message: [..]", cause)` (`ActorCell.create`).
+    /// An interrupted creation is `setFailedFatally` instead: the failure keeps no perpetrator, so `fault_create` refuses
+    /// to make the actor again.
     fn creation_failure(&self, thrown: Throwable) -> Throwable {
+        if thrown.is_interruption() {
+            self.st.lock().unwrap().failed = FailedInfo::FailedFatally;
+            let text = format!("{}: interruption during creation", self.path);
+            return Throwable::new(
+                "org.apache.pekko.actor.ActorInitializationException",
+                Some(&text),
+            )
+            .with_cause(thrown)
+            .of_actor(self.self_ref());
+        }
         let mut root_cause = &thrown; // `rootCauseOf`
         while let Some(cause) = &root_cause.cause {
             root_cause = cause;

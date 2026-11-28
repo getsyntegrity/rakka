@@ -27,6 +27,8 @@ enum Fault {
     DequeueAndHasMessages,
     /// `enqueue` throws for the `Error` events a subscriber receives.
     EnqueueOfErrors,
+    /// `enqueue` of "bad" throws `InterruptedException`.
+    InterruptedEnqueue,
 }
 
 fn boom(what: &str) -> ! {
@@ -53,6 +55,10 @@ impl MessageQueue for FaultyQueue {
             || self.fault == Fault::EnqueueOfErrors && envelope.message.is::<ErrorEvent>()
         {
             boom("enqueue");
+        }
+        if self.fault == Fault::InterruptedEnqueue && is_bad(&envelope) {
+            let class = "java.lang.InterruptedException";
+            throw(Throwable::new(class, Some("enqueue boom")));
         }
         self.inner.enqueue(receiver, envelope)
     }
@@ -216,6 +222,20 @@ fn an_enqueue_that_throws_does_not_reach_the_caller_of_tell() {
     scenario.wait_for_log(&["a", "c"]);
     scenario.wait_for_observed(&[
         "pekko://tq-enqueue/user/a|java.lang.IllegalStateException: enqueue boom|swallowing exception during message send",
+    ]);
+}
+
+/// `Dispatch.handleException` (`Dispatch.scala:136-141`) names an interrupted send apart.
+#[test]
+fn an_enqueue_that_is_interrupted_is_reported_as_an_interrupted_send() {
+    let scenario = Scenario::new("tq-interrupted", Fault::InterruptedEnqueue);
+    scenario.tell("a");
+    scenario.wait_for_log(&["a"]);
+    scenario.tell("bad");
+    scenario.tell("c");
+    scenario.wait_for_log(&["a", "c"]);
+    scenario.wait_for_observed(&[
+        "pekko://tq-interrupted/user/a|java.lang.InterruptedException: enqueue boom|interrupted during message send",
     ]);
 }
 
