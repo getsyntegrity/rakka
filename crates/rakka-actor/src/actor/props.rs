@@ -107,10 +107,13 @@ pub fn default_pre_restart<A: Actor + ?Sized>(
     actor.post_stop(ctx);
 }
 
+/// The user's factory as the cell runs it: with the context of the cell that gets the instance.
+type ActorFactory = Arc<dyn Fn(&mut ActorContext) -> Box<dyn Actor> + Send + Sync>;
+
 /// `org.apache.pekko.actor.Props`: how to create an actor instance.
 #[derive(Clone)]
 pub struct Props {
-    factory: Arc<dyn Fn(&mut ActorContext) -> Box<dyn Actor> + Send + Sync>,
+    factory: ActorFactory,
     /// `Props.mailbox`: the type that builds the queue of the actor's mailbox; `None` is the default `UnboundedMailbox`.
     mailbox: Option<Arc<dyn MailboxType>>,
     /// `Props.deploy.mailbox`: the id of the mailbox to resolve when the actor is created.
