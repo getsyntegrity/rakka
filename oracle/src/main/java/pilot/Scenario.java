@@ -68,6 +68,27 @@ final class Scenario {
       return new java.util.TreeMap<>(refs).entrySet().stream().filter(e -> e.getValue().equals(r)).map(Map.Entry::getKey).findFirst().orElse(null);
     }
 
+    /** The constructor arguments of a runtime exception, as an extractor binds them (`case DeathPactException(dead)`). */
+    String payloadJson(Throwable e) {
+      if (e instanceof org.apache.pekko.actor.DeathPactException)
+        return referred("dead", ((org.apache.pekko.actor.DeathPactException) e).dead());
+      if (!(e instanceof org.apache.pekko.actor.ActorInitializationException)) return "";
+      String fields = referred("actor", ((org.apache.pekko.actor.ActorInitializationException) e).getActor());
+      if (e instanceof org.apache.pekko.actor.PreRestartException)
+        fields += ",\"originalCause\":" + Cli.Json.str(((org.apache.pekko.actor.PreRestartException) e).originalCause().toString());
+      if (e instanceof org.apache.pekko.actor.PostRestartException) {
+        org.apache.pekko.actor.PostRestartException post = (org.apache.pekko.actor.PostRestartException) e;
+        fields += ",\"originalCause\":" + Cli.Json.str(post.originalCause().toString()) + ",\"originalRestartCause\":"
+            + Cli.Json.str(org.apache.pekko.actor.OriginalRestartException$.MODULE$.unapply(post).get().toString());
+      }
+      return fields;
+    }
+
+    private String referred(String name, ActorRef of) {
+      String is = labelOf(of);
+      return ",\"" + name + "\":" + Cli.Json.str(of.toString()) + ",\"is\":" + (is == null ? "null" : Cli.Json.str(is));
+    }
+
     void add(String label, String json) { events.computeIfAbsent(label, k -> new CopyOnWriteArrayList<>()).add(json); }
     List<String> of(String label) { return events.computeIfAbsent(label, k -> new CopyOnWriteArrayList<>()); }
   }
@@ -242,7 +263,7 @@ final class Scenario {
             // `log-decisions`: record what the decider saw (the cause) and what it chose; off by default so older recordings stay valid
             if (Boolean.TRUE.equals(sup.get("log-decisions")))
               ctx.add(label, "{\"ev\":\"decide\",\"cause\":" + Cli.Json.str(reasonStr(e)) + ",\"directive\":" + Cli.Json.str(chosen.toString())
-                  + (Boolean.TRUE.equals(sup.get("log-payload")) ? payloadJson(e) : "") + "}"); // `log-payload`: and what it extracts
+                  + (Boolean.TRUE.equals(sup.get("log-payload")) ? ctx.payloadJson(e) : "") + "}"); // `log-payload`: and what it extracts
             if (sup.get("hold") != null) { // the decision stays pending until the harness opens the hold
               ctx.life.add(label + ":holding");
               try { ctx.hold((String) sup.get("hold")).await(30, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); }
@@ -289,19 +310,6 @@ final class Scenario {
     }
 
     private static String reasonStr(Throwable t) { return t.getClass().getName() + (t.getMessage() == null ? "" : ": " + t.getMessage()); }
-
-    /** The constructor arguments of a runtime exception, as an extractor binds them (`case DeathPactException(dead)`). */
-    private String payloadJson(Throwable e) {
-      if (e instanceof org.apache.pekko.actor.DeathPactException) {
-        ActorRef dead = ((org.apache.pekko.actor.DeathPactException) e).dead();
-        return ",\"dead\":" + Cli.Json.str(dead.toString()) + "," + isJson(dead);
-      }
-      if (e instanceof org.apache.pekko.actor.ActorInitializationException) {
-        ActorRef actor = ((org.apache.pekko.actor.ActorInitializationException) e).getActor();
-        return ",\"actor\":" + Cli.Json.str(actor.toString()) + "," + isJson(actor);
-      }
-      return "";
-    }
 
     @Override public void preRestart(Throwable reason, java.util.Optional<Object> message) throws Exception {
       // `default-pre-restart`: Pekko's own preRestart with nothing recorded, as for an actor that does not override it
@@ -479,7 +487,8 @@ final class Scenario {
     private final Ctx ctx;
     private final String watch;
     private final boolean causes;
-    ErrorCollector(String label, String prefix, String watch, boolean causes, Ctx ctx) { this.label = label; this.prefix = prefix; this.watch = watch; this.causes = causes; this.ctx = ctx; }
+    private final boolean payload; // `payload`: the constructor arguments of the published cause
+    ErrorCollector(String label, String prefix, String watch, boolean causes, boolean payload, Ctx ctx) { this.label = label; this.prefix = prefix; this.watch = watch; this.causes = causes; this.payload = payload; this.ctx = ctx; }
     /** `causes`: the `getCause` chain below the published cause. */
     private String causedBy(Throwable cause) {
       if (!causes) return "";
@@ -495,7 +504,7 @@ final class Scenario {
               // which thread of the dispatcher ran the turn is not part of the report of an uncaught error
               + ",\"message\":" + (e.message() == null ? "null" : Cli.Json.str(String.valueOf(e.message()).replaceAll("^(Uncaught error from thread \\[.*-)\\d+\\]$", "$1N]")))
               + ",\"ofActorClass\":" + (e.logClass() == Scripted.class) + ",\"cause\":" + Cli.Json.str(e.cause().getClass().getName())
-              + (e.cause().getClass().getName().endsWith("NoCause$") ? "" : ",\"causeText\":" + Cli.Json.str(e.cause().toString())) + causedBy(e.cause()) + strategyOf(e.logClass()) + "}");
+              + (e.cause().getClass().getName().endsWith("NoCause$") ? "" : ",\"causeText\":" + Cli.Json.str(e.cause().toString())) + causedBy(e.cause()) + (payload ? ctx.payloadJson(e.cause()) : "") + strategyOf(e.logClass()) + "}");
       }).match(org.apache.pekko.event.Logging.Warning.class, w -> {
         if (String.valueOf(w.message()).startsWith(prefix))
           ctx.add(label, "{\"ev\":\"warning\",\"source\":" + Cli.Json.str(w.logSource()) + ",\"message\":" + (w.message() == null ? "null" : Cli.Json.str(String.valueOf(w.message())))
@@ -650,7 +659,7 @@ final class Scenario {
           boolean logs = "logs".equals(st.get("channel"));
           boolean errors = logs || "errors".equals(st.get("channel"));
           ActorRef c = system.actorOf(errors
-              ? Props.create(ErrorCollector.class, () -> new ErrorCollector(label, (String) st.get("prefix"), (String) st.get("watch"), Boolean.TRUE.equals(st.get("causes")), ctx))
+              ? Props.create(ErrorCollector.class, () -> new ErrorCollector(label, (String) st.get("prefix"), (String) st.get("watch"), Boolean.TRUE.equals(st.get("causes")), Boolean.TRUE.equals(st.get("payload")), ctx))
               : Props.create(Collector.class, () -> new Collector(label, Boolean.TRUE.equals(st.get("log-text")), ctx)));
           ctx.refs.put(label, c);
           system.eventStream().subscribe(c, errors ? org.apache.pekko.event.Logging.Error.class
