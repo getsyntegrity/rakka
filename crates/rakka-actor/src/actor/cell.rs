@@ -1224,10 +1224,16 @@ impl ActorCell {
 
     /// `if (system.settings.DebugLifecycle) publish(Debug(self.path.toString, clazz(actor), message))`.
     fn publish_lifecycle(&self, message: &str) {
+        let instance_class = self.st.lock().unwrap().actor_class;
+        self.publish_lifecycle_of(instance_class, message);
+    }
+
+    /// [`publish_lifecycle`](Self::publish_lifecycle) for an instance of `instance_class`, which may be gone from the cell.
+    fn publish_lifecycle_of(&self, instance_class: Option<&'static str>, message: &str) {
         if self.system.settings.debug_lifecycle {
             let debug = DebugEvent {
                 log_source: self.path.to_string(),
-                log_class: self.log_class(),
+                log_class: reporter_class(instance_class),
                 message: message.to_owned(),
             };
             self.publish_unguarded(|events| events.publish_debug(debug));
@@ -1352,6 +1358,7 @@ impl ActorCell {
                 self.status.suspend(); // suspendNonRecursive
                 // `setFailed(self)`: no failure is propagated during shutdown, and no child is the perpetrator any more
                 self.st.lock().unwrap().failed.set_failed(None);
+                self.publish_lifecycle("stopping");
             }
         } else {
             *self.children.lock().unwrap() = Children::Terminated; // setTerminated()
@@ -1372,6 +1379,8 @@ impl ActorCell {
             let message = thrown.message.clone();
             self.publish_caused_error(thrown, message);
         }
+        // "stopped" comes after the notifications and names the class of the instance, which leaves the cell first
+        let stopped_class = self.st.lock().unwrap().actor_class;
         self.remove_actor();
         // `clearFieldsForTermination`: what is still deferred is forgotten, it does not even become a dead letter
         let forgotten = std::mem::take(&mut self.st.lock().unwrap().deferred);
@@ -1404,6 +1413,7 @@ impl ActorCell {
             });
         self.tell_watchers_we_died();
         self.unwatch_watched_actors();
+        self.publish_lifecycle_of(stopped_class, "stopped");
         // the repointable reference holds this cell: let go of it so the pair can be freed (Pekko relies on the GC)
         let released = self
             .outer
