@@ -319,7 +319,7 @@
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
-| Q-CELL-11 | accepted_with_changes (2026-11-29): Autorización de registro (2026-11-29): «Q-CELL-11 — Autorizo su registro en owner-decisions.tsv, conforme a la alternativa B previamente aceptada. No excluyas… | 1: AC-SUP-017 | — | — | `classic-cell` |
+| Q-CELL-11 | accepted_with_changes (2026-11-28): Autorización de registro (2026-11-28): «Q-CELL-11 — Autorizo su registro en owner-decisions.tsv, conforme a la alternativa B previamente aceptada. No excluyas… | 1: AC-SUP-017 | — | — | `classic-cell` |
 | Q-DW-5 | accepted_with_changes (2026-11-28): ACCEPTED WITH CHANGES, alternativa (b). Implementar una carga tipada que permita representar los datos específicos de las excepciones, incluyendo dead y… | 1: AC-SUP-017 | — | — | `classic-cell` |
 | Q-SUP-1 | accepted_with_changes (2026-11-27): ACCEPTED, alternativa (d), con condiciones. Mantener Throwable e incorporar clasificación y jerarquía suficiente para reproducir los deciders de Pekko.… | 4: AC-SUP-004, AC-SUP-012, AC-SUP-017, AC-SUP-021 | Bloquea: `impl` de AC-SUP-004/012/017 y, indirectamente, AC-SUP-001/003/008/013/018/021 y AC-CELL-002.2/007.4. | Puede avanzar: la planificación de ciclo de vida sin deciders, AC-SUP-006.x (aritmética) y DW. Decidir junto con Q-X-5. | `classic-cell` |
 | Q-SUP-6 | accepted_with_changes (2026-11-28): ACCEPTED WITH CHANGES, alternativa (a). Supervisar los fallos recuperables que puedan representarse y capturarse en Rust. Preservar la clasificación… | 2: AC-SUP-004, AC-SUP-005 | — | — | `classic-cell` |
@@ -380,7 +380,7 @@
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
-| Q-CELL-11 | accepted_with_changes (2026-11-29): Autorización de registro (2026-11-29): «Q-CELL-11 — Autorizo su registro en owner-decisions.tsv, conforme a la alternativa B previamente aceptada. No excluyas… | 2: AC-CELL-004, AC-DW-007 | — | — | `classic-cell` |
+| Q-CELL-11 | accepted_with_changes (2026-11-28): Autorización de registro (2026-11-28): «Q-CELL-11 — Autorizo su registro en owner-decisions.tsv, conforme a la alternativa B previamente aceptada. No excluyas… | 2: AC-CELL-004, AC-DW-007 | — | — | `classic-cell` |
 | Q-DW-3 | accepted (2026-11-26): aceptar (a): igualdad por tipo concreto y valor mediante PartialEq: watch_with<M: Any + PartialEq + Send + Sync>(ref, msg). Se aceptan explícitamente las… | 1: AC-DW-005 | Bloquea AC-DW-005. | — | `classic-cell` |
 | Q-DW-4 | accepted (2026-11-26): aceptar (a): en la IllegalStateException de watch / watchWith, String y &str se muestran por valor y cualquier otro tipo por su nombre Rust, sin cotas nuevas… | 1: AC-DW-005 | Bloquea el cierre de AC-DW-005. | — | `classic-cell` |
 | Q-DW-5 | accepted_with_changes (2026-11-28): ACCEPTED WITH CHANGES, alternativa (b). Implementar una carga tipada que permita representar los datos específicos de las excepciones, incluyendo dead y… | 1: AC-DW-007 | — | — | `classic-cell` |
