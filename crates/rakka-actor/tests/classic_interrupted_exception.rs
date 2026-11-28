@@ -1,6 +1,6 @@
 // Derived from Apache Pekko 2.0.0 actor/src/main/scala/org/apache/pekko/actor/dungeon/FaultHandling.scala:226-234, actor/src/main/scala/org/apache/pekko/actor/ActorCell.scala:677-681 and actor-tests/src/test/scala/org/apache/pekko/actor/dispatch/ActorModelSpec.scala:423-456 (Apache-2.0).
 //! A thrown `java.lang.InterruptedException`, with real actors. Only what is observable without the interrupt flag of a JVM
-//! thread, which has no counterpart here (Owner, 2026-11-28). Expected values: Pekko 2.0.0, `cases/scenario-interrupted.jsonl`.
+//! thread, which has no counterpart here (Owner, 2026-11-28). Expected values: Pekko 2.0.0.
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
