@@ -226,8 +226,8 @@ MUTANTS = {
     ),
     "failed-restart-still-restarts-survivors": (
         "src/actor/cell.rs",
-        "self.fail_restart(thrown, &cause, &survivors);\n            return;\n        }\n        for",
-        "self.fail_restart(thrown, &cause, &survivors);\n        }\n        for",
+        "self.fail_restart(thrown, &cause, &survivors);\n            return;",
+        "self.fail_restart(thrown, &cause, &survivors);\n            for survivor in survivors {\n                survivor.send_system(SystemMessage::Recreate {\n                    cause: cause.clone(),\n                });\n            }\n            return;",
         "the survivors are restarted although the parent's `postRestart` failed",
     ),
     "waiting-cell-does-not-defer-system-messages": (
@@ -2694,6 +2694,19 @@ MUTANTS = {
     'waiting-cell-takes-failed-at-once': ('src/dispatch/sysmsg.rs',
         'Self::Failed { .. } | Self::Recreate { .. }',
         'Self::Recreate { .. }', 'a restarting supervisor decides about a failed child while it waits'),
+    'lifecycle-debug-ignores-the-setting': ('src/actor/cell.rs',
+        'if self.system.settings.debug_lifecycle {',
+        'if true {', 'the lifecycle debug events are published although `debug.lifecycle` is off'),
+    'restarting-is-not-reported': ('src/actor/cell.rs',
+        'self.publish_lifecycle("restarting");',
+        '', 'an actor that restarts publishes no "restarting"'),
+    'restarted-is-not-reported': ('src/actor/cell.rs',
+        'self.publish_lifecycle("restarted");',
+        '', 'a restart that went well publishes no "restarted"'),
+    'debug-lifecycle-config-is-ignored': ('src/actor/system.rs',
+        'debug_lifecycle: config.debug_lifecycle,',
+        '', '`pekko.actor.debug.lifecycle` of the configuration does not reach the actors (killed by an integration test, see '
+        'UNIT_MUTANTS: the replay harness sets the runtime setting itself)'),
     'waiting-cell-defers-supervise': ('src/dispatch/sysmsg.rs',
         'Self::Failed { .. } | Self::Recreate { .. }',
         'Self::Failed { .. } | Self::Supervise { .. } | Self::Recreate { .. }',
@@ -2818,6 +2831,7 @@ def classify_evaluation(ev):
 # Mutants that the replay cannot see because they need an interleaving of two threads: they are killed by a deterministic
 # unit test (no threads, no sleeps) that the harness runs instead of the replay.
 UNIT_MUTANTS = {
+    "debug-lifecycle-config-is-ignored": ("test:classic_lifecycle_debug", "debug_lifecycle_on_reports_a_restart_with_the_class_of_the_actor"),
     "creation-again-for-another-failure-is-accepted": ("actor::cell::fault_create_tests", "creating_again_for_a_failure_of_another_actor_fails_the_actor"),
     "restart-failure-drops-the-original-cause": ("test:classic_exception_original_cause", "the_original_restart_cause_is_found_through_nested_restart_failures"),
     "pre-restart-failure-keeps-no-original-cause": ("test:classic_exception_actor", "the_exceptions_of_a_failed_restart_name_the_actor_that_restarted"),
