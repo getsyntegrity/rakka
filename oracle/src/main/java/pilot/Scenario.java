@@ -82,6 +82,8 @@ final class Scenario {
       return "{\"identity\":" + msgJson(i.correlationId()) + ",\"ref\":"
           + (i.ref().isDefined() ? Cli.Json.str(i.ref().get().path().toString()) : "null") + "}";
     }
+    if (m instanceof org.apache.pekko.actor.ReceiveTimeout)
+      return "{\"receiveTimeout\":" + ((org.apache.pekko.actor.ReceiveTimeout) m).timeout().toMillis() + "}";
     // a system message is private to Pekko, so a subscriber cannot name it: `?`, as the Rust harness renders what it cannot name
     // (`Failed` keeps its class: the harness names it)
     if (m instanceof org.apache.pekko.dispatch.sysmsg.SystemMessage && !(m instanceof org.apache.pekko.dispatch.sysmsg.Failed))
@@ -90,7 +92,8 @@ final class Scenario {
   }
 
   /** Config that lets {@code log.error} publish: level ERROR and no logger of its own besides the stdout one. */
-  static final String PUBLISH_LOG_ERRORS = "pekko.loglevel = ERROR\npekko.loggers = [\"org.apache.pekko.event.Logging$StandardOutLogger\"]\n";
+  // `use-slf4j = off`: with SLF4J on the classpath Pekko swaps in its filter, which has no binding here and drops everything
+  static final String PUBLISH_LOG_ERRORS = "pekko.loglevel = ERROR\npekko.use-slf4j = off\npekko.loggers = [\"org.apache.pekko.event.Logging$StandardOutLogger\"]\n";
 
   /** Discards what Pekko prints to standard output by itself (the log events still queued when /system stops, with their time stamps)
    *  until closed. Must be opened before the first Scala print, which keeps the stream it finds. */
@@ -155,11 +158,31 @@ final class Scenario {
       Object shape = cfg.get("throw-in-prestart");
       // `spawn-in-prestart: name`: a child made by `preStart`, before it can fail; `"once"` fails only the first `preStart` of the label
       if (cfg.get("spawn-in-prestart") != null) getContext().actorOf(Props.create(Noop.class), (String) cfg.get("spawn-in-prestart"));
-      if ("once".equals(shape) && ctx.failedPreStart.add(label)) throw new IllegalStateException("init");
+      applyReceiveTimeout("pre-start");
+      if ("once".equals(shape) && ctx.failedPreStart.add(label)) {
+        applyReceiveTimeout("failing-pre-start");
+        throw new IllegalStateException("init");
+      }
       if (Boolean.TRUE.equals(shape)) throw new IllegalStateException("init");
       if ("nested".equals(shape)) throw new IllegalStateException("init", new IllegalArgumentException("root"));
       if ("invocation".equals(shape)) throw new java.lang.reflect.InvocationTargetException(new IllegalStateException("inner"));
       if ("no-message".equals(shape)) throw new IllegalStateException();
+    }
+
+    /** `receive-timeout: {"<moment>": ms | [ms, ...]}`: sets each in turn, 0 turning it off. The moments: `pre-start`,
+     *  `failing-pre-start` (the first `preStart` of a `throw-in-prestart: "once"`), `restart` (in `postRestart`), `timeout` (a
+     *  ReceiveTimeout was received) and a message text. */
+    @SuppressWarnings("unchecked")
+    private void applyReceiveTimeout(String moment) {
+      Map<String, Object> rules = (Map<String, Object>) cfg.get("receive-timeout");
+      Object rule = rules == null ? null : rules.get(moment);
+      if (rule == null) return;
+      for (Object ms : rule instanceof List ? (List<Object>) rule : List.of(rule)) setReceiveTimeoutMillis((Long) ms);
+    }
+
+    private void setReceiveTimeoutMillis(long ms) {
+      getContext().setReceiveTimeout(ms == 0 ? scala.concurrent.duration.Duration.Undefined()
+          : scala.concurrent.duration.Duration.create(ms, TimeUnit.MILLISECONDS));
     }
 
     /** `supervisor: {"log-calls": bool (records each call of this method), "throw-on-call": n (the n-th call of the label throws), "logging": bool (`loggingEnabled`), "decider-throws": bool, "strategy": "one-for-one"|"all-for-one", "hold": gate, "max": n, "log-decisions": bool, "decider": {"<exception message>": "resume"|"restart"|"stop"|"escalate"}}`: a OneForOneStrategy for this actor's children.
@@ -262,6 +285,7 @@ final class Scenario {
       ctx.life.add(label + ":post-restart");
       Object fails = cfg.get("throw-in-post-restart"); // `true`, or `"once"`: only the first postRestart of this label
       if (Boolean.TRUE.equals(fails) || ("once".equals(fails) && ctx.failedPostRestart.add(label))) throw new IllegalStateException("post-restart"); // `throw-in-post-restart`
+      applyReceiveTimeout("restart");
       if (Boolean.TRUE.equals(cfg.get("post-restart-without-pre-start"))) return; // an override that does not call super
       super.postRestart(reason); // default: preStart
     }
@@ -369,6 +393,9 @@ final class Scenario {
       ctx.add(label, "{\"ev\":\"received\",\"msg\":" + msgJson(m) + ",\"sender\":" + Cli.Json.str(getSender().path().toString())
           + (Boolean.TRUE.equals(cfg.get("numbered")) ? ",\"n\":" + (++received) : "") + "}");
       ctx.order.add(label + ":" + m);
+      applyReceiveTimeout(m instanceof org.apache.pekko.actor.ReceiveTimeout ? "timeout" : String.valueOf(m));
+      // `throw-on: "@timeout"` fails on a ReceiveTimeout
+      if (m instanceof org.apache.pekko.actor.ReceiveTimeout && throwsOn("@timeout")) throw new IllegalStateException("timeout");
       if (throwsOn(m)) throw new IllegalStateException((String) m);
       // `throw-class: {"<message>": "<kind>"}`: the message throws the throwable of that kind (`ThrownClasses`)
       @SuppressWarnings("unchecked") Map<String, String> classes = (Map<String, String>) cfg.get("throw-class");
@@ -423,7 +450,8 @@ final class Scenario {
       return receiveBuilder().match(org.apache.pekko.event.Logging.Error.class, e -> {
         if (String.valueOf(e.message()).startsWith(prefix))
           ctx.add(label, "{\"ev\":\"error\",\"source\":" + Cli.Json.str(e.logSource())
-              + ",\"message\":" + (e.message() == null ? "null" : Cli.Json.str(String.valueOf(e.message())))
+              // which thread of the dispatcher ran the turn is not part of the report of an uncaught error
+              + ",\"message\":" + (e.message() == null ? "null" : Cli.Json.str(String.valueOf(e.message()).replaceAll("^(Uncaught error from thread \\[.*-)\\d+\\]$", "$1N]")))
               + ",\"ofActorClass\":" + (e.logClass() == Scripted.class) + ",\"cause\":" + Cli.Json.str(e.cause().getClass().getName())
               + (e.cause().getClass().getName().endsWith("NoCause$") ? "" : ",\"causeText\":" + Cli.Json.str(e.cause().toString())) + causedBy(e.cause()) + strategyOf(e.logClass()) + "}");
       }).match(org.apache.pekko.event.Logging.Warning.class, w -> {
@@ -467,6 +495,8 @@ final class Scenario {
     Map<String, Object> sc = (Map<String, Object>) Jv.parse(text);
     StringBuilder out = new StringBuilder("{\"system\":");
     String hocon = "pekko.loglevel = OFF\npekko.stdout-loglevel = OFF\n" + ChildNames.HOCON;
+    // `log-errors`: what Pekko reports through `log.error` is published too (the port publishes it whatever the log level)
+    if (Boolean.TRUE.equals(sc.get("log-errors"))) hocon += PUBLISH_LOG_ERRORS;
     Map<String, Object> disp = (Map<String, Object>) sc.get("dispatcher");
     if (disp != null) {
       hocon += "pekko.actor.default-dispatcher.executor = \"thread-pool-executor\"\n"

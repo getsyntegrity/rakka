@@ -13,3 +13,9 @@ RED observed while developing, in order (the tests were later reorganised and co
 GREEN: all of them, with the lib and receive timeout integration tests. Pekko reports a refused schedule after a message as an uncaught
 error (`ForkJoinExecutorConfigurator.scala:82-95`, `ActorSystem.scala:875-880`). An earlier claim that it reports nothing was wrong: the
 oracle's `PUBLISH_LOG_ERRORS` lacked `pekko.use-slf4j = off`, which dropped every `log.error`.
+
+## Recorded parity
+
+20 cases (cases/scenario-receive-timeout.jsonl) recorded from Pekko 2.0.0 on JDK 17 by rust-anything app record; with the other rt-* cases,
+30 runs each on the oracle and on Rust, byte-identical. With `use-slf4j = off` added to `PUBLISH_LOG_ERRORS` the 41 mb-* recordings still
+match the oracle. No mutant was run (Q-X-23).
