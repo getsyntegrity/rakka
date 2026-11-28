@@ -1,0 +1,1 @@
+{"system": "sys", "steps": [{"op": "subscribe", "channel": "errors", "prefix": "", "as": "errs"}, {"op": "spawn", "name": "a", "as": "a", "behavior": {"kind": "log", "receive-timeout": {"pre-start": 200}, "throw-on": "@timeout", "pre-restart-throws": "pr"}}, {"op": "await-events", "target": "a", "count": 1}, {"op": "await-events", "target": "errs", "count": 2}]}

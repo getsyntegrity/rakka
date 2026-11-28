@@ -19,7 +19,7 @@ use crate::json::{Value, parse_value, write_str, write_text};
 use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{
     Actor, ActorContext, ActorIdentity, AnyMessage, Identify, Kill, PoisonPill, Props,
-    default_pre_restart,
+    ReceiveTimeout, default_pre_restart,
 };
 use rakka_actor::actor::supervision::{
     AllForOneStrategy, Directive, OneForOneStrategy, SupervisorStrategy,
@@ -100,6 +100,8 @@ enum Msg {
     Identity(String, Option<String>),
     /// a [`WatchMsg`]
     Custom(String),
+    /// a [`ReceiveTimeout`]: its duration in milliseconds
+    ReceiveTimeout(u128),
     Unknown,
 }
 
@@ -110,6 +112,8 @@ fn msg_of(m: &AnyMessage) -> Msg {
         let correlation = i.correlation_id.downcast_ref::<String>().cloned();
         let path = i.actor_ref.as_ref().map(path_str);
         Msg::Identity(correlation.unwrap_or_default(), path)
+    } else if let Some(received) = m.downcast_ref::<ReceiveTimeout>() {
+        Msg::ReceiveTimeout(received.timeout.as_millis())
     } else if m.is::<Kill>() {
         Msg::Class("org.apache.pekko.actor.Kill$")
     } else if let Some(custom) = m.downcast_ref::<WatchMsg>() {
@@ -142,6 +146,7 @@ fn msg_json(out: &mut String, m: &Msg) {
             write_text(out, name);
             out.push('}');
         }
+        Msg::ReceiveTimeout(ms) => out.push_str(&format!("{{\"receiveTimeout\":{ms}}}")),
         Msg::Unknown => out.push_str("{\"class\":\"?\"}"),
     }
 }
@@ -412,6 +417,8 @@ struct Behavior {
     throw_in_first_prestart: bool,
     /// `spawn-in-prestart: name`: a child made by `preStart`, before it can fail
     spawn_in_prestart: Option<String>,
+    /// `receive-timeout: {<moment>: ms | [ms, ...]}`: sets each in turn, 0 turning it off (the moments: see Scenario.java)
+    receive_timeout: HashMap<String, Vec<u64>>,
     /// `throw-in-post-restart`: `postRestart` records its event and then throws IllegalStateException("post-restart")
     throw_in_post_restart: bool,
     /// `throw-in-post-restart: "once"`: only the first `postRestart` of the label throws
@@ -446,6 +453,25 @@ struct Behavior {
     post_restart_without_pre_start: bool,
     /// `same-instance`: the factory hands out the instance it made the first time (see `SameInstance`)
     same_instance: bool,
+}
+
+/// Which thread of the dispatcher ran the turn is not part of the report of an uncaught error: its number is printed as `N`.
+fn without_thread_number(message: &str) -> String {
+    match message
+        .strip_prefix("Uncaught error from thread [")
+        .and(message.strip_suffix(']'))
+    {
+        Some(open) => format!("{}N]", open.trim_end_matches(|c: char| c.is_ascii_digit())),
+        None => message.to_owned(),
+    }
+}
+
+fn millis_of(rule: &Value) -> Vec<u64> {
+    match rule {
+        Value::Number(ms) => vec![*ms as u64],
+        Value::Array(many) => many.iter().flat_map(millis_of).collect(),
+        _ => Vec::new(),
+    }
 }
 
 /// A command the harness asks an actor to run inside its own context (`do` op).
@@ -522,6 +548,13 @@ impl Behavior {
             throw_in_prestart: v.get("throw-in-prestart").and_then(thrown_by_pre_start),
             throw_in_first_prestart: s("throw-in-prestart").as_deref() == Some("once"),
             spawn_in_prestart: s("spawn-in-prestart"),
+            receive_timeout: match v.get("receive-timeout") {
+                Some(Value::Object(rules)) => rules
+                    .iter()
+                    .map(|(moment, rule)| (moment.clone(), millis_of(rule)))
+                    .collect(),
+                _ => HashMap::new(),
+            },
             throw_in_post_restart: matches!(
                 v.get("throw-in-post-restart"),
                 Some(Value::Bool(true))
@@ -622,6 +655,12 @@ impl Scripted {
         }
     }
 
+    fn apply_receive_timeout(&self, c: &mut ActorContext, moment: &str) {
+        for &ms in self.cfg.receive_timeout.get(moment).into_iter().flatten() {
+            c.set_receive_timeout((ms != 0).then(|| Duration::from_millis(ms)));
+        }
+    }
+
     fn logged_sender(&self, c: &ActorContext) -> String {
         let mut field = String::new();
         if self.cfg.log_sender {
@@ -642,8 +681,10 @@ impl Actor for Scripted {
         if let Some(name) = &self.cfg.spawn_in_prestart {
             c.actor_of_named(Props::new(|| Noop), name).unwrap();
         }
+        self.apply_receive_timeout(c, "pre-start");
         let first = self.cfg.throw_in_first_prestart;
         if first && (self.ctx.failed_pre_start.lock().unwrap()).insert(self.label.clone()) {
+            self.apply_receive_timeout(c, "failing-pre-start");
             throw(Throwable::illegal_state("init"));
         }
         if let Some(thrown) = &self.cfg.throw_in_prestart {
@@ -786,6 +827,7 @@ impl Actor for Scripted {
         if self.cfg.throw_in_post_restart || first {
             throw(Throwable::illegal_state("post-restart"));
         }
+        self.apply_receive_timeout(c, "restart");
         if !self.cfg.post_restart_without_pre_start {
             self.pre_start(c); // default postRestart
         }
@@ -870,6 +912,15 @@ impl Actor for Scripted {
             self.label,
             m.clone().unwrap_or_default()
         ));
+        if msg.is::<ReceiveTimeout>() {
+            self.apply_receive_timeout(c, "timeout");
+        } else if let Some(text) = &m {
+            self.apply_receive_timeout(c, text);
+        }
+        // `throw-on: "@timeout"` fails on a ReceiveTimeout
+        if msg.is::<ReceiveTimeout>() && self.cfg.throw_on.iter().any(|t| t == "@timeout") {
+            throw(Throwable::illegal_state("timeout"));
+        }
         if m.as_ref().is_some_and(|t| self.cfg.throw_on.contains(t)) {
             throw(Throwable::illegal_state(m.as_deref().unwrap_or_default()));
         }
@@ -1194,7 +1245,7 @@ impl Actor for Collector {
                 js(&mut o, &e.log_source);
                 o.push_str(",\"message\":");
                 match &e.message {
-                    Some(message) => js(&mut o, message),
+                    Some(message) => js(&mut o, &without_thread_number(message)),
                     None => o.push_str("null"),
                 }
                 let of_actor_class = e.log_class == std::any::type_name::<Scripted>();
