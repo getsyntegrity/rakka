@@ -61,6 +61,7 @@ final class Scenario {
     final java.util.Set<String> failedPostRestart = ConcurrentHashMap.newKeySet(); // labels that already threw (`throw-in-post-restart: "once"`)
     final java.util.Set<String> failedPreStart = ConcurrentHashMap.newKeySet(); // labels that already threw (`throw-in-prestart: "once"`)
     final java.util.concurrent.atomic.AtomicLong cmdIds = new java.util.concurrent.atomic.AtomicLong();
+    final Map<String, Integer> decisions = new ConcurrentHashMap<>(); // how many times each label decided about each message
     ActorSystem system;
 
     /** The label (alphabetically first) of a registered ref equal to `r` (same path and uid), or null. */
@@ -233,6 +234,11 @@ final class Scenario {
             // `decider-throws`: the decider itself fails while deciding about a child's failure
             if (Boolean.TRUE.equals(sup.get("decider-throws"))) throw new IllegalStateException("decider");
             Object d = dec == null ? null : dec.get(e.getMessage());
+            // an entry `"resume|restart"` answers in turns, the last one from then on
+            if (d != null) {
+              String[] turns = ((String) d).split("\\|");
+              d = turns[Math.min(ctx.decisions.merge(label + " " + e.getMessage(), 1, Integer::sum) - 1, turns.length - 1)];
+            }
             SupervisorStrategy.Directive chosen;
             if (match != null) chosen = matched(match, e);
             // not defined for what is not an Exception: `handleFailure` applies `escalateDefault`

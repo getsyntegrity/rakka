@@ -330,9 +330,23 @@ struct Ctx {
     strategy_calls: Mutex<HashMap<String, u64>>,
     /// the creation `spawn-held` holds
     held: Arc<Held>,
+    /// how many times each label decided about each message
+    decisions: Mutex<HashMap<(String, String), usize>>,
 }
 
 impl Ctx {
+    /// A decider entry `"resume|restart"` answers in turns, the last one from then on.
+    fn turn<'a>(&self, label: &str, message: &str, turns: &'a str) -> &'a str {
+        let mut decisions = self.decisions.lock().unwrap();
+        let taken = decisions
+            .entry((label.to_owned(), message.to_owned()))
+            .or_default();
+        let names: Vec<&str> = turns.split('|').collect();
+        let name = names[(*taken).min(names.len() - 1)];
+        *taken += 1;
+        name
+    }
+
     fn add(&self, label: &str, e: Event) {
         self.events
             .lock()
@@ -789,8 +803,8 @@ impl Actor for Scripted {
                             .unwrap_or(Directive::Escalate),
                         None => e
                             .message()
-                            .and_then(|m| decider.get(m))
-                            .and_then(|name| directive_named(name))
+                            .and_then(|m| Some((m, decider.get(m)?)))
+                            .and_then(|(m, turns)| directive_named(ctx.turn(&label, m, turns)))
                             .unwrap_or_else(|| rakka_actor::actor::supervision::default_decider(e)),
                     };
                     if log {

@@ -3296,3 +3296,10 @@ cc-fail-watched	scenario-constructor	AC-SUP-011	cited
 cc-ctor-restart-stop	scenario-constructor	AC-CELL-007.4	cited
 cc-ctor-name-taken	scenario-constructor	AC-CELL-007.4	cited
 cc-ctor-kept-child	scenario-constructor	AC-CELL-007.4	cited
+rc-resume-child-failed	scenario-restart-closures	AC-SUP-011	cited
+rc-restart-child-fail	scenario-restart-closures	AC-SUP-011	cited
+rc-create-five-times	scenario-restart-closures	AC-SUP-011	cited
+rc-create-then-escalate	scenario-restart-closures	AC-SUP-011	cited
+rc-resume-mid-restart	scenario-restart-closures	AC-CELL-007.2,AC-CELL-013.2	cited
+rc-dying-child-fails	scenario-restart-closures	AC-CELL-013.2	cited
+rc-watch-mid-restart	scenario-restart-closures	AC-CELL-013.2	cited
