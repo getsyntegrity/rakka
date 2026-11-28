@@ -19,7 +19,7 @@ Filas ya `done` en esta unidad (no se reabren): AC-SUP-008, AC-SUP-009, AC-SUP-0
 Decisiones:
 
 - Bloqueantes: ninguna.
-- Propuestas aún sin decisión del Owner: `Q-CELL-11`, `Q-DW-5`, `Q-SUP-10`, `Q-SUP-2`, `Q-SUP-4`, `Q-SUP-5`, `Q-SUP-6`, `Q-SUP-9`.
+- Propuestas aún sin decisión del Owner: `Q-CELL-11`, `Q-DW-5`, `Q-SUP-10`, `Q-SUP-11`, `Q-SUP-2`, `Q-SUP-4`, `Q-SUP-5`, `Q-SUP-6`, `Q-SUP-9`.
 - Regla: una fila con decisión abierta se implementa hasta donde el contrato no depende de ella y queda `partial`; nunca se cierra sobre una recomendación no aceptada.
 
 ## Estrategia de oráculo y procedencia
@@ -69,7 +69,7 @@ Filas: AC-SUP-016, AC-SUP-017, AC-SUP-018, AC-SUP-020, AC-SUP-021. Contratos y a
 | AC-SUP-007 | AllForOneStrategy | igual que OneForOne sobre el conjunto | actor-tests/src/test/scala/org/apache/pekko/actor/SupervisorSpec.scala:320-382 ;… | Q-SUP-2 |
 | AC-SUP-010 | Suspensión recursiva de hijos durante el fallo y contadores balanceados | contador de suspensión en mailbox (entero) + reanudar al llegar a 0 | actor-tests/src/test/scala/org/apache/pekko/actor/SupervisorHierarchySpec.scala:834-861 | Q-SUP-9, Q-X-4 |
 | AC-SUP-012 | Helpers makeDecider (Seq de excepciones → Restart si no Escalate; lista… | closures; matching por tipo de error con `downcast_ref` | actor-tests/src/test/scala/org/apache/pekko/actor/SupervisorSpec.scala:242-292 ;… | Q-SUP-1, Q-SUP-5 |
-| AC-SUP-013 | Puntos de extensión de SupervisorStrategy: decider, handleChildTerminated,… | trait `SupervisorStrategy` con métodos por defecto | actor-tests/src/test/scala/org/apache/pekko/actor/SupervisorMiscSpec.scala:143-179 ;… | - |
+| AC-SUP-013 | Puntos de extensión de SupervisorStrategy: decider, handleChildTerminated,… | trait `SupervisorStrategy` con métodos por defecto | actor-tests/src/test/scala/org/apache/pekko/actor/SupervisorMiscSpec.scala:143-179 ;… | Q-SUP-11 |
 | AC-SUP-014 | Estrategias de guardianes: raíz para ante cualquier fallo; /user configurable… | estrategias fijas + registro de configuradores | actor-tests/src/test/scala/org/apache/pekko/actor/ActorSystemSpec.scala:331-392 ;… | Q-X-2 |
 | AC-SUP-016 | Parada de emergencia ante excepción en el manejo del fallo | - | derivada del código (ver bloque de contrato) | Q-X-5 |
 | AC-SUP-017 | Catálogo de excepciones del ciclo de vida: ActorInitializationException… | `enum ActorError` o structs con `source()` | actor-tests/src/test/scala/org/apache/pekko/actor/ActorRefSpec.scala:277-286 ;… | Q-CELL-11, Q-DW-5, Q-SUP-1, Q-SUP-10, Q-SUP-5 |
