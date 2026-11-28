@@ -39,6 +39,10 @@ CASES = {
         "pekko://sys/user/g/c: exception during creation, root cause message: [init]": "restart"}}),
         C("g", "c", "c", throw_in_prestart="once", mark="d"), TELL("c", "after"), EV("d", 1), QUIET("d", 1)],
     "ld-resume": [*child(supervisor={"decider": {"crash": "resume"}}), TELL("c", "crash"), TELL("c", "after"), EV("d", 2), QUIET("d", 2)],
+    # restarted after a `postRestart` that threw (failed fatally): "restarting" again although `preRestart` is skipped
+    "ld-fatal-restart": [*child(throw_in_post_restart="once", supervisor={"decider": {
+        "crash": "restart", "pekko://sys/user/g/c: exception post restart (class java.lang.IllegalStateException)": "restart"}}),
+        TELL("c", "crash"), TELL("c", "after"), EV("d", 9), QUIET("d", 9)],
     # the survivor restarts once its parent has "restarted"
     "ld-survivor": [D("d"), *S("g", supervisor={"decider": {"crash": "restart"}}), C("g", "p", "p", throw_on="crash", keep_children=True, mark="d"),
                     EV("p", 1), C("p", "k", "k", mark="d"), EV("k", 1), TELL("p", "crash"), EV("d", 10), QUIET("d", 10)],
