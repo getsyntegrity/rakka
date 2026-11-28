@@ -1,4 +1,4 @@
-// Derived from Apache Pekko 2.0.0 actor-tests/src/test/scala/org/apache/pekko/actor/ActorRefSpec.scala, actor-tests/src/test/scala/org/apache/pekko/actor/SupervisorSpec.scala, actor-tests/src/test/scala/org/apache/pekko/actor/SupervisorHierarchySpec.scala and actor-tests/src/test/scala/org/apache/pekko/actor/Supervisor.scala (Apache-2.0).
+// Derived from Apache Pekko 2.0.0 actor-tests/src/test/scala/org/apache/pekko/actor/ActorRefSpec.scala, actor-tests/src/test/scala/org/apache/pekko/actor/SupervisorSpec.scala, actor-tests/src/test/scala/org/apache/pekko/actor/SupervisorHierarchySpec.scala, actor-tests/src/test/scala/org/apache/pekko/actor/SupervisorMiscSpec.scala and actor-tests/src/test/scala/org/apache/pekko/actor/Supervisor.scala (Apache-2.0).
 //! Supervision assertions of Pekko's specs with real actors, written after the code (parity evidence, not TDD tests).
 //! The specs' `withinTimeRange` has no Rust counterpart yet (AC-SUP-006.2); no test here comes near a restart limit.
 
@@ -17,6 +17,7 @@ use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Kill, Props};
 use rakka_actor::actor::supervision::{
     AllForOneStrategy, Directive, OneForOneStrategy, SupervisorStrategy,
 };
+use rakka_actor::event::{Channel, ErrorEvent};
 
 const EXCEPTION_MESSAGE: &str = "Expected exception; to test fault-tolerance";
 
@@ -251,7 +252,40 @@ impl Actor for Echo {
     }
 }
 
-struct FailResumer(Creation, Option<ActorRef>);
+/// The spec's `workingChild`: takes every message and does nothing.
+struct Swallows;
+
+impl Actor for Swallows {
+    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
+        true
+    }
+}
+
+struct FailResumer(Creation, ActorRef);
+
+impl FailResumer {
+    /// The spec's constructor: makes `failChild`, whose own constructor fails five times and makes `workingChild` on the third and
+    /// sixth attempts, so each next attempt needs the child of the failed one gone to take the name again.
+    fn new(ctx: &mut ActorContext, creation: Creation) -> FailResumer {
+        let for_child = creation.clone();
+        let failing = Props::new_with_context(move |ctx| {
+            let attempt = for_child.attempts.fetch_add(1, Ordering::SeqCst) + 1;
+            if attempt <= 6 && attempt % 3 == 0 {
+                ctx.actor_of_named(Props::new(|| Swallows), "workingChild")
+                    .unwrap();
+            }
+            if attempt < 6 {
+                throw(Throwable::new(
+                    "java.lang.IllegalArgumentException",
+                    Some("OH NO!"),
+                ));
+            }
+            Echo(for_child.clone())
+        });
+        let child = ctx.actor_of_named(failing, "failChild").unwrap();
+        FailResumer(creation, child)
+    }
+}
 
 impl Actor for FailResumer {
     fn supervisor_strategy(&self) -> SupervisorStrategy {
@@ -267,28 +301,14 @@ impl Actor for FailResumer {
         })
         .into()
     }
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
-        let creation = self.0.clone();
-        let failing = Props::new(move || {
-            if creation.attempts.fetch_add(1, Ordering::SeqCst) + 1 < 6 {
-                throw(Throwable::new(
-                    "java.lang.IllegalArgumentException",
-                    Some("OH NO!"),
-                ));
-            }
-            Echo(creation.clone())
-        });
-        self.1 = Some(ctx.actor_of_named(failing, "failChild").unwrap());
-    }
     fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
-        ctx.forward(self.1.as_ref().expect("created"), msg.clone());
+        ctx.forward(&self.1, msg.clone());
         true
     }
 }
 
-/// `SupervisorHierarchySpec` "handle failure in creation when supervision strategy returns Resume and Restart" (AC-SUP-011 A1),
-/// not 1:1 (Q-CELL-8): no `workingChild`, which the spec's constructor creates, and `failChild` is made in the supervisor's `pre_start`,
-/// not in its constructor.
+/// `SupervisorHierarchySpec` "handle failure in creation when supervision strategy returns Resume and Restart"
+/// (`:863-914`; AC-SUP-011, AC-CELL-013.2).
 #[test]
 fn a_creation_that_fails_five_times_ends_in_one_instance() {
     let system = RunningSystem::create("t-creation-retries");
@@ -299,7 +319,10 @@ fn a_creation_that_fails_five_times_ends_in_one_instance() {
     let creation = Creation::default();
     let for_resumer = creation.clone();
     let resumer = system
-        .actor_of(Props::new(move || FailResumer(for_resumer.clone(), None)))
+        .actor_of_named(
+            Props::new_with_context(move |ctx| FailResumer::new(ctx, for_resumer.clone())),
+            "failResumer",
+        )
         .unwrap();
 
     resumer.tell("blahonga", Some(&test_actor));
@@ -308,4 +331,57 @@ fn a_creation_that_fails_five_times_ends_in_one_instance() {
     assert_eq!(creation.attempts.load(Ordering::SeqCst), 6);
     assert_eq!(creation.pre_starts.load(Ordering::SeqCst), 1);
     assert_eq!(creation.post_restarts.load(Ordering::SeqCst), 0);
+}
+
+/// The spec's anonymous actor: `bob` made in the constructor, `preStart` reported, every message thrown.
+struct Bobs(Sender<String>);
+
+impl Actor for Bobs {
+    fn pre_start(&mut self, _: &mut ActorContext) {
+        self.0.send("preStart".into()).unwrap();
+    }
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+        let text = msg.downcast_ref::<&str>().expect("a text");
+        throw(Throwable::new("java.lang.Exception", Some(text)))
+    }
+}
+
+/// Records the text of each `Error` published.
+struct ErrorTexts(Sender<String>);
+
+impl Actor for ErrorTexts {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+        let Some(error) = msg.downcast_ref::<ErrorEvent>() else {
+            return false;
+        };
+        self.0
+            .send(error.message.clone().unwrap_or_default())
+            .unwrap();
+        true
+    }
+}
+
+/// `SupervisorMiscSpec` "be able to create named children in its constructor" (`:86-99`; AC-CELL-002.1, AC-CELL-007.2).
+#[test]
+fn an_actor_with_a_named_child_made_in_its_constructor_restarts() {
+    let system = RunningSystem::create("t-ctor-named-child");
+    let (reported, errors) = channel();
+    let collector = system
+        .actor_of(Props::new(move || ErrorTexts(reported.clone())))
+        .unwrap();
+    system.event_stream().subscribe(&collector, Channel::Error);
+    let (started, pre_starts) = channel();
+    let actor = system
+        .actor_of(Props::new_with_context(move |ctx| {
+            ctx.actor_of_named(Props::new(|| Swallows), "bob").unwrap();
+            Bobs(started.clone())
+        }))
+        .unwrap();
+
+    actor.tell("weird message", None);
+
+    assert_eq!(next(&pre_starts), "preStart");
+    assert_eq!(next(&pre_starts), "preStart");
+    assert_eq!(exactly(&errors, 1), ["weird message"]);
+    assert!(!actor.is_terminated());
 }

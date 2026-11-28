@@ -42,3 +42,9 @@ Pekko does with a child made by a constructor, and what the port already did:
   (`cc-ctor-kept-child`).
 
 One Rust-only test (an ordinary panic in the factory after it made a child) passed when written: characterisation, no RED.
+
+## Specs ported 1:1 (branch 4)
+
+`SupervisorMiscSpec.scala:86-99` and `SupervisorHierarchySpec.scala:863-914` in `tests/classic_supervision_specs.rs`; the second
+replaces the partial port that made `failChild` in `pre_start` and had no `workingChild`. Both passed when written: no RED. No row is
+closed; what each one still lacks is in its notes. No mutant was run (Q-X-23).
