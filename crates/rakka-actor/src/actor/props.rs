@@ -107,10 +107,13 @@ pub fn default_pre_restart<A: Actor + ?Sized>(
     actor.post_stop(ctx);
 }
 
+/// The user's factory as the cell runs it: with the context of the cell that gets the instance.
+type ActorFactory = Arc<dyn Fn(&mut ActorContext) -> Box<dyn Actor> + Send + Sync>;
+
 /// `org.apache.pekko.actor.Props`: how to create an actor instance.
 #[derive(Clone)]
 pub struct Props {
-    factory: Arc<dyn Fn() -> Box<dyn Actor> + Send + Sync>,
+    factory: ActorFactory,
     /// `Props.mailbox`: the type that builds the queue of the actor's mailbox; `None` is the default `UnboundedMailbox`.
     mailbox: Option<Arc<dyn MailboxType>>,
     /// `Props.deploy.mailbox`: the id of the mailbox to resolve when the actor is created.
@@ -124,8 +127,21 @@ pub struct Props {
 impl Props {
     /// Props that build a new instance with `f` every time the actor is created or restarted.
     pub fn new<A: Actor, F: Fn() -> A + Send + Sync + 'static>(f: F) -> Props {
+        Props::new_with_context(move |_| f())
+    }
+
+    /// Props whose factory is the actor's constructor: `f` gets the context of the actor being created or restarted, as a Scala
+    /// constructor sees `context`. `self_ref` is the actor's own, `sender` is `deadLetters`, and a child made here is registered and
+    /// supervised at once; `pre_start` runs after `f` has returned.
+    ///
+    /// If `f` fails after it made children, they stay, suspended, until the supervisor decides: `Stop` stops them with the actor;
+    /// `Restart` and `Resume` of an actor that never got created stop them before `f` runs again. When `f` fails during a restart,
+    /// no later restart calls `pre_restart`, so the children it had made survive and keep their names.
+    pub fn new_with_context<A: Actor, F: Fn(&mut ActorContext) -> A + Send + Sync + 'static>(
+        f: F,
+    ) -> Props {
         Props {
-            factory: Arc::new(move || Box::new(f())),
+            factory: Arc::new(move |ctx| Box::new(f(ctx))),
             mailbox: None,
             mailbox_id: None,
             required_queue: A::required_message_queue(),
@@ -302,12 +318,13 @@ impl Props {
         }
     }
 
-    pub(crate) fn new_actor(&self) -> Box<dyn Actor> {
-        (self.factory)()
+    /// Runs the factory with the context of `cell`, the one getting the instance.
+    pub(crate) fn new_actor(&self, cell: &Arc<ActorCell>) -> Box<dyn Actor> {
+        (self.factory)(&mut ActorContext { cell })
     }
 }
 
-/// `org.apache.pekko.actor.ActorContext`, valid only inside a callback of the owning actor.
+/// `org.apache.pekko.actor.ActorContext`, valid only inside the factory or a callback of the owning actor.
 pub struct ActorContext<'a> {
     pub(crate) cell: &'a Arc<ActorCell>,
 }

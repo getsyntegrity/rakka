@@ -99,6 +99,10 @@ slice/classic-receive-timeout-2	15e1c682	431	none	none	431 not run (Q-X-23)	PEND
 slice/classic-receive-timeout-3	2de04181	431	none	none	431 not run (Q-X-23)	PENDING
 slice/classic-receive-timeout-4	be79abec	431	none	none	431 not run (Q-X-23)	PENDING
 chore/register-sup-8-util-009	-	0	none	none	0 selected (documentation only); none run (Q-X-23)	PENDING
-slice/classic-throwable-payload-1	03be6289	434	death-pact-carries-no-dead (death-pact-names-the-watcher re-anchored)	none	434 not run (Q-X-23)	PENDING
-slice/classic-throwable-payload-2	9fa86ffc	437	init-failure-carries-no-actor,creation-failure-names-the-parent,abandoned-restart-cause-is-kept	none	437 not run (Q-X-23)	PENDING
-slice/classic-throwable-payload-3	3871ba79	442	restart-failure-drops-the-original-cause,pre-restart-failure-keeps-no-original-cause,post-restart-original-cause-is-not-the-failure,original-restart-cause-stops-at-a-nested-restart-failure,equality-ignores-original-causes (init-failure-carries-no-actor and dropped-cause-chain-recurses re-anchored; the recorded cases that kill the pre/post ones arrive in slice 4)	none	442 not run (Q-X-23)	PENDING
+slice/classic-deathwatch-1	d06161ec	434	poison-pill-reaches-receive	none	434 not run (Q-X-23); test-only and recorded cases, characterisation (no RED)	PENDING
+slice/classic-constructor-children-1	bf6ed16a	434	constructor-child-restarted-with-the-survivors	none	434 not run (Q-X-23)	PENDING
+slice/classic-constructor-children-2	bb300b91	434	none	none	434 not run (Q-X-23)	PENDING
+slice/classic-constructor-children-3	ae1c5f58	435	creation-made-again-keeps-the-children	none	435 not run (Q-X-23)	PENDING
+slice/classic-constructor-children-4	8c6cf0b9	435	none	none	435 not run (Q-X-23)	PENDING
+slice/classic-throwable-payload-1	b9a76777	437	death-pact-carries-no-dead (death-pact-names-the-watcher re-anchored)	none	437 not run (Q-X-23)	PENDING
+slice/classic-throwable-payload-2	619818f0	440	init-failure-carries-no-actor,creation-failure-names-the-parent,abandoned-restart-cause-is-kept	none	440 not run (Q-X-23)	PENDING
