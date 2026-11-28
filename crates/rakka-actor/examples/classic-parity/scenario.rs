@@ -717,7 +717,7 @@ fn payload_json(ctx: &Ctx, thrown: &Throwable) -> String {
 }
 
 impl Scripted {
-    /// What a constructor does with its context (`construct` of Scenario.java).
+    /// Makes the children a list of specs describes (`spawnListed` of Scenario.java).
     fn spawn_listed(&self, c: &mut ActorContext, specs: &[Value]) {
         for spec in specs {
             let field = |key: &str| spec.get(key).and_then(Value::as_str);
@@ -737,6 +737,7 @@ impl Scripted {
         }
     }
 
+    /// What a constructor does with its context (`construct` of Scenario.java).
     fn construct(&self, c: &mut ActorContext) {
         self.spawn_listed(c, &self.cfg.spawn_in_constructor);
         if self.cfg.log_constructor {

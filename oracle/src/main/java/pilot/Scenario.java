@@ -174,8 +174,7 @@ final class Scenario {
       if (failing != null && ((List<?>) failing).contains((long) instance)) throw new IllegalStateException("ctor");
     }
 
-    /** What a constructor does with its context. `spawn-in-constructor: [{"name"?, "as", "behavior", "watch"?}]` makes children,
-     *  `log-constructor` records what the context answers then, and the moment `constructor` of `receive-timeout` applies. */
+    /** Makes the children listed under `option`: `[{"name"?, "as", "behavior", "watch"?}]`. */
     @SuppressWarnings("unchecked")
     private void spawnListed(String option) {
       List<Object> children = (List<Object>) cfg.get(option);
@@ -190,6 +189,9 @@ final class Scenario {
       }
     }
 
+    /** What a constructor does with its context. `spawn-in-constructor` makes children (see `spawnListed`),
+     *  `log-constructor` records what the context answers then, and the moment `constructor` of `receive-timeout` applies. */
+    @SuppressWarnings("unchecked")
     private void construct() {
       spawnListed("spawn-in-constructor");
       if (Boolean.TRUE.equals(cfg.get("log-constructor"))) {
