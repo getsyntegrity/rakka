@@ -95,3 +95,4 @@ slice/classic-suspension-3	bc4d6385	420	none	none	420 not run (Q-X-23); test-onl
 slice/classic-suspension-4	82f0209c	420	none	none	420 not run (Q-X-23); test-only	PENDING
 slice/classic-suspension-5	ed7e5159	424	none	none	424 not run (Q-X-23); test-only, characterisation (no RED)	PENDING
 slice/classic-receive-timeout-1	7c7a6b6b	431	receive-timeout-does-not-restart-after-a-message,refused-receive-timeout-after-a-message-is-swallowed,receive-timeout-keeps-running-during-a-message,identify-restarts-the-receive-timeout,receive-timeout-not-scheduled-after-pre-start,receive-timeout-not-restarted-after-a-restart,receive-timeout-survives-a-creation-made-again,receive-timeout-survives-a-stop,receive-timeout-message-has-no-class	none	431 not run (Q-X-23)	PENDING
+slice/classic-receive-timeout-2	15e1c682	431	none	none	431 not run (Q-X-23)	PENDING
