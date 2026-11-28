@@ -101,3 +101,4 @@ slice/classic-receive-timeout-4	be79abec	431	none	none	431 not run (Q-X-23)	PEND
 slice/classic-constructor-children-1	bf6ed16a	434	constructor-child-restarted-with-the-survivors	none	434 not run (Q-X-23)	PENDING
 slice/classic-constructor-children-2	bb300b91	434	none	none	434 not run (Q-X-23)	PENDING
 slice/classic-constructor-children-3	ae1c5f58	435	creation-made-again-keeps-the-children	none	435 not run (Q-X-23)	PENDING
+slice/classic-constructor-children-4	8c6cf0b9	435	none	none	435 not run (Q-X-23)	PENDING
