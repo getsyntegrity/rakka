@@ -19,6 +19,10 @@ test result: FAILED. 0 passed; 1 failed
 
 GREEN with `faultCreate` handing `java.lang.AssertionError: assertion failed` (an `Error`) to `handle_invoke_failure`: `1 passed`.
 
+Test correction, without a RED of its own: that version stored the child's own reference as the "other" perpetrator, so it passed
+only because the port refuses any `Some(_)` (the port writes `self` as `None`). It now stores the parent's reference and checks
+that it differs from the child's. Passed when written; no production code was changed or removed to see it fail (Q-X-23).
+
 ## Recorded parity (characterisation: no RED)
 
 7 cases `rc-*` (`cases/scenario-restart-closures.jsonl`, `tools/parity/make_scenarios_restart_closures.py`) recorded from Pekko

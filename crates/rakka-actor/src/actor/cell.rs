@@ -1919,18 +1919,18 @@ mod fault_create_tests {
     use crate::actor::system::ActorSystem;
     use std::sync::mpsc::{Sender, channel};
 
-    /// The cell of the child whose factory failed, until its supervisor decides.
-    type Born = Arc<Mutex<Option<Arc<ActorCell>>>>;
+    /// The cell of the child whose factory failed and the reference of its parent, until the parent decides.
+    type Born = Arc<Mutex<Option<(Arc<ActorCell>, ActorRef)>>>;
 
-    /// Its only child fails to be created. Deciding about that, it records another actor as the child's perpetrator (no public
-    /// path does) and answers `Restart`; it reports every cause it decides about.
+    /// Its only child fails to be created. Deciding about that, it records itself, an actor other than the child, as the child's
+    /// perpetrator (no public path does) and answers `Restart`; it reports every cause it decides about.
     struct Parent(Born, Sender<Throwable>);
 
     impl Actor for Parent {
         fn pre_start(&mut self, ctx: &mut ActorContext) {
-            let born = self.0.clone();
+            let (born, parent) = (self.0.clone(), ctx.self_ref());
             let child = Props::new_with_context(move |child_ctx: &mut ActorContext| -> Parent {
-                *born.lock().unwrap() = Some(child_ctx.cell.clone());
+                *born.lock().unwrap() = Some((child_ctx.cell.clone(), parent.clone()));
                 crate::actor::fault::throw(Throwable::illegal_state("ctor"))
             });
             ctx.actor_of(child).unwrap();
@@ -1939,11 +1939,11 @@ mod fault_create_tests {
             let (born, report) = (self.0.clone(), self.1.clone());
             OneForOneStrategy::new(-1, move |cause: &Throwable| {
                 report.send(cause.clone()).unwrap();
-                let Some(child) = born.lock().unwrap().take() else {
+                let Some((child, parent)) = born.lock().unwrap().take() else {
                     return Directive::Stop;
                 };
-                let other = child.self_ref();
-                child.st.lock().unwrap().failed.set_failed(Some(other));
+                assert_ne!(parent, child.self_ref());
+                child.st.lock().unwrap().failed.set_failed(Some(parent));
                 Directive::Restart
             })
             .into()
