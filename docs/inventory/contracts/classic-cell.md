@@ -1144,7 +1144,7 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko` @ 9a54d1294c3ac7821bbed3c940769c3d5
 - **Condiciones** (normales, límites, errores, efectos): ActorInterruptedException.getMessage = cause.getMessage. El resto de mensajes sigue procesándose.
 - **Orden / concurrencia / ciclo de vida**: ver AC-SUP-001.
 - **Dependencias**: AC-SUP-001
-- **Equivalente Rust propuesto**: N/A (Rust no interrumpe hilos)
+- **Equivalente Rust propuesto**: `ActorInterruptedException` implementada; la interrupción de hilos está excluida (Q-CELL-2)
 - **Diferencias observables**: sólo la semántica de interrupción de hilos de la JVM, excluida (Q-CELL-2).
 - **Aserciones**:
   - A1: dos Interrupt con falla → ActorInterruptedException con getCause.getMessage "Ping!", y los demás mensajes siguen — ActorModelSpec.scala:422-455.
