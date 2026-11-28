@@ -2707,6 +2707,10 @@ MUTANTS = {
         'debug_lifecycle: config.debug_lifecycle,',
         '', '`pekko.actor.debug.lifecycle` of the configuration does not reach the actors (killed by an integration test, see '
         'UNIT_MUTANTS: the replay harness sets the runtime setting itself)'),
+    'waiting-cell-defers-supervise': ('src/dispatch/sysmsg.rs',
+        'Self::Failed { .. } | Self::Recreate { .. }',
+        'Self::Failed { .. } | Self::Supervise { .. } | Self::Recreate { .. }',
+        'a child that dies during the restart is already forgotten when its `Supervise` is handled, and is reported as unregistered'),
 }
 
 # Mutants of the Python tools (tools/parity): killed by the unit tests of the tool, no replay needed.
