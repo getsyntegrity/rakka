@@ -652,14 +652,20 @@ fn reason_str(t: &Throwable) -> String {
 /// The oracle's `payloadJson`: the data a runtime exception carries.
 fn payload_json(ctx: &Ctx, thrown: &Throwable) -> String {
     let mut fields = String::new();
-    if let Some(dead) = thrown.dead() {
-        fields.push_str(",\"dead\":");
-        write_text(&mut fields, &format!("{dead:?}"));
+    let referred = |fields: &mut String, name: &str, of: &ActorRef| {
+        fields.push_str(&format!(",\"{name}\":"));
+        write_text(fields, &format!("{of:?}"));
         fields.push_str(",\"is\":");
-        match ctx.label_of(dead) {
-            Some(label) => write_text(&mut fields, &label),
+        match ctx.label_of(of) {
+            Some(label) => write_text(fields, &label),
             None => fields.push_str("null"),
         }
+    };
+    if let Some(dead) = thrown.dead() {
+        referred(&mut fields, "dead", dead);
+    }
+    if let Some(actor) = thrown.actor() {
+        referred(&mut fields, "actor", actor);
     }
     fields
 }

@@ -268,6 +268,10 @@ final class Scenario {
         ActorRef dead = ((org.apache.pekko.actor.DeathPactException) e).dead();
         return ",\"dead\":" + Cli.Json.str(dead.toString()) + "," + isJson(dead);
       }
+      if (e instanceof org.apache.pekko.actor.ActorInitializationException) {
+        ActorRef actor = ((org.apache.pekko.actor.ActorInitializationException) e).getActor();
+        return ",\"actor\":" + Cli.Json.str(actor.toString()) + "," + isJson(actor);
+      }
       return "";
     }
 

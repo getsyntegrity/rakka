@@ -32,6 +32,21 @@ The payload is a private enum of `Throwable`, set only by the runtime (`private[
 Recorded from Pekko 2.0.0 on JDK 17 with `rust-anything app record` (`cases/scenario-exception-payload.jsonl`):
 `xp-death-pact-dead`, `xp-death-pact-incarnation`; 30 runs each on the oracle and on Rust, identical to the recording.
 
+## Slice 2: `ActorInitializationException.getActor`
+
+- RED, accessor answering `None`: `cargo test -p rakka-actor --test classic_exception_actor`, both tests `left: None / right:
+  Some(Actor[pekko://t-payload-init/user/failingActor#...])` (and the restart one).
+- RED, release: with `actor` set, `an_actor_stopped_while_its_restart_waits_for_children_is_released` failed with `sent: Timeout`
+  after the child had stopped: the cause of a `Recreate` that never finished names the actor and stayed in its cell.
+  `finish_terminate` now forgets it. A Rust difference only: the JVM collects such a cycle.
+- GREEN: the three tests.
+
+Recorded as above: `xp-init-actor`, `xp-init-actor-constructor`, 30 runs each, identical. The restart exceptions are recorded in
+slice 3, with all their fields.
+
+`ActorInitializationException` is not a case class: on the JVM two of them are equal only if identical. A Rust value has no identity,
+so equality stays structural, now including `actor`.
+
 ## Equality
 
 `DeathPactException`, `PreRestartException` and `PostRestartException` are case classes: their arguments are their identity. The
