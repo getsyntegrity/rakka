@@ -674,7 +674,7 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Estado:** propuesta (sin decisión del Owner)
 - **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/Actor.scala:281-284 ; actor-tests/src/test/scala/org/apache/pekko/actor/DeathWatchSpec.scala:239 ; crates/rakka-actor/src/actor/fault.rs ; crates/rakka-actor/src/actor/cell.rs
 - **Alternativas:** (a) `Throwable::dead(&self) -> Option<&ActorRef>`, un campo privado que sólo fija el death pact del runtime y que entra en la igualdad / (b) carga tipada general en Throwable (struct público `DeathPactException { dead }` recuperado por downcast), reutilizable para las demás cargas de AC-SUP-017 / (c) sin accesor, conducta actual: la identidad sólo está en el texto del mensaje
-- **Recomendación:** (a), sin implementar. Un campo y un accesor, en la línea de Q-SUP-7. Consecuencia de (c): un decider no puede hacer `case DeathPactException(ref)` ni comparar el actor muerto sin analizar el texto. Es la misma aserción que AC-SUP-017 A3
+- **Recomendación:** Recomendación inicial: (a). El Owner respondió en la sesión (2026-11-28) «Q-DW-5 — ACCEPTED WITH CHANGES, alternativa (b)»; el registro en owner-decisions.tsv está pendiente. Implementado según esa respuesta como carga tipada privada de Throwable con accesores (`dead()`; sin struct público ni downcast), que entra en la igualdad. Es la misma aserción que AC-SUP-017 A3
 - **Filas afectadas:** AC-DW-007 ; AC-SUP-017
 - **Unidades afectadas:** DW
 - **Origen:** classic-cell

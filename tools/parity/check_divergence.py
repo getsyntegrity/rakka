@@ -2578,9 +2578,15 @@ MUTANTS = {
     ),
     "death-pact-names-the-watcher": (
         "src/actor/cell.rs",
-        "format!(\"Monitored actor [{:?}] terminated\", t.actor)",
-        "format!(\"Monitored actor [{:?}] terminated\", self.self_ref())",
+        "Throwable::death_pact(t.actor.clone())",
+        "Throwable::death_pact(self.self_ref())",
         "the `DeathPactException` names the actor that failed, not the one that died",
+    ),
+    "death-pact-carries-no-dead": (
+        "src/actor/fault.rs",
+        "thrown.payload = Some(Box::new(Payload::DeathPact { dead }));",
+        "drop(dead);",
+        "`DeathPactException.dead` cannot be extracted",
     ),
     "guardian-swallows-unknown-messages": (
         "src/actor/system.rs",
