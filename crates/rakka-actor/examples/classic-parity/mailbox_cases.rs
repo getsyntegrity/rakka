@@ -42,7 +42,7 @@ pub const PENDING: &[(&str, &str)] = &[
     ),
     (
         "MBX-OR-03 suspension keeps user messages pending; nested suspend needs balanced resume",
-        "needs the user queue and the dispatcher on the actor cell (ADR-0001 steps 3-6)",
+        "sends the internal Suspend/Resume system messages and reads mailbox state: produced in-crate by actor::suspension_oracle_tests and compared with this line of cases/oracle-only/mailbox.golden, printed by Pekko 2.0.0 (AC-SUP-010)",
     ),
     (
         "MBX-OR-04 messages sent while terminating and after termination go to dead letters",
@@ -66,7 +66,7 @@ pub const PENDING: &[(&str, &str)] = &[
     ),
     (
         "MBX-CC-03 concurrent Suspend/Resume system messages lose no increments",
-        "needs the user queue and the dispatcher on the actor cell (ADR-0001 steps 3-6)",
+        "sends the internal Suspend/Resume system messages and reads mailbox state: produced in-crate by actor::suspension_oracle_tests and compared with this line of cases/oracle-only/mailbox.golden, printed by Pekko 2.0.0 (AC-SUP-010)",
     ),
     (
         "MBX-CC-04 dead-letter forwarding during cleanUp",
@@ -223,6 +223,18 @@ pub const PENDING: &[(&str, &str)] = &[
     (
         "MBX-UT-09 a child created in preStart while the hand-over is in progress waits for the hand-over to end: the reference's lock is held across replaceWith",
         "needs the unstarted reference and the real cell (internal): produced in-crate by actor::unstarted_push_timeout_tests (is_started during the hand-over) and compared with this line of cases/oracle-only/mailbox.golden, printed by Pekko 2.0.0 (Q-MBX-11, slice C4)",
+    ),
+    (
+        "MBX-SU-01 an actor that is already failed and fails again is suspended again, with its other child: two resumes are needed",
+        "reads mailbox state (internal): produced in-crate by actor::suspension_oracle_tests and compared with this line of cases/oracle-only/mailbox.golden, printed by Pekko 2.0.0 (AC-SUP-010)",
+    ),
+    (
+        "MBX-SU-02 an actor that fails inside a suspension that is not its own failure is suspended again, with its other child: the resume of its supervisor does not suffice",
+        "sends the internal Suspend/Resume system messages and reads mailbox state: produced in-crate by actor::suspension_oracle_tests and compared with this line of cases/oracle-only/mailbox.golden, printed by Pekko 2.0.0 (AC-SUP-010)",
+    ),
+    (
+        "MBX-SU-03 a child created under a parent suspended twice inherits both suspensions",
+        "needs attachChild and the internal Suspend: produced in-crate by actor::suspension_oracle_tests and compared with this line of cases/oracle-only/mailbox.golden, printed by Pekko 2.0.0 (AC-SUP-010)",
     ),
 ];
 
