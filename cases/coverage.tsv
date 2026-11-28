@@ -3277,3 +3277,5 @@ rt-too-long-message	scenario-receive-timeout	AC-CELL-017	cited
 rt-slow-handler	scenario-receive-timeout	AC-CELL-017	cited
 rt-class-in-restart	scenario-receive-timeout	AC-CELL-007.1,AC-CELL-017	cited
 rt-too-long-turn	scenario-receive-timeout	AC-CELL-017	cited
+xp-death-pact-dead	scenario-exception-payload	AC-DW-007,AC-SUP-017	cited
+xp-death-pact-incarnation	scenario-exception-payload	AC-DW-007,AC-SUP-017	cited

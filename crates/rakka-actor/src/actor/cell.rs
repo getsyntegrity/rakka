@@ -832,9 +832,7 @@ impl ActorCell {
         }
         // `unhandled(Terminated)` throws `DeathPactException`
         if let Some(t) = msg.downcast_ref::<Terminated>() {
-            let dead = format!("Monitored actor [{:?}] terminated", t.actor);
-            let class = "org.apache.pekko.actor.DeathPactException";
-            return Err(Throwable::new(class, Some(&dead)));
+            return Err(Throwable::death_pact(t.actor.clone()));
         }
         let sender = env
             .sender

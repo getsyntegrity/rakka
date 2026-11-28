@@ -213,7 +213,8 @@ final class Scenario {
             else chosen = directive((String) d);
             // `log-decisions`: record what the decider saw (the cause) and what it chose; off by default so older recordings stay valid
             if (Boolean.TRUE.equals(sup.get("log-decisions")))
-              ctx.add(label, "{\"ev\":\"decide\",\"cause\":" + Cli.Json.str(reasonStr(e)) + ",\"directive\":" + Cli.Json.str(chosen.toString()) + "}");
+              ctx.add(label, "{\"ev\":\"decide\",\"cause\":" + Cli.Json.str(reasonStr(e)) + ",\"directive\":" + Cli.Json.str(chosen.toString())
+                  + (Boolean.TRUE.equals(sup.get("log-payload")) ? payloadJson(e) : "") + "}"); // `log-payload`: and what it extracts
             if (sup.get("hold") != null) { // the decision stays pending until the harness opens the hold
               ctx.life.add(label + ":holding");
               try { ctx.hold((String) sup.get("hold")).await(30, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); }
@@ -260,6 +261,15 @@ final class Scenario {
     }
 
     private static String reasonStr(Throwable t) { return t.getClass().getName() + (t.getMessage() == null ? "" : ": " + t.getMessage()); }
+
+    /** The constructor arguments of a runtime exception, as an extractor binds them (`case DeathPactException(dead)`). */
+    private String payloadJson(Throwable e) {
+      if (e instanceof org.apache.pekko.actor.DeathPactException) {
+        ActorRef dead = ((org.apache.pekko.actor.DeathPactException) e).dead();
+        return ",\"dead\":" + Cli.Json.str(dead.toString()) + "," + isJson(dead);
+      }
+      return "";
+    }
 
     @Override public void preRestart(Throwable reason, java.util.Optional<Object> message) throws Exception {
       // `default-pre-restart`: Pekko's own preRestart with nothing recorded, as for an actor that does not override it
