@@ -1218,6 +1218,9 @@ impl ActorCell {
 
     /// `faultCreate`: stop the children, then create the actor again (`finishCreate`) once they are gone.
     fn fault_create(self: &Arc<Self>) {
+        // an actor is created again only because of a failure of its own, never of a child
+        let own_failure = matches!(self.st.lock().unwrap().failed, FailedInfo::FailedRef(None));
+        assert!(own_failure, "assertion failed: perpetrator == self");
         self.receive_timer.turn_off();
         let children = self.children.lock().unwrap().children();
         for child in &children {
@@ -1902,5 +1905,43 @@ mod terminating_survivor_tests {
         wait_for("resumed", || suspended(failing, 1) && suspended(child, 1));
         assert!(failing.is_failed());
         drop(held);
+    }
+}
+
+#[cfg(test)]
+mod fault_create_tests {
+    use super::*;
+    use crate::actor::system::ActorSystem;
+
+    /// On any message, takes the recorded perpetrator to be another actor, calls `faultCreate` and reports what it threw. The
+    /// public API cannot record a child as the perpetrator of a cell without an instance, so the state is forced.
+    struct Forced(std::sync::mpsc::Sender<Option<String>>);
+
+    impl Actor for Forced {
+        fn receive(&mut self, ctx: &mut ActorContext, _: &AnyMessage) -> bool {
+            let other = ctx.self_ref();
+            ctx.cell.st.lock().unwrap().failed.set_failed(Some(other));
+            ctx.cell.status.suspend();
+            let thrown = catch_unwind(AssertUnwindSafe(|| ctx.cell.fault_create())).err();
+            let text = thrown.and_then(|payload| payload.downcast_ref::<&str>().copied());
+            self.0.send(text.map(str::to_owned)).unwrap();
+            true
+        }
+    }
+
+    /// `assert(perpetrator == self)`: an actor is created again only because of a failure of its own.
+    #[test]
+    fn creating_again_for_a_failure_of_another_actor_is_refused() {
+        let (report, reported) = std::sync::mpsc::channel();
+        let system = ActorSystem::create("t-fault-create").unwrap();
+        let forced = system
+            .actor_of(Props::new(move || Forced(report.clone())))
+            .unwrap();
+        forced.tell("create again", None);
+        let thrown = reported.recv_timeout(std::time::Duration::from_secs(10));
+        assert_eq!(
+            thrown.unwrap().as_deref(),
+            Some("assertion failed: perpetrator == self")
+        );
     }
 }
