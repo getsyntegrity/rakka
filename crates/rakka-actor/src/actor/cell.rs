@@ -349,7 +349,8 @@ impl ActorCell {
             "org.apache.pekko.actor.ActorInitializationException",
             Some(&format!("{path}: failure while creating ActorCell")),
         )
-        .with_cause(failure);
+        .with_cause(failure)
+        .of_actor(outer.clone());
         Self::build(
             system,
             system.dispatcher.clone(),
@@ -399,13 +400,14 @@ impl ActorCell {
         let creation_failure = creation_failure.or_else(|| {
             let (required, got) = unmet?;
             let me = cell.self_ref();
-            Some(Throwable::new(
+            let failure = Throwable::new(
                 "org.apache.pekko.actor.ActorInitializationException",
                 Some(&format!(
                     "{}: Actor [{me:?}] requires mailbox type [{required}] got [{got}]",
                     cell.path
                 )),
-            ))
+            );
+            Some(failure.of_actor(me))
         });
         assert!(
             cell.system_queue
@@ -915,6 +917,7 @@ impl ActorCell {
             )),
         )
         .with_cause(thrown)
+        .of_actor(self.self_ref())
     }
 
     /// `PreRestartException(self, e, originalCause, optionalMessage)`: its message names the class of the failure that caused the
@@ -931,7 +934,9 @@ impl ActorCell {
         );
         let (path, class) = (&self.path, &cause.class);
         let text = format!("{path}: exception in preRestart(class {class}, {message})");
-        Throwable::new("org.apache.pekko.actor.PreRestartException", Some(&text)).with_cause(thrown)
+        Throwable::new("org.apache.pekko.actor.PreRestartException", Some(&text))
+            .with_cause(thrown)
+            .of_actor(self.self_ref())
     }
 
     /// `PostRestartException(self, e, originalCause)`: its message names the class of the failure that caused the restart, its
@@ -945,6 +950,7 @@ impl ActorCell {
             )),
         )
         .with_cause(thrown)
+        .of_actor(self.self_ref())
     }
 
     /// `actor.supervisorStrategy` (once per handled `Failed` and once per child terminated): asked of the instance of the cell, the
@@ -1329,6 +1335,9 @@ impl ActorCell {
         // `clearFieldsForTermination`: what is still deferred is forgotten, it does not even become a dead letter
         let forgotten = std::mem::take(&mut self.st.lock().unwrap().deferred);
         drop(forgotten); // outside the lock: it holds references
+        // so is the cause of a restart that never finished: it may name this actor, which would keep the cell alive
+        let abandoned = self.st.lock().unwrap().recreate_cause.take();
+        drop_guarded(abandoned); // it may hold the last reference to a cell, and so the user's captures
         // dispatcher.detach: close the mailbox, hand what is left to dead letters
         let leftovers = UnboundedMailbox.create();
         self.status.become_closed();

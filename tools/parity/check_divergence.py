@@ -2588,6 +2588,24 @@ MUTANTS = {
         "drop(dead);",
         "`DeathPactException.dead` cannot be extracted",
     ),
+    "init-failure-carries-no-actor": (
+        "src/actor/fault.rs",
+        "self.payload = Some(Box::new(Payload::Initialization { actor }));",
+        "drop(actor);",
+        "`ActorInitializationException.getActor` cannot be read",
+    ),
+    "creation-failure-names-the-parent": (
+        "src/actor/cell.rs",
+        ".with_cause(thrown)\n        .of_actor(self.self_ref())\n    }\n\n    /// `PreRestartException(",
+        ".with_cause(thrown)\n        .of_actor(self.parent.clone())\n    }\n\n    /// `PreRestartException(",
+        "the exception of a failed creation names the supervisor",
+    ),
+    "abandoned-restart-cause-is-kept": (
+        "src/actor/cell.rs",
+        "let abandoned = self.st.lock().unwrap().recreate_cause.take();",
+        "let abandoned: Option<Throwable> = None;",
+        "an actor stopped while its restart waits keeps a cause that names it, and is never freed (killed by an integration test, see UNIT_MUTANTS)",
+    ),
     "guardian-swallows-unknown-messages": (
         "src/actor/system.rs",
         "            ctx.stop(&stop.0);\n            true\n        } else {\n            false\n        }\n    }\n}\n\n/// `LocalActorRefProvider.SystemGuardian`",
@@ -2752,6 +2770,7 @@ def classify_evaluation(ev):
 # Mutants that the replay cannot see because they need an interleaving of two threads: they are killed by a deterministic
 # unit test (no threads, no sleeps) that the harness runs instead of the replay.
 UNIT_MUTANTS = {
+    "abandoned-restart-cause-is-kept": ("test:classic_exception_actor", "an_actor_stopped_while_its_restart_waits_for_children_is_released"),
     "config-creation-checks-the-name-after-the-settings": ("test:classic_system_from_config", "the_name_is_checked_before_the_settings_are_read"),
     "config-creation-does-not-amend-slf4j": ("test:classic_system_from_config", "the_slf4j_config_is_amended_before_the_settings_are_read"),
     "config-creation-claims-the-slf4j-logger-is-registered": ("test:classic_system_from_config", "the_slf4j_config_is_amended_before_the_settings_are_read"),

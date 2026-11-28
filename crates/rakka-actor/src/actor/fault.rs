@@ -10,7 +10,13 @@ use crate::actor::ActorRef;
 /// The constructor arguments of a runtime exception that its class, message and cause do not already hold.
 #[derive(Clone, PartialEq, Debug)]
 enum Payload {
-    DeathPact { dead: ActorRef },
+    DeathPact {
+        dead: ActorRef,
+    },
+    /// `ActorInitializationException` and its subtypes
+    Initialization {
+        actor: ActorRef,
+    },
 }
 
 /// A JVM exception as seen by Pekko: class name, optional message, optional cause and the superclasses deciders classify it by.
@@ -26,7 +32,8 @@ enum Payload {
 /// `ActorInitializationException` and not an `Error`. To classify differently, use another class name.
 ///
 /// **The data of a runtime exception.** The exceptions the runtime raises also keep the constructor arguments Pekko
-/// exposes, read by accessors that answer `None` for any other throwable: [`dead`](Throwable::dead). Only the runtime sets
+/// exposes, read by accessors that answer `None` for any other throwable: [`dead`](Throwable::dead) and
+/// [`actor`](Throwable::actor). Only the runtime sets
 /// them (the constructors are `private[pekko]`). Like the fields of a case class they take part in equality, so a
 /// `Throwable` built with the same class and message as a runtime one is not equal to it; `Debug` prints them.
 /// The references among them are **strong**, and nothing collects cycles: a `Throwable` that is kept keeps the cells of
@@ -158,7 +165,23 @@ impl Throwable {
     pub fn dead(&self) -> Option<&ActorRef> {
         match self.payload.as_deref()? {
             Payload::DeathPact { dead } => Some(dead),
+            Payload::Initialization { .. } => None,
         }
+    }
+
+    /// `ActorInitializationException.getActor`, its subtypes `PreRestartException` and `PostRestartException` included;
+    /// `None` for anything the runtime did not raise as one.
+    pub fn actor(&self) -> Option<&ActorRef> {
+        match self.payload.as_deref()? {
+            Payload::Initialization { actor } => Some(actor),
+            Payload::DeathPact { .. } => None,
+        }
+    }
+
+    /// The `actor` argument of the exception, set by the runtime when it raises one (`private[pekko]`).
+    pub(crate) fn of_actor(mut self, actor: ActorRef) -> Self {
+        self.payload = Some(Box::new(Payload::Initialization { actor }));
+        self
     }
 
     /// `DeathPactException(dead)`, which only the runtime builds (`private[pekko]`).
