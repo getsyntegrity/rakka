@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 288 decisiones: 0 bloqueantes, 195 propuestas, 69 aceptadas, 21 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 289 decisiones: 0 bloqueantes, 194 propuestas, 71 aceptadas, 21 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -1306,16 +1306,6 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Alternativas:** (a) supervisar cualquier Throwable lanzado (uno declarado como Error escala) / (b) dar un trato propio a los declarados como VirtualMachineError, ThreadDeath, LinkageError o ControlThrowable
 - **Recomendación:** (a), conducta actual: Q-X-21 pide no replicar abortos de proceso ni conductas propias de la JVM sin aprobación; queda registrada la diferencia
 - **Filas afectadas:** AC-SUP-001 ; AC-SUP-004
-- **Unidades afectadas:** SUP
-- **Origen:** classic-cell
-
-### Q-SUP-8 — Si with_superclasses puede cambiar la jerarquía de una clase que el runtime conoce
-
-- **Estado:** propuesta (sin decisión del Owner)
-- **Evidencia:** crates/rakka-actor/src/actor/fault.rs known_superclass, is_a ; crates/rakka-actor/tests/classic_throwable_known_classes.rs ; condición de Q-SUP-7 de garantizar las invariantes de Q-SUP-1
-- **Alternativas:** (a) una clase que el runtime conoce conserva su propia jerarquía y lo declarado sobre ella se ignora / (b) lo declarado gana siempre / (c) la declaración sólo puede añadir superclases a las conocidas
-- **Recomendación:** El Owner eligió (a) en la sesión (2026-11-27); registro en owner-decisions.tsv pendiente de su autorización. Implementada: desde la primera clase conocida de la cadena (la propia o una declarada) valen sólo las superclases del runtime; lo declarado se conserva en el valor
-- **Filas afectadas:** AC-SUP-004
 - **Unidades afectadas:** SUP
 - **Origen:** classic-cell
 
@@ -2711,6 +2701,17 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Origen:** classic-cell
 - **Respuesta del Owner:** ACCEPTED con condiciones: encapsular los campos de Throwable e impedir su construcción directa desde fuera del crate. Proporcionar constructores públicos idiomáticos. Preservar acceso de lectura a la información relevante. Permitir errores personalizados y sus jerarquías. Garantizar las invariantes de clasificación establecidas en Q-SUP-1. Preservar las cadenas de causas. Incorporar tests de la API pública desde fuera del crate. Documentar el cambio incompatible de API. Evitar restricciones adicionales que no estén justificadas por los contratos. Registrada en representación del Owner por su autorización expresa. (Owner (instrucción en la sesión), 2026-11-27)
 
+### Q-SUP-8 — Si with_superclasses puede cambiar la jerarquía de una clase que el runtime conoce
+
+- **Estado:** aceptada
+- **Evidencia:** crates/rakka-actor/src/actor/fault.rs known_superclass, is_a ; crates/rakka-actor/tests/classic_throwable_known_classes.rs ; condición de Q-SUP-7 de garantizar las invariantes de Q-SUP-1
+- **Alternativas:** (a) una clase que el runtime conoce conserva su propia jerarquía y lo declarado sobre ella se ignora / (b) lo declarado gana siempre / (c) la declaración sólo puede añadir superclases a las conocidas
+- **Recomendación:** El Owner eligió (a) en la sesión (2026-11-27); registro en owner-decisions.tsv pendiente de su autorización. Implementada: desde la primera clase conocida de la cadena (la propia o una declarada) valen sólo las superclases del runtime; lo declarado se conserva en el valor
+- **Filas afectadas:** AC-SUP-004
+- **Unidades afectadas:** SUP
+- **Origen:** classic-cell
+- **Respuesta del Owner:** Q-SUP-8: a Registrada en representación del Owner por su autorización expresa (2026-11-28). (Owner (instrucción en la sesión), 2026-11-27)
+
 ### Q-SYS-7 — Forma pública de crear un ActorSystem desde una Config y de exponer sus Settings
 
 - **Estado:** aceptada
@@ -2974,6 +2975,17 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Unidades afectadas:** UTIL
 - **Origen:** classic-foundation
 - **Respuesta del Owner:** ACCEPTED (a). Registrar los conversores Java/Scala como eliminados en Pekko 2.0.0. No implementarlos. Distinguir explícitamente estos cierres de funcionalidades implementadas y mantener consistente el denominador oficial. Registrada en representación del Owner por su autorización expresa. (Owner (instrucción en la sesión), 2026-11-28)
+
+### Q-UTIL-28 — Cierre de AC-UTIL-009, incluido el uso existente del orden de Scala en Deploy
+
+- **Estado:** aceptada
+- **Evidencia:** docs/inventory/actor-classic.tsv (nota de AC-UTIL-009) ; crates/rakka-actor/src/actor/deploy.rs
+- **Alternativas:** (a) aceptar el cierre / (b) mantener la fila partial
+- **Recomendación:** (a), siempre que estén satisfechos todos los criterios de aceptación
+- **Filas afectadas:** AC-UTIL-009
+- **Unidades afectadas:** UTIL
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** AC-UTIL-009: ACCEPTED. Autorizo su cierre en DONE, incluyendo el uso existente del orden de Scala en Deploy, siempre que estén satisfechos todos los criterios de aceptación. Registrada en representación del Owner por su autorización expresa (2026-11-28). (Owner (instrucción en la sesión), 2026-11-27)
 
 ### Q-X-20 — Veredictos del gate MILESTONE: PASS, INCOMPLETE, FAIL, ERROR y CANCELLED
 
