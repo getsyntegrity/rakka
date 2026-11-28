@@ -101,3 +101,4 @@ slice/classic-receive-timeout-4	be79abec	431	none	none	431 not run (Q-X-23)	PEND
 chore/register-sup-8-util-009	-	0	none	none	0 selected (documentation only); none run (Q-X-23)	PENDING
 slice/classic-throwable-payload-1	03be6289	434	death-pact-carries-no-dead (death-pact-names-the-watcher re-anchored)	none	434 not run (Q-X-23)	PENDING
 slice/classic-throwable-payload-2	9fa86ffc	437	init-failure-carries-no-actor,creation-failure-names-the-parent,abandoned-restart-cause-is-kept	none	437 not run (Q-X-23)	PENDING
+slice/classic-throwable-payload-3	54bfc4cf	442	restart-failure-drops-the-original-cause,pre-restart-failure-keeps-no-original-cause,post-restart-original-cause-is-not-the-failure,original-restart-cause-stops-at-a-nested-restart-failure,equality-ignores-original-causes (init-failure-carries-no-actor and dropped-cause-chain-recurses re-anchored; the recorded cases that kill the pre/post ones arrive in slice 4)	none	442 not run (Q-X-23)	PENDING
