@@ -91,6 +91,8 @@ enum Event {
     },
     /// `post-stop-spawn` result, already rendered (`"ok":true,...` or the exception fields)
     PostStopSpawn(String),
+    /// `log-constructor`: what the context answered in the constructor, already rendered
+    Constructed(String),
 }
 
 /// A message as the oracle renders it: strings verbatim, anything else by JVM class name.
@@ -222,7 +224,7 @@ impl Event {
                 q(&mut o, sender);
                 o.push('}');
             }
-            Event::Error(rendered) => o.push_str(rendered),
+            Event::Error(rendered) | Event::Constructed(rendered) => o.push_str(rendered),
             Event::PostStopSpawn(r) => o.push_str(&format!("{{\"ev\":\"post-stop-spawn\",{r}}}")),
             Event::DeadLetter {
                 msg,
@@ -452,6 +454,12 @@ struct Behavior {
     throw_after_gate: bool,
     /// `constructor-fails-from: n`: the actor factory throws IllegalStateException("ctor") from the n-th instance on
     constructor_fails_from: Option<u64>,
+    /// `constructor-fails: [n, ..]`: those instances throw it, after everything else their constructor did
+    constructor_fails: Vec<u64>,
+    /// `spawn-in-constructor: [{"name"?, "as", "behavior", "watch"?}]`: the children the constructor makes
+    spawn_in_constructor: Vec<Value>,
+    /// `log-constructor`: records what the context answers in the constructor
+    log_constructor: bool,
     ignore_terminated: bool,
     numbered: bool,
     /// `log-generation`: the lifecycle hooks also record the instance, 0 for the first
@@ -475,10 +483,11 @@ fn without_thread_number(message: &str) -> String {
     }
 }
 
-fn millis_of(rule: &Value) -> Vec<u64> {
+/// A number or a list of numbers (milliseconds, instance numbers).
+fn numbers_of(rule: &Value) -> Vec<u64> {
     match rule {
         Value::Number(ms) => vec![*ms as u64],
-        Value::Array(many) => many.iter().flat_map(millis_of).collect(),
+        Value::Array(many) => many.iter().flat_map(numbers_of).collect(),
         _ => Vec::new(),
     }
 }
@@ -561,7 +570,7 @@ impl Behavior {
             receive_timeout: match v.get("receive-timeout") {
                 Some(Value::Object(rules)) => rules
                     .iter()
-                    .map(|(moment, rule)| (moment.clone(), millis_of(rule)))
+                    .map(|(moment, rule)| (moment.clone(), numbers_of(rule)))
                     .collect(),
                 _ => HashMap::new(),
             },
@@ -587,6 +596,13 @@ impl Behavior {
                 Some(Value::Number(n)) => Some(*n as u64),
                 _ => None,
             },
+            constructor_fails: numbers_of(v.get("constructor-fails").unwrap_or(&Value::Null)),
+            spawn_in_constructor: v
+                .get("spawn-in-constructor")
+                .and_then(Value::as_array)
+                .map(<[Value]>::to_vec)
+                .unwrap_or_default(),
+            log_constructor: matches!(v.get("log-constructor"), Some(Value::Bool(true))),
             ignore_terminated: matches!(v.get("ignore-terminated"), Some(Value::Bool(true))),
             numbered: matches!(v.get("numbered"), Some(Value::Bool(true))),
             log_generation: matches!(v.get("log-generation"), Some(Value::Bool(true))),
@@ -680,6 +696,44 @@ fn payload_json(ctx: &Ctx, thrown: &Throwable) -> String {
 }
 
 impl Scripted {
+    /// What a constructor does with its context (`construct` of Scenario.java).
+    fn construct(&self, c: &mut ActorContext) {
+        for spec in &self.cfg.spawn_in_constructor {
+            let field = |key: &str| spec.get(key).and_then(Value::as_str);
+            let label = field("as").expect("a label");
+            let props = props_for(&self.ctx, spec.get("behavior"), Some(label.clone()));
+            let child = match field("name") {
+                Some(name) => c.actor_of_named(props, &name),
+                None => c.actor_of(props),
+            };
+            let child = child.unwrap_or_else(|e| {
+                throw(Throwable::new(e.class().java_name(), Some(e.message())))
+            });
+            self.ctx.refs.lock().unwrap().insert(label, child.clone());
+            if matches!(spec.get("watch"), Some(Value::Bool(true))) {
+                c.watch(&child);
+            }
+        }
+        if self.cfg.log_constructor {
+            let mut o = String::from("{\"ev\":\"constructed\",\"self\":");
+            write_text(&mut o, &path_str(&c.self_ref()));
+            o.push_str(",\"sender\":");
+            write_text(&mut o, &path_str(&c.sender()));
+            let mut children: Vec<String> = c.children().iter().map(path_str).collect();
+            children.sort();
+            o.push_str(",\"children\":[");
+            for (i, child) in children.iter().enumerate() {
+                if i > 0 {
+                    o.push(',');
+                }
+                write_text(&mut o, child);
+            }
+            o.push_str("]}");
+            self.ctx.add(&self.label, Event::Constructed(o));
+        }
+        self.apply_receive_timeout(c, "constructor");
+    }
+
     fn count_strategy_call(&self, record: bool, throw_on: Option<u64>) {
         let call = {
             let mut calls = self.ctx.strategy_calls.lock().unwrap();
@@ -1085,32 +1139,34 @@ fn props_for(ctx: &Arc<Ctx>, behavior: Option<&Value>, label: Option<String>) ->
             let instances = AtomicU64::new(0);
             let default_pre_restart = cfg.default_pre_restart;
             let same_instance = cfg.same_instance;
-            let scripted = move || {
+            let scripted = move |c: &mut ActorContext| {
                 let instance = instances.fetch_add(1, Ordering::SeqCst) + 1;
-                if cfg
-                    .constructor_fails_from
-                    .is_some_and(|from| instance >= from)
-                {
-                    throw(Throwable::illegal_state("ctor"));
-                }
-                Scripted {
+                let actor = Scripted {
                     label: l.clone(),
                     cfg: cfg.clone(),
                     ctx: ctx2.clone(),
                     received: 0,
                     generation: instance - 1,
+                };
+                actor.construct(c);
+                let from = cfg.constructor_fails_from;
+                if from.is_some_and(|from| instance >= from)
+                    || cfg.constructor_fails.contains(&instance)
+                {
+                    throw(Throwable::illegal_state("ctor"));
                 }
+                actor
             };
             if same_instance {
                 let kept = OnceLock::new();
-                Props::new(move || {
-                    kept.get_or_init(|| SameInstance(Arc::new(Mutex::new(scripted()))))
+                Props::new_with_context(move |c| {
+                    kept.get_or_init(|| SameInstance(Arc::new(Mutex::new(scripted(c)))))
                         .clone()
                 })
             } else if default_pre_restart {
-                Props::new(move || DefaultPreRestart(scripted()))
+                Props::new_with_context(move |c| DefaultPreRestart(scripted(c)))
             } else {
-                Props::new(scripted)
+                Props::new_with_context(scripted)
             }
         }
     }

@@ -347,7 +347,7 @@
 
 ## P22 CELL-REINICIO-PARADA
 
-21 filas; 13 decisiones distintas en sus filas: 5 respondidas, 0 bloqueantes, 8 propuestas.
+21 filas; 15 decisiones distintas en sus filas: 6 respondidas, 0 bloqueantes, 9 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -355,12 +355,14 @@
 | Q-CELL-8 | accepted_with_changes (2026-11-28): ACCEPTED, alternativa (a). Autorizo que la fábrica de Props pueda recibir el contexto de la celda durante la creación del actor, preservando la semántica de… | 2: AC-CELL-007.2, AC-SUP-011 | — | — | `classic-cell` |
 | Q-SUP-3 | accepted (2026-11-26): aceptar (a): Throwable lleva un campo `cause: Option<Box<Throwable>>`; se acepta que rompe la construcción por literal. logFailure publica el mensaje de la… | 3: AC-CELL-002.2, AC-CELL-007.1, AC-CELL-007.4 | — | — | `classic-cell` |
 | Q-X-21 | accepted (2026-11-27): ACCEPTED, alternativa (c). La paridad observable estricta se establece como principio transversal de toda la migración de Apache Pekko a Rakka. Replicar la… | 1: AC-CELL-007.3 | Bloquea: el cierre de AC-CFG-013, AC-CFG-012.1, AC-CFG-012.2 y AC-UTIL-009 hasta que cada diferencia desaparezca o quede bloqueada por una dependencia. Reversible. | — | `classic-foundation` |
+| Q-X-23 | accepted (2026-11-26): DECISIÓN DEL OWNER, efecto inmediato. Suspendemos temporalmente el mutation testing obligatorio en el nivel PR (enmienda temporal a Q-X-14 y Q-X-22). La… | 1: AC-CELL-011 | — | — | `classic-foundation` |
 | Q-X-5 | accepted_with_changes (2026-11-18): aceptar (A). Documentar que con panic=abort no hay supervisión de panics. | 4: AC-CELL-002.2, AC-CELL-007.1, AC-CELL-007.4, AC-CELL-009 | — | — | `transversal` |
 | Q-CELL-2 | propuesta | 1: AC-CELL-009 | Bloquea: sólo el cierre de AC-CELL-021 (requiere autorización explícita del Owner). | Puede avanzar: todo. | `classic-cell` |
 | Q-CELL-4 | propuesta | 1: AC-CELL-023 | Bloquea: `validation` de AC-CELL-023 (impl puede avanzar). | Puede avanzar: el resto de CELL. | `classic-cell` |
 | Q-DW-2 | propuesta | 1: AC-DW-010 | Bloquea: `impl` de AC-DW-012 y el orden remoto→local de AC-DW-010. | Puede avanzar: el resto de DW (el orden local es el único observable sin remote). | `classic-cell` |
 | Q-DW-5 | propuesta | 2: AC-CELL-007.1, AC-CELL-007.4 | — | — | `classic-cell` |
 | Q-MBX-17 | propuesta | 1: AC-CELL-030 | — | — | `classic-dispatch` |
+| Q-REF-10 | propuesta | 1: AC-CELL-011 | Bloquea el cierre de AC-REF-014. | — | `classic-cell` |
 | Q-REF-2 | propuesta | 1: AC-CELL-002.2 | Bloquea: `impl` de AC-REF-008 y la parte reflexiva de AC-REF-007.1/.2; AC-CELL-002.2 sólo en el texto de InstantiationException. | Puede avanzar: Props con closure + trait ActorFactory, AC-CELL-002.1, AC-CELL-026. | `classic-cell` |
 | Q-SUP-10 | propuesta | 1: AC-CELL-007.1 | — | — | `classic-cell` |
 | Q-SUP-6 | propuesta | 1: AC-CELL-009 | — | — | `classic-cell` |
@@ -1124,4 +1126,4 @@ Una agrupación (estado `group`) no admite respuesta ni impide cerrar. Estas fil
 
 ## Totales
 
-Total de pares unidad–decisión: 567 (279 respondidas, 0 bloqueantes, 288 propuestas).
+Total de pares unidad–decisión: 569 (280 respondidas, 0 bloqueantes, 289 propuestas).

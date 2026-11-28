@@ -2669,6 +2669,17 @@ MUTANTS = {
     'receive-timeout-message-has-no-class': ('src/actor/cell.rs',
         '=> "org.apache.pekko.actor.ReceiveTimeout",',
         '=> "?",', '`PreRestartException` does not name it'),
+    'poison-pill-reaches-receive': ('src/actor/cell.rs',
+        'if env.message.is::<PoisonPill>() {',
+        'if env.message.is::<PoisonPill>() && false {', 'the cell no longer handles `PoisonPill`: the actor does not stop'),
+    # --- Q-CELL-8: children made by the factory ---
+    'constructor-child-restarted-with-the-survivors': ('src/actor/cell.rs',
+        'for survivor in survivors {',
+        'for survivor in self.children.lock().unwrap().children() {', 'the child the new constructor made is restarted too'),
+    'creation-made-again-keeps-the-children': ('src/actor/cell.rs',
+        'for child in &children {\n            self.stop_actor(child);',
+        'for child in children.iter().take(0) {\n            self.stop_actor(child);',
+        'the next constructor finds the children of the failed one and cannot take their names'),
 }
 
 # Mutants of the Python tools (tools/parity): killed by the unit tests of the tool, no replay needed.
@@ -2843,6 +2854,8 @@ UNIT_MUTANTS = {
     "walker-stop-links-only-a-success-to-the-public-future": ("actor::guardian_termination_tests", "stop_called_directly_after_the_failure_fails_the_public_future_with_the_cause"),
     "walker-signal-fires-for-any-discarded-message": ("actor::guardian_termination_tests", "only_the_death_notification_of_the_failed_root_is_the_synchronisation_signal"),
     "dispatchers-guard-does-not-shut-down": ("actor::guardian_termination_tests", "the_guard_shuts_the_dispatchers_down_when_the_test_unwinds"),
+    # Q-CELL-8: the child the new constructor makes is not a survivor of the restart (killed by tests/classic_constructor_children.rs)
+    "constructor-child-restarted-with-the-survivors": ("test:classic_constructor_children", "a_restart_does_not_restart_the_child_the_new_constructor_makes"),
     "guardian-root-ignores-the-default-mailbox": ("test:classic_guardian_mailbox", "the_three_guardians_take_the_registered_default_mailbox"),
     "guardian-user-ignores-the-default-mailbox": ("test:classic_guardian_mailbox", "the_three_guardians_take_the_registered_default_mailbox"),
     "guardian-system-ignores-the-default-mailbox": ("test:classic_guardian_mailbox", "the_three_guardians_take_the_registered_default_mailbox"),

@@ -164,9 +164,37 @@ final class Scenario {
       // `constructor-fails-from: n`: the actor factory throws IllegalStateException("ctor") from the n-th instance of this behaviour on
       // (1 = always; 2 = the first instance works and the one made by a restart fails)
       Object from = cfg.get("constructor-fails-from");
-      instance = from == null && !Boolean.TRUE.equals(cfg.get("log-generation")) ? 1
+      instance = from == null && !cfg.containsKey("constructor-fails") && !Boolean.TRUE.equals(cfg.get("log-generation")) ? 1
           : ((java.util.concurrent.atomic.AtomicInteger) cfg.computeIfAbsent("_instances", k -> new java.util.concurrent.atomic.AtomicInteger())).incrementAndGet();
+      construct();
       if (from != null && instance >= ((Number) from).intValue()) throw new IllegalStateException("ctor");
+      // `constructor-fails: [n, ..]`: those instances throw, after everything else their constructor did
+      Object failing = cfg.get("constructor-fails");
+      if (failing != null && ((List<?>) failing).contains((long) instance)) throw new IllegalStateException("ctor");
+    }
+
+    /** What a constructor does with its context. `spawn-in-constructor: [{"name"?, "as", "behavior", "watch"?}]` makes children,
+     *  `log-constructor` records what the context answers then, and the moment `constructor` of `receive-timeout` applies. */
+    @SuppressWarnings("unchecked")
+    private void construct() {
+      List<Object> children = (List<Object>) cfg.get("spawn-in-constructor");
+      for (Object each : children == null ? List.of() : children) {
+        Map<String, Object> spec = (Map<String, Object>) each;
+        Map<String, Object> behavior = (Map<String, Object>) spec.get("behavior");
+        String childLabel = (String) spec.get("as");
+        Props props = Props.create(Scripted.class, () -> new Scripted(childLabel, behavior, ctx));
+        ActorRef child = spec.containsKey("name") ? getContext().actorOf(props, (String) spec.get("name")) : getContext().actorOf(props);
+        ctx.refs.put(childLabel, child);
+        if (Boolean.TRUE.equals(spec.get("watch"))) getContext().watch(child);
+      }
+      if (Boolean.TRUE.equals(cfg.get("log-constructor"))) {
+        List<String> paths = new ArrayList<>();
+        for (ActorRef child : getContext().getChildren()) paths.add(Cli.Json.str(child.path().toString()));
+        java.util.Collections.sort(paths);
+        ctx.add(label, "{\"ev\":\"constructed\",\"self\":" + Cli.Json.str(getSelf().path().toString()) + ",\"sender\":"
+            + Cli.Json.str(getSender().path().toString()) + ",\"children\":[" + String.join(",", paths) + "]}");
+      }
+      applyReceiveTimeout("constructor");
     }
 
     private final int instance; // 1 for the first instance of this behaviour
