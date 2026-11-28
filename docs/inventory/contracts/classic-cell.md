@@ -1145,13 +1145,13 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko` @ 9a54d1294c3ac7821bbed3c940769c3d5
 - **Orden / concurrencia / ciclo de vida**: ver AC-SUP-001.
 - **Dependencias**: AC-SUP-001
 - **Equivalente Rust propuesto**: N/A (Rust no interrumpe hilos)
-- **Diferencias observables**: sin equivalente (Q-CELL-2).
+- **Diferencias observables**: sólo la semántica de interrupción de hilos de la JVM, excluida (Q-CELL-2).
 - **Aserciones**:
   - A1: dos Interrupt con falla → ActorInterruptedException con getCause.getMessage "Ping!", y los demás mensajes siguen — ActorModelSpec.scala:422-455.
   - A2: InterruptNicely no produce fallo — ActorModelSpec.scala:457-477.
-- **Oráculo**: no aplica: específico de JVM.
+- **Oráculo**: `cases/scenario-interrupted.jsonl` (Pekko 2.0.0).
 - **Decisiones**: Q-CELL-2
-- **Notas**: Q-CELL-2: excluir; en Rust la cancelación cooperativa de tareas no equivale (propuesta, la fila sigue en alcance).
+- **Notas**: Q-CELL-2 (registrada 2026-11-28): excluir exclusivamente la semántica de interrupción de hilos de la JVM (re-marcar el flag; A2 sólo la ejercita) y conservar los demás comportamientos observables aplicables a Rust.
 
 ### AC-CELL-022: Hooks de instrumentación aroundReceive/aroundPreStart/aroundPostStop/aroundPreRestart/aroundPostRestart
 

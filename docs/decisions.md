@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 292 decisiones: 0 bloqueantes, 197 propuestas, 71 aceptadas, 21 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 293 decisiones: 0 bloqueantes, 193 propuestas, 73 aceptadas, 24 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -329,16 +329,6 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Unidades afectadas:** ASK
 - **Origen:** classic-patterns
 
-### Q-CELL-2 — Interrupción de hilo (InterruptedException → ActorInterruptedException)
-
-- **Estado:** propuesta (sin decisión del Owner)
-- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/dungeon/FaultHandling.scala:226-234,353-359 ; actor-tests/src/test/scala/org/apache/pekko/actor/dispatch/ActorModelSpec.scala:422-477
-- **Alternativas:** (a) excluir; mapear la cancelación cooperativa de la tarea a un fallo normal no recuperable / (b) emular con un token de cancelación que convierte en ActorInterruptedError / (c) ignorar / (d) excluir únicamente la semántica específica de interrupción de hilos de la JVM y preservar los comportamientos observables de supervisión, suspensión, cancelación y ciclo de vida que sean aplicables a Rust, manteniendo el denominador de 520 contratos aplicables (redacción del paquete de decisiones presentado al Owner, donde llevaba la letra «b»; no es la alternativa (b) de esta ficha)
-- **Recomendación:** [2026-11-28] En la sesión el Owner respondió al paquete de decisiones: «InterruptedException — ACCEPTED, alternativa (b). Excluir únicamente la semántica específica de interrupción de hilos de la JVM. Preservar los comportamientos observables de supervisión, suspensión, cancelación y ciclo de vida que sean aplicables a Rust. Mantener el denominador de 520 contratos aplicables.»; el registro en owner-decisions.tsv está pendiente. (d) implementada según ese texto: sustituye a la consecuencia de la recomendación anterior, que sigue: (a) como propuesta de exclusión; el Owner debe autorizarla explícitamente; los tests de interrupción no se portan [2026-10-31 cierre documental] Clasificación: exclusión de alcance (Thread.interrupt no existe en Rust). Consecuencia: AC-CELL-021 y ActorInterruptedException no se implementan; los tests ActorModelSpec.scala:422-477 no se portan. Bloquea: sólo el cierre de AC-CELL-021 (requiere autorización explícita del Owner). Puede avanzar: todo.
-- **Filas afectadas:** AC-CELL-009 ; AC-CELL-013.1 ; AC-CELL-021 ; AC-CELL-030
-- **Unidades afectadas:** CELL
-- **Origen:** classic-cell
-
 ### Q-CELL-3 — Uso del contexto/ActorRef::self tras terminar el actor
 
 - **Estado:** propuesta (sin decisión del Owner)
@@ -404,7 +394,7 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Estado:** propuesta (sin decisión del Owner)
 - **Evidencia:** actor/src/main/scala/org/apache/pekko/dispatch/ForkJoinExecutorConfigurator.scala:82-88 (`exec`: `case _: InterruptedException => Thread.currentThread.interrupt(); false`, sin llamar al uncaughtExceptionHandler, que sí recibe cualquier otro Throwable) ; actor/src/main/scala/org/apache/pekko/dispatch/Mailbox.scala:262-272 (`run`: lo que lance `dequeue` sale tras el `finally`, que llama a `registerForExecution`, y ahí a `hasMessages`) ; actor/src/main/scala/org/apache/pekko/actor/ActorSystem.scala:877-880 (el caso que agrupa `NonFatal(_)`, `_: InterruptedException`, `_: NotImplementedError` y `_: ControlThrowable` hace `log.error(cause, "Uncaught error from thread [{}]", thread.getName)`) ; crates/rakka-actor/src/actor/cell.rs `run_mailbox`, `report_uncaught`
 - **Alternativas:** (a) conducta actual: publicar "Uncaught error from thread" como con cualquier otro fallo del turno (igual que Pekko con thread-pool-executor; distinto del fork-join por defecto) / (b) no publicar nada cuando lo que escapa del turno es InterruptedException (igual que el fork-join; distinto de thread-pool-executor) / (c) distinguirlo según el executor configurado
-- **Recomendación:** Sin recomendación: (a) es la conducta actual, anterior a este slice (#452), sin cambios. Observado (sonda desechable, JDK 17, Pekko 2.0.0, 5 corridas por combinación; Rakka, 5 corridas; no grabado): con `dequeue` los dos pierden el mensaje y procesan los siguientes; con `hasMessages` los dos dejan el mensaje que excede el turno en cola hasta el siguiente envío. Pekko con el dispatcher por defecto y con un fork-join de un hilo no publica ningún Error; con thread-pool-executor publica "Uncaught error from thread", como Rakka. Flag del hilo: con el fork-join de un hilo, tras `dequeue` los tres mensajes siguientes ven isInterrupted=true (los envíos posteriores ya no); en el resto no se observó. Impacto: sólo una MessageQueue propia que lance esa excepción; cambia un evento Error publicado, no la entrega. Falta decidir si el silencio del fork-join es semántica de interrupción de hilos (excluida por la instrucción citada en Q-CELL-2) o conducta observable a preservar
+- **Recomendación:** Sin recomendación: (a) es la conducta actual, anterior a este slice (#452), sin cambios. Observado (sonda desechable, JDK 17, Pekko 2.0.0, 5 corridas por combinación; Rakka, 5 corridas; no grabado): con `dequeue` los dos pierden el mensaje y procesan los siguientes; con `hasMessages` los dos dejan el mensaje que excede el turno en cola hasta el siguiente envío. Pekko con el dispatcher por defecto y con un fork-join de un hilo no publica ningún Error; con thread-pool-executor publica "Uncaught error from thread", como Rakka. Flag del hilo: con el fork-join de un hilo, tras `dequeue` los tres mensajes siguientes ven isInterrupted=true (los envíos posteriores ya no); en el resto no se observó. Impacto: sólo una MessageQueue propia que lance esa excepción; cambia un evento Error publicado, no la entrega. Falta decidir si el silencio del fork-join es semántica de interrupción de hilos (excluida por la instrucción citada en Q-CELL-2) o conducta observable a preservar. La decisión de Q-CELL-2 registrada el 2026-11-28 no cubre ésta
 - **Filas afectadas:** AC-CELL-013.1
 - **Unidades afectadas:** CELL
 - **Origen:** classic-cell
@@ -676,16 +666,6 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Alternativas:** (a) conservar el hook is_local en el trait de ref y el topic sin uso local / (b) omitir el topic y el orden / (c) implementarlo completo con un provider simulado
 - **Recomendación:** (a) mínimo: el trait de ref expone is_local y la celda mantiene los conjuntos watching/watchedBy con la lógica de suscripción, aunque sin remote nunca se suscriba [2026-10-31 cierre documental] Clasificación: arquitectura / exclusión de alcance (remote). Resuelto leyendo: sin proveedor remoto `hasNonLocalAddress` es siempre falso, no hay suscripción y `AddressTerminated` no se publica; el hook mínimo (is_local + conjuntos watching/watchedBy + suscripción) permite un remote futuro sin cambiar la celda. Consecuencia: ningún test funcional upstream (sólo el benchmark). Bloquea: `impl` de AC-DW-012 y el orden remoto→local de AC-DW-010. Puede avanzar: el resto de DW (el orden local es el único observable sin remote).
 - **Filas afectadas:** AC-DW-010 ; AC-DW-012
-- **Unidades afectadas:** DW
-- **Origen:** classic-cell
-
-### Q-DW-5 — Accesor público `dead` de DeathPactException
-
-- **Estado:** propuesta (sin decisión del Owner)
-- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/Actor.scala:281-284 ; actor-tests/src/test/scala/org/apache/pekko/actor/DeathWatchSpec.scala:239 ; crates/rakka-actor/src/actor/fault.rs ; crates/rakka-actor/src/actor/cell.rs
-- **Alternativas:** (a) `Throwable::dead(&self) -> Option<&ActorRef>`, un campo privado que sólo fija el death pact del runtime y que entra en la igualdad / (b) carga tipada general en Throwable (struct público `DeathPactException { dead }` recuperado por downcast), reutilizable para las demás cargas de AC-SUP-017 / (c) sin accesor, conducta actual: la identidad sólo está en el texto del mensaje
-- **Recomendación:** Recomendación inicial: (a). El Owner respondió en la sesión (2026-11-28) «Q-DW-5 — ACCEPTED WITH CHANGES, alternativa (b)»; el registro en owner-decisions.tsv está pendiente. Implementado según esa respuesta como carga tipada privada de Throwable con accesores (`dead()`; sin struct público ni downcast), que entra en la igualdad. Es la misma aserción que AC-SUP-017 A3
-- **Filas afectadas:** AC-DW-007 ; AC-SUP-017
 - **Unidades afectadas:** DW
 - **Origen:** classic-cell
 
@@ -1306,26 +1286,6 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Alternativas:** (a) conocer sólo las clases que el runtime lanza o nombra y las raíces Throwable, Error y Exception; cualquier otra, java.lang incluidas, es Exception salvo with_superclasses / (b) añadir una tabla de subclases del JDK (AssertionError, NumberFormatException, ...) / (c) un tipo público de clase (nombre y superclase) que usen Throwable y makeDecider
 - **Recomendación:** (a), implementada provisionalmente: no emula el JDK (condición de Q-SUP-1). Consecuencia: Throwable::new("java.lang.AssertionError") sin declarar reinicia (Pekko escala) y un NumberFormatException sin declarar no es un IllegalArgumentException. (c) sólo es necesaria para la forma de makeDecider con pares CauseDirective, que ordena por jerarquía; la forma con lista de clases puede usar is_a y la de JDecider es una clausura
 - **Filas afectadas:** AC-SUP-004 ; AC-SUP-012 ; AC-SUP-017
-- **Unidades afectadas:** SUP
-- **Origen:** classic-cell
-
-### Q-SUP-6 — Errores fatales (los que NonFatal no recoge): Pekko no los supervisa
-
-- **Estado:** propuesta (sin decisión del Owner)
-- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/dungeon/FaultHandling.scala:353-359 (handleNonFatalOrInterruptedException) ; actor/src/main/scala/org/apache/pekko/actor/ActorCell.scala:579
-- **Alternativas:** (a) supervisar cualquier Throwable lanzado (uno declarado como Error escala) / (b) dar un trato propio a los declarados como VirtualMachineError, ThreadDeath, LinkageError o ControlThrowable
-- **Recomendación:** (a), conducta actual: Q-X-21 pide no replicar abortos de proceso ni conductas propias de la JVM sin aprobación; queda registrada la diferencia
-- **Filas afectadas:** AC-SUP-001 ; AC-SUP-004
-- **Unidades afectadas:** SUP
-- **Origen:** classic-cell
-
-### Q-SUP-9 — Frase de AC-SUP-010 «un actor fallado no se suspende de nuevo por cascada propia» frente a handleInvokeFailure, que suspende siempre
-
-- **Estado:** propuesta (sin decisión del Owner)
-- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/dungeon/FaultHandling.scala:57-58,214-225 ; actor/src/main/scala/org/apache/pekko/dispatch/Mailbox.scala:148-155 ; crates/rakka-actor/src/actor/refailure_tests.rs
-- **Alternativas:** (a) corregir la frase del contrato según el código: handleInvokeFailure llama siempre suspendNonRecursive (:218), sin guarda isFailed, y cada fallo incrementa suspendCount; isFailed sólo decide el perpetrador y qué hijo se salta (:220-225) / (b) mantener la frase, que repite el comentario de :57-58, y cambiar la conducta de Rakka para no suspender de nuevo, apartándose del código de Pekko
-- **Recomendación:** (a): la conducta de Rakka ya sigue el código (AC-SUP-001); sólo cambia el texto del contrato. La frase no se modifica hasta que el Owner responda
-- **Filas afectadas:** AC-SUP-010
 - **Unidades afectadas:** SUP
 - **Origen:** classic-cell
 
@@ -2214,6 +2174,17 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Origen:** classic-cell
 - **Respuesta del Owner:** ACCEPTED, alternativa (a'), con condiciones. Conservar receive -> bool y adoptar una pila de comportamientos que reciben acceso mutable al actor y su contexto. Preservar el receive original. Replicar become con reemplazo y apilamiento. Replicar unbecome y sus condiciones de borde. Verificar reinicio, limpieza de instancia, unhandled y ciclo de vida. Evitar duplicación del estado del actor, Rc<RefCell> como solución artificial y unsafe innecesario. Mantener el borrado de tipos como detalle interno cuando sea necesario. Verificar el soporte de comportamientos que capturan estado externo; un puntero fn por sí solo puede resultar insuficiente. No congelar la firma pública definitiva hasta demostrar estos contratos mediante TDD. Q-EVT-7 permanece pendiente: presentar una propuesta específica para LoggingReceive que permita determinar si el mensaje está cubierto antes de ejecutar el comportamiento, sin duplicar efectos ni ejecutar receive dos veces. No autoriza otras decisiones, exclusiones ni desviaciones. Registrada en representación del Owner por su autorización expresa. (Owner (instrucción en la sesión), 2026-11-27)
 
+### Q-CELL-2 — Interrupción de hilo (InterruptedException → ActorInterruptedException)
+
+- **Estado:** aceptada con cambios
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/dungeon/FaultHandling.scala:226-234,353-359 ; actor-tests/src/test/scala/org/apache/pekko/actor/dispatch/ActorModelSpec.scala:422-477
+- **Alternativas:** (a) excluir; mapear la cancelación cooperativa de la tarea a un fallo normal no recuperable / (b) emular con un token de cancelación que convierte en ActorInterruptedError / (c) ignorar / (d) excluir únicamente la semántica específica de interrupción de hilos de la JVM y preservar los comportamientos observables de supervisión, suspensión, cancelación y ciclo de vida que sean aplicables a Rust, manteniendo el denominador de 520 contratos aplicables (redacción del paquete de decisiones presentado al Owner, donde llevaba la letra «b»; no es la alternativa (b) de esta ficha)
+- **Recomendación:** Decidida por el Owner (2026-11-28; owner-decisions.tsv) y registrada por su semántica, no por la letra de una alternativa. Se excluye exclusivamente la semántica de interrupción de hilos de la JVM, incluido el Error adicional "Uncaught error from thread" cuando sea consecuencia exclusiva de volver a marcar el hilo interrumpido en Pekko. Se conservan todos los demás comportamientos observables aplicables a Rust (supervisión, suspensión, cancelación y ciclo de vida) y el denominador de 520 contratos aplicables: ActorInterruptedException y la interrupción durante la creación SÍ están en alcance (AC-CELL-021). Entre las alternativas de esta ficha el texto corresponde a la (d); la (a) (excluir sin implementar ni portar tests), recomendada antes, NO es la decisión. Esta decisión no cubre Q-CELL-14, que sigue proposed.
+- **Filas afectadas:** AC-CELL-009 ; AC-CELL-013.1 ; AC-CELL-021 ; AC-CELL-030
+- **Unidades afectadas:** CELL
+- **Origen:** classic-cell
+- **Respuesta del Owner:** Registrada por su descripción semántica y no por la letra de una alternativa, por instrucción del Owner: «Registrá la decisión por su descripción semántica explícita, no por la letra de la alternativa, para evitar ambigüedades.» Decisión: «Excluir exclusivamente la semántica de interrupción de hilos de la JVM, conservando todos los demás comportamientos observables aplicables a Rust.» «Excluir también el Error adicional "Uncaught error from thread" cuando sea consecuencia exclusiva de volver a marcar el hilo interrumpido en Pekko.» Texto anterior del Owner: «Preservar los comportamientos observables de supervisión, suspensión, cancelación y ciclo de vida que sean aplicables a Rust. Mantener el denominador de 520 contratos aplicables.» Registrada en representación del Owner por su autorización expresa. (Owner (instrucción en la sesión), 2026-11-28)
+
 ### Q-CELL-6 — Nombre de clase de un mensaje de usuario en el texto de PreRestartException
 
 - **Estado:** aceptada
@@ -2433,6 +2404,17 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Unidades afectadas:** DW
 - **Origen:** classic-cell
 - **Respuesta del Owner:** aceptar (a): en la IllegalStateException de watch / watchWith, String y &str se muestran por valor y cualquier otro tipo por su nombre Rust, sin cotas nuevas en la firma. Se acepta que para tipos que no son cadenas el texto difiera de Pekko (toString del valor). Evidencia: DeathWatch.scala:125-131 y caso ww-rejects del oráculo 2.0.0. Registrada en representación del Owner por su instrucción expresa. (Owner (instrucción en la sesión), 2026-11-26)
+
+### Q-DW-5 — Accesor público `dead` de DeathPactException
+
+- **Estado:** aceptada con cambios
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/Actor.scala:281-284 ; actor-tests/src/test/scala/org/apache/pekko/actor/DeathWatchSpec.scala:239 ; crates/rakka-actor/src/actor/fault.rs ; crates/rakka-actor/src/actor/cell.rs
+- **Alternativas:** (a) `Throwable::dead(&self) -> Option<&ActorRef>`, un campo privado que sólo fija el death pact del runtime y que entra en la igualdad / (b) carga tipada general en Throwable (struct público `DeathPactException { dead }` recuperado por downcast), reutilizable para las demás cargas de AC-SUP-017 / (c) sin accesor, conducta actual: la identidad sólo está en el texto del mensaje
+- **Recomendación:** Recomendación inicial: (a). Decidida por el Owner (2026-11-28; owner-decisions.tsv): (b) con cambios, acotada a las necesidades reales de Pekko. Implementado según esa respuesta como carga tipada privada de Throwable con accesores (`dead()`; sin struct público ni downcast), que entra en la igualdad. Es la misma aserción que AC-SUP-017 A3
+- **Filas afectadas:** AC-DW-007 ; AC-SUP-017
+- **Unidades afectadas:** DW
+- **Origen:** classic-cell
+- **Respuesta del Owner:** ACCEPTED WITH CHANGES, alternativa (b). Implementar una carga tipada que permita representar los datos específicos de las excepciones, incluyendo dead y originalCause cuando corresponda. Mantener una solución idiomática de Rust, acotada a las necesidades reales de Pekko. Evitar sistemas genéricos innecesarios, reflexión artificial de Java y duplicación de mecanismos existentes en Throwable. Verificar las consecuencias sobre DW-007, SUP-017, CELL-007.1 y CELL-007.4. Registrada en representación del Owner por su autorización expresa. (Owner (instrucción en la sesión), 2026-11-28)
 
 ### Q-EVT-1 — Nombres de clase JVM en mensajes observables (dead letters, canales Debug, `class`/`interface`)
 
@@ -2720,6 +2702,17 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Origen:** classic-cell
 - **Respuesta del Owner:** aceptar (a): Throwable lleva un campo `cause: Option<Box<Throwable>>`; se acepta que rompe la construcción por literal. logFailure publica el mensaje de la causa de ActorInitializationException como Pekko. Evidencia: FaultHandling.scala:406-414, ActorCell.scala:673-705 y sonda del oráculo 2.0.0 (un preStart que lanza publica Error con mensaje "init"). Pendiente de implementación. Registrada en representación del Owner por su instrucción expresa. (Owner (instrucción en la sesión), 2026-11-26)
 
+### Q-SUP-6 — Errores fatales (los que NonFatal no recoge): Pekko no los supervisa
+
+- **Estado:** aceptada con cambios
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/dungeon/FaultHandling.scala:353-359 (handleNonFatalOrInterruptedException) ; actor/src/main/scala/org/apache/pekko/actor/ActorCell.scala:579
+- **Alternativas:** (a) supervisar cualquier Throwable lanzado (uno declarado como Error escala) / (b) dar un trato propio a los declarados como VirtualMachineError, ThreadDeath, LinkageError o ControlThrowable
+- **Recomendación:** Decidida por el Owner (2026-11-28; owner-decisions.tsv): (a) con cambios. Se supervisan los fallos recuperables que puedan representarse y capturarse en Rust, con la clasificación Exception/Error de Q-SUP-1 y las políticas Q-X-5 y Q-X-21; no se promete recuperación ante panic=abort, abortos del proceso, corrupción de invariantes ni otros fallos irrecuperables. Divergencia registrada: Pekko no supervisa los errores fatales de la JVM (los que NonFatal no recoge); Rakka supervisa también un Throwable declarado con una de esas clases (VirtualMachineError, ThreadDeath, LinkageError, ControlThrowable), que escala por la jerarquía de actores. Q-MBX-17 sigue proposed
+- **Filas afectadas:** AC-SUP-001 ; AC-SUP-004
+- **Unidades afectadas:** SUP
+- **Origen:** classic-cell
+- **Respuesta del Owner:** ACCEPTED WITH CHANGES, alternativa (a). Supervisar los fallos recuperables que puedan representarse y capturarse en Rust. Preservar la clasificación Exception/Error de Q-SUP-1 y las políticas Q-X-5 y Q-X-21. No prometer recuperación ante panic=abort, abortos del proceso, corrupción de invariantes u otros fallos irrecuperables. Registrar explícitamente la divergencia respecto de los errores fatales específicos de la JVM. Q-MBX-17 permanece PROPOSED hasta demostrar que continuar la ejecución después de un panic durante un turno preserva las invariantes del runtime. Registrada en representación del Owner por su autorización expresa. (Owner (instrucción en la sesión), 2026-11-28)
+
 ### Q-SUP-7 — Forma pública de la clasificación de Throwable: campo privado superclasses, with_superclasses e is_a
 
 - **Estado:** aceptada con cambios
@@ -2741,6 +2734,28 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Unidades afectadas:** SUP
 - **Origen:** classic-cell
 - **Respuesta del Owner:** Q-SUP-8: a Registrada en representación del Owner por su autorización expresa (2026-11-28). (Owner (instrucción en la sesión), 2026-11-27)
+
+### Q-SUP-9 — Frase de AC-SUP-010 «un actor fallado no se suspende de nuevo por cascada propia» frente a handleInvokeFailure, que suspende siempre
+
+- **Estado:** aceptada
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/dungeon/FaultHandling.scala:57-58,214-225 ; actor/src/main/scala/org/apache/pekko/dispatch/Mailbox.scala:148-155 ; crates/rakka-actor/src/actor/refailure_tests.rs
+- **Alternativas:** (a) corregir la frase del contrato según el código: handleInvokeFailure llama siempre suspendNonRecursive (:218), sin guarda isFailed, y cada fallo incrementa suspendCount; isFailed sólo decide el perpetrador y qué hijo se salta (:220-225) / (b) mantener la frase, que repite el comentario de :57-58, y cambiar la conducta de Rakka para no suspender de nuevo, apartándose del código de Pekko
+- **Recomendación:** Decidida por el Owner (2026-11-28; owner-decisions.tsv): (a). La frase del contrato se corrigió según el código; la conducta de Rakka (AC-SUP-001) no cambia y los criterios de aceptación no se reducen
+- **Filas afectadas:** AC-SUP-010
+- **Unidades afectadas:** SUP
+- **Origen:** classic-cell
+- **Respuesta del Owner:** ACCEPTED, alternativa (a). Corregir la descripción del contrato SUP-010 para que represente fielmente el comportamiento de Pekko. No modificar Rakka únicamente para satisfacer una descripción incorrecta. No reducir los criterios funcionales de aceptación. Registrada en representación del Owner por su autorización expresa. (Owner (instrucción en la sesión), 2026-11-28)
+
+### Q-SUP-12 — Prueba de estrés reducida de AC-SUP-010 como evidencia
+
+- **Estado:** aceptada
+- **Evidencia:** actor-tests/src/test/scala/org/apache/pekko/actor/SupervisorHierarchySpec.scala:139-349,426-660,916-941 ; crates/rakka-actor/src/actor/supervision_stress_tests.rs ; crates/rakka-actor/src/actor/supervision_stress_tests/driver.rs
+- **Alternativas:** (a) aceptarla como evidencia funcional complementaria, no como porte 1:1 / (b) aceptarla como porte 1:1 / (c) no aceptarla como evidencia
+- **Recomendación:** Decidida por el Owner (2026-11-28; owner-decisions.tsv): (a). Conserva: 500 actores con amplitud 6; los parámetros aleatorios de Failure y sus proporciones; ningún mensaje procesado estando fallado o suspendido (suspendCount 0); ninguna instancia recibe dos veces preRestart; los hijos tras un reinicio; Ready únicos; todos los pong; al parar, ningún actor sin reanudar ni vivo; ninguna excepción sin manejar; añade que las 3 corridas recorren las 9 ramas de fallo y que el sistema termina. No conserva: dispatcher propio (nombre de hilo, log de suspend/resume), volcados de log y Dump/Abort, plazos de fase de 5 s (un plazo de 90 s por semilla), stressTestStopped, longitud (Pekko: 500000 acciones y semilla aleatoria; aquí 5000 por cada una de 3 semillas fijas, que no fijan el intercalado). Es una caracterización (pasó al escribirse, sin RED) y no un caso grabado. AC-SUP-010 sigue partial: el porte 1:1 del estrés no está demostrado
+- **Filas afectadas:** AC-SUP-010
+- **Unidades afectadas:** SUP
+- **Origen:** classic-cell
+- **Respuesta del Owner:** Acepto la prueba reducida como evidencia funcional complementaria, no como porte 1:1 del estrés original. Documentar qué condiciones, aserciones y garantías conserva y cuáles no. Mantener pendiente cualquier criterio que todavía no esté demostrado. Registrada en representación del Owner por su autorización expresa. (Owner (instrucción en la sesión), 2026-11-28)
 
 ### Q-SYS-7 — Forma pública de crear un ActorSystem desde una Config y de exponer sus Settings
 
