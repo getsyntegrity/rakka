@@ -3324,6 +3324,10 @@ ie-create-restart	scenario-interrupted	AC-CELL-021,AC-SUP-011	cited
 ie-pre-restart	scenario-interrupted	AC-CELL-007.1	cited
 ie-post-restart	scenario-interrupted	AC-CELL-007.4	cited
 ie-post-stop	scenario-interrupted	AC-CELL-009	cited
+ie-receive-twice	scenario-interrupted	AC-CELL-021	cited
+ie-prestart-actor	scenario-interrupted	AC-CELL-021	cited
+ie-ctor-actor	scenario-interrupted	AC-CELL-021	cited
+ie-child-suspended	scenario-interrupted	AC-CELL-021	cited
 ld-restart	scenario-lifecycle-debug	AC-CELL-007.1,AC-CELL-007.3,AC-CELL-023	cited
 ld-restart-off	scenario-lifecycle-debug	AC-CELL-023	cited
 ld-pre-restart-throws	scenario-lifecycle-debug	AC-CELL-007.1,AC-CELL-007.3	cited

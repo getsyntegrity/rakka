@@ -30,10 +30,24 @@ def receiving(kind, events, **sup):
 def creating(moment, **sup):
     return [*pair(**sup), C("p", "c", "c", interrupt_in=[moment]), STOPPED]
 
+def carried(moment):
+    """The same creation, showing the actor the failure carries, to the decider and to a log subscriber"""
+    return [{**LOGS, "payload": True}, *creating(moment, **{"log-payload": True})[1:], NOW("p"), *logged(1)]
+
+# `ActorModelSpec.scala:423-456`: two interruptions between messages, with its message "Ping!" and its sequence
+SPEC_SENDS = ["foo", "bar", "Ping!", "foo2", "Ping!", "bar2"]
+
 # the decider that would stop an `InterruptedException` itself: it resumes the wrapper as the runtime exception it is
 WRAPPED = [[IE, "stop"], ["java.lang.RuntimeException", "resume"]]
 # a created-again actor is refused: resume or restart the failed creation, stop what comes of it
 AGAIN = lambda directive: [[INIT, directive], ["java.lang.AssertionError", "stop"]]
+
+def child_suspended():
+    """`d`, child of the interrupted `c`, receives nothing while `p`'s decider holds the decision, and then it does"""
+    return [*pair(match=[[AIE, "resume"]], hold="H"), C("p", "c", "c", throw_class={"boom": "interrupted"}, log_generation=True),
+            EV("c", 1), C("c", "d", "d"), EV("d", 1), TELL("d", "before"), EV("d", 2), TELL("c", "boom"), EV("p", 2),
+            TELL("d", "during"), {"op": "await-quiet", "target": "d", "count": 2, "ms": 300}, NOW("d"),
+            {"op": "open-hold", "hold": "H"}, *settled("d", 3), TELL("c", "next"), *settled("c", 3), NOW("p"), *logged(1)]
 
 CASES = {
     "ie-receive-restart": [*receiving("interrupted", 7), *logged(1)],
@@ -53,6 +67,11 @@ CASES = {
                         STOPPED, NOW("c"), NOW("p"), *logged(2)],
     "ie-post-stop": [*pair(), C("p", "c", "c", interrupt_in=["post-stop"]), EV("c", 1),
                      {"op": "stop", "ref": "c"}, STOPPED, NOW("c"), *logged(1)],
+    "ie-receive-twice": [*pair(), C("p", "c", "c", throw_class={"Ping!": "interrupted"}, log_generation=True), EV("c", 1),
+                         *(TELL("c", text) for text in SPEC_SENDS), *settled("c", 15), NOW("p"), *logged(2)],
+    "ie-prestart-actor": carried("pre-start"),
+    "ie-ctor-actor": carried("constructor"),
+    "ie-child-suspended": child_suspended(),
 }
 
 def main():

@@ -50,6 +50,39 @@ and `mb-0042` diverged (`ie-post-stop`, `ie-pre-restart` and `ie-post-restart` a
 `ActorModelSpec` sequence test (`messages_between_two_interruptions_are_all_processed`) was written after the code: no RED.
 The `dequeue`/`hasMessages` difference above is Q-CELL-14 (proposed).
 
+## Closing AC-CELL-021 (2026-11-28)
+
+Owner instruction in the session (2026-11-28): «D — AC-CELL-021: completar los dos casos pendientes y cerrar el contrato
+únicamente cuando todas sus cláusulas y dependencias estén verificadas.»
+
+Recorded from Pekko 2.0.0 (JDK 17), 30 of 30 runs identical to the recording on the oracle and on Rakka. Rakka already
+matched: **characterisation, no RED, no production change**.
+
+| Clause of the row | Cases (`cases/scenario-interrupted.jsonl`) |
+|---|---|
+| `receive` throws: the parent is told `ActorInterruptedException(cause)` | `ie-receive-restart`, `ie-receive-resume`, `ie-subclass`, `ie-escalated`; thrown by the decider: `ie-decider` |
+| Its message is that of the cause (none included) | `ie-receive-twice`, `ie-no-message` |
+| The other messages are still processed | `ie-receive-twice`, `ie-receive-restart` |
+| A1, `ActorModelSpec.scala:423-456` | `ie-receive-twice` (its sequence and "Ping!"), `tests/classic_interrupted_exception.rs` |
+| Creation: `ActorInitializationException(self, "interruption during creation", e)` | `ie-prestart-stop`, `ie-constructor-stop` |
+| Its `self` (`getActor`) | `ie-prestart-actor`, `ie-ctor-actor` |
+| `setFailedFatally` | `ie-create-resume`, `ie-create-restart` |
+| The children of an interrupted actor are suspended (dependency AC-SUP-001, `FaultHandling.scala:225`) | `ie-child-suspended` (added after the review of `0215b899`; 30 of 30 on both, characterisation) |
+| `handleNonFatalOrInterruptedException` (`FaultHandling.scala:353-359`): what each caller does with it | `ie-decider` (system message), `ie-pre-restart`, `ie-post-restart`, `ie-post-stop`; `receive`: the first row |
+| The thread is marked interrupted again (`:353-359`, `ActorCell.scala:680`); A2 (`:458-478`) | excluded by Q-CELL-2 |
+
+The row is **`partial`**. The Owner accepted closing through specific semantic dependencies, but whether the emergency stop
+(`FaultHandling.scala:235-244`, AC-SUP-016) is a necessary dependency of it is undecided (Q-SUP-13): see
+`classic-cell-021-dependency-matrix.md`.
+
+The `ActorInterruptedException` that the spec asserts on its `ask` (`ActorModelSpec.scala:103-106`) is sent by the test
+actor itself before it throws; what supervision does with the exception is what the logs subscription observes.
+
+Dependency AC-SUP-001, still `partial`: this row uses its suspension and its `Failed` to the parent. What it lacks (the
+emergency stop of `FaultHandling.scala:235-244`, the perpetrator taken from a handled `Failed`, the strategy of a cell with
+no instance) does not depend on what was thrown, and no text of this row names it. The emergency stop is reachable from an
+interrupted `receive` when the failure handling itself throws (`EmergencyStopProbe.java`); Rakka does not implement it.
+
 ## Observed with one-off probes (not committed, not recorded)
 
 JDK 17 and Pekko 2.0.0 on the default dispatcher, a one-thread fork-join and a one-thread thread pool; the same sequence in

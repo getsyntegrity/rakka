@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 293 decisiones: 0 bloqueantes, 192 propuestas, 73 aceptadas, 25 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 294 decisiones: 0 bloqueantes, 193 propuestas, 73 aceptadas, 25 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -1296,6 +1296,16 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Alternativas:** (a) métodos con valor por defecto en el trait `Actor` (`decide`, `handle_child_terminated`, `handle_failure`, .., con `&mut self` y `ActorContext`): sólo añade, pero los puntos de extensión pasan del objeto estrategia al actor / (b) builders en `OneForOneStrategy` y `AllForOneStrategy` que reciben cierres con `&mut ActorContext`: siguen en la estrategia, pero los campos nuevos rompen construir esos structs por literal y destructurarlos, hoy con todos sus campos públicos / (c) `SupervisorStrategy` pasa de enum a trait con métodos por defecto (lo que anota la columna de diseño del inventario): rompe los `match`, `.into()` y el tipo que devuelve `supervisor_strategy` / (d) variante nueva `SupervisorStrategy::Custom(Arc<dyn ..>)` sobre un trait cuyos métodos por defecto son la conducta de Pekko, con funciones públicas para llamar a esa conducta (el `super` de Scala): conserva las construcciones actuales y rompe un `match` exhaustivo ajeno; además `max_nr_of_retries()`, `decide()` e `is_all_for_one()`, públicos en el enum, quedan sin respuesta definida para `Custom`
 - **Recomendación:** (d), sin implementar: cubre los seis puntos sobrescribibles (decider, handleChildTerminated, processFailure, handleFailure, logFailure, loggingEnabled) con una sola forma, igual que una subclase de Pekko, sin cambiar cómo se construyen hoy las estrategias; queda por definir qué responden `max_nr_of_retries()`, `decide()` e `is_all_for_one()` para `Custom`. En (b), (c) y (d) los métodos no pueden mutar los campos del actor (una clase anónima de Scala sí); lo comparten por `Arc`. Además de la forma, `processFailure` y `handleFailure` exigen un `ChildRestartStats` público (hoy `RestartStats` es interno). Mientras no se responda quedan bloqueados AC-SUP-013 y la condición de hijos nuevos durante la espera de AC-CELL-007.2
 - **Filas afectadas:** AC-SUP-013 ; AC-CELL-007.2
+- **Unidades afectadas:** SUP
+- **Origen:** classic-cell
+
+### Q-SUP-13 — Parada de emergencia (AC-SUP-016): si es una dependencia necesaria de AC-CELL-021 y si se implementa
+
+- **Estado:** propuesta (sin decisión del Owner)
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/dungeon/FaultHandling.scala:214-245 ; actor/src/main/scala/org/apache/pekko/actor/dungeon/Dispatch.scala:136-147,226-228 ; crates/rakka-actor/src/actor/cell.rs `fail` ; docs/evidence/slices/EmergencyStopProbe.java
+- **Alternativas:** (a) es dependencia necesaria: implementar AC-SUP-016 antes de cerrar AC-CELL-021 / (b) no es dependencia (ninguna cláusula de la fila hace fallar el manejo): AC-CELL-021 se cierra y AC-SUP-016 queda aparte / (c) no portar la parada de emergencia, por accidental, con exclusión explícita
+- **Recomendación:** Sin decidir; recomendación: (a). Pekko la alcanza desde un receive interrumpido por SPI pública (sonda de la revisión de 0215b899, no grabada: cola de usuario de un suscriptor de DeadLetter que lanza una NoStackTrace cuyo getMessage lanza) y publica "emergency stop: exception in failure handling for class java.lang.InterruptedException", detiene los hijos y termina el actor. Rakka no la tiene y `fail()` no está protegida: por lectura, sin verificar, un Suspend a un hijo muerto aún listado podría desenrollar antes de enviar Failed y dejar al actor suspendido sin que el padre se entere. Mientras no se responda AC-CELL-021 sigue partial
+- **Filas afectadas:** AC-CELL-021 ; AC-SUP-016
 - **Unidades afectadas:** SUP
 - **Origen:** classic-cell
 
