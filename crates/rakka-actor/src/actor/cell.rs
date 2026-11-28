@@ -875,9 +875,10 @@ impl ActorCell {
             return;
         }
         // `newActor()` runs the user's factory: a throw there is an `ActorInitializationException`, like one in `preStart`
-        // AssertUnwindSafe: only `props` is borrowed, no lock is held and the cell has no instance, so a throw leaves the cell as
-        // it was; the half-built instance is gone with the unwind. State the factory captures is the user's, as in the JVM.
-        let actor = match catch_unwind(AssertUnwindSafe(|| self.props.new_actor())) {
+        // AssertUnwindSafe: no lock of the cell is held and the cell has no instance; the half-built one is gone with the unwind.
+        // What the factory did through its context (children, watches, receive timeout) was done by complete calls, so it stays
+        // the actor's, as in Pekko. State the factory captures is the user's, as in the JVM.
+        let actor = match catch_unwind(AssertUnwindSafe(|| self.props.new_actor(self))) {
             Ok(actor) => actor,
             Err(payload) => {
                 let cause = self.creation_failure(throwable_of(payload));
@@ -1249,9 +1250,9 @@ impl ActorCell {
         let survivors = self.children.lock().unwrap().children();
         self.resume_after_failure(true);
         let replaced = self.st.lock().unwrap().replaced_actor.take();
-        // AssertUnwindSafe: as in `create`, only `props` is borrowed and no lock is held. `replaced` stays outside the closure
+        // AssertUnwindSafe: as in `create`, no lock is held and what the context did stays. `replaced` stays outside the closure
         // and is put back below, to be post-stopped with the cell; it never receives again (`FailedFatally`).
-        let fresh = match catch_unwind(AssertUnwindSafe(|| self.props.new_actor())) {
+        let fresh = match catch_unwind(AssertUnwindSafe(|| self.props.new_actor(self))) {
             Ok(fresh) => fresh,
             Err(payload) => {
                 // the old instance stays in place, so it is stopped (and post-stopped) with the cell
