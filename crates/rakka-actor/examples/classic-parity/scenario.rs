@@ -67,6 +67,8 @@ enum Event {
     Decide {
         cause: String,
         directive: String,
+        /// `supervisor.log-payload`: the fields of [`payload_json`], else empty
+        payload: String,
     },
     DeadLetter {
         msg: Msg,
@@ -192,11 +194,16 @@ impl Event {
                 o.push_str(sender);
                 o.push('}');
             }
-            Event::Decide { cause, directive } => {
+            Event::Decide {
+                cause,
+                directive,
+                payload,
+            } => {
                 o.push_str("{\"ev\":\"decide\",\"cause\":");
                 q(&mut o, cause);
                 o.push_str(",\"directive\":");
                 q(&mut o, directive);
+                o.push_str(payload);
                 o.push('}');
             }
             Event::Terminated {
@@ -256,6 +263,8 @@ struct SupervisorCfg {
     max: i32,
     decider: HashMap<String, String>,
     log_decisions: bool,
+    /// `log-payload`: a logged decision also shows what the cause carries
+    log_payload: bool,
     hold: Option<String>,
     all_for_one: bool,
     /// `decider-throws`: the decider itself fails (IllegalStateException "decider") while deciding
@@ -546,6 +555,7 @@ impl Behavior {
                     max,
                     decider,
                     log_decisions: matches!(sp.get("log-decisions"), Some(Value::Bool(true))),
+                    log_payload: matches!(sp.get("log-payload"), Some(Value::Bool(true))),
                     hold,
                     all_for_one: sp.get("strategy").and_then(Value::as_str).as_deref()
                         == Some("all-for-one"),
@@ -669,6 +679,21 @@ fn reason_str(t: &Throwable) -> String {
     t.to_string()
 }
 
+/// The oracle's `payloadJson`: the data a runtime exception carries.
+fn payload_json(ctx: &Ctx, thrown: &Throwable) -> String {
+    let mut fields = String::new();
+    if let Some(dead) = thrown.dead() {
+        fields.push_str(",\"dead\":");
+        write_text(&mut fields, &format!("{dead:?}"));
+        fields.push_str(",\"is\":");
+        match ctx.label_of(dead) {
+            Some(label) => write_text(&mut fields, &label),
+            None => fields.push_str("null"),
+        }
+    }
+    fields
+}
+
 impl Scripted {
     /// What a constructor does with its context (`construct` of Scenario.java).
     fn construct(&self, c: &mut ActorContext) {
@@ -767,6 +792,7 @@ impl Actor for Scripted {
                 max,
                 decider,
                 log_decisions: log,
+                log_payload,
                 hold,
                 all_for_one,
                 decider_throws,
@@ -783,6 +809,7 @@ impl Actor for Scripted {
                 let matching = matching.clone();
                 let logging = *logging;
                 let decider_throws = *decider_throws;
+                let log_payload = *log_payload;
                 let (decider, log, ctx, label, hold) = (
                     decider.clone(),
                     *log,
@@ -813,6 +840,11 @@ impl Actor for Scripted {
                             Event::Decide {
                                 cause: reason_str(e),
                                 directive: format!("{chosen:?}"),
+                                payload: if log_payload {
+                                    payload_json(&ctx, e)
+                                } else {
+                                    String::new()
+                                },
                             },
                         );
                     }

@@ -3296,6 +3296,8 @@ cc-fail-watched	scenario-constructor	AC-SUP-011	cited
 cc-ctor-restart-stop	scenario-constructor	AC-CELL-007.4	cited
 cc-ctor-name-taken	scenario-constructor	AC-CELL-007.4	cited
 cc-ctor-kept-child	scenario-constructor	AC-CELL-007.4	cited
+xp-death-pact-dead	scenario-exception-payload	AC-DW-007,AC-SUP-017	cited
+xp-death-pact-incarnation	scenario-exception-payload	AC-DW-007,AC-SUP-017	cited
 rc-resume-child-failed	scenario-restart-closures	AC-SUP-011	cited
 rc-restart-child-fail	scenario-restart-closures	AC-SUP-011	cited
 rc-create-five-times	scenario-restart-closures	AC-SUP-011	cited

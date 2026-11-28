@@ -5,6 +5,14 @@
 
 use std::fmt;
 
+use crate::actor::ActorRef;
+
+/// The constructor arguments of a runtime exception that its class, message and cause do not already hold.
+#[derive(Clone, PartialEq, Debug)]
+enum Payload {
+    DeathPact { dead: ActorRef },
+}
+
 /// A JVM exception as seen by Pekko: class name, optional message, optional cause and the superclasses deciders classify it by.
 ///
 /// Classification is by subtype ([`is_a`](Throwable::is_a)). **A class that nobody declared anything about is an `Exception`**:
@@ -16,6 +24,13 @@ use std::fmt;
 /// the class of the throwable or one of its declared superclasses: from the first known class on, only the runtime's
 /// superclasses apply. For example a `PostRestartException` declared under `java.lang.Error` is still an
 /// `ActorInitializationException` and not an `Error`. To classify differently, use another class name.
+///
+/// **The data of a runtime exception.** The exceptions the runtime raises also keep the constructor arguments Pekko
+/// exposes, read by accessors that answer `None` for any other throwable: [`dead`](Throwable::dead). Only the runtime sets
+/// them (the constructors are `private[pekko]`). Like the fields of a case class they take part in equality, so a
+/// `Throwable` built with the same class and message as a runtime one is not equal to it; `Debug` prints them.
+/// The references among them are **strong**, and nothing collects cycles: a `Throwable` that is kept keeps the cells of
+/// the actors it names alive, and one that an actor's own cell holds for ever keeps that cell for ever.
 ///
 /// A cause chain can be of any length: `Clone`, `PartialEq`, `Debug` and `Drop` walk it without a stack frame per cause. As
 /// `PartialEq` is not derived, a `const Throwable` cannot be used as a pattern.
@@ -61,8 +76,14 @@ pub struct Throwable {
     pub(crate) class: String,
     pub(crate) message: Option<String>,
     superclasses: Vec<String>,
+    payload: Option<Box<Payload>>,
     pub(crate) cause: Option<Box<Throwable>>,
 }
+
+// Stated, as they were before a throwable could hold references: it is never changed through a shared reference, and what
+// its references reach guards itself (the locks of a cell).
+impl std::panic::UnwindSafe for Throwable {}
+impl std::panic::RefUnwindSafe for Throwable {}
 
 /// The direct superclass of a class this runtime raises or names, and of the roots of the categories (`Some(None)` for
 /// `java.lang.Throwable`); `None` for any other class. Not a model of the JDK.
@@ -105,6 +126,7 @@ impl Throwable {
             class: class.into(),
             message: message.map(str::to_string),
             superclasses: Vec::new(),
+            payload: None,
             cause: None,
         }
     }
@@ -129,6 +151,23 @@ impl Throwable {
     /// ignores a declaration past a known class.
     pub fn superclasses(&self) -> &[String] {
         &self.superclasses
+    }
+
+    /// `DeathPactException.dead`: the watched actor whose `Terminated` was not handled; `None` for anything but the death
+    /// pact the runtime raises.
+    pub fn dead(&self) -> Option<&ActorRef> {
+        match self.payload.as_deref()? {
+            Payload::DeathPact { dead } => Some(dead),
+        }
+    }
+
+    /// `DeathPactException(dead)`, which only the runtime builds (`private[pekko]`).
+    pub(crate) fn death_pact(dead: ActorRef) -> Self {
+        let message = format!("Monitored actor [{dead:?}] terminated");
+        let mut thrown =
+            Throwable::new("org.apache.pekko.actor.DeathPactException", Some(&message));
+        thrown.payload = Some(Box::new(Payload::DeathPact { dead }));
+        thrown
     }
 
     /// The same exception caused by `cause` (the constructor argument of the same name on the JVM).
@@ -183,6 +222,7 @@ impl Throwable {
             class: self.class.clone(),
             message: self.message.clone(),
             superclasses: self.superclasses.clone(),
+            payload: self.payload.clone(),
             cause,
         }
     }
@@ -196,6 +236,7 @@ impl Throwable {
                 class,
                 message,
                 superclasses,
+                payload,
                 cause,
             } = link;
             let pad = 8 * depth;
@@ -224,6 +265,10 @@ impl Throwable {
                 }
                 indent(f, pad)?;
                 f.write_str("    ],\n")?;
+            }
+            if let Some(payload) = payload {
+                indent(f, pad)?;
+                writeln!(f, "    payload: {payload:?},")?; // on one line; absent for what has none
             }
             indent(f, pad)?;
             let Some(cause) = cause else {
@@ -277,17 +322,24 @@ impl Clone for Throwable {
 }
 
 impl PartialEq for Throwable {
-    /// Chains of the same length whose classes, messages and declared superclasses match link by link.
+    /// Chains of the same length whose classes, messages, declared superclasses and runtime data match link by link.
     fn eq(&self, other: &Self) -> bool {
         // no `..`: a new field must be compared here, so it does not compile until it is. The causes are the rest of the chain.
-        fn own_fields(link: &Throwable) -> (&String, &Option<String>, &Vec<String>) {
+        type Own<'a> = (
+            &'a String,
+            &'a Option<String>,
+            &'a Vec<String>,
+            &'a Option<Box<Payload>>,
+        );
+        fn own_fields(link: &Throwable) -> Own<'_> {
             let Throwable {
                 class,
                 message,
                 superclasses,
+                payload,
                 cause: _,
             } = link;
-            (class, message, superclasses)
+            (class, message, superclasses, payload)
         }
         let own = self.chain().map(own_fields);
         own.eq(other.chain().map(own_fields))
@@ -308,12 +360,17 @@ impl fmt::Debug for Throwable {
                 class,
                 message,
                 superclasses,
+                payload,
                 cause,
             } = link; // no `..`, as in `fmt_indented`
             write!(
                 f,
-                "Throwable {{ class: {class:?}, message: {message:?}, superclasses: {superclasses:?}, cause: "
+                "Throwable {{ class: {class:?}, message: {message:?}, superclasses: {superclasses:?}, "
             )?;
+            if let Some(payload) = payload {
+                write!(f, "payload: {payload:?}, ")?;
+            }
+            f.write_str("cause: ")?;
             if cause.is_some() {
                 f.write_str("Some(")?;
                 open_causes += 1;
