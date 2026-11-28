@@ -29,6 +29,8 @@ enum Payload {
 /// exposes, read by accessors that answer `None` for any other throwable: [`dead`](Throwable::dead). Only the runtime sets
 /// them (the constructors are `private[pekko]`). Like the fields of a case class they take part in equality, so a
 /// `Throwable` built with the same class and message as a runtime one is not equal to it; `Debug` prints them.
+/// The references among them are **strong**, and nothing collects cycles: a `Throwable` that is kept keeps the cells of
+/// the actors it names alive, and one that an actor's own cell holds for ever keeps that cell for ever.
 ///
 /// A cause chain can be of any length: `Clone`, `PartialEq`, `Debug` and `Drop` walk it without a stack frame per cause. As
 /// `PartialEq` is not derived, a `const Throwable` cannot be used as a pattern.
