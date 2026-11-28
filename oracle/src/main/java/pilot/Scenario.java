@@ -56,6 +56,17 @@ final class Scenario {
     final Map<String, java.util.concurrent.atomic.AtomicInteger> strategyCalls = new ConcurrentHashMap<>(); // `supervisorStrategy` calls per label
     final Map<String, CountDownLatch> holds = new ConcurrentHashMap<>(); // named gates a supervisor's decider waits on (`supervisor.hold`)
     CountDownLatch hold(String name) { return holds.computeIfAbsent(name, k -> new CountDownLatch(1)); }
+    /** Waits (at most 30 s) until the hold is opened, also on a thread whose interrupt flag is set: a thrown
+     *  `InterruptedException` leaves the flag on a worker of Pekko, which would otherwise end the wait at once. */
+    void awaitHold(String name) {
+      boolean interrupted = Thread.interrupted();
+      long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+      while (true) {
+        try { hold(name).await(end - System.nanoTime(), TimeUnit.NANOSECONDS); break; }
+        catch (InterruptedException ie) { interrupted = true; }
+      }
+      if (interrupted) Thread.currentThread().interrupt(); // the flag stays as Pekko left it
+    }
     final CopyOnWriteArrayList<String> life = new CopyOnWriteArrayList<>(); // "label:pre-start", "label:post-stop", "label:terminated:<is>"
     final Map<Long, String> results = new ConcurrentHashMap<>(); // command id -> result fields
     final java.util.Set<String> failedPostRestart = ConcurrentHashMap.newKeySet(); // labels that already threw (`throw-in-post-restart: "once"`)
@@ -281,7 +292,7 @@ final class Scenario {
                   + (Boolean.TRUE.equals(sup.get("log-payload")) ? ctx.payloadJson(e) : "") + "}"); // `log-payload`: and what it extracts
             if (sup.get("hold") != null) { // the decision stays pending until the harness opens the hold
               ctx.life.add(label + ":holding");
-              try { ctx.hold((String) sup.get("hold")).await(30, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); }
+              ctx.awaitHold((String) sup.get("hold"));
             }
             return chosen;
           }).build();
