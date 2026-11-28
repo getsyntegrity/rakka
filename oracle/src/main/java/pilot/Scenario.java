@@ -168,6 +168,7 @@ final class Scenario {
       instance = from == null && !cfg.containsKey("constructor-fails") && !Boolean.TRUE.equals(cfg.get("log-generation")) ? 1
           : ((java.util.concurrent.atomic.AtomicInteger) cfg.computeIfAbsent("_instances", k -> new java.util.concurrent.atomic.AtomicInteger())).incrementAndGet();
       construct();
+      ThrownClasses.interruptIn(cfg, "constructor");
       if (from != null && instance >= ((Number) from).intValue()) throw new IllegalStateException("ctor");
       // `constructor-fails: [n, ..]`: those instances throw, after everything else their constructor did
       Object failing = cfg.get("constructor-fails");
@@ -215,6 +216,7 @@ final class Scenario {
       // `spawn-in-prestart: name`: a child made by `preStart`, before it can fail; `"once"` fails only the first `preStart` of the label
       if (cfg.get("spawn-in-prestart") != null) getContext().actorOf(Props.create(Noop.class), (String) cfg.get("spawn-in-prestart"));
       applyReceiveTimeout("pre-start");
+      ThrownClasses.interruptIn(cfg, "pre-start");
       if ("once".equals(shape) && ctx.failedPreStart.add(label)) {
         applyReceiveTimeout("failing-pre-start");
         throw new IllegalStateException("init");
@@ -260,6 +262,7 @@ final class Scenario {
           DeciderBuilder.match(Throwable.class, e -> {
             // `decider-throws`: the decider itself fails while deciding about a child's failure
             if (Boolean.TRUE.equals(sup.get("decider-throws"))) throw new IllegalStateException("decider");
+            ThrownClasses.interruptIn(sup, "decider");
             Object d = dec == null ? null : dec.get(e.getMessage());
             // an entry `"resume|restart"` answers in turns, the last one from then on
             if (d != null) {
@@ -336,6 +339,7 @@ final class Scenario {
       if (Boolean.TRUE.equals(cfg.get("default-pre-restart"))) { super.preRestart(reason, message); return; }
       ctx.add(label, "{\"ev\":\"pre-restart\",\"reason\":" + Cli.Json.str(reasonStr(reason)) + ",\"msg\":" + (message.isPresent() ? msgJson(message.get()) : "null") + senderIfLogged() + "}");
       ctx.life.add(label + ":pre-restart");
+      ThrownClasses.interruptIn(cfg, "pre-restart");
       // `pre-restart-reply: message`: sent to `sender()`
       if (cfg.get("pre-restart-reply") != null) getSender().tell(cfg.get("pre-restart-reply"), getSelf());
       // `spawn-in-pre-restart`: children made before the default stops every child, these included
@@ -356,6 +360,7 @@ final class Scenario {
       mark("post-restart");
       ctx.add(label, "{\"ev\":\"post-restart\",\"reason\":" + Cli.Json.str(reasonStr(reason)) + senderIfLogged() + "}");
       ctx.life.add(label + ":post-restart");
+      ThrownClasses.interruptIn(cfg, "post-restart");
       Object fails = cfg.get("throw-in-post-restart"); // `true`, or `"once"`: only the first postRestart of this label
       if (Boolean.TRUE.equals(fails) || ("once".equals(fails) && ctx.failedPostRestart.add(label))) throw new IllegalStateException("post-restart"); // `throw-in-post-restart`
       applyReceiveTimeout("restart");
@@ -366,6 +371,7 @@ final class Scenario {
       mark("post-stop");
       ctx.add(label, "{\"ev\":\"post-stop\"" + senderIfLogged() + "}");
       ctx.life.add(label + ":post-stop");
+      ThrownClasses.interruptIn(cfg, "post-stop");
       // `post-stop-gate`: wait for the harness `release`
       if (Boolean.TRUE.equals(cfg.get("post-stop-gate"))) { try { ctx.gate.await(); } catch (InterruptedException e) { throw new RuntimeException(e); } }
       // `post-stop-reply: message`: sent to `sender()`

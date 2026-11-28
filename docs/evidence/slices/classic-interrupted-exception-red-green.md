@@ -42,3 +42,27 @@ Mantener el denominador de 520 contratos aplicables.»
 - `an_interrupted_post_stop..` passed: **characterisation, no RED**.
 
 GREEN: the same command, 4 and 7 tests.
+
+## Recordings (`cases/scenario-interrupted.jsonl`, `mb-0042`)
+
+Recorded from Pekko 2.0.0 on JDK 17, 30 identical runs on the oracle and on Rust. Before the change 10 of the 13 `ie-*` cases
+and `mb-0042` diverged (`ie-post-stop`, `ie-pre-restart` and `ie-post-restart` already matched: characterisation). The
+`ActorModelSpec` sequence test (`messages_between_two_interruptions_are_all_processed`) was written after the code: no RED.
+The `dequeue`/`hasMessages` difference above is Q-CELL-14 (proposed).
+
+## Observed with one-off probes (not committed, not recorded)
+
+JDK 17 and Pekko 2.0.0 on the default dispatcher, a one-thread fork-join and a one-thread thread pool; the same sequence in
+Rakka. Five runs per combination, three for the `receive` row. A user queue throws, or `receive` does.
+
+| Throws | Pekko, fork-join (default and one thread) | Pekko, thread pool | Rakka |
+|---|---|---|---|
+| `dequeue` | message lost, the rest processed, no `Error` | same delivery, "Uncaught error from thread" | as the thread pool |
+| `hasMessages` | what exceeds the turn waits for the next send, no `Error` | same, "Uncaught error from thread" | as the thread pool |
+| `receive` | the supervision `Error` only | also "Uncaught error from thread": `Interrupted while processing actor messages` | the supervision `Error` only |
+
+With the one-thread fork-join, the three messages after a throwing `dequeue` saw `isInterrupted` true; later sends did not.
+
+The last row corrects what the table above could suggest: the `Mailbox` rethrow that the flag causes is observable on a
+thread-pool dispatcher, as a published `Error`. It is left out as a consequence of the flag, under the Owner's instruction.
+The `dequeue`/`hasMessages` behaviour of Rakka is older than this slice (`report_uncaught`, #452) and unchanged by it.

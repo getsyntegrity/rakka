@@ -281,6 +281,8 @@ struct SupervisorCfg {
     matching: Option<Vec<(String, String)>>,
     /// `stopping: true`: the runtime's `stoppingStrategy`
     stopping: bool,
+    /// `interrupt-in: ["decider"]`
+    interrupt_in: Vec<String>,
 }
 
 fn directive_named(name: &str) -> Option<Directive> {
@@ -314,8 +316,27 @@ fn thrown_class(kind: &str, message: &str) -> Throwable {
         "assertion" => of("java.lang.AssertionError").with_superclasses(["java.lang.Error"]),
         "user-error" => local("UserError").with_superclasses(["java.lang.Error"]),
         "bare" => local("BareFailure").with_superclasses(["java.lang.Throwable"]),
+        "interrupted" => of("java.lang.InterruptedException"),
+        "interrupted-silent" => Throwable::new("java.lang.InterruptedException", None),
+        "interrupted-sub" => {
+            local("LocalInterrupt").with_superclasses(["java.lang.InterruptedException"])
+        }
         other => panic!("unknown throwable kind {other}"),
     }
+}
+
+/// `interrupt-in: [moment, ..]` of a behaviour or its supervisor: that moment throws `InterruptedException(moment)`.
+fn interrupt_in(moments: &[String], moment: &str) {
+    if moments.iter().any(|listed| listed == moment) {
+        throw(thrown_class("interrupted", moment));
+    }
+}
+
+fn moments_of(v: &Value) -> Vec<String> {
+    v.get("interrupt-in")
+        .and_then(Value::as_array)
+        .map(|a| a.iter().filter_map(Value::as_str).collect())
+        .unwrap_or_default()
 }
 
 /// Everything the actors record, shared with the harness thread.
@@ -488,6 +509,8 @@ struct Behavior {
     post_restart_without_pre_start: bool,
     /// `same-instance`: the factory hands out the instance it made the first time (see `SameInstance`)
     same_instance: bool,
+    /// `interrupt-in`: the constructor and hooks that throw ([`interrupt_in`])
+    interrupt_in: Vec<String>,
     /// `mark: "<subscriber>"`: that subscriber is told where the actor is (see `Scripted::mark`)
     mark: Option<String>,
 }
@@ -582,6 +605,7 @@ impl Behavior {
                             .collect()
                     }),
                     stopping: matches!(sp.get("stopping"), Some(Value::Bool(true))),
+                    interrupt_in: moments_of(sp),
                 }
             }),
             throw_in_prestart: v.get("throw-in-prestart").and_then(thrown_by_pre_start),
@@ -637,6 +661,7 @@ impl Behavior {
                 Some(Value::Bool(true))
             ),
             same_instance: matches!(v.get("same-instance"), Some(Value::Bool(true))),
+            interrupt_in: moments_of(v),
             mark: s("mark"),
             count: match v.get("count") {
                 Some(Value::Number(n)) => *n as i64,
@@ -852,6 +877,7 @@ impl Actor for Scripted {
             c.actor_of_named(Props::new(|| Noop), name).unwrap();
         }
         self.apply_receive_timeout(c, "pre-start");
+        interrupt_in(&self.cfg.interrupt_in, "pre-start");
         let first = self.cfg.throw_in_first_prestart;
         if first && (self.ctx.failed_pre_start.lock().unwrap()).insert(self.label.clone()) {
             self.apply_receive_timeout(c, "failing-pre-start");
@@ -878,6 +904,7 @@ impl Actor for Scripted {
                 throw_on_call,
                 matching,
                 stopping,
+                interrupt_in: interrupted,
             }) => {
                 self.count_strategy_call(*log_calls, *throw_on_call);
                 if *stopping {
@@ -886,6 +913,7 @@ impl Actor for Scripted {
                 let matching = matching.clone();
                 let logging = *logging;
                 let decider_throws = *decider_throws;
+                let interrupted = interrupted.clone();
                 let log_payload = *log_payload;
                 let (decider, log, ctx, label, hold) = (
                     decider.clone(),
@@ -898,6 +926,7 @@ impl Actor for Scripted {
                     if decider_throws {
                         throw(Throwable::illegal_state("decider"));
                     }
+                    interrupt_in(&interrupted, "decider");
                     let chosen = match &matching {
                         // an empty list escalates everything (`AllForOneStrategy()(List())`)
                         Some(pairs) => pairs
@@ -967,6 +996,7 @@ impl Actor for Scripted {
             },
         );
         self.ctx.life(format!("{}:pre-restart", self.label));
+        interrupt_in(&self.cfg.interrupt_in, "pre-restart");
         if let Some(reply) = &self.cfg.pre_restart_reply {
             c.sender().tell(reply.clone(), Some(&c.self_ref()));
         }
@@ -997,6 +1027,7 @@ impl Actor for Scripted {
             },
         );
         self.ctx.life(format!("{}:post-restart", self.label));
+        interrupt_in(&self.cfg.interrupt_in, "post-restart");
         let first = self.cfg.throw_in_first_post_restart
             && self
                 .ctx
@@ -1018,6 +1049,7 @@ impl Actor for Scripted {
         let sender = self.logged_sender(c);
         self.ctx.add(&self.label, Event::PostStop { sender });
         self.ctx.life(format!("{}:post-stop", self.label));
+        interrupt_in(&self.cfg.interrupt_in, "post-stop");
         if self.cfg.post_stop_gate {
             self.ctx.wait_gate();
         }
@@ -1230,6 +1262,7 @@ fn props_for(ctx: &Arc<Ctx>, behavior: Option<&Value>, label: Option<String>) ->
                     generation: instance - 1,
                 };
                 actor.construct(c);
+                interrupt_in(&cfg.interrupt_in, "constructor");
                 let from = cfg.constructor_fails_from;
                 if from.is_some_and(|from| instance >= from)
                     || cfg.constructor_fails.contains(&instance)
