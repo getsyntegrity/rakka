@@ -2,7 +2,7 @@
 // actor/src/main/scala/org/apache/pekko/actor/ActorSystem.scala and
 // actor-tests/src/test/scala/org/apache/pekko/event/LoggingReceiveSpec.scala (Apache-2.0).
 //! Integration: `pekko.actor.debug.lifecycle` read from a `Config` makes a real system publish what happens to its actors
-//! (AC-CELL-007.1, 007.3, 023). The order between the events and the hooks is compared with Pekko by the recorded cases
+//! (AC-CELL-007.1, 007.3, 008.1, 008.2, 023). The order between the events and the hooks is compared with Pekko by the recorded cases
 //! `ld-*`. No component is replaced.
 
 use std::sync::mpsc::{Sender, channel};
