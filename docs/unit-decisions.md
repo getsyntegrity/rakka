@@ -373,7 +373,7 @@
 | Q-REF-10 | propuesta | 1: AC-CELL-011 | Bloquea el cierre de AC-REF-014. | — | `classic-cell` |
 | Q-REF-2 | propuesta | 1: AC-CELL-002.2 | Bloquea: `impl` de AC-REF-008 y la parte reflexiva de AC-REF-007.1/.2; AC-CELL-002.2 sólo en el texto de InstantiationException. | Puede avanzar: Props con closure + trait ActorFactory, AC-CELL-002.1, AC-CELL-026. | `classic-cell` |
 | Q-SUP-10 | propuesta | 1: AC-CELL-007.1 | — | — | `classic-cell` |
-| Q-SUP-11 | propuesta | 1: AC-CELL-007.2 | — | — | `classic-cell` |
+| Q-SUP-11 | propuesta | 2: AC-CELL-007.2, AC-CELL-007.4 | — | — | `classic-cell` |
 
 ## P23 DW-VIGILANCIA
 

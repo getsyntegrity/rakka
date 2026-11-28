@@ -66,7 +66,16 @@ SUPERVISE_MID_RESTART = [
     {"op": "await-life", "count": 8, "before": [["x:post-stop", "p:post-restart"]]}, TELL("p", "boom"), EV("p", 11), EV("errs", 2),
     QUIET("errs", 2), NOW("x"), NOW("p"), NOW("errs")]
 
+# SupervisorSpec.scala:421-460 "attempt restart when exception during restart": the first instance's `preRestart` throws, the
+# second instance's constructor throws and the third works. Restart for any `Exception`, at most 3 times
+CTOR_AND_HOOK_FAIL = [
+    {"op": "subscribe", "channel": "errors", "prefix": "", "payload": True, "as": "er"},
+    *S("p", supervisor={"max": 3, "match": [["java.lang.Exception", "restart"]], "log-decisions": True, "log-payload": True}),
+    C("p", "c", "c", throw_on="boom", pre_restart_throws="Don't wanna!", constructor_fails=[2], log_generation=True), EV("c", 1),
+    TELL("c", "boom"), TELL("c", "next"), EV("c", 6), QUIET("c", 6), EV("er", 3), QUIET("er", 3), NOW("c"), NOW("p"), NOW("er")]
+
 CASES = {
+    "rc-ctor-and-hook-fail": CTOR_AND_HOOK_FAIL,
     # a `Restart` also publishes the supervisor's own `Error`
     "rc-resume-child-failed": failed_child_pending("resume", 1),
     "rc-restart-child-fail": failed_child_pending("restart", 2),
