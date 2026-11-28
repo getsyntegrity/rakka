@@ -667,6 +667,15 @@ fn payload_json(ctx: &Ctx, thrown: &Throwable) -> String {
     if let Some(actor) = thrown.actor() {
         referred(&mut fields, "actor", actor);
     }
+    for (name, cause) in [
+        ("originalCause", thrown.original_cause()),
+        ("originalRestartCause", thrown.original_restart_cause()),
+    ] {
+        if let Some(cause) = cause {
+            fields.push_str(&format!(",\"{name}\":"));
+            write_text(&mut fields, &cause.to_string());
+        }
+    }
     fields
 }
 
@@ -1254,6 +1263,8 @@ struct Collector {
     watch: Option<ActorRef>,
     /// `errors` channel: also record the `getCause` chain below the published cause
     causes: bool,
+    /// `errors` channel: also the fields of [`payload_json`] for the published cause
+    payload: bool,
     /// `log-text`: also the line `TestEventListener` logs for an unhandled message, which prints both refs' own text
     log_text: bool,
 }
@@ -1304,6 +1315,9 @@ impl Actor for Collector {
                         }
                     }
                     o.push(']');
+                }
+                if self.payload {
+                    o.push_str(&payload_json(&self.ctx, &e.cause));
                 }
                 strategy_of(&mut o, &e.log_class);
                 o.push('}');
@@ -1704,6 +1718,7 @@ fn step(
             let watch = label("watch").and_then(|l| lookup(system, ctx, &l));
             let causes = matches!(st.get("causes"), Some(Value::Bool(true)));
             let log_text = matches!(st.get("log-text"), Some(Value::Bool(true)));
+            let payload = matches!(st.get("payload"), Some(Value::Bool(true)));
             let r = system
                 .actor_of(Props::new(move || Collector {
                     label: l2.clone(),
@@ -1711,6 +1726,7 @@ fn step(
                     prefix: prefix.clone(),
                     watch: watch.clone(),
                     causes,
+                    payload,
                     log_text,
                 }))
                 .map_err(|e| e.to_string())?;

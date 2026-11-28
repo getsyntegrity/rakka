@@ -3281,3 +3281,5 @@ xp-death-pact-dead	scenario-exception-payload	AC-DW-007,AC-SUP-017	cited
 xp-death-pact-incarnation	scenario-exception-payload	AC-DW-007,AC-SUP-017	cited
 xp-init-actor	scenario-exception-payload	AC-SUP-017	cited
 xp-init-actor-constructor	scenario-exception-payload	AC-SUP-017	cited
+xp-post-restart-original	scenario-exception-payload	AC-SUP-017,AC-CELL-007.4	cited
+xp-pre-restart-original	scenario-exception-payload	AC-SUP-017,AC-CELL-007.1	cited

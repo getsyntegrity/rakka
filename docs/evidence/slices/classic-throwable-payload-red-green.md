@@ -68,6 +68,12 @@ given and refer to it twice), and `Debug` shows it by its text.
 The mutants of this slice are judged by its own tests (`UNIT_MUTANTS`); the recordings of the restart exceptions come with the
 next one.
 
+Slice 4: `SupervisorSpec` "attempt restart when exception during restart" (`:421-460`) ported to
+`classic_exception_original_cause`. Its RED was observed with the accessors answering `None`
+(`a_restart_that_fails_is_attempted_again_and_each_failure_is_logged_once`, `left: None / right: Some(.. "Expected" ..)`), on the
+uncommitted tree where it was first written. Recorded: `xp-post-restart-original` (three nested restarts),
+`xp-pre-restart-original`; the six cases of the file, 30 runs each, identical. `check_mailbox_oracle.py`: 95 cases, 3 runs, OK.
+
 **Not kept: `PreRestartException.messageOption`**, exception data under Q-DW-5. Pekko's equality compares it, so Rakka answers
 equal for some pairs that are unequal on the JVM. Open: Q-SUP-10 (proposed).
 

@@ -1,4 +1,4 @@
-// Derived from Apache Pekko 2.0.0 actor/src/main/scala/org/apache/pekko/actor/Actor.scala and actor-tests/src/test/scala/org/apache/pekko/actor/SupervisorHierarchySpec.scala (Apache-2.0).
+// Derived from Apache Pekko 2.0.0 actor/src/main/scala/org/apache/pekko/actor/Actor.scala, actor-tests/src/test/scala/org/apache/pekko/actor/SupervisorSpec.scala and actor-tests/src/test/scala/org/apache/pekko/actor/SupervisorHierarchySpec.scala (Apache-2.0).
 //! `originalCause` of the restart exceptions and the `OriginalRestartException` extractor, with real actors.
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
@@ -14,6 +14,10 @@ use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
+use rakka_actor::event::{Channel, ErrorEvent};
+
+const PRE_RESTART: &str = "org.apache.pekko.actor.PreRestartException";
+const POST_RESTART: &str = "org.apache.pekko.actor.PostRestartException";
 
 fn next<T>(receiver: &Receiver<T>) -> T {
     receiver
@@ -52,6 +56,97 @@ fn supervised(system: &RunningSystem, props: Props) -> (ActorRef, Receiver<Throw
     let (born, child) = channel();
     supervisor.tell(Spawn(props, born), None);
     (next(&child), decisions)
+}
+
+enum Command {
+    Ping(Sender<()>),
+    Die,
+}
+
+fn expected() -> Throwable {
+    Throwable::new("java.lang.RuntimeException", Some("Expected"))
+}
+
+fn dont_wanna() -> Throwable {
+    Throwable::illegal_state("Don't wanna!")
+}
+
+/// The spec's dying actor: instance `init` fails to be made when `init % 3 == 1` and fails `preRestart` when
+/// `init % 3 == 0`.
+struct Dying(usize);
+impl Actor for Dying {
+    fn pre_restart(&mut self, _: &mut ActorContext, _: &Throwable, _: Option<&AnyMessage>) {
+        if self.0.is_multiple_of(3) {
+            throw(dont_wanna());
+        }
+    }
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+        match msg.downcast_ref::<Command>() {
+            Some(Command::Ping(pong)) => pong.send(()).unwrap(),
+            Some(Command::Die) => throw(expected()),
+            None => return false,
+        }
+        true
+    }
+}
+
+struct Errors(Sender<ErrorEvent>);
+impl Actor for Errors {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+        if let Some(error) = msg.downcast_ref::<ErrorEvent>() {
+            self.0.send(error.clone()).unwrap();
+        }
+        true
+    }
+}
+
+/// `SupervisorSpec` "attempt restart when exception during restart" (`:421-460`).
+#[test]
+fn a_restart_that_fails_is_attempted_again_and_each_failure_is_logged_once() {
+    let system = RunningSystem::create("t-restart-fails");
+    let (errors, published) = channel();
+    let listener = system
+        .actor_of(Props::new(move || Errors(errors.clone())))
+        .unwrap();
+    system.event_stream().subscribe(&listener, Channel::Error);
+    let inits = Arc::new(AtomicUsize::new(0));
+    let made = inits.clone();
+    let dying = Props::new(move || {
+        let init = made.fetch_add(1, Ordering::SeqCst);
+        if init % 3 == 1 {
+            throw(dont_wanna());
+        }
+        Dying(init)
+    });
+    let (child, decisions) = supervised(&system, dying);
+
+    child.tell(Command::Die, None);
+    let (pong, answered) = channel();
+    child.tell(Command::Ping(pong), None);
+    next(&answered);
+
+    assert_eq!(inits.load(Ordering::SeqCst), 3);
+    // three errors in all: the failure, the `preRestart` that failed and the instance that was not made
+    let reported: Vec<_> = (0..3)
+        .map(|_| next(&published))
+        .map(|error| (error.cause.class().to_owned(), error.message.unwrap()))
+        .collect();
+    for (class, message) in [
+        ("java.lang.RuntimeException", "Expected"),
+        (PRE_RESTART, "Don't wanna!"),
+        (POST_RESTART, "Don't wanna!"),
+    ] {
+        let found = |report: &&(String, String)| report.0 == class && report.1 == message;
+        assert_eq!(reported.iter().filter(found).count(), 1, "{reported:?}");
+    }
+    assert!(published.try_recv().is_err(), "no other error");
+    // what the supervisor decided about carries the failure that caused the restart
+    assert_eq!(next(&decisions), expected());
+    let post = next(&decisions);
+    assert_eq!(post.class(), POST_RESTART);
+    assert_eq!(post.actor(), Some(&child));
+    assert_eq!(post.original_cause(), Some(&expected()));
+    assert_eq!(post.cause(), Some(&dont_wanna()));
 }
 
 /// Fails on a message and then in the first two `postRestart`s.
