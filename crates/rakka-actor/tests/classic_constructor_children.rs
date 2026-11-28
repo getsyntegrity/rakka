@@ -1,6 +1,7 @@
 // Derived from Apache Pekko 2.0.0 actor/src/main/scala/org/apache/pekko/actor/ActorCell.scala and actor/src/main/scala/org/apache/pekko/actor/dungeon/FaultHandling.scala (Apache-2.0).
 //! `Props::new_with_context`: what an actor does with its context in its constructor (Q-CELL-8, AC-CELL-002.1), with real actors.
-//! The behaviour asserted is the one of `ActorCell.create` and `FaultHandling.finishRecreate`.
+//! The behaviour asserted is the one of `ActorCell.create` and `FaultHandling.finishRecreate`, recorded from Pekko 2.0.0 in the
+//! `cc-*` cases.
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
