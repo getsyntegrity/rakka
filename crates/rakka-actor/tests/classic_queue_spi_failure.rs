@@ -225,7 +225,7 @@ fn an_enqueue_that_throws_does_not_reach_the_caller_of_tell() {
     ]);
 }
 
-/// `Dispatch.handleException` names an interrupted send apart (case `MBX-TQ-07`).
+/// `Dispatch.handleException` (`Dispatch.scala:136-141`) names an interrupted send apart (case `MBX-TQ-07`).
 #[test]
 fn an_enqueue_that_is_interrupted_is_reported_as_an_interrupted_send() {
     let scenario = Scenario::new("tq-interrupted", Fault::InterruptedEnqueue);

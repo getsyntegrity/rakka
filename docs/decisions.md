@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 291 decisiones: 0 bloqueantes, 196 propuestas, 71 aceptadas, 21 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 292 decisiones: 0 bloqueantes, 197 propuestas, 71 aceptadas, 21 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -333,9 +333,9 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 
 - **Estado:** propuesta (sin decisión del Owner)
 - **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/dungeon/FaultHandling.scala:226-234,353-359 ; actor-tests/src/test/scala/org/apache/pekko/actor/dispatch/ActorModelSpec.scala:422-477
-- **Alternativas:** (a) excluir; mapear la cancelación cooperativa de la tarea a un fallo normal no recuperable / (b) emular con un token de cancelación que convierte en ActorInterruptedError / (c) ignorar
-- **Recomendación:** (a) como propuesta de exclusión; el Owner debe autorizarla explícitamente; los tests de interrupción no se portan [2026-10-31 cierre documental] Clasificación: exclusión de alcance (Thread.interrupt no existe en Rust). Consecuencia: AC-CELL-021 y ActorInterruptedException no se implementan; los tests ActorModelSpec.scala:422-477 no se portan. Bloquea: sólo el cierre de AC-CELL-021 (requiere autorización explícita del Owner). Puede avanzar: todo.
-- **Filas afectadas:** AC-CELL-021
+- **Alternativas:** (a) excluir; mapear la cancelación cooperativa de la tarea a un fallo normal no recuperable / (b) emular con un token de cancelación que convierte en ActorInterruptedError / (c) ignorar / (d) excluir únicamente la semántica específica de interrupción de hilos de la JVM y preservar los comportamientos observables de supervisión, suspensión, cancelación y ciclo de vida que sean aplicables a Rust, manteniendo el denominador de 520 contratos aplicables (redacción del paquete de decisiones presentado al Owner, donde llevaba la letra «b»; no es la alternativa (b) de esta ficha)
+- **Recomendación:** [2026-11-28] En la sesión el Owner respondió al paquete de decisiones: «InterruptedException — ACCEPTED, alternativa (b). Excluir únicamente la semántica específica de interrupción de hilos de la JVM. Preservar los comportamientos observables de supervisión, suspensión, cancelación y ciclo de vida que sean aplicables a Rust. Mantener el denominador de 520 contratos aplicables.»; el registro en owner-decisions.tsv está pendiente. (d) implementada según ese texto: sustituye a la consecuencia de la recomendación anterior, que sigue: (a) como propuesta de exclusión; el Owner debe autorizarla explícitamente; los tests de interrupción no se portan [2026-10-31 cierre documental] Clasificación: exclusión de alcance (Thread.interrupt no existe en Rust). Consecuencia: AC-CELL-021 y ActorInterruptedException no se implementan; los tests ActorModelSpec.scala:422-477 no se portan. Bloquea: sólo el cierre de AC-CELL-021 (requiere autorización explícita del Owner). Puede avanzar: todo.
+- **Filas afectadas:** AC-CELL-009 ; AC-CELL-013.1 ; AC-CELL-021 ; AC-CELL-030
 - **Unidades afectadas:** CELL
 - **Origen:** classic-cell
 
@@ -396,6 +396,16 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Alternativas:** (a) que el Scheduler reciba el dispatcher de la celda para este envío, cuando Props o la configuración puedan elegir dispatcher / (b) hacerlo ya con una variante interna de schedule_once / (c) aceptar la divergencia
 - **Recomendación:** (a), sin implementar. Hoy no es observable: todo actor del usuario corre en el dispatcher por defecto (Props no elige dispatcher) y los que corren en el interno no fijan timeout, así que no hay RED posible por la API pública. Dejaría de serlo con la selección de dispatcher (un actor en un dispatcher propio recibiría el envío desde el por defecto)
 - **Filas afectadas:** AC-CELL-017
+- **Unidades afectadas:** CELL
+- **Origen:** classic-cell
+
+### Q-CELL-14 — InterruptedException lanzada por dequeue o hasMessages de la cola del usuario durante un turno
+
+- **Estado:** propuesta (sin decisión del Owner)
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/dispatch/ForkJoinExecutorConfigurator.scala:82-88 ; actor/src/main/scala/org/apache/pekko/dispatch/Mailbox.scala:262-272 ; actor/src/main/scala/org/apache/pekko/actor/ActorSystem.scala:877-880 ; crates/rakka-actor/src/actor/cell.rs
+- **Alternativas:** (a) conducta actual: publicar "Uncaught error from thread" como con cualquier otro fallo del turno / (b) imitar al fork-join por defecto de Pekko: no publicar nada cuando lo que escapa del turno es InterruptedException / (c) distinguirlo según el executor configurado
+- **Recomendación:** (a), conducta actual, sin decidir. Consecuencia: con el dispatcher por defecto Pekko no publica ese Error (el fork-join sólo marca el flag del hilo) y Rakka sí; el manejador de hilos de ActorSystem, en cambio, lista InterruptedException entre lo que loguea. Falta decidir si ese silencio es semántica de interrupción de hilos (excluida por la instrucción citada en Q-CELL-2) o conducta observable a preservar. Visto sólo en la fuente, sin caso del oráculo
+- **Filas afectadas:** AC-CELL-013.1
 - **Unidades afectadas:** CELL
 - **Origen:** classic-cell
 

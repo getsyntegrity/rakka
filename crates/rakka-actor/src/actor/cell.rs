@@ -549,7 +549,8 @@ impl ActorCell {
         reporter_class(self.st.lock().unwrap().actor_class)
     }
 
-    /// `ActorCell.handleException` for a failed dispatch (`Dispatch.scala:136-148`): the sender swallows the exception and reports it.
+    /// `ActorCell.handleException` for a failed dispatch (`Dispatch.scala:136-148`): the sender swallows the exception and reports
+    /// it, naming an interrupted send apart.
     fn swallow_failed_send(&self, cause: Throwable) {
         let message = if cause.is_interruption() {
             "interrupted during message send"

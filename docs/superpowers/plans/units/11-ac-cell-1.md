@@ -22,7 +22,7 @@ Filas ya `done` en esta unidad (no se reabren): AC-CELL-006, AC-CELL-012, AC-CEL
 Decisiones:
 
 - Bloqueantes: ninguna.
-- Propuestas aún sin decisión del Owner: `Q-CELL-11`, `Q-CELL-12`, `Q-CELL-13`, `Q-CELL-2`, `Q-CELL-3`, `Q-CELL-4`, `Q-DW-5`, `Q-MBX-11`, `Q-REF-10`, `Q-REF-2`, `Q-REF-5`, `Q-SUP-10`, `Q-SUP-11`, `Q-SUP-6`.
+- Propuestas aún sin decisión del Owner: `Q-CELL-11`, `Q-CELL-12`, `Q-CELL-13`, `Q-CELL-14`, `Q-CELL-2`, `Q-CELL-3`, `Q-CELL-4`, `Q-DW-5`, `Q-MBX-11`, `Q-REF-10`, `Q-REF-2`, `Q-REF-5`, `Q-SUP-10`, `Q-SUP-11`, `Q-SUP-6`.
 - Regla: una fila con decisión abierta se implementa hasta donde el contrato no depende de ella y queda `partial`; nunca se cierra sobre una recomendación no aceptada.
 
 ## Estrategia de oráculo y procedencia
@@ -82,7 +82,7 @@ Filas: AC-CELL-019, AC-CELL-021, AC-CELL-022, AC-CELL-023, AC-CELL-024, AC-CELL-
 |---|---|---|---|---|
 | AC-CELL-001 | Trait Actor: receive (PartialFunction), self, context; Receive; emptyBehavior;… | `trait Actor: Send + 'static { fn receive(&mut self, ctx: &mut Context, msg: AnyMsg) ->… | actor-tests/src/test/scala/org/apache/pekko/actor/HotSwapSpec.scala:27-69 ;… | Q-CELL-1, Q-X-3 |
 | AC-CELL-002.1 | Creación: Create como primer mensaje de sistema, instanciación y preStart | fábrica de Props ejecutada en la tarea del actor durante Create; `pre_start` tras… | actor-tests/src/test/scala/org/apache/pekko/actor/ActorLifeCycleSpec.scala:49-82 ;… | Q-CELL-4, Q-CELL-8 |
-| AC-CELL-002.2 | Creación: fallos del constructor o de preStart → ActorInitializationException | panic/Err en la fábrica o en pre_start → `ActorInitializationError { actor, message,… | actor-tests/src/test/scala/org/apache/pekko/actor/SupervisorSpec.scala:548-572 ;… | Q-REF-2, Q-SUP-3, Q-X-5 |
+| AC-CELL-002.2 | Creación: fallos del constructor o de preStart → ActorInitializationException | panic/Err en la fábrica o en pre_start → `ActorInitializationError { actor, message,… | actor-tests/src/test/scala/org/apache/pekko/actor/SupervisorSpec.scala:548-572 ;… | Q-CELL-9, Q-REF-2, Q-SUP-3, Q-X-5 |
 | AC-CELL-003 | Procesamiento de mensajes uno a la vez; AutoReceivedMessage antes del receive… | tarea por actor que drena el mailbox; `&mut self` garantiza exclusión | actor-tests/src/test/scala/org/apache/pekko/actor/dispatch/ActorModelSpec.scala:312-345… | Q-MBX-11, Q-X-4 |
 | AC-CELL-004 | unhandled(): Terminated → DeathPactException; resto → UnhandledMessage en… | resultado `Unhandled` → la celda llama `actor.unhandled(msg)` | actor-tests/src/test/scala/org/apache/pekko/actor/DeathWatchSpec.scala:215-244 ;… | Q-CELL-11 |
 | AC-CELL-005 | become / unbecome (pila de conductas) | `Vec<Box<dyn Behavior>>` en la celda | actor-tests/src/test/scala/org/apache/pekko/actor/HotSwapSpec.scala:27-133 ;… | Q-CELL-1 |
@@ -95,7 +95,7 @@ Filas: AC-CELL-019, AC-CELL-021, AC-CELL-022, AC-CELL-023, AC-CELL-024, AC-CELL-
 | AC-CELL-009 | Fallo en postStop se loguea y no impide la terminación | capturar panic/Err del hook y publicar Error | actor-tests/src/test/scala/org/apache/pekko/actor/ActorLifeCycleSpec.scala:132-140 ;… | Q-CELL-2, Q-SUP-6, Q-X-5 |
 | AC-CELL-010 | stop(ref): context.stop y system.stop (asíncrono) | `ctx.stop(&ActorRef)`, `system.stop(&ActorRef)` | actor-tests/src/test/scala/org/apache/pekko/actor/ActorRefSpec.scala:422-440 ;… | - |
 | AC-CELL-011 | PoisonPill | mensaje de control interceptado por la celda | actor-tests/src/test/scala/org/apache/pekko/actor/ActorRefSpec.scala:422-440 ;… | Q-REF-10, Q-X-23 |
-| AC-CELL-013.1 | Prioridad de mensajes de sistema sobre los de usuario (bucle del mailbox) | dos colas por actor (sistema, usuario) y bucle: drenar sistema → un mensaje de usuario →… | actor-tests/src/test/scala/org/apache/pekko/actor/SupervisorSpec.scala:462-508 ;… | Q-CELL-2, Q-X-4 |
+| AC-CELL-013.1 | Prioridad de mensajes de sistema sobre los de usuario (bucle del mailbox) | dos colas por actor (sistema, usuario) y bucle: drenar sistema → un mensaje de usuario →… | actor-tests/src/test/scala/org/apache/pekko/actor/SupervisorSpec.scala:462-508 ;… | Q-CELL-14, Q-CELL-2, Q-X-4 |
 | AC-CELL-013.2 | Diferimiento (stash) de mensajes de sistema según el estado de la celda | `enum CellState { Default, Suspended, WaitingForChildren }` + cola de sistema diferida | actor-tests/src/test/scala/org/apache/pekko/actor/SupervisorHierarchySpec.scala:863-914 | Q-CELL-8, Q-SUP-11 |
 | AC-CELL-013.3 | Mensajes de sistema a una celda terminada → deadLetters | mailbox cerrado sustituido por un mailbox "dead letter" que reenvía a deadLetters | actor-tests/src/test/scala/org/apache/pekko/actor/DeathWatchSpec.scala:144-151 | - |
 | AC-CELL-014 | Familia SystemMessage (Create, Recreate, Suspend, Resume, Terminate,… | `enum SystemMessage` + `VecDeque` | actor-tests/src/test/scala/org/apache/pekko/dispatch/sysmsg/SystemMessageListSpec.scala:2… | - |
