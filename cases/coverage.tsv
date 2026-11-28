@@ -3317,3 +3317,10 @@ ld-recreate-into-create	scenario-lifecycle-debug	AC-CELL-007.1	cited
 ld-resume	scenario-lifecycle-debug	AC-CELL-023	cited
 ld-survivor	scenario-lifecycle-debug	AC-CELL-007.3,AC-CELL-023	cited
 ld-fatal-restart	scenario-lifecycle-debug	AC-CELL-007.1,AC-CELL-007.3	cited
+ld-post-restart-throws	scenario-lifecycle-debug	AC-CELL-007.3,AC-CELL-008.2	cited
+ld-constructor-throws	scenario-lifecycle-debug	AC-CELL-007.3,AC-CELL-008.2	cited
+ld-stop-leaf	scenario-lifecycle-debug	AC-CELL-008.1,AC-CELL-008.2,AC-CELL-023	cited
+ld-stop-leaf-off	scenario-lifecycle-debug	AC-CELL-023	cited
+ld-stopped-no-instance	scenario-lifecycle-debug	AC-CELL-008.2,AC-CELL-023	cited
+ld-stopping-once	scenario-lifecycle-debug	AC-CELL-008.1,AC-CELL-023	cited
+ld-stop-mid-restart	scenario-lifecycle-debug	AC-CELL-008.1,AC-CELL-023	cited

@@ -55,3 +55,46 @@ Rust harness.
   code compiles was checked by reading only.
 
 Not closed: AC-CELL-007.1, 007.3 and 023 (reasons in their inventory notes).
+
+# Part 2: "stopping" and "stopped" (AC-CELL-008.1, 008.2, 023)
+
+## RED
+
+With the part 1 code and the new cases recorded from Pekko 2.0.0, `recorded_scenario_cases_match_pekko`:
+
+```
+assertion `left == right` failed: case ld-constructor-throws
+ left: ... {"ev":"debug",...,"message":"restarting",...},{"ev":"mark","at":"c:pre-restart"},{"ev":"mark","at":"c:post-stop"},
+           {"ev":"mark","at":"c:post-stop"}]
+right: ... {"ev":"mark","at":"c:post-stop"},{"ev":"mark","at":"c:post-stop"},{"ev":"debug",...,"message":"stopped",...}]
+test result: FAILED. 0 passed; 1 failed
+```
+
+`classic_lifecycle_debug`:
+
+```
+test stopping_an_actor_with_a_child_is_reported_when_it_starts_to_wait_and_when_it_has_stopped ... FAILED
+reported: Timeout
+test result: FAILED. 2 passed; 1 failed
+```
+
+Only `ld-constructor-throws` was observed failing in the replay. `ld-post-restart-throws`, `ld-stop-leaf`,
+`ld-stopped-no-instance`, `ld-stopping-once` and `ld-stop-mid-restart` expect events too, but their failure was not observed on
+its own.
+
+## Cases that cannot be a RED
+
+`ld-stop-leaf-off` expects no event: it passes with nothing implemented.
+
+## GREEN
+
+`recorded_pekko`: 23/23. `classic_lifecycle_debug`: 3/3. Each case gave one output in 40 Pekko runs and in 100 runs of the Rust
+harness.
+
+## Mutants (registered, none run: Q-X-23)
+
+`stopping-is-not-reported`, `stopping-is-reported-at-every-terminate`, `stopped-is-not-reported`,
+`stopped-names-the-class-of-no-instance`.
+
+Not asserted: the place of "stopped" after the notifications to the parent and the watchers (a race between actors). Not closed:
+AC-CELL-008.1, 008.2 and 023.
