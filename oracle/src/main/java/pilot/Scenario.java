@@ -177,8 +177,8 @@ final class Scenario {
     /** What a constructor does with its context. `spawn-in-constructor: [{"name"?, "as", "behavior", "watch"?}]` makes children,
      *  `log-constructor` records what the context answers then, and the moment `constructor` of `receive-timeout` applies. */
     @SuppressWarnings("unchecked")
-    private void construct() {
-      List<Object> children = (List<Object>) cfg.get("spawn-in-constructor");
+    private void spawnListed(String option) {
+      List<Object> children = (List<Object>) cfg.get(option);
       for (Object each : children == null ? List.of() : children) {
         Map<String, Object> spec = (Map<String, Object>) each;
         Map<String, Object> behavior = (Map<String, Object>) spec.get("behavior");
@@ -188,6 +188,10 @@ final class Scenario {
         ctx.refs.put(childLabel, child);
         if (Boolean.TRUE.equals(spec.get("watch"))) getContext().watch(child);
       }
+    }
+
+    private void construct() {
+      spawnListed("spawn-in-constructor");
       if (Boolean.TRUE.equals(cfg.get("log-constructor"))) {
         List<String> paths = new ArrayList<>();
         for (ActorRef child : getContext().getChildren()) paths.add(Cli.Json.str(child.path().toString()));
@@ -324,6 +328,8 @@ final class Scenario {
       ctx.life.add(label + ":pre-restart");
       // `pre-restart-reply: message`: sent to `sender()`
       if (cfg.get("pre-restart-reply") != null) getSender().tell(cfg.get("pre-restart-reply"), getSelf());
+      // `spawn-in-pre-restart`: children made before the default stops every child, these included
+      spawnListed("spawn-in-pre-restart");
       if (Boolean.TRUE.equals(cfg.get("keep-children"))) return; // `keep-children`: like SupervisorTreeSpec, neither stops the children nor runs postStop
       // `pre-restart-throws: <message or null>`: preRestart fails before it calls super, so nothing of the default runs
       if (cfg.containsKey("pre-restart-throws")) throw new IllegalStateException((String) cfg.get("pre-restart-throws"));

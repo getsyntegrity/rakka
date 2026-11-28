@@ -2694,6 +2694,10 @@ MUTANTS = {
     'waiting-cell-takes-failed-at-once': ('src/dispatch/sysmsg.rs',
         'Self::Failed { .. } | Self::Recreate { .. }',
         'Self::Recreate { .. }', 'a restarting supervisor decides about a failed child while it waits'),
+    'waiting-cell-defers-supervise': ('src/dispatch/sysmsg.rs',
+        'Self::Failed { .. } | Self::Recreate { .. }',
+        'Self::Failed { .. } | Self::Supervise { .. } | Self::Recreate { .. }',
+        'a child that dies during the restart is already forgotten when its `Supervise` is handled, and is reported as unregistered'),
 }
 
 # Mutants of the Python tools (tools/parity): killed by the unit tests of the tool, no replay needed.

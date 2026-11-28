@@ -474,6 +474,8 @@ struct Behavior {
     spawn_in_constructor: Vec<Value>,
     /// `log-constructor`: records what the context answers in the constructor
     log_constructor: bool,
+    /// `spawn-in-pre-restart`: the same specs, made by `preRestart` before its default part
+    spawn_in_pre_restart: Vec<Value>,
     ignore_terminated: bool,
     numbered: bool,
     /// `log-generation`: the lifecycle hooks also record the instance, 0 for the first
@@ -617,6 +619,11 @@ impl Behavior {
                 .map(<[Value]>::to_vec)
                 .unwrap_or_default(),
             log_constructor: matches!(v.get("log-constructor"), Some(Value::Bool(true))),
+            spawn_in_pre_restart: v
+                .get("spawn-in-pre-restart")
+                .and_then(Value::as_array)
+                .map(<[Value]>::to_vec)
+                .unwrap_or_default(),
             ignore_terminated: matches!(v.get("ignore-terminated"), Some(Value::Bool(true))),
             numbered: matches!(v.get("numbered"), Some(Value::Bool(true))),
             log_generation: matches!(v.get("log-generation"), Some(Value::Bool(true))),
@@ -711,8 +718,8 @@ fn payload_json(ctx: &Ctx, thrown: &Throwable) -> String {
 
 impl Scripted {
     /// What a constructor does with its context (`construct` of Scenario.java).
-    fn construct(&self, c: &mut ActorContext) {
-        for spec in &self.cfg.spawn_in_constructor {
+    fn spawn_listed(&self, c: &mut ActorContext, specs: &[Value]) {
+        for spec in specs {
             let field = |key: &str| spec.get(key).and_then(Value::as_str);
             let label = field("as").expect("a label");
             let props = props_for(&self.ctx, spec.get("behavior"), Some(label.clone()));
@@ -728,6 +735,10 @@ impl Scripted {
                 c.watch(&child);
             }
         }
+    }
+
+    fn construct(&self, c: &mut ActorContext) {
+        self.spawn_listed(c, &self.cfg.spawn_in_constructor);
         if self.cfg.log_constructor {
             let mut o = String::from("{\"ev\":\"constructed\",\"self\":");
             write_text(&mut o, &path_str(&c.self_ref()));
@@ -907,6 +918,7 @@ impl Actor for Scripted {
         if let Some(reply) = &self.cfg.pre_restart_reply {
             c.sender().tell(reply.clone(), Some(&c.self_ref()));
         }
+        self.spawn_listed(c, &self.cfg.spawn_in_pre_restart);
         if self.cfg.keep_children {
             return;
         }

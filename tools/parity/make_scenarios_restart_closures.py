@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Writes cases/scenario-restart-closures.jsonl: creation made again (AC-SUP-011) and what a restart that waits for its children
-defers (AC-CELL-013.2, AC-CELL-007.2).
+defers or handles at once (AC-CELL-013.2, AC-CELL-007.2).
 
 A decider entry `"resume|restart"` answers in turns (same in Scenario.java and scenario.rs). Every case is a single causal
 chain; the events of two actors are never ordered against each other.
@@ -58,6 +58,14 @@ WATCH_MID_RESTART = [
     *S("g"), C("g", "p", "p", throw_on="boom"), C("p", "c", "c", "gate"), *S("w"), TELL("c", "block"), EV("c", 2), TELL("p", "boom"),
     EV("p", 4), WATCH("w", "p"), STOPC("g", "p"), QUIET("p", 4), RELEASE, EV("w", 2), NOW("w"), NOW("p")]
 
+# `Supervise` does not wait: `preRestart` makes `x` and the default stops it, so `p` hears of `x`, waiting, before `x`'s death
+# notification. A deferred `Supervise` would come back after it and be reported as from an unregistered child. The second
+# failure's `Error` is the barrier: it is published after anything the first restart reported
+SUPERVISE_MID_RESTART = [
+    ERRORS, *S("g"), C("g", "p", "p", throw_on="boom", spawn_in_pre_restart=[child("x")]), TELL("p", "boom"), EV("p", 6),
+    {"op": "await-life", "count": 8, "before": [["x:post-stop", "p:post-restart"]]}, TELL("p", "boom"), EV("p", 11), EV("errs", 2),
+    QUIET("errs", 2), NOW("x"), NOW("p"), NOW("errs")]
+
 CASES = {
     # a `Restart` also publishes the supervisor's own `Error`
     "rc-resume-child-failed": failed_child_pending("resume", 1),
@@ -67,6 +75,7 @@ CASES = {
     "rc-resume-mid-restart": RESUME_MID_RESTART,
     "rc-dying-child-fails": DYING_CHILD_FAILS,
     "rc-watch-mid-restart": WATCH_MID_RESTART,
+    "rc-supervise-mid-restart": SUPERVISE_MID_RESTART,
 }
 
 

@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 290 decisiones: 0 bloqueantes, 195 propuestas, 71 aceptadas, 21 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 291 decisiones: 0 bloqueantes, 196 propuestas, 71 aceptadas, 21 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -1326,6 +1326,16 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Alternativas:** (a) no conservarlo / (b) `Throwable::message_option() -> Option<&AnyMessage>`, fuera de la igualdad y de Debug / (c) igual que (b) pero en la igualdad por identidad del Arc
 - **Recomendación:** (a), implementada provisionalmente y sin respaldo del Owner: es dato específico de la excepción según la redacción de Q-DW-5 y Rakka no lo representa. PreRestartException es una case class y messageOption entra en su igualdad (Actor.scala:225-229): dos que difieren sólo en un mensaje de la misma clase son iguales en Rakka y distintas en Pekko; además un suscriptor de Error no puede leer el mensaje. Motivo del aplazamiento: un AnyMessage no tiene igualdad ni Debug, y un fallo que lo retenga suelta un valor del usuario allí donde se suelte el fallo
 - **Filas afectadas:** AC-SUP-017 ; AC-CELL-007.1
+- **Unidades afectadas:** SUP
+- **Origen:** classic-cell
+
+### Q-SUP-11 — Forma pública de los puntos de extensión de SupervisorStrategy: decider con sender(), handleChildTerminated, handleFailure, processFailure, logFailure, resumeChild y restartChild
+
+- **Estado:** propuesta (sin decisión del Owner)
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/FaultHandling.scala:322-451,552-567,665-678 ; actor/src/main/scala/org/apache/pekko/actor/dungeon/FaultHandling.scala:305-351 ; actor-tests/src/test/scala/org/apache/pekko/actor/SupervisorMiscSpec.scala:143-179 ; actor-tests/src/test/scala/org/apache/pekko/actor/DeathWatchSpec.scala:215-245 ; crates/rakka-actor/src/actor/supervision.rs ; crates/rakka-actor/src/actor/props.rs
+- **Alternativas:** (a) métodos con valor por defecto en el trait `Actor` (`decide`, `handle_child_terminated`, `handle_failure`, .., con `&mut self` y `ActorContext`): sólo añade, pero los puntos de extensión pasan del objeto estrategia al actor y una estrategia sobrescrita no se reutiliza entre actores como en DeathWatchSpec / (b) builders en `OneForOneStrategy` y `AllForOneStrategy` que reciben cierres con `&mut ActorContext`: siguen en la estrategia, pero los campos nuevos rompen construir esos structs por literal y destructurarlos, hoy con todos sus campos públicos / (c) `SupervisorStrategy` pasa de enum a trait con métodos por defecto (lo que anota la columna de diseño del inventario): rompe los `match`, `.into()` y el tipo que devuelve `supervisor_strategy` / (d) variante nueva `SupervisorStrategy::Custom(Arc<dyn ..>)` sobre un trait cuyos métodos por defecto son la conducta de Pekko, con funciones públicas para llamar a esa conducta (el `super` de Scala): conserva las construcciones actuales y rompe sólo un `match` exhaustivo ajeno
+- **Recomendación:** (d), sin implementar: cubre los seis puntos de extensión con una sola forma, igual que una subclase de Pekko, sin cambiar cómo se construyen hoy las estrategias. En (b), (c) y (d) los métodos no pueden mutar los campos del actor (una clase anónima de Scala sí); lo comparten por `Arc`. Además de la forma, `processFailure` y `handleFailure` exigen un `ChildRestartStats` público (hoy `RestartStats` es interno). Mientras no se responda quedan bloqueados AC-SUP-013 y la condición de hijos nuevos durante la espera de AC-CELL-007.2
+- **Filas afectadas:** AC-SUP-013 ; AC-CELL-007.2
 - **Unidades afectadas:** SUP
 - **Origen:** classic-cell
 
