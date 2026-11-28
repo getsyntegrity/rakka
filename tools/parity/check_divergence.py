@@ -2433,8 +2433,8 @@ MUTANTS = {
     ),
     "dropped-cause-chain-recurses": (
         "src/actor/fault.rs",
-        "        while let Some(mut link) = next {\n            next = link.cause.take();\n        }",
-        "        drop(next);",
+        "        while let Some(mut link) = detached.pop() {\n            link.detach_into(&mut detached);\n        }",
+        "        drop(detached);",
         "dropping a very long cause chain takes a stack frame per cause and aborts the process (killed by tests/classic_long_cause_chains.rs, see UNIT_MUTANTS)",
     ),
     "stop-during-restart-skips-the-replaced-instance": (
@@ -2590,7 +2590,7 @@ MUTANTS = {
     ),
     "init-failure-carries-no-actor": (
         "src/actor/fault.rs",
-        "self.payload = Some(Box::new(Payload::Initialization { actor }));",
+        "self.payload = Some(Box::new(Payload::Initialization {\n            actor,\n            original_cause: None,\n        }));",
         "drop(actor);",
         "`ActorInitializationException.getActor` cannot be read",
     ),
@@ -2605,6 +2605,36 @@ MUTANTS = {
         "let abandoned = self.st.lock().unwrap().recreate_cause.take();",
         "let abandoned: Option<Throwable> = None;",
         "an actor stopped while its restart waits keeps a cause that names it, and is never freed (killed by an integration test, see UNIT_MUTANTS)",
+    ),
+    "restart-failure-drops-the-original-cause": (
+        "src/actor/fault.rs",
+        "let original_cause = Some(Arc::new(original_cause));",
+        "drop(original_cause);\n        let original_cause = None;",
+        "`originalCause` cannot be read",
+    ),
+    "pre-restart-failure-keeps-no-original-cause": (
+        "src/actor/cell.rs",
+        ".of_restart(self.self_ref(), cause.clone())",
+        ".of_actor(self.self_ref())",
+        "`PreRestartException.originalCause` is lost",
+    ),
+    "post-restart-original-cause-is-not-the-failure": (
+        "src/actor/cell.rs",
+        ".of_restart(self.self_ref(), original_cause.clone())",
+        ".of_restart(self.self_ref(), Throwable::illegal_state(\"x\"))",
+        "`PostRestartException.originalCause` is not the failure that caused the restart",
+    ),
+    "original-restart-cause-stops-at-a-nested-restart-failure": (
+        "src/actor/fault.rs",
+        "found = earlier;",
+        "let _ = earlier;\n            break;",
+        "`OriginalRestartException` does not walk nested `PostRestartException`s",
+    ),
+    "equality-ignores-original-causes": (
+        "src/actor/fault.rs",
+        "pending.push((left, right));",
+        "let _ = (left, right);",
+        "restart failures with different original causes are equal (killed by a unit test, see UNIT_MUTANTS)",
     ),
     "guardian-swallows-unknown-messages": (
         "src/actor/system.rs",
@@ -2759,6 +2789,7 @@ def classify_evaluation(ev):
 # Mutants that the replay cannot see because they need an interleaving of two threads: they are killed by a deterministic
 # unit test (no threads, no sleeps) that the harness runs instead of the replay.
 UNIT_MUTANTS = {
+    "equality-ignores-original-causes": ("actor::fault", "a_long_chain_of_failed_restarts_is_walked_without_recursion"),
     "abandoned-restart-cause-is-kept": ("test:classic_exception_actor", "an_actor_stopped_while_its_restart_waits_for_children_is_released"),
     "config-creation-checks-the-name-after-the-settings": ("test:classic_system_from_config", "the_name_is_checked_before_the_settings_are_read"),
     "config-creation-does-not-amend-slf4j": ("test:classic_system_from_config", "the_slf4j_config_is_amended_before_the_settings_are_read"),

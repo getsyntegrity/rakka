@@ -935,7 +935,7 @@ impl ActorCell {
         let text = format!("{path}: exception in preRestart(class {class}, {message})");
         Throwable::new("org.apache.pekko.actor.PreRestartException", Some(&text))
             .with_cause(thrown)
-            .of_actor(self.self_ref())
+            .of_restart(self.self_ref(), cause.clone())
     }
 
     /// `PostRestartException(self, e, originalCause)`: its message names the class of the failure that caused the restart, its
@@ -949,7 +949,7 @@ impl ActorCell {
             )),
         )
         .with_cause(thrown)
-        .of_actor(self.self_ref())
+        .of_restart(self.self_ref(), original_cause.clone())
     }
 
     /// `actor.supervisorStrategy` (once per handled `Failed` and once per child terminated): asked of the instance of the cell, the
