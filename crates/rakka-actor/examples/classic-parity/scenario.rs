@@ -27,7 +27,9 @@ use rakka_actor::actor::supervision::{
 use rakka_actor::actor::system::{ActorSystem, Settings};
 use rakka_actor::actor::{ActorError, ActorRef, ErrorClass};
 use rakka_actor::dispatch::{Failed, Terminated};
-use rakka_actor::event::{Channel, DeadLetter, ErrorEvent, UnhandledMessage, WarningEvent};
+use rakka_actor::event::{
+    Channel, DeadLetter, DebugEvent, ErrorEvent, UnhandledMessage, WarningEvent,
+};
 
 /// How long an `await-*` step waits for its condition (override with `SCENARIO_AWAIT_MS`, e.g. when debugging).
 fn await_timeout() -> Duration {
@@ -486,6 +488,8 @@ struct Behavior {
     post_restart_without_pre_start: bool,
     /// `same-instance`: the factory hands out the instance it made the first time (see `SameInstance`)
     same_instance: bool,
+    /// `mark: "<subscriber>"`: that subscriber is told where the actor is (see `Scripted::mark`)
+    mark: Option<String>,
 }
 
 /// Which thread of the dispatcher ran the turn is not part of the report of an uncaught error: its number is printed as `N`.
@@ -633,6 +637,7 @@ impl Behavior {
                 Some(Value::Bool(true))
             ),
             same_instance: matches!(v.get("same-instance"), Some(Value::Bool(true))),
+            mark: s("mark"),
             count: match v.get("count") {
                 Some(Value::Number(n)) => *n as i64,
                 _ => 0,
@@ -792,6 +797,51 @@ impl Scripted {
         }
         field
     }
+
+    /// `mark: "<subscriber>"`: tells that subscriber where the actor is, so that its debug events can be placed between the
+    /// hooks (both are sent by the thread that runs the actor).
+    fn mark(&self, at: &str) {
+        if let Some(to) = &self.cfg.mark {
+            let subscriber = self.ctx.refs.lock().unwrap()[to].clone();
+            subscriber.tell(format!("{}:{at}", self.label), None);
+        }
+    }
+}
+
+/// `debug` channel: the published `DebugEvent`s of the lifecycle texts that name no actor, of `source` only when one is given,
+/// and the marks of scripted actors.
+struct DebugCollector {
+    label: String,
+    ctx: Arc<Ctx>,
+    source: Option<String>,
+}
+
+impl Actor for DebugCollector {
+    fn receive(&mut self, _c: &mut ActorContext, msg: &AnyMessage) -> bool {
+        const TEXTS: [&str; 4] = ["restarting", "restarted", "stopping", "stopped"];
+        let mut o = String::new();
+        if let Some(d) = msg.downcast_ref::<DebugEvent>() {
+            let of_source = self.source.as_ref().is_none_or(|s| *s == d.log_source);
+            if !of_source || !TEXTS.contains(&d.message.as_str()) {
+                return true;
+            }
+            o.push_str("{\"ev\":\"debug\",\"source\":");
+            js(&mut o, &d.log_source);
+            o.push_str(",\"message\":");
+            js(&mut o, &d.message);
+            let of_actor_class = d.log_class == std::any::type_name::<Scripted>();
+            o.push_str(&format!(",\"ofActorClass\":{of_actor_class}}}"));
+        } else if let Some(mark) = msg.downcast_ref::<String>() {
+            o.push_str("{\"ev\":\"mark\",\"at\":");
+            js(&mut o, mark);
+            o.push('}');
+        } else {
+            return false;
+        }
+        // `Event::Error` carries any event already rendered
+        self.ctx.add(&self.label, Event::Error(o));
+        true
+    }
 }
 
 impl Actor for Scripted {
@@ -907,6 +957,7 @@ impl Actor for Scripted {
         reason: &Throwable,
         message: Option<&AnyMessage>,
     ) {
+        self.mark("pre-restart");
         self.ctx.add(
             &self.label,
             Event::PreRestart {
@@ -937,6 +988,7 @@ impl Actor for Scripted {
     }
 
     fn post_restart(&mut self, c: &mut ActorContext, reason: &Throwable) {
+        self.mark("post-restart");
         self.ctx.add(
             &self.label,
             Event::PostRestart {
@@ -962,6 +1014,7 @@ impl Actor for Scripted {
     }
 
     fn post_stop(&mut self, c: &mut ActorContext) {
+        self.mark("post-stop");
         let sender = self.logged_sender(c);
         self.ctx.add(&self.label, Event::PostStop { sender });
         self.ctx.life(format!("{}:post-stop", self.label));
@@ -1024,6 +1077,7 @@ impl Actor for Scripted {
                 _ => return false,
             }
         }
+        self.mark("received");
         let sender = c.sender();
         self.received += 1;
         let n = self.cfg.numbered.then_some(self.received);
@@ -1541,6 +1595,7 @@ pub fn run(text: &str) -> Result<String, String> {
     if let Some(strategy) = sc.get("guardian-strategy").and_then(Value::as_str) {
         settings.guardian_supervisor_strategy = strategy.to_owned();
     }
+    settings.debug_lifecycle = matches!(sc.get("debug-lifecycle"), Some(Value::Bool(true)));
     let mut out = String::from("{\"system\":");
     let system = match ActorSystem::create_with_settings(&name, settings) {
         Ok(sys) => sys,
@@ -1793,6 +1848,20 @@ fn step(
                     err_json(out, &e);
                 }
             }
+        }
+        "subscribe" if label("channel").as_deref() == Some("debug") => {
+            let lbl = label("as").ok_or("subscribe needs as")?;
+            let (c2, l2, source) = (ctx.clone(), lbl.clone(), label("source"));
+            let r = system
+                .actor_of(Props::new(move || DebugCollector {
+                    label: l2.clone(),
+                    ctx: c2.clone(),
+                    source: source.clone(),
+                }))
+                .map_err(|e| e.to_string())?;
+            ctx.refs.lock().unwrap().insert(lbl, r.clone());
+            system.event_stream().subscribe(&r, Channel::Debug);
+            out.push_str(",\"ok\":true");
         }
         "subscribe" => {
             let lbl = label("as").ok_or("subscribe needs as")?;

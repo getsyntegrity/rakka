@@ -31,7 +31,7 @@ use crate::dispatch::queue_semantics::MessageQueueSemantics;
 use crate::dispatch::sysmsg::{DeliveryState, Failed, SystemMessage, Terminated};
 use crate::dispatch::system_queue::SystemQueue;
 use crate::event::UnhandledMessage;
-use crate::event::{ErrorEvent, EventStream, WarningEvent, report_dispatch_failure};
+use crate::event::{DebugEvent, ErrorEvent, EventStream, WarningEvent, report_dispatch_failure};
 use crate::util::helpers::base64_append;
 
 #[derive(Default)]
@@ -1180,6 +1180,7 @@ impl ActorCell {
             self.fault_resume(None);
             return;
         }
+        self.publish_lifecycle("restarting");
         let (message, failed_fatally) = {
             let st = self.st.lock().unwrap();
             let fatally = matches!(st.failed, FailedInfo::FailedFatally);
@@ -1219,6 +1220,18 @@ impl ActorCell {
         let cause = cause.map_or_else(|| "null".to_owned(), ToString::to_string);
         self.publish_error(format!("changing {directive} into Create after {cause}"));
         self.fault_create();
+    }
+
+    /// `if (system.settings.DebugLifecycle) publish(Debug(self.path.toString, clazz(actor), message))`.
+    fn publish_lifecycle(&self, message: &str) {
+        if self.system.settings.debug_lifecycle {
+            let debug = DebugEvent {
+                log_source: self.path.to_string(),
+                log_class: self.log_class(),
+                message: message.to_owned(),
+            };
+            self.publish_unguarded(|events| events.publish_debug(debug));
+        }
     }
 
     /// `eventStream.publish(Error(self.path.toString, clazz(actor), message))`: an `Error` with no cause.
@@ -1302,6 +1315,7 @@ impl ActorCell {
             self.fail_restart(thrown, &cause, &survivors);
             return;
         }
+        self.publish_lifecycle("restarted"); // before any survivor hears of the restart
         for survivor in survivors {
             survivor.send_system(SystemMessage::Recreate {
                 cause: cause.clone(),
