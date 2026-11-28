@@ -3286,3 +3286,13 @@ cc-supervised	scenario-constructor	AC-CELL-002.1	cited
 cc-restart-replaces	scenario-constructor	AC-CELL-007.2	cited
 cc-restart-keeps	scenario-constructor	AC-CELL-007.2	cited
 cc-receive-timeout	scenario-constructor	AC-CELL-002.1,AC-CELL-017	cited
+cc-fail-stops	scenario-constructor	AC-CELL-002.1,AC-CELL-002.2	cited
+cc-start-fails-stops	scenario-constructor	AC-CELL-002.2	cited
+cc-fail-suspends	scenario-constructor	AC-CELL-002.2	cited
+cc-fail-restart	scenario-constructor	AC-SUP-011	cited
+cc-fail-resume	scenario-constructor	AC-SUP-011	cited
+cc-start-fails-again	scenario-constructor	AC-SUP-011	cited
+cc-fail-watched	scenario-constructor	AC-SUP-011	cited
+cc-ctor-restart-stop	scenario-constructor	AC-CELL-007.4	cited
+cc-ctor-name-taken	scenario-constructor	AC-CELL-007.4	cited
+cc-ctor-kept-child	scenario-constructor	AC-CELL-007.4	cited

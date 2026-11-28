@@ -2622,6 +2622,10 @@ MUTANTS = {
     'constructor-child-restarted-with-the-survivors': ('src/actor/cell.rs',
         'for survivor in survivors {',
         'for survivor in self.children.lock().unwrap().children() {', 'the child the new constructor made is restarted too'),
+    'creation-made-again-keeps-the-children': ('src/actor/cell.rs',
+        'for child in &children {\n            self.stop_actor(child);',
+        'for child in children.iter().take(0) {\n            self.stop_actor(child);',
+        'the next constructor finds the children of the failed one and cannot take their names'),
 }
 
 # Mutants of the Python tools (tools/parity): killed by the unit tests of the tool, no replay needed.
