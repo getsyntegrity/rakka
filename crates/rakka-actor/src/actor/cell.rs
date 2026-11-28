@@ -1222,6 +1222,15 @@ impl ActorCell {
 
     /// `faultCreate`: stop the children, then create the actor again (`finishCreate`) once they are gone.
     fn fault_create(self: &Arc<Self>) {
+        // `assert(perpetrator == self)`: an actor is created again only because of a failure of its own. What `assert` throws
+        // is a failure of this actor (`systemInvoke` hands it to `handleInvokeFailure`).
+        let own_failure = matches!(self.st.lock().unwrap().failed, FailedInfo::FailedRef(None));
+        if !own_failure {
+            let refused = Throwable::new("java.lang.AssertionError", Some("assertion failed"))
+                .with_superclasses(["java.lang.Error"]);
+            self.handle_invoke_failure(refused);
+            return;
+        }
         self.receive_timer.turn_off();
         let children = self.children.lock().unwrap().children();
         for child in &children {
@@ -1909,5 +1918,66 @@ mod terminating_survivor_tests {
         wait_for("resumed", || suspended(failing, 1) && suspended(child, 1));
         assert!(failing.is_failed());
         drop(held);
+    }
+}
+
+#[cfg(test)]
+mod fault_create_tests {
+    use super::*;
+    use crate::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
+    use crate::actor::system::ActorSystem;
+    use std::sync::mpsc::{Sender, channel};
+
+    /// The cell of the child whose factory failed and the reference of its parent, until the parent decides.
+    type Born = Arc<Mutex<Option<(Arc<ActorCell>, ActorRef)>>>;
+
+    /// Its only child fails to be created. Deciding about that, it records itself, an actor other than the child, as the child's
+    /// perpetrator (no public path does) and answers `Restart`; it reports every cause it decides about.
+    struct Parent(Born, Sender<Throwable>);
+
+    impl Actor for Parent {
+        fn pre_start(&mut self, ctx: &mut ActorContext) {
+            let (born, parent) = (self.0.clone(), ctx.self_ref());
+            let child = Props::new_with_context(move |child_ctx: &mut ActorContext| -> Parent {
+                *born.lock().unwrap() = Some((child_ctx.cell.clone(), parent.clone()));
+                crate::actor::fault::throw(Throwable::illegal_state("ctor"))
+            });
+            ctx.actor_of(child).unwrap();
+        }
+        fn supervisor_strategy(&self) -> SupervisorStrategy {
+            let (born, report) = (self.0.clone(), self.1.clone());
+            OneForOneStrategy::new(-1, move |cause: &Throwable| {
+                report.send(cause.clone()).unwrap();
+                let Some((child, parent)) = born.lock().unwrap().take() else {
+                    return Directive::Stop;
+                };
+                assert_ne!(parent, child.self_ref());
+                child.st.lock().unwrap().failed.set_failed(Some(parent));
+                Directive::Restart
+            })
+            .into()
+        }
+        fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
+            false
+        }
+    }
+
+    /// `assert(perpetrator == self)`: an actor is created again only because of a failure of its own. The `AssertionError` is a
+    /// failure of the actor like any other, so its supervisor decides about it (`systemInvoke`).
+    #[test]
+    fn creating_again_for_a_failure_of_another_actor_fails_the_actor() {
+        let (report, reported) = channel();
+        let born = Born::default();
+        let system = ActorSystem::create("t-fault-create").unwrap();
+        let parent = Props::new(move || Parent(born.clone(), report.clone()));
+        system.actor_of(parent).unwrap();
+        let next = || reported.recv_timeout(std::time::Duration::from_secs(10));
+        next().expect("the failed creation");
+        let refused = next().expect("the refused second creation");
+        assert_eq!(
+            refused.to_string(),
+            "java.lang.AssertionError: assertion failed"
+        );
+        assert!(refused.is_a("java.lang.Error") && !refused.is_a("java.lang.Exception"));
     }
 }

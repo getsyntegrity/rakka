@@ -2680,6 +2680,20 @@ MUTANTS = {
         'for child in &children {\n            self.stop_actor(child);',
         'for child in children.iter().take(0) {\n            self.stop_actor(child);',
         'the next constructor finds the children of the failed one and cannot take their names'),
+    # --- creation made again and the restart that waits (AC-SUP-011, AC-CELL-013.2; rc-* cases) ---
+    'creation-again-for-another-failure-is-accepted': ('src/actor/cell.rs',
+        'if !own_failure {',
+        'if !own_failure && false {', '`faultCreate` runs whoever the perpetrator is (killed by a unit test, see UNIT_MUTANTS)'),
+    'creation-made-again-keeps-the-failure': ('src/actor/cell.rs',
+        'self.resume_after_failure(true);\n        self.create(None);',
+        'self.resume_after_failure(false);\n        self.create(None);',
+        'the new instance stays failed, so a child whose failure it escalates is never the perpetrator'),
+    'waiting-cell-takes-resume-at-once': ('src/dispatch/sysmsg.rs',
+        '| Self::Suspend | Self::Resume { .. }',
+        '| Self::Suspend', 'a `Resume` overtakes the deferred `Suspend`, and the restarted cell stays suspended'),
+    'waiting-cell-takes-failed-at-once': ('src/dispatch/sysmsg.rs',
+        'Self::Failed { .. } | Self::Recreate { .. }',
+        'Self::Recreate { .. }', 'a restarting supervisor decides about a failed child while it waits'),
 }
 
 # Mutants of the Python tools (tools/parity): killed by the unit tests of the tool, no replay needed.
@@ -2800,6 +2814,7 @@ def classify_evaluation(ev):
 # Mutants that the replay cannot see because they need an interleaving of two threads: they are killed by a deterministic
 # unit test (no threads, no sleeps) that the harness runs instead of the replay.
 UNIT_MUTANTS = {
+    "creation-again-for-another-failure-is-accepted": ("actor::cell::fault_create_tests", "creating_again_for_a_failure_of_another_actor_fails_the_actor"),
     "restart-failure-drops-the-original-cause": ("test:classic_exception_original_cause", "the_original_restart_cause_is_found_through_nested_restart_failures"),
     "pre-restart-failure-keeps-no-original-cause": ("test:classic_exception_actor", "the_exceptions_of_a_failed_restart_name_the_actor_that_restarted"),
     "post-restart-original-cause-is-not-the-failure": ("test:classic_exception_original_cause", "the_original_restart_cause_is_found_through_nested_restart_failures"),
