@@ -226,8 +226,8 @@ MUTANTS = {
     ),
     "failed-restart-still-restarts-survivors": (
         "src/actor/cell.rs",
-        "self.fail_restart(thrown, &cause, &survivors);\n            return;\n        }\n        for",
-        "self.fail_restart(thrown, &cause, &survivors);\n        }\n        for",
+        "self.fail_restart(thrown, &cause, &survivors);\n            return;\n        }\n        self.publish_lifecycle",
+        "self.fail_restart(thrown, &cause, &survivors);\n        }\n        self.publish_lifecycle",
         "the survivors are restarted although the parent's `postRestart` failed",
     ),
     "waiting-cell-does-not-defer-system-messages": (
@@ -2694,6 +2694,18 @@ MUTANTS = {
     'waiting-cell-takes-failed-at-once': ('src/dispatch/sysmsg.rs',
         'Self::Failed { .. } | Self::Recreate { .. }',
         'Self::Recreate { .. }', 'a restarting supervisor decides about a failed child while it waits'),
+    'lifecycle-debug-ignores-the-setting': ('src/actor/cell.rs',
+        'if self.system.settings.debug_lifecycle {',
+        'if true {', 'the lifecycle debug events are published although `debug.lifecycle` is off'),
+    'restarting-is-not-reported': ('src/actor/cell.rs',
+        'self.publish_lifecycle("restarting");',
+        '', 'an actor that restarts publishes no "restarting"'),
+    'restarted-is-not-reported': ('src/actor/cell.rs',
+        'self.publish_lifecycle("restarted");',
+        '', 'a restart that went well publishes no "restarted"'),
+    'debug-lifecycle-config-is-ignored': ('src/actor/system.rs',
+        'debug_lifecycle: config.debug_lifecycle,',
+        '', '`pekko.actor.debug.lifecycle` of the configuration does not reach the actors'),
 }
 
 # Mutants of the Python tools (tools/parity): killed by the unit tests of the tool, no replay needed.

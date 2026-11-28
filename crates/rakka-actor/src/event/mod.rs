@@ -1,6 +1,6 @@
 // Derived from Apache Pekko 2.0.0 actor/src/main/scala/org/apache/pekko/event/EventStream.scala, actor/src/main/scala/org/apache/pekko/actor/ActorRef.scala and actor/src/main/scala/org/apache/pekko/actor/Actor.scala (Apache-2.0).
-//! The event stream (`EventStream`), reduced to the two channels the Classic runtime publishes on: dead letters
-//! and unhandled messages.
+//! The event stream (`EventStream`), reduced to the channels the Classic runtime publishes on: dead letters,
+//! unhandled messages, errors, warnings and debug events.
 
 use std::cell::Cell;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -56,6 +56,18 @@ pub struct WarningEvent {
     pub message: Option<String>,
 }
 
+/// `org.apache.pekko.event.Logging.Debug`: what the runtime reports on the event stream when a `pekko.actor.debug` flag asks
+/// for it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DebugEvent {
+    /// `logSource`: the path of the actor that reports it.
+    pub log_source: String,
+    /// `logClass`: the class of the reporter.
+    pub log_class: String,
+    /// The text of the event.
+    pub message: String,
+}
+
 /// The event classes a subscriber can ask for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Channel {
@@ -67,6 +79,8 @@ pub enum Channel {
     Error,
     /// Subscribes to [`WarningEvent`] events.
     Warning,
+    /// Subscribes to [`DebugEvent`] events.
+    Debug,
 }
 
 /// `system.eventStream`.
@@ -133,6 +147,10 @@ impl EventStream {
 
     pub(crate) fn publish_warning(&self, w: WarningEvent) {
         self.deliver(Channel::Warning, Arc::new(w));
+    }
+
+    pub(crate) fn publish_debug(&self, d: DebugEvent) {
+        self.deliver(Channel::Debug, Arc::new(d));
     }
 }
 

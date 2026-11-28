@@ -317,7 +317,15 @@ final class Scenario {
 
     private static String reasonStr(Throwable t) { return t.getClass().getName() + (t.getMessage() == null ? "" : ": " + t.getMessage()); }
 
+    /** `mark: "<subscriber>"`: tells that subscriber where the actor is, so that its Debug events can be placed between the hooks
+     *  (both are sent by the thread that runs the actor). */
+    private void mark(String at) {
+      Object to = cfg.get("mark");
+      if (to != null) ctx.refs.get((String) to).tell(label + ":" + at, ActorRef.noSender());
+    }
+
     @Override public void preRestart(Throwable reason, java.util.Optional<Object> message) throws Exception {
+      mark("pre-restart");
       // `default-pre-restart`: Pekko's own preRestart with nothing recorded, as for an actor that does not override it
       if (Boolean.TRUE.equals(cfg.get("default-pre-restart"))) { super.preRestart(reason, message); return; }
       ctx.add(label, "{\"ev\":\"pre-restart\",\"reason\":" + Cli.Json.str(reasonStr(reason)) + ",\"msg\":" + (message.isPresent() ? msgJson(message.get()) : "null") + senderIfLogged() + "}");
@@ -337,6 +345,7 @@ final class Scenario {
     }
 
     @Override public void postRestart(Throwable reason) throws Exception {
+      mark("post-restart");
       ctx.add(label, "{\"ev\":\"post-restart\",\"reason\":" + Cli.Json.str(reasonStr(reason)) + senderIfLogged() + "}");
       ctx.life.add(label + ":post-restart");
       Object fails = cfg.get("throw-in-post-restart"); // `true`, or `"once"`: only the first postRestart of this label
@@ -346,6 +355,7 @@ final class Scenario {
       super.postRestart(reason); // default: preStart
     }
     @Override public void postStop() {
+      mark("post-stop");
       ctx.add(label, "{\"ev\":\"post-stop\"" + senderIfLogged() + "}");
       ctx.life.add(label + ":post-stop");
       // `post-stop-gate`: wait for the harness `release`
@@ -446,6 +456,7 @@ final class Scenario {
     }
 
     private void handle(Object m) {
+      mark("received");
       ctx.add(label, "{\"ev\":\"received\",\"msg\":" + msgJson(m) + ",\"sender\":" + Cli.Json.str(getSender().path().toString())
           + (Boolean.TRUE.equals(cfg.get("numbered")) ? ",\"n\":" + (++received) : "") + "}");
       ctx.order.add(label + ":" + m);
@@ -520,6 +531,23 @@ final class Scenario {
     }
   }
 
+  /** `debug` channel: the published `Debug`s of the lifecycle texts that name no actor, of `source` only when one is given, and the
+   *  `mark`s of scripted actors. */
+  public static final class DebugCollector extends AbstractActor {
+    private static final java.util.Set<String> TEXTS = java.util.Set.of("restarting", "restarted", "stopping", "stopped");
+    private final String label, source;
+    private final Ctx ctx;
+    DebugCollector(String label, String source, Ctx ctx) { this.label = label; this.source = source; this.ctx = ctx; }
+
+    @Override public Receive createReceive() {
+      return receiveBuilder().match(org.apache.pekko.event.Logging.Debug.class, d -> {
+        if (TEXTS.contains(String.valueOf(d.message())) && (source == null || source.equals(d.logSource())))
+          ctx.add(label, "{\"ev\":\"debug\",\"source\":" + Cli.Json.str(d.logSource()) + ",\"message\":" + Cli.Json.str(String.valueOf(d.message()))
+              + ",\"ofActorClass\":" + (d.logClass() == Scripted.class) + "}");
+      }).match(String.class, m -> ctx.add(label, "{\"ev\":\"mark\",\"at\":" + Cli.Json.str(m) + "}")).build();
+    }
+  }
+
   /** Subscribed to the event stream; records dead letters and unhandled messages. */
   public static final class Collector extends AbstractActor {
     private final String label;
@@ -554,6 +582,7 @@ final class Scenario {
     String hocon = "pekko.loglevel = OFF\npekko.stdout-loglevel = OFF\n" + ChildNames.HOCON;
     // `log-errors`: what Pekko reports through `log.error` is published too (the port publishes it whatever the log level)
     if (Boolean.TRUE.equals(sc.get("log-errors"))) hocon += PUBLISH_LOG_ERRORS;
+    if (Boolean.TRUE.equals(sc.get("debug-lifecycle"))) hocon += "pekko.actor.debug.lifecycle = on\n";
     Map<String, Object> disp = (Map<String, Object>) sc.get("dispatcher");
     if (disp != null) {
       hocon += "pekko.actor.default-dispatcher.executor = \"thread-pool-executor\"\n"
@@ -662,6 +691,12 @@ final class Scenario {
         }
         case "subscribe": {
           String label = (String) st.get("as");
+          if ("debug".equals(st.get("channel"))) {
+            ActorRef d = system.actorOf(Props.create(DebugCollector.class, () -> new DebugCollector(label, (String) st.get("source"), ctx)));
+            ctx.refs.put(label, d);
+            system.eventStream().subscribe(d, org.apache.pekko.event.Logging.Debug.class);
+            return head + ",\"ok\":true}";
+          }
           boolean logs = "logs".equals(st.get("channel"));
           boolean errors = logs || "errors".equals(st.get("channel"));
           ActorRef c = system.actorOf(errors

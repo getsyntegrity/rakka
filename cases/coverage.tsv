@@ -3309,3 +3309,9 @@ rc-create-then-escalate	scenario-restart-closures	AC-SUP-011	cited
 rc-resume-mid-restart	scenario-restart-closures	AC-CELL-007.2,AC-CELL-013.2	cited
 rc-dying-child-fails	scenario-restart-closures	AC-CELL-013.2	cited
 rc-watch-mid-restart	scenario-restart-closures	AC-CELL-013.2	cited
+ld-restart	scenario-lifecycle-debug	AC-CELL-007.1,AC-CELL-007.3,AC-CELL-023	cited
+ld-restart-off	scenario-lifecycle-debug	AC-CELL-023	cited
+ld-pre-restart-throws	scenario-lifecycle-debug	AC-CELL-007.1,AC-CELL-007.3	cited
+ld-recreate-into-create	scenario-lifecycle-debug	AC-CELL-007.1	cited
+ld-resume	scenario-lifecycle-debug	AC-CELL-023	cited
+ld-survivor	scenario-lifecycle-debug	AC-CELL-007.3,AC-CELL-023	cited
