@@ -106,3 +106,4 @@ slice/classic-constructor-children-3	ae1c5f58	435	creation-made-again-keeps-the-
 slice/classic-constructor-children-4	8c6cf0b9	435	none	none	435 not run (Q-X-23)	PENDING
 slice/classic-throwable-payload-1	b9a76777	437	death-pact-carries-no-dead (death-pact-names-the-watcher re-anchored)	none	437 not run (Q-X-23)	PENDING
 slice/classic-throwable-payload-2	619818f0	440	init-failure-carries-no-actor,creation-failure-names-the-parent,abandoned-restart-cause-is-kept	none	440 not run (Q-X-23)	PENDING
+slice/classic-throwable-payload-3	0dcb8b09	445	restart-failure-drops-the-original-cause,pre-restart-failure-keeps-no-original-cause,post-restart-original-cause-is-not-the-failure,original-restart-cause-stops-at-a-nested-restart-failure,equality-ignores-original-causes (all judged by tests, UNIT_MUTANTS; init-failure-carries-no-actor and dropped-cause-chain-recurses re-anchored)	none	445 not run (Q-X-23)	PENDING
