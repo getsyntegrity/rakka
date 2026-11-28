@@ -3277,3 +3277,10 @@ rt-too-long-message	scenario-receive-timeout	AC-CELL-017	cited
 rt-slow-handler	scenario-receive-timeout	AC-CELL-017	cited
 rt-class-in-restart	scenario-receive-timeout	AC-CELL-007.1,AC-CELL-017	cited
 rt-too-long-turn	scenario-receive-timeout	AC-CELL-017	cited
+cc-registered	scenario-constructor	AC-CELL-002.1	cited
+cc-top-level	scenario-constructor	AC-CELL-002.1	cited
+cc-spec-named	scenario-constructor	AC-CELL-002.1,AC-CELL-007.2	cited
+cc-supervised	scenario-constructor	AC-CELL-002.1	cited
+cc-restart-replaces	scenario-constructor	AC-CELL-007.2	cited
+cc-restart-keeps	scenario-constructor	AC-CELL-007.2	cited
+cc-receive-timeout	scenario-constructor	AC-CELL-002.1,AC-CELL-017	cited
