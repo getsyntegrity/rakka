@@ -139,6 +139,17 @@ pub struct Throwable {
 impl std::panic::UnwindSafe for Throwable {}
 impl std::panic::RefUnwindSafe for Throwable {}
 
+/// `scala.util.control.NoStackTrace`, a trait rather than a superclass: see [`has_no_stack_trace`].
+pub(crate) const NO_STACK_TRACE: &str = "scala.util.control.NoStackTrace";
+
+/// Whether the runtime's `class` has the [`NO_STACK_TRACE`] trait (`Actor.scala:177,281-284`; Q-CELL-11).
+fn has_no_stack_trace(class: &str) -> bool {
+    matches!(
+        class,
+        "org.apache.pekko.actor.ActorKilledException" | "org.apache.pekko.actor.DeathPactException"
+    )
+}
+
 /// The direct superclass of a class this runtime raises or names, and of the roots of the categories (`Some(None)` for
 /// `java.lang.Throwable`); `None` for any other class. Not a model of the JDK.
 fn known_superclass(class: &str) -> Option<Option<&'static str>> {
@@ -315,13 +326,17 @@ impl Throwable {
     }
 
     /// `isInstanceOf`: whether `class` (a fully qualified name) is the class of this throwable or one of its superclasses.
+    ///
+    /// Interfaces are not modelled, with one exception: `ActorKilledException` and `DeathPactException`, and what is
+    /// declared under them, are also `scala.util.control.NoStackTrace` (Q-CELL-11). A class that declares that name with
+    /// [`with_superclasses`](Throwable::with_superclasses) is one too, as for any other name.
     pub fn is_a(&self, class: &str) -> bool {
         let declared = std::iter::once(&self.class)
             .chain(&self.superclasses)
             .map(String::as_str);
         let mut furthest = self.class.as_str();
         for name in declared {
-            if name == class {
+            if name == class || class == NO_STACK_TRACE && has_no_stack_trace(name) {
                 return true;
             }
             furthest = name;
@@ -796,6 +811,45 @@ mod tests {
         let outer = Throwable::illegal_state("outer").with_cause(declared);
         let cause = outer.clone().cause.take().unwrap();
         assert!(cause.is_a("java.lang.Error"));
+    }
+
+    /// Q-CELL-11: `ActorKilledException` and `DeathPactException` are `NoStackTrace` (`Actor.scala:177,281-284`).
+    #[test]
+    fn the_kill_and_the_death_pact_are_no_stack_traces_beside_their_superclasses() {
+        const TRAIT: &str = "scala.util.control.NoStackTrace";
+        let actor = |name: &str| format!("org.apache.pekko.actor.{name}");
+        for name in ["ActorKilledException", "DeathPactException"] {
+            let own = Throwable::new(actor(name), None);
+            let derived =
+                Throwable::new("a.Child", None).with_superclasses(["a.Parent".into(), actor(name)]);
+            for thrown in [own, derived] {
+                for class in [
+                    TRAIT,
+                    &actor(name),
+                    "org.apache.pekko.PekkoException",
+                    "java.lang.RuntimeException",
+                ] {
+                    assert!(thrown.is_a(class), "{thrown} {class}");
+                }
+                assert!(!thrown.is_a("java.lang.Error"), "{thrown}");
+            }
+        }
+        for name in [
+            "ActorInitializationException",
+            "PostRestartException",
+            "ActorInterruptedException",
+        ] {
+            assert!(!Throwable::new(actor(name), None).is_a(TRAIT), "{name}");
+        }
+        assert!(!Throwable::new("org.apache.pekko.PekkoException", None).is_a(TRAIT));
+        assert!(!Throwable::illegal_state("x").is_a(TRAIT));
+
+        // a declared name counts as before, up to the first class the runtime knows
+        let user = Throwable::new("a.Quiet", None).with_superclasses([TRAIT]);
+        assert!(user.is_a(TRAIT) && user.is_a("java.lang.Exception"));
+        let behind = Throwable::new("a.Quiet", None)
+            .with_superclasses(["java.lang.RuntimeException", TRAIT]);
+        assert!(!behind.is_a(TRAIT));
     }
 
     /// `Throwable.toString` leaves the cause out; equality of the Rust value does not.
