@@ -270,7 +270,7 @@ impl FailResumer {
         let for_child = creation.clone();
         let failing = Props::new_with_context(move |ctx| {
             let attempt = for_child.attempts.fetch_add(1, Ordering::SeqCst) + 1;
-            if attempt <= 6 && attempt % 3 == 0 {
+            if attempt <= 6 && attempt.is_multiple_of(3) {
                 ctx.actor_of_named(Props::new(|| Swallows), "workingChild")
                     .unwrap();
             }
