@@ -269,6 +269,23 @@ fn a_restart_does_not_restart_the_child_the_new_constructor_makes() {
     assert_eq!(after, expected);
 }
 
+/// What the oracle cannot say: a Rust panic that carries no `Throwable` (Q-X-5, Q-CELL-9) cleans up like a thrown one (cc-fail-stops).
+#[test]
+fn a_panic_in_the_factory_after_it_made_a_child_stops_the_child_with_the_actor() {
+    let system = RunningSystem::create("t-ctor-panics");
+    let (log, logged) = channel();
+
+    let actor = system
+        .actor_of(Props::new_with_context(move |ctx| -> Recorder {
+            ctx.actor_of(Recorder::props("kid", &log)).unwrap();
+            panic!("a factory that cannot finish")
+        }))
+        .unwrap();
+
+    assert_eq!(entries(&logged, 2), ["kid:pre-start", "kid:post-stop"]);
+    common::wait_until("the actor to terminate", || actor.is_terminated());
+}
+
 /// cc-receive-timeout: `setReceiveTimeout` in the constructor starts to count once the actor has been created.
 #[test]
 fn a_receive_timeout_set_in_the_constructor_arrives() {

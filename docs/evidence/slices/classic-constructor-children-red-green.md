@@ -27,3 +27,18 @@ for children made by `pre_start`, so those tests are characterisations of that c
 `rust-anything app record`. New behaviour options in `Scenario.java` and `scenario.rs`: `spawn-in-constructor`, `log-constructor`,
 `constructor-fails` and the `receive-timeout` moment `constructor`. Each case gave one output in 40 oracle runs, and 40 runs of the
 Rust harness matched it byte for byte, with no further production change (no RED).
+
+## Recorded parity: failure and cleanup (branch 3)
+
+10 more cases of the same file, measured on Pekko before the Rust side ran them, with the same 40 + 40 runs and no difference. What
+Pekko does with a child made by a constructor, and what the port already did:
+
+- a constructor or `preStart` that fails does not stop the child: it is suspended until the decision (`cc-fail-suspends`). `Stop` stops
+  it with the actor (`cc-fail-stops`, `cc-start-fails-stops`); `Restart` and `Resume` stop it, wait, and only then create again
+  (`cc-fail-restart`, `cc-fail-resume`, `cc-start-fails-again`);
+- a `watch` made by the failed constructor stays, so the new instance receives that child's `Terminated` (`cc-fail-watched`);
+- a constructor that fails during a restart leaves its child behind: no later restart runs `preRestart`, so a named child makes the
+  next attempt fail with `InvalidActorNameException` (`cc-ctor-name-taken`), and an anonymous one is restarted with the new instance
+  (`cc-ctor-kept-child`).
+
+One Rust-only test (an ordinary panic in the factory after it made a child) passed when written: characterisation, no RED.
