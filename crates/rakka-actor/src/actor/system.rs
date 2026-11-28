@@ -97,10 +97,13 @@ pub struct Settings {
     pub guardian_supervisor_strategy: String,
     /// The configurators `guardian_supervisor_strategy` can name: Pekko's two and the registered ones.
     pub supervisor_strategies: SupervisorStrategies,
+    /// `pekko.actor.debug.lifecycle`: actors publish a [`DebugEvent`](crate::event::DebugEvent) of what happens to them.
+    pub debug_lifecycle: bool,
 }
 
 impl Settings {
-    /// The runtime settings that the configuration decides: `pekko.actor.unstarted-push-timeout` and the deployments of
+    /// The runtime settings that the configuration decides: `pekko.actor.unstarted-push-timeout`,
+    /// `pekko.actor.guardian-supervisor-strategy`, `pekko.actor.debug.lifecycle` and the deployments of
     /// `pekko.actor.deployment` (an invalid one is an error, as at the start of a Pekko system). The dispatcher's keys
     /// (`parallelism`, `throughput`, `throughput-deadline-time`) are not read yet and keep their defaults (AC-DSP).
     /// A negative timeout is zero, as the JVM's `tryLock` treats it.
@@ -108,6 +111,7 @@ impl Settings {
         let unstarted_push_timeout = u64::try_from(config.unstarted_push_timeout.as_nanos())
             .map_or(Duration::ZERO, Duration::from_nanos);
         Ok(Settings {
+            debug_lifecycle: config.debug_lifecycle,
             guardian_supervisor_strategy: config.supervisor_strategy_class.clone(),
             unstarted_push_timeout,
             deployer: Arc::new(Deployer::from_settings(config)?),
@@ -128,6 +132,7 @@ impl Default for Settings {
             deployer: Arc::new(Deployer::new()),
             guardian_supervisor_strategy: SupervisorStrategies::DEFAULT.to_owned(),
             supervisor_strategies: SupervisorStrategies::default(),
+            debug_lifecycle: false,
         }
     }
 }
