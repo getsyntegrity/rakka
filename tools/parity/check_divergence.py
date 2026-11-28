@@ -2706,6 +2706,18 @@ MUTANTS = {
     'debug-lifecycle-config-is-ignored': ('src/actor/system.rs',
         'debug_lifecycle: config.debug_lifecycle,',
         '', '`pekko.actor.debug.lifecycle` of the configuration does not reach the actors'),
+    'stopping-is-not-reported': ('src/actor/cell.rs',
+        'self.publish_lifecycle("stopping");',
+        '', 'an actor that starts to wait for its children publishes no "stopping"'),
+    'stopping-is-reported-at-every-terminate': ('src/actor/cell.rs',
+        'self.publish_lifecycle("stopping");\n            }',
+        '}\n            self.publish_lifecycle("stopping");', 'a second `Terminate` of a waiting actor publishes "stopping" again'),
+    'stopped-is-not-reported': ('src/actor/cell.rs',
+        'self.publish_lifecycle_of(stopped_class, "stopped");',
+        '', 'a stopped actor publishes no "stopped"'),
+    'stopped-names-the-class-of-no-instance': ('src/actor/cell.rs',
+        'self.publish_lifecycle_of(stopped_class, "stopped");',
+        'self.publish_lifecycle("stopped");', '"stopped" is published with the class left after the instance is gone'),
 }
 
 # Mutants of the Python tools (tools/parity): killed by the unit tests of the tool, no replay needed.

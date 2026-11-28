@@ -110,3 +110,56 @@ fn debug_lifecycle_on_reports_a_restart_with_the_class_of_the_actor() {
 fn a_restart_is_not_reported_by_default() {
     assert_eq!(restart_once(""), []);
 }
+
+/// An actor with one child, which it has to wait for when it stops.
+struct Parent;
+
+impl Actor for Parent {
+    fn pre_start(&mut self, ctx: &mut ActorContext) {
+        ctx.actor_of(Props::new(|| Child)).unwrap();
+    }
+
+    fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> bool {
+        false
+    }
+}
+
+struct Child;
+
+impl Actor for Child {
+    fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> bool {
+        false
+    }
+}
+
+#[test]
+fn stopping_an_actor_with_a_child_is_reported_when_it_starts_to_wait_and_when_it_has_stopped() {
+    let system = create("pekko.actor.debug.lifecycle = on");
+    let (to_test, received) = channel();
+    let subscriber = system
+        .0
+        .actor_of(Props::new(move || Subscriber(to_test.clone())))
+        .unwrap();
+    system
+        .0
+        .event_stream()
+        .subscribe(&subscriber, Channel::Debug);
+    let parent = system
+        .0
+        .actor_of_named(Props::new(|| Parent), "fragile")
+        .unwrap();
+    system.0.stop(&parent);
+
+    let class = std::any::type_name::<Parent>().to_owned();
+    for expected in ["stopping", "stopped"] {
+        match received.recv_timeout(WAIT).expect("reported") {
+            Seen::Event(event) => {
+                assert_eq!(
+                    (event.log_class, event.message),
+                    (class.clone(), expected.to_owned())
+                );
+            }
+            Seen::Done => panic!("nothing tells the subscriber that it is done"),
+        }
+    }
+}

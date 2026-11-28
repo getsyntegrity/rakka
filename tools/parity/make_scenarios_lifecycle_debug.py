@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
 """Writes cases/scenario-lifecycle-debug.jsonl: the Debug events of `pekko.actor.debug.lifecycle` whose text names no actor
-(AC-CELL-007.1, 007.3, 023).
+("restarting", "restarted", "stopping", "stopped"; AC-CELL-007.1, 007.3, 008.1, 008.2, 023).
 
 Step and behaviour options (same names in Scenario.java and scenario.rs): `debug-lifecycle` turns the setting on; `subscribe` with
 `channel: "debug"` records those events (of `source` only, when given); `mark: "<subscriber>"` makes an actor tell that subscriber
 when it enters a hook or receives a message, so an event is placed between hooks.
 
-Events of two actors reach one collector only where one actor's event causes the other's.
+Events of two actors reach one collector only where one actor's event causes the other's: a child publishes its "stopped" after it
+told its parent, so the order of the two "stopped" is a race and every collector of a stop reads one source.
 """
 import json, os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from make_scenarios_3a import S, C, EV, TELL  # noqa: E402
+from make_scenarios_3a import S, C, EV, TELL, STOP  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 QUIET = lambda t, n: {"op": "await-quiet", "target": t, "count": n, "ms": 300}
@@ -42,8 +43,23 @@ CASES = {
     # the survivor restarts once its parent has "restarted"
     "ld-survivor": [D("d"), *S("g", supervisor={"decider": {"crash": "restart"}}), C("g", "p", "p", throw_on="crash", keep_children=True, mark="d"),
                     EV("p", 1), C("p", "k", "k", mark="d"), EV("k", 1), TELL("p", "crash"), EV("d", 10), QUIET("d", 10)],
+    # no "restarted" after a restart that fails: the actor stops
+    "ld-post-restart-throws": [*child(throw_in_post_restart=True), TELL("c", "crash"), EV("d", 7), QUIET("d", 7)],
+    "ld-constructor-throws": [*child(constructor_fails_from=2), TELL("c", "crash"), EV("d", 6), QUIET("d", 6)],
+    # "stopped" alone, with no children to wait for, after `postStop`
+    "ld-stop-leaf": [D("d", "a"), *S("a", mark="d"), STOP("a"), EV("d", 2), QUIET("d", 2)],
+    "ld-stop-leaf-off": [D("d", "a"), *S("a", mark="d"), STOP("a"), EV("d", 1), QUIET("d", 1)],
+    # no instance: the class of the event is not the actor's
+    "ld-stopped-no-instance": [D("d", "a"), {"op": "spawn", "name": "a", "as": "a",
+                                              "behavior": {"kind": "log", "throw-in-prestart": True}}, EV("d", 1), QUIET("d", 1)],
+    # "stopping" once, although a second `Terminate` arrives while the child still runs
+    "ld-stopping-once": [D("d", "p"), *S("p", mark="d"), C("p", "k", "k", kind="gate"), EV("k", 1), TELL("k", "block"), EV("k", 2),
+                         STOP("p"), STOP("p"), EV("d", 1), QUIET("d", 1), {"op": "release"}, EV("d", 3), QUIET("d", 3)],
+    # stopped while its restart waits for a child: "stopping", then no "restarted"
+    "ld-stop-mid-restart": [*child(), C("c", "k", "k", kind="gate"), EV("k", 1), TELL("k", "block"), EV("k", 2), TELL("c", "crash"),
+                            EV("d", 4), STOP("c"), EV("d", 5), {"op": "release"}, EV("d", 7), QUIET("d", 7)],
 }
-OFF = {"ld-restart-off"}
+OFF = {"ld-restart-off", "ld-stop-leaf-off"}
 
 
 def main():
