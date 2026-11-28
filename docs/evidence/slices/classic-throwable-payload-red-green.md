@@ -36,9 +36,12 @@ Recorded from Pekko 2.0.0 on JDK 17 with `rust-anything app record` (`cases/scen
 
 - RED, accessor answering `None`: `cargo test -p rakka-actor --test classic_exception_actor`, both tests `left: None / right:
   Some(Actor[pekko://t-payload-init/user/failingActor#...])` (and the restart one).
-- RED, release: with `actor` set, `an_actor_stopped_while_its_restart_waits_for_children_is_released` failed with `sent: Timeout`
-  after the child had stopped: the cause of a `Recreate` that never finished names the actor and stayed in its cell.
-  `finish_terminate` now forgets it. A Rust difference only: the JVM collects such a cycle.
+- RED, release (an earlier, racy version of the test; see "Q-X-23 breaches"): with `actor` set,
+  `an_actor_stopped_while_its_restart_waits_for_children_is_released` failed with `sent: Timeout`: the cause of a `Recreate`
+  that never finished names the actor and stayed in its cell. `finish_terminate` now forgets it (with `drop_guarded`, a
+  defensive change with no test of its own). A Rust difference only: the JVM collects such a cycle.
+- Debt, not covered: a cell that is never run keeps `Create(Some(failure))` in its system queue, and the failure names that
+  cell, so it is never freed.
 - GREEN: the three tests.
 
 Recorded as above: `xp-init-actor`, `xp-init-actor-constructor`, 30 runs each, identical. The restart exceptions are recorded in

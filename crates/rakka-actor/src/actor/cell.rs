@@ -1336,7 +1336,7 @@ impl ActorCell {
         drop(forgotten); // outside the lock: it holds references
         // so is the cause of a restart that never finished: it may name this actor, which would keep the cell alive
         let abandoned = self.st.lock().unwrap().recreate_cause.take();
-        drop(abandoned);
+        drop_guarded(abandoned); // it may hold the last reference to a cell, and so the user's captures
         // dispatcher.detach: close the mailbox, hand what is left to dead letters
         let leftovers = UnboundedMailbox.create();
         self.status.become_closed();
