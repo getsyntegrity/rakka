@@ -43,10 +43,13 @@ WRAPPED = [[IE, "stop"], ["java.lang.RuntimeException", "resume"]]
 AGAIN = lambda directive: [[INIT, directive], ["java.lang.AssertionError", "stop"]]
 
 def child_suspended():
-    """`d`, child of the interrupted `c`, receives nothing while `p`'s decider holds the decision, and then it does"""
+    """`d`, child of the interrupted `c`, receives nothing while `p`'s decider holds the decision, and then it does.
+    `d` stays inside the receive of "block" until `release`: its `Suspend` is queued by then (it precedes the `Failed` that
+    `p` has decided on), so it is handled before the next user message. A `d` that was merely idle could still be between
+    that check and its next dequeue."""
     return [*pair(match=[[AIE, "resume"]], hold="H"), C("p", "c", "c", throw_class={"boom": "interrupted"}, log_generation=True),
-            EV("c", 1), C("c", "d", "d"), EV("d", 1), TELL("d", "before"), EV("d", 2), TELL("c", "boom"), EV("p", 2),
-            TELL("d", "during"), {"op": "await-quiet", "target": "d", "count": 2, "ms": 300}, NOW("d"),
+            EV("c", 1), C("c", "d", "d", kind="gate"), EV("d", 1), TELL("d", "block"), EV("d", 2), TELL("c", "boom"), EV("p", 2),
+            TELL("d", "during"), {"op": "release"}, {"op": "await-quiet", "target": "d", "count": 2, "ms": 300}, NOW("d"),
             {"op": "open-hold", "hold": "H"}, *settled("d", 3), TELL("c", "next"), *settled("c", 3), NOW("p"), *logged(1)]
 
 CASES = {
