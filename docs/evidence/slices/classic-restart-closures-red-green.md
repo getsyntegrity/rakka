@@ -1,20 +1,23 @@
 # Restart coordination: RED and GREEN (AC-SUP-011, AC-CELL-007.2, AC-CELL-013.2)
 
-## RED (the only one of the slice)
+## RED
 
-`faultCreate`'s `assert(perpetrator == self)` (`FaultHandling.scala:157`) had no counterpart. The public API cannot record a child
-as the perpetrator of a cell without an instance, so the unit test forces that state and calls `fault_create`.
+`faultCreate`'s `assert(perpetrator == self)` (`FaultHandling.scala:157`) had no counterpart. First version (`394501fb`): a test
+that forced the state found `faultCreate` going through, and `cell.rs` got an `assert!`. Review found two errors in it: its text
+was hand-written (`Predef.assert(Boolean)` throws `AssertionError("assertion failed")`, no suffix), and its panic unwound the turn
+without a `Failed`, while Pekko hands the `AssertionError` to `handleInvokeFailure`.
 
-`cargo test -p rakka-actor --lib fault_create_tests`, before the production change:
+The test was rewritten first: a child whose factory failed (a real cell without an instance) is given another actor as perpetrator
+while its supervisor decides (no public path does that), and the `Restart` reaches `faultCreate`. Against the `assert!`:
 
 ```
-assertion `left == right` failed
-  left: None
- right: Some("assertion failed: perpetrator == self")
+thread 't-fault-create-pekko.actor.default-dispatcher-2' panicked at crates/rakka-actor/src/actor/cell.rs:1223:9:
+assertion failed: perpetrator == self
+the refused second creation: Timeout
 test result: FAILED. 0 passed; 1 failed
 ```
 
-GREEN after adding the assertion in `cell.rs`: `1 passed`; `cargo test -p rakka-actor --lib actor::`: 240 passed.
+GREEN with `faultCreate` handing `java.lang.AssertionError: assertion failed` (an `Error`) to `handle_invoke_failure`: `1 passed`.
 
 ## Recorded parity (characterisation: no RED)
 
@@ -33,6 +36,6 @@ runs of the Rust harness matched it byte for byte.
 | `rc-create-then-escalate` | the creation made again forgets the failure |
 | `rc-resume-mid-restart` | `Suspend` and `Resume` wait for the restart, in that order |
 | `rc-dying-child-fails` | `Failed` waits for the restart |
-| `rc-watch-mid-restart` | `Watch` and `Terminate` do not wait |
+| `rc-watch-mid-restart` | `Terminate` does not wait. It does not show whether `Watch` waits: `Terminate` lowers the state, so a deferred `Watch` would come back at once |
 
 Not closed: AC-CELL-007.2 and AC-CELL-013.2 (reasons in their inventory notes). No mutant was run (Q-X-23).

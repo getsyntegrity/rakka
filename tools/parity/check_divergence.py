@@ -2628,8 +2628,8 @@ MUTANTS = {
         'the next constructor finds the children of the failed one and cannot take their names'),
     # --- creation made again and the restart that waits (AC-SUP-011, AC-CELL-013.2; rc-* cases) ---
     'creation-again-for-another-failure-is-accepted': ('src/actor/cell.rs',
-        'assert!(own_failure, "assertion failed: perpetrator == self");',
-        'let _ = own_failure;', '`faultCreate` runs whoever the perpetrator is (killed by a unit test, see UNIT_MUTANTS)'),
+        'if !own_failure {',
+        'if !own_failure && false {', '`faultCreate` runs whoever the perpetrator is (killed by a unit test, see UNIT_MUTANTS)'),
     'creation-made-again-keeps-the-failure': ('src/actor/cell.rs',
         'self.resume_after_failure(true);\n        self.create(None);',
         'self.resume_after_failure(false);\n        self.create(None);',
@@ -2760,7 +2760,7 @@ def classify_evaluation(ev):
 # Mutants that the replay cannot see because they need an interleaving of two threads: they are killed by a deterministic
 # unit test (no threads, no sleeps) that the harness runs instead of the replay.
 UNIT_MUTANTS = {
-    "creation-again-for-another-failure-is-accepted": ("actor::cell::fault_create_tests", "creating_again_for_a_failure_of_another_actor_is_refused"),
+    "creation-again-for-another-failure-is-accepted": ("actor::cell::fault_create_tests", "creating_again_for_a_failure_of_another_actor_fails_the_actor"),
     "config-creation-checks-the-name-after-the-settings": ("test:classic_system_from_config", "the_name_is_checked_before_the_settings_are_read"),
     "config-creation-does-not-amend-slf4j": ("test:classic_system_from_config", "the_slf4j_config_is_amended_before_the_settings_are_read"),
     "config-creation-claims-the-slf4j-logger-is-registered": ("test:classic_system_from_config", "the_slf4j_config_is_amended_before_the_settings_are_read"),

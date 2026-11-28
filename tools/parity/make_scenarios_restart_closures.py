@@ -52,7 +52,8 @@ DYING_CHILD_FAILS = [
     C("p", "gc", "gc", "gate", throw_after_gate=True), TELL("gc", "block"), EV("gc", 2), TELL("p", "boom"), EV("p", 4),
     RELEASE, EV("p", 6), TELL("p", "alive"), EV("p", 7), NOW("p"), NOW("gc"), DO("p", "children")]
 
-# `Watch` and `Terminate` do not wait: an actor watched and then stopped during its restart tells its watcher
+# `Terminate` does not wait: an actor stopped during its restart gets no `postRestart` and tells whoever watched it meanwhile.
+# This does not show whether `Watch` waits: `Terminate` lowers the state, so a deferred `Watch` would come back at once
 WATCH_MID_RESTART = [
     *S("g"), C("g", "p", "p", throw_on="boom"), C("p", "c", "c", "gate"), *S("w"), TELL("c", "block"), EV("c", 2), TELL("p", "boom"),
     EV("p", 4), WATCH("w", "p"), STOPC("g", "p"), QUIET("p", 4), RELEASE, EV("w", 2), NOW("w"), NOW("p")]
