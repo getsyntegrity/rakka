@@ -2615,6 +2615,9 @@ MUTANTS = {
     'receive-timeout-message-has-no-class': ('src/actor/cell.rs',
         '=> "org.apache.pekko.actor.ReceiveTimeout",',
         '=> "?",', '`PreRestartException` does not name it'),
+    'poison-pill-reaches-receive': ('src/actor/cell.rs',
+        'if env.message.is::<PoisonPill>() {',
+        'if env.message.is::<PoisonPill>() && false {', 'the cell no longer handles `PoisonPill`: the actor does not stop'),
     # --- Q-CELL-8: children made by the factory ---
     'constructor-child-restarted-with-the-survivors': ('src/actor/cell.rs',
         'for survivor in survivors {',

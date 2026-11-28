@@ -913,7 +913,7 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko` @ 9a54d1294c3ac7821bbed3c940769c3d5
   - A2: terminal ! PoisonPill → watchers reciben un Terminated — DeathWatchSpec.scala:135-143.
 - **Oráculo**: jshell contra Pekko 1.7.1 (jars oficiales).
 - **Decisiones**: -
-- **Notas**: Docs actors.md:977 no releído.
+- **Notas**: `actors.md:977-983` releído (2026-11-28): PoisonPill se encola como un mensaje ordinario y se procesa después de los ya encolados.
 
 ### AC-CELL-012: Kill
 

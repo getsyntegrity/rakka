@@ -878,7 +878,7 @@ dl-to-deadletters-explicit-sender	scenario-2b	AC-REF-016	cited
 dl-two-stopped-actors	scenario-2b	-	none
 dl-forward-to-stopped	scenario-2b	AC-REF-002,AC-REF-004	cited
 dl-echo-reply-to-stopped-sender	scenario-2b	-	none
-dl-pill-to-dead-actor-suppressed	scenario-2b	AC-REF-016	cited
+dl-pill-to-dead-actor-suppressed	scenario-2b	AC-CELL-011,AC-REF-016	cited
 dl-none-before-stop	scenario-2b	-	none
 dl-unsubscribed-actor-name	scenario-2b	-	none
 race-tell-then-stop-1	scenario-2b	AC-MBX-021	same-group
@@ -3277,3 +3277,5 @@ rt-too-long-message	scenario-receive-timeout	AC-CELL-017	cited
 rt-slow-handler	scenario-receive-timeout	AC-CELL-017	cited
 rt-class-in-restart	scenario-receive-timeout	AC-CELL-007.1,AC-CELL-017	cited
 rt-too-long-turn	scenario-receive-timeout	AC-CELL-017	cited
+pp-replies-then-stop	scenario-pill-and-kill	AC-CELL-011	cited
+kl-restart-hooks	scenario-pill-and-kill	AC-CELL-012	cited
