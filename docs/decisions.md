@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 286 decisiones: 0 bloqueantes, 193 propuestas, 69 aceptadas, 21 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 288 decisiones: 0 bloqueantes, 195 propuestas, 69 aceptadas, 21 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -376,6 +376,26 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Alternativas:** (a) sin marca: los Throwable de Rakka no llevan traza y is_a("scala.util.control.NoStackTrace") es falso para las dos / (b) que las clases conocidas DeathPactException y ActorKilledException respondan también is_a("scala.util.control.NoStackTrace") / (c) modelar interfaces en Throwable
 - **Recomendación:** (b), sin implementar. Consecuencia de la conducta actual (a): un decider con `case _: NoStackTrace` atrapa el death pact y el Kill en Pekko y no en Rakka (no hay caso grabado)
 - **Filas afectadas:** AC-CELL-004 ; AC-DW-007
+- **Unidades afectadas:** CELL
+- **Origen:** classic-cell
+
+### Q-CELL-12 — Receive timeout: cómo un mensaje del usuario declara NotInfluenceReceiveTimeout, y la forma Option<Duration> de set_receive_timeout y receive_timeout (Duration.Undefined frente a Duration.Inf)
+
+- **Estado:** propuesta (sin decisión del Owner)
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/Actor.scala:164 ; actor/src/main/scala/org/apache/pekko/actor/ActorCell.scala:75-103 ; actor/src/main/scala/org/apache/pekko/actor/dungeon/ReceiveTimeout.scala:36-47,50-72,88-93 ; actor-tests/src/test/scala/org/apache/pekko/actor/ReceiveTimeoutSpec.scala:180-327 ; crates/rakka-actor/src/actor/receive_timeout.rs
+- **Alternativas:** Marca: (a) registro por tipo en el ActorSystem o en Props (el mensaje no cambia) / (b) envoltorio del runtime NotInfluenceReceiveTimeout(msg) que receive ve desenvuelto / (c) trait marcador con envío propio (cambia tell). Forma: (d) Option<Duration> con None para Undefined e Inf, conducta actual / (e) un tipo propio con Undefined, Infinite y Finite(Duration), que receive_timeout() devuelve tal como se fijó / (f) Option<Duration> y un centinela público Duration::MAX para Inf
+- **Recomendación:** (a) y (d). (d) implementada provisionalmente: las dos apagan la espera igual en Pekko (checkReceiveTimeout sólo programa una FiniteDuration); la diferencia observable es que receive_timeout() no distingue Inf de Undefined. Marca sin implementar: sólo Identify no reinicia la espera; un mensaje del usuario siempre la reinicia, así que las aserciones de ReceiveTimeoutSpec con TransparentTick no se portan, y al implementarla vuelve el contador State.version (un cambio de ajuste durante un mensaje que no influye rearma). Afecta a la misma marca de timers (Q-T-TMR-2, Typed)
+- **Filas afectadas:** AC-CELL-017
+- **Unidades afectadas:** CELL
+- **Origen:** classic-cell
+
+### Q-CELL-13 — Receive timeout: el ReceiveTimeout se envía desde el dispatcher por defecto del sistema, no desde el del actor
+
+- **Estado:** propuesta (sin decisión del Owner)
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/dungeon/ReceiveTimeout.scala:74-78 ; crates/rakka-actor/src/actor/scheduler.rs deliver ; crates/rakka-actor/src/actor/receive_timeout.rs check_receive_timeout
+- **Alternativas:** (a) que el Scheduler reciba el dispatcher de la celda para este envío, cuando Props o la configuración puedan elegir dispatcher / (b) hacerlo ya con una variante interna de schedule_once / (c) aceptar la divergencia
+- **Recomendación:** (a), sin implementar. Hoy no es observable: todo actor del usuario corre en el dispatcher por defecto (Props no elige dispatcher) y los que corren en el interno no fijan timeout, así que no hay RED posible por la API pública. Dejaría de serlo con la selección de dispatcher (un actor en un dispatcher propio recibiría el envío desde el por defecto)
+- **Filas afectadas:** AC-CELL-017
 - **Unidades afectadas:** CELL
 - **Origen:** classic-cell
 

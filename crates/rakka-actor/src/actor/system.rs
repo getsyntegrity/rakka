@@ -137,7 +137,7 @@ pub(crate) struct SystemInner {
     pub settings: Settings,
     pub events: Arc<EventStream>,
     pub dispatcher: Arc<Dispatcher>,
-    scheduler: Arc<Scheduler>,
+    pub(crate) scheduler: Arc<Scheduler>,
     root_path: ActorPath,
     root_guardian: OnceLock<Arc<ActorCell>>,
     pub(crate) guardian: OnceLock<Arc<ActorCell>>,
