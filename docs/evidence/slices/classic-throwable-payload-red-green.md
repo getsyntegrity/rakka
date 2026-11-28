@@ -50,6 +50,27 @@ slice 3, with all their fields.
 `ActorInitializationException` is not a case class: on the JVM two of them are equal only if identical. A Rust value has no identity,
 so equality stays structural, now including `actor`.
 
+## Slice 3: `originalCause` and `OriginalRestartException`
+
+- RED, accessors answering `None`: `cargo test -p rakka-actor --test classic_exception_original_cause`,
+  `the_original_restart_cause_is_found_through_nested_restart_failures` failed with `left: None / right: Some(Throwable {
+  class: "java.lang.IllegalStateException", message: Some("boom"), .. })`.
+- RED, `of_restart` dropping the original cause: `--lib actor::fault`,
+  `a_long_chain_of_failed_restarts_is_walked_without_recursion` failed at `assertion failed: one != chain(100_000, "toor")`.
+  `an_original_cause_referred_to_twice_is_compared_once` passed there: **no RED observed for it** (it guards the cost).
+- The `originalCause` assertion of `PreRestartException` in `classic_exception_actor` was added after the code: **no RED**.
+- GREEN: those binaries and `actor::fault`.
+
+The original cause is shared (`Arc`): it may be a restart exception with its own, to any length. `Clone` does not copy it, `Drop`
+and `PartialEq` walk it without recursion (equality visits each pair once, since a user's `postRestart` can wrap the failure it was
+given and refer to it twice), and `Debug` shows it by its text.
+
+The mutants of this slice are judged by its own tests (`UNIT_MUTANTS`); the recordings of the restart exceptions come with the
+next one.
+
+**Not kept: `PreRestartException.messageOption`**, exception data under Q-DW-5. Pekko's equality compares it, so Rakka answers
+equal for some pairs that are unequal on the JVM. Open: Q-SUP-10 (proposed).
+
 ## Equality
 
 `DeathPactException`, `PreRestartException` and `PostRestartException` are case classes: their arguments are their identity. The

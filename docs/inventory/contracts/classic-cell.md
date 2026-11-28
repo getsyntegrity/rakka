@@ -813,7 +813,7 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko` @ 9a54d1294c3ac7821bbed3c940769c3d5
 ### AC-CELL-007.4: Restart 4/4: fallo en postRestart o constructor → PostRestartException
 
 - **Estado de análisis**: extracted. Visibilidad: public.
-- **Contrato observable**: Si newActor() o aroundPostRestart() o el reinicio de hijos lanzan: setFailedFatally(); clearActorFields(actor, recreate=false); handleInvokeFailure(survivors, PostRestartException(self, e, cause)) — se suspende, se notifica Failed(self, PostRestartException) al padre sin suspender a los sobrevivientes.
+- **Contrato observable**: Si newActor() o aroundPostRestart() lanzan: setFailedFatally(); clearActorFields(actor, recreate=false); handleInvokeFailure(survivors, PostRestartException(self, e, cause)) — se suspende, se notifica Failed(self, PostRestartException) al padre sin suspender a los sobrevivientes. El reinicio de cada hijo sobreviviente va en su propio try: lo que lance se publica como Error "restarting <child>" y no entra en este camino (FaultHandling.scala:293-297; AC-CELL-007.3).
 - **Fuente**: actor/src/main/scala/org/apache/pekko/actor/dungeon/FaultHandling.scala:278-303 ; actor/src/main/scala/org/apache/pekko/actor/Actor.scala:247-267
 - **Condiciones** (normales, límites, errores, efectos): PostRestartException mensaje: "<path>: exception post restart (<clase de originalCause o null>)". OriginalRestartException.unapply recorre cadenas de PostRestartException hasta la causa original (Actor.scala:260-267).
 - **Orden / concurrencia / ciclo de vida**: el padre decide: default decider → Stop (ActorInitializationException); decider custom Exception → Restart → nuevo Recreate sin preRestart.
