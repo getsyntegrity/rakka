@@ -258,7 +258,7 @@ impl RestartStats {
         if max_nr_of_retries < 1 {
             return false;
         }
-        self.count += 1;
+        self.count = self.count.wrapping_add(1); // a JVM `Int`: it wraps, it never fails
         self.count <= max_nr_of_retries
     }
 }
@@ -290,6 +290,15 @@ mod tests {
     fn a_negative_limit_is_unlimited() {
         assert!(grants(-1, 50).into_iter().all(|g| g));
         assert!(grants(-5, 50).into_iter().all(|g| g));
+    }
+
+    /// `maxNrOfRetriesCount += 1` is a JVM `Int` (`FaultHandling.scala:68`): at the largest limit the count wraps instead of
+    /// failing, and the restart is still granted.
+    #[test]
+    fn the_count_of_the_largest_limit_wraps_as_a_jvm_int() {
+        let mut stats = RestartStats { count: i32::MAX };
+        assert!(stats.request_restart_permission(i32::MAX));
+        assert_eq!(stats.count, i32::MIN);
     }
 
     #[test]

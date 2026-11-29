@@ -325,7 +325,7 @@
 
 ## P20 SUP-ESTRATEGIAS
 
-10 filas; 13 decisiones distintas en sus filas: 8 respondidas, 0 bloqueantes, 5 propuestas.
+10 filas; 14 decisiones distintas en sus filas: 9 respondidas, 0 bloqueantes, 5 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -336,6 +336,7 @@
 | Q-SUP-7 | accepted_with_changes (2026-11-27): ACCEPTED con condiciones: encapsular los campos de Throwable e impedir su construcción directa desde fuera del crate. Proporcionar constructores públicos… | 1: AC-SUP-004 | — | — | `classic-cell` |
 | Q-SUP-8 | accepted (2026-11-27): Q-SUP-8: a Registrada en representación del Owner por su autorización expresa (2026-11-28). | 1: AC-SUP-004 | — | — | `classic-cell` |
 | Q-X-2 | accepted_with_changes (2026-11-18): aceptar (A). El error de nombre no registrado es ConfigurationException del crate, como en Pekko. | 1: AC-SUP-005 | — | — | `transversal` |
+| Q-X-25 | accepted (2026-11-29): Cierre por dependencias semánticas específicas, generalizado a todo el inventario Classic. «Generalizo este criterio a todo el inventario Classic. Un contrato… | 1: AC-SUP-006.1 | — | — | `classic-foundation` |
 | Q-X-5 | accepted_with_changes (2026-11-18): aceptar (A). Documentar que con panic=abort no hay supervisión de panics. | 1: AC-SUP-004 | — | — | `transversal` |
 | Q-EVT-8 | propuesta | 1: AC-SUP-017 | Bloquea: AC-EVT-017. | — | `classic-system` |
 | Q-SUP-10 | propuesta | 1: AC-SUP-017 | — | — | `classic-cell` |
@@ -1162,4 +1163,4 @@ Una agrupación (estado `group`) no admite respuesta ni impide cerrar. Estas fil
 
 ## Totales
 
-Total de pares unidad–decisión: 605 (317 respondidas, 0 bloqueantes, 288 propuestas).
+Total de pares unidad–decisión: 606 (318 respondidas, 0 bloqueantes, 288 propuestas).
