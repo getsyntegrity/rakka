@@ -531,6 +531,8 @@ struct Behavior {
     numbered: bool,
     /// `log-generation`: the lifecycle hooks also record the instance, 0 for the first
     log_generation: bool,
+    /// `pre-restart-forward`: `preRestart` sends the message being processed to its own actor
+    pre_restart_forward: bool,
     /// `pre-restart-reply: message`: `preRestart` sends it to `sender()`
     pre_restart_reply: Option<String>,
     /// `pre-restart-hold: name`: `preRestart` waits for that hold
@@ -700,6 +702,7 @@ impl Behavior {
             ignore_terminated: matches!(v.get("ignore-terminated"), Some(Value::Bool(true))),
             numbered: matches!(v.get("numbered"), Some(Value::Bool(true))),
             log_generation: matches!(v.get("log-generation"), Some(Value::Bool(true))),
+            pre_restart_forward: matches!(v.get("pre-restart-forward"), Some(Value::Bool(true))),
             pre_restart_reply: s("pre-restart-reply"),
             pre_restart_hold: s("pre-restart-hold"),
             post_restart_without_pre_start: matches!(
@@ -1043,6 +1046,12 @@ impl Actor for Scripted {
         if let Some(reply) = &self.cfg.pre_restart_reply {
             c.sender().tell(reply.clone(), Some(&c.self_ref()));
         }
+        if let Some(message) = message
+            && self.cfg.pre_restart_forward
+        {
+            let me = c.self_ref();
+            me.tell_any(message.clone(), Some(me.clone()));
+        }
         self.spawn_listed(c, &self.cfg.spawn_in_pre_restart);
         if self.cfg.keep_children {
             return;
@@ -1199,6 +1208,10 @@ impl Actor for Scripted {
         }
         if m.as_ref().is_some_and(|t| self.cfg.throw_on.contains(t)) {
             throw(Throwable::illegal_state(m.as_deref().unwrap_or_default()));
+        }
+        // `throw-on: "@failed"` fails on a `Failed` that arrives as a user message
+        if msg.is::<Failed>() && self.cfg.throw_on.iter().any(|t| t == "@failed") {
+            throw(Throwable::illegal_state("failed"));
         }
         if let Some(text) = &m
             && let Some(kind) = self.cfg.throw_class.get(text)

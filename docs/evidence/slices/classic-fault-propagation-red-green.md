@@ -164,12 +164,54 @@ the recording only in that "c" never received "ping" (`await-events` `ok:false`)
 
 `handle_invoke_failure` now takes `current_failed_child()`. GREEN: 7 passed; the harness prints the recorded bytes.
 
-The other callers, read: `supervise` (a rejected `point`), the three of `create` and the `assert` of `fault_create` go through
-`handle_invoke_failure` and so take it too (none of these has a case of its own for the perpetrator); the strategy or decider
+The other callers, read: `invoke` (a user message that throws; section 7), `supervise` (a rejected `point`), the three of
+`create` and the `assert` of `fault_create` go through `handle_invoke_failure` and so take it too (of these only `invoke` has a
+case of its own for the perpetrator, section 7); the strategy or decider
 that throws, `Escalate` and `handle_child_terminated` already took the child. `fail_restart` still passes none: by reading, no
 `Failed` can be current there (`fault_recreate` clears the current message and a `Failed` is deferred while it waits).
 
 Mutant registered, not run (Q-X-23): `a-system-message-failure-forgets-the-perpetrator`.
+
+## 7. The perpetrator is the sender of the current `Failed`, not the child it names (branch 9, AC-SUP-001)
+
+Review finding on branch 8. Pekko matches `Envelope(Failed(_, _, _), child)`: the perpetrator is the envelope **sender**
+(`FaultHandling.scala:221`, reached from `invoke`, `ActorCell.scala:580`, and from `systemInvoke`). `current_failed_child`
+returned `failed.child` from the payload. For the system message both are the same (`handle_failure` sets that sender), but
+`Failed` is public in Rakka and can arrive as a user message: since branch 8 the `invoke` caller of `handle_invoke_failure`
+took the named child too, so that child was not suspended and was later resumed.
+
+Not pathological: `preRestart` receives the escalated `Failed` as its message and an actor may send it to itself. Pekko's
+`Failed` is `private[pekko]`, but the forwarded object needs no access to it, so the oracle expresses it
+(`pre-restart-forward`, `throw-on: "@failed"` in `Scenario.java` and `scenario.rs`). `oracle/run.sh scenario` (JDK 17) gave 5
+identical outputs, then `rust-anything app record` recorded `fp-forwarded-failed-has-no-perpetrator`: while "top" holds its
+decision, "c" does not receive "ping"; it does after the `Resume`.
+
+RED, `cargo test -j 4 -p rakka-actor --test classic_fault_propagation` with the new test and the production code of `28740303`
+(exit 101):
+
+```
+test a_failed_that_an_actor_sent_to_itself_does_not_spare_the_child_it_names ... FAILED
+thread 'a_failed_that_an_actor_sent_to_itself_does_not_spare_the_child_it_names' (73235445) panicked at crates/rakka-actor/tests/classic_fault_propagation.rs:439:5:
+assertion failed: !snapshot_of(&world.log).iter().any(|line| line == "c ping")
+test result: FAILED. 7 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.17s
+```
+
+The Rust harness on the recorded input, same code, differed from the recording only in that step: `await-quiet` of "c" gave
+`quiet: false`.
+
+GREEN: `current_failed_child` returns the sender of the current message when that message is a `Failed`; 8 passed and the
+harness prints the recorded bytes. The cell itself, or no sender, gives `None` (which stands for `self`): neither is a child,
+so nothing is skipped and no `Resume` passes the cause on, and the cell keeps no reference to itself.
+
+Its other user, `handle_child_terminated`, calls `handleInvokeFailure(Nil, e)` in Pekko (`FaultHandling.scala:334-339`), the
+same match on the same current envelope, so it takes the sender too. No case of its own tells sender and named child apart on
+that path. The paths that pass the child directly (`Escalate`, a strategy or decider that throws) are inside `handle_failure`,
+where the current envelope is the system one.
+
+Read, not tested: with no sender Pekko stores `deadLetters` as the perpetrator and Rakka `self`; they differ only in
+`assert(perpetrator == self)` of `faultCreate`, which needs a cell without an instance, where no user message is current.
+
+Mutant registered, not run (Q-X-23): `the-perpetrator-is-the-child-the-failed-names`.
 
 ## Read, not confirmed: other ways an actor may stay suspended
 

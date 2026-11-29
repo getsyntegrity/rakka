@@ -2816,6 +2816,11 @@ MUTANTS = {
         'self.fail(cause, self.current_failed_child(), &[]);',
         'self.fail(cause, None, &[]);',
         'the child whose handled `Failed` is still current is suspended again and stays so (fp-system-message-failure-keeps-the-perpetrator)'),
+    'the-perpetrator-is-the-child-the-failed-names': (
+        'src/actor/cell.rs',
+        'current.sender.clone()\n        };',
+        'current.message.downcast_ref::<Failed>().map(|failed| failed.child.clone())\n        };',
+        'a `Failed` an actor told itself spares the child it names (fp-forwarded-failed-has-no-perpetrator)'),
 }
 
 # Mutants of the Python tools (tools/parity): killed by the unit tests of the tool, no replay needed.

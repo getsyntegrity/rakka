@@ -18,8 +18,8 @@ use rakka_actor::actor::selection::ActorSelection;
 use rakka_actor::actor::supervision::{
     AllForOneStrategy, Directive, OneForOneStrategy, SupervisorStrategy,
 };
-use rakka_actor::dispatch::Terminated;
 use rakka_actor::dispatch::message_queue::{Envelope, MailboxType, MessageQueue, UnboundedMailbox};
+use rakka_actor::dispatch::{Failed, Terminated};
 use rakka_actor::event::{Channel, DeadLetter, ErrorEvent};
 
 /// What the actors and the test share.
@@ -352,6 +352,93 @@ fn a_system_message_that_throws_after_a_failed_child_does_not_suspend_that_child
     world.actor("p").tell("ping", None);
     world.wait_for("p ping");
     world.wait_for("b ping");
+}
+
+/// "top" > "g" > "p" > "c". "p" escalates the failure of "c"; "g" restarts "p" which, in `preRestart`, keeps "c" and sends
+/// the escalated `Failed` to itself. The new instance throws on that message, "g" escalates it and "top" holds its decision.
+#[derive(Clone)]
+struct Forwarding {
+    world: Arc<World>,
+    name: &'static str,
+}
+
+impl Forwarding {
+    fn props(world: &Arc<World>, name: &'static str) -> Props {
+        let actor = Forwarding {
+            world: world.clone(),
+            name,
+        };
+        Props::new(move || actor.clone())
+    }
+}
+
+impl Actor for Forwarding {
+    fn pre_start(&mut self, ctx: &mut ActorContext) {
+        self.world.refs.lock().unwrap().push(ctx.self_ref());
+        let child = match self.name {
+            "top" => "g",
+            "g" => "p",
+            "p" => "c",
+            _ => return,
+        };
+        let props = Forwarding::props(&self.world, child);
+        ctx.actor_of_named(props, child).unwrap();
+    }
+    fn supervisor_strategy(&self) -> SupervisorStrategy {
+        let (world, name) = (self.world.clone(), self.name);
+        OneForOneStrategy::new(-1, move |cause: &Throwable| match name {
+            "top" => {
+                world.top_deciding.hold_until_released();
+                Directive::Resume
+            }
+            "g" if cause.message() == Some("boom") => Directive::Restart,
+            _ => Directive::Escalate,
+        })
+        .into()
+    }
+    fn pre_restart(&mut self, ctx: &mut ActorContext, _: &Throwable, message: Option<&AnyMessage>) {
+        if let Some(failed) = message.filter(|message| message.is::<Failed>()) {
+            let me = ctx.self_ref();
+            me.tell_any(failed.clone(), Some(me.clone()));
+        }
+    }
+    /// Not the default: "p" kept "c".
+    fn post_restart(&mut self, _: &mut ActorContext, _: &Throwable) {
+        self.world.note(format!("{} restarted", self.name));
+    }
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+        if msg.is::<Failed>() {
+            throw(Throwable::illegal_state("failed"));
+        }
+        match msg.downcast_ref::<&str>() {
+            Some(&"boom") => throw(Throwable::illegal_state("boom")),
+            Some(other) => self.world.note(format!("{} {other}", self.name)),
+            None => return false,
+        }
+        true
+    }
+}
+
+/// The sender of a `Failed` that is the current message is the perpetrator, not the child it names
+/// (`FaultHandling.scala:221`): "p" sent this one itself, so "c" is suspended with it. Expected values:
+/// `fp-forwarded-failed-has-no-perpetrator`.
+#[test]
+fn a_failed_that_an_actor_sent_to_itself_does_not_spare_the_child_it_names() {
+    let system = RunningSystem::create("forwarded-failed");
+    let world = Arc::new(World::default());
+    system
+        .actor_of_named(Forwarding::props(&world, "top"), "top")
+        .unwrap();
+    wait_until("the tree", || world.refs.lock().unwrap().len() == 4);
+    let c = world.actor("c");
+    c.tell("boom", None);
+    wait_until("top to decide", || world.top_deciding.entered());
+    world.wait_for("c restarted");
+    c.tell("ping", None);
+    settle_for_absence();
+    assert!(!snapshot_of(&world.log).iter().any(|line| line == "c ping"));
+    world.top_deciding.release();
+    world.wait_for("c ping");
 }
 
 struct Errors(Arc<World>);
