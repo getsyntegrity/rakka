@@ -1,7 +1,7 @@
 # SuppressedDeadLetter: AC-CELL-011, AC-CELL-013.3, AC-REF-016, AC-MBX-021
 
-Proposed under Q-X-25/Q-X-27, **independent review pending**: AC-CELL-013.3 and AC-MBX-021 `done`; AC-CELL-011 and AC-REF-016
-stay `partial` on open decisions. Pekko paths are under `actor/src/main/scala/org/apache/pekko/` of 2.0.0, Rakka paths under
+Under Q-X-25/Q-X-27, after independent review: AC-CELL-013.3 `done` (passed); AC-MBX-021, AC-CELL-011 and AC-REF-016
+`partial` on open decisions. Pekko paths are under `actor/src/main/scala/org/apache/pekko/` of 2.0.0, Rakka paths under
 `crates/rakka-actor/`.
 
 ## RED and GREEN
@@ -39,6 +39,7 @@ Repeated: 30 of 30 without differences for the first five, 20 of 20 for `sdl-use
 | A system message is `DeadLetter(msg, receiver, receiver)` | `Mailboxes.scala:62-63` | `DeadLetterMailbox::system_enqueue` | `a_system_message_is_forwarded_..`; `dl-sysmsg-after-close` |
 | `Terminate` and `DeathWatchNotification` then are `SuppressedDeadLetter(msg, receiver, deadLetters)` | `dispatch/sysmsg/SystemMessage.scala:247,280-285`, `ActorRef.scala:688-695` | `DeadLetters::special_handle` | `stopping_a_stopped_actor_..`, `a_death_notification_for_a_stopped_watcher_..`; `sdl-terminate-of-stopped`, `sdl-notice-dead-watcher` |
 | `cleanUp` moves pending system, then user messages | `dispatch/Mailbox.scala:354-368` | `cell.rs` (the turn that closes the mailbox) | `dl-sysmsg-pending-close`, `turn-stop-on-in-queue-dl`, `sdl-pill-pending-close` |
+| What `cleanUp` moves keeps its sender, its recipient and its order | `Mailbox.scala:354-368`, `Mailboxes.scala:68-72` | same | `messages_still_queued_when_the_mailbox_closes_keep_sender_recipient_and_order` (characterisation); `sdl-cleanup-keeps-sender` |
 | Closing while a drained batch remains sends the rest to dead letters | `Mailbox.scala:303-334` | `process_all_system_messages` | `dl-sysmsg-after-close`, `MBX-OR-05` |
 | A1: a watch of a dead actor gets `Terminated` | `DeathWatchSpec.scala:144-151` | `DeadLetters::special_handle` (`Watch`) | `notify_with_one_terminated_message_when_an_actor_is_already_dead`; `w04-watch-already-terminated`, `i08-old-ref-watch-existence-not-confirmed` |
 
@@ -59,10 +60,12 @@ branches of the same lines are excluded by Q-CELL-2.
 
 `dequeue`/`hasMessages`/`numberOfMessages` of the closed mailbox have no Rakka accessor: there is no object to ask.
 
-**Reviewer judgements to check.** (1) A1 of the contract cites `ActorWithBoundedStashSpec.scala:119-146`. That spec needs `Stash`,
-which is not ported (AC-MBX-003 keeps it); the assertion itself (the dead letter names the stopped actor, pending messages
-included) is what the cases above show. (2) The contract's "Comportamiento" paragraph mentions suppression of user messages and
-assigns it to AC-REF/EVT; how a user declares it is Q-EVT-9 (proposed, listed under AC-REF-016).
+**Missing: Q-EVT-9 (proposed).** The row's contract says that for user messages the `DeadLetter` is published unless it is
+`DeadLetterSuppression`; how a user's type declares that is not decided. The "(AC-REF/EVT)" parenthesis of the contract's
+"Comportamiento" paragraph closes its sentence about system messages and does not move the user-message sentence elsewhere.
+
+**Noted for the reviewer.** A1 of the contract cites `ActorWithBoundedStashSpec.scala:119-146`, which needs `Stash` (not ported;
+AC-MBX-003 keeps it).
 
 ### AC-REF-016 (deadLetters)
 
@@ -77,8 +80,8 @@ assigns it to AC-REF/EVT; how a user declares it is Q-EVT-9 (proposed, listed un
 | Suppressible message selected **below** `/deadLetters` | `:675-686` | nothing | **missing: Q-REF-10 (proposed)** |
 | How a user's type is marked | `:573` | `EventStream::suppress_dead_letters_of` | **provisional: Q-EVT-9 (proposed)** |
 
-Also relevant: Q-REF-12 (proposed) now covers `AllDeadLetters` too, since the filter is by event: the system's own `deadLetters`
-is never handed a `DeadLetter`.
+Also relevant: Q-REF-12 (proposed). The filter is by event type, so it covers `AllDeadLetters` too: the system's own `deadLetters`
+is never handed a `DeadLetter` (`dead_letters_subscribed_to_all_dead_letters_does_not_publish_without_end`, characterisation).
 
 ## Dependencies (specific-dependency rule)
 
@@ -86,7 +89,7 @@ is never handed a `DeadLetter`.
 |---|---|---|
 | AC-EVT-008 | pending | `DeadLetter`, `SuppressedDeadLetter` and their publication: here. `Dropped`, `WrappedMessage`: not needed |
 | AC-REF-015 | pending | the inherited `specialHandle`, as `deadLetters` runs it: here. `EmptyLocalActorRef` of a missing path: not needed |
-| AC-REF-016 | partial | for 013.3 and MBX-021 only the wrapped-message handling; none of Q-EVT-9, Q-REF-7, Q-REF-10 applies to a built-in system or user message sent to a closed mailbox |
+| AC-REF-016 | partial | for 013.3 and MBX-021 only the wrapped-message handling; none of Q-EVT-9, Q-REF-7, Q-REF-10 applies to what AC-CELL-013.3 asks of a closed mailbox |
 | AC-DW-002 | partial (Q-DW-1) | `Watch` of a closed mailbox answered with `existenceConfirmed = false` (w04, i08) |
 | AC-MBX-003 | partial | pending messages reach the dead-letter mailbox; stash and `NoMessage` not needed |
 | AC-CELL-008.1 | partial | for AC-CELL-011, that `stop()` stops: nothing about remote children is needed |
@@ -96,7 +99,10 @@ is never handed a `DeadLetter`.
 - New: `event::SuppressedDeadLetter`, `Channel::SuppressedDeadLetter`, `Channel::AllDeadLetters`,
   `EventStream::suppress_dead_letters_of::<M>()` (provisional, Q-EVT-9).
 - **Incompatible:** `Channel` gained two variants, so an exhaustive `match` on it outside the crate no longer compiles. Consumers
-  found in this repository: none match on it (the parity harness only builds it).
+  found in this repository: none match on it (the parity harness only builds it). `Channel` is now `#[non_exhaustive]`, in
+  the same change, so that later channels break nobody: outside the crate a `match` needs a wildcard arm.
+- `suppress_dead_letters_of::<SuppressedDeadLetter>()` is accepted and documented as not to be done (Q-EVT-9): with the
+  system's `deadLetters` subscribed to that channel it would publish without end.
 - Behaviour: subscribers of one event on several channels receive it once.
 
 ## Not verified
