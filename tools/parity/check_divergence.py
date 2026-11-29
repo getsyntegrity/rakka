@@ -963,6 +963,24 @@ MUTANTS = {
         'i32::try_from(long).map_err(|_| Config::list_error(v, path, "32-bit integer"))',
         "an element of an int list that does not fit an int is reported as a list of the wrong type instead of an out-of-range value",
     ),
+    "origin-concatenation-keeps-its-first-piece": (
+        "src/config/resolve.rs",
+        "v.origin = origins.finish().unwrap_or(v.origin);",
+        "let _ = origins.finish();",
+        "a string joined with an environment variable names only its first piece instead of `merge of` every piece",
+    ),
+    "origin-merge-repeats-the-prefix": (
+        "src/config/origin.rs",
+        'match text.strip_prefix("merge of ") {',
+        'match text.strip_prefix("merged ") {',
+        "merging an already merged origin repeats `merge of` inside the description",
+    ),
+    "origin-written-text-is-not-joined-first": (
+        "src/config/origin.rs",
+        "JoinedOrigin::merge_into(&mut self.written, origin);",
+        "JoinedOrigin::merge_into(&mut self.merged, origin);",
+        "the pieces of text written between two substitutions are listed one by one in the merged origin",
+    ),
     "origin-null-bytes-expects-memory-size": (
         "src/config/mod.rs",
         'let v = self.get_val(path, "STRING")?;\n        let text = scalar_text(&v).ok_or_else(|| wrong_type(&v, path, "STRING"))?;\n        units::parse_size',

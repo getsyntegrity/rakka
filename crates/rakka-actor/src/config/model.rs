@@ -170,7 +170,7 @@ impl Number {
 
 impl Val {
     pub(crate) fn new(line: u32, kind: Kind) -> Val {
-        Val::with_origin(Origin::Line(line), kind)
+        Val::with_origin(Origin::line(line), kind)
     }
 
     pub(crate) fn with_origin(origin: Origin, kind: Kind) -> Val {
