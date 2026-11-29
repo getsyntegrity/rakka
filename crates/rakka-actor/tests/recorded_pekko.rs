@@ -167,6 +167,30 @@ fn case_id(stdin: &str) -> &str {
     stdin.strip_suffix('\n').unwrap_or(stdin)
 }
 
+/// `cases/approved-differences.tsv`: (case, the exact output Rakka must print instead of Pekko's).
+fn approved_differences() -> Vec<(String, String)> {
+    let file =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../cases/approved-differences.tsv");
+    fs::read_to_string(file)
+        .unwrap()
+        .lines()
+        .skip(1)
+        .map(|row| {
+            let fields: Vec<&str> = row.split('\t').collect();
+            (fields[0].to_string(), format!("{}\n", fields[3]))
+        })
+        .collect()
+}
+
+#[test]
+fn every_approved_difference_names_a_recording_that_prints_something_else() {
+    let recordings = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../rust/app-cases");
+    for (case, approved) in approved_differences() {
+        let pekko = fs::read_to_string(recordings.join(format!("{case}.stdout"))).unwrap();
+        assert_ne!(pekko, approved, "unnecessary mark on {case}");
+    }
+}
+
 /// One recorded `<family>-case`: stdin is an oracle case id, stdout the line Pekko 2.0.0 printed for it.
 fn oracle_family_matches_pekko(
     command: &str,
@@ -181,12 +205,18 @@ fn oracle_family_matches_pekko(
         .map(|(id, line)| (id.as_str(), line.as_str()))
         .collect();
     assert_eq!(produced.len(), lines.len(), "duplicate Rust case ids");
+    let approved = approved_differences();
     for c in &all {
         let id = case_id(&c.stdin);
         let line = produced
             .get(id)
             .unwrap_or_else(|| panic!("no Rust case for {id}"));
         let produced_line = format!("{line}\n");
+        if let Some((_, expected)) = approved.iter().find(|(name, _)| *name == c.name) {
+            // exactly the approved text: matching Pekko again, or anything else, fails
+            assert_eq!(&produced_line, expected, "case {} ({id})", c.name);
+            continue;
+        }
         assert!(
             produced_line == c.stdout || only_jdk17_double_text_differs(&c.stdout, &produced_line),
             "case {} ({id}): expected {:?}, got {:?}",
