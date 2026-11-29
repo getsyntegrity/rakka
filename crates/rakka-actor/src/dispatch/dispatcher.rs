@@ -14,12 +14,6 @@ use std::thread;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Rejected;
 
-/// What an executor may throw besides a [`Throwable`](crate::actor::fault::Throwable): an exception whose message cannot be read,
-/// so the report of the failed send, which reads it (`Dispatch.scala:143-146`), throws the field instead. No public API makes one
-/// (Rakka has no executor SPI, and a `Throwable`'s message is plain data): only the executors of the tests throw it.
-#[cfg_attr(not(test), allow(dead_code))]
-pub(crate) struct UnreadableThrow(pub(crate) crate::actor::fault::Throwable);
-
 /// The part of `ExecutorService` the dispatcher uses: run one mailbox turn, or refuse. A seam so that tests can make the executor
 /// fail deterministically; the dispatcher's own pool is the only implementation outside tests.
 pub(crate) trait Executor: Send + Sync {

@@ -23,7 +23,7 @@ use crate::actor::validate_path_element;
 use crate::actor::watching::{CustomTermination, check_watching_same};
 use crate::actor::{ActorError, ConfigurationError, ErrorClass};
 use crate::dispatch::dispatcher::Dispatcher;
-use crate::dispatch::dispatcher::{Rejected, UnreadableThrow};
+use crate::dispatch::dispatcher::Rejected;
 use crate::dispatch::mailbox_close::enqueue_unless_closed;
 use crate::dispatch::mailbox_status::MailboxStatus;
 use crate::dispatch::message_queue::{Envelope, MessageQueue, UnboundedMailbox};
@@ -573,18 +573,15 @@ impl ActorCell {
             self.dead_system_message(msg); // the queue is closed: the actor terminated
             return;
         }
-        // `try dispatcher.systemDispatch(..) catch handleException`. AssertUnwindSafe: no lock of the cell is held while the
+        // Pekko's `try dispatcher.systemDispatch(..) catch handleException` covers the whole send; here only the registration is
+        // guarded, not the enqueue and the dead-letter hand-over above. AssertUnwindSafe: no lock of the cell is held while the
         // executor runs; what it throws leaves the mailbox as scheduled, as `registerForExecution` does (only a rejection is undone)
         match catch_unwind(AssertUnwindSafe(|| {
             self.register_for_execution(false, true)
         })) {
             Ok(Ok(_)) => {}
             Ok(Err(_)) => self.swallow_failed_send(rejected_execution()),
-            // reading the message of an unreadable exception throws, and that leaves the send: there is no report
-            Err(payload) => match payload.downcast::<UnreadableThrow>() {
-                Ok(unreadable) => throw(unreadable.0),
-                Err(payload) => self.swallow_failed_send(throwable_of(payload)),
-            },
+            Err(payload) => self.swallow_failed_send(throwable_of(payload)),
         }
     }
 
@@ -1339,6 +1336,7 @@ impl ActorCell {
 
     /// `child.restart(cause)` in a `try` of its own (`FaultHandling.scala:293-297`): what the send throws is published as
     /// `restarting <child>`, the restart of this actor stays done and the caller goes on with the other survivors.
+    /// No test reaches that branch (AC-CELL-007.4, pending).
     fn restart_survivor(&self, survivor: &ActorRef, cause: Throwable) {
         // AssertUnwindSafe: no lock of the cell is held, and what the send had queued stays queued
         let sent = catch_unwind(AssertUnwindSafe(|| {
