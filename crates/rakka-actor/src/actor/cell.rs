@@ -1203,7 +1203,9 @@ impl ActorCell {
     /// `faultSuspend`: suspend this actor and, recursively, its children (the failed parent's whole subtree waits for the decision).
     fn fault_suspend(self: &Arc<Self>) {
         self.status.suspend();
-        for k in self.children.lock().unwrap().children() {
+        // a snapshot, as in `suspend_and_report`: a send to a dead child runs user code, which may read the children
+        let children = self.children.lock().unwrap().children();
+        for k in children {
             k.send_system(SystemMessage::Suspend);
         }
     }
@@ -1225,7 +1227,8 @@ impl ActorCell {
         }
         let perp = self.st.lock().unwrap().failed.perpetrator();
         self.resume_after_failure(cause.is_some());
-        for k in self.children.lock().unwrap().children() {
+        let children = self.children.lock().unwrap().children(); // a snapshot, as in `fault_suspend`
+        for k in children {
             let own = if Some(&k) == perp.as_ref() {
                 cause.clone()
             } else {
