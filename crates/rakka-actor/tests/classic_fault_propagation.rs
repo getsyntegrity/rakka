@@ -1,0 +1,251 @@
+// Derived from Apache Pekko 2.0.0 actor/src/main/scala/org/apache/pekko/actor/dungeon/FaultHandling.scala:124-153 (Apache-2.0).
+//! `faultSuspend` and `faultResume` send to the children. "p" processes them while its child "a" has terminated and is
+//! still listed, so what is sent to "a" becomes a `DeadLetter`, and the user queue of a `DeadLetter` subscriber runs on the
+//! thread of "p", in the middle of the sends. "top" supervises "g", which supervises "p": a failure of "g" suspends "p" and
+//! the `Resume` that "top" decides resumes it.
+
+#[allow(dead_code)] // each test binary uses only some of the shared helpers
+mod common;
+use common::{Gate, RunningSystem, snapshot_of, wait_until};
+
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
+
+use rakka_actor::actor::ActorRef;
+use rakka_actor::actor::fault::{Throwable, throw};
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::selection::ActorSelection;
+use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
+use rakka_actor::dispatch::Terminated;
+use rakka_actor::dispatch::message_queue::{Envelope, MailboxType, MessageQueue, UnboundedMailbox};
+use rakka_actor::event::{Channel, DeadLetter};
+
+/// What the actors and the test share.
+#[derive(Default)]
+struct World {
+    log: Arc<Mutex<Vec<String>>>,
+    /// "p", "a", "b" and "g", as each one starts
+    refs: Mutex<Vec<ActorRef>>,
+    /// holds "p" in its turn while its system messages pile up
+    p_busy: Gate,
+    a_gone: Gate,
+    /// holds the decision of "top" about the failure of "g"
+    top_deciding: Gate,
+    /// how many `DeadLetter`s of messages to "a" the subscriber has seen
+    dead_to_a: AtomicU32,
+}
+
+impl World {
+    fn note(&self, line: impl Into<String>) {
+        self.log.lock().unwrap().push(line.into());
+    }
+    fn actor(&self, name: &str) -> ActorRef {
+        let refs = self.refs.lock().unwrap();
+        refs.iter()
+            .find(|r| r.path().name() == name)
+            .unwrap()
+            .clone()
+    }
+    fn wait_for(&self, line: &str) {
+        wait_until(line, || snapshot_of(&self.log).iter().any(|l| l == line));
+    }
+}
+
+/// What the subscriber's queue does when it gets the `nth` `DeadLetter` of a message to "a".
+struct OnDeadLetter {
+    world: Arc<World>,
+    nth: u32,
+    run: Arc<dyn Fn() + Send + Sync>,
+}
+
+struct HookedQueue(Box<dyn MessageQueue>, Arc<OnDeadLetter>);
+impl MessageQueue for HookedQueue {
+    fn enqueue(&self, receiver: &ActorRef, envelope: Envelope) -> bool {
+        let to_a = envelope
+            .message
+            .downcast_ref::<DeadLetter>()
+            .is_some_and(|dead| dead.recipient.path().name() == "a");
+        if to_a && self.1.world.dead_to_a.fetch_add(1, Ordering::SeqCst) + 1 == self.1.nth {
+            (self.1.run)();
+        }
+        self.0.enqueue(receiver, envelope)
+    }
+    fn dequeue(&self) -> Option<Envelope> {
+        self.0.dequeue()
+    }
+    fn number_of_messages(&self) -> usize {
+        self.0.number_of_messages()
+    }
+    fn has_messages(&self) -> bool {
+        self.0.has_messages()
+    }
+    fn clean_up(&self, owner: &ActorRef, dead_letters: &dyn MessageQueue) {
+        self.0.clean_up(owner, dead_letters);
+    }
+}
+
+struct HookedMailbox(Arc<OnDeadLetter>);
+impl MailboxType for HookedMailbox {
+    fn create(&self, _dead_letters: &ActorRef) -> Box<dyn MessageQueue> {
+        Box::new(HookedQueue(UnboundedMailbox.create(), self.0.clone()))
+    }
+}
+
+/// An actor of the tree: it starts `children`, in order, and logs the messages it processes.
+#[derive(Clone)]
+struct Node {
+    world: Arc<World>,
+    children: Vec<&'static str>,
+}
+
+impl Node {
+    fn props(world: &Arc<World>, name: &str) -> Props {
+        let children = match name {
+            "top" => vec!["g"],
+            "g" => vec!["p"],
+            "p" => vec!["a", "b"],
+            _ => vec![],
+        };
+        let node = Node {
+            world: world.clone(),
+            children,
+        };
+        Props::new(move || node.clone())
+    }
+}
+
+impl Actor for Node {
+    fn pre_start(&mut self, ctx: &mut ActorContext) {
+        self.world.refs.lock().unwrap().push(ctx.self_ref());
+        for name in &self.children {
+            let props = Node::props(&self.world, name);
+            ctx.actor_of_named(props, name).unwrap();
+        }
+    }
+    /// "top" holds its decision; both "top" and "g" log the failure and resume.
+    fn supervisor_strategy(&self) -> SupervisorStrategy {
+        let (world, name) = (self.world.clone(), self.children.first().copied());
+        OneForOneStrategy::new(-1, move |cause: &Throwable| {
+            if name == Some("g") {
+                world.top_deciding.hold_until_released();
+            }
+            world.note(format!("decided {}: {}", name.unwrap(), cause.class()));
+            Directive::Resume
+        })
+        .into()
+    }
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+        let Some(command) = msg.downcast_ref::<&str>() else {
+            return false;
+        };
+        let name = ctx.self_ref().path().name().to_owned();
+        match *command {
+            "fail" => throw(Throwable::illegal_state("g")),
+            "stop a once released" => {
+                self.world.p_busy.hold_until_released();
+                ctx.stop(&self.world.actor("a"));
+                self.world.a_gone.hold_until_released();
+            }
+            other => self.world.note(format!("{name} {other}")),
+        }
+        true
+    }
+}
+
+struct Watcher(Arc<World>);
+impl Actor for Watcher {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+        if let Some(watched) = msg.downcast_ref::<ActorRef>() {
+            ctx.watch(watched);
+            self.0.note("watching");
+        } else if msg.is::<Terminated>() {
+            self.0.a_gone.release();
+        }
+        true
+    }
+}
+
+/// Which system message sent to the dead "a" runs the hook.
+#[derive(Clone, Copy, PartialEq)]
+enum During {
+    Suspend,
+    Resume,
+}
+
+/// Brings "p" to process `Suspend` (and `Resume`) with the dead "a" listed, running `hook` while it sends to "a"; then
+/// "p" and "b" are told "ping".
+fn suspend_and_resume_p(
+    system: &RunningSystem,
+    world: &Arc<World>,
+    during: During,
+    hook: impl Fn() + Send + Sync + 'static,
+) {
+    let on_dead_letter = Arc::new(OnDeadLetter {
+        world: world.clone(),
+        nth: if during == During::Suspend { 1 } else { 2 },
+        run: Arc::new(hook),
+    });
+    let props = Node::props(world, "subscriber").with_mailbox(HookedMailbox(on_dead_letter));
+    let subscriber = system.actor_of(props).unwrap();
+    system
+        .event_stream()
+        .subscribe(&subscriber, Channel::DeadLetter);
+    let watching = world.clone();
+    let watcher = system
+        .actor_of(Props::new(move || Watcher(watching.clone())))
+        .unwrap();
+    system
+        .actor_of_named(Node::props(world, "top"), "top")
+        .unwrap();
+    wait_until("the tree", || world.refs.lock().unwrap().len() == 6);
+    watcher.tell(world.actor("a"), None);
+    world.wait_for("watching");
+
+    world.actor("p").tell("stop a once released", None);
+    wait_until("p to be busy", || world.p_busy.entered());
+    world.actor("g").tell("fail", None);
+    // "g" has sent `Suspend` to "p" by the time "top" decides about it
+    wait_until("top to decide", || world.top_deciding.entered());
+    if during == During::Resume {
+        world.top_deciding.release();
+        world.actor("g").tell("echo", None);
+        world.wait_for("g echo"); // its `Resume` to "p" is queued
+    }
+    world.p_busy.release();
+    wait_until("the hook", || {
+        world.dead_to_a.load(Ordering::SeqCst) >= on_dead_letter_count(during)
+    });
+    world.top_deciding.release();
+    world.actor("p").tell("ping", None);
+    world.actor("b").tell("ping", None);
+}
+
+fn on_dead_letter_count(during: During) -> u32 {
+    if during == During::Suspend { 1 } else { 2 }
+}
+
+/// The queue sends through a selection to "b", a child of "p": the lookup reads the children of "p" on the thread of "p".
+/// Nothing here throws. In Pekko the children are an immutable value that anyone may read.
+fn queue_reaches_a_child_of_p(name: &str, during: During) {
+    let system = RunningSystem::create(name);
+    let world = Arc::new(World::default());
+    let selection: Arc<OnceLock<ActorSelection>> = Arc::default();
+    let to_b = selection.clone();
+    selection.get_or_init(|| system.actor_selection("/user/top/g/p/b"));
+    suspend_and_resume_p(&system, &world, during, move || {
+        to_b.get().unwrap().tell("from the queue", None);
+    });
+    for line in ["b from the queue", "p ping", "b ping"] {
+        world.wait_for(line);
+    }
+}
+
+#[test]
+fn a_queue_may_reach_a_child_of_an_actor_that_is_suspending_its_children() {
+    queue_reaches_a_child_of_p("reentrant-suspend", During::Suspend);
+}
+
+#[test]
+fn a_queue_may_reach_a_child_of_an_actor_that_is_resuming_its_children() {
+    queue_reaches_a_child_of_p("reentrant-resume", During::Resume);
+}
