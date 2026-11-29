@@ -433,17 +433,7 @@ pa-0431	oracle-path-address	AC-PATH-004	cited
 pa-0432	oracle-path-address	AC-PATH-004	cited
 pa-0433	oracle-path-address	AC-PATH-005	cited
 pa-0434	oracle-path-address	AC-PATH-005	cited
-pa-0435	oracle-path-address	AC-PATH-006	cited
-pa-0436	oracle-path-address	AC-PATH-006	cited
-pa-0437	oracle-path-address	AC-PATH-006	cited
-pa-0438	oracle-path-address	AC-PATH-006	cited
 pa-0439	oracle-path-address	AC-PATH-005	cited
-pa-0440	oracle-path-address	AC-PATH-006	cited
-pa-0441	oracle-path-address	AC-PATH-006	cited
-pa-0442	oracle-path-address	AC-PATH-006	cited
-pa-0443	oracle-path-address	AC-PATH-006	cited
-pa-0444	oracle-path-address	AC-PATH-006	cited
-pa-0445	oracle-path-address	AC-PATH-006	cited
 uc-0001	oracle-util-core	AC-UTIL-001	cited
 uc-0002	oracle-util-core	AC-UTIL-001,AC-UTIL-002.1,AC-UTIL-002.2,AC-UTIL-002.3,AC-UTIL-003.1,AC-UTIL-003.2,AC-UTIL-004.1,AC-UTIL-004.2	same-group
 uc-0003	oracle-util-core	AC-UTIL-001,AC-UTIL-002.1,AC-UTIL-002.2,AC-UTIL-002.3,AC-UTIL-003.1,AC-UTIL-003.2,AC-UTIL-004.1,AC-UTIL-004.2	same-group
@@ -3193,6 +3183,7 @@ selw-miss	scenario-actor-selection	AC-REF-014	cited
 selw-identify	scenario-actor-selection	AC-REF-013,AC-REF-014	cited
 sel-numeric-error	scenario-actor-selection	AC-PATH-005,AC-REF-011	cited
 sel-numeric-context	scenario-actor-selection	AC-PATH-005,AC-REF-011	cited
+sel-invalid-uri	scenario-actor-selection	AC-PATH-006,AC-REF-011	cited
 tc-prestart	scenario-throwable-cause	AC-CELL-002.2,AC-SUP-018	cited
 tc-prestart-nested	scenario-throwable-cause	AC-CELL-002.2,AC-SUP-018	cited
 tc-prestart-invocation	scenario-throwable-cause	AC-CELL-002.2,AC-SUP-018	cited
