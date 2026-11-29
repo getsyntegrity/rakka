@@ -6,16 +6,19 @@ use std::sync::Arc;
 
 use crate::actor::actor_ref::ActorRef;
 use crate::actor::behavior::Behavior;
+pub use crate::actor::behavior::{ActorAsAny, CurrentReceive};
 use crate::actor::cell::{ActorCell, DEFAULT_DISPATCHER_ID};
 use crate::actor::deploy::{Deploy, NO_MAILBOX_GIVEN};
 use crate::actor::errors::IllegalArgumentError;
-use crate::actor::fault::Throwable;
+use crate::actor::fault::{Throwable, throw};
 pub use crate::actor::receive_timeout::ReceiveTimeout;
 use crate::actor::supervision::{OneForOneStrategy, SupervisorStrategy};
 use crate::actor::watching::CustomTermination;
 use crate::dispatch::mailboxes::{MailboxSelectionError, Mailboxes};
 use crate::dispatch::message_queue::{MailboxType, MessageQueue, UnboundedMailbox};
 use crate::dispatch::queue_semantics::{MessageQueueSemantics, ProducedQueue};
+use crate::dispatch::sysmsg::Terminated;
+use crate::event::UnhandledMessage;
 
 /// A user-level message (`Any` in Pekko). Messages are immutable and shared, so the same message can
 /// be fanned out (event stream, dead letters) without copying.
@@ -47,7 +50,7 @@ pub struct ActorIdentity {
 
 /// `org.apache.pekko.actor.Actor`. Hooks default to no-ops; `receive` returns whether the message was
 /// handled (`false` is Pekko's `unhandled`, which publishes an `UnhandledMessage` on the event stream).
-pub trait Actor: Any + Send {
+pub trait Actor: ActorAsAny + Send {
     /// `getClass.getName` of the running instance, as the runtime reports it in `logClass`. A JVM class name has no Rust
     /// equivalent: the default is the type path of the implementor.
     ///
@@ -91,6 +94,77 @@ pub trait Actor: Any + Send {
     fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> bool {
         false
     }
+    /// `unhandled(message)`: called for a message the current behavior did not handle. Default: [`default_unhandled`]. An
+    /// override replaces all of it.
+    fn unhandled(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) {
+        default_unhandled(ctx, msg);
+    }
+
+    // The `around*` methods are `protected[pekko]` in Pekko: the cell calls them, never the hook itself, so that the
+    // toolkit can wrap the hooks. They are public only for the crates of the toolkit.
+
+    /// `aroundReceive`. Default: [`default_around_receive`].
+    #[doc(hidden)]
+    fn around_receive(
+        &mut self,
+        ctx: &mut ActorContext,
+        receive: &CurrentReceive,
+        msg: &AnyMessage,
+    ) {
+        default_around_receive(self, ctx, receive, msg);
+    }
+    /// `aroundPreStart`: `pre_start`.
+    #[doc(hidden)]
+    fn around_pre_start(&mut self, ctx: &mut ActorContext) {
+        self.pre_start(ctx);
+    }
+    /// `aroundPostStop`: `post_stop`.
+    #[doc(hidden)]
+    fn around_post_stop(&mut self, ctx: &mut ActorContext) {
+        self.post_stop(ctx);
+    }
+    /// `aroundPreRestart`: `pre_restart`.
+    #[doc(hidden)]
+    fn around_pre_restart(
+        &mut self,
+        ctx: &mut ActorContext,
+        reason: &Throwable,
+        message: Option<&AnyMessage>,
+    ) {
+        self.pre_restart(ctx, reason, message);
+    }
+    /// `aroundPostRestart`: `post_restart`.
+    #[doc(hidden)]
+    fn around_post_restart(&mut self, ctx: &mut ActorContext, reason: &Throwable) {
+        self.post_restart(ctx, reason);
+    }
+}
+
+/// The default `aroundReceive`, for an override to call: the current behavior, then [`Actor::unhandled`] if it did not
+/// handle the message.
+#[doc(hidden)]
+pub fn default_around_receive<A: Actor + ?Sized>(
+    actor: &mut A,
+    ctx: &mut ActorContext,
+    receive: &CurrentReceive,
+    msg: &AnyMessage,
+) {
+    if !receive.apply(actor, ctx, msg) {
+        actor.unhandled(ctx, msg);
+    }
+}
+
+/// The default [`Actor::unhandled`], for an override to call (`super.unhandled`): a [`Terminated`] fails the actor with
+/// `DeathPactException`; anything else is published as an `UnhandledMessage` on the event stream.
+pub fn default_unhandled(ctx: &mut ActorContext, msg: &AnyMessage) {
+    if let Some(terminated) = msg.downcast_ref::<Terminated>() {
+        throw(Throwable::death_pact(terminated.actor.clone()));
+    }
+    ctx.cell.system.events.publish_unhandled(UnhandledMessage {
+        message: msg.clone(),
+        sender: ctx.sender(),
+        recipient: ctx.self_ref(),
+    });
 }
 
 /// The default [`Actor::pre_restart`], for an override to call (`super.preRestart`): `unwatch` and `stop` every child, so no termination
