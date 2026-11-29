@@ -1001,6 +1001,18 @@ MUTANTS = {
         "Val::new(0, Kind::Str(v))",
         "an error on a value taken from an environment variable names `String: 0` instead of `env variables`",
     ),
+    "long-reads-only-ascii-digits": (
+        "src/config/units.rs",
+        "char::from_digit(value, 10)\n",
+        "char::from_digit(value, 10).filter(|_| unit < 0x80)\n",
+        "a string of non-ASCII decimal digits is not a number, which Long.parseLong reads",
+    ),
+    "hex-double-rounds-every-tie-up": (
+        "src/config/units.rs",
+        "(inexact || kept & 1 == 1)",
+        "(inexact || kept & 1 <= 1)",
+        "a hexadecimal tie rounds up instead of to the even double",
+    ),
     "get-bytes-parses-a-bare-number-as-text": (
         "src/config/mod.rs",
         "match number_value(&v) {\n            Some(number) => units::non_negative_size",

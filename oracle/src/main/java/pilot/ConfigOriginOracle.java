@@ -70,6 +70,16 @@ final class ConfigOriginOracle {
     {"dur", "x = 9223372036854775807"}, {"dur", "x = 9223372036854775808"}, {"dur", "x = \"9223372036854775808\""},
     {"dur", "x = -9223372036854775809"}, {"dur", "x = 9223372036854775808 ms"}, {"dur", "x = 1e19"},
     {"dur", "x = true"},
+    // numbers as Java reads them from a string (AC-CFG-017.3, independent review)
+    {"long", "x = \"\u0661\u0662\""}, {"long", "x = \u0661"}, {"int", "x = \"\uff19\""}, {"long", "x = \"+\u096b\""},
+    {"double", "x = \"\uff19\""}, {"double", "x = \"\uff19.5\""}, {"bytes", "x = \"\uff19\""}, {"bytes", "x = \"\uff19 KiB\""},
+    {"bytes", "x = \"1.\uff19 KiB\""}, {"bytes", "x = \"1e\uff12 B\""}, {"memory", "x = \"\uff19\""}, {"dur", "x = \"\uff19 s\""},
+    {"long", "x = 0x1p9223372036854775808"}, {"long", "x = \"-0x1p9223372036854775808\""}, {"long", "x = \"0x1p-9223372036854775808\""},
+    {"double", "x = \"0x0p99999999999999999999\""}, {"double", "x = \"0xc5c484ddcee511p-1079\""},
+    {"double", "x = \"0x100000000000000000000000000000000000000p-150\""},
+    {"double", "x = \"0x1.00000000000008000000000000000000000001p0\""}, {"double", "x = \"0x1.00000000000008p0\""},
+    {"double", "x = \"0x1.00000000000018p0\""}, {"double", "x = \"0x1.fffffffffffff8p1023\""},
+    {"long", "x = \"0x1.fffffffffffff7ffffffffffffffffffffp62\""}, {"double", "x = \"1e99999999999999999999\""},
   };
 
   private static String call(String getter, String hocon) {
@@ -102,7 +112,8 @@ final class ConfigOriginOracle {
 
   static List<String> ids() {
     List<String> ids = new ArrayList<>();
-    for (String[] c : CASES) ids.add(UtilCoreOracle.esc(c[0] + " | " + c[1]));
+    // the backslash of a HOCON escape is itself escaped, so that unesc gives the document back
+    for (String[] c : CASES) ids.add(UtilCoreOracle.esc((c[0] + " | " + c[1]).replace("\\u", "\\u005Cu")));
     return ids;
   }
 

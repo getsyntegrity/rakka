@@ -3,7 +3,7 @@
 //! messages and renders. A case id is `<getter> | <hocon>`; the ids are the oracle's own list, so that no case table
 //! is written twice. The `RAKKA_ENV_*` variables the documents refer to are set by whoever runs the cases.
 
-use crate::text_escape::escape_non_ascii_units;
+use crate::text_escape::{escape_non_ascii_units, unescape_units};
 use rakka_actor::actor::{Deploy, RouterConfig, Scope};
 use rakka_actor::config::{Config, ConfigError};
 use rakka_actor::util::TimeUnit;
@@ -12,6 +12,20 @@ const ORACLE_IDS: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../cases/oracle-ids/config-origin.txt"
 ));
+
+/// `Double.toString` for the values of these cases.
+fn java_double(value: f64) -> String {
+    if value.is_infinite() {
+        return format!("{value}").replace("inf", "Infinity");
+    }
+    if value == 0.0 || (1e-3..1e7).contains(&value.abs()) {
+        return format!("{value:?}");
+    }
+    let scientific = format!("{value:e}");
+    let (digits, exponent) = scientific.split_once('e').expect("an exponent");
+    let fraction = if digits.contains('.') { "" } else { ".0" };
+    format!("{digits}{fraction}E{exponent}")
+}
 
 fn call(getter: &str, document: &str) -> Result<String, ConfigError> {
     let config = Config::parse_string(document)?.resolve()?;
@@ -25,8 +39,7 @@ fn call(getter: &str, document: &str) -> Result<String, ConfigError> {
         "bool" => config.get_boolean("x")?.to_string(),
         "int" => config.get_int("x")?.to_string(),
         "long" => config.get_long("x")?.to_string(),
-        // Java writes the exponent of a large double with a capital E
-        "double" => format!("{:?}", config.get_double("x")?).replace('e', "E"),
+        "double" => java_double(config.get_double("x")?),
         "str" => config.get_string("x")?,
         "obj" => config.get_config("x")?.render_concise(),
         "slist" => format!("[{}]", config.get_string_list("x")?.join(", ")),
@@ -58,21 +71,20 @@ fn call(getter: &str, document: &str) -> Result<String, ConfigError> {
     })
 }
 
+/// The oracle's output line for the case `id`.
+pub fn line(id: &str) -> String {
+    let unescaped = unescape_units(id);
+    let (getter, document) = unescaped.split_once(" | ").expect("getter | document");
+    let line = match call(getter, document) {
+        Ok(value) => format!("ok {value}"),
+        Err(e) => format!("ERR {} [{}]", e.kind().java_name(), e.message()),
+    };
+    escape_non_ascii_units(&format!("{unescaped} -> {line}"))
+}
+
 pub fn rust_lines() -> Vec<(String, String)> {
     ORACLE_IDS
         .lines()
-        .map(|id| {
-            // the only character the documents of this family have escaped is the line break
-            let unescaped = id.replace("\\u000A", "\n");
-            let (getter, document) = unescaped.split_once(" | ").expect("getter | document");
-            let line = match call(getter, document) {
-                Ok(value) => format!("ok {value}"),
-                Err(e) => format!("ERR {} [{}]", e.kind().java_name(), e.message()),
-            };
-            (
-                id.to_owned(),
-                escape_non_ascii_units(&format!("{unescaped} -> {line}")),
-            )
-        })
+        .map(|id| (id.to_owned(), line(id)))
         .collect()
 }
