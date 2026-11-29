@@ -175,3 +175,14 @@ Q-CFG-39, registrada en `owner-decisions.tsv` el 2026-11-28. Instrucción del Ow
 | Q-CFG-38 — Cierre de AC-CFG-017.2 a .5 con AC-CFG-001 `partial`: dependencia semántica específica | (a) «Autorizo aplicar el criterio de dependencias semánticas específicas a AC-CFG-017.2, .3, .4 y .5. No es obligatorio cerrar AC-CFG-001 si ninguna de sus cláusulas pendientes es necesaria para esos contratos. Exijo evidencia individual y revisión independiente antes de marcar cada fila como done.» (Registrada en `owner-decisions.tsv` el 2026-11-28) | Con (a), AC-CFG-017.3 a .5 pasan a `done`; con (b), siguen `partial` | `docs/evidence/config-env-rows.md` | Una cláusula de AC-CFG-001 resulta necesaria y hay que reabrir la fila |
 
 Q-CFG-38, registrada en `owner-decisions.tsv` el 2026-11-28. La última revisión independiente (transmitida por el agente coordinador) concluyó que AC-CFG-017.2, .3, .4 y .5 pueden estar `done`.
+
+## Decisiones del Owner del 2026-11-29 (cierre Classic)
+
+| Decisión | Recomendada | Consecuencia observable | Evidencia contra Pekko 2.0.0 (⚠ si cambió) | Riesgo si resulta mal |
+|---|---|---|---|---|
+| Q-X-25 — Cierre por dependencias semánticas específicas en todo el inventario Classic | Decidida (registrada): (a) | ninguna fila en particular (regla de cierre) | `docs/inventory/actor-classic.tsv (columna depends_on)` | ver owner-decisions.tsv |
+| Q-REF-14 — actorOf con nombre null | Decidida (registrada): (a) | AC-REF-009.1 | `actor/src/main/scala/org/apache/pekko/actor/dungeon/Children.scala` | ver owner-decisions.tsv |
+| Q-REF-15 — Envío de un mensaje null | Decidida (registrada): (a) | AC-REF-002 | `actor/src/main/scala/org/apache/pekko/actor/dungeon/Dispatch.scala:136-149` | ver owner-decisions.tsv |
+| Q-CELL-15 — Cola de mensajes null en la comprobación del tipo de mailbox | Decidida (registrada): (a) | AC-CELL-026 | `actor/src/main/scala/org/apache/pekko/dispatch/Mailbox.scala` | ver owner-decisions.tsv |
+| Q-UTIL-29 — Aserciones de ask dentro de AC-UTIL-001 | Decidida (registrada): (a) | AC-UTIL-001 | `docs/inventory/contracts/classic-foundation.md (AC-UTIL-001 A1, A2)` | ver owner-decisions.tsv |
+| Q-X-26 — Contrato responsable de CMPA-17 y de las cláusulas exclusivamente remotas | Decidida (registrada): (a) | AC-PATH-002 ; AC-DW-010 | `docs/inventory/contracts/classic-foundation.md (AC-PATH-002)` | ver owner-decisions.tsv |
