@@ -10,12 +10,14 @@
 mod common;
 use common::{Gate, RunningSystem, snapshot_of, wait_until};
 
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Weak};
 
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
-use rakka_actor::actor::supervision::{OneForOneStrategy, SupervisorStrategy, default_decider};
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, PoisonPill, Props};
+use rakka_actor::actor::supervision::{
+    Directive, OneForOneStrategy, SupervisorStrategy, default_decider,
+};
 use rakka_actor::dispatch::Terminated;
 use rakka_actor::dispatch::message_queue::{Envelope, MailboxType, MessageQueue, UnboundedMailbox};
 use rakka_actor::event::{Channel, DeadLetter, ErrorEvent};
@@ -96,13 +98,47 @@ impl Actor for Watcher {
     }
 }
 
+/// What the `Props` of the children of "p" capture: each is gone once the cell of its child has been freed.
+type Captured = Arc<Mutex<Vec<Weak<()>>>>;
+
+/// A value of the user captured by the `Props` of a child. Its `Drop` panics when armed.
+struct Held {
+    _alive: Arc<()>,
+    panics: bool,
+}
+impl Drop for Held {
+    fn drop(&mut self) {
+        if self.panics {
+            throw(Throwable::illegal_state("drop of the props of a"));
+        }
+    }
+}
+
+/// What happens besides the failure whose handling fails.
+#[derive(Clone, Copy, Default)]
+struct Variant {
+    /// "b" fails and is restarted before "p" fails
+    restart_b_first: bool,
+    /// "p" fails by escalating the failure of "b" instead of by a failure of its own
+    escalated: bool,
+    /// the last reference to "a" takes a value of the user whose `Drop` panics
+    drop_of_a_panics: bool,
+}
+
 struct Child(Log);
 impl Actor for Child {
+    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Throwable) {
+        let name = ctx.self_ref().path().name().to_owned();
+        note(&self.0, format!("restarted {name}"));
+    }
     fn post_stop(&mut self, ctx: &mut ActorContext) {
         let name = ctx.self_ref().path().name().to_owned();
         note(&self.0, format!("post-stop {name}"));
     }
-    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+        if msg.downcast_ref::<&str>() == Some(&"fail") {
+            throw(Throwable::illegal_state("child"));
+        }
         true
     }
 }
@@ -113,15 +149,27 @@ struct Failing {
     log: Log,
     a_gone: Arc<Gate>,
     watcher: ActorRef,
+    captured: Captured,
+    variant: Variant,
+    a: Option<ActorRef>,
 }
 impl Actor for Failing {
     fn pre_start(&mut self, ctx: &mut ActorContext) {
         for name in ["a", "b"] {
             let log = self.log.clone();
-            let child = ctx
-                .actor_of_named(Props::new(move || Child(log.clone())), name)
-                .unwrap();
+            let alive = Arc::new(());
+            self.captured.lock().unwrap().push(Arc::downgrade(&alive));
+            let held = Held {
+                _alive: alive,
+                panics: name == "a" && self.variant.drop_of_a_panics,
+            };
+            let props = Props::new(move || {
+                let _captured = &held;
+                Child(log.clone())
+            });
+            let child = ctx.actor_of_named(props, name).unwrap();
             if name == "a" {
+                self.a = Some(child.clone());
                 self.watcher.tell(child, None);
             }
         }
@@ -141,8 +189,27 @@ impl Actor for Failing {
         let outcome = late.map(|_| "created").map_err(|e| e.to_string());
         note(&self.log, format!("post-stop p spawns: {outcome:?}"));
     }
+    /// When "escalated", the decider stops "a", waits until it is gone and escalates the failure of "b".
+    fn supervisor_strategy(&self) -> SupervisorStrategy {
+        if !self.variant.escalated {
+            return SupervisorStrategy::default();
+        }
+        let (a, a_gone) = (self.a.clone().unwrap(), self.a_gone.clone());
+        OneForOneStrategy::new(-1, move |_: &Throwable| {
+            a.tell(PoisonPill, None);
+            a_gone.hold_until_released();
+            Directive::Escalate
+        })
+        .into()
+    }
     fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
-        if *msg.downcast_ref::<&str>().unwrap() == "boom" {
+        let command = *msg.downcast_ref::<&str>().unwrap();
+        if command == "fail b" {
+            let b = ctx.children().into_iter().find(|c| c.path().name() == "b");
+            b.unwrap().tell("fail", None);
+            return true;
+        }
+        if command == "boom" {
             let a = ctx.children().into_iter().find(|c| c.path().name() == "a");
             ctx.stop(&a.unwrap());
             self.a_gone.hold_until_released();
@@ -190,11 +257,30 @@ impl Actor for Errors {
 const REPORT: &str =
     "p|java.lang.IllegalStateException: unreportable|emergency stop: exception in failure handling";
 
-/// "p" fails with `thrown` and the report of the refused `Suspend` fails: what the actors did, sorted, and the errors.
-fn fail_p_with(name: &str, thrown: Throwable) -> (Vec<String>, Vec<String>) {
+/// What the actors did, sorted, and the errors, once the system has gone quiet; it is still running.
+struct Outcome {
+    seen: Vec<String>,
+    errors: Log,
+    captured: Captured,
+    _system: RunningSystem,
+}
+
+impl Outcome {
+    /// No reference cycle is left through "p": the cells of both children are freed, with what their `Props` captured.
+    fn wait_until_children_are_freed(&self) {
+        wait_until("the cells of the children to be freed", || {
+            let captured = self.captured.lock().unwrap();
+            captured.iter().all(|alive| alive.strong_count() == 0)
+        });
+    }
+}
+
+/// "p" fails with `thrown` and the report of the refused `Suspend` fails.
+fn fail_p_with(name: &str, thrown: Throwable, variant: Variant) -> Outcome {
     let system = RunningSystem::create(name);
     let (log, errors): (Log, Log) = Default::default();
     let a_gone = Arc::new(Gate::default());
+    let captured = Captured::default();
     let sink = errors.clone();
     let listener = system
         .actor_of(Props::new(move || Errors(sink.clone())))
@@ -210,22 +296,35 @@ fn fail_p_with(name: &str, thrown: Throwable) -> (Vec<String>, Vec<String>) {
     let watcher = system
         .actor_of(Props::new(move || Watcher(seen.clone(), gate.clone())))
         .unwrap();
-    let (seen, gate) = (log.clone(), a_gone.clone());
+    let (seen, gate, kept) = (log.clone(), a_gone.clone(), captured.clone());
     let p = Props::new(move || Failing {
         thrown: thrown.clone(),
         log: seen.clone(),
         a_gone: gate.clone(),
         watcher: watcher.clone(),
+        captured: kept.clone(),
+        variant,
+        a: None,
     });
     let seen = log.clone();
     let g = system
         .actor_of(Props::new(move || Guardian(p.clone(), seen.clone())))
         .unwrap();
     wait_until("both watches", || snapshot_of(&log).len() == 2);
+    if variant.restart_b_first {
+        g.tell("fail b", None);
+        let restarted = || snapshot_of(&log).iter().any(|l| l == "restarted b");
+        wait_until("b to be restarted", restarted);
+        common::settle_for_absence();
+        errors.lock().unwrap().clear();
+    }
     log.lock().unwrap().clear();
 
-    g.tell("boom", None);
-    g.tell("ping", None);
+    g.tell(if variant.escalated { "fail b" } else { "boom" }, None);
+    if !variant.escalated {
+        // when escalating, "p" is not failed yet at this point: it would handle it
+        g.tell("ping", None);
+    }
 
     wait_until("p to be gone", || {
         let seen = snapshot_of(&log);
@@ -237,7 +336,12 @@ fn fail_p_with(name: &str, thrown: Throwable) -> (Vec<String>, Vec<String>) {
     common::settle_for_absence();
     let mut seen = snapshot_of(&log);
     seen.sort();
-    (seen, snapshot_of(&errors))
+    Outcome {
+        seen,
+        errors,
+        captured,
+        _system: system,
+    }
 }
 
 /// No decision (the failure never reaches the parent), no further message, every child stopped and "p" terminated.
@@ -251,23 +355,68 @@ const STOPPED: [&str; 6] = [
     r#"post-stop p spawns: Ok("created")"#,
 ];
 
+fn quiet_failure() -> Throwable {
+    Throwable::new("test.Quiet", Some("boom"))
+        .with_superclasses(["scala.util.control.NoStackTrace"])
+}
+
 #[test]
 fn a_failure_whose_handling_fails_stops_the_actor_and_its_children() {
-    let thrown = Throwable::new("test.Quiet", Some("boom"))
-        .with_superclasses(["scala.util.control.NoStackTrace"]);
-    let (seen, errors) = fail_p_with("emergency-stop", thrown);
-    assert_eq!(seen, STOPPED);
+    let outcome = fail_p_with("emergency-stop", quiet_failure(), Variant::default());
+    assert_eq!(outcome.seen, STOPPED);
     let expected = format!("{REPORT} for class test.Quiet (test.Quiet: boom)");
-    assert_eq!(errors, [expected]);
+    assert_eq!(snapshot_of(&outcome.errors), [expected]);
+    outcome.wait_until_children_are_freed();
+}
+
+/// The restart statistics of "p" name "b".
+#[test]
+fn the_emergency_stop_after_a_restart_of_a_child_leaves_no_reference_cycle() {
+    let variant = Variant {
+        restart_b_first: true,
+        ..Variant::default()
+    };
+    let outcome = fail_p_with("emergency-after-restart", quiet_failure(), variant);
+    assert_eq!(outcome.seen, STOPPED);
+    outcome.wait_until_children_are_freed();
+}
+
+/// "p" remembers "b" as the perpetrator of its failure.
+#[test]
+fn the_emergency_stop_of_an_escalation_leaves_no_reference_cycle() {
+    let variant = Variant {
+        escalated: true,
+        ..Variant::default()
+    };
+    let outcome = fail_p_with("emergency-escalated", quiet_failure(), variant);
+    assert_eq!(outcome.seen, STOPPED);
+    outcome.wait_until_children_are_freed();
+}
+
+/// A panic that escaped the emergency stop would be reported as an uncaught error.
+#[test]
+fn a_drop_of_the_user_that_panics_with_the_last_reference_to_a_child_stops_there() {
+    let variant = Variant {
+        drop_of_a_panics: true,
+        ..Variant::default()
+    };
+    let outcome = fail_p_with("emergency-drop-panics", quiet_failure(), variant);
+    assert_eq!(outcome.seen, STOPPED);
+    outcome.wait_until_children_are_freed();
+    common::settle_for_absence();
+    let errors = snapshot_of(&outcome.errors);
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert!(errors[0].starts_with(REPORT), "{errors:?}");
 }
 
 #[test]
 fn an_interrupted_receive_can_end_in_the_emergency_stop() {
     let thrown = Throwable::new("java.lang.InterruptedException", Some("boom"));
-    let (seen, errors) = fail_p_with("emergency-interrupted", thrown);
-    assert_eq!(seen, STOPPED);
+    let outcome = fail_p_with("emergency-interrupted", thrown, Variant::default());
+    assert_eq!(outcome.seen, STOPPED);
     // Pekko goes on with a JVM stack trace, which has no counterpart (Q-SUP-14): only what comes before it is compared
     let expected = format!("{REPORT} for class java.lang.InterruptedException");
+    let errors = snapshot_of(&outcome.errors);
     assert_eq!(errors.len(), 1, "{errors:?}");
     assert!(errors[0].starts_with(&expected), "{errors:?}");
 }
