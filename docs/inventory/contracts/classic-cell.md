@@ -1151,7 +1151,7 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko` @ 9a54d1294c3ac7821bbed3c940769c3d5
   - A2: InterruptNicely no produce fallo — ActorModelSpec.scala:458-478. Excluida por Q-CELL-2: sólo marca el flag del hilo y no lanza, y Rust no tiene esa marca.
 - **Oráculo**: `cases/scenario-interrupted.jsonl` (Pekko 2.0.0); A1 con su secuencia en `ie-receive-twice`, `getActor` en `ie-prestart-actor` e `ie-ctor-actor`; el hijo del actor interrumpido, suspendido, en `ie-child-suspended`.
 - **Decisiones**: Q-CELL-2, Q-SUP-13
-- **Notas**: Q-CELL-2 (registrada 2026-11-28): excluir exclusivamente la semántica de interrupción de hilos de la JVM (re-marcar el flag; A2 sólo la ejercita) y conservar los demás comportamientos observables aplicables a Rust. Q-SUP-13 (proposed): sin decidir si la parada de emergencia (AC-SUP-016) es dependencia necesaria; la fila sigue `partial`. [2026-11-28] Implementada; por trazabilidad ninguna cláusula de esta fila pasa por ella (matriz). Q-SUP-13 respondida y registrada: no es dependencia necesaria; la fila está `done` y AC-SUP-016 sigue `partial`.
+- **Notas**: Q-CELL-2 (registrada 2026-11-28): excluir exclusivamente la semántica de interrupción de hilos de la JVM (re-marcar el flag; A2 sólo la ejercita) y conservar los demás comportamientos observables aplicables a Rust. [2026-11-28] Q-SUP-13 decidida y registrada: la parada de emergencia (AC-SUP-016) está implementada y no es dependencia necesaria de esta fila, que está `done`; AC-SUP-016 sigue `partial`.
 
 ### AC-CELL-022: Hooks de instrumentación aroundReceive/aroundPreStart/aroundPostStop/aroundPreRestart/aroundPostRestart
 
