@@ -207,8 +207,8 @@ MUTANTS = {
     ),
     "identify-of-a-dead-actor-also-published": (
         "src/actor/system.rs",
-        "tell_no_such_actor(identify, &d.sender, None);\n                true",
-        "tell_no_such_actor(identify, &d.sender, None);\n                false",
+        "tell_no_such_actor(identify, sender, None);\n                    return true;",
+        "tell_no_such_actor(identify, sender, None);\n                    return false;",
         "an `Identify` sent to a stopped actor is answered and also published as a dead letter",
     ),
     "identify-of-dead-letters-loses-reply-sender": (
@@ -2976,6 +2976,26 @@ MUTANTS = {
         'for survivor in survivors {\n            self.restart_survivor',
         'for survivor in survivors.into_iter().rev() {\n            self.restart_survivor',
         'the survivors of a restart are told to restart from the last name to the first (sv-restart-name-order)'),
+    'suppressed-dead-letter-goes-to-the-dead-letter-channel': (
+        'src/event/mod.rs',
+        'let channels = [Channel::SuppressedDeadLetter, Channel::AllDeadLetters];',
+        'let channels = [Channel::DeadLetter, Channel::AllDeadLetters];',
+        'a suppressed dead letter reaches the subscribers of DeadLetter instead of those of SuppressedDeadLetter (sdl-*)'),
+    'stop-and-death-notice-not-published-when-undelivered': (
+        'src/actor/system.rs',
+        'Some(SystemMessage::Terminate | SystemMessage::DeathWatchNotification { .. }) => true,',
+        'Some(SystemMessage::Terminate | SystemMessage::DeathWatchNotification { .. }) => return true,',
+        'Terminate and DeathWatchNotification for a stopped actor vanish instead of being SuppressedDeadLetter (sdl-terminate-of-stopped)'),
+    'dead-letter-reaches-a-two-channel-subscriber-twice': (
+        'src/event/mod.rs',
+        ' && !targets.contains(s)',
+        '',
+        'a subscriber of DeadLetter and AllDeadLetters receives the same event twice'),
+    'closed-mailbox-republishes-a-dead-letter': (
+        'src/dispatch/dead_letter_mailbox.rs',
+        'if envelope.message.is::<DeadLetter>() {',
+        'if false {',
+        'a DeadLetter told to a stopped actor is published again, so a dead-letter subscriber can loop (dl-sysmsg-after-close)'),
 }
 
 # Mutants of the Python tools (tools/parity): killed by the unit tests of the tool, no replay needed.
