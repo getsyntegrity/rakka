@@ -26,6 +26,8 @@ mod dynamic_access_cases;
 mod fronteras_cases;
 #[path = "../examples/classic-parity/guardian_strategies.rs"]
 mod guardian_strategies;
+#[path = "../examples/classic-parity/hooked.rs"]
+mod hooked;
 #[path = "../examples/classic-parity/json.rs"]
 #[allow(dead_code)]
 mod json;

@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""Writes cases/scenario-fault-propagation.jsonl: `faultSuspend` and `faultResume` send to the children (AC-SUP-001,
+`FaultHandling.scala:124-153`). "p" processes them while its child "a" has terminated and is still listed, so what is sent
+to "a" becomes a `DeadLetter` and the mailbox of a `DeadLetter` subscriber runs on the thread of "p". "top" supervises "g",
+which supervises "p": a failure of "g" suspends "p", and the `Resume` that "top" decides resumes it."""
+import json, os, sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from make_scenarios_3a import S, C, EV, NOW, TELL, DO, beh  # noqa: E402
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ERRORS = {"op": "subscribe", "channel": "errors", "prefix": "", "as": "er", "causes": True}
+
+def hooked(then, nth):
+    return {"op": "hooked-dead-letters", "then": then, "nth": nth}
+
+def opened(hold):
+    return {"op": "open-hold", "hold": hold}
+
+# "stop-a": `p` waits for "busy", stops `a` and waits until `w` has seen it terminate
+STOPPING = {"msg": "stop-a", "after": "busy", "child": "a", "hold": "gone"}
+
+def until_p_is_busy_and_top_decides(g_supervisor):
+    """The tree, then `g` fails while `p` is in its turn: `Suspend` is in the system queue of `p`."""
+    return [
+        S("w", open_hold_on_terminated="gone")[0], EV("w", 1),
+        *S("top", supervisor={"log-decisions": True, "hold": "decide", "decider": {"fail": "resume"}}),
+        C("top", "g", "g", supervisor=g_supervisor, throw_on="fail"), EV("g", 1),
+        C("g", "p", "p", stop_and_await=STOPPING), EV("p", 1), C("p", "a", "a"), C("p", "b", "b"), EV("a", 1), EV("b", 1),
+        DO("w", "watch", target="a"), TELL("p", "stop-a"), EV("p", 2), TELL("g", "fail"), EV("top", 2)]
+
+# the `Resume` of `g` to `p` is queued once `g` processes a later message
+def resume_queued(g_events):
+    return [opened("decide"), TELL("g", "echo"), EV("g", g_events)]
+
+def pings():
+    return [TELL("p", "ping"), TELL("b", "ping"), EV("p", 3)]
+
+def nows(*labels):
+    return [NOW(label) for label in labels]
+
+def reaching(nth):
+    """The mailbox sends through a selection to "b" while `p` sends to its children: nothing fails."""
+    queued = resume_queued(3) if nth == 2 else []
+    return [ERRORS, hooked("select", nth), *until_p_is_busy_and_top_decides({"log-decisions": True}), *queued,
+            opened("busy"), opened("decide"), EV("b", 2), *pings(), EV("b", 3),
+            {"op": "await-quiet", "target": "er", "count": 0, "ms": 300}, *nows("p", "a", "b", "g", "top", "er")]
+
+CASES = {
+    "fp-queue-reads-on-suspend": reaching(1),
+    "fp-queue-reads-on-resume": reaching(2),
+}
+
+def main():
+    path = os.path.join(ROOT, "cases", "scenario-fault-propagation.jsonl")
+    with open(path, "w", encoding="utf-8") as out:
+        for name, steps in CASES.items():
+            stdin = json.dumps({"system": "sys", "steps": steps})
+            out.write(json.dumps({"name": name, "args": ["scenario"], "stdin": stdin}) + "\n")
+    print(f"{len(CASES)} cases -> {path}")
+
+if __name__ == "__main__":
+    main()
