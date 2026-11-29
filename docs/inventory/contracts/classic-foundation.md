@@ -3388,6 +3388,8 @@ Falta para cerrar: (1) `util::frequency_sketch`, `util::recency_list` y `util::t
 - Autorreferencia requerida sin valor previo (`a = ${a}`, `a = ${a}x`): Typesafe dice `... ${a} was part of a cycle of substitutions involving ${a}, ${a}`; Rust dice `Could not resolve substitution to a value: ${a}`.
 - Origen de entorno (Q-CFG-15 (a)): `x = ${HOME}[1]` da en Typesafe `env variables: Cannot concatenate ...`; Rust da `String: 1: ...`.
 
+**Actualización 2026-11-28 (origen de entorno).** El origen de las concatenaciones de cadenas ya es el de Typesafe. El error de concatenación imposible no cambió: sigue diciendo `String: <línea>` y sin el sufijo de los dos operandos (defectos 1 a 3 abiertos).
+
 ## AC-CFG-017.2 — Duraciones: unidades, nombres largos, sin unidad = ms, fracciones, negativos, notación científica, truncado, desborde
 
 *unidad CFG · visibilidad internal-required · analysis=extracted · impl=pending · validation=pending*
@@ -3423,6 +3425,8 @@ Falta para cerrar: (1) `util::frequency_sketch`, `util::recency_list` y `util::t
 **Actualización P07 (2026-11-18, Pekko 2.0.0).** Rust: `config/units.rs` (`get_duration`); casos grabados DUR-* pasan. Queda `partial`: afectada por Q-CFG-15 (aceptada con cambios 2026-11-28, antes propuesta; origen de entorno y de archivo pendiente): descripción de origen en los mensajes de error y en el render; la ruta de archivo no está medida. Sus aserciones A1 y A2 están cubiertas por casos grabados (DUR-*).
 
 **Actualización 2026-11-28 (instrucción del Owner, citada en AC-CFG-001): «Autorizo que AC-CFG-001 sea responsable de la verificación del origen de archivos correspondiente a CFG-017...».** La verificación del origen de archivo pasa a **AC-CFG-001 A6.2**; esta fila ya no la exige. Sigue `partial` sólo por el origen de entorno (Q-CFG-15 (a)): el error de un getter sobre un valor de variable de entorno es `env variables: ...` en Typesafe Config 1.4.9 (sondeo puntual, no grabado) y `String: 0: ...` en Rust.
+
+**Actualización 2026-11-28 (origen de entorno).** `env variables` y `merge of ...` coinciden (casos `co-*`). Sigue `partial`: el contrato nombra la unidad `m` y ningún caso grabado la usa (`docs/evidence/config-env-rows.md`).
 
 ## AC-CFG-017.3 — Tamaños en memoria: `128 KiB`, `K`, `kB`, `MB`, número sin unidad = bytes; `KB` falla
 
@@ -3460,6 +3464,8 @@ Falta para cerrar: (1) `util::frequency_sketch`, `util::recency_list` y `util::t
 
 **Actualización 2026-11-28 (instrucción del Owner, citada en AC-CFG-001): «Autorizo que AC-CFG-001 sea responsable de la verificación del origen de archivos correspondiente a CFG-017...».** La verificación del origen de archivo pasa a **AC-CFG-001 A6.3**; esta fila ya no la exige. Sigue `partial` sólo por el origen de entorno (Q-CFG-15 (a)): el error de un getter sobre un valor de variable de entorno es `env variables: ...` en Typesafe Config 1.4.9 (sondeo puntual, no grabado) y `String: 0: ...` en Rust.
 
+**Actualización 2026-11-28 (origen de entorno).** Pasa a `done` (Q-CFG-38, `proposed`): tabla de cláusulas y dependencias en `docs/evidence/config-env-rows.md`. Revisión independiente pendiente.
+
 ## AC-CFG-017.4 — Booleanos `on/off/yes/no/true/false` con y sin comillas; `ON`, `1`, `maybe` fallan
 
 *unidad CFG · visibilidad internal-required · analysis=extracted · impl=pending · validation=pending*
@@ -3496,6 +3502,8 @@ Falta para cerrar: (1) `util::frequency_sketch`, `util::recency_list` y `util::t
 
 **Actualización 2026-11-28 (instrucción del Owner, citada en AC-CFG-001): «Autorizo que AC-CFG-001 sea responsable de la verificación del origen de archivos correspondiente a CFG-017...».** La verificación del origen de archivo pasa a **AC-CFG-001 A6.4**; esta fila ya no la exige. Sigue `partial` sólo por el origen de entorno (Q-CFG-15 (a)): el error de un getter sobre un valor de variable de entorno es `env variables: ...` en Typesafe Config 1.4.9 (sondeo puntual, no grabado) y `String: 0: ...` en Rust.
 
+**Actualización 2026-11-28 (origen de entorno).** Pasa a `done` (Q-CFG-38, `proposed`): tabla de cláusulas y dependencias en `docs/evidence/config-env-rows.md`. Revisión independiente pendiente.
+
 ## AC-CFG-017.5 — Literales que Pekko interpreta por su cuenta: `infinite`, `unlimited`, `forever`, `never`, `default`, `on/off` en log-dead-letters
 
 *unidad CFG · visibilidad internal-required · analysis=extracted · impl=pending · validation=pending*
@@ -3531,6 +3539,8 @@ Falta para cerrar: (1) `util::frequency_sketch`, `util::recency_list` y `util::t
 **Actualización P07 (2026-11-18, Pekko 2.0.0).** Rust: literales como `infinite`/`unlimited` son cadenas (`get_value`, `get_string`); casos grabados SPECIAL-*, REF-03 pasan. Queda `partial` (corregido 2026-11-19): afectada por Q-CFG-15 (aceptada con cambios 2026-11-28, antes propuesta; origen de entorno y de archivo pendiente): el expected de SPECIAL-08 es `ERR BadValue [String: 1: Invalid value at 'x': ...]` y `String: 1:` es la descripción de origen que decide Q-CFG-15. Sus aserciones A1 y A2 están cubiertas por casos grabados (SPECIAL-*, REF-03, KEY).
 
 **Actualización 2026-11-28 (instrucción del Owner, citada en AC-CFG-001): «Autorizo que AC-CFG-001 sea responsable de la verificación del origen de archivos correspondiente a CFG-017...».** La verificación del origen de archivo pasa a **AC-CFG-001 A6.5**; esta fila ya no la exige. El origen de texto (SPECIAL-08) está ratificado por Q-CFG-15 (a). Sigue `partial` sólo por el origen de entorno: el error de un getter sobre un valor de variable de entorno es `env variables: ...` en Typesafe Config 1.4.9 (sondeo puntual, no grabado) y `String: 0: ...` en Rust.
+
+**Actualización 2026-11-28 (origen de entorno).** Pasa a `done` (Q-CFG-38, `proposed`): tabla de cláusulas y dependencias en `docs/evidence/config-env-rows.md`. Revisión independiente pendiente.
 
 ## AC-CFG-017.6 — Includes: `include "version"` inexistente se ignora; `required(...)` inexistente falla
 
@@ -3602,6 +3612,8 @@ Falta para cerrar: (1) `util::frequency_sketch`, `util::recency_list` y `util::t
 
 **Actualización 2026-11-28 (instrucción del Owner, citada en AC-CFG-001): «Autorizo que AC-CFG-001 sea responsable de la verificación del origen de archivos correspondiente a CFG-017...».** La verificación del origen de archivo pasa a **AC-CFG-001 A6.7**; esta fila ya no la exige. Sigue `partial` sólo por el origen de entorno (Q-CFG-15 (a)): el error de un getter sobre un valor de variable de entorno es `env variables: ...` en Typesafe Config 1.4.9 (sondeo puntual, no grabado) y `String: 0: ...` en Rust.
 
+**Actualización 2026-11-28 (origen de entorno).** Hecho: origen de entorno y de concatenaciones, y `getIntList` fuera de rango (casos `co-*`). Sigue `partial` por diferencias de origen de texto medidas con Typesafe Config 1.4.9 (JDK 17; sondeo puntual, no grabado): (1) clave ausente: nombra el primer elemento que falta (`'x'` para `x.q`) y la línea del objeto que lo contiene, y atravesar un escalar es `WrongType` (`x.y has type STRING rather than OBJECT`); Rust dice `Missing` con la ruta entera; (2) la raíz de un texto de varias líneas es `String: 1` (Rust `String: 1-N`) y la vacía `empty config` (Rust `String`); (3) un objeto o lista unidos de varias líneas son `String: a-b` (Rust, una sola); (4) una cadena de comillas triples de varias líneas lleva la línea donde termina (Rust, donde empieza); (5) Typesafe acepta un salto de línea antes de `=` y Rust falla con `Expecting a key but got token: Nl`.
+
 ## AC-CFG-018 — Settings.amendSlf4jConfig: `pekko.use-slf4j` agrega Slf4jLogger/Slf4jLoggingFilter a loggers
 
 *unidad CFG · visibilidad internal-required · analysis=extracted · impl=pending · validation=pending*
@@ -3672,6 +3684,8 @@ Falta para cerrar: (1) `util::frequency_sketch`, `util::recency_list` y `util::t
 **Actualización P07 (2026-11-18, Pekko 2.0.0).** Rust: `Config::check_valid` y `without_path`; casos grabados CV-01..21 (incluida la validación del reference.conf real de pekko-actor) pasan. La llamada desde `Settings` (con `internal-dispatcher` excluido) llega con ActorSystem. Queda `partial`: afectada por Q-CFG-15 (aceptada con cambios 2026-11-28, antes propuesta; origen de entorno y de archivo pendiente): descripción de origen en los mensajes de error y en el render; la ruta de archivo no está medida. Sus aserciones A1 y A2 están cubiertas por CV-01..21 grabados.
 
 **Actualización P08 (2026-11-19, Pekko 2.0.0).** Rust: `Settings::new` llama a `Config::check_valid` con el reference de `Config::default_reference()` sin `pekko.actor.internal-dispatcher`; casos grabados cs-* SET-INVALID (`internal-dispatcher` como nombre de dispatcher permitido, tipos erróneos, varios problemas a la vez, config sin resolver). No cambia de estado (`partial`): Q-CFG-15 (aceptada con cambios 2026-11-28, antes propuesta; origen de entorno y de archivo pendiente) afecta a los textos con `String: N`; Q-CFG-18 y Q-CFG-19 (propuestas): orden de claves de `expecting: object with keys [..]`, origen de una clave ausente y reference contra el que se valida.
+
+**Actualización 2026-11-28 (origen de entorno).** `checkValid` nombra `env variables` para un valor de entorno (caso `co-*` `valid`). Sin cambio de estado.
 
 ## AC-CFG-020 — Combinación no soportada coordinated-shutdown: run-by-actor-system-terminate=on con terminate-actor-system=off
 
