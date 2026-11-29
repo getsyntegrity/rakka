@@ -1,0 +1,1 @@
+valid | x = ${RAKKA_ENV_TEXT} -> ERR ValidationFailed [env variables: x: Wrong value type at 'x', expecting: object with keys [y] but got: string]
