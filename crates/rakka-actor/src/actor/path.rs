@@ -27,11 +27,13 @@ pub fn relative_actor_path_elements(s: &str) -> Result<Option<Vec<String>>, Numb
     }))
 }
 
-/// `ActorPathExtractor.unapply`: the address of a URI and its non-root elements, the raw `#fragment` kept on the last one.
-/// Errors as [`relative_actor_path_elements`] does.
-pub(crate) fn actor_path_extractor(
-    s: &str,
-) -> Result<Option<(Address, Vec<String>)>, NumberFormatError> {
+/// `ActorPathExtractor.unapply`: the address of a URI and its elements below the root, as they are written (not decoded, empty
+/// ones and a `#uid` kept), with the raw `#fragment` glued to the last one. `pekko://sys` has no element and `pekko://sys/`
+/// one empty element. [`ActorPath::from_string`] makes a path of the result, dropping empty elements and reading `name#uid`.
+///
+/// `Ok(None)` for a string with a syntax error, a URI without path or without a valid [`Address`]; the
+/// `NumberFormatException` of an out-of-range embedded IPv4 octet is the error.
+pub fn actor_path_extractor(s: &str) -> Result<Option<(Address, Vec<String>)>, NumberFormatError> {
     Ok(uri_unless_malformed(s)?.and_then(|uri| {
         let elements = split(uri.raw_path.as_deref()?, uri.raw_fragment.as_deref());
         Some((
@@ -279,16 +281,10 @@ impl ActorPath {
     /// `NumberFormatException`, like in Pekko.
     pub fn from_string(s: &str) -> Result<ActorPath, FromStringError> {
         let malformed = || MalformedUrlError::new(format!("cannot parse as ActorPath: {s}"));
-        let uri = uri::parse(s).map_err(|error| match error {
-            uri::UriError::Syntax => FromStringError::from(malformed()),
-            // Not a URISyntaxException, so Pekko's `catch` does not swallow it.
-            uri::UriError::NumberFormat(error) => FromStringError::from(error),
-        })?;
-        let raw_path = uri.raw_path.as_deref().ok_or_else(malformed)?;
-        let address = Address::from_uri(&uri).ok_or_else(malformed)?;
-        let elements = split(raw_path, uri.raw_fragment.as_deref());
+        // a `NumberFormatException` is not a URISyntaxException, so Pekko's `catch` does not swallow it
+        let (address, elements) = actor_path_extractor(s)?.ok_or_else(malformed)?;
         let mut path = ActorPath::root(address);
-        for element in elements.iter().skip(1).filter(|e| !e.is_empty()) {
+        for element in elements.iter().filter(|e| !e.is_empty()) {
             // split() never yields a '/', so only the uid can fail.
             let (name, uid) = split_name_and_uid(element)?;
             path = path.new_child(name, uid);

@@ -485,6 +485,10 @@ final class PathAddressOracle {
     String[] extractorIn = {"pekko://my_sys@host:1234/some/ref", "akka://my_sys@host:1234/some/ref", "pekko://sys", "pekko://sys/",
         "/user", "pekko:sys"};
     for (int i = 0; i < extractorIn.length; i++) { String s = extractorIn[i]; run("AP-0" + (4 + i) + " [" + s + "]", () -> extracted(s)); }
+    // the elements as written (a uid that is no number, empty ones, query, escapes, fragment) and an absolute URI with a 256 octet
+    String[] rawIn = {"pekko://sys/user/a#x", "pekko://sys/user//a/", "pekko://sys/user/a?q=1", "pekko://sys/user/a%20b", "pekko://sys/#12",
+        "pekko://sys#12", "pekko://sys@[::1.2.3.256]:1/user"};
+    for (int i = 0; i < rawIn.length; i++) { String s = rawIn[i]; run("AP-" + (10 + i) + " [" + s + "]", () -> extracted(s)); }
   }
 
   static String extracted(String s) {
