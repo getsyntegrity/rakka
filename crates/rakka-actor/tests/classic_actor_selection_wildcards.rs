@@ -92,7 +92,7 @@ impl Tree {
 
     /// `system.actorSelection(path)` with the probe as sender.
     fn tell<M: std::any::Any + Send + Sync>(&self, path: &str, message: M) {
-        let selection = self.system.actor_selection(path);
+        let selection = self.system.actor_selection(path).unwrap();
         selection.tell(message, Some(&self.probe));
     }
 
@@ -138,7 +138,11 @@ fn every_match_receives_the_message_with_the_sender() {
     // ActorSelectionSpec "send messages with correct sender" and "drop messages which cannot be delivered", from d
     let probe = tree.probe.clone();
     let from_d = move |ctx: &mut ActorContext| {
-        let tell = |path, message| ctx.actor_selection(path).tell(message, Some(&probe));
+        let tell = |path, message| {
+            ctx.actor_selection(path)
+                .unwrap()
+                .tell(message, Some(&probe))
+        };
         tell("../*", "own");
         tell("../../../*/c", "cousin");
     };

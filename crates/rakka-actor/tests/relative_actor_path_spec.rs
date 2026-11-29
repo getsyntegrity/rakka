@@ -3,7 +3,9 @@
 use rakka_actor::actor::relative_actor_path_elements;
 
 fn elements(path: &str) -> Vec<String> {
-    relative_actor_path_elements(path).unwrap_or_default()
+    relative_actor_path_elements(path)
+        .unwrap()
+        .unwrap_or_default()
 }
 
 #[test]
