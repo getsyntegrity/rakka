@@ -38,7 +38,7 @@ Filas: AC-PATH-002, AC-PATH-006, AC-PATH-015. Contratos y aserciones: `docs/inve
 | Fila | Comportamiento | Equivalente Rust propuesto | Validación (fuente) | Decisiones |
 |---|---|---|---|---|
 | AC-PATH-002 | Orden de Address (addressOrdering) | `Address::pekko_compare(&self, &Address) -> Ordering` (sin `impl Ord`) | actor-tests/src/test/scala/org/apache/pekko/actor/AddressSpec.scala:26-37 | Q-PATH-1, Q-PATH-6, Q-X-26 |
-| AC-PATH-006 | ActorPathExtractor (Address + elementos desde URI absoluta) | `actor_path_extractor(&str) -> Result<Option<(Address, Vec<String>)>,… | actor-tests/src/test/scala/org/apache/pekko/actor/ActorPathSpec.scala:26-49 | Q-PATH-6, Q-PATH-7, Q-PATH-8 |
+| AC-PATH-006 | ActorPathExtractor (Address + elementos desde URI absoluta) | `rakka_actor::actor::actor_path_extractor(&str) -> Result<Option<(Address,… | actor-tests/src/test/scala/org/apache/pekko/actor/ActorPathSpec.scala:26-49 | Q-PATH-6, Q-PATH-7, Q-PATH-8 |
 | AC-PATH-015 | Paths especiales del proveedor local: "/", "/user", "/system", "/deadLetters",… | constantes en `provider::local` | actor-tests/src/test/scala/org/apache/pekko/pattern/AskSpec.scala:248 ;… | - |
 
 ## Gates y criterio de cierre

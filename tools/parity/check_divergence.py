@@ -2728,6 +2728,18 @@ MUTANTS = {
         "if true {",
         "the serialized form of a selection anchored at the root has `//` after the address (st-system)",
     ),
+    "extractor-drops-the-empty-elements": (
+        "src/actor/path.rs",
+        "elements.into_iter().skip(1).collect(),",
+        "elements.into_iter().skip(1).filter(|e| !e.is_empty()).collect(),",
+        "the extractor loses the empty elements, so `pekko://sys/` and `pekko://sys` extract the same (pa-0447, pa-0451)",
+    ),
+    "from-string-keeps-the-empty-elements": (
+        "src/actor/path.rs",
+        "for element in elements.iter().filter(|e| !e.is_empty()) {",
+        "for element in elements.iter() {",
+        "`ActorPath::from_string` makes a child with an empty name of a doubled or trailing slash",
+    ),
     "death-pact-names-the-watcher": (
         "src/actor/cell.rs",
         "Throwable::death_pact(t.actor.clone())",
