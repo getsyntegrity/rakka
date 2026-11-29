@@ -292,7 +292,7 @@ mod tests {
         assert!(grants(-5, 50).into_iter().all(|g| g));
     }
 
-    /// `maxNrOfRetriesCount += 1` is a JVM `Int` (`FaultHandling.scala:68`): at the largest limit the count wraps instead of
+    /// `maxNrOfRetriesCount += 1` is a JVM `Int` (`FaultHandling.scala:59`): at the largest limit the count wraps instead of
     /// failing, and the restart is still granted.
     #[test]
     fn the_count_of_the_largest_limit_wraps_as_a_jvm_int() {
