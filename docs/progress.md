@@ -7,9 +7,9 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 
 | Módulo | En alcance | done | partial | pending | excluded | % done | % done + partial |
 |---|---|---|---|---|---|---|---|
-| Classic (`rakka-actor`) | 520 | 80 | 114 | 326 | 5 | 15.4 % | 37.3 % |
+| Classic (`rakka-actor`) | 520 | 81 | 113 | 326 | 5 | 15.6 % | 37.3 % |
 | Typed (`rakka-actor-typed`) | 260 | 0 | 0 | 260 | 0 | 0.0 % | 0.0 % |
-| **Total** | 780 | 80 | 114 | 586 | 5 | 10.3 % | 24.9 % |
+| **Total** | 780 | 81 | 113 | 586 | 5 | 10.4 % | 24.9 % |
 
 ## Por ola
 
@@ -17,7 +17,7 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 |---|---|---|---|---|---|---|---|
 | 0 - valores sin runtime | 57 | 44 | 12 | 1 | 4 | 77.2 % | 98.2 % |
 | 1 - configuracion, eventos y scheduler | 69 | 18 | 32 | 19 | 1 | 26.1 % | 72.5 % |
-| 2 - nucleo del runtime Classic | 134 | 16 | 55 | 63 | 0 | 11.9 % | 53.0 % |
+| 2 - nucleo del runtime Classic | 134 | 17 | 54 | 63 | 0 | 12.7 % | 53.0 % |
 | 3 - sistema, proveedor, referencias y extensiones | 45 | 2 | 14 | 29 | 0 | 4.4 % | 35.6 % |
 | 4 - patrones, routers y logging | 81 | 0 | 0 | 81 | 0 | 0.0 % | 0.0 % |
 | 5 - apagado, serializacion e IO | 84 | 0 | 1 | 83 | 0 | 0.0 % | 1.2 % |
@@ -51,7 +51,7 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 | P19 CELL-EJECUCION | 2 | 11 | 0 | 5 | 6 | 0 | 0.0 % | 45.5 % | sí |
 | P20 SUP-ESTRATEGIAS | 2 | 10 | 0 | 7 | 3 | 0 | 0.0 % | 70.0 % | sí |
 | P21 SUP-FALLO | 2 | 11 | 5 | 5 | 1 | 0 | 45.5 % | 90.9 % | sí |
-| P22 CELL-REINICIO-PARADA | 2 | 21 | 6 | 13 | 2 | 0 | 28.6 % | 90.5 % | sí |
+| P22 CELL-REINICIO-PARADA | 2 | 21 | 7 | 12 | 2 | 0 | 33.3 % | 90.5 % | sí |
 | P23 DW-VIGILANCIA | 2 | 13 | 4 | 5 | 4 | 0 | 30.8 % | 69.2 % | parcial |
 | P24 MBX-STASH | 2 | 5 | 0 | 0 | 5 | 0 | 0.0 % | 0.0 % | sí |
 | P25 SYS-GUARDIANES | 3 | 12 | 2 | 2 | 8 | 0 | 16.7 % | 33.3 % | sí |
@@ -127,7 +127,7 @@ Un área figura como comparada cuando se contrastaron las aserciones de cada una
 | AC-CFG | 29 | 6 | 20 | 3 | 0 | 20.7 % | 89.7 % | no |
 | AC-CS | 15 | 0 | 0 | 15 | 0 | 0.0 % | 0.0 % | no |
 | AC-DSP | 25 | 0 | 3 | 22 | 0 | 0.0 % | 12.0 % | sí |
-| AC-DW | 13 | 6 | 4 | 3 | 0 | 46.2 % | 76.9 % | sí |
+| AC-DW | 13 | 7 | 3 | 3 | 0 | 53.8 % | 76.9 % | sí |
 | AC-EVT | 24 | 0 | 0 | 24 | 0 | 0.0 % | 0.0 % | no |
 | AC-EXT | 5 | 0 | 0 | 5 | 0 | 0.0 % | 0.0 % | no |
 | AC-FSM | 11 | 0 | 0 | 11 | 0 | 0.0 % | 0.0 % | no |
@@ -186,4 +186,4 @@ Cerradas por decisión del Owner (la nota de la fila la cita). **Están incluida
 
 ## Casos grabados y filas que cubren
 
-`cases/coverage.tsv` declara las filas que cubre cada uno de los 3440 casos (`tools/parity/apply_comparison.py`). Base `cited`: el caso lo cita una fila comparada; `same-group`: hereda las filas de su grupo de nombres; `none`: **251 casos sin fila asignada**, a mapear cuando un slice tome su unidad.
+`cases/coverage.tsv` declara las filas que cubre cada uno de los 3454 casos (`tools/parity/apply_comparison.py`). Base `cited`: el caso lo cita una fila comparada; `same-group`: hereda las filas de su grupo de nombres; `none`: **251 casos sin fila asignada**, a mapear cuando un slice tome su unidad.
