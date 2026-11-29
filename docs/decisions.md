@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 311 decisiones: 0 bloqueantes, 194 propuestas, 81 aceptadas, 33 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 312 decisiones: 0 bloqueantes, 195 propuestas, 81 aceptadas, 33 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -726,6 +726,16 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Alternativas:** (a) reproducir el sufijo al implementar AC-EVT-017; (b) excluirlo; (c) fijarlo junto con el formato de salida de Q-EVT-2
 - **Recomendación:** [Clasificación: semántica observable (salida de logs)] (a). La diferencia queda trazada y no excluida (instrucción del Owner sobre Q-CELL-11, 2026-11-28). Bloquea: AC-EVT-017.
 - **Filas afectadas:** AC-EVT-017
+- **Unidades afectadas:** EVT
+- **Origen:** classic-system
+
+### Q-EVT-9 — Como un mensaje del usuario declara DeadLetterSuppression
+
+- **Estado:** propuesta (sin decisión del Owner)
+- **Evidencia:** ActorRef.scala:566-573 (trait publico que el usuario extiende); ActorRef.scala:688-695; DeadLetterSupressionSpec.scala:33,89-93 (`case object SuppressedMsg extends DeadLetterSuppression`). En Rakka el mensaje es `Arc<dyn Any>` y no se puede preguntar si implementa un trait. Caso sdl-user-marker contra 2.0.0.
+- **Alternativas:** (a) registro por tipo y sistema: `EventStream::suppress_dead_letters_of::<M>()`; (b) envoltorio publico alrededor del mensaje (el receptor veria el envoltorio); (c) trait con un envio propio (cambia el sobre y la SPI de colas); (d) registro global del proceso
+- **Recomendación:** (a), implementada provisionalmente: la marca es por TypeId, vale por sistema y no se puede deshacer. Consecuencia: un sistema al que no se le declara el tipo publica DeadLetter donde Pekko publica SuppressedDeadLetter; un subtipo se declara uno por uno. Coherente con la recomendacion (a) de Q-CELL-12. Bloquea el cierre de AC-REF-016.
+- **Filas afectadas:** AC-REF-016
 - **Unidades afectadas:** EVT
 - **Origen:** classic-system
 
