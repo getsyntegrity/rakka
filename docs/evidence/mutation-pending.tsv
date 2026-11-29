@@ -182,3 +182,4 @@ slice/classic-s100-s7a-int-9	-	534	none	none	534 not run (Q-X-23); scheduler.rs 
 slice/classic-s100-s7a-int-10	-	534	none	none	534 not run (Q-X-23); documents and inventory only	PENDING
 slice/classic-s100-slice7b-int-1	-	-	get-bytes-parses-a-bare-number-as-text,get-bytes-accepts-a-negative-number (origin-int-list-overflow-reads-as-element-type and origin-null-bytes-expects-memory-size re-anchored)	none	not run (Q-X-23); expected to be killed by co-0295 and co-0300: expected, not executed	PENDING
 slice/classic-s100-slice7b-int-2	-	-	scanning-bus-holds-the-same-subscription-twice,scanning-bus-unsubscribes-only-the-first-pair	none	not run (Q-X-23); expected to be killed by event::bus::tests: expected, not executed	PENDING
+slice/classic-s100-slice7b-int-3	-	-	scanning-bus-chooses-the-next-after-delivery	none	not run (Q-X-23); expected to be killed by eb-0009: expected, not executed	PENDING

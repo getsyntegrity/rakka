@@ -1,0 +1,17 @@
+EB-01 sub s k; unsub s k; unsub t k; sub s k; sub s k; unsub s k; sub s k; unsub s k; unsub s k
+EB-02 pub k; sub s k; pub k; pub k; unsub s k; pub k
+EB-03 sub s3 k; sub s1 k; sub s2 k; sub other j; pub k; pub j
+EB-04 sub t ab; sub s ab; sub t a; sub u b; pub abc
+EB-05 sub s a; sub s ab; pub abc; unsub s a; pub abc
+EB-06 sub s a; sub s ab; sub t a; sub s b; unsuball s; pub ab; pub b; unsub s a; sub s a
+EB-07 unsuball s; sub s a; unsuball t; pub a
+EB-08 sub s#1 a; sub s#2 a; pub a; unsub s#3 a; pub a; sub s#4 b; sub s#5 c; unsuball s#6; pub b; pub c
+EB-09 sub a k; sub b k; sub c k; on a unsub b k; pub k; pub k
+EB-10 sub a k; sub b k; sub c k; on a unsub c k; pub k
+EB-11 sub a k; sub b k; on b unsub a k; on a unsub a k; pub k; pub k
+EB-12 sub a k; sub c k; on a sub b k; pub k; pub k
+EB-13 sub a k; sub b k; on a sub c k; pub k
+EB-14 sub b k; on b sub a k; pub k
+EB-15 sub a k; on a sub b k; pub k; pub k
+EB-16 sub a k; sub b k; sub c k; sub d k; on a unsuball b; on a unsuball c; pub k
+EB-17 sub a k; sub b k; on a pub k; pub k

@@ -91,6 +91,11 @@ impl<C: ScanningClassification> ScanningBus<C> {
         }
     }
 
+    /// The classification this bus was made with.
+    pub fn classification(&self) -> &C {
+        &self.classification
+    }
+
     /// A comparison of the classification that panicked leaves the list as it was.
     fn lock(&self) -> MutexGuard<'_, Vec<Subscription<C>>> {
         self.subscriptions

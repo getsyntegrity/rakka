@@ -2641,3 +2641,20 @@ co-0331	config-origin	dur | x = -9223372036854775809
 co-0332	config-origin	dur | x = 9223372036854775808 ms
 co-0333	config-origin	dur | x = 1e19
 co-0334	config-origin	dur | x = true
+eb-0001	event-bus	EB-01 sub s k; unsub s k; unsub t k; sub s k; sub s k; unsub s k; sub s k; unsub s k; unsub s k
+eb-0002	event-bus	EB-02 pub k; sub s k; pub k; pub k; unsub s k; pub k
+eb-0003	event-bus	EB-03 sub s3 k; sub s1 k; sub s2 k; sub other j; pub k; pub j
+eb-0004	event-bus	EB-04 sub t ab; sub s ab; sub t a; sub u b; pub abc
+eb-0005	event-bus	EB-05 sub s a; sub s ab; pub abc; unsub s a; pub abc
+eb-0006	event-bus	EB-06 sub s a; sub s ab; sub t a; sub s b; unsuball s; pub ab; pub b; unsub s a; sub s a
+eb-0007	event-bus	EB-07 unsuball s; sub s a; unsuball t; pub a
+eb-0008	event-bus	EB-08 sub s#1 a; sub s#2 a; pub a; unsub s#3 a; pub a; sub s#4 b; sub s#5 c; unsuball s#6; pub b; pub c
+eb-0009	event-bus	EB-09 sub a k; sub b k; sub c k; on a unsub b k; pub k; pub k
+eb-0010	event-bus	EB-10 sub a k; sub b k; sub c k; on a unsub c k; pub k
+eb-0011	event-bus	EB-11 sub a k; sub b k; on b unsub a k; on a unsub a k; pub k; pub k
+eb-0012	event-bus	EB-12 sub a k; sub c k; on a sub b k; pub k; pub k
+eb-0013	event-bus	EB-13 sub a k; sub b k; on a sub c k; pub k
+eb-0014	event-bus	EB-14 sub b k; on b sub a k; pub k
+eb-0015	event-bus	EB-15 sub a k; on a sub b k; pub k; pub k
+eb-0016	event-bus	EB-16 sub a k; sub b k; sub c k; sub d k; on a unsuball b; on a unsuball c; pub k
+eb-0017	event-bus	EB-17 sub a k; sub b k; on a pub k; pub k
