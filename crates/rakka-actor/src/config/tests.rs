@@ -847,3 +847,78 @@ fn a_concatenation_without_environment_variables_is_rendered() {
         assert!(!text.contains("<env variable>"), "{text}");
     }
 }
+
+/// Q-CFG-37: `{:?}` of whatever holds an environment value hides it.
+fn assert_debug_hides(value: &dyn std::fmt::Debug) {
+    for text in [format!("{value:?}"), format!("{value:#?}")] {
+        assert!(!text.contains(SECRET), "{text}");
+    }
+}
+
+#[test]
+fn debug_of_a_config_and_its_values_hides_environment_values() {
+    let config = p(
+        "a { alone = ${CARGO_PKG_NAME}, partial = prefix-${CARGO_PKG_NAME}-suffix
+             list = [plain, prefix-${CARGO_PKG_NAME}], object { inner = ${CARGO_PKG_NAME} } }",
+    )
+    .resolve()
+    .unwrap();
+    assert_debug_hides(&config);
+    for path in ["a", "a.alone", "a.partial", "a.list", "a.object"] {
+        assert_debug_hides(&config.get_value(path).unwrap());
+    }
+    assert!(format!("{config:?}").contains("<env variable>"));
+    // what holds no variable stays visible, and the getters still give the values
+    assert!(format!("{config:?}").contains("plain"));
+    assert_eq!(config.get_string("a.alone").unwrap(), SECRET);
+}
+
+#[test]
+fn debug_of_settings_hides_environment_values_read_into_its_fields() {
+    let config =
+        p("pekko.loglevel = prefix-${CARGO_PKG_NAME}\npekko.loggers = [${CARGO_PKG_NAME}]")
+            .with_fallback(&Config::default_reference())
+            .resolve()
+            .unwrap();
+    let settings = crate::config::Settings::new("system", config).unwrap();
+    assert_eq!(settings.log_level, "prefix-rakka-actor");
+    assert_debug_hides(&settings);
+}
+
+#[test]
+fn debug_of_a_deploy_hides_environment_values_read_from_its_config() {
+    use crate::actor::{Deploy, RouterConfig, Scope};
+    let config = p("dispatcher = prefix-${CARGO_PKG_NAME}\nmailbox = ${CARGO_PKG_NAME}")
+        .resolve()
+        .unwrap();
+    let dispatcher = config.get_string("dispatcher").unwrap();
+    let mailbox = config.get_string("mailbox").unwrap();
+    let router = RouterConfig::opaque(mailbox.clone());
+    let deploy = Deploy::new("/a", config, router, Scope::Local, &dispatcher, &mailbox);
+    assert_debug_hides(&deploy);
+    let plain = Deploy::new(
+        "/a",
+        Config::empty(),
+        RouterConfig::NoRouter,
+        Scope::Local,
+        "my-dispatcher",
+        "my-mailbox",
+    );
+    assert!(format!("{plain:?}").contains("my-dispatcher"));
+}
+
+#[test]
+fn adding_the_slf4j_logger_keeps_environment_loggers_hidden() {
+    use crate::config::{SLF4J_LOGGER, amend_slf4j_config};
+    let config = p("pekko { use-slf4j = on, loggers = [prefix-${CARGO_PKG_NAME}] }")
+        .with_fallback(&Config::default_reference())
+        .resolve()
+        .unwrap();
+    let amended = amend_slf4j_config(&config, |_| true).unwrap();
+    assert_eq!(
+        amended.get_string_list("pekko.loggers").unwrap(),
+        [SLF4J_LOGGER, "prefix-rakka-actor"]
+    );
+    let rendered = amended.render_with_redactions();
+    assert!(!rendered.contains(SECRET), "{rendered}");
+}

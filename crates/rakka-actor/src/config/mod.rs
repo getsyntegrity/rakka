@@ -772,6 +772,36 @@ impl Config {
         })
     }
 
+    /// Appends `items` to the list written at `path`; does nothing when there is no list there.
+    fn append_to_list(&mut self, path: &[&str], items: Vec<Val>) {
+        let mut fields = &mut self.root;
+        let Some((last, parents)) = path.split_last() else {
+            return;
+        };
+        for key in parents {
+            match fields
+                .get_mut(*key)
+                .and_then(|stack| stack.first_mut())
+                .map(|value| &mut value.kind)
+            {
+                Some(Kind::Obj(inner)) => fields = inner,
+                _ => return,
+            }
+        }
+        if let Some(Kind::List(list)) = fields
+            .get_mut(*last)
+            .and_then(|stack| stack.first_mut())
+            .map(|value| &mut value.kind)
+        {
+            list.extend(items);
+        }
+    }
+
+    /// True when some value of this configuration holds an environment variable.
+    pub(crate) fn holds_env(&self) -> bool {
+        self.root.values().flatten().any(Val::reaches_env)
+    }
+
     pub(crate) fn root_obj(&self) -> &Obj {
         &self.root
     }

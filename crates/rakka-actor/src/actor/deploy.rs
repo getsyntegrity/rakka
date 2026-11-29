@@ -61,7 +61,7 @@ impl RouterConfig {
 }
 
 /// `Deploy`: path, configuration, router, scope, dispatcher, mailbox and tags of one deployment.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct Deploy {
     path: String,
     config: Config,
@@ -85,6 +85,28 @@ impl Default for Deploy {
             mailbox: NO_MAILBOX_GIVEN.to_owned(),
             tags: Vec::new(),
         }
+    }
+}
+
+/// `{:?}` hides environment values (Q-CFG-37). The router, dispatcher and mailbox are plain strings that may have
+/// been read from the configuration, so they are not printed when the configuration holds an environment value.
+/// `Display` (`Deploy.toString`) is not redacted.
+impl std::fmt::Debug for Deploy {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut deploy = f.debug_struct("Deploy");
+        deploy
+            .field("path", &self.path)
+            .field("config", &self.config)
+            .field("scope", &self.scope)
+            .field("tags", &self.tags);
+        if self.config.holds_env() {
+            return deploy.finish_non_exhaustive();
+        }
+        deploy
+            .field("router_config", &self.router_config)
+            .field("dispatcher", &self.dispatcher)
+            .field("mailbox", &self.mailbox)
+            .finish()
     }
 }
 

@@ -13,14 +13,28 @@ use super::origin::Origin;
 /// Object: key -> stack of values (highest priority first).
 pub(crate) type Obj = BTreeMap<String, Vec<Val>>;
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub(crate) struct Val {
     /// Where the value was written; error messages and renders show it.
     pub origin: Origin,
     pub kind: Kind,
-    /// The text came from an environment variable or holds one: renders hide it (Q-CFG-37). Kept apart from the
-    /// origin, so that how origins are described never changes what is hidden.
+    /// The text came from an environment variable or holds one: `render_with_redactions` and `{:?}` hide it
+    /// (Q-CFG-37). Kept apart from the origin, so that how origins are described never changes what is hidden.
     pub holds_env: bool,
+}
+
+/// `{:?}` of a value that holds an environment variable does not print it (Q-CFG-37).
+impl std::fmt::Debug for Val {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut value = f.debug_struct("Val");
+        value.field("origin", &self.origin);
+        if self.holds_env {
+            value.field("kind", &format_args!("<env variable>"));
+        } else {
+            value.field("kind", &self.kind);
+        }
+        value.field("holds_env", &self.holds_env).finish()
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -171,6 +185,19 @@ impl Number {
 impl Val {
     pub(crate) fn new(line: u32, kind: Kind) -> Val {
         Val::with_origin(Origin::line(line), kind)
+    }
+
+    /// True when this value, or anything under it, holds an environment variable.
+    pub(crate) fn reaches_env(&self) -> bool {
+        self.holds_env
+            || match &self.kind {
+                Kind::List(items) => items.iter().any(Val::reaches_env),
+                Kind::Obj(fields) => fields.values().flatten().any(Val::reaches_env),
+                Kind::Concat(pieces) => pieces
+                    .iter()
+                    .any(|piece| matches!(piece, Piece::V(value) if value.reaches_env())),
+                _ => false,
+            }
     }
 
     pub(crate) fn with_origin(origin: Origin, kind: Kind) -> Val {
