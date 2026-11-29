@@ -3498,3 +3498,4 @@ sdl-to-dead-letters	scenario-suppressed-dead-letters	AC-REF-016	cited
 sdl-terminate-of-stopped	scenario-suppressed-dead-letters	AC-CELL-013.3,AC-MBX-021	cited
 sdl-pill-pending-close	scenario-suppressed-dead-letters	AC-CELL-011,AC-CELL-013.3	cited
 sdl-notice-dead-watcher	scenario-suppressed-dead-letters	AC-CELL-013.3	cited
+sdl-user-marker	scenario-suppressed-dead-letters	AC-REF-016	cited

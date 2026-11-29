@@ -389,9 +389,9 @@ MUTANTS = {
         "`loggingEnabled = false` is ignored",
     ),
     "pill-not-suppressed-from-dead-letters": (
-        "src/actor/system.rs",
-        "msg.is::<Terminated>() || msg.is::<PoisonPill>()",
-        "msg.is::<Terminated>()",
+        "src/event/mod.rs",
+        "message.is::<PoisonPill>()\n            || message.is::<Terminated>()",
+        "message.is::<Terminated>()",
         "a PoisonPill sent to a dead actor is published as DeadLetter (it is DeadLetterSuppression in Pekko)",
     ),
     "dead-letters-answers-a-watch-of-itself": (
@@ -3074,6 +3074,11 @@ MUTANTS = {
         'if envelope.message.is::<DeadLetter>() {',
         'if false {',
         'a DeadLetter told to a stopped actor is published again, so a dead-letter subscriber can loop (dl-sysmsg-after-close)'),
+    'declared-suppressed-types-are-not-recognised': (
+        'src/event/mod.rs',
+        '.contains(&(**message).type_id())',
+        '.contains(&message.type_id())',
+        'the type id of the Arc is looked up instead of the message type, so a declared type is a plain DeadLetter (sdl-user-marker)'),
 }
 
 # Mutants of the Python tools (tools/parity): killed by the unit tests of the tool, no replay needed.

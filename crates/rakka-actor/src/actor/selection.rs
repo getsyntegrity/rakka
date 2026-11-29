@@ -13,7 +13,7 @@ use std::sync::{Arc, Weak};
 use crate::actor::actor_ref::{ActorRef, InternalActorRef};
 use crate::actor::path::split_name_and_uid;
 use crate::actor::props::{ActorContext, ActorIdentity, AnyMessage, Identify};
-use crate::actor::system::{SystemInner, is_dead_letter_suppressed};
+use crate::actor::system::SystemInner;
 use crate::actor::{
     ActorPath, NumberFormatError, actor_path_extractor, relative_actor_path_elements,
 };
@@ -268,7 +268,7 @@ fn answer_not_found(
             actor_ref: None,
         };
         asker.tell_any(Arc::new(identity), None);
-    } else if !is_dead_letter_suppressed(&msg) {
+    } else if !system.events.suppresses(&msg) {
         // (without a sender Pekko throws on an `Identify`; here it is published: Q-REF-9, open)
         system.events.publish_dead_letter(DeadLetter {
             message: msg,

@@ -10,9 +10,7 @@ use std::time::Duration;
 
 use crate::actor::actor_ref::{ActorRef, InternalActorRef};
 use crate::actor::cell::{ActorCell, LocalActorRef};
-use crate::actor::props::{
-    Actor, ActorContext, ActorIdentity, AnyMessage, Identify, PoisonPill, Props,
-};
+use crate::actor::props::{Actor, ActorContext, ActorIdentity, AnyMessage, Identify, Props};
 use crate::actor::scheduler::{ParkWaiter, Scheduler, TimerHooks, Waiter};
 use crate::actor::selection::ActorSelection;
 use crate::actor::supervision::{
@@ -165,11 +163,6 @@ impl SystemInner {
     }
 }
 
-/// User-level messages marked `DeadLetterSuppression` in Pekko (`Terminated`, `PoisonPill`): never published as `DeadLetter`.
-pub(crate) fn is_dead_letter_suppressed(msg: &AnyMessage) -> bool {
-    msg.is::<Terminated>() || msg.is::<PoisonPill>()
-}
-
 /// `ActorIdentity(messageId, None)`: what `deadLetters` answers to the `Identify` of an actor that is not there.
 fn tell_no_such_actor(identify: &Identify, asker: &ActorRef, reply_sender: Option<ActorRef>) {
     let identity = ActorIdentity {
@@ -234,7 +227,7 @@ impl DeadLetters {
                     tell_no_such_actor(identify, sender, None);
                     return true;
                 }
-                is_dead_letter_suppressed(message)
+                self.events.suppresses(message)
             }
         };
         if suppressed {
@@ -270,7 +263,7 @@ impl InternalActorRef for DeadLetters {
             tell_no_such_actor(identify, asker, Some(asker.clone()));
         } else {
             let sender = sender.unwrap_or_else(|| me.clone());
-            if is_dead_letter_suppressed(&msg) {
+            if self.events.suppresses(&msg) {
                 self.publish_suppressed(msg, sender, me);
             } else {
                 self.events.publish_dead_letter(DeadLetter {
