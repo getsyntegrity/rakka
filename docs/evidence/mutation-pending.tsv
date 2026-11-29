@@ -118,3 +118,4 @@ slice/classic-cell-021-split-1	652bd51c	462	none	none	462 not run (Q-X-23); the 
 slice/classic-cell-021-split-2	7259d345	462	none	none	462 not run (Q-X-23); the whole corpus (cases changed), one recording, a probe and docs only, no production change	PENDING
 slice/classic-nostacktrace-1	8eb3dc3b	465	kill-is-no-no-stack-trace; death-pact-is-no-no-stack-trace; no-stack-trace-is-not-inherited (only no-stack-trace-is-not-inherited is a UNIT_MUTANTS entry; the other two need the nst-* cases of 2/2, so 1/2 must be merged with 2/2)	none	465 not run (Q-X-23)	PENDING
 slice/classic-nostacktrace-cases	b11452b2	465	none	none	465 not run (Q-X-23); the whole corpus (cases changed), recordings, a generator and a harness line, no production change	PENDING
+slice/classic-nostacktrace-send	12d7bff5	466	failed-send-of-a-no-stack-trace-drops-the-message	none	466 not run (Q-X-23); the whole corpus (cases, oracle and harness changed)	PENDING
