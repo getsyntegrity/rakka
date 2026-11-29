@@ -10,7 +10,6 @@ Entra: las filas listadas en la tabla de trazabilidad (inventario `docs/inventor
 
 - Spec 11 `AC-CELL-1` (`11-ac-cell-1.md`), por las filas AC-CELL-001.
 - Spec 18 `AC-FSM-1` (`18-ac-fsm-1.md`), por las filas AC-FSM-001.1, AC-FSM-001.2.
-- Spec 14 `AC-SUP-1` (`14-ac-sup-1.md`), por las filas AC-SUP-001.
 - Spec 04 `AC-REF-1` (`04-ac-ref-1.md`), por las filas AC-REF-007.1, AC-REF-007.2, AC-REF-011, AC-REF-013.
 - Spec 09 `AC-EVT-1` (`09-ac-evt-1.md`), por las filas AC-EVT-001.
 - Spec 13 `AC-SYS-1` (`13-ac-sys-1.md`), por las filas AC-SYS-004.

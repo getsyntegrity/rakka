@@ -348,7 +348,7 @@
 
 ## P21 SUP-FALLO
 
-11 filas; 14 decisiones distintas en sus filas: 11 respondidas, 0 bloqueantes, 3 propuestas.
+11 filas; 17 decisiones distintas en sus filas: 13 respondidas, 0 bloqueantes, 4 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -361,8 +361,11 @@
 | Q-SUP-3 | accepted (2026-11-26): aceptar (a): Throwable lleva un campo `cause: Option<Box<Throwable>>`; se acepta que rompe la construcción por literal. logFailure publica el mensaje de la… | 1: AC-SUP-018 | — | — | `classic-cell` |
 | Q-SUP-6 | accepted_with_changes (2026-11-28): ACCEPTED WITH CHANGES, alternativa (a). Supervisar los fallos recuperables que puedan representarse y capturarse en Rust. Preservar la clasificación… | 1: AC-SUP-001 | — | — | `classic-cell` |
 | Q-SUP-9 | accepted (2026-11-28): ACCEPTED, alternativa (a). Corregir la descripción del contrato SUP-010 para que represente fielmente el comportamiento de Pekko. No modificar Rakka… | 1: AC-SUP-010 | — | — | `classic-cell` |
+| Q-X-25 | accepted (2026-11-29): Cierre por dependencias semánticas específicas, generalizado a todo el inventario Classic. «Generalizo este criterio a todo el inventario Classic. Un contrato… | 1: AC-SUP-001 | — | — | `classic-foundation` |
+| Q-X-27 | accepted (2026-11-29): Ampliación de Q-X-25 a dependencias pending y partial. «Generalizo el criterio a contratos pending y partial de todo el inventario Classic. Una dependencia no… | 1: AC-SUP-001 | — | — | `classic-foundation` |
 | Q-X-4 | accepted_with_changes (2026-11-18): aceptar (A). virtualize y virtual-thread-start-number se aceptan y se ignoran con un warning. minimum-runnable sigue el default de 2.0.0 (-1). | 1: AC-SUP-010 | — | — | `transversal` |
 | Q-X-5 | accepted_with_changes (2026-11-18): aceptar (A). Documentar que con panic=abort no hay supervisión de panics. | 2: AC-SUP-001, AC-SUP-016 | — | — | `transversal` |
+| Q-CELL-14 | propuesta | 1: AC-SUP-001 | — | — | `classic-cell` |
 | Q-MBX-17 | propuesta | 1: AC-SUP-001 | — | — | `classic-dispatch` |
 | Q-SUP-14 | propuesta | 2: AC-CELL-021, AC-SUP-016 | — | — | `classic-cell` |
 | Q-SUP-4 | propuesta | 1: AC-SUP-018 | — | — | `classic-cell` |
@@ -1165,4 +1168,4 @@ Una agrupación (estado `group`) no admite respuesta ni impide cerrar. Estas fil
 
 ## Totales
 
-Total de pares unidad–decisión: 608 (321 respondidas, 0 bloqueantes, 287 propuestas).
+Total de pares unidad–decisión: 611 (323 respondidas, 0 bloqueantes, 288 propuestas).
