@@ -6,9 +6,9 @@ use crate::text_escape::escape_non_ascii_units;
 use std::hash::{BuildHasher, RandomState};
 
 use rakka_actor::actor::{
-    ActorPath, Address, ChildError, FromStringError, IllegalArgumentError, IllegalStateError,
-    InvalidActorNameError, MalformedUrlError, is_valid_path_element, relative_actor_path_elements,
-    validate_path_element,
+    ActorPath, Address, AddressParseError, ChildError, FromStringError, IllegalArgumentError,
+    IllegalStateError, InvalidActorNameError, MalformedUrlError, is_valid_path_element,
+    relative_actor_path_elements, validate_path_element,
 };
 
 /// Golden cases that depend on an open Owner question: not produced by Rust on
@@ -21,17 +21,6 @@ pub const PENDING: &[(&str, &str)] = &[
     (
         "CMPA-17 sort [pekko://a, akka://a@h:2, akka://a@h:1, pekko://a@:0, pekko://a:3]",
         "Q-PATH-1",
-    ),
-    // Pekko lets the NumberFormatException of an out-of-range embedded IPv4 octet escape from
-    // AddressFromURIString.apply; `Address::parse` reports MalformedURLException. Fixing it changes
-    // the public signature of `Address::parse`.
-    (
-        "AD-NFE-01 [pekko://sys@[::1.2.3.99999999999]:1]",
-        "Q-PATH-7",
-    ),
-    (
-        "AD-NFE-02 [pekko://sys@[1:2:3:4:5:6:1.2.3.2147483648]:1]",
-        "Q-PATH-7",
     ),
 ];
 
@@ -63,6 +52,7 @@ java_err!(
     IllegalArgumentError,
     IllegalStateError,
     InvalidActorNameError,
+    AddressParseError,
     FromStringError,
     ChildError
 );
@@ -482,6 +472,17 @@ fn parser_cases(c: &mut Cases) {
     ];
     for (i, s) in ad_in.iter().enumerate() {
         c.run(format!("AD-{:02} [{s}]", i + 1), || {
+            Ok(addr(&Address::parse(s)?))
+        });
+    }
+    for (i, s) in [
+        "pekko://sys@[::1.2.3.99999999999]:1",
+        "pekko://sys@[1:2:3:4:5:6:1.2.3.2147483648]:1",
+    ]
+    .iter()
+    .enumerate()
+    {
+        c.run(format!("AD-NFE-{:02} [{s}]", i + 1), || {
             Ok(addr(&Address::parse(s)?))
         });
     }
