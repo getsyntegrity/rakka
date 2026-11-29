@@ -355,6 +355,8 @@ final class Scenario {
       if (cfg.get("pre-restart-hold") != null) ctx.awaitHold((String) cfg.get("pre-restart-hold"));
       // `pre-restart-reply: message`: sent to `sender()`
       if (cfg.get("pre-restart-reply") != null) getSender().tell(cfg.get("pre-restart-reply"), getSelf());
+      // `pre-restart-forward`: the message being processed (an escalated `Failed` too) is sent by this actor to itself
+      if (Boolean.TRUE.equals(cfg.get("pre-restart-forward"))) message.ifPresent(m -> getSelf().tell(m, getSelf()));
       // `spawn-in-pre-restart`: children made before the default stops every child, these included
       spawnListed("spawn-in-pre-restart");
       if (Boolean.TRUE.equals(cfg.get("keep-children"))) return; // `keep-children`: like SupervisorTreeSpec, neither stops the children nor runs postStop
@@ -503,6 +505,8 @@ final class Scenario {
       // `throw-on: "@timeout"` fails on a ReceiveTimeout
       if (m instanceof org.apache.pekko.actor.ReceiveTimeout && throwsOn("@timeout")) throw new IllegalStateException("timeout");
       if (throwsOn(m)) throw new IllegalStateException((String) m);
+      // `throw-on: "@failed"` fails on a `Failed` that arrives as a user message
+      if (m instanceof org.apache.pekko.dispatch.sysmsg.Failed && throwsOn("@failed")) throw new IllegalStateException("failed");
       // `throw-class: {"<message>": "<kind>"}`: the message throws the throwable of that kind (`ThrownClasses`)
       @SuppressWarnings("unchecked") Map<String, String> classes = (Map<String, String>) cfg.get("throw-class");
       if (classes != null && classes.containsKey(m)) ThrownClasses.raise(classes.get(m), (String) m);
