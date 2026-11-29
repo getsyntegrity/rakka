@@ -81,7 +81,7 @@ reproduced and fixed (`classic-emergency-stop-red-green.md`).
 - The perpetrator taken from a `Failed` already handled, on paths other than those of row 7: no interrupted path of this row
   reaches it (`receive` has its own current message; a creation made again has stopped the old children).
 - The strategy of a cell with no instance: no clause decides without an instance.
-- Rows 10, 21 and 22 run `fault_suspend` and `fault_resume`, which send to the children while holding the children lock; by reading, what such a send throws bypasses `handleInvokeFailure` (`ActorCell.scala:542-544`) and can leave the actor wedged. And the `throwable_of` of `fail` is not guarded. Both need a second, independent failure (a send of the handling throwing), the same argument as row 17: no clause of this row makes a send throw. Both stay open on AC-SUP-001 and AC-SUP-016. Later: the two functions now send with no lock held (`classic-fault-propagation-red-green.md`, section 1).
+- Rows 10, 21 and 22 run `fault_suspend` and `fault_resume`, which send to the children while holding the children lock; by reading, what such a send throws bypasses `handleInvokeFailure` (`ActorCell.scala:542-544`) and can leave the actor wedged. And the `throwable_of` of `fail` is not guarded. Both need a second, independent failure (a send of the handling throwing), the same argument as row 17: no clause of this row makes a send throw. Both stay open on AC-SUP-001 and AC-SUP-016. Later: the two functions now send with no lock held (`classic-fault-propagation-red-green.md`, section 1), and what a system message throws is handed to `handleInvokeFailure` (section 2).
 
 ## Verdict (before the emergency stop was implemented)
 
