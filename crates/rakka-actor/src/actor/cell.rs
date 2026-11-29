@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex, PoisonError, Weak};
 use crate::actor::ActorPath;
 use crate::actor::actor_ref::{ActorRef, InternalActorRef};
 use crate::actor::children::{Children, SuspendReason};
-use crate::actor::fault::{Throwable, throw};
+use crate::actor::fault::{NO_STACK_TRACE, Throwable, throw};
 use crate::actor::props::{
     Actor, ActorContext, ActorIdentity, AnyMessage, Identify, Kill, PoisonPill, Props,
 };
@@ -565,12 +565,15 @@ impl ActorCell {
     }
 
     /// `ActorCell.handleException` for a failed dispatch (`Dispatch.scala:136-148`): the sender swallows the exception and reports
-    /// it, naming an interrupted send apart.
+    /// it, naming an interrupted send apart. The report of a `NoStackTrace` repeats its message.
     fn swallow_failed_send(&self, cause: Throwable) {
         let message = if cause.is_interruption() {
-            "interrupted during message send"
+            "interrupted during message send".to_owned()
+        } else if cause.is_a(NO_STACK_TRACE) {
+            let said = cause.message().unwrap_or("null");
+            format!("swallowing exception during message send: {said}")
         } else {
-            "swallowing exception during message send"
+            "swallowing exception during message send".to_owned()
         };
         report_dispatch_failure(
             &self.system.events,
@@ -578,7 +581,7 @@ impl ActorCell {
                 cause,
                 log_source: self.path.to_string(),
                 log_class: self.log_class(),
-                message: Some(message.to_owned()),
+                message: Some(message),
             },
         );
     }

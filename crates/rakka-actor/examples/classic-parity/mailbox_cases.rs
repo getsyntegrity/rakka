@@ -882,6 +882,7 @@ enum Fault {
     EnqueueOfUncaughtReport,
     CleanUp,
     InterruptedEnqueue,
+    KilledEnqueue(Option<&'static str>),
 }
 
 struct FaultyMailbox(Fault);
@@ -932,6 +933,12 @@ impl MessageQueue for FaultyQueue {
                 "java.lang.InterruptedException",
                 Some("enqueue boom"),
             ));
+        }
+        if let Fault::KilledEnqueue(message) = self.fault
+            && is_bad(&envelope)
+        {
+            let class = "org.apache.pekko.actor.ActorKilledException";
+            throw(Throwable::new(class, message));
         }
         self.inner.enqueue(receiver, envelope)
     }
@@ -2596,6 +2603,14 @@ pub fn rust_lines() -> Vec<(String, String)> {
         (
             "MBX-TQ-07 an enqueue that throws InterruptedException does not reach the caller of tell: the Error names the interrupted send",
             an_enqueue_that_throws_stays_with_the_send(Fault::InterruptedEnqueue),
+        ),
+        (
+            "MBX-TQ-08 an enqueue that throws a NoStackTrace: the Error repeats its message",
+            an_enqueue_that_throws_stays_with_the_send(Fault::KilledEnqueue(Some("enqueue boom"))),
+        ),
+        (
+            "MBX-TQ-09 an enqueue that throws a NoStackTrace without a message: the Error says null",
+            an_enqueue_that_throws_stays_with_the_send(Fault::KilledEnqueue(None)),
         ),
         (
             "MBX-TQ-02 a dequeue that throws ends the turn with an uncaught-error report: the thread survives and the queued messages are processed",

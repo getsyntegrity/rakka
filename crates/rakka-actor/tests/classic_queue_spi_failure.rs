@@ -29,6 +29,8 @@ enum Fault {
     EnqueueOfErrors,
     /// `enqueue` of "bad" throws `InterruptedException`.
     InterruptedEnqueue,
+    /// `enqueue` of "bad" throws `ActorKilledException`, a `NoStackTrace`, with this message.
+    KilledEnqueue(Option<&'static str>),
 }
 
 fn boom(what: &str) -> ! {
@@ -59,6 +61,12 @@ impl MessageQueue for FaultyQueue {
         if self.fault == Fault::InterruptedEnqueue && is_bad(&envelope) {
             let class = "java.lang.InterruptedException";
             throw(Throwable::new(class, Some("enqueue boom")));
+        }
+        if let Fault::KilledEnqueue(message) = self.fault
+            && is_bad(&envelope)
+        {
+            let class = "org.apache.pekko.actor.ActorKilledException";
+            throw(Throwable::new(class, message));
         }
         self.inner.enqueue(receiver, envelope)
     }
@@ -237,6 +245,30 @@ fn an_enqueue_that_is_interrupted_is_reported_as_an_interrupted_send() {
     scenario.wait_for_observed(&[
         "pekko://tq-interrupted/user/a|java.lang.InterruptedException: enqueue boom|interrupted during message send",
     ]);
+}
+
+/// `Dispatch.handleException` (`Dispatch.scala:143-146`) repeats the message of a `NoStackTrace` (cases `MBX-TQ-08..09`).
+#[test]
+fn a_failed_send_of_a_no_stack_trace_repeats_its_message() {
+    for (system, message, reported) in [
+        (
+            "tq-killed",
+            Some("enqueue boom"),
+            (": enqueue boom", "enqueue boom"),
+        ),
+        ("tq-silent", None, ("", "null")),
+    ] {
+        let scenario = Scenario::new(system, Fault::KilledEnqueue(message));
+        scenario.tell("a");
+        scenario.wait_for_log(&["a"]);
+        scenario.tell("bad");
+        scenario.tell("c");
+        scenario.wait_for_log(&["a", "c"]);
+        let (cause, suffix) = reported;
+        scenario.wait_for_observed(&[&format!(
+            "pekko://{system}/user/a|org.apache.pekko.actor.ActorKilledException{cause}|swallowing exception during message send: {suffix}"
+        )]);
+    }
 }
 
 #[test]
