@@ -68,6 +68,12 @@ ejecuta y la grabación de Typesafe Config no se toca. `replay.py`, `replay_subs
 Ninguna herramienta exige que la decisión esté en `owner-decisions.tsv`: sólo que su id exista en `register.tsv`.
 RED (2026-11-28), `test_approved_differences.py` antes de la implementación: `FAILED (failures=3, errors=4)`.
 
+La salida aprobada exige además el mismo stderr que la grabación, y `load_approved_differences` falla ante un caso
+repetido o presente también en `not-applicable.tsv` (que tampoco admite repetidos). RED (2026-11-28):
+`Ran 16 tests`, `FAILED (failures=5)`; GREEN: `OK`. Dos pruebas de caracterización, que pasaron desde el principio, fijan
+el conjunto aprobado (`co-0051`, `co-0053`, `co-0054`, decisión Q-CFG-37) y que cada texto aprobado sólo difiere de la
+grabación en valores entre comillas cambiados por `"<env variable>"`.
+
 ## Casos marcados
 
 `co-0051` (`${X}s`), `co-0053` (`y = ${X}s`, `x = ${y}${y}`) y `co-0054` (`[q${X}, ${X}]`). La salida aprobada es la

@@ -28,7 +28,16 @@ def load_not_applicable():
         rows = list(csv.DictReader(fh, delimiter="\t", quoting=csv.QUOTE_NONE))
     for r in rows:
         assert r["case"] and r["reason"] and r["decision"] and r["link"] and len(r["case"]) <= 24, f"{NA_FILE}: incomplete row {r}"
-    return {r["case"]: r for r in rows}
+    return rows_by_case(NA_FILE, rows)
+
+
+def rows_by_case(path, rows):
+    """-> {case: row}; a case listed twice is an error, never silently the last row."""
+    by_case = {}
+    for r in rows:
+        assert r["case"] not in by_case, f"{path}: {r['case']} is listed twice"
+        by_case[r["case"]] = r
+    return by_case
 
 
 @dataclasses.dataclass
@@ -342,7 +351,10 @@ def load_approved_differences():
         rows = list(csv.DictReader(fh, delimiter="\t", quoting=csv.QUOTE_NONE))
     for r in rows:
         assert r["case"] and r["decision"] and r["link"] and r["expected_stdout"], f"{path}: incomplete row {r}"
-    return {r["case"]: r for r in rows}
+    marks = rows_by_case(path, rows)
+    both = sorted(marks.keys() & load_not_applicable().keys()) if marks else []
+    assert not both, f"{path}: also listed as not applicable: {', '.join(both)}"
+    return marks
 
 
 def run_recording(binary, base):
@@ -356,13 +368,15 @@ def run_recording(binary, base):
 
 
 def is_approved_output(binary, case, mark, cases_dir=None):
-    """True only when `binary` ends as the recording did and prints exactly the approved text, which is not Pekko's."""
+    """True only when `binary` ends as the recording did, writes the recorded stderr and prints exactly the approved text,
+    which is not Pekko's. A recording without a stderr file recorded none."""
     base = os.path.join(cases_dir or os.path.join(ROOT, "rust", "app-cases"), case)
     expected = (mark["expected_stdout"] + "\n").encode()
     if expected == read_bytes(base + ".stdout"):
         return False
+    expected_stderr = read_bytes(base + ".stderr") if os.path.isfile(base + ".stderr") else b""
     recording, run = run_recording(binary, base)
-    return run.returncode == recording["status"]["code"] and run.stdout == expected
+    return run.returncode == recording["status"]["code"] and run.stdout == expected and run.stderr == expected_stderr
 
 
 def judge_approved_differences(binary, marks, failing, cases_dir=None):
