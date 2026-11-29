@@ -671,7 +671,12 @@ impl ActorCell {
                 } else if m.is_deferred_in(before) {
                     self.st.lock().unwrap().deferred.push(m);
                 } else {
-                    self.system_invoke(m);
+                    // `systemInvoke`'s `catch` (`ActorCell.scala:542-544`): what a system message throws is a failure of this
+                    // actor, and the rest of the batch is still processed
+                    // AssertUnwindSafe: as in `fail`; the cell holds no lock across what can throw
+                    if let Err(thrown) = catch_unwind(AssertUnwindSafe(|| self.system_invoke(m))) {
+                        self.handle_invoke_failure(throwable_of(thrown));
+                    }
                 }
                 // the state went down: what was deferred goes before the rest of the batch
                 if self.delivery_state() < before {

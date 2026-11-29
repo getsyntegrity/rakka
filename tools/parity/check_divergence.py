@@ -2791,6 +2791,11 @@ MUTANTS = {
         'let children = self.children.lock().unwrap().children(); // a snapshot, as in `fault_suspend`\n        for k in children {',
         'let guard = self.children.lock().unwrap();\n        for k in guard.children() {',
         'user code that reads the children during a send deadlocks the resuming actor (classic_fault_propagation)'),
+    'a-throwing-system-message-is-not-a-failure-of-the-actor': (
+        'src/actor/cell.rs',
+        'self.handle_invoke_failure(throwable_of(thrown));\n                    }',
+        'resume_unwind(thrown);\n                    }',
+        'what a system message throws reaches the uncaught handler and the rest of the batch is lost (fp-suspend-send-fails, fp-resume-send-fails)'),
 }
 
 # Mutants of the Python tools (tools/parity): killed by the unit tests of the tool, no replay needed.

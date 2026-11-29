@@ -8,7 +8,7 @@ use rakka_actor::dispatch::message_queue::{Envelope, MailboxType, MessageQueue, 
 use rakka_actor::event::DeadLetter;
 
 /// A panic payload whose disposal panics: with another payload like itself, then with the exception of the report.
-struct Unreportable(u32);
+pub struct Unreportable(pub u32);
 
 impl Drop for Unreportable {
     fn drop(&mut self) {

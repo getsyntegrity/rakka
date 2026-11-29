@@ -6,7 +6,7 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
-use common::{Gate, RunningSystem, snapshot_of, wait_until};
+use common::{Gate, RunningSystem, settle_for_absence, snapshot_of, wait_until};
 
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -248,4 +248,43 @@ fn a_queue_may_reach_a_child_of_an_actor_that_is_suspending_its_children() {
 #[test]
 fn a_queue_may_reach_a_child_of_an_actor_that_is_resuming_its_children() {
     queue_reaches_a_child_of_p("reentrant-resume", During::Resume);
+}
+
+/// A panic payload whose disposal panics: with another payload like itself, then with the exception of the report. As in
+/// `classic_emergency_stop`, it is pathological on purpose: no ordinary failure of user code is known to escape a send, and
+/// it escapes only because the cell does not guard the disposal of a payload that a disposal raised.
+struct Unreportable(u32);
+impl Drop for Unreportable {
+    fn drop(&mut self) {
+        if self.0 > 0 {
+            std::panic::resume_unwind(Box::new(Unreportable(self.0 - 1)));
+        }
+        throw(Throwable::illegal_state("unreportable"));
+    }
+}
+
+/// The send of "p" to "a" throws: "p" handles that as a failure of its own, and its supervisor decides about it
+/// (`ActorCell.scala:542-544`). Expected values: `fp-suspend-send-fails` and `fp-resume-send-fails`.
+fn a_send_of_p_fails(name: &str, during: During) -> (RunningSystem, Arc<World>) {
+    let system = RunningSystem::create(name);
+    let world = Arc::new(World::default());
+    suspend_and_resume_p(&system, &world, during, || {
+        std::panic::resume_unwind(Box::new(Unreportable(1)));
+    });
+    world.wait_for("decided p: java.lang.IllegalStateException");
+    world.wait_for("p ping");
+    settle_for_absence();
+    (system, world)
+}
+
+#[test]
+fn a_suspend_that_cannot_be_sent_fails_the_actor_and_leaves_nobody_suspended() {
+    let (_system, world) = a_send_of_p_fails("failing-suspend", During::Suspend);
+    world.wait_for("b ping");
+}
+
+/// "b" is not asserted: Pekko leaves it suspended (`fp-resume-send-fails`; Q-SUP-15, proposed).
+#[test]
+fn a_resume_that_cannot_be_sent_fails_the_actor_which_its_supervisor_resumes() {
+    a_send_of_p_fails("failing-resume", During::Resume);
 }

@@ -12,7 +12,8 @@ import org.apache.pekko.dispatch.MessageQueue;
 import scala.Option;
 
 /** The mailbox of the `hooked-dead-letters` subscriber: on the `nth` `DeadLetter` of a message sent to "a", on the thread
- *  that sends that message, it does `then` (AC-SUP-001): `select` sends through a selection to "b", a sibling of "a". */
+ *  that sends that message, it does `then` (AC-SUP-001): `select` sends through a selection to "b", a sibling of "a";
+ *  `refuse` throws what `Refusing` throws, which cannot be reported. */
 public final class Hooked implements MailboxType {
   private final int nth;
   private final String then;
@@ -24,7 +25,7 @@ public final class Hooked implements MailboxType {
 
   static String hocon() {
     StringBuilder all = new StringBuilder();
-    for (String then : new String[] {"select"})
+    for (String then : new String[] {"select", "refuse"})
       for (int nth = 1; nth <= 2; nth++)
         all.append("pilot-hooked-" + then + "-" + nth + " { mailbox-type = \"pilot.Hooked\", nth = " + nth + ", then = " + then + " }\n");
     return all.toString();
@@ -36,8 +37,10 @@ public final class Hooked implements MailboxType {
     return new MessageQueue() {
       @Override public void enqueue(ActorRef receiver, Envelope envelope) {
         if (envelope.message() instanceof DeadLetter dead && dead.recipient().path().name().equals("a")
-            && seen.incrementAndGet() == nth)
+            && seen.incrementAndGet() == nth) {
+          if (then.equals("refuse")) throw new Refusing.Unreadable(2);
           system.get().actorSelection("/user/top/g/p/b").tell("from-queue", ActorRef.noSender());
+        }
         queue.add(envelope);
       }
       @Override public Envelope dequeue() { return queue.poll(); }
