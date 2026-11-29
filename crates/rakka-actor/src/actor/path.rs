@@ -29,8 +29,9 @@ pub fn relative_actor_path_elements(s: &str) -> Result<Option<Vec<String>>, Numb
 
 /// `ActorPathExtractor.unapply`: the address of a URI and its non-root elements, the raw `#fragment` kept on the last one.
 /// Errors as [`relative_actor_path_elements`] does.
-#[doc(hidden)]
-pub fn actor_path_extractor(s: &str) -> Result<Option<(Address, Vec<String>)>, NumberFormatError> {
+pub(crate) fn actor_path_extractor(
+    s: &str,
+) -> Result<Option<(Address, Vec<String>)>, NumberFormatError> {
     Ok(uri_unless_malformed(s)?.and_then(|uri| {
         let elements = split(uri.raw_path.as_deref()?, uri.raw_fragment.as_deref());
         Some((

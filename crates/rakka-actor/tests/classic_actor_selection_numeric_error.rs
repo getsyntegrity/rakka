@@ -1,7 +1,7 @@
 // Derived from Apache Pekko 2.0.0 actor/src/main/scala/org/apache/pekko/actor/ActorSelection.scala, ActorRefProvider.scala and Address.scala (Apache-2.0).
 //! `actorSelection` of a path whose IPv6 literal embeds an IPv4 octet that is no `int`: the `NumberFormatException`
-//! reaches the caller and nothing else happens. Expected values were observed from Pekko 2.0.0 (recorded cases
-//! `sel-numeric-error` and `sel-numeric-context`).
+//! reaches the caller and nothing else happens; other unusable URIs select under `deadLetters`. Expected values were
+//! observed from Pekko 2.0.0 (recorded cases `sel-numeric-error`, `sel-numeric-context` and `sel-invalid-uri`).
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
@@ -104,6 +104,37 @@ fn system_actor_selection_returns_the_error_and_publishes_nothing() {
     );
 }
 
+/// Recorded case `sel-invalid-uri`: what is not a `NumberFormatException` is not returned. `ActorPathExtractor` gives no
+/// address (invalid host, opaque URI without a raw path, syntax error) and the selection is under `deadLetters`.
+#[test]
+fn actor_selection_of_an_absolute_uri_without_an_address_selects_dead_letters() {
+    let (system, dead) = system_with_dead_letter_probe();
+    let (sender, _) = spawn(&system, "r");
+    let (parent, received) = spawn(&system, "p");
+
+    for (path, msg) in [
+        ("pekko://sys@in_valid:1/user/p", "invalid-address"),
+        ("pekko:sys", "opaque"),
+        ("pekko://sys/user/p q", "syntax"),
+    ] {
+        system
+            .actor_selection(path)
+            .expect("a selection, not an error")
+            .tell(msg, Some(&sender));
+    }
+    parent.tell("barrier", None);
+
+    assert_eq!(lines(&received, 1), ["received barrier"]);
+    assert_eq!(
+        lines(&dead, 3),
+        [
+            "dead invalid-address from /user/r to /deadLetters",
+            "dead opaque from /user/r to /deadLetters",
+            "dead syntax from /user/r to /deadLetters",
+        ]
+    );
+}
+
 #[test]
 fn context_actor_selection_returns_the_error_and_the_actor_keeps_receiving() {
     let (system, dead) = system_with_dead_letter_probe();
@@ -129,7 +160,7 @@ fn context_actor_selection_returns_the_error_and_the_actor_keeps_receiving() {
     actor.tell(Run(Box::new(select)), None);
     actor.tell("barrier", None);
 
-    // no restart and no message lost: the same actor receives what was sent behind the failed selections
+    // the actor receives what was sent behind the failed selections
     assert_eq!(lines(&received, 1), ["received barrier"]);
     let errors = std::mem::take(&mut *errors.lock().unwrap());
     let [relative, absolute] = <[_; 2]>::try_from(errors).unwrap();

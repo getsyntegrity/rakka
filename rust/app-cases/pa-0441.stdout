@@ -1,1 +1,0 @@
-AP-05 [akka://my_sys@host:1234/some/ref] -> ok some str=[akka://my_sys@host:1234] protocol=[akka] system=[my_sys] host=[host] port=[1234] local=false global=true hostPort=[my_sys@host:1234] elems=([some],[ref])

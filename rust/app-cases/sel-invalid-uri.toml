@@ -1,4 +1,4 @@
 bin.name = "classic-parity"
-args = ["path-address-case"]
+args = ["scenario"]
 status.code = 0
 fs.sandbox = true
