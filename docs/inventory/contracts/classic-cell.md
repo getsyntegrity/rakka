@@ -1361,6 +1361,11 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko` @ 9a54d1294c3ac7821bbed3c940769c3d5
 - **Oráculo**: jshell contra Pekko 1.7.1 (jars oficiales).
 - **Decisiones**: Q-X-5
 - **Notas**: Q-X-5. [2026-10-31 cierre documental] Corrección: `handleInvokeFailure` NO consulta `isFailed` para decidir si suspende: siempre ejecuta `suspendNonRecursive()` y `suspendChildren(exceptFor = skip ++ childrenNotToSuspend)` y envía `Failed` al padre (FaultHandling.scala:215-234). `isFailed` sólo decide la marca y el conjunto `skip`: `setFailed(child); skip = {child}` si el mensaje en curso es un `Failed` de un hijo y la celda no estaba fallada; `setFailed(self); skip = {}` si no estaba fallada y el fallo es propio; si ya estaba fallada, `skip = {}` y no cambia la marca. Que un actor fallado "no falle de nuevo" (comentario de FaultHandling.scala:57-59) se debe a que el mailbox suspendido no procesa mensajes de usuario y a que `Failed` se difiere en estado Suspended (AC-CELL-013.2), no a una guarda. Los fallos de constructor/preStart de un restart sí cuentan como fallos nuevos.
+- **Actualización 2026-11-29 (Q-SUP-15, aceptada con cambios)**:
+  - Comportamiento (paridad conservada inicialmente): si el envío de un `Resume` a un hijo lanza en `resumeChildren`, es un fallo del propio padre, que vuelve a suspenderse y a suspender a sus hijos; el único `Resume` posterior quita una de las dos suspensiones y ese hijo y los siguientes quedan suspendidos (FaultHandling.scala:136-153,214-245; ActorCell.scala:542-544).
+  - Reproducción determinista: `tests/classic_fault_propagation.rs::a_resume_that_cannot_be_sent_fails_the_actor_and_leaves_the_unreached_child_suspended` y caso grabado `fp-resume-send-fails` (Pekko 2.0.0).
+  - Riesgo: suspensión permanente; ningún paso del manejo de ese fallo reanuda a esos hijos. El único disparador conocido es patológico; no se afirma que sea el único camino.
+  - No es un comportamiento deseable ni una exclusión general; una mejora deliberada respecto de Pekko se evalúa por separado.
 
 ### AC-SUP-002: El padre sólo actúa ante Failed de un hijo actual con uid coincidente
 

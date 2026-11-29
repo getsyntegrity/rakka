@@ -34,7 +34,7 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 
 **Dependencias.** Ninguna fila. Externas: `scala.concurrent.duration.{Duration, FiniteDuration}`, `java.util.concurrent.TimeUnit`. Consumidores: AC-ASK-001, AC-CFG-002 (CreationTimeout, UnstartedPushTimeout, LoggerStartTimeout).
 
-**Equivalente Rust propuesto y diferencias observables.** `pub struct Timeout(i64)` (`Copy`, `PartialEq`, `Eq`, `Hash`; campo privado; invariante único |nanos| <= 2^63-1) con `Timeout::ZERO`, `Timeout::new(nanos: i64) -> Result<Timeout, IllegalArgumentError>`, `Timeout::of(length: i64, TimeUnit) -> Result<Timeout, IllegalArgumentError>`, `impl TryFrom<std::time::Duration> for Timeout` (`Error = ArithmeticError`) y `as_nanos() -> i64`. Implementado en crates/rakka-actor/src/util/timeout.rs (decisión Q-UTIL-1 del Owner, 2026-10-31). Diferencias observables que quedan: `Debug` no conserva la unidad (Q-UTIL-2, abierta); `std::time::Duration` no puede ser negativa, así que los negativos se construyen con `new`/`of`, no con `try_from`.
+**Equivalente Rust propuesto y diferencias observables.** `pub struct Timeout(i64)` (`Copy`, `PartialEq`, `Eq`, `Hash`; campo privado; invariante único |nanos| <= 2^63-1) con `Timeout::ZERO`, `Timeout::new(nanos: i64) -> Result<Timeout, IllegalArgumentError>`, `Timeout::of(length: i64, TimeUnit) -> Result<Timeout, IllegalArgumentError>`, `impl TryFrom<std::time::Duration> for Timeout` (`Error = ArithmeticError`) y `as_nanos() -> i64`. Implementado en crates/rakka-actor/src/util/timeout.rs (decisión Q-UTIL-1 del Owner, 2026-10-31). Diferencias observables que quedan: `Debug` no conserva la unidad (Q-UTIL-2, aceptada el 2026-11-18); `std::time::Duration` no puede ser negativa, así que los negativos se construyen con `new`/`of`, no con `try_from`.
 
 **Aserciones.**
 - A1 `Timeout(testTimeout)` implícito en `echo ? "hallo"` a un actor que no responde falla con `AskTimeoutException` dentro de testTimeout+leeway: ActorTimeoutSpec.scala:34-39 (la aserción es de ask, AC-ASK-001).
@@ -2379,7 +2379,7 @@ Desviación deliberada de la correspondencia: ningún elemento interno cambia de
 
 ## AC-UTIL-022 — UnsynchronizedByteArrayInputStream, ByteStringInputStream y ByteBufferCleaner
 
-*unidad UTIL · visibilidad internal-required · analysis=extracted · impl=pending · validation=pending*
+*unidad UTIL · visibilidad internal-required · analysis=extracted · impl=partial · validation=oracle+spec*
 
 **Contrato observable.** `UnsynchronizedByteArrayInputStream` (copiada de commons-io): `InputStream` sobre un array con `mark/reset` y sin sincronización. `ByteBufferCleaner`: libera explícitamente `ByteBuffer`s directos (`clean`, `isSupported`). Los adaptadores de `ByteString` están en AC-UTIL-006.5.
 
@@ -2951,7 +2951,7 @@ Desviación deliberada de la correspondencia: ningún elemento interno cambia de
 
 ## AC-CFG-009 — guardian-supervisor-strategy, creation-timeout, unstarted-push-timeout, typed.timeout
 
-*unidad CFG · visibilidad public · analysis=extracted · impl=pending · validation=pending*
+*unidad CFG · visibilidad public · analysis=extracted · impl=partial · validation=oracle*
 
 **Contrato observable.** `guardian-supervisor-strategy` (FQCN de un SupervisorStrategyConfigurator), `creation-timeout`, `unstarted-push-timeout` y `typed.timeout`.
 
@@ -2986,6 +2986,8 @@ Desviación deliberada de la correspondencia: ningún elemento interno cambia de
 ---
 
 **Actualización P08 (2026-11-19, Pekko 2.0.0).** Rust: `Settings::{supervisor_strategy_class, creation_timeout, unstarted_push_timeout}` (el nombre del configurador se resuelve por registro, Q-X-2); casos grabados cs-* SET-GUARDIAN y SET-TO (A1, A3). ⚠ `pekko.actor.typed.timeout` no existe en 2.0.0 (TypedActor se eliminó: ni `reference.conf` ni los casos KEY de P07 la tienen), la parte `typed.timeout` del contrato no aplica. Queda `partial`: A2 (StoppingSupervisorStrategy en el guardián, ActorSystemSpec) necesita el sistema con guardianes configurables (AC-SUP-014, AC-REF-020); Q-CFG-15 (aceptada con cambios 2026-11-28, antes propuesta; origen de entorno y de archivo pendiente) afecta a los textos de error grabados.
+
+**Nota 2026-11-29.** Superado lo anterior sobre A2: caso `gs-stop-spec` y `tests/classic_guardian_strategy.rs`. Q-CFG-15: el origen de entorno está implementado (`docs/evidence/config-env-origin.md`); el de archivo es de AC-CFG-001. La fila sigue `partial`.
 
 ## AC-CFG-010 — serialize-messages, serialize-creators, no-serialization-verification-needed-class-prefix
 
@@ -3139,6 +3141,8 @@ Desviación deliberada de la correspondencia: ningún elemento interno cambia de
 **Oráculo.** Sí: `oracle/run.sh deployer-ids|deployer-all|deployer-case` (`DeployerOracle.java`, 60 ids: 58 guiones `DL` de `deployer.tsv` y 2 de concurrencia `DC` con barrera). Ejecuta el `Deployer` real de Pekko 2.0.0 con su índice vaciado por reflexión (el constructor ya despliega las entradas `/IO-DNS/*` de `reference.conf`, que es AC-CFG-012.1). Un sustituto UTF-16 suelto en una ruta está fuera del dominio `&str` (Q-X-17): ningún guion lo usa (la pareja de sustitutos sí, DL-40).
 
 **Actualización P10 PR 2 (2026-11-20).** Rust: `actor::Deployer` (`actor/deployer.rs`) con `deploy`, `lookup` y `lookup_path`. `deploy` divide con la semántica de `String.split("/")` de Java (se conserva el vacío inicial, se pierden los finales, `"/"` no da ningún elemento), descarta el primero, rechaza un elemento vacío y valida los demás antes de tocar el índice; el índice es una instantánea inmutable y el alta es el `compareAndSet` literal de Pekko (se construye el índice nuevo desde la instantánea y se intercambia solo si sigue vigente; si no, se reintenta), con un `Mutex` que guarda solo el intercambio: no se pierde ninguna alta y `lookup` no espera. Sigue `partial`: falta AC-CFG-012.1 (leer `pekko.actor.deployment`) y AC-UTIL-009 sigue `partial` (Q-UTIL-21, orden entre dos `prefix*` que coinciden, aceptada (c) el 2026-11-27).
+
+**Nota 2026-11-29.** AC-UTIL-009 está `done`: la frase anterior queda superada. La fila sigue `partial` (AC-CFG-012.1).
 
 **Decisiones.** Q-UTIL-8, Q-UTIL-21 (aceptada).
 
@@ -3623,7 +3627,7 @@ Desviación deliberada de la correspondencia: ningún elemento interno cambia de
 
 ## AC-CFG-018 — Settings.amendSlf4jConfig: `pekko.use-slf4j` agrega Slf4jLogger/Slf4jLoggingFilter a loggers
 
-*unidad CFG · visibilidad internal-required · analysis=extracted · impl=pending · validation=pending*
+*unidad CFG · visibilidad internal-required · analysis=extracted · impl=partial · validation=oracle*
 
 **Contrato observable.** Adaptación de la config para que Typed use SLF4J por defecto: sólo si `pekko.use-slf4j` es true y la clase del logger existe.
 
@@ -3656,6 +3660,8 @@ Desviación deliberada de la correspondencia: ningún elemento interno cambia de
 ---
 
 **Actualización P08 (2026-11-19, Pekko 2.0.0).** Rust: `config::amend_slf4j_config(&Config, is_registered)` (`is_registered` es `dynamicAccess.classIsOnClasspath`: si hay una fábrica registrada con ese nombre, Q-X-2/Q-X-7 (A)); 45 casos grabados cs-* AMEND (22 configuraciones por 2 estados del classpath, más una doble aplicación) contra `Settings.amendSlf4jConfig` de Pekko 2.0.0: A1, A2 y A3. Queda `partial`: Q-CFG-15 (aceptada con cambios 2026-11-28, antes propuesta; origen de entorno y de archivo pendiente) afecta a los textos de error grabados; `ActorSystem::create_with_settings` aún no llama a esta función (AC-SYS) y el registro de fábricas (AC-CFG-016) no existe: el predicado es un parámetro.
+
+**Nota 2026-11-29.** `ActorSystem::create_from_config` sí llama a `amend_slf4j_config` (predicado en falso; casos cs-0251, cs-0253). Q-CFG-15: el origen de entorno está implementado; el de archivo es de AC-CFG-001. La fila sigue `partial`.
 
 ## AC-CFG-019 — Validación de la config contra reference.conf (`checkValid` con `internal-dispatcher` excluido)
 
