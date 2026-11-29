@@ -3,7 +3,7 @@
 Branches `slice/classic-emergency-stop-ready-1` (production and its tests), `-ready-2` (cycle breaking, this file, the matrix)
 and `-ready-3` (recorded cases, harness, inventory and decisions), stacked on `d789145b` (same tree as `176fdd2d`). They replace
 the local `slice/classic-emergency-stop-1..3` and `-final-1..3`, which are kept. Owner, 2026-11-28: implementing the emergency stop is authorized.
-Q-SUP-13 is not registered and is not answered here.
+When this was written Q-SUP-13 was not registered. Earlier state: this was written before Q-SUP-13 was decided (2026-11-28, owner-decisions.tsv): AC-SUP-016 is implemented, it is not a necessary dependency of AC-CELL-021, and AC-CELL-021 is `done`.
 
 ## The defect, reproduced before any production change
 
