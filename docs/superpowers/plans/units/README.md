@@ -8,7 +8,7 @@ Orden de ejecución, dependencias resueltas y estado. Regenerar con `python3 -I 
 |---|---|---|---|---|---|
 | 01 | [AC-PATH-1](01-ac-path-1.md) | 3 | 1 | pendiente de decisiones | 02 |
 | 02 | [AC-UTIL-1](02-ac-util-1.md) | 18 | 3 | pendiente de decisiones | 03, 20, 08, 15, 07 |
-| 03 | [AC-CFG-1](03-ac-cfg-1.md) | 23 | 4 | pendiente de decisiones | 08, 15, 12, 19, 04, 13, 20, 18 |
+| 03 | [AC-CFG-1](03-ac-cfg-1.md) | 22 | 4 | pendiente de decisiones | 08, 15, 12, 19, 04, 13, 20, 18 |
 | 04 | [AC-REF-1](04-ac-ref-1.md) | 29 | 5 | pendiente de decisiones | 05, 10, 03, 16, 08, 12, 11, 01, 20 |
 | 05 | [AC-MBX-1](05-ac-mbx-1.md) | 23 | 4 | pendiente de decisiones | 10, 06, 08, 03, 18, 04 |
 | 06 | [AC-DSP-1](06-ac-dsp-1.md) | 25 | 5 | pendiente de decisiones | 05, 03, 18, 08, 10 |

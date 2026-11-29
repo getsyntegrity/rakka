@@ -3149,6 +3149,7 @@ Desviación deliberada de la correspondencia: ningún elemento interno cambia de
 
 **Decisiones.** Q-UTIL-8, Q-UTIL-21 (aceptada).
 
+**Actualización 2026-11-29.** La fila no necesita ninguna cláusula pendiente de AC-CFG-012.1 (Q-X-25); DeployerSpec.scala:163-182 y :216-229 portados. Evidencia: docs/evidence/slices/classic-s100-cheap-cfg-012-2.md.
 
 ---
 
