@@ -224,6 +224,7 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 - A2 el render antepone el origen de cada valor de texto (`# String: <línea>`) y de variable de entorno (`# env variables`, valor oculto): RW-01..06 (cubierta; A1 sigue vigente).
 - A3 el render de un valor leído de un archivo antepone `# <ruta>: <línea>`, con el texto que dé Typesafe Config 1.4.9 para un archivo: **pendiente** (sin implementar ni medir). Depende de AC-CFG-001 A6.
 - **DEFECTO ABIERTO: fuga de redacción (A1 incumplida).** Visto por lectura, sin ejecutar: `fold_pieces` (`crates/rakka-actor/src/config/resolve.rs`) crea la concatenación con el origen de su primera pieza; en `"prefijo-"${?SECRETO}` la primera pieza es texto, el valor pierde el origen de entorno (línea 0) y `render_with_redactions` lo imprime en claro bajo `# String: N`. RW-02 sólo cubre el valor de entorno suelto. Pendiente: test que lo reproduzca (RED), medir con el oráculo el texto de Typesafe y corregir. La fila sigue `partial`.
+- **Corregido el 2026-11-28 (Q-CFG-37).** A1 vale en cualquier orden: se oculta todo valor que sale de una variable de entorno o la contiene (RED observado; `docs/evidence/config-env-redaction.md`). Typesafe Config lo mostraría: diferencia sólo por seguridad. La fila sigue `partial`.
 
 ## AC-UTIL-003.1 — Done (singleton de finalización sin valor)
 
