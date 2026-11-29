@@ -207,8 +207,8 @@ MUTANTS = {
     ),
     "identify-of-a-dead-actor-also-published": (
         "src/actor/system.rs",
-        "tell_no_such_actor(identify, &d.sender, None);\n                true",
-        "tell_no_such_actor(identify, &d.sender, None);\n                false",
+        "tell_no_such_actor(identify, sender, None);\n                    return true;",
+        "tell_no_such_actor(identify, sender, None);\n                    return false;",
         "an `Identify` sent to a stopped actor is answered and also published as a dead letter",
     ),
     "identify-of-dead-letters-loses-reply-sender": (
@@ -389,9 +389,9 @@ MUTANTS = {
         "`loggingEnabled = false` is ignored",
     ),
     "pill-not-suppressed-from-dead-letters": (
-        "src/actor/system.rs",
-        "msg.is::<Terminated>() || msg.is::<PoisonPill>()",
-        "msg.is::<Terminated>()",
+        "src/event/mod.rs",
+        "message.is::<PoisonPill>()\n            || message.is::<Terminated>()",
+        "message.is::<Terminated>()",
         "a PoisonPill sent to a dead actor is published as DeadLetter (it is DeadLetterSuppression in Pekko)",
     ),
     "dead-letters-answers-a-watch-of-itself": (
@@ -2005,6 +2005,24 @@ MUTANTS = {
         '"Actor name in deployment [{path}] must be empty"',
         "the message of an empty element of a deployment path is wrong",
     ),
+    "input-stream-copies-the-bytes-handed-over": (
+        "src/util/byte_string/streams.rs",
+        "            end_of_data: data.len(),\n            data,\n",
+        "            end_of_data: data.len(),\n            data: Bytes::copy_from_slice(&data),\n",
+        "the stream reads a copy of the bytes it was handed, which Pekko's does not",
+    ),
+    "actor-of-ignores-a-refused-reservation": (
+        "src/actor/cell.rs",
+        "        self.children.lock().unwrap().reserve(&name)?;\n",
+        "        self.children.lock().unwrap().reserve(&name).ok();\n",
+        "a creation goes on although the name is taken or the cell no longer takes names",
+    ),
+    "remote-deployment-prefix-is-another-text": (
+        "src/util/error_messages.rs",
+        '= "configuration requested remote deployment";',
+        '= "configuration requests remote deployment";',
+        "the prefix the Typed adapter recognises a refused remote deployment by is not Pekko's text (uc-0568)",
+    ),
     # --- slice P10 (AC-CFG-012.1): the Deployer built from pekko.actor.deployment ---
     "deployer-entry-ignores-the-default-section": (
         "src/actor/deployer.rs",
@@ -2662,6 +2680,66 @@ MUTANTS = {
         "write!(f, \"Actor[{}]\", self.path())",
         "the text of a ref has no `#uid`, so two incarnations of a path print alike",
     ),
+    "ref-text-prints-an-undefined-uid": (
+        "src/actor/actor_ref.rs",
+        "write!(f, \"Actor[{}]\", self.path().to_serialization_format())",
+        "write!(f, \"Actor[{}#{}]\", self.path(), self.path().uid())",
+        "the text of a ref without a uid (`deadLetters`) ends in `#0` (ref-text)",
+    ),
+    "ref-order-ignores-the-uid": (
+        "src/actor/actor_ref.rs",
+        "a.pekko_compare(b).then_with(|| a.uid().cmp(&b.uid()))",
+        "a.pekko_compare(b)",
+        "two incarnations of one path compare Equal although they are not equal (ref-order-incarnation)",
+    ),
+    "ref-order-takes-the-uid-first": (
+        "src/actor/actor_ref.rs",
+        "a.pekko_compare(b).then_with(|| a.uid().cmp(&b.uid()))",
+        "a.uid().cmp(&b.uid()).then_with(|| a.pekko_compare(b))",
+        "references of different paths are ordered by their random uids instead of their paths (ref-order)",
+    ),
+    "selection-equality-ignores-the-anchor": (
+        "src/actor/selection.rs",
+        "self.anchor == other.anchor && self.elements == other.elements",
+        "self.elements == other.elements",
+        "selections from different actors, or incarnations, with the same elements are equal (st-compare, st-incarnation)",
+    ),
+    "selection-equality-ignores-the-elements": (
+        "src/actor/selection.rs",
+        "self.anchor == other.anchor && self.elements == other.elements",
+        "self.anchor == other.anchor",
+        "every selection from one actor is equal to the others (st-compare)",
+    ),
+    "selection-hash-ignores-the-elements": (
+        "src/actor/selection.rs",
+        "self.elements.hash(state);",
+        "",
+        "selections from one actor all share a hash code (st-compare)",
+    ),
+    "selection-text-omits-the-uid": (
+        "src/actor/selection.rs",
+        "let anchor = self.anchor.path().to_serialization_format();",
+        "let anchor = self.anchor.path();",
+        "the text of a selection does not carry the uid of its anchor (st-context)",
+    ),
+    "selection-format-doubles-the-root-slash": (
+        "src/actor/selection.rs",
+        "if !text.ends_with('/') {",
+        "if true {",
+        "the serialized form of a selection anchored at the root has `//` after the address (st-system)",
+    ),
+    "extractor-drops-the-empty-elements": (
+        "src/actor/path.rs",
+        "elements.into_iter().skip(1).collect(),",
+        "elements.into_iter().skip(1).filter(|e| !e.is_empty()).collect(),",
+        "the extractor loses the empty elements, so `pekko://sys/` and `pekko://sys` extract the same (pa-0447, pa-0451)",
+    ),
+    "from-string-keeps-the-empty-elements": (
+        "src/actor/path.rs",
+        "for element in elements.iter().filter(|e| !e.is_empty()) {",
+        "for element in elements.iter() {",
+        "`ActorPath::from_string` makes a child with an empty name of a doubled or trailing slash",
+    ),
     "death-pact-names-the-watcher": (
         "src/actor/props.rs",
         "Throwable::death_pact(terminated.actor.clone())",
@@ -2976,6 +3054,31 @@ MUTANTS = {
         'for survivor in survivors {\n            self.restart_survivor',
         'for survivor in survivors.into_iter().rev() {\n            self.restart_survivor',
         'the survivors of a restart are told to restart from the last name to the first (sv-restart-name-order)'),
+    'suppressed-dead-letter-goes-to-the-dead-letter-channel': (
+        'src/event/mod.rs',
+        'let channels = [Channel::SuppressedDeadLetter, Channel::AllDeadLetters];',
+        'let channels = [Channel::DeadLetter, Channel::AllDeadLetters];',
+        'a suppressed dead letter reaches the subscribers of DeadLetter instead of those of SuppressedDeadLetter (sdl-*)'),
+    'stop-and-death-notice-not-published-when-undelivered': (
+        'src/actor/system.rs',
+        'Some(SystemMessage::Terminate | SystemMessage::DeathWatchNotification { .. }) => true,',
+        'Some(SystemMessage::Terminate | SystemMessage::DeathWatchNotification { .. }) => return true,',
+        'Terminate and DeathWatchNotification for a stopped actor vanish instead of being SuppressedDeadLetter (sdl-terminate-of-stopped)'),
+    'dead-letter-reaches-a-two-channel-subscriber-twice': (
+        'src/event/mod.rs',
+        ' && !targets.contains(s)',
+        '',
+        'a subscriber of DeadLetter and AllDeadLetters receives the same event twice'),
+    'closed-mailbox-republishes-a-dead-letter': (
+        'src/dispatch/dead_letter_mailbox.rs',
+        'if envelope.message.is::<DeadLetter>() {',
+        'if false {',
+        'a DeadLetter told to a stopped actor is published again, so a dead-letter subscriber can loop (dl-sysmsg-after-close)'),
+    'declared-suppressed-types-are-not-recognised': (
+        'src/event/mod.rs',
+        '.contains(&(**message).type_id())',
+        '.contains(&message.type_id())',
+        'the type id of the Arc is looked up instead of the message type, so a declared type is a plain DeadLetter (sdl-user-marker)'),
     'unbecome-keeps-the-current-behavior': (
         'src/actor/behavior.rs',
         'return Ok(self.entries.pop().into_iter().collect());',
@@ -3116,6 +3219,7 @@ def classify_evaluation(ev):
 # Mutants that the replay cannot see because they need an interleaving of two threads: they are killed by a deterministic
 # unit test (no threads, no sleeps) that the harness runs instead of the replay.
 UNIT_MUTANTS = {
+    "input-stream-copies-the-bytes-handed-over": ("util::byte_string::streams", "a_stream_over_handed_over_bytes_reads_the_same_allocation"),
     "no-stack-trace-is-not-inherited": ("actor::fault::tests", "the_kill_and_the_death_pact_are_no_stack_traces_beside_their_superclasses"),
     "emergency-stop-keeps-the-restart-statistics": ("test:classic_emergency_stop", "the_emergency_stop_after_a_restart_of_a_child_leaves_no_reference_cycle"),
     "emergency-stop-keeps-the-perpetrator": ("test:classic_emergency_stop", "the_emergency_stop_of_an_escalation_leaves_no_reference_cycle"),

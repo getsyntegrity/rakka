@@ -37,6 +37,7 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko` @ 9a54d1294c3ac7821bbed3c940769c3d5
 - **Oráculo**: no aplica: sin diferencia observable más que el signo; se puede comparar con jshell sobre Pekko 1.7.1 si se agrega escenario (jars oficiales).
 - **Decisiones**: Q-REF-6
 - **Notas**: Hijo de AC-REF-001. Ningún spec upstream de actor-tests lo afirma (búsqueda de compareTo en ActorRefSpec/ActorSelectionSpec sin resultado); aserciones derivadas del código.
+- **Trazabilidad 2026-11-29**: A1 y A2 implementadas en `impl Ord for ActorRef`; unitarios en `actor/actor_ref/tests.rs`, casos `ref-order` y `ref-order-incarnation` (docs/evidence/slices/classic-s100-ref-identity-001-2.md). Abierto: Q-REF-6.
 
 ### AC-REF-001.3: Identidad de ActorRef: toString
 
@@ -55,6 +56,7 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko` @ 9a54d1294c3ac7821bbed3c940769c3d5
 - **Oráculo**: jshell contra Pekko 1.7.1: imprimir ref de actor y de deadLetters (jars oficiales).
 - **Decisiones**: -
 - **Notas**: Contradicción corregida: el inventario viejo decía siempre "Actor[path#uid]"; el código omite "#uid" cuando uid == 0 (ActorRef.scala:188-190).
+- **Trazabilidad 2026-11-29**: A1-A3 verificadas (docs/evidence/slices/classic-s100-ref-identity-001-3.md); casos `ref-text`, `st-context`.
 
 ### AC-REF-002: tell / `!` (fire-and-forget) y Envelope
 
@@ -226,6 +228,8 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko` @ 9a54d1294c3ac7821bbed3c940769c3d5
 - **Decisiones**: -
 - **Notas**: Hijo de AC-REF-009. La validación del path element la define AC-PATH-008 (ActorPath.validatePathElement); aquí sólo null/vacío y delegación.
 
+- **Actualización 2026-11-29**: A1 (nombre vacío) y A2 cubiertas; nombre null no aplicable bajo Q-REF-14. Evidencia: docs/evidence/slices/classic-s100-cheap-ref-009-1.md.
+
 ### AC-REF-009.2: actorOf: unicidad y reserva atómica del nombre
 
 - **Estado de análisis**: extracted. Visibilidad: public.
@@ -244,6 +248,8 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko` @ 9a54d1294c3ac7821bbed3c940769c3d5
 - **Oráculo**: jshell contra Pekko 1.7.1: carrera de actorOf con el mismo nombre (jars oficiales; resultado no determinista en orden, sí en conteo).
 - **Decisiones**: -
 - **Notas**: Hijo de AC-REF-009.
+
+- **Actualización 2026-11-29**: A1..A4 y la carrera comprobar/reservar cubiertas. Evidencia: docs/evidence/slices/classic-s100-cheap-ref-009-2.md.
 
 ### AC-REF-009.3: actorOf anónimo: nombres generados
 
@@ -597,6 +603,7 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko` @ 9a54d1294c3ac7821bbed3c940769c3d5
 - **Oráculo**: jshell contra Pekko 1.7.1 (jars oficiales): imprimir toString/toSerializationFormat.
 - **Decisiones**: -
 - **Notas**: Omisión agregada: no estaba en el inventario. Evidencia: ActorSelectionSpec.scala:337-359.
+- **Trazabilidad 2026-11-29**: A1-A3 en `actor/selection/identity_tests.rs` y casos `st-*` contra Pekko 2.0.0; matriz en docs/evidence/slices/classic-s100-ref-identity-026.md.
 
 ### AC-REF-027: VirtualPathContainer y /temp (refs virtuales de nivel raíz)
 
