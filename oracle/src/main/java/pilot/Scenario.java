@@ -493,6 +493,7 @@ final class Scenario {
       // watches it opens: the child has terminated and is still listed, this turn being the one that would remove it
       @SuppressWarnings("unchecked") Map<String, String> stopping = (Map<String, String>) cfg.get("stop-and-await");
       if (stopping != null && m.equals(stopping.get("msg"))) {
+        if (stopping.get("after") != null) ctx.awaitHold(stopping.get("after")); // `after`: first, wait for this hold
         getContext().stop(ctx.refs.get(stopping.get("child")));
         ctx.awaitHold(stopping.get("hold"));
       }
@@ -617,6 +618,7 @@ final class Scenario {
     StringBuilder out = new StringBuilder("{\"system\":");
     String hocon = "pekko.loglevel = OFF\npekko.stdout-loglevel = OFF\n" + ChildNames.HOCON;
     hocon += "pilot-refusing.mailbox-type = \"pilot.Refusing\"\n"; // only used by `refusing-dead-letters`
+    hocon += Hooked.hocon(); // only used by `hooked-dead-letters`
     // `log-errors`: what Pekko reports through `log.error` is published too (the port publishes it whatever the log level)
     if (Boolean.TRUE.equals(sc.get("log-errors"))) hocon += PUBLISH_LOG_ERRORS;
     if (Boolean.TRUE.equals(sc.get("debug-lifecycle"))) hocon += "pekko.actor.debug.lifecycle = on\n";
@@ -748,6 +750,11 @@ final class Scenario {
         case "refusing-dead-letters": { // a `DeadLetter` subscriber whose mailbox is `Refusing`
           ActorRef refusing = system.actorOf(Props.create(Noop.class).withMailbox("pilot-refusing"));
           system.eventStream().subscribe(refusing, DeadLetter.class);
+          return head + ",\"ok\":true}";
+        }
+        case "hooked-dead-letters": { // a `DeadLetter` subscriber whose mailbox is `Hooked`
+          ActorRef hooked = system.actorOf(Props.create(Noop.class).withMailbox("pilot-hooked-" + st.get("then") + "-" + st.get("nth")));
+          system.eventStream().subscribe(hooked, DeadLetter.class);
           return head + ",\"ok\":true}";
         }
         case "tell": {

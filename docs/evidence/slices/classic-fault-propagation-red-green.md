@@ -28,5 +28,14 @@ Pekko 2.0.0 has no lock here: `childrenRefs` is an immutable value (`dungeon/Chi
 `resumeChildren` iterate it (`FaultHandling.scala:124-153`). The expected values come from the JVM recordings of the branch
 that adds them (below, "Recordings").
 
+### Recordings (branch 2)
+
+`fp-queue-reads-on-suspend` and `fp-queue-reads-on-resume` (`cases/scenario-fault-propagation.jsonl`, generator
+`tools/parity/make_scenarios_fault_propagation.py`, mailbox `pilot.Hooked` and its twin `examples/classic-parity/hooked.rs`),
+recorded from Pekko 2.0.0 with JDK 17 by `rust-anything app record` (it runs `oracle/run.sh`, never Rust): the mailbox sends
+to "b" while "p" sends `Suspend` (or `Resume`) to the dead "a"; "b" receives it once resumed, and "p" and "b" process a
+later message; no `Error`. The recordings came after the fix: their RED is the integration test above.
+`cargo test -p rakka-actor --test recorded_pekko recorded_scenario_cases`: passed.
+
 Mutants registered, not run (Q-X-23): `suspend-holds-the-children-lock-across-the-sends`,
 `resume-holds-the-children-lock-across-the-sends`.

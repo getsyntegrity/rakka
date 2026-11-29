@@ -19,6 +19,7 @@ mod deployer_settings_cases;
 mod dynamic_access_cases;
 mod fronteras_cases;
 mod guardian_strategies;
+mod hooked;
 mod json;
 mod mailbox_cases;
 mod path_address_cases;
