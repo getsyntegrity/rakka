@@ -1,0 +1,1 @@
+int | x = ${RAKKA_ENV_TEXT}${?RAKKA_ENV_UNSET} -> ERR WrongType [env variables: x has type STRING rather than NUMBER]

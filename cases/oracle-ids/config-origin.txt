@@ -30,5 +30,18 @@ ilist | x = [3000000000]
 clist | x = [${RAKKA_ENV_TEXT}]
 render | x = ${RAKKA_ENV_TEXT}
 valid | x = ${RAKKA_ENV_TEXT}
+dur | x = ${RAKKA_ENV_TEXT}s
+dur | x = 5${RAKKA_ENV_TEXT}
+bytes | x = ${RAKKA_ENV_TEXT} ${RAKKA_ENV_TEXT}
+bool | x = s${RAKKA_ENV_TEXT}
+int | x = ${RAKKA_ENV_TEXT}${?RAKKA_ENV_UNSET}
+int | x = ${RAKKA_ENV_EMPTY}${RAKKA_ENV_TEXT}
+int | x = ${?RAKKA_ENV_UNSET} ${RAKKA_ENV_TEXT}
+int | x = ${RAKKA_ENV_TEXT} ""
+int | x = ${RAKKA_ENV_TEXT} a ${?RAKKA_ENV_UNSET} b
+int | x = a ${RAKKA_ENV_TEXT} b ${RAKKA_ENV_TEXT}
+int | y = q\u000Ax = ${RAKKA_ENV_TEXT}${y} z
+int | y = ${RAKKA_ENV_TEXT}s\u000Ax = ${y}${y}
+int | \u000Ay = ${RAKKA_ENV_TEXT}s\u000A\u000Ax = t${y}
 bool | x = "no"
 bool | x = "false"

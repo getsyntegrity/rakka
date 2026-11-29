@@ -22,3 +22,20 @@ La misma ejecución, caso por caso contra el binario, mostró además de `String
 GREEN: mismo comando, `1 passed`.
 
 Mutantes registrados y no ejecutados (Q-X-23): ver `mutation-pending.tsv`.
+
+## Parte 2: origen de las concatenaciones
+
+RED (2026-11-28), casos `co-0033..co-0054` con el código de la parte 1: 19 de 22 difieren; el primero:
+
+```
+case co-0033 (dur | x = ${RAKKA_ENV_TEXT}s): expected "... [merge of env variables,String: 1: Invalid value at 'x': ...]",
+got "... [env variables: Invalid value at 'x': ...]"
+test result: FAILED. 0 passed; 1 failed
+```
+
+Reglas medidas: líneas de texto se unen en `String: a-b`; `env` con `env` sigue siendo `env variables`; orígenes
+distintos dan `merge of A,B` sin repetir el prefijo de una parte; la misma descripción dos veces queda sin prefijo
+(`env variables,String: 1`); el texto escrito entre dos sustituciones cuenta como una sola pieza.
+
+El origen sólo describe: lo que `renderWithRedactions` oculta no depende de él (Q-CFG-37,
+`config-env-redaction.md`), aunque Typesafe Config muestra una concatenación que contiene la variable.

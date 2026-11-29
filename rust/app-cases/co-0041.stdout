@@ -1,0 +1,1 @@
+int | x = ${RAKKA_ENV_TEXT} a ${?RAKKA_ENV_UNSET} b -> ERR WrongType [merge of env variables,String: 1,String: 1: x has type STRING rather than NUMBER]
