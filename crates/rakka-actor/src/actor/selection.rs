@@ -11,10 +11,12 @@ use std::hash::{Hash, Hasher};
 use std::sync::{Arc, Weak};
 
 use crate::actor::actor_ref::{ActorRef, InternalActorRef};
-use crate::actor::path::{actor_path_extractor, split_name_and_uid};
+use crate::actor::path::split_name_and_uid;
 use crate::actor::props::{ActorContext, ActorIdentity, AnyMessage, Identify};
 use crate::actor::system::{SystemInner, is_dead_letter_suppressed};
-use crate::actor::{ActorPath, NumberFormatError, relative_actor_path_elements};
+use crate::actor::{
+    ActorPath, NumberFormatError, actor_path_extractor, relative_actor_path_elements,
+};
 use crate::dispatch::sysmsg::SystemMessage;
 use crate::event::DeadLetter;
 use crate::util::glob_matches;

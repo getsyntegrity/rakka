@@ -61,6 +61,7 @@ pub use errors::{
     NumberFormatError, UnsupportedOperationError,
 };
 pub use path::{
-    ActorPath, is_valid_path_element, relative_actor_path_elements, validate_path_element,
+    ActorPath, actor_path_extractor, is_valid_path_element, relative_actor_path_elements,
+    validate_path_element,
 };
 pub use system_from_config::CreateError;
