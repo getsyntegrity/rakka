@@ -54,7 +54,7 @@ Filas: AC-DW-013. Contratos y aserciones: `docs/inventory/contracts/classic-cell
 | AC-DW-006 | Mensaje Terminated (actor, existenceConfirmed, addressTerminated) | `struct Terminated { actor, existence_confirmed, address_terminated }` con `PartialEq`… | actor-tests/src/test/scala/org/apache/pekko/actor/DeathWatchSpec.scala:129-132 ;… | Q-DW-1 |
 | AC-DW-010 | Notificación a watchers al morir (remotos primero, luego locales; el padre se… | - | actor-tests/src/test/scala/org/apache/pekko/actor/DeathWatchSpec.scala:153-166 | Q-DW-2, Q-X-26 |
 | AC-DW-011 | Protocolo Watch/Unwatch de sistema (addWatcher/remWatcher) | - | actor-tests/src/test/scala/org/apache/pekko/event/LoggingReceiveSpec.scala:231-253 | - |
-| AC-DW-012 | AddressTerminated y AddressTerminatedTopic (watch de refs remotos) | hook en el trait de ref (`is_local`) + topic opcional | actor-tests/src/test/scala/org/apache/pekko/event/AddressTerminatedTopicBenchSpec.scala:2… | Q-DW-2 |
+| AC-DW-012 | AddressTerminated y AddressTerminatedTopic (watch de refs remotos) | hook en el trait de ref (`is_local`) + topic opcional | actor-tests/src/test/scala/org/apache/pekko/event/AddressTerminatedTopicBenchSpec.scala:2… | Q-DW-2, Q-X-26 |
 | AC-DW-013 | Interacción con Stash: Terminated desestachado vuelve a ser entregable | - | actor-tests/src/test/scala/org/apache/pekko/actor/ActorWithStashSpec.scala:83-98,186-190… | - |
 
 ## Gates y criterio de cierre
