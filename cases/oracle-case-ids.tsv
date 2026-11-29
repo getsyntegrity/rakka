@@ -2498,8 +2498,19 @@ co-0015	config-origin	int | x = ${RAKKA_ENV_BIG}
 co-0016	config-origin	long | x = ${RAKKA_ENV_TEXT}
 co-0017	config-origin	double | x = ${RAKKA_ENV_TEXT}
 co-0018	config-origin	str | x = ${RAKKA_ENV_TEXT}
+co-0019	config-origin	obj | x = ${RAKKA_ENV_TEXT}
+co-0020	config-origin	slist | x = ${RAKKA_ENV_TEXT}
+co-0021	config-origin	clist | x = ${RAKKA_ENV_TEXT}
+co-0022	config-origin	int | y = ${RAKKA_ENV_TEXT}\u000Ax = ${y}
+co-0023	config-origin	int | x = 1\u000Ax = ${?RAKKA_ENV_TEXT}
 co-0024	config-origin	int | x { y = ${RAKKA_ENV_TEXT} }
+co-0025	config-origin	nested | x { y = ${RAKKA_ENV_TEXT} }
+co-0026	config-origin	subint | x { y = ${RAKKA_ENV_TEXT} }
+co-0027	config-origin	ilist | x = [${RAKKA_ENV_TEXT}]
+co-0028	config-origin	ilist | x = [1, ${RAKKA_ENV_BIG}]
 co-0029	config-origin	ilist | x = [3000000000]
+co-0030	config-origin	clist | x = [${RAKKA_ENV_TEXT}]
 co-0031	config-origin	render | x = ${RAKKA_ENV_TEXT}
+co-0032	config-origin	valid | x = ${RAKKA_ENV_TEXT}
 co-0055	config-origin	bool | x = "no"
 co-0056	config-origin	bool | x = "false"

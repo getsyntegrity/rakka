@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 294 decisiones: 0 bloqueantes, 193 propuestas, 73 aceptadas, 25 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 295 decisiones: 0 bloqueantes, 194 propuestas, 73 aceptadas, 25 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -496,6 +496,16 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Alternativas:** (a) Orden alfabético de claves, gana la última: es lo implementado, sencillo y determinista; difiere de Pekko cuando varias claves dan el mismo path (53 de 99 en la medición). (b) Reproducir el orden de Pekko: emular `HashSet` de entradas de Java (hash de clave XOR hash del valor, es decir `hashCode` de cada `ConfigValue` de Typesafe Config, objetos anidados incluidos, y el tamaño de la tabla), validado con fuzz diferencial; paridad exacta pero acoplada a internos de Typesafe Config 1.4.9 y de `HashSet`, y de coste alto. (c) Rechazar las colisiones con un error: descartada por el Owner (Pekko las acepta). (d) Otra regla determinista (p. ej. gana la clave más corta, la más larga o la primera): igual de ajena a Pekko que (a).
 - **Recomendación:** (a) mientras ninguna configuración real tenga claves en colisión, que son casi seguro errores de configuración (barras finales o clave sin `/` inicial); (b) solo si el Owner quiere paridad total. Clasificación: divergencia funcional acotada a configuraciones ambiguas. Bloquea: el cierre de AC-CFG-012.1; puede avanzar: todo el resto. Reversible. Propuesta de sustitución por la instrucción del Owner del 2026-11-20: Q-X-21 (paridad observable estricta); esta ficha se conserva por trazabilidad.
 - **Filas afectadas:** AC-CFG-012.1
+- **Unidades afectadas:** CFG
+- **Origen:** classic-foundation
+
+### Q-CFG-37 — Redacción de una concatenación que contiene una variable de entorno (`prefijo-${SECRETO}`) en `renderWithRedactions`
+
+- **Estado:** propuesta (sin decisión del Owner)
+- **Evidencia:** Pekko 2.0.0 (`Helpers.scala:180-194`) renderiza con `setShowEnvVariableValues(false)`; Typesafe Config 1.4.9 sólo oculta el valor cuyo origen es la variable de entorno. Una concatenación recibe el origen `merge of ...` y se imprime completa, vaya la variable delante o detrás (medido con el oráculo, `ConfigOriginOracle`, casos `render` co-0051, co-0053 y co-0054, grabados en la rama retenida). Rust hoy da a la concatenación el origen de su primera pieza: la oculta si la variable va primero (más estricto que Pekko) y la imprime si va primero el texto (lo que la nota de AC-UTIL-002.5 llama fuga de redacción). Una variable sola, o concatenada sólo consigo misma, queda oculta en los dos (co-0031, co-0052). Es relevante para la seguridad: `Settings.toString` y mensajes de error usan este render.
+- **Alternativas:** (a) Reproducir Pekko: toda concatenación que mezcla la variable con otro texto se imprime completa, con comentario `merge of ...`; es lo que implementan las ramas retenidas. (b) Mantener la redacción estricta de Rust como diferencia aprobada por el Owner y ampliarla: orígenes `merge of ...` como Pekko en errores y comentarios, pero ocultar todo valor que contenga una variable de entorno, vaya donde vaya; requiere código nuevo, y co-0051, co-0053 y co-0054 quedan como diferencia aprobada. (c) Mantener exactamente la conducta de hoy (oculta sólo si la variable va primero) como diferencia aprobada, con los orígenes de Pekko en los errores; requiere código nuevo y conserva el caso en que el secreto se imprime.
+- **Recomendación:** (b): el secreto no aparece en claro en ningún orden. Es una diferencia observable con Pekko y sólo vale con aprobación explícita del Owner (la instrucción del 2026-11-20 no autoriza divergencias por conveniencia); con (a) la aserción A1 de AC-UTIL-002.5 («el texto no contiene valores de entorno») deja de ser cierta para concatenaciones. Bloquea: el merge del origen de las concatenaciones y el cierre de AC-CFG-017.2 a 017.5, que depende de él; puede avanzar: el origen de entorno de los valores sueltos.
+- **Filas afectadas:** AC-UTIL-002.5
 - **Unidades afectadas:** CFG
 - **Origen:** classic-foundation
 

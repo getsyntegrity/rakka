@@ -148,3 +148,9 @@ Cuando responda se registra en `docs/decisions/owner-decisions.tsv`, se regenera
 | Decisión | Recomendada | Consecuencia observable | Evidencia contra Pekko 2.0.0 (⚠ si cambió) | Riesgo si resulta mal |
 |---|---|---|---|---|
 | Q-SCH-5 — API de `scheduleOnce` y `scheduleWithFixedDelay`: tipo del retardo y executor implícito | (a), implementada provisionalmente: `std::time::Duration` y envío en el dispatcher por defecto (alternativas: (b) duración con signo, como `Timeout`; (c) parámetro de executor explícito) | Un retardo negativo no se puede pasar y no se puede elegir el executor del envío (en `scheduleOnce` y en el retardo inicial Pekko trata un negativo como cero; como `delay` de `scheduleWithFixedDelay` lo rechaza con `IllegalArgumentException`, sonda 2.0.0). Un retardo de más de i64::MAX ns (inexpresable en Pekko) se rechaza como demasiado lejano, con los segundos saturados en el texto | `Scheduler.scala:355-419`; `LightArrayRevolverScheduler.scala:181-186,223-253` | Bajo: cambiar la firma de `schedule_once` antes del primer release |
+
+### Configuración: redacción de variables de entorno
+
+| Decisión | Recomendada | Consecuencia observable | Evidencia contra Pekko 2.0.0 (⚠ si cambió) | Riesgo si resulta mal |
+|---|---|---|---|---|
+| Q-CFG-37 — Redacción de una concatenación que contiene una variable de entorno (`prefijo-${SECRETO}`) en `renderWithRedactions` | (b) mantener la redacción estricta de Rust y ampliarla a cualquier orden, como diferencia aprobada (alternativas: (a) imprimirla completa como Pekko, implementada en las ramas retenidas; (c) la conducta de hoy) | Con (a), `Settings.toString` imprime en claro un secreto concatenado con texto; con (b) imprime `<env variable>` donde Pekko imprime el valor | `Helpers.scala:180-194`; Typesafe Config 1.4.9, casos co-0051, co-0053, co-0054 | (a): un secreto acaba en logs; (b) y (c): texto distinto del de Pekko |

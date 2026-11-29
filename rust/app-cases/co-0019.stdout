@@ -1,0 +1,1 @@
+obj | x = ${RAKKA_ENV_TEXT} -> ERR WrongType [env variables: x has type STRING rather than OBJECT]
