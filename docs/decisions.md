@@ -3194,7 +3194,7 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Filas afectadas:** AC-UTIL-001
 - **Unidades afectadas:** UTIL
 - **Origen:** classic-foundation
-- **Respuesta del Owner:** Mensaje del Owner del 2026-11-29 (13:40Z): «3. Q-UTIL-30: de acuerdo. La fila queda partial salvo que demuestres las tres condiciones de null con evidencia (prueba o firma de la API), no con argumento. Si std::time::Duration ya descarta el negativo, mostralo.» Contexto: respondía a la propuesta del coordinador «Recomiendo marcarlo no aplicable solo si se demuestran las tres condiciones que fijaste para null, y si no, dejar la fila partial». No autoriza cerrar AC-UTIL-001. Registrada en representación del Owner por su instrucción posterior: «Registrá únicamente decisiones previas que puedas verificar contra mis mensajes originales». (Owner (instrucción en la sesión), 2026-11-29)
+- **Respuesta del Owner:** Mensaje del Owner del 2026-11-29 (13:40Z): «3. Q-UTIL-30: de acuerdo. La fila queda partial salvo que demuestres las tres condiciones de null con evidencia (prueba o firma de la API), no con argumento. Si std::time::Duration ya descarta el negativo, mostralo.» Contexto: respondía a la propuesta del coordinador «Recomiendo marcarlo no aplicable solo si se demuestran las tres condiciones que fijaste para null, y si no, dejar la fila partial». No autoriza por sí sola cerrar AC-UTIL-001. Registrada en representación del Owner por su instrucción posterior: «Registrá únicamente decisiones previas que puedas verificar contra mis mensajes originales». (Owner (instrucción en la sesión), 2026-11-29)
 
 ### Q-X-20 — Veredictos del gate MILESTONE: PASS, INCOMPLETE, FAIL, ERROR y CANCELLED
 
