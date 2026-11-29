@@ -1,4 +1,4 @@
-# Spec 04 — AC-REF (1/2)
+# Spec 04 — AC-REF (1/1)
 
 **Estado:** pendiente de decisiones propuestas. **Filas:** 30. **Tareas:** 5 (máximo 5). **Ejecutar con:** `superpowers:test-driven-development` por comportamiento y `superpowers:verification-before-completion` al cerrar.
 
@@ -6,18 +6,18 @@
 
 Entra: las filas listadas en la tabla de trazabilidad (inventario `docs/inventory/actor-classic.tsv`). Exclusiones: ninguna fila se excluye; lo que no figura acá pertenece a otra spec (ver `docs/implementation-order.md`). Una exclusión sólo puede venir de una autorización explícita del Owner registrada en `docs/decisions.md`.
 
-Filas ya `done` en esta unidad (no se reabren): AC-REF-009.3.
+Filas ya `done` en esta unidad (no se reabren): AC-REF-009.1, AC-REF-009.3.
 
 ## Prerrequisitos
 
-- Spec 06 `AC-MBX-1` (`06-ac-mbx-1.md`), por las filas AC-MBX-001, AC-MBX-002, AC-MBX-003, AC-MBX-005. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
-- Spec 11 `AC-CELL-1` (`11-ac-cell-1.md`), por las filas AC-CELL-002.1, AC-CELL-002.2, AC-CELL-003, AC-CELL-008.2, AC-CELL-013.1, AC-CELL-013.3, AC-CELL-015.1, AC-CELL-016, AC-CELL-027. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
+- Spec 05 `AC-MBX-1` (`05-ac-mbx-1.md`), por las filas AC-MBX-001, AC-MBX-002, AC-MBX-003, AC-MBX-005. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
+- Spec 10 `AC-CELL-1` (`10-ac-cell-1.md`), por las filas AC-CELL-002.1, AC-CELL-002.2, AC-CELL-003, AC-CELL-008.2, AC-CELL-013.1, AC-CELL-013.3, AC-CELL-015.1, AC-CELL-016, AC-CELL-027. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 03 `AC-CFG-1` (`03-ac-cfg-1.md`), por las filas AC-CFG-013.
-- Spec 17 `AC-ASK-1` (`17-ac-ask-1.md`), por las filas AC-ASK-001.1, AC-ASK-001.2, AC-ASK-001.3. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
-- Spec 09 `AC-EVT-1` (`09-ac-evt-1.md`), por las filas AC-EVT-008. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
-- Spec 13 `AC-SYS-1` (`13-ac-sys-1.md`), por las filas AC-SYS-012, AC-SYS-018. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
+- Spec 16 `AC-ASK-1` (`16-ac-ask-1.md`), por las filas AC-ASK-001.1, AC-ASK-001.2, AC-ASK-001.3, AC-ASK-002, AC-ASK-003. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
+- Spec 08 `AC-EVT-1` (`08-ac-evt-1.md`), por las filas AC-EVT-008. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
+- Spec 12 `AC-SYS-1` (`12-ac-sys-1.md`), por las filas AC-SYS-012, AC-SYS-017, AC-SYS-018. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 01 `AC-PATH-1` (`01-ac-path-1.md`), por las filas AC-PATH-015.
-- Spec 21 `AC-SER-1` (`21-ac-ser-1.md`), por las filas AC-SER-007.1, AC-SER-007.2. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
+- Spec 20 `AC-SER-1` (`20-ac-ser-1.md`), por las filas AC-SER-007.1, AC-SER-007.2. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 
 Decisiones:
 
@@ -42,34 +42,34 @@ Filas: AC-REF-001.1, AC-REF-001.2, AC-REF-001.3, AC-REF-002, AC-REF-003, AC-REF-
 
 ### Tarea 2: sender() (+5 filas)
 
-Filas: AC-REF-005, AC-REF-006, AC-REF-007.1, AC-REF-007.2, AC-REF-008, AC-REF-009.1. Contratos y aserciones: `docs/inventory/contracts/classic-cell.md` (bloque de cada fila; sección **Aserciones**).
+Filas: AC-REF-005, AC-REF-006, AC-REF-007.1, AC-REF-007.2, AC-REF-008, AC-REF-009.2. Contratos y aserciones: `docs/inventory/contracts/classic-cell.md` (bloque de cada fila; sección **Aserciones**).
 
 1. **RED:** por cada aserción `A#` de las filas, escribir el test que la expresa con la interfaz pública y observar que falla por la razón correcta; guardar comando y salida del fallo en la descripción del PR.
 2. **GREEN:** el mínimo código de producción que lo hace pasar; guardar la salida verde.
 3. **REFACTOR:** con los tests en verde; sin cambiar comportamiento.
 4. Cada archivo Rust que traduzca un archivo de Pekko lleva el encabezado de `docs/upstream.md`.
 
-### Tarea 3: actorOf: unicidad y reserva atómica del nombre (+5 filas)
+### Tarea 3: children, child(name), getChild, findChild (+5 filas)
 
-Filas: AC-REF-009.2, AC-REF-010, AC-REF-011, AC-REF-012, AC-REF-013, AC-REF-014. Contratos y aserciones: `docs/inventory/contracts/classic-cell.md` (bloque de cada fila; sección **Aserciones**).
-
-1. **RED:** por cada aserción `A#` de las filas, escribir el test que la expresa con la interfaz pública y observar que falla por la razón correcta; guardar comando y salida del fallo en la descripción del PR.
-2. **GREEN:** el mínimo código de producción que lo hace pasar; guardar la salida verde.
-3. **REFACTOR:** con los tests en verde; sin cambiar comportamiento.
-4. Cada archivo Rust que traduzca un archivo de Pekko lleva el encabezado de `docs/upstream.md`.
-
-### Tarea 4: EmptyLocalActorRef (ref a actor inexistente) (+5 filas)
-
-Filas: AC-REF-015, AC-REF-016, AC-REF-017, AC-REF-018, AC-REF-019, AC-REF-020. Contratos y aserciones: `docs/inventory/contracts/classic-cell.md` (bloque de cada fila; sección **Aserciones**).
+Filas: AC-REF-010, AC-REF-011, AC-REF-012, AC-REF-013, AC-REF-014, AC-REF-015. Contratos y aserciones: `docs/inventory/contracts/classic-cell.md` (bloque de cada fila; sección **Aserciones**).
 
 1. **RED:** por cada aserción `A#` de las filas, escribir el test que la expresa con la interfaz pública y observar que falla por la razón correcta; guardar comando y salida del fallo en la descripción del PR.
 2. **GREEN:** el mínimo código de producción que lo hace pasar; guardar la salida verde.
 3. **REFACTOR:** con los tests en verde; sin cambiar comportamiento.
 4. Cada archivo Rust que traduzca un archivo de Pekko lleva el encabezado de `docs/upstream.md`.
 
-### Tarea 5: FunctionRef (ref respaldado por una función, hijo virtual del actor) (+5 filas)
+### Tarea 4: deadLetters (DeadLetterActorRef) (+5 filas)
 
-Filas: AC-REF-021, AC-REF-022, AC-REF-023, AC-REF-024, AC-REF-025, AC-REF-026. Contratos y aserciones: `docs/inventory/contracts/classic-cell.md` (bloque de cada fila; sección **Aserciones**).
+Filas: AC-REF-016, AC-REF-017, AC-REF-018, AC-REF-019, AC-REF-020, AC-REF-021. Contratos y aserciones: `docs/inventory/contracts/classic-cell.md` (bloque de cada fila; sección **Aserciones**).
+
+1. **RED:** por cada aserción `A#` de las filas, escribir el test que la expresa con la interfaz pública y observar que falla por la razón correcta; guardar comando y salida del fallo en la descripción del PR.
+2. **GREEN:** el mínimo código de producción que lo hace pasar; guardar la salida verde.
+3. **REFACTOR:** con los tests en verde; sin cambiar comportamiento.
+4. Cada archivo Rust que traduzca un archivo de Pekko lleva el encabezado de `docs/upstream.md`.
+
+### Tarea 5: IgnoreActorRef (+5 filas)
+
+Filas: AC-REF-022, AC-REF-023, AC-REF-024, AC-REF-025, AC-REF-026, AC-REF-027. Contratos y aserciones: `docs/inventory/contracts/classic-cell.md` (bloque de cada fila; sección **Aserciones**).
 
 1. **RED:** por cada aserción `A#` de las filas, escribir el test que la expresa con la interfaz pública y observar que falla por la razón correcta; guardar comando y salida del fallo en la descripción del PR.
 2. **GREEN:** el mínimo código de producción que lo hace pasar; guardar la salida verde.
@@ -91,7 +91,6 @@ Filas: AC-REF-021, AC-REF-022, AC-REF-023, AC-REF-024, AC-REF-025, AC-REF-026. C
 | AC-REF-007.1 | Props: formas de creación, valores por defecto y validación | `Props<A>` con fábrica `Arc<dyn Fn() -> A + Send + Sync>`; `Props::empty()`,… | actor-tests/src/test/scala/org/apache/pekko/actor/PropsCreationSpec.scala:52-73 | Q-REF-2, Q-X-2 |
 | AC-REF-007.2 | Props: modificadores… | `Props::with_dispatcher(&self, id) -> Props` (copia; Arc compartido) | derivada del código (ver bloque de contrato) | Q-REF-2 |
 | AC-REF-008 | IndirectActorProducer y constructores por reflexión | trait `ActorFactory` / closure | actor-tests/src/test/scala/org/apache/pekko/actor/PropsCreationSpec.scala:41-75 ;… | Q-REF-2, Q-X-2 |
-| AC-REF-009.1 | actorOf: validación del nombre | `ctx.actor_of(props, name) -> Result<ActorRef, InvalidActorName>` | actor-tests/src/test/scala/org/apache/pekko/actor/LocalActorRefProviderSpec.scala:167-197 | Q-REF-14 |
 | AC-REF-009.2 | actorOf: unicidad y reserva atómica del nombre | reserva atómica del nombre en el contenedor de hijos (CAS o lock) | actor-tests/src/test/scala/org/apache/pekko/actor/LocalActorRefProviderSpec.scala:133-165… | - |
 | AC-REF-010 | children, child(name), getChild, findChild | `ctx.children() -> impl Iterator<Item=ActorRef>`, `ctx.child(&str) -> Option<ActorRef>` | actor-tests/src/test/scala/org/apache/pekko/actor/ActorRefSpec.scala:465-477 | Q-REF-13 |
 | AC-REF-011 | ActorSelection: actorSelection(path\|ActorPath), relativo, `..`, comodines * y… | `ActorSelection { anchor, elements: Vec<SelectionElement> }` con… | actor-tests/src/test/scala/org/apache/pekko/actor/ActorSelectionSpec.scala:100-189,193-27… | Q-REF-8, Q-X-3 |
@@ -110,6 +109,7 @@ Filas: AC-REF-021, AC-REF-022, AC-REF-023, AC-REF-024, AC-REF-025, AC-REF-026. C
 | AC-REF-024 | noSender (null) y sender implícito | `Option<ActorRef>` explícito | actor-tests/src/test/scala/org/apache/pekko/actor/ActorSelectionSpec.scala:281-285 ;… | Q-REF-1 |
 | AC-REF-025 | ClassicActorSystemProvider / ClassicActorContextProvider | traits `AsClassicSystem`, `AsClassicContext` | actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/scaladsl/MailboxSelectorSpe… | Q-X-8 |
 | AC-REF-026 | ActorSelection: equals, hashCode, toString, toSerializationFormat, anchorPath,… | `impl Eq/Hash/Display for ActorSelection`; `to_serialization_format()` | actor-tests/src/test/scala/org/apache/pekko/actor/ActorSelectionSpec.scala:337-359 | - |
+| AC-REF-027 | VirtualPathContainer y /temp (refs virtuales de nivel raíz) | contenedor de hijos virtual (mapa concurrente nombre→ref) | actor-tests/src/test/scala/org/apache/pekko/pattern/AskSpec.scala:138-225 | - |
 
 ## Gates y criterio de cierre
 
@@ -125,4 +125,4 @@ La spec se cierra únicamente cuando: (1) todos los gates pasan; (2) cada aserci
 
 ## Siguiente
 
-Spec 05 `AC-REF-2` (`05-ac-ref-2.md`).
+Spec 05 `AC-MBX-1` (`05-ac-mbx-1.md`).

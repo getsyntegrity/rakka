@@ -1852,6 +1852,7 @@ AC-UTIL-006.4 sigue `partial` por Q-UTIL-24 (`++` entre iteradores).
 
 **Decisiones.** Ninguna.
 
+**Actualización 2026-11-29 (Pekko 2.0.0).** El consumidor que escribe el texto es `RemoteActorRefProvider.scala:491`, no `LocalActorRefProvider`; el adaptador Typed lo reconoce por prefijo (`ActorRefFactoryAdapter.scala:53,67`). Rust: `util::error_messages::REMOTE_DEPLOYMENT_CONFIG_ERROR_PREFIX`; caso uc-0568.
 
 ---
 

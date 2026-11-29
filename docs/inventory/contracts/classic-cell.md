@@ -226,6 +226,8 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko` @ 9a54d1294c3ac7821bbed3c940769c3d5
 - **Decisiones**: -
 - **Notas**: Hijo de AC-REF-009. La validación del path element la define AC-PATH-008 (ActorPath.validatePathElement); aquí sólo null/vacío y delegación.
 
+- **Actualización 2026-11-29**: A1 (nombre vacío) y A2 cubiertas; nombre null no aplicable bajo Q-REF-14. Evidencia: docs/evidence/slices/classic-s100-cheap-ref-009-1.md.
+
 ### AC-REF-009.2: actorOf: unicidad y reserva atómica del nombre
 
 - **Estado de análisis**: extracted. Visibilidad: public.
