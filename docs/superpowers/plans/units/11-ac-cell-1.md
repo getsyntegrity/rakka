@@ -90,7 +90,7 @@ Filas: AC-CELL-019, AC-CELL-022, AC-CELL-023, AC-CELL-024, AC-CELL-025, AC-CELL-
 | AC-CELL-007.2 | Restart 2/4: espera a la parada de los hijos (Recreation) | contenedor de hijos `Terminating{ reason: Recreation(cause) }` | actor-tests/src/test/scala/org/apache/pekko/actor/SupervisorMiscSpec.scala:86-99 ;… | Q-CELL-8, Q-SUP-11 |
 | AC-CELL-007.3 | Restart 3/4: nueva instancia, postRestart y reinicio de hijos sobrevivientes | `finish_recreate(cause)` | actor-tests/src/test/scala/org/apache/pekko/actor/SupervisorTreeSpec.scala:27-45 ;… | Q-DSP-8, Q-X-21 |
 | AC-CELL-007.4 | Restart 4/4: fallo en postRestart o constructor → PostRestartException | `PostRestartError { actor, cause, original_cause }` | actor-tests/src/test/scala/org/apache/pekko/actor/SupervisorSpec.scala:421-460 | Q-DSP-8, Q-DW-5, Q-SUP-11, Q-SUP-3, Q-X-23, Q-X-5 |
-| AC-CELL-008.1 | Stop 1/2: terminate() — cancelación, unwatch y parada de hijos | estado `Terminating` + conjunto de hijos pendientes | actor-tests/src/test/scala/org/apache/pekko/actor/ActorRefSpec.scala:422-440 ;… | - |
+| AC-CELL-008.1 | Stop 1/2: terminate() — cancelación, unwatch y parada de hijos | estado `Terminating` + conjunto de hijos pendientes | actor-tests/src/test/scala/org/apache/pekko/actor/ActorRefSpec.scala:422-440 ;… | Q-X-26 |
 | AC-CELL-008.2 | Stop 2/2: finishTerminate — postStop, detach y notificaciones | `finish_terminate()` con orden fijo | actor-tests/src/test/scala/org/apache/pekko/actor/ActorLifeCycleSpec.scala:132-140 ;… | - |
 | AC-CELL-009 | Fallo en postStop se loguea y no impide la terminación | capturar panic/Err del hook y publicar Error | actor-tests/src/test/scala/org/apache/pekko/actor/ActorLifeCycleSpec.scala:132-140 ;… | Q-CELL-2, Q-SUP-6, Q-X-5 |
 | AC-CELL-010 | stop(ref): context.stop y system.stop (asíncrono) | `ctx.stop(&ActorRef)`, `system.stop(&ActorRef)` | actor-tests/src/test/scala/org/apache/pekko/actor/ActorRefSpec.scala:422-440 ;… | - |
@@ -109,7 +109,7 @@ Filas: AC-CELL-019, AC-CELL-022, AC-CELL-023, AC-CELL-024, AC-CELL-025, AC-CELL-
 | AC-CELL-023 | Eventos Debug de ciclo de vida y AutoReceive ("started", "restarting",… | publicar `LogEvent::Debug` con los mismos textos | actor-tests/src/test/scala/org/apache/pekko/event/LoggingReceiveSpec.scala:187-204,207-22… | Q-CELL-4 |
 | AC-CELL-024 | Limpieza de campos al terminar (props=terminatedProps, instancia nula,… | la celda libera la fábrica y la instancia al terminar | actor-tests/src/test/scala/org/apache/pekko/actor/LocalActorRefProviderSpec.scala:108-128 | - |
 | AC-CELL-025 | pekko.actor.debug.unhandled: reenviador de UnhandledMessage a Debug | suscriptor interno de `UnhandledMessage` que publica un Debug | actor-tests/src/test/scala/org/apache/pekko/event/EventStreamSpec.scala:137-153 | - |
-| AC-CELL-026 | Validación del tipo de mailbox exigido por el actor en Create | comprobación de `RequiresMessageQueue` contra el tipo de cola del mailbox | derivada del código (ver bloque de contrato) | - |
+| AC-CELL-026 | Validación del tipo de mailbox exigido por el actor en Create | comprobación de `RequiresMessageQueue` contra el tipo de cola del mailbox | derivada del código (ver bloque de contrato) | Q-CELL-15 |
 
 ## Gates y criterio de cierre
 
