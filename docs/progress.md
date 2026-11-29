@@ -7,9 +7,9 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 
 | Módulo | En alcance | done | partial | pending | excluded | % done | % done + partial |
 |---|---|---|---|---|---|---|---|
-| Classic (`rakka-actor`) | 520 | 87 | 108 | 325 | 5 | 16.7 % | 37.5 % |
+| Classic (`rakka-actor`) | 520 | 89 | 106 | 325 | 5 | 17.1 % | 37.5 % |
 | Typed (`rakka-actor-typed`) | 260 | 0 | 0 | 260 | 0 | 0.0 % | 0.0 % |
-| **Total** | 780 | 87 | 108 | 585 | 5 | 11.2 % | 25.0 % |
+| **Total** | 780 | 89 | 106 | 585 | 5 | 11.4 % | 25.0 % |
 
 ## Por ola
 
@@ -17,7 +17,7 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 |---|---|---|---|---|---|---|---|
 | 0 - valores sin runtime | 57 | 45 | 11 | 1 | 4 | 78.9 % | 98.2 % |
 | 1 - configuracion, eventos y scheduler | 69 | 20 | 30 | 19 | 1 | 29.0 % | 72.5 % |
-| 2 - nucleo del runtime Classic | 134 | 19 | 52 | 63 | 0 | 14.2 % | 53.0 % |
+| 2 - nucleo del runtime Classic | 134 | 21 | 50 | 63 | 0 | 15.7 % | 53.0 % |
 | 3 - sistema, proveedor, referencias y extensiones | 45 | 3 | 14 | 28 | 0 | 6.7 % | 37.8 % |
 | 4 - patrones, routers y logging | 81 | 0 | 0 | 81 | 0 | 0.0 % | 0.0 % |
 | 5 - apagado, serializacion e IO | 84 | 0 | 1 | 83 | 0 | 0.0 % | 1.2 % |
@@ -48,8 +48,8 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 | P16 DSP-EJECUTORES | 2 | 19 | 0 | 0 | 19 | 0 | 0.0 % | 0.0 % | sí |
 | P17 REF-MUERTOS | 2 | 4 | 0 | 3 | 1 | 0 | 0.0 % | 75.0 % | sí |
 | P18 CELL-HIJOS | 2 | 6 | 3 | 2 | 1 | 0 | 50.0 % | 83.3 % | sí |
-| P19 CELL-EJECUCION | 2 | 11 | 0 | 5 | 6 | 0 | 0.0 % | 45.5 % | sí |
-| P20 SUP-ESTRATEGIAS | 2 | 10 | 0 | 7 | 3 | 0 | 0.0 % | 70.0 % | sí |
+| P19 CELL-EJECUCION | 2 | 11 | 1 | 4 | 6 | 0 | 9.1 % | 45.5 % | sí |
+| P20 SUP-ESTRATEGIAS | 2 | 10 | 1 | 6 | 3 | 0 | 10.0 % | 70.0 % | sí |
 | P21 SUP-FALLO | 2 | 11 | 5 | 5 | 1 | 0 | 45.5 % | 90.9 % | sí |
 | P22 CELL-REINICIO-PARADA | 2 | 21 | 7 | 12 | 2 | 0 | 33.3 % | 90.5 % | sí |
 | P23 DW-VIGILANCIA | 2 | 13 | 4 | 5 | 4 | 0 | 30.8 % | 69.2 % | parcial |
@@ -123,7 +123,7 @@ Un área figura como comparada cuando se contrastaron las aserciones de cada una
 | Área | En alcance | done | partial | pending | excluded | % done | % done + partial | Comparada |
 |---|---|---|---|---|---|---|---|---|
 | AC-ASK | 30 | 0 | 0 | 30 | 0 | 0.0 % | 0.0 % | no |
-| AC-CELL | 39 | 4 | 23 | 12 | 0 | 10.3 % | 69.2 % | sí |
+| AC-CELL | 39 | 5 | 22 | 12 | 0 | 12.8 % | 69.2 % | sí |
 | AC-CFG | 29 | 6 | 20 | 3 | 0 | 20.7 % | 89.7 % | no |
 | AC-CS | 15 | 0 | 0 | 15 | 0 | 0.0 % | 0.0 % | no |
 | AC-DSP | 25 | 0 | 3 | 22 | 0 | 0.0 % | 12.0 % | sí |
@@ -139,7 +139,7 @@ Un área figura como comparada cuando se contrastaron las aserciones de cada una
 | AC-RT | 22 | 0 | 0 | 22 | 0 | 0.0 % | 0.0 % | no |
 | AC-SCH | 16 | 0 | 7 | 9 | 1 | 0.0 % | 43.8 % | no |
 | AC-SER | 23 | 0 | 0 | 23 | 0 | 0.0 % | 0.0 % | no |
-| AC-SUP | 22 | 5 | 13 | 4 | 0 | 22.7 % | 81.8 % | sí |
+| AC-SUP | 22 | 6 | 12 | 4 | 0 | 27.3 % | 81.8 % | sí |
 | AC-SYS | 27 | 2 | 5 | 20 | 0 | 7.4 % | 25.9 % | sí |
 | AC-TK | 27 | 0 | 0 | 27 | 0 | 0.0 % | 0.0 % | no |
 | AC-UTIL | 65 | 47 | 12 | 6 | 4 | 72.3 % | 90.8 % | sí |
@@ -182,8 +182,8 @@ Cerradas por decisión del Owner (la nota de la fila la cita). **Están incluida
 
 ## Filas con nota «revisar contra 2.0.0»
 
-539 filas (41 done, 74 partial, 424 pending): su texto citado cambió entre 1.7.1 y 2.0.0 (ver `docs/inventory/pekko-2.0.0-reanchor.md`). Se revisan cuando un slice toma su unidad; su estado no se tocó al reanclar.
+539 filas (43 done, 72 partial, 424 pending): su texto citado cambió entre 1.7.1 y 2.0.0 (ver `docs/inventory/pekko-2.0.0-reanchor.md`). Se revisan cuando un slice toma su unidad; su estado no se tocó al reanclar.
 
 ## Casos grabados y filas que cubren
 
-`cases/coverage.tsv` declara las filas que cubre cada uno de los 3463 casos (`tools/parity/apply_comparison.py`). Base `cited`: el caso lo cita una fila comparada; `same-group`: hereda las filas de su grupo de nombres; `none`: **251 casos sin fila asignada**, a mapear cuando un slice tome su unidad.
+`cases/coverage.tsv` declara las filas que cubre cada uno de los 3466 casos (`tools/parity/apply_comparison.py`). Base `cited`: el caso lo cita una fila comparada; `same-group`: hereda las filas de su grupo de nombres; `none`: **251 casos sin fila asignada**, a mapear cuando un slice tome su unidad.
