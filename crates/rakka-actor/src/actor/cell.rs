@@ -124,6 +124,10 @@ pub(crate) fn drop_guarded<T>(value: T) {
     let _ = catch_unwind(AssertUnwindSafe(|| drop(value)));
 }
 
+/// What Pekko 2.0.0 on JDK 17 says when a constructor reads `actor.receive` before there is an actor.
+const NO_RECEIVE_YET: &str = "Cannot invoke \"org.apache.pekko.actor.Actor.receive()\" because the return value of \
+                              \"org.apache.pekko.actor.ActorCell.actor()\" is null";
+
 /// Drops behaviors one guard each: two captures that panic under one guard would abort the process.
 fn drop_each(behaviors: Vec<StackedBehavior>) {
     behaviors.into_iter().for_each(drop_guarded);
@@ -587,7 +591,10 @@ impl ActorCell {
         let removed = self.st.lock().unwrap().behaviors.pop();
         match removed {
             Ok(removed) => drop_each(removed),
-            Err(NoActorYet) => throw(Throwable::new("java.lang.NullPointerException", None)),
+            Err(NoActorYet) => throw(Throwable::new(
+                "java.lang.NullPointerException",
+                Some(NO_RECEIVE_YET),
+            )),
         }
     }
 
