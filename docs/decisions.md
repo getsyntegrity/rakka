@@ -2254,8 +2254,8 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 ### Q-CELL-15 — Cola de mensajes null en la comprobación del tipo de mailbox
 
 - **Estado:** aceptada con cambios
-- **Evidencia:** actor/src/main/scala/org/apache/pekko/dispatch/Mailbox.scala
-- **Alternativas:** (a) no aplicable por el sistema de tipos, con demostración / (b) representar la cola ausente
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/dungeon/Dispatch.scala:93-100
+- **Alternativas:** (a) no aplicable sólo si se demuestran las tres condiciones: el sistema de tipos impide representar el estado, no hay una situación semánticamente equivalente alcanzable en Rust y no se pierde comportamiento observable necesario / (b) representar el estado ausente
 - **Recomendación:** Decidida por el Owner (2026-11-29, owner-decisions.tsv): (a).
 - **Filas afectadas:** AC-CELL-026
 - **Unidades afectadas:** CELL
@@ -2706,7 +2706,7 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 
 - **Estado:** aceptada con cambios
 - **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/dungeon/Children.scala
-- **Alternativas:** (a) no aplicable por el sistema de tipos, con demostración / (b) representar el nombre ausente
+- **Alternativas:** (a) no aplicable sólo si se demuestran las tres condiciones: el sistema de tipos impide representar el estado, no hay una situación semánticamente equivalente alcanzable en Rust y no se pierde comportamiento observable necesario / (b) representar el estado ausente
 - **Recomendación:** Decidida por el Owner (2026-11-29, owner-decisions.tsv): (a).
 - **Filas afectadas:** AC-REF-009.1
 - **Unidades afectadas:** REF
@@ -2716,8 +2716,8 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 ### Q-REF-15 — Envío de un mensaje null
 
 - **Estado:** aceptada con cambios
-- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/dungeon/Dispatch.scala:136-149
-- **Alternativas:** (a) no aplicable por el sistema de tipos, con demostración / (b) representar el mensaje ausente
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/dispatch/AbstractDispatcher.scala:43-53 ; actor/src/main/scala/org/apache/pekko/actor/ActorRef.scala:657,709
+- **Alternativas:** (a) no aplicable sólo si se demuestran las tres condiciones: el sistema de tipos impide representar el estado, no hay una situación semánticamente equivalente alcanzable en Rust y no se pierde comportamiento observable necesario / (b) representar el estado ausente
 - **Recomendación:** Decidida por el Owner (2026-11-29, owner-decisions.tsv): (a).
 - **Filas afectadas:** AC-REF-002
 - **Unidades afectadas:** REF
@@ -3233,11 +3233,11 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 ### Q-X-26 — Contrato responsable de CMPA-17 y de las cláusulas exclusivamente remotas
 
 - **Estado:** aceptada con cambios
-- **Evidencia:** docs/inventory/contracts/classic-foundation.md (AC-PATH-002) ; classic-cell.md (AC-DW-010)
-- **Alternativas:** (a) asignarlas a su contrato responsable sin eliminarlas / (b) excluirlas
-- **Recomendación:** Decidida por el Owner (2026-11-29, owner-decisions.tsv): (a).
-- **Filas afectadas:** AC-PATH-002 ; AC-DW-010
-- **Unidades afectadas:** PATH ; DW
+- **Evidencia:** docs/inventory/contracts/classic-foundation.md (AC-PATH-002) ; docs/inventory/contracts/classic-cell.md (AC-DW-010, AC-DW-012, AC-CELL-008.1) ; docs/inventory/contracts/classic-system.md (AC-SYS-011)
+- **Alternativas:** (a) identificar primero el contrato responsable de cada cláusula, sin eliminarla del inventario ni de la trazabilidad / (b) excluirlas
+- **Recomendación:** Decidida por el Owner (2026-11-29, owner-decisions.tsv): (a). La identificación está pendiente; la lista de filas no es exhaustiva.
+- **Filas afectadas:** AC-PATH-002 ; AC-DW-010 ; AC-DW-012 ; AC-CELL-008.1 ; AC-SYS-011
+- **Unidades afectadas:** PATH ; DW ; CELL ; SYS
 - **Origen:** classic-foundation
 - **Respuesta del Owner:** CMPA-17 y comportamientos exclusivamente remotos: identificar antes su contrato responsable; no se eliminan. «Autorizo trasladar las aserciones de Ask a su contrato correspondiente. Para CMPA-17 y los comportamientos exclusivamente remotos, identificá primero su contrato responsable. No los elimines del inventario ni de la trazabilidad.» Registrada en representación del Owner por su instrucción: «Registrar las decisiones aprobadas en owner-decisions.tsv». (Owner (instrucción en la sesión), 2026-11-29)
 

@@ -182,7 +182,7 @@ Q-CFG-38, registrada en `owner-decisions.tsv` el 2026-11-28. La última revisió
 |---|---|---|---|---|
 | Q-X-25 — Cierre por dependencias semánticas específicas en todo el inventario Classic | Decidida (registrada): (a) | ninguna fila en particular (regla de cierre) | `docs/inventory/actor-classic.tsv (columna depends_on)` | ver owner-decisions.tsv |
 | Q-REF-14 — actorOf con nombre null | Decidida (registrada): (a) | AC-REF-009.1 | `actor/src/main/scala/org/apache/pekko/actor/dungeon/Children.scala` | ver owner-decisions.tsv |
-| Q-REF-15 — Envío de un mensaje null | Decidida (registrada): (a) | AC-REF-002 | `actor/src/main/scala/org/apache/pekko/actor/dungeon/Dispatch.scala:136-149` | ver owner-decisions.tsv |
-| Q-CELL-15 — Cola de mensajes null en la comprobación del tipo de mailbox | Decidida (registrada): (a) | AC-CELL-026 | `actor/src/main/scala/org/apache/pekko/dispatch/Mailbox.scala` | ver owner-decisions.tsv |
+| Q-REF-15 — Envío de un mensaje null | Decidida (registrada): (a) | AC-REF-002 | `actor/src/main/scala/org/apache/pekko/dispatch/AbstractDispatcher.scala:43-53` | ver owner-decisions.tsv |
+| Q-CELL-15 — Cola de mensajes null en la comprobación del tipo de mailbox | Decidida (registrada): (a) | AC-CELL-026 | `actor/src/main/scala/org/apache/pekko/actor/dungeon/Dispatch.scala:93-100` | ver owner-decisions.tsv |
 | Q-UTIL-29 — Aserciones de ask dentro de AC-UTIL-001 | Decidida (registrada): (a) | AC-UTIL-001 | `docs/inventory/contracts/classic-foundation.md (AC-UTIL-001 A1, A2)` | ver owner-decisions.tsv |
-| Q-X-26 — Contrato responsable de CMPA-17 y de las cláusulas exclusivamente remotas | Decidida (registrada): (a) | AC-PATH-002 ; AC-DW-010 | `docs/inventory/contracts/classic-foundation.md (AC-PATH-002)` | ver owner-decisions.tsv |
+| Q-X-26 — Contrato responsable de CMPA-17 y de las cláusulas exclusivamente remotas | Decidida (registrada): identificar primero el contrato responsable; identificación pendiente | AC-PATH-002 ; AC-DW-010 ; AC-DW-012 ; AC-CELL-008.1 ; AC-SYS-011 (lista no exhaustiva) | `docs/inventory/contracts/classic-foundation.md (AC-PATH-002)` | ver owner-decisions.tsv |
