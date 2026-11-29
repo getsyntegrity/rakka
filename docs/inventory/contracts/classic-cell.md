@@ -247,6 +247,8 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko` @ 9a54d1294c3ac7821bbed3c940769c3d5
 - **Decisiones**: -
 - **Notas**: Hijo de AC-REF-009.
 
+- **Actualización 2026-11-29**: A1..A4 y la carrera comprobar/reservar cubiertas. Evidencia: docs/evidence/slices/classic-s100-cheap-ref-009-2.md.
+
 ### AC-REF-009.3: actorOf anónimo: nombres generados
 
 - **Estado de análisis**: extracted. Visibilidad: public.

@@ -2005,6 +2005,12 @@ MUTANTS = {
         '"Actor name in deployment [{path}] must be empty"',
         "the message of an empty element of a deployment path is wrong",
     ),
+    "actor-of-ignores-a-refused-reservation": (
+        "src/actor/cell.rs",
+        "        self.children.lock().unwrap().reserve(&name)?;\n",
+        "        self.children.lock().unwrap().reserve(&name).ok();\n",
+        "a creation goes on although the name is taken or the cell no longer takes names",
+    ),
     "remote-deployment-prefix-is-another-text": (
         "src/util/error_messages.rs",
         '= "configuration requested remote deployment";',
