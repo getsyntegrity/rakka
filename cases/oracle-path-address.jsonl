@@ -433,3 +433,20 @@
 {"name": "pa-0433", "args": ["path-address-case"], "stdin": "RP-NFE-01 [//[::1.2.3.99999999999]/a]"}
 {"name": "pa-0434", "args": ["path-address-case"], "stdin": "RP-NFE-02 [pekko://sys@[::1.2.3.99999999999]:1/user]"}
 {"name": "pa-0439", "args": ["path-address-case"], "stdin": "RP-OCT-01 [//[::1.2.3.256]/a]"}
+{"name": "pa-0440", "args": ["path-address-case"], "stdin": "AP-01 [pekko://sys/user/a#7]"}
+{"name": "pa-0441", "args": ["path-address-case"], "stdin": "AP-02 [pekko://sys@in_valid:1/user]"}
+{"name": "pa-0442", "args": ["path-address-case"], "stdin": "AP-03 [pekko://sys/a b]"}
+{"name": "pa-0443", "args": ["path-address-case"], "stdin": "AP-NFE-01 [pekko://sys@[::1.2.3.99999999999]:1/user/a]"}
+{"name": "pa-0444", "args": ["path-address-case"], "stdin": "AP-04 [pekko://my_sys@host:1234/some/ref]"}
+{"name": "pa-0445", "args": ["path-address-case"], "stdin": "AP-05 [akka://my_sys@host:1234/some/ref]"}
+{"name": "pa-0446", "args": ["path-address-case"], "stdin": "AP-06 [pekko://sys]"}
+{"name": "pa-0447", "args": ["path-address-case"], "stdin": "AP-07 [pekko://sys/]"}
+{"name": "pa-0448", "args": ["path-address-case"], "stdin": "AP-08 [/user]"}
+{"name": "pa-0449", "args": ["path-address-case"], "stdin": "AP-09 [pekko:sys]"}
+{"name": "pa-0450", "args": ["path-address-case"], "stdin": "AP-10 [pekko://sys/user/a#x]"}
+{"name": "pa-0451", "args": ["path-address-case"], "stdin": "AP-11 [pekko://sys/user//a/]"}
+{"name": "pa-0452", "args": ["path-address-case"], "stdin": "AP-12 [pekko://sys/user/a?q=1]"}
+{"name": "pa-0453", "args": ["path-address-case"], "stdin": "AP-13 [pekko://sys/user/a%20b]"}
+{"name": "pa-0454", "args": ["path-address-case"], "stdin": "AP-14 [pekko://sys/#12]"}
+{"name": "pa-0455", "args": ["path-address-case"], "stdin": "AP-15 [pekko://sys#12]"}
+{"name": "pa-0456", "args": ["path-address-case"], "stdin": "AP-16 [pekko://sys@[::1.2.3.256]:1/user]"}
