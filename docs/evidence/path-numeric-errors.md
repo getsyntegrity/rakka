@@ -43,6 +43,15 @@ No other caller was found: the deployer, the settings and the provider selection
 `io/dns/DnsSettings.scala:202` calls `new URI` itself, outside these functions. Delivering a selection message parses no
 URI; its `#uid` that is no number is another error (Q-REF-8, open, untouched).
 
+Consumers of `resolveActorRef` in `actor-typed/src/main` (paths under `org/apache/pekko/actor/typed/`). Typed is not
+ported, so all are owed; none catches at the call site:
+
+| Pekko consumer | `NumberFormatException` | Owed by |
+|---|---|---|
+| `ActorRefResolver.resolveActorRef`, which calls the classic provider (`ActorRefResolver.scala:87`) | escapes | AT-REF-007 |
+| `MiscMessageSerializer.fromBinary`, through the resolver (`internal/MiscMessageSerializer.scala:49`) | escapes | AT-SER-001 |
+| `SerializedActorRef.readResolve`, through the resolver (`ActorRef.scala:117`) | escapes | AT-SER-003 |
+
 ## Public API change
 
 All rows are breaking. The crate has no release yet, so there is no published consumer (`cargo semver-checks` starts at
@@ -124,7 +133,7 @@ Substituted boundary of the integration tests: none. "No other dead letter" is b
 | Address and elements without the leading empty one, fragment kept | `AP-01`, `AP-04`..`AP-07`; pa-0002, pa-0003 and `FS-*` through `fromString` |
 | `URISyntaxException` or invalid address: `None` | `AP-02`, `AP-03`, `AP-08` |
 | `getRawPath` null: `None` | `AP-09` (opaque `pekko:sys`); also `fromString` (pa-0086, pa-0087) and `sel-invalid-uri` |
-| `NumberFormatException` escapes (A4) | `AP-NFE-01`; `ipv4_octet_overflow_in_ipv6_host_is_number_format_exception_with_jdk17_message` (`fromString`) |
+| `NumberFormatException` escapes (A4) | extractor: fixture line `AP-NFE-01` and its unit test below, **no recorded case**; `fromString`: `ipv4_octet_overflow_in_ipv6_host_is_number_format_exception_with_jdk17_message` |
 | Dependency AC-PATH-004 (and `PathUtils` of 005) | 004 `done` |
 | Unit: every `AP-*` line, byte for byte | `actor::path::tests::actor_path_extractor_cases_match_pekko_oracle` |
 | Integration: invalid address, opaque URI and syntax error through `actorSelection` select under `deadLetters` | `tests/classic_actor_selection_numeric_error.rs`: `actor_selection_of_an_absolute_uri_without_an_address_selects_dead_letters`; `sel-invalid-uri` (also from a context) |
@@ -138,19 +147,46 @@ Public surface (Q-PATH-8). `ActorPath::from_string` applies the same rule as the
 which the extractor keeps (`AP-07`); it splits `name#uid` of an element, so a uid that is no number raises
 `NumberFormatException`, while the extractor keeps the text (`AP-01`).
 
-The `AP-*` lines are in `tests/fixtures/pekko-2.0.0-actor-path-extractor.txt`: the harness cannot call a crate-private
-function, so they are listed as `UNIT_TESTED` there and their recordings (pa-0435..pa-0438, pa-0440..pa-0445, never merged)
-were removed. The file is `oracle/run.sh path-address-case` output (Pekko 2.0.0, JDK 17), compared with `cmp`.
+### The `AP-*` fixture (AC-PATH-006)
+
+The harness cannot call a crate-private function, so the `AP-*` ids are listed as `UNIT_TESTED` there. Their expected
+lines are in `crates/rakka-actor/tests/fixtures/pekko-2.0.0-actor-path-extractor.txt`, and
+`actor_path_extractor_cases_match_pekko_oracle` compares Rust with that file. To check the file against the oracle
+(Pekko 2.0.0, JDK 17; it runs no Rust), from the repository root:
+
+```sh
+mvn -o -q -f oracle/pom.xml package   # offline; drop -o if the dependencies are not cached
+oracle/run.sh path-address-all | grep '^AP-' | cmp - crates/rakka-actor/tests/fixtures/pekko-2.0.0-actor-path-extractor.txt
+```
+
+Result on 2026-11-29, tree of `9619b2a8` (JDK 17.0.21, `pekko-actor_2.13-2.0.0.jar`): `cmp` printed nothing and exited 0;
+10 `AP-*` lines on each side.
+
+Removing the recorded cases of these lines (pa-0435..pa-0438, pa-0440..pa-0445, never merged) lost:
+
+- replay (`tools/parity/replay.py`, `tests/recorded_pekko.rs`) no longer runs them;
+- the replay-based mutant harness cannot kill a mutant with an `AP-*` case;
+- they have no `cases/coverage.tsv` mapping;
+- nothing re-checks the fixture against the oracle automatically: the command above is run by hand.
+
+### History of the tests of AC-PATH-005 and AC-PATH-006
+
+In chronological order.
 
 RED of 005 and 006, as recorded by the implementation session (`cargo test -p rakka-actor --test recorded_pekko`,
 signatures changed but the error still swallowed):
 `case pa-0433 (...): expected "... -> ERR NumberFormatException [...]", got "... -> ok none"` and
 `assertion failed: case sel-numeric-error`. GREEN after the one-line fix in `uri_unless_malformed`.
 
-The unit and integration tests of the two sections above were held until the Owner confirmed the scope of Q-PATH-7 (see
+The unit and integration tests of the AC-PATH-005 and AC-PATH-006 tables were held until the Owner confirmed the scope of Q-PATH-7 (see
 "Scope of Q-PATH-7") and were written later (`slice/classic-path-numeric-int-4`), with the file editing tool, under the
 Owner's authorization of 2026-11-29. The behaviour already existed, so **no RED was observed
 for them**: that would have needed altering production code, which was not done. They passed on their first run.
+
+They count only once they pass the gates. Run on `-4`: `cargo test -p rakka-actor -j 4` (1155 passed, 0 failed, 78 suites;
+the new integration file repeated 30 more times without failure), `cargo clippy -j 4 --workspace --all-targets -- -D
+warnings`, `cargo fmt --all --check`, `tools/package/check.py`, `test_mutant_patterns.py` and
+`test_coverage_matches_recordings.py`.
 
 pa-0439, `sel-numeric-context` and `sel-invalid-uri` were recorded from Pekko 2.0.0 (JDK 17) with
 `rust-anything app record` (it runs `oracle/run.sh`, never Rust).
@@ -160,11 +196,6 @@ test over behaviour that already existed: **no RED was observed** for them. Run 
 (1154 passed, 0 failed, 78 suites), `cargo clippy -j 4 --workspace --all-targets -- -D warnings`, `cargo fmt --all
 --check`, `tools/package/check.py`, `test_mutant_patterns.py` and `test_coverage_matches_recordings.py`. Not run: replay,
 `cargo test --workspace`, `cargo deny`, coverage and mutants.
-
-They count only once they pass the gates. Run on `-4`: `cargo test -p rakka-actor -j 4` (1155 passed, 0 failed, 78 suites;
-the new integration file repeated 30 more times without failure), `cargo clippy -j 4 --workspace --all-targets -- -D
-warnings`, `cargo fmt --all --check`, `tools/package/check.py`, `test_mutant_patterns.py` and
-`test_coverage_matches_recordings.py`.
 
 ## Checks
 
