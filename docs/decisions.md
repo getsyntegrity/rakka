@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 294 decisiones: 0 bloqueantes, 193 propuestas, 73 aceptadas, 25 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 295 decisiones: 0 bloqueantes, 194 propuestas, 73 aceptadas, 25 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -706,6 +706,16 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Alternativas:** (a) Receive basado en tabla de casos tipados con `is_defined_at(&msg)` separado de `apply` (también útil para unhandled y become); (b) closures opacas y registrar tras ejecutar (rompe el orden observable); (c) macro `receive!` que genera ambos métodos
 - **Recomendación:** [Clasificación: arquitectura (modelo de Receive de classic)] (a) o (c). Consecuencias observables: con (b) el Debug llega después de los efectos del handler. Bloquea: AC-EVT-019 (y el log de FSM con debug.fsm); relacionada con Q-X-3.
 - **Filas afectadas:** AC-EVT-019
+- **Unidades afectadas:** EVT
+- **Origen:** classic-system
+
+### Q-EVT-8 — Formato de la causa NoStackTrace en los loggers (stackTraceFor)
+
+- **Estado:** propuesta (sin decisión del Owner)
+- **Evidencia:** Logging.scala:1164-1174: para un NoStackTrace escribe " (clase: mensaje)" en lugar de la traza; Q-CELL-11 hace NoStackTrace a ActorKilledException y DeathPactException. Rakka no tiene formateador ni trazas de pila, pero sí una salida existente: crates/rakka-actor/src/event/mod.rs:167-172 (informe reentrante de un fallo de despacho) imprime `[ERROR] [src] message (causa)`; si el mensaje de la causa es nulo imprime `(clase)` donde Pekko imprime `(clase: null)`.
+- **Alternativas:** (a) reproducir el sufijo al implementar AC-EVT-017; (b) excluirlo; (c) fijarlo junto con el formato de salida de Q-EVT-2
+- **Recomendación:** [Clasificación: semántica observable (salida de logs)] (a). La diferencia queda trazada y no excluida (instrucción del Owner sobre Q-CELL-11, 2026-11-28). Bloquea: AC-EVT-017.
+- **Filas afectadas:** AC-EVT-017
 - **Unidades afectadas:** EVT
 - **Origen:** classic-system
 
@@ -2245,7 +2255,7 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Estado:** aceptada con cambios
 - **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/Actor.scala:177,281-284 ; crates/rakka-actor/src/actor/fault.rs ; crates/rakka-actor/src/actor/cell.rs
 - **Alternativas:** (a) sin marca: los Throwable de Rakka no llevan traza y is_a("scala.util.control.NoStackTrace") es falso para las dos / (b) que las clases conocidas DeathPactException y ActorKilledException respondan también is_a("scala.util.control.NoStackTrace") / (c) modelar interfaces en Throwable
-- **Recomendación:** Recomendación inicial: (b). Decidida por el Owner (aceptada el 2026-11-28, registrada el 2026-11-28; owner-decisions.tsv): alternativa (b) con condiciones: conservar la semántica observable del decider; las diferencias de logging quedan trazadas y no se consideran excluidas. Registrada y todavía no implementada en este árbol: un decider con `case _: NoStackTrace` atrapa el death pact y el Kill en Pekko y no en Rakka (no hay caso grabado)
+- **Recomendación:** Recomendación inicial: (b). Decidida por el Owner (aceptada el 2026-11-28, registrada el 2026-11-28; owner-decisions.tsv): alternativa (b) con condiciones: conservar la semántica observable del decider; las diferencias de logging quedan trazadas y no se consideran excluidas. Implementada (b), con el texto del envío fallido (Dispatch.scala:143-146); casos nst-* y MBX-TQ-08..09. El formato de la traza (Logging.scala:1167) queda en Q-EVT-8
 - **Filas afectadas:** AC-CELL-004 ; AC-DW-007
 - **Unidades afectadas:** CELL
 - **Origen:** classic-cell

@@ -315,7 +315,7 @@
 
 ## P20 SUP-ESTRATEGIAS
 
-10 filas; 12 decisiones distintas en sus filas: 8 respondidas, 0 bloqueantes, 4 propuestas.
+10 filas; 13 decisiones distintas en sus filas: 8 respondidas, 0 bloqueantes, 5 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -327,6 +327,7 @@
 | Q-SUP-8 | accepted (2026-11-27): Q-SUP-8: a Registrada en representación del Owner por su autorización expresa (2026-11-28). | 1: AC-SUP-004 | — | — | `classic-cell` |
 | Q-X-2 | accepted_with_changes (2026-11-18): aceptar (A). El error de nombre no registrado es ConfigurationException del crate, como en Pekko. | 1: AC-SUP-005 | — | — | `transversal` |
 | Q-X-5 | accepted_with_changes (2026-11-18): aceptar (A). Documentar que con panic=abort no hay supervisión de panics. | 1: AC-SUP-004 | — | — | `transversal` |
+| Q-EVT-8 | propuesta | 1: AC-SUP-017 | Bloquea: AC-EVT-017. | — | `classic-system` |
 | Q-SUP-10 | propuesta | 1: AC-SUP-017 | — | — | `classic-cell` |
 | Q-SUP-11 | propuesta | 1: AC-SUP-013 | — | — | `classic-cell` |
 | Q-SUP-2 | propuesta | 4: AC-SUP-006.1, AC-SUP-006.2, AC-SUP-007, AC-SUP-021 | Bloquea: `impl` de AC-SUP-006.2 (borde de ventana enorme). | Puede avanzar: AC-SUP-006.1 y todo lo demás (la aritmética normal es idéntica). | `classic-cell` |
@@ -377,7 +378,7 @@
 
 ## P23 DW-VIGILANCIA
 
-13 filas; 7 decisiones distintas en sus filas: 5 respondidas, 0 bloqueantes, 2 propuestas.
+13 filas; 8 decisiones distintas en sus filas: 5 respondidas, 0 bloqueantes, 3 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -388,6 +389,7 @@
 | Q-EVT-1 | accepted (2026-11-18): aceptar, incluida la supresión de dead letters durante el shutdown terminante de 2.0.0. | 1: AC-EVT-010 | Bloquea: la comparación textual exacta de AC-EVT-006/008/009/010/013.3/018/019; la lógica avanza con `message_type_name`. | — | `classic-system` |
 | Q-DW-1 | propuesta | 2: AC-DW-002, AC-DW-006 | Bloquea: `impl` de AC-DW-002/006 (PartialEq). | Puede avanzar: el resto de DW. | `classic-cell` |
 | Q-DW-2 | propuesta | 1: AC-DW-012 | Bloquea: `impl` de AC-DW-012 y el orden remoto→local de AC-DW-010. | Puede avanzar: el resto de DW (el orden local es el único observable sin remote). | `classic-cell` |
+| Q-EVT-8 | propuesta | 2: AC-CELL-004, AC-DW-007 | Bloquea: AC-EVT-017. | — | `classic-system` |
 
 ## P24 MBX-STASH
 
@@ -540,10 +542,11 @@
 
 ## P34 EVT-LOGGING
 
-11 filas; 9 decisiones distintas en sus filas: 5 respondidas, 0 bloqueantes, 4 propuestas.
+11 filas; 11 decisiones distintas en sus filas: 6 respondidas, 0 bloqueantes, 5 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
+| Q-CELL-11 | accepted_with_changes (2026-11-28): Autorización de registro (2026-11-28): «Q-CELL-11 — Autorizo su registro en owner-decisions.tsv, conforme a la alternativa B previamente aceptada. No excluyas… | 1: AC-EVT-017 | — | — | `classic-cell` |
 | Q-EVT-1 | accepted (2026-11-18): aceptar, incluida la supresión de dead letters durante el shutdown terminante de 2.0.0. | 4: AC-EVT-009, AC-EVT-013.3, AC-EVT-018, AC-EVT-019 | Bloquea: la comparación textual exacta de AC-EVT-006/008/009/010/013.3/018/019; la lógica avanza con `message_type_name`. | — | `classic-system` |
 | Q-X-2 | accepted_with_changes (2026-11-18): aceptar (A). El error de nombre no registrado es ConfigurationException del crate, como en Pekko. | 1: AC-EVT-011 | — | — | `transversal` |
 | Q-X-3 | accepted (2026-11-18): aceptar (A). | 1: AC-EVT-019 | — | — | `transversal` |
@@ -553,6 +556,7 @@
 | Q-EVT-4 | propuesta | 1: AC-EVT-021 | Bloquea: nada; AC-EVT-021 avanza detrás de la feature `log-bridge`. | — | `classic-system` |
 | Q-EVT-6 | propuesta | 1: AC-EVT-013.3 | Bloquea: nada. | — | `classic-system` |
 | Q-EVT-7 | propuesta | 1: AC-EVT-019 | Bloquea: AC-EVT-019 (y el log de FSM con debug.fsm); relacionada con Q-X-3. | — | `classic-system` |
+| Q-EVT-8 | propuesta | 1: AC-EVT-017 | Bloquea: AC-EVT-017. | — | `classic-system` |
 
 ## P35 RT-NUCLEO
 
@@ -1134,4 +1138,4 @@ Una agrupación (estado `group`) no admite respuesta ni impide cerrar. Estas fil
 
 ## Totales
 
-Total de pares unidad–decisión: 577 (294 respondidas, 0 bloqueantes, 283 propuestas).
+Total de pares unidad–decisión: 581 (295 respondidas, 0 bloqueantes, 286 propuestas).

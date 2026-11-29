@@ -2588,9 +2588,8 @@ MUTANTS = {
         "drop(dead);",
         "`DeathPactException.dead` cannot be extracted",
     ),
-    # --- `NoStackTrace` (Q-CELL-11). `kill-is-...` and `death-pact-...` are left to the replay of the `nst-*` cases, which
-    # arrive with NoStackTrace 2/2: without them the replay of 1/2 does not judge these two, so 1/2 must be merged with 2/2.
-    # `no-stack-trace-is-not-inherited` is a UNIT_MUTANTS entry. ---
+    # --- `NoStackTrace` (Q-CELL-11). Left to the replay: `kill-is-...` and `death-pact-...` to the `nst-*` cases,
+    # `failed-send-...` to `mb-0043` and `mb-0044`. `no-stack-trace-is-not-inherited` is a UNIT_MUTANTS entry. ---
     "kill-is-no-no-stack-trace": (
         "src/actor/fault.rs",
         "\"org.apache.pekko.actor.ActorKilledException\" | \"org.apache.pekko.actor.DeathPactException\"\n",
@@ -2608,6 +2607,12 @@ MUTANTS = {
         "class == NO_STACK_TRACE && has_no_stack_trace(name)",
         "class == NO_STACK_TRACE && has_no_stack_trace(&self.class)",
         "what is declared under `ActorKilledException` or `DeathPactException` is not a `NoStackTrace` (killed by a unit test, see UNIT_MUTANTS)",
+    ),
+    "failed-send-of-a-no-stack-trace-drops-the-message": (
+        "src/actor/cell.rs",
+        "} else if cause.is_a(NO_STACK_TRACE) {",
+        "} else if cause.is_a(NO_STACK_TRACE) && false {",
+        "the report of a failed send of a `NoStackTrace` does not repeat its message",
     ),
     "init-failure-carries-no-actor": (
         "src/actor/fault.rs",
