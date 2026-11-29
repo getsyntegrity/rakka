@@ -1043,10 +1043,16 @@ MUTANTS = {
         'let v = self.get_val(path, "MEMORY SIZE")?;\n        match number_value(&v) {',
         "getBytes on a null value says a memory size was expected, where Typesafe Config says a string",
     ),
+    "scanning-bus-forgets-what-followed-a-removed-subscription": (
+        "src/event/bus.rs",
+        "let _ = removed.successor_at_removal.set(successor);",
+        "let _ = successor;",
+        "a publish that had chosen a removed subscription visits one added behind it, which Pekko does not",
+    ),
     "scanning-bus-chooses-the-next-after-delivery": (
         "src/event/bus.rs",
-        "next = self.after(&current);\n            let (classifier, subscriber) = &*current;\n            if self.classification.matches(classifier, event) {\n                self.classification.publish_to(event, subscriber);\n            }",
-        "let (classifier, subscriber) = &*current;\n            if self.classification.matches(classifier, event) {\n                self.classification.publish_to(event, subscriber);\n            }\n            next = self.after(&current);",
+        "next = self.after(&current);\n            if self.classification.matches(&current.classifier, event) {\n                self.classification.publish_to(event, &current.subscriber);\n            }",
+        "if self.classification.matches(&current.classifier, event) {\n                self.classification.publish_to(event, &current.subscriber);\n            }\n            next = self.after(&current);",
         "a delivery that removes the following subscription spares it, which Pekko does not",
     ),
     # --- refinement 01, A-BUG-03: an exception escaping the actor factory or the decider ---
@@ -3154,8 +3160,8 @@ MUTANTS = {
         'a second subscription of the same pair is accepted (killed by a unit test, see UNIT_MUTANTS)'),
     'scanning-bus-unsubscribes-only-the-first-pair': (
         'src/event/bus.rs',
-        'removed.push(subscriptions.remove(at));',
-        'removed.push(subscriptions.remove(at));\n                break;',
+        'removed.push(Self::remove_at(&mut subscriptions, at));',
+        'removed.push(Self::remove_at(&mut subscriptions, at));\n                break;',
         'unsubscribing from everything stops at the first pair of the subscriber (killed by a unit test, see UNIT_MUTANTS)'),
 }
 

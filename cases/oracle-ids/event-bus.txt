@@ -15,3 +15,13 @@ EB-14 sub b k; on b sub a k; pub k
 EB-15 sub a k; on a sub b k; pub k; pub k
 EB-16 sub a k; sub b k; sub c k; sub d k; on a unsuball b; on a unsuball c; pub k
 EB-17 sub a k; sub b k; on a pub k; pub k
+EB-18 sub a k; sub b k; sub d k; sub e l; sub f l; on a pub l; on e unsub b k; on f sub c k; pub k
+EB-19 sub a k; sub b k; sub x l; sub y l; on a pub l; on x unsub b k; on y sub c k; pub k
+EB-20 sub a k; sub b k; sub d k; on a unsub b k & sub c k; pub k; pub k
+EB-21 sub a k; sub b k; sub d k; on a sub c k & unsub b k; pub k; pub k
+EB-22 sub a k; sub b k; sub d k; on a unsub b k & sub b k; pub k; pub k
+EB-23 sub a k; sub b k; sub c k; sub e k; on a unsub b k & unsub c k & sub d k; pub k; pub k
+EB-24 sub a k; sub b k; sub c k; sub e k; on a unsub c k & unsub b k & sub d k; pub k; pub k
+EB-25 sub a k; sub b k; on a unsub b k & sub c k; pub k; pub k
+EB-26 sub a k; sub b k; sub d k; on a unsuball b & sub c k & unsuball d & sub e k; pub k; pub k
+EB-27 sub a k; sub b k; sub d k; on a unsub b k; on b sub c k; pub k; pub k

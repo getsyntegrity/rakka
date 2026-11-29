@@ -33,7 +33,7 @@ here; until then the row is partial.
 | `unsubscribe(subscriber)` removes every pair that compares equal | P:248-254 | `unsubscribe_all` | `U` `unsubscribing_from_everything_...`; eb-0006..eb-0008 |
 | publish scans every pair through `matches`; two matching classifiers deliver twice (A2) | P:256-263 | `publish` | `U` `a_subscriber_with_two_...`; eb-0005 |
 | the abstract suite with `matches(c, e) = e.toString == c` (A1) | S:299-329 | `ScanningBus` | `T` `scanning_event_bus_with_procedures_...` |
-| concurrent set | P:218 | a `Mutex` over a sorted list, not held during a delivery | `U` `the_next_subscription_...`; eb-0009..eb-0017 |
+| concurrent set | P:218 | a `Mutex` over a sorted list, not held during a delivery; a removed entry keeps its successor | `U` `the_next_subscription_...`; eb-0009..eb-0027 (see int-6) |
 
 One difference can be observed by a classification whose hooks have effects (low finding of the review): `publish` also
 calls `compare_classifiers` and `compare_subscribers`, to find the subscription that follows the current one; Pekko's

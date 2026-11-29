@@ -185,3 +185,4 @@ slice/classic-s100-slice7b-int-2	-	-	scanning-bus-holds-the-same-subscription-tw
 slice/classic-s100-slice7b-int-3	-	-	scanning-bus-chooses-the-next-after-delivery	none	not run (Q-X-23); expected to be killed by eb-0009: expected, not executed	PENDING
 slice/classic-s100-slice7b-int-4	-	-	none (spec port and documentation)	none	not run (Q-X-23)	PENDING
 slice/classic-s100-slice7b-int-5	-	-	none (documentation only, AC-IO-012)	none	not run (Q-X-23)	PENDING
+slice/classic-s100-slice7b-int-6	-	-	scanning-bus-forgets-what-followed-a-removed-subscription (scanning-bus-chooses-the-next-after-delivery and scanning-bus-unsubscribes-only-the-first-pair re-anchored)	none	not run (Q-X-23); expected to be killed by eb-0018: expected, not executed	PENDING
