@@ -918,10 +918,11 @@
 
 ## P56 T-RECEPCIONISTA-SERIALIZACION
 
-14 filas; 7 decisiones distintas en sus filas: 1 respondidas, 0 bloqueantes, 6 propuestas.
+14 filas; 8 decisiones distintas en sus filas: 2 respondidas, 0 bloqueantes, 6 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
+| Q-PATH-7 | accepted_with_changes (2026-11-29): «Autorizo modificar la firma pública cuando sea necesario para distinguir los errores de formato numérico, utilizando tipos de error idiomáticos de Rust.… | 3: AT-REF-007, AT-SER-001, AT-SER-003 | — | — | `classic-foundation` |
 | Q-X-2 | accepted_with_changes (2026-11-18): aceptar (A). El error de nombre no registrado es ConfigurationException del crate, como en Pekko. | 1: AT-RCP-001 | — | — | `transversal` |
 | Q-T-RCP-1 | propuesta | 5: AT-RCP-002, AT-RCP-005.1, AT-RCP-005.2, AT-RCP-005.3, AT-SER-002 | Bloquea: cierre de AT-RCP-002/005.3 y AT-SER-002. | Puede avanzar: Register/Find/Subscribe con claves de tipo no generico. | `typed-extended` |
 | Q-T-RCP-2 | propuesta | 1: AT-RCP-001 | Bloquea: nada. | Puede avanzar: AT-RCP-003..008 con LocalReceptionist. | `typed-extended` |
@@ -1161,4 +1162,4 @@ Una agrupación (estado `group`) no admite respuesta ni impide cerrar. Estas fil
 
 ## Totales
 
-Total de pares unidad–decisión: 604 (316 respondidas, 0 bloqueantes, 288 propuestas).
+Total de pares unidad–decisión: 605 (317 respondidas, 0 bloqueantes, 288 propuestas).

@@ -53,7 +53,7 @@ Filas: AT-REF-007. Contratos y aserciones: `docs/inventory/contracts/typed-core.
 | AT-REF-004 | RecipientRef[-T] | trait RecipientRef<M> { fn tell(&self, msg: M); } | sin spec propio en este modulo; se usa en… | - |
 | AT-REF-005 | Igualdad, hash y path de ActorRef | impl PartialEq/Eq/Hash/Ord para ActorRef<M> delegando en path y uid. | actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/ActorContextSpec.scala:535-… | Q-T-BEH-4 |
 | AT-REF-006 | ignoreRef | system.ignore_ref::<M>() -> ActorRef<M>. | actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/ActorRefIgnoreSpec.scala:71… | - |
-| AT-REF-007 | ActorRefResolver (extension) y ActorRefResolverSetup | Servicio ActorRefResolver con to_serialization_format/resolve_actor_ref. | actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/ActorRefResolverSpec.scala:… | - |
+| AT-REF-007 | ActorRefResolver (extension) y ActorRefResolverSetup | Servicio ActorRefResolver con to_serialization_format/resolve_actor_ref. | actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/ActorRefResolverSpec.scala:… | Q-PATH-7 |
 
 ## Gates y criterio de cierre
 
