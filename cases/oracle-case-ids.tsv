@@ -429,6 +429,8 @@ pa-0427	path-address	VAL-46 [a%20b]
 pa-0428	path-address	VAL-47 [$a]
 pa-0429	path-address	VAL-48 [actor-\uD83D\uDE00]
 pa-0430	path-address	VAL-A8 accepted chars
+pa-0431	path-address	AD-NFE-01 [pekko://sys@[::1.2.3.99999999999]:1]
+pa-0432	path-address	AD-NFE-02 [pekko://sys@[1:2:3:4:5:6:1.2.3.2147483648]:1]
 uc-0001	util-core	TO-01 Timeout.zero
 uc-0002	util-core	TO-02 Timeout(3, NANOSECONDS)
 uc-0003	util-core	TO-MAX NANOSECONDS

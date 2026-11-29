@@ -3,7 +3,7 @@
 use std::cmp::Ordering;
 use std::fmt;
 
-use super::errors::{IllegalArgumentError, MalformedUrlError};
+use super::errors::{AddressParseError, IllegalArgumentError, MalformedUrlError};
 use super::jstring::compare_utf16;
 use super::uri::{self, Uri};
 
@@ -81,12 +81,15 @@ impl Address {
         self.to_string()[self.protocol.len() + 3..].to_owned()
     }
 
-    /// `AddressFromURIString(s)`: the error message is the input itself.
-    pub fn parse(s: &str) -> Result<Address, MalformedUrlError> {
-        uri::parse(s)
-            .ok()
-            .and_then(|u| Address::from_uri(&u))
-            .ok_or_else(|| MalformedUrlError::new(s))
+    /// `AddressFromURIString(s)`: the message of a `MalformedURLException` is the input itself. The `NumberFormatException`
+    /// of an out-of-range IPv4 octet embedded in an IPv6 literal is not caught there, and keeps its own message.
+    pub fn parse(s: &str) -> Result<Address, AddressParseError> {
+        let malformed = || AddressParseError::from(MalformedUrlError::new(s));
+        let uri = uri::parse(s).map_err(|error| match error {
+            uri::UriError::Syntax => malformed(),
+            uri::UriError::NumberFormat(error) => AddressParseError::from(error),
+        })?;
+        Address::from_uri(&uri).ok_or_else(malformed)
     }
 
     /// `AddressFromURIString.unapply(uri: URI)`.
@@ -423,6 +426,22 @@ mod tests {
             (at.system(), at.host(), at.port()),
             ("", Some("host"), Some(1))
         );
+    }
+
+    /// AD-NFE-01/02: `URISyntaxException` is the only thing `AddressFromURIString` catches.
+    #[test]
+    fn parse_lets_the_number_format_error_of_an_embedded_ipv4_octet_escape() {
+        for (input, octet) in [
+            ("pekko://sys@[::1.2.3.99999999999]:1", "99999999999"),
+            ("pekko://sys@[1:2:3:4:5:6:1.2.3.2147483648]:1", "2147483648"),
+        ] {
+            let e = Address::parse(input).unwrap_err();
+            let message = format!("Error at index 9 in: \"{octet}\"");
+            assert_eq!(
+                (e.java_class(), e.message()),
+                ("NumberFormatException", message.as_str())
+            );
+        }
     }
 
     #[test]

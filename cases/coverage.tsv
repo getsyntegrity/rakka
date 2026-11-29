@@ -429,6 +429,8 @@ pa-0427	oracle-path-address	AC-PATH-008	cited
 pa-0428	oracle-path-address	AC-PATH-008	cited
 pa-0429	oracle-path-address	AC-PATH-008	cited
 pa-0430	oracle-path-address	AC-PATH-008	cited
+pa-0431	oracle-path-address	AC-PATH-004	cited
+pa-0432	oracle-path-address	AC-PATH-004	cited
 uc-0001	oracle-util-core	AC-UTIL-001	cited
 uc-0002	oracle-util-core	AC-UTIL-001,AC-UTIL-002.1,AC-UTIL-002.2,AC-UTIL-002.3,AC-UTIL-003.1,AC-UTIL-003.2,AC-UTIL-004.1,AC-UTIL-004.2	same-group
 uc-0003	oracle-util-core	AC-UTIL-001,AC-UTIL-002.1,AC-UTIL-002.2,AC-UTIL-002.3,AC-UTIL-003.1,AC-UTIL-003.2,AC-UTIL-004.1,AC-UTIL-004.2	same-group
