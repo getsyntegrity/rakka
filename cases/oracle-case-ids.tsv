@@ -2525,5 +2525,14 @@ co-0042	config-origin	int | x = a ${RAKKA_ENV_TEXT} b ${RAKKA_ENV_TEXT}
 co-0043	config-origin	int | y = q\u000Ax = ${RAKKA_ENV_TEXT}${y} z
 co-0044	config-origin	int | y = ${RAKKA_ENV_TEXT}s\u000Ax = ${y}${y}
 co-0045	config-origin	int | \u000Ay = ${RAKKA_ENV_TEXT}s\u000A\u000Ax = t${y}
+co-0046	config-origin	int | x = ${RAKKA_ENV_TEXT}\u000Ax = ${x}s
+co-0047	config-origin	int | y = a\u000Az = b\u000A\u000Ax = ${y}${z}${RAKKA_ENV_TEXT}
+co-0048	config-origin	int | y = a\u000A\u000Ax = b${y}
+co-0049	config-origin	int | y = ${RAKKA_ENV_TEXT}s\u000Az = ${y}${y}\u000Ax = ${z}${y}
+co-0050	config-origin	ilist | x = [a${RAKKA_ENV_TEXT}]
+co-0051	config-origin	render | x = ${RAKKA_ENV_TEXT}s
+co-0052	config-origin	render | y = ${RAKKA_ENV_TEXT}\u000Ax = ${y}${y}
+co-0053	config-origin	render | y = ${RAKKA_ENV_TEXT}s\u000Ax = ${y}${y}
+co-0054	config-origin	render | x = [q${RAKKA_ENV_TEXT}, ${RAKKA_ENV_TEXT}]
 co-0055	config-origin	bool | x = "no"
 co-0056	config-origin	bool | x = "false"

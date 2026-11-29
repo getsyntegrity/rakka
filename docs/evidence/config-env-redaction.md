@@ -46,3 +46,9 @@ ejecuta y la grabación de Typesafe Config no se toca. `replay.py`, `replay_subs
 
 Ninguna herramienta exige que la decisión esté en `owner-decisions.tsv`: sólo que su id exista en `register.tsv`.
 RED (2026-11-28), `test_approved_differences.py` antes de la implementación: `FAILED (failures=3, errors=4)`.
+
+## Casos marcados
+
+`co-0051` (`${X}s`), `co-0053` (`y = ${X}s`, `x = ${y}${y}`) y `co-0054` (`[q${X}, ${X}]`). La salida aprobada es la
+grabada con sólo los valores que contienen la variable cambiados por `"<env variable>"`; comentarios de origen iguales.
+Con la grabación sin marca, `recorded_config_origin_cases_match_pekko` falla en `co-0051`; marcada, pasa.

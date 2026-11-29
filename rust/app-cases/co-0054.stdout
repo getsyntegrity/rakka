@@ -1,0 +1,1 @@
+render | x = [q${RAKKA_ENV_TEXT}, ${RAKKA_ENV_TEXT}] -> ok {\u000A    # String: 1\u000A    "x" : [\u000A        # merge of String: 1,env variables\u000A        "qabc",\u000A        # env variables\u000A        "<env variable>"\u000A    ]\u000A}\u000A
