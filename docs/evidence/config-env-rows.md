@@ -1,0 +1,80 @@
+# Cierre de AC-CFG-017.2 a .5: evidencia por fila (Q-CFG-38)
+
+Transmitida por el agente coordinador el 2026-11-28 como autorización del Owner para registrarla; el agente que implementa no la recibió del Owner y no editó `owner-decisions.tsv`: «AC-CFG-017.2 a .5: cierre por dependencias semánticas específicas, con evidencia individual y revisión independiente.»
+La revisión independiente **no está hecha**.
+
+Los casos `DUR-*`, `SIZE-*`, `BOOL-*`, `SPECIAL-*`, `REF-*` y `KEY` están en `tests/oracle/config-hocon.golden` y grabados como
+`ch-*`; los `co-*`, en `cases/oracle-config-origin.jsonl`. AC-UTIL-002.4, la otra dependencia, está `done`.
+`co-0055` y `co-0056` coinciden sin cambiar producción: son evidencia, no un RED.
+
+## AC-CFG-017.2: `partial`
+
+| Cláusula | Fuente | Aserción o caso |
+|---|---|---|
+| unidades ns, us, ms, s, h, d y nombres largos | Typesafe Config 1.4.9, grabado con el oráculo | `DUR-MS-*`, `DUR-NS-*` |
+| unidad `m` sola | Typesafe Config 1.4.9, grabado con el oráculo | **sin caso grabado** (sólo `minutes`) |
+| sin unidad = ms; fracciones; negativos | Typesafe Config 1.4.9, grabado con el oráculo | `DUR-NUMBER`, `DUR-MS 100`, `DUR-MS 1.5 s`, `DUR-MS -1s` |
+| científica; truncado hacia cero; desborde | Typesafe Config 1.4.9, grabado con el oráculo | `DUR-SCI`, `DUR-ROUND-*`, `DUR-LARGE-*` |
+| mensajes `BadValue` | Typesafe Config 1.4.9, grabado con el oráculo | `DUR-ERR-*` |
+| origen de entorno y `null` | Typesafe Config 1.4.9, grabado con el oráculo | `co-0001..0005`, `co-0033`, `co-0034` |
+| `reference.conf` sin cambios (A2) | `reference.conf` de Pekko 2.0.0 | casos `KEY` |
+
+| Pendiente de AC-CFG-001 | Por qué esta fila no lo necesita |
+|---|---|
+| A5, caso grabado de `Config::load` | los casos de la fila leen una `Config` ya construida; la conducta no depende de cómo se cargó |
+| A6.2, origen de archivo | el Owner lo asignó a AC-CFG-001 (instrucción citada en su contrato); la fila ya no lo exige |
+| Q-CFG-14, includes de classpath, `url`, `file` | ninguna cláusula de la fila usa `include` |
+| Q-CFG-16, sobrescritura por variables con prefijo | la fila usa `${VAR}` y `${?VAR}`, no la sobrescritura por prefijo |
+
+## AC-CFG-017.3: `done`
+
+| Cláusula | Fuente | Aserción o caso |
+|---|---|---|
+| `128 KiB`, `K`, `kB`, `MB` | Typesafe Config 1.4.9, grabado con el oráculo | `SIZE 128 KiB`, `SIZE 128 K`, `SIZE 1 kB`, `SIZE 1 MB` |
+| sin unidad = bytes; `getMemorySize` | Typesafe Config 1.4.9, grabado con el oráculo | `SIZE-NUMBER`, `SIZE-MEMORY` |
+| `KB` falla | Typesafe Config 1.4.9, grabado con el oráculo | `SIZE 1 KB` |
+| negativos y fuera de rango | Typesafe Config 1.4.9, grabado con el oráculo | `SIZE -1 KiB`, `SIZE-ERR 8 EiB`, `SIZE-ERR 8388608 TiB` |
+| origen de entorno y `null` | Typesafe Config 1.4.9, grabado con el oráculo | `co-0006..0010`, `co-0035` |
+| `reference.conf` sin cambios (A2) | `reference.conf` de Pekko 2.0.0 | casos `KEY` |
+
+| Pendiente de AC-CFG-001 | Por qué esta fila no lo necesita |
+|---|---|
+| A5, caso grabado de `Config::load` | los casos de la fila leen una `Config` ya construida; la conducta no depende de cómo se cargó |
+| A6.3, origen de archivo | el Owner lo asignó a AC-CFG-001 (instrucción citada en su contrato); la fila ya no lo exige |
+| Q-CFG-14, includes de classpath, `url`, `file` | ninguna cláusula de la fila usa `include` |
+| Q-CFG-16, sobrescritura por variables con prefijo | la fila usa `${VAR}` y `${?VAR}`, no la sobrescritura por prefijo |
+
+## AC-CFG-017.4: `done`
+
+| Cláusula | Fuente | Aserción o caso |
+|---|---|---|
+| `on off yes no true false` sin comillas | Typesafe Config 1.4.9, grabado con el oráculo | `BOOL on` a `BOOL false` |
+| los seis entre comillas | Typesafe Config 1.4.9, grabado con el oráculo | `BOOL "on"`, `"off"`, `"true"`, `"yes"`; `co-0055` (`"no"`), `co-0056` (`"false"`) |
+| `ON`, `1`, `maybe` fallan | Typesafe Config 1.4.9, grabado con el oráculo | `BOOL "ON"`, `BOOL 1`, `BOOL "maybe"` |
+| origen de entorno | Typesafe Config 1.4.9, grabado con el oráculo | `co-0011..0013`, `co-0036` |
+| `reference.conf` sin cambios (A2) | `reference.conf` de Pekko 2.0.0 | casos `KEY` |
+
+| Pendiente de AC-CFG-001 | Por qué esta fila no lo necesita |
+|---|---|
+| A5, caso grabado de `Config::load` | los casos de la fila leen una `Config` ya construida; la conducta no depende de cómo se cargó |
+| A6.4, origen de archivo | el Owner lo asignó a AC-CFG-001 (instrucción citada en su contrato); la fila ya no lo exige |
+| Q-CFG-14, includes de classpath, `url`, `file` | ninguna cláusula de la fila usa `include` |
+| Q-CFG-16, sobrescritura por variables con prefijo | la fila usa `${VAR}` y `${?VAR}`, no la sobrescritura por prefijo |
+
+## AC-CFG-017.5: `done`
+
+| Cláusula | Fuente | Aserción o caso |
+|---|---|---|
+| el parser entrega texto `infinite`, `unlimited` | Typesafe Config 1.4.9, grabado con el oráculo | `SPECIAL-03`, `SPECIAL-04`, `REF-03` |
+| `forever`, `never`, `default` | Typesafe Config 1.4.9, grabado con el oráculo | casos `KEY` de `pekko.io.dns.*` |
+| `on`/`off` en log-dead-letters | Typesafe Config 1.4.9, grabado con el oráculo | `SPECIAL-01`, `SPECIAL-02`, `SPECIAL-05`, `SPECIAL-06` |
+| `getDuration`/`getBytes` los rechazan | Typesafe Config 1.4.9, grabado con el oráculo | `SPECIAL-08`, `DUR-ERR infinite`, `SIZE-ERR unlimited` |
+| origen de entorno | Typesafe Config 1.4.9, grabado con el oráculo | `co-0003`, `co-0008` |
+| `reference.conf` sin cambios (A2) | `reference.conf` de Pekko 2.0.0 | casos `KEY` |
+
+| Pendiente de AC-CFG-001 | Por qué esta fila no lo necesita |
+|---|---|
+| A5, caso grabado de `Config::load` | los casos de la fila leen una `Config` ya construida; la conducta no depende de cómo se cargó |
+| A6.5, origen de archivo | el Owner lo asignó a AC-CFG-001 (instrucción citada en su contrato); la fila ya no lo exige |
+| Q-CFG-14, includes de classpath, `url`, `file` | ninguna cláusula de la fila usa `include` |
+| Q-CFG-16, sobrescritura por variables con prefijo | la fila usa `${VAR}` y `${?VAR}`, no la sobrescritura por prefijo |

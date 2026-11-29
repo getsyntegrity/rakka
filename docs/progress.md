@@ -7,16 +7,16 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 
 | Módulo | En alcance | done | partial | pending | excluded | % done | % done + partial |
 |---|---|---|---|---|---|---|---|
-| Classic (`rakka-actor`) | 520 | 74 | 119 | 327 | 5 | 14.2 % | 37.1 % |
+| Classic (`rakka-actor`) | 520 | 77 | 116 | 327 | 5 | 14.8 % | 37.1 % |
 | Typed (`rakka-actor-typed`) | 260 | 0 | 0 | 260 | 0 | 0.0 % | 0.0 % |
-| **Total** | 780 | 74 | 119 | 587 | 5 | 9.5 % | 24.7 % |
+| **Total** | 780 | 77 | 116 | 587 | 5 | 9.9 % | 24.7 % |
 
 ## Por ola
 
 | Ola | En alcance | done | partial | pending | excluded | % done | % done + partial |
 |---|---|---|---|---|---|---|---|
 | 0 - valores sin runtime | 57 | 44 | 12 | 1 | 4 | 77.2 % | 98.2 % |
-| 1 - configuracion, eventos y scheduler | 69 | 14 | 36 | 19 | 1 | 20.3 % | 72.5 % |
+| 1 - configuracion, eventos y scheduler | 69 | 17 | 33 | 19 | 1 | 24.6 % | 72.5 % |
 | 2 - nucleo del runtime Classic | 134 | 14 | 56 | 64 | 0 | 10.4 % | 52.2 % |
 | 3 - sistema, proveedor, referencias y extensiones | 45 | 2 | 14 | 29 | 0 | 4.4 % | 35.6 % |
 | 4 - patrones, routers y logging | 81 | 0 | 0 | 81 | 0 | 0.0 % | 0.0 % |
@@ -36,7 +36,7 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 | P04 UTIL-BYTES | 0 | 9 | 4 | 5 | 0 | 0 | 44.4 % | 100.0 % | sí |
 | P05 UTIL-GLOB | 0 | 1 | 1 | 0 | 0 | 0 | 100.0 % | 100.0 % | sí |
 | P06 UTIL-PLATAFORMA | 0 | 8 | 4 | 3 | 1 | 0 | 50.0 % | 87.5 % | sí |
-| P07 CFG-HOCON | 1 | 12 | 2 | 10 | 0 | 0 | 16.7 % | 100.0 % | parcial |
+| P07 CFG-HOCON | 1 | 12 | 5 | 7 | 0 | 0 | 41.7 % | 100.0 % | parcial |
 | P08 CFG-AJUSTES | 1 | 10 | 1 | 9 | 0 | 0 | 10.0 % | 100.0 % | no |
 | P09 CFG-ENTORNO | 1 | 3 | 0 | 3 | 0 | 0 | 0.0 % | 100.0 % | no |
 | P10 CFG-DEPLOY | 1 | 3 | 0 | 3 | 0 | 0 | 0.0 % | 100.0 % | no |
@@ -124,7 +124,7 @@ Un área figura como comparada cuando se contrastaron las aserciones de cada una
 |---|---|---|---|---|---|---|---|---|
 | AC-ASK | 30 | 0 | 0 | 30 | 0 | 0.0 % | 0.0 % | no |
 | AC-CELL | 39 | 3 | 24 | 12 | 0 | 7.7 % | 69.2 % | sí |
-| AC-CFG | 29 | 2 | 24 | 3 | 0 | 6.9 % | 89.7 % | no |
+| AC-CFG | 29 | 5 | 21 | 3 | 0 | 17.2 % | 89.7 % | no |
 | AC-CS | 15 | 0 | 0 | 15 | 0 | 0.0 % | 0.0 % | no |
 | AC-DSP | 25 | 0 | 3 | 22 | 0 | 0.0 % | 12.0 % | sí |
 | AC-DW | 13 | 5 | 5 | 3 | 0 | 38.5 % | 76.9 % | sí |
