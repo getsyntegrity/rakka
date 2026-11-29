@@ -1,0 +1,1 @@
+bool | x = ${RAKKA_ENV_EMPTY}

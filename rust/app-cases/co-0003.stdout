@@ -1,0 +1,1 @@
+dur | x = ${RAKKA_ENV_INFINITE} -> ERR BadValue [env variables: Invalid value at 'x': No number in duration value 'infinite']

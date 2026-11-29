@@ -1,0 +1,1 @@
+int | x = ${RAKKA_ENV_BIG} -> ERR WrongType [env variables: x has type out-of-range value 3000000000 rather than 32-bit integer]

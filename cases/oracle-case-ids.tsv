@@ -2482,9 +2482,23 @@ sc-0010	scheduler	SCH-FD-04 the delay must be positive and within the reach of t
 sc-0011	scheduler	SCH-FD-06 a target that stops between two sends gets one more, a dead letter, and the repetition ends uncancelled
 sc-0012	scheduler	SCH-FD-07 deadLetters counts as terminated: it gets the message once and the repetition ends
 sc-0013	scheduler	SCH-FD-08 termination discards a pending repetition, and the scheduler then rejects new ones
+co-0001	config-origin	dur | x = ${RAKKA_ENV_TEXT}
+co-0002	config-origin	dur | x = ${RAKKA_ENV_EMPTY}
+co-0003	config-origin	dur | x = ${RAKKA_ENV_INFINITE}
 co-0004	config-origin	dur | x = ${RAKKA_ENV_NEG}
 co-0005	config-origin	dur | x = null
+co-0006	config-origin	bytes | x = ${RAKKA_ENV_TEXT}
+co-0007	config-origin	bytes | x = ${RAKKA_ENV_NEG}
+co-0008	config-origin	bytes | x = ${RAKKA_ENV_UNLIMITED}
 co-0009	config-origin	bytes | x = null
+co-0010	config-origin	memory | x = ${RAKKA_ENV_TEXT}
+co-0011	config-origin	bool | x = ${RAKKA_ENV_TEXT}
+co-0012	config-origin	bool | x = ${RAKKA_ENV_EMPTY}
+co-0013	config-origin	bool | x = ${RAKKA_ENV_BIG}
+co-0014	config-origin	int | x = ${RAKKA_ENV_TEXT}
+co-0015	config-origin	int | x = ${RAKKA_ENV_BIG}
+co-0016	config-origin	long | x = ${RAKKA_ENV_TEXT}
+co-0017	config-origin	double | x = ${RAKKA_ENV_TEXT}
 co-0018	config-origin	str | x = ${RAKKA_ENV_TEXT}
 co-0024	config-origin	int | x { y = ${RAKKA_ENV_TEXT} }
 co-0029	config-origin	ilist | x = [3000000000]
