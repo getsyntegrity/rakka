@@ -7,9 +7,9 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 
 | Módulo | En alcance | done | partial | pending | excluded | % done | % done + partial |
 |---|---|---|---|---|---|---|---|
-| Classic (`rakka-actor`) | 520 | 90 | 106 | 324 | 5 | 17.3 % | 37.7 % |
+| Classic (`rakka-actor`) | 520 | 92 | 106 | 322 | 5 | 17.7 % | 38.1 % |
 | Typed (`rakka-actor-typed`) | 260 | 0 | 0 | 260 | 0 | 0.0 % | 0.0 % |
-| **Total** | 780 | 90 | 106 | 584 | 5 | 11.5 % | 25.1 % |
+| **Total** | 780 | 92 | 106 | 582 | 5 | 11.8 % | 25.4 % |
 
 ## Por ola
 
@@ -17,8 +17,8 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 |---|---|---|---|---|---|---|---|
 | 0 - valores sin runtime | 57 | 45 | 11 | 1 | 4 | 78.9 % | 98.2 % |
 | 1 - configuracion, eventos y scheduler | 69 | 21 | 29 | 19 | 1 | 30.4 % | 72.5 % |
-| 2 - nucleo del runtime Classic | 134 | 21 | 51 | 62 | 0 | 15.7 % | 53.7 % |
-| 3 - sistema, proveedor, referencias y extensiones | 45 | 3 | 14 | 28 | 0 | 6.7 % | 37.8 % |
+| 2 - nucleo del runtime Classic | 134 | 22 | 51 | 61 | 0 | 16.4 % | 54.5 % |
+| 3 - sistema, proveedor, referencias y extensiones | 45 | 4 | 14 | 27 | 0 | 8.9 % | 40.0 % |
 | 4 - patrones, routers y logging | 81 | 0 | 0 | 81 | 0 | 0.0 % | 0.0 % |
 | 5 - apagado, serializacion e IO | 84 | 0 | 1 | 83 | 0 | 0.0 % | 1.2 % |
 | 6 - testkit Classic y superficie Java | 50 | 0 | 0 | 50 | 0 | 0.0 % | 0.0 % |
@@ -43,7 +43,7 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 | P11 EVT-BUS | 1 | 11 | 0 | 0 | 11 | 0 | 0.0 % | 0.0 % | no |
 | P12 SCH-RUEDA | 1 | 12 | 0 | 6 | 6 | 1 | 0.0 % | 50.0 % | no |
 | P13 MBX-COLAS | 2 | 12 | 0 | 3 | 9 | 0 | 0.0 % | 25.0 % | sí |
-| P14 REF-BASE | 2 | 15 | 0 | 7 | 8 | 0 | 0.0 % | 46.7 % | sí |
+| P14 REF-BASE | 2 | 15 | 1 | 7 | 7 | 0 | 6.7 % | 53.3 % | sí |
 | P15 MBX-NUCLEO | 2 | 7 | 0 | 4 | 3 | 0 | 0.0 % | 57.1 % | sí |
 | P16 DSP-EJECUTORES | 2 | 19 | 0 | 0 | 19 | 0 | 0.0 % | 0.0 % | sí |
 | P17 REF-MUERTOS | 2 | 4 | 0 | 3 | 1 | 0 | 0.0 % | 75.0 % | sí |
@@ -58,7 +58,7 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 | P26 SYS-PROVEEDOR | 3 | 8 | 1 | 3 | 4 | 0 | 12.5 % | 50.0 % | sí |
 | P27 SCH-ACTORES | 3 | 4 | 0 | 1 | 3 | 0 | 0.0 % | 25.0 % | no |
 | P28 SELECCION-CREACION | 3 | 9 | 0 | 5 | 4 | 0 | 0.0 % | 55.6 % | sí |
-| P29 REF-SELECCION | 3 | 6 | 0 | 3 | 3 | 0 | 0.0 % | 50.0 % | sí |
+| P29 REF-SELECCION | 3 | 6 | 1 | 3 | 2 | 0 | 16.7 % | 66.7 % | sí |
 | P30 EXT | 3 | 5 | 0 | 0 | 5 | 0 | 0.0 % | 0.0 % | no |
 | P31 ASK | 4 | 17 | 0 | 0 | 17 | 0 | 0.0 % | 0.0 % | parcial |
 | P32 CIRCUIT-BREAKER-BACKOFF | 4 | 15 | 0 | 0 | 15 | 0 | 0.0 % | 0.0 % | no |
@@ -135,7 +135,7 @@ Un área figura como comparada cuando se contrastaron las aserciones de cada una
 | AC-JAPI | 21 | 0 | 0 | 21 | 0 | 0.0 % | 0.0 % | no |
 | AC-MBX | 23 | 0 | 8 | 15 | 0 | 0.0 % | 34.8 % | sí |
 | AC-PATH | 16 | 13 | 3 | 0 | 0 | 81.2 % | 100.0 % | sí |
-| AC-REF | 32 | 3 | 12 | 17 | 0 | 9.4 % | 46.9 % | sí |
+| AC-REF | 32 | 5 | 12 | 15 | 0 | 15.6 % | 53.1 % | sí |
 | AC-RT | 22 | 0 | 0 | 22 | 0 | 0.0 % | 0.0 % | no |
 | AC-SCH | 16 | 0 | 7 | 9 | 1 | 0.0 % | 43.8 % | no |
 | AC-SER | 23 | 0 | 0 | 23 | 0 | 0.0 % | 0.0 % | no |
@@ -186,4 +186,4 @@ Cerradas por decisión del Owner (la nota de la fila la cita). **Están incluida
 
 ## Casos grabados y filas que cubren
 
-`cases/coverage.tsv` declara las filas que cubre cada uno de los 3473 casos (`tools/parity/apply_comparison.py`). Base `cited`: el caso lo cita una fila comparada; `same-group`: hereda las filas de su grupo de nombres; `none`: **251 casos sin fila asignada**, a mapear cuando un slice tome su unidad.
+`cases/coverage.tsv` declara las filas que cubre cada uno de los 3477 casos (`tools/parity/apply_comparison.py`). Base `cited`: el caso lo cita una fila comparada; `same-group`: hereda las filas de su grupo de nombres; `none`: **251 casos sin fila asignada**, a mapear cuando un slice tome su unidad.

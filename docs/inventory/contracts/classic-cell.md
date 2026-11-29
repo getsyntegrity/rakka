@@ -56,6 +56,7 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko` @ 9a54d1294c3ac7821bbed3c940769c3d5
 - **Oráculo**: jshell contra Pekko 1.7.1: imprimir ref de actor y de deadLetters (jars oficiales).
 - **Decisiones**: -
 - **Notas**: Contradicción corregida: el inventario viejo decía siempre "Actor[path#uid]"; el código omite "#uid" cuando uid == 0 (ActorRef.scala:188-190).
+- **Trazabilidad 2026-11-29**: A1-A3 verificadas (docs/evidence/slices/classic-s100-ref-identity-001-3.md); casos `ref-text`, `st-context`.
 
 ### AC-REF-002: tell / `!` (fire-and-forget) y Envelope
 
@@ -602,6 +603,7 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko` @ 9a54d1294c3ac7821bbed3c940769c3d5
 - **Oráculo**: jshell contra Pekko 1.7.1 (jars oficiales): imprimir toString/toSerializationFormat.
 - **Decisiones**: -
 - **Notas**: Omisión agregada: no estaba en el inventario. Evidencia: ActorSelectionSpec.scala:337-359.
+- **Trazabilidad 2026-11-29**: A1-A3 en `actor/selection/identity_tests.rs` y casos `st-*` contra Pekko 2.0.0; matriz en docs/evidence/slices/classic-s100-ref-identity-026.md.
 
 ### AC-REF-027: VirtualPathContainer y /temp (refs virtuales de nivel raíz)
 

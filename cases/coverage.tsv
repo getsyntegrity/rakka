@@ -3472,3 +3472,7 @@ cf-prestart-restart-ok	scenario-creation-restart	AC-CELL-002.2	cited
 ref-text	scenario-ref-identity	AC-REF-001.3	cited
 ref-order	scenario-ref-identity	AC-REF-001.2	cited
 ref-order-incarnation	scenario-ref-identity	AC-REF-001.2,AC-REF-001.1	cited
+st-context	scenario-ref-identity	AC-REF-026,AC-REF-001.3	cited
+st-system	scenario-ref-identity	AC-REF-026	cited
+st-compare	scenario-ref-identity	AC-REF-026	cited
+st-incarnation	scenario-ref-identity	AC-REF-026	cited
