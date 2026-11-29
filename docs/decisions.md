@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 311 decisiones: 0 bloqueantes, 194 propuestas, 81 aceptadas, 33 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 312 decisiones: 0 bloqueantes, 195 propuestas, 81 aceptadas, 33 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -2156,6 +2156,16 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Alternativas:** (a) no implementar nada hasta AC-SER; cuando exista, un formato propio (identidad `u8` 0..3, cuerpo i32 BE + bytes por fragmento) con los mismos tests de ida y vuelta; (b) implementar ya un `to_wire`/`from_wire` con ese formato; (c) excluir la fila (la serialización Java no tiene equivalente).
 - **Recomendación:** (a): ningún efecto observable hoy; el formato de red de los mensajes lo decide AC-SER. AC-UTIL-006.8 queda `partial`. Clasificación: arquitectura (depende de AC-SER).
 - **Filas afectadas:** AC-UTIL-006.8
+- **Unidades afectadas:** UTIL
+- **Origen:** classic-foundation
+
+### Q-UTIL-31 — UnsynchronizedByteArrayInputStream: cambio del array tras construir y argumentos null
+
+- **Estado:** propuesta (sin decisión del Owner)
+- **Evidencia:** actor-tests/src/test/scala/org/apache/pekko/io/UnsynchronizedByteArrayInputStreamSpec.scala:165-171; actor/src/main/java/org/apache/pekko/io/UnsynchronizedByteArrayInputStream.java:31-32,79,96,127,133,204; docs/evidence/slices/classic-s100-cheap-util-022.md
+- **Alternativas:** (a) no aplicable: bytes entregados por propiedad, misma asignación y mutación que no compila (el constructor de tres argumentos equivale a from_bytes(bytes.slice(..)), con el recorte a cargo del llamador); (b) stream sobre memoria mutable compartida; (c) mantener partial
+- **Recomendación:** (a): clase @InternalApi cuyos consumidores no mutan el array; Q-REF-14 cubre sólo nombres, mensajes y colas, así que los null de bytes necesitan decisión propia. Bloquea el cierre de AC-UTIL-022.
+- **Filas afectadas:** AC-UTIL-022
 - **Unidades afectadas:** UTIL
 - **Origen:** classic-foundation
 

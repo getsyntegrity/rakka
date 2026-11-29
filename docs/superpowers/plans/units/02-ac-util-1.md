@@ -21,7 +21,7 @@ Filas cerradas sin implementación propia por decisión del Owner (`done`, pero 
 Decisiones:
 
 - Bloqueantes: ninguna.
-- Propuestas aún sin decisión del Owner: `Q-UTIL-18`, `Q-UTIL-19`, `Q-UTIL-22`, `Q-UTIL-23`, `Q-UTIL-24`, `Q-UTIL-26`.
+- Propuestas aún sin decisión del Owner: `Q-UTIL-18`, `Q-UTIL-19`, `Q-UTIL-22`, `Q-UTIL-23`, `Q-UTIL-24`, `Q-UTIL-26`, `Q-UTIL-31`.
 - Regla: una fila con decisión abierta se implementa hasta donde el contrato no depende de ella y queda `partial`; nunca se cierra sobre una recomendación no aceptada.
 
 ## Estrategia de oráculo y procedencia
@@ -76,7 +76,7 @@ Filas: AC-UTIL-018.5, AC-UTIL-020, AC-UTIL-021, AC-UTIL-022, AC-UTIL-025, AC-UTI
 | AC-UTIL-018.5 | ScalaBatchable (marca de ejecución por lotes en 2.12/2.13/3) | n/a: sin equivalente en Rust (propuesta; Q-UTIL-11) | derivada del código (ver bloque de contrato) | Q-UTIL-11, Q-X-4 |
 | AC-UTIL-020 | Acceso Unsafe y offsets de campos (Unsafe.java, AbstractActorRef,… | `std::sync::atomic` (`AtomicPtr`, `AtomicU32`) / `arc-swap` | actor-tests/src/test/scala/org/apache/pekko/util/AsciiStringCopySpec.scala:22-45 | Q-UTIL-11, Q-UTIL-19 |
 | AC-UTIL-021 | Filtros MiMa (compatibilidad binaria) | N/A (en Rust: semver + `cargo-semver-checks`) | derivada del código (ver bloque de contrato) | Q-UTIL-11 |
-| AC-UTIL-022 | UnsynchronizedByteArrayInputStream, ByteStringInputStream, ByteBufferCleaner | `rakka_actor::util::byte_string::UnsynchronizedByteArrayInputStream` (`new`,… | actor-tests/src/test/scala/org/apache/pekko/io/UnsynchronizedByteArrayInputStreamSpec.sca… | Q-UTIL-11, Q-UTIL-12, Q-UTIL-25 |
+| AC-UTIL-022 | UnsynchronizedByteArrayInputStream, ByteStringInputStream, ByteBufferCleaner | `rakka_actor::util::byte_string::UnsynchronizedByteArrayInputStream` (`new`,… | actor-tests/src/test/scala/org/apache/pekko/io/UnsynchronizedByteArrayInputStreamSpec.sca… | Q-UTIL-11, Q-UTIL-12, Q-UTIL-25, Q-UTIL-31 |
 | AC-UTIL-025 | Helpers.currentTimeMillisToUTCString y Helpers.timestamp (formato de hora para… | `fn current_time_millis_to_utc_string(i64) -> String` y `fn timestamp(i64) -> String` | actor-tests/src/test/scala/org/apache/pekko/event/LoggerSpec.scala:283-317 | Q-UTIL-10, Q-UTIL-18 |
 | AC-UTIL-027 | Clock / NanoClock / ScheduledClock (reloj interno basado en nanoTime) | `util::clock`: trait `Clock` (`current_time`, `earlier_time(i64 ns)`), `NanoClock`… | - (sin spec en upstream: PlatformOracle CK-*; tests/platform_spec.rs) | Q-UTIL-11 |
 

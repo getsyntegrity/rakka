@@ -2422,6 +2422,8 @@ Desviación deliberada de la correspondencia: ningún elemento interno cambia de
 
 **Actualización P04 (2026-11-18, Pekko 2.0.0).** `UnsynchronizedByteArrayInputStream.skip(n)` ya no avanza el `n` completo: avanza `min(n, restante)` y devuelve ese número (`skip(2^40)` no lanza `ArithmeticException`; ST-03), `available` nunca es negativo, y el constructor con rango usa aritmética long; nuevos `readAllBytes`, `readNBytes`, `skipNBytes` (EOFException) y `transferTo` (ST-06). Texto de `read` con rango inválido: `Range [off, off + len) out of bounds for length n`. `ByteBufferCleaner` es privada del paquete y no se mide; Q-UTIL-25 propuesta; fila `partial`. Casos uc-0530..uc-0536.
 
+**Actualización 2026-11-29.** ByteBufferCleaner: propósito satisfecho por `Drop` (Q-UTIL-25), con pruebas. Casos uc-0569..uc-0572. Sigue `partial`: Q-UTIL-31 (proposed). En 2.0.0 `ByteBufferCleaner` ya no tiene la variante Java 8.
+
 ---
 
 ## AC-UTIL-023 — Helpers.makePattern (patrón glob `?`/`*` a java.util.regex.Pattern)
