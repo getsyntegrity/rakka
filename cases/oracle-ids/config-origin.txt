@@ -1,0 +1,9 @@
+dur | x = ${RAKKA_ENV_NEG}
+dur | x = null
+bytes | x = null
+str | x = ${RAKKA_ENV_TEXT}
+int | x { y = ${RAKKA_ENV_TEXT} }
+ilist | x = [3000000000]
+render | x = ${RAKKA_ENV_TEXT}
+bool | x = "no"
+bool | x = "false"

@@ -945,6 +945,18 @@ MUTANTS = {
         "Kind::Str(_) if v.line == u32::MAX =>",
         "renderWithRedactions prints the value of an environment variable (a secret) in Settings.toString and error messages",
     ),
+    "origin-int-list-overflow-reads-as-element-type": (
+        "src/config/mod.rs",
+        "i32::try_from(long).map_err(|_| out_of_int_range(v, path, &n))",
+        'i32::try_from(long).map_err(|_| Config::list_error(v, path, "32-bit integer"))',
+        "an element of an int list that does not fit an int is reported as a list of the wrong type instead of an out-of-range value",
+    ),
+    "origin-null-bytes-expects-memory-size": (
+        "src/config/mod.rs",
+        'let v = self.get_val(path, "STRING")?;\n        let text = scalar_text(&v).ok_or_else(|| wrong_type(&v, path, "STRING"))?;\n        units::parse_size',
+        'let v = self.get_val(path, "MEMORY SIZE")?;\n        let text = scalar_text(&v).ok_or_else(|| wrong_type(&v, path, "STRING"))?;\n        units::parse_size',
+        "getBytes on a null value says a memory size was expected, where Typesafe Config says a string",
+    ),
     # --- refinement 01, A-BUG-03: an exception escaping the actor factory or the decider ---
     "factory-failure-not-reported": (
         "src/actor/cell.rs",

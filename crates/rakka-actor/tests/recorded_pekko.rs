@@ -10,6 +10,8 @@ mod bytes_cases;
 mod child_names;
 #[path = "../examples/classic-parity/config_hocon_cases.rs"]
 mod config_hocon_cases;
+#[path = "../examples/classic-parity/config_origin_cases.rs"]
+mod config_origin_cases;
 #[path = "../examples/classic-parity/config_settings_cases.rs"]
 mod config_settings_cases;
 #[path = "../examples/classic-parity/deploy_cases.rs"]
@@ -378,6 +380,39 @@ fn recorded_config_hocon_cases_match_pekko() {
         "config-hocon.txt",
         config_hocon_cases::rust_lines(),
         unproduced,
+    );
+}
+
+/// The environment the `config-origin` cases were recorded with (`ConfigOriginOracle.ENVIRONMENT`).
+const ORIGIN_ENVIRONMENT: [(&str, &str); 6] = [
+    ("RAKKA_ENV_TEXT", "abc"),
+    ("RAKKA_ENV_EMPTY", ""),
+    ("RAKKA_ENV_BIG", "3000000000"),
+    ("RAKKA_ENV_NEG", "-1"),
+    ("RAKKA_ENV_INFINITE", "infinite"),
+    ("RAKKA_ENV_UNLIMITED", "unlimited"),
+];
+
+#[test]
+fn recorded_config_origin_cases_match_pekko() {
+    // a test cannot set its own environment soundly: it runs itself again in a process that has it
+    if std::env::var_os("RAKKA_ENV_TEXT").is_none() {
+        let status = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "recorded_config_origin_cases_match_pekko"])
+            .envs(ORIGIN_ENVIRONMENT)
+            .status()
+            .unwrap();
+        assert!(
+            status.success(),
+            "the cases failed in the child process, see its output"
+        );
+        return;
+    }
+    oracle_family_matches_pekko(
+        "config-origin-case",
+        "config-origin.txt",
+        config_origin_cases::rust_lines(),
+        Vec::new(),
     );
 }
 

@@ -3343,3 +3343,12 @@ ld-stop-leaf-off	scenario-lifecycle-debug	AC-CELL-023	cited
 ld-stopped-no-instance	scenario-lifecycle-debug	AC-CELL-008.2,AC-CELL-023	cited
 ld-stopping-once	scenario-lifecycle-debug	AC-CELL-008.1,AC-CELL-023	cited
 ld-stop-mid-restart	scenario-lifecycle-debug	AC-CELL-008.1,AC-CELL-023	cited
+co-0004	oracle-config-origin	AC-CFG-017.2	cited
+co-0005	oracle-config-origin	AC-CFG-017.2	cited
+co-0009	oracle-config-origin	AC-CFG-017.3	cited
+co-0018	oracle-config-origin	AC-CFG-017.7	cited
+co-0024	oracle-config-origin	AC-CFG-017.7	cited
+co-0029	oracle-config-origin	AC-CFG-017.7	cited
+co-0031	oracle-config-origin	AC-UTIL-002.5	cited
+co-0055	oracle-config-origin	AC-CFG-017.4	cited
+co-0056	oracle-config-origin	AC-CFG-017.4	cited
