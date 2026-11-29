@@ -552,6 +552,10 @@ ST-05 readAll on both adapters and reset without a mark
 ST-R6 random reads
 ST-R9 random reads
 ST-06 readNBytes, skipNBytes and transferTo
+ST-07 seeded script 7 over every operation of the unsynchronized stream
+ST-08 seeded script 11 over every operation of the unsynchronized stream
+ST-09 seeded script 13 over every operation of the unsynchronized stream
+ST-10 seeded script 17 over every operation of the unsynchronized stream
 BS-APPLY-1C apply out of range on a compact value
 IT-CAT ++ of iterators over different arrays
 BS-HEAD-EMPTY head of the empty ByteString

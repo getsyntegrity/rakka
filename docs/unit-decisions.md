@@ -66,7 +66,7 @@
 
 ## P04 UTIL-BYTES
 
-9 filas; 11 decisiones distintas en sus filas: 7 respondidas, 0 bloqueantes, 4 propuestas.
+9 filas; 12 decisiones distintas en sus filas: 7 respondidas, 0 bloqueantes, 5 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -81,6 +81,7 @@
 | Q-UTIL-23 | propuesta | 2: AC-UTIL-006.1, AC-UTIL-006.4 | Bloquea: AC-UTIL-006.1 (`partial`: mensaje de `apply`/`head`/`last` sobre un valor compacto y del vacío). | — | `classic-foundation` |
 | Q-UTIL-24 | propuesta | 1: AC-UTIL-006.4 | — | — | `classic-foundation` |
 | Q-UTIL-26 | propuesta | 1: AC-UTIL-006.8 | — | — | `classic-foundation` |
+| Q-UTIL-31 | propuesta | 1: AC-UTIL-022 | Bloquea el cierre de AC-UTIL-022. | — | `classic-foundation` |
 
 ## P05 UTIL-GLOB
 
@@ -1164,4 +1165,4 @@ Una agrupación (estado `group`) no admite respuesta ni impide cerrar. Estas fil
 
 ## Totales
 
-Total de pares unidad–decisión: 607 (319 respondidas, 0 bloqueantes, 288 propuestas).
+Total de pares unidad–decisión: 608 (319 respondidas, 0 bloqueantes, 289 propuestas).

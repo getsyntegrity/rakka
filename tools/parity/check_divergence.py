@@ -2005,6 +2005,12 @@ MUTANTS = {
         '"Actor name in deployment [{path}] must be empty"',
         "the message of an empty element of a deployment path is wrong",
     ),
+    "input-stream-copies-the-bytes-handed-over": (
+        "src/util/byte_string/streams.rs",
+        "            end_of_data: data.len(),\n            data,\n",
+        "            end_of_data: data.len(),\n            data: Bytes::copy_from_slice(&data),\n",
+        "the stream reads a copy of the bytes it was handed, which Pekko's does not",
+    ),
     "actor-of-ignores-a-refused-reservation": (
         "src/actor/cell.rs",
         "        self.children.lock().unwrap().reserve(&name)?;\n",
@@ -3088,6 +3094,7 @@ def classify_evaluation(ev):
 # Mutants that the replay cannot see because they need an interleaving of two threads: they are killed by a deterministic
 # unit test (no threads, no sleeps) that the harness runs instead of the replay.
 UNIT_MUTANTS = {
+    "input-stream-copies-the-bytes-handed-over": ("util::byte_string::streams", "a_stream_over_handed_over_bytes_reads_the_same_allocation"),
     "no-stack-trace-is-not-inherited": ("actor::fault::tests", "the_kill_and_the_death_pact_are_no_stack_traces_beside_their_superclasses"),
     "emergency-stop-keeps-the-restart-statistics": ("test:classic_emergency_stop", "the_emergency_stop_after_a_restart_of_a_child_leaves_no_reference_cycle"),
     "emergency-stop-keeps-the-perpetrator": ("test:classic_emergency_stop", "the_emergency_stop_of_an_escalation_leaves_no_reference_cycle"),
