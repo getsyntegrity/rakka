@@ -2781,6 +2781,16 @@ MUTANTS = {
         'self.finish_terminate();\n        // only now',
         '*self.children.lock().unwrap() = Children::Terminated;\n        self.finish_terminate();\n        // only now',
         '`postStop` sees no child and cannot create one, as after `setTerminated()` (es-handling-fails, es-only-child-gone)'),
+    'suspend-holds-the-children-lock-across-the-sends': (
+        'src/actor/cell.rs',
+        'let children = self.children.lock().unwrap().children();\n        for k in children {\n            k.send_system(SystemMessage::Suspend);',
+        'let guard = self.children.lock().unwrap();\n        for k in guard.children() {\n            k.send_system(SystemMessage::Suspend);',
+        'user code that reads the children during a send deadlocks the suspending actor (classic_fault_propagation)'),
+    'resume-holds-the-children-lock-across-the-sends': (
+        'src/actor/cell.rs',
+        'let children = self.children.lock().unwrap().children(); // a snapshot, as in `fault_suspend`\n        for k in children {',
+        'let guard = self.children.lock().unwrap();\n        for k in guard.children() {',
+        'user code that reads the children during a send deadlocks the resuming actor (classic_fault_propagation)'),
 }
 
 # Mutants of the Python tools (tools/parity): killed by the unit tests of the tool, no replay needed.

@@ -1,0 +1,32 @@
+# Propagation failures of `faultSuspend` and `faultResume` (AC-SUP-001)
+
+Branches `slice/classic-fault-propagation-1..`, stacked on `slice/classic-emergency-stop-ready-3` (`468a7ad9`, not merged).
+Owner, 2026-11-28: investigating and fixing both possible defects of `fault_suspend` and `fault_resume` is authorized.
+
+## 1. The children lock held across the sends: reproduced without any panic
+
+`fault_suspend` and `fault_resume` looped over `self.children.lock().unwrap().children()` in the head of a `for`, so the guard
+lived as long as the loop. A send to a child that has terminated and is still listed publishes a `DeadLetter` on the sending
+thread, which runs the user queue of each `DeadLetter` subscriber. A queue that does an ordinary thing there, a send through
+an `ActorSelection` to a sibling (`/user/top/g/p/b`), reads the children of "p": the lock is not re-entrant and "p" blocks on
+itself. Nothing throws, nothing is pathological: the public `MessageQueue` SPI, `ActorSelection` and a timing (a child that
+has terminated before its parent processed the notification).
+
+`cargo test -p rakka-actor --test classic_fault_propagation`, before the production change (exit 101):
+
+```
+test a_queue_may_reach_a_child_of_an_actor_that_is_resuming_its_children ... FAILED
+test a_queue_may_reach_a_child_of_an_actor_that_is_suspending_its_children ... FAILED
+thread '..' panicked at crates/rakka-actor/tests/common/mod.rs:18:9:
+timed out waiting for b from the queue
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 20.02s
+```
+
+Both functions now take a snapshot and send with no lock held, as `suspend_and_report` already did. After it: 2 passed.
+
+Pekko 2.0.0 has no lock here: `childrenRefs` is an immutable value (`dungeon/Children.scala`), and `suspendChildren` /
+`resumeChildren` iterate it (`FaultHandling.scala:124-153`). The expected values come from the JVM recordings of the branch
+that adds them (below, "Recordings").
+
+Mutants registered, not run (Q-X-23): `suspend-holds-the-children-lock-across-the-sends`,
+`resume-holds-the-children-lock-across-the-sends`.
