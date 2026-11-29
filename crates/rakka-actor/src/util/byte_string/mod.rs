@@ -74,6 +74,32 @@ impl ByteString {
 
     /// `ByteString.fromArrayUnsafe(array)`: takes the vector without copying. Safe here: the vector is
     /// moved, so nobody can mutate it afterwards.
+    ///
+    /// A buffer is released by dropping its last owner, and it cannot be used from then on (the hazard Pekko's
+    /// `ByteBufferCleaner` warns about does not compile):
+    ///
+    /// ```
+    /// # use rakka_actor::util::byte_string::ByteString;
+    /// let value = ByteString::from_array_unsafe(vec![1, 2, 3]);
+    /// assert_eq!(value.len(), 3);
+    /// drop(value);
+    /// ```
+    ///
+    /// ```compile_fail,E0382
+    /// # use rakka_actor::util::byte_string::ByteString;
+    /// let value = ByteString::from_array_unsafe(vec![1, 2, 3]);
+    /// drop(value);
+    /// assert_eq!(value.len(), 3);
+    /// ```
+    ///
+    /// Nor can the vector that was handed over be changed:
+    ///
+    /// ```compile_fail,E0382
+    /// # use rakka_actor::util::byte_string::ByteString;
+    /// let mut array = vec![1, 2, 3];
+    /// let value = ByteString::from_array_unsafe(array);
+    /// array[0] = 9;
+    /// ```
     #[must_use]
     pub fn from_array_unsafe(array: Vec<u8>) -> Self {
         Self {

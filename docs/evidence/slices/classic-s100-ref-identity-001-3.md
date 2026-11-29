@@ -1,6 +1,8 @@
 # AC-REF-001.3: `ActorRef.toString`
 
-Pekko 2.0.0 (`9fbd2283…`). Proposed state: `done`, validation `oracle+spec`. Independent review: pending. Dependency AC-PATH-014 is
+Pekko 2.0.0 (`9fbd2283…`). State: `done`, validation `oracle+spec`. Independent review (2026-11-29): passes. Q-REF-6 reads
+"AC-REF-001.x" but its affected rows are 001.1 and 001.2 and it asks about members `toString` does not read; the reading is
+reported to the Owner. Dependency AC-PATH-014 is
 `done`.
 
 ## Traceability
