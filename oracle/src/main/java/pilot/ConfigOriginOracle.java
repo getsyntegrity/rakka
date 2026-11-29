@@ -27,10 +27,12 @@ final class ConfigOriginOracle {
     {"bytes", "x = null"}, {"memory", "x = ${RAKKA_ENV_TEXT}"},
     {"bool", "x = ${RAKKA_ENV_TEXT}"}, {"bool", "x = ${RAKKA_ENV_EMPTY}"}, {"bool", "x = ${RAKKA_ENV_BIG}"},
     {"int", "x = ${RAKKA_ENV_TEXT}"}, {"int", "x = ${RAKKA_ENV_BIG}"}, {"long", "x = ${RAKKA_ENV_TEXT}"},
-    {"double", "x = ${RAKKA_ENV_TEXT}"}, {"str", "x = ${RAKKA_ENV_TEXT}"},
-    {"int", "x { y = ${RAKKA_ENV_TEXT} }"},
-    {"ilist", "x = [3000000000]"},
-    {"render", "x = ${RAKKA_ENV_TEXT}"},
+    {"double", "x = ${RAKKA_ENV_TEXT}"}, {"str", "x = ${RAKKA_ENV_TEXT}"}, {"obj", "x = ${RAKKA_ENV_TEXT}"},
+    {"slist", "x = ${RAKKA_ENV_TEXT}"}, {"clist", "x = ${RAKKA_ENV_TEXT}"},
+    {"int", "y = ${RAKKA_ENV_TEXT}\nx = ${y}"}, {"int", "x = 1\nx = ${?RAKKA_ENV_TEXT}"},
+    {"int", "x { y = ${RAKKA_ENV_TEXT} }"}, {"nested", "x { y = ${RAKKA_ENV_TEXT} }"}, {"subint", "x { y = ${RAKKA_ENV_TEXT} }"},
+    {"ilist", "x = [${RAKKA_ENV_TEXT}]"}, {"ilist", "x = [1, ${RAKKA_ENV_BIG}]"}, {"ilist", "x = [3000000000]"},
+    {"clist", "x = [${RAKKA_ENV_TEXT}]"}, {"render", "x = ${RAKKA_ENV_TEXT}"}, {"valid", "x = ${RAKKA_ENV_TEXT}"},
     // concatenations
     // the two quoted boolean literals the BOOL-* cases of ConfigHoconOracle lack
     {"bool", "x = \"no\""}, {"bool", "x = \"false\""},
