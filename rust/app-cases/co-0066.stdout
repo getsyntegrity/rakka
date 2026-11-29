@@ -1,0 +1,1 @@
+deploy | dispatcher = d\u000Amailbox = m\u000Ao { l = [v] } -> ok Deploy(/a, Config(SimpleConfigObject({"dispatcher":"d","mailbox":"m","o":{"l":["v"]}})), NoRouter, NoScopeGiven, d, m, Set())

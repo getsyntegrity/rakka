@@ -2545,3 +2545,6 @@ co-0060	config-origin	dur | x = 7000000 nanoseconds
 co-0061	config-origin	dur | x = 8000 micros
 co-0062	config-origin	dur | x = 9000 microseconds
 co-0063	config-origin	dur | x = 2 seconds
+co-0064	config-origin	deploy | dispatcher = ${RAKKA_ENV_TEXT}\u000Amailbox = plain
+co-0065	config-origin	deploy | dispatcher = d\u000Amailbox = p-${RAKKA_ENV_TEXT}\u000Ao { l = [v, [q${RAKKA_ENV_TEXT}]] }
+co-0066	config-origin	deploy | dispatcher = d\u000Amailbox = m\u000Ao { l = [v] }

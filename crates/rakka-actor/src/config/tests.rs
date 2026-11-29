@@ -922,3 +922,84 @@ fn adding_the_slf4j_logger_keeps_environment_loggers_hidden() {
     let rendered = amended.render_with_redactions();
     assert!(!rendered.contains(SECRET), "{rendered}");
 }
+
+/// Q-CFG-39: a deployment whose dispatcher, mailbox and router are read from `document`, like the deployer does.
+fn deployed(document: &str) -> crate::actor::Deploy {
+    use crate::actor::{Deploy, RouterConfig, Scope};
+    let config = p(&document.replace("SECRET", "CARGO_PKG_NAME"))
+        .resolve()
+        .unwrap();
+    let read = |key| config.get_string(key).unwrap();
+    let (router, dispatcher, mailbox) = (read("router"), read("dispatcher"), read("mailbox"));
+    let router = RouterConfig::opaque(router);
+    Deploy::new("/a", config, router, Scope::Local, &dispatcher, &mailbox)
+}
+
+#[test]
+fn display_of_a_deploy_hides_environment_values_alone_partial_and_nested() {
+    for (document, hidden) in [
+        ("router = r, dispatcher = ${SECRET}, mailbox = m", 2),
+        (
+            "router = r, dispatcher = d, mailbox = prefix-${SECRET}-suffix",
+            2,
+        ),
+        ("router = ${SECRET}, dispatcher = d, mailbox = m", 2),
+        (
+            "router = r, dispatcher = d, mailbox = m\ny = a-${SECRET}\nx = [${y}${y}]",
+            2,
+        ),
+        (
+            "router = r, dispatcher = d, mailbox = m\no { l = [v, [q${SECRET}]], n { n = ${SECRET} } }",
+            2,
+        ),
+        (
+            "router = r, dispatcher = d, mailbox = m\no = { a = ${SECRET} } { b = [x] [${SECRET}] }",
+            2,
+        ),
+    ] {
+        let text = deployed(document).to_string();
+        assert!(!text.contains(SECRET), "{text}");
+        assert_eq!(text.matches("<env variable>").count(), hidden, "{text}");
+    }
+}
+
+#[test]
+fn display_of_a_deploy_shows_what_holds_no_environment_value() {
+    let deploy = deployed("router = r, dispatcher = ${SECRET}, mailbox = m\no { l = [v] }");
+    assert_eq!(
+        deploy.to_string(),
+        "Deploy(/a, Config(SimpleConfigObject({\"dispatcher\":\"<env variable>\",\"mailbox\":\"m\",\
+         \"o\":{\"l\":[\"v\"]},\"router\":\"r\"})), r, LocalScope, <env variable>, m, Set())"
+    );
+    // getters, effective values and the concise render are unchanged
+    assert_eq!(deploy.dispatcher(), SECRET);
+    assert_eq!(deploy.config().get_string("dispatcher").unwrap(), SECRET);
+    assert!(deploy.config().render_concise().contains(SECRET));
+}
+
+#[test]
+fn a_deploy_keeps_the_environment_mark_of_the_values_it_takes_from_its_fallback() {
+    use crate::actor::{Deploy, RouterConfig, Scope};
+    let fallback = deployed("router = ${SECRET}, dispatcher = ${SECRET}, mailbox = ${SECRET}");
+    // the winner has the same keys in its config, so the merged config no longer holds the environment values
+    let winner = Deploy::new(
+        "/a",
+        p("router = a, dispatcher = b, mailbox = c"),
+        RouterConfig::NoRouter,
+        Scope::Local,
+        "",
+        "",
+    );
+    let merged = winner.with_fallback(&fallback);
+    for text in [merged.to_string(), format!("{merged:?}")] {
+        assert!(!text.contains(SECRET), "{text}");
+    }
+    let kept = fallback.with_tags(["t".to_owned()]).to_string();
+    assert!(!kept.contains(SECRET), "{kept}");
+    // the winner's own values are not hidden by the marks of the fallback
+    let own = deployed("router = r, dispatcher = d, mailbox = m").with_fallback(&fallback);
+    assert!(
+        own.to_string().ends_with(", r, LocalScope, d, m, Set())"),
+        "{own}"
+    );
+}

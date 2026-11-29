@@ -117,23 +117,21 @@ class TheRepositoryMarks(unittest.TestCase):
         with open(os.path.join(lib.ROOT, "cases", "approved-differences.tsv"), encoding="utf-8") as marks:
             self.assertEqual(marks.readline(), HEADER)
 
-    def test_the_approved_set_is_exactly_the_three_concatenations_of_q_cfg_37(self):
+    def test_the_approved_set_is_exactly_the_cases_of_q_cfg_37_and_q_cfg_39(self):
         marks = lib.load_approved_differences()
         self.assertEqual({case: mark["decision"] for case, mark in marks.items()},
-                         {"co-0051": "Q-CFG-37", "co-0053": "Q-CFG-37", "co-0054": "Q-CFG-37"})
+                         {"co-0051": "Q-CFG-37", "co-0053": "Q-CFG-37", "co-0054": "Q-CFG-37",
+                          "co-0064": "Q-CFG-39", "co-0065": "Q-CFG-39"})
 
-    def test_each_approved_text_differs_from_the_recording_only_by_hidden_quoted_values(self):
-        quoted = re.compile(r'("[^"]*")')
+    def test_each_approved_text_differs_from_the_recording_only_by_hidden_environment_values(self):
+        # a hidden value stands for one recorded value (no quote, comma or bracket) that holds RAKKA_ENV_TEXT = abc
+        held = r'(?:<env variable>|[^",\[\]{}() ]*abc[^",\[\]{}() ]*)'
         for case, mark in lib.load_approved_differences().items():
             with open(os.path.join(lib.ROOT, "rust", "app-cases", case + ".stdout"), encoding="utf-8") as recorded:
-                pekko = quoted.split(recorded.read())
-            approved = quoted.split(mark["expected_stdout"] + "\n")
-            self.assertEqual(len(approved), len(pekko), case)
-            changed = [(position, old, new) for position, (old, new) in enumerate(zip(pekko, approved)) if old != new]
-            self.assertTrue(changed, case)
-            for position, old, new in changed:
-                self.assertEqual((position % 2, new), (1, '"<env variable>"'), case)
-                self.assertIn("abc", old, case)     # the recorded value held the variable (RAKKA_ENV_TEXT = abc)
+                pekko = recorded.read()
+            parts = (mark["expected_stdout"] + "\n").split("<env variable>")
+            self.assertGreater(len(parts), 1, case)
+            self.assertRegex(pekko, r"\A" + held.join(re.escape(part) for part in parts) + r"\Z", case)
 
     def test_every_mark_names_a_recorded_case_a_registered_decision_and_an_existing_document(self):
         with open(os.path.join(lib.ROOT, "docs", "decisions", "register.tsv"), encoding="utf-8") as register:

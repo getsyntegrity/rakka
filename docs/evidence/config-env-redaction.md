@@ -16,25 +16,46 @@
   valor que contiene una variable. `Settings` imprime sólo `name` y `config`: sus demás campos son cadenas leídas de la
   configuración, sin marca. `Deploy` omite `router_config`, `dispatcher` y `mailbox` cuando su `config` contiene algún
   valor de entorno.
+- Oculto en `Display` de `Deploy` (Q-CFG-39): ver abajo.
 - `amend_slf4j_config` conserva la marca de cada logger al reconstruir `pekko.loggers`.
 - No cambia: los comentarios de origen y la sustitución de `user.name` por `<username>`.
 - Mecanismo: `Val::holds_env`, que pone la búsqueda en el entorno y propaga la concatenación. No depende de cómo se
   describa el origen.
 
-## Lo que sigue exponiendo valores de entorno
+## `Display` de `Deploy` (Q-CFG-39, `proposed`)
 
-Ninguno de estos caminos está protegido:
+Instrucción del Owner del 2026-11-28, transmitida por el agente coordinador:
+«Autorizo redactar los secretos en Display de Deploy como diferencia semántica explícita respecto de Pekko por razones de seguridad. Condiciones: Reutilizá el mecanismo de protección de secretos de Config, evitando duplicar lógica. Conservá la procedencia sensible de los valores, incluyendo interpolaciones parciales y anidadas. No ocultes indiscriminadamente valores no sensibles. No modifiques los getters ni los valores efectivos utilizados por los actores. Registrá la decisión en owner-decisions.tsv, con alcance, justificación y evidencia. Incorporá pruebas de regresión mediante TDD. El oráculo debe reconocer exclusivamente esta diferencia aprobada. Cualquier otra divergencia debe seguir fallando.»
 
-- `Display` de `Deploy` (`Deploy.toString`): usa `render_concise` e imprime además `dispatcher`, `mailbox` y el router.
-  Si debe ocultarlos es la pregunta Q-CFG-39 (`proposed`).
-- `Config::render_concise` y `ConfigValue::render_concise`: imprimen los valores completos. Los mensajes de error no usan
-  el render que oculta.
-- Mensajes de error (`ConfigError` y lo que los envuelve): como los de Typesafe Config, pueden citar el valor, y su
-  `{:?}` también.
-- Getters (`get_string`, `get_string_list`, ...) y todo lo que devuelven: son cadenas sin marca. Los campos públicos de
-  `Settings`, los accesores de `Deploy` y cualquier estructura que guarde esas cadenas las imprimen.
-- Un `Deploy` construido a mano con cadenas leídas de otra configuración: su `config` no contiene la marca y `{:?}` las
-  imprime.
+- Mecanismo: la misma marca `Val::holds_env` y el mismo texto `HIDDEN_ENV` que el render que oculta; el render compacto
+  recibe sólo la opción de ocultar. `Config::render_concise` no cambia.
+- Procedencia: `Deploy::new` marca `dispatcher`, `mailbox` y router cuando son el valor de la clave del mismo nombre de su
+  `config` y ese valor contiene una variable; `with_fallback` y `with_tags` conservan la marca del lado del que sale cada
+  cadena.
+- Sin variables, el texto es el de Pekko. Getters, valores efectivos y la igualdad de `Deploy` no cambian.
+- Oráculo: `co-0064` (solo) y `co-0065` (parcial y anidado) son diferencia aprobada, con la salida exacta derivada de la
+  grabación; `co-0066` (sin variables) coincide byte a byte. El resto de casos grabados no cambia.
+- RED (2026-11-28), `cargo test -p rakka-actor --lib -- display_of_a_deploy a_deploy_keeps` con el código anterior:
+  `FAILED. 0 passed; 3 failed`. GREEN: `731 passed` en `--lib` (una cuenta esperada del test estaba mal y se corrigió).
+
+## Deuda de seguridad: lo que sigue exponiendo valores de entorno
+
+Instrucción del Owner: «Respecto de los getters, mensajes de error y otras representaciones de diagnóstico, identificá posibles exposiciones de secretos y registralas como deuda de seguridad. No introduzcas cambios adicionales sin autorización.»
+
+Identificado y no cambiado:
+
+1. Getters (`get_string`, `get_string_list`, `get_value`, ...): cadenas sin marca.
+2. Campos públicos de `Settings` y accesores de `Deploy` (`dispatcher`, `mailbox`, `router_config`, `tags`), y el `{:?}`
+   de `RouterConfig` o de cualquier estructura que guarde esas cadenas.
+3. `Config::render_concise` y `ConfigValue::render_concise`.
+4. Mensajes de error: `ConfigError` (citan el valor, como Typesafe Config), `DeployerError`, `SettingsError`, sus
+   `Display` y `{:?}`; las `ConfigurationException` de `dispatch/mailboxes.rs`, que citan identificadores leídos de la
+   configuración.
+5. Nombre de usuario: sólo `render_with_redactions` sustituye `user.name`; `{:?}`, `Display` de `Deploy` y
+   `render_concise` lo imprimen.
+6. Un `Deploy` construido a mano con cadenas leídas de otra configuración o de una clave de otro nombre: `Display` las
+   imprime.
+7. La lista no sale de una auditoría exhaustiva de todos los tipos que guardan texto de configuración.
 
 ## TDD de `Debug` y de slf4j
 
