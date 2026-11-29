@@ -40,7 +40,11 @@ final class ConfigOriginOracle {
     {"int", "x = ${?RAKKA_ENV_UNSET} ${RAKKA_ENV_TEXT}"}, {"int", "x = ${RAKKA_ENV_TEXT} \"\""},
     {"int", "x = ${RAKKA_ENV_TEXT} a ${?RAKKA_ENV_UNSET} b"}, {"int", "x = a ${RAKKA_ENV_TEXT} b ${RAKKA_ENV_TEXT}"},
     {"int", "y = q\nx = ${RAKKA_ENV_TEXT}${y} z"}, {"int", "y = ${RAKKA_ENV_TEXT}s\nx = ${y}${y}"},
-    {"int", "\ny = ${RAKKA_ENV_TEXT}s\n\nx = t${y}"},
+    {"int", "\ny = ${RAKKA_ENV_TEXT}s\n\nx = t${y}"}, {"int", "x = ${RAKKA_ENV_TEXT}\nx = ${x}s"},
+    {"int", "y = a\nz = b\n\nx = ${y}${z}${RAKKA_ENV_TEXT}"}, {"int", "y = a\n\nx = b${y}"},
+    {"int", "y = ${RAKKA_ENV_TEXT}s\nz = ${y}${y}\nx = ${z}${y}"}, {"ilist", "x = [a${RAKKA_ENV_TEXT}]"},
+    {"render", "x = ${RAKKA_ENV_TEXT}s"}, {"render", "y = ${RAKKA_ENV_TEXT}\nx = ${y}${y}"},
+    {"render", "y = ${RAKKA_ENV_TEXT}s\nx = ${y}${y}"}, {"render", "x = [q${RAKKA_ENV_TEXT}, ${RAKKA_ENV_TEXT}]"},
     // the two quoted boolean literals the BOOL-* cases of ConfigHoconOracle lack
     {"bool", "x = \"no\""}, {"bool", "x = \"false\""},
   };

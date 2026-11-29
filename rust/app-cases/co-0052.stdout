@@ -1,0 +1,1 @@
+render | y = ${RAKKA_ENV_TEXT}\u000Ax = ${y}${y} -> ok {\u000A    # env variables\u000A    "x" : "<env variable>",\u000A    # env variables\u000A    "y" : "<env variable>"\u000A}\u000A

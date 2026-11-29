@@ -1,0 +1,1 @@
+render | y = ${RAKKA_ENV_TEXT}s\u000Ax = ${y}${y} -> ok {\u000A    # env variables,String: 1\u000A    "x" : "abcsabcs",\u000A    # merge of env variables,String: 1\u000A    "y" : "abcs"\u000A}\u000A
