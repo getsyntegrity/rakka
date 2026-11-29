@@ -18,7 +18,7 @@ En Pekko, un actor tipado corre dentro de una celda clásica (`ActorAdapter`, `A
 
 ## Decisiones bloqueantes
 
-El registro único está en `docs/decisions.md` (312 decisiones: 0 bloqueantes, 195 propuestas, 81 aceptadas, 33 aceptadas con cambios, 3 rechazadas). Las transversales `Q-X-1` a `Q-X-10` (HOCON, registro de fábricas, mensajes dinámicos, runtime, fallos, EventStream, loggers, Typed sobre Classic, `Done`/`Timeout`, límites del módulo) condicionan a casi todas las specs.
+El registro único está en `docs/decisions.md` (313 decisiones: 0 bloqueantes, 196 propuestas, 81 aceptadas, 33 aceptadas con cambios, 3 rechazadas). Las transversales `Q-X-1` a `Q-X-10` (HOCON, registro de fábricas, mensajes dinámicos, runtime, fallos, EventStream, loggers, Typed sobre Classic, `Done`/`Timeout`, límites del módulo) condicionan a casi todas las specs.
 
 ## Orden de las specs
 
@@ -30,49 +30,49 @@ Fases: 1 valores sin concurrencia (PATH, UTIL, CFG); 2 runtime Classic (REF, MBX
 | Unidad | Filas pendientes | Specs (orden de ejecución) |
 |---|---|---|
 | AC-PATH | 3 | 01 |
-| AC-UTIL | 19 | 02 |
-| AC-CFG | 23 | 03 |
-| AC-REF | 31 | 04, 05 |
-| AC-MBX | 23 | 06 |
-| AC-DSP | 25 | 07 |
-| AC-SCH | 16 | 08 |
-| AC-EVT | 24 | 09 |
-| AC-TK | 27 | 10 |
-| AC-CELL | 33 | 11, 12 |
-| AC-SYS | 25 | 13 |
-| AC-SUP | 16 | 14 |
-| AC-DW | 6 | 15 |
-| AC-EXT | 5 | 16 |
-| AC-ASK | 30 | 17 |
-| AC-FSM | 11 | 18 |
-| AC-RT | 22 | 19 |
-| AC-CS | 15 | 20 |
-| AC-SER | 23 | 21 |
-| AC-IO | 35 | 22, 23 |
-| AC-JAPI | 21 | 24 |
-| AT-BEH | 26 | 25 |
-| AT-SIG | 8 | 26 |
-| AT-REF | 7 | 27 |
-| AT-TK | 42 | 28, 29 |
-| AT-CTX | 18 | 30 |
-| AT-SYS | 15 | 31 |
-| AT-TMR | 9 | 32 |
-| AT-STASH | 6 | 33 |
-| AT-SUP | 24 | 34 |
-| AT-ADP | 13 | 35 |
-| AT-EVT | 4 | 36 |
-| AT-LOG | 5 | 37 |
-| AT-DSP | 5 | 38 |
-| AT-EXT | 7 | 39 |
-| AT-ASK | 4 | 40 |
-| AT-RCP | 10 | 41 |
-| AT-RT | 8 | 42 |
-| AT-PS | 3 | 43 |
-| AT-SPV | 1 | 44 |
-| AT-CS | 1 | 45 |
-| AT-SER | 3 | 46 |
-| AT-DLV | 25 | 47 |
-| AT-JAPI | 16 | 48 |
+| AC-UTIL | 18 | 02 |
+| AC-CFG | 22 | 03 |
+| AC-REF | 27 | 04 |
+| AC-MBX | 23 | 05 |
+| AC-DSP | 25 | 06 |
+| AC-SCH | 16 | 07 |
+| AC-EVT | 24 | 08 |
+| AC-TK | 27 | 09 |
+| AC-CELL | 33 | 10, 11 |
+| AC-SYS | 25 | 12 |
+| AC-SUP | 16 | 13 |
+| AC-DW | 6 | 14 |
+| AC-EXT | 5 | 15 |
+| AC-ASK | 30 | 16 |
+| AC-FSM | 11 | 17 |
+| AC-RT | 22 | 18 |
+| AC-CS | 15 | 19 |
+| AC-SER | 23 | 20 |
+| AC-IO | 35 | 21, 22 |
+| AC-JAPI | 21 | 23 |
+| AT-BEH | 26 | 24 |
+| AT-SIG | 8 | 25 |
+| AT-REF | 7 | 26 |
+| AT-TK | 42 | 27, 28 |
+| AT-CTX | 18 | 29 |
+| AT-SYS | 15 | 30 |
+| AT-TMR | 9 | 31 |
+| AT-STASH | 6 | 32 |
+| AT-SUP | 24 | 33 |
+| AT-ADP | 13 | 34 |
+| AT-EVT | 4 | 35 |
+| AT-LOG | 5 | 36 |
+| AT-DSP | 5 | 37 |
+| AT-EXT | 7 | 38 |
+| AT-ASK | 4 | 39 |
+| AT-RCP | 10 | 40 |
+| AT-RT | 8 | 41 |
+| AT-PS | 3 | 42 |
+| AT-SPV | 1 | 43 |
+| AT-CS | 1 | 44 |
+| AT-SER | 3 | 45 |
+| AT-DLV | 25 | 46 |
+| AT-JAPI | 16 | 47 |
 <!-- END GENERATED UNIT TABLE -->
 
 ## Ya implementado (no se repite)

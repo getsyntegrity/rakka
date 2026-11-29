@@ -2,23 +2,27 @@
 //! `ActorSelection`: a path into the actor tree, looked up each time a message is sent through it.
 //!
 //! An element with `*` or `?` is a pattern over the names of the children. In a string path `?` starts the URI query, which is
-//! dropped, so only `*` can be written there. Not ported yet: `resolveOne`, equality and the string forms,
-//! `actorSelection(ActorPath)`, `/temp`, and death watch on the recipient of a missed selection. A `#uid` that is no number
-//! throws in Pekko and matches nothing here (Q-REF-8, open).
+//! dropped, so only `*` can be written there. Not ported yet: `resolveOne`, `actorSelection(ActorPath)`, `/temp`, and death
+//! watch on the recipient of a missed selection. A `#uid` that is no number throws in Pekko and matches nothing here
+//! (Q-REF-8, open).
 
+use std::fmt;
+use std::hash::{Hash, Hasher};
 use std::sync::{Arc, Weak};
 
 use crate::actor::actor_ref::{ActorRef, InternalActorRef};
-use crate::actor::path::{actor_path_extractor, split_name_and_uid};
+use crate::actor::path::split_name_and_uid;
 use crate::actor::props::{ActorContext, ActorIdentity, AnyMessage, Identify};
 use crate::actor::system::SystemInner;
-use crate::actor::{ActorPath, NumberFormatError, relative_actor_path_elements};
+use crate::actor::{
+    ActorPath, NumberFormatError, actor_path_extractor, relative_actor_path_elements,
+};
 use crate::dispatch::sysmsg::SystemMessage;
 use crate::event::DeadLetter;
 use crate::util::glob_matches;
 
 /// `SelectionPathElement`.
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Eq, Hash)]
 enum Element {
     /// `SelectChildName`
     Name(String),
@@ -26,6 +30,16 @@ enum Element {
     Pattern(String),
     /// `SelectParent`
     Parent,
+}
+
+impl Element {
+    /// `toString`: the name or the pattern as written, `..` for the parent.
+    fn text(&self) -> &str {
+        match self {
+            Element::Name(name) | Element::Pattern(name) => name,
+            Element::Parent => "..",
+        }
+    }
 }
 
 /// `org.apache.pekko.actor.ActorSelection`, made by `actor_selection` of an [`ActorSystem`](crate::actor::system::ActorSystem) or
@@ -83,6 +97,35 @@ impl ActorSelection {
                 })
                 .collect(),
         }
+    }
+
+    /// `anchorPath`: the path of the actor the elements are walked from, with its uid.
+    pub fn anchor_path(&self) -> &ActorPath {
+        self.anchor.path()
+    }
+
+    /// `pathString`: the elements, each after a `/`; `/` when there is none.
+    pub fn path_string(&self) -> String {
+        format!("/{}", self.joined_elements())
+    }
+
+    /// `toSerializationFormat`: the anchor's path with its address and without uid, followed by the elements. A local anchor
+    /// already prints the address of its system, which is all Pekko adds for an anchor with a cell.
+    pub fn to_serialization_format(&self) -> String {
+        let mut text = self.anchor.path().to_string();
+        if !self.elements.is_empty() {
+            // the text of a root ends in `/`
+            if !text.ends_with('/') {
+                text.push('/');
+            }
+            text.push_str(&self.joined_elements());
+        }
+        text
+    }
+
+    fn joined_elements(&self) -> String {
+        let texts: Vec<&str> = self.elements.iter().map(Element::text).collect();
+        texts.join("/")
     }
 
     /// `selection.tell(msg, sender)`; without a sender the receiver sees `deadLetters`.
@@ -162,10 +205,7 @@ impl ActorSelection {
         let path = elements
             .iter()
             .fold(anchor.path().clone(), |path, element| {
-                let name = match element {
-                    Element::Name(name) | Element::Pattern(name) => name,
-                    Element::Parent => "..",
-                };
+                let name = element.text();
                 // `path / name` reads a `#uid`
                 path.child(name).unwrap_or_else(|_| path.new_child(name, 0))
             });
@@ -174,6 +214,38 @@ impl ActorSelection {
             system: Arc::downgrade(&self.system),
             me: me.clone(),
         }))
+    }
+}
+
+/// `equals`: the same anchor (path and uid) and the same elements; the system is not compared.
+impl PartialEq for ActorSelection {
+    fn eq(&self, other: &Self) -> bool {
+        self.anchor == other.anchor && self.elements == other.elements
+    }
+}
+
+impl Eq for ActorSelection {}
+
+impl Hash for ActorSelection {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.anchor.hash(state);
+        self.elements.hash(state);
+    }
+}
+
+/// `toString`: `ActorSelection[Anchor(path#uid), Path(/elements)]`, without `#uid` when the anchor has none.
+impl fmt::Display for ActorSelection {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let anchor = self.anchor.path().to_serialization_format();
+        let path = self.path_string();
+        write!(f, "ActorSelection[Anchor({anchor}), Path({path})]")
+    }
+}
+
+/// The same text as `Display`.
+impl fmt::Debug for ActorSelection {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(self, f)
     }
 }
 
@@ -237,6 +309,9 @@ impl InternalActorRef for EmptyLocalActorRef {
         true
     }
 }
+
+#[cfg(test)]
+mod identity_tests;
 
 #[cfg(test)]
 mod tests {

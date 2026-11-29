@@ -9,6 +9,7 @@
 //! races, so traces are deterministic and never depend on a JVM-vs-Rust interleaving.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError};
@@ -21,6 +22,7 @@ use rakka_actor::actor::props::{
     Actor, ActorContext, ActorIdentity, AnyMessage, Identify, Kill, PoisonPill, Props,
     ReceiveTimeout, default_pre_restart,
 };
+use rakka_actor::actor::selection::ActorSelection;
 use rakka_actor::actor::supervision::{
     AllForOneStrategy, Directive, OneForOneStrategy, SupervisorStrategy,
 };
@@ -395,6 +397,8 @@ struct Ctx {
     held: Arc<Held>,
     /// how many times each label decided about each message
     decisions: Mutex<HashMap<(String, String), usize>>,
+    /// selections kept by `selection-text` for `selection-compare`
+    selections: Mutex<HashMap<String, ActorSelection>>,
 }
 
 impl Ctx {
@@ -1511,6 +1515,11 @@ fn command(ctx: &Arc<Ctx>, c: &mut ActorContext, sp: &Value) -> String {
             c.stop(&target("target").expect("known ref"));
             o.push_str("\"ok\":true");
         }
+        // the string forms of `context.actorSelection(path)`
+        "selection-text" => {
+            let path = sp.get("path").and_then(Value::as_str).expect("a path");
+            o.push_str(&selection_text(ctx, sp, c.actor_selection(&path)));
+        }
         "select" => {
             let path = sp.get("path").and_then(Value::as_str).expect("a path");
             let msg = message(sp.get("msg").expect("a message")).expect("a known message");
@@ -1810,8 +1819,39 @@ pub fn run(text: &str) -> Result<String, String> {
     Ok(normalize_uids(out, &ctx.refs.lock().unwrap()))
 }
 
-/// The oracle's `normalizeUids`: uids are random, so the text of a ref the scenario knows, `Actor[path#<its uid>]`, becomes
-/// `Actor[path#uid]` (`#uid:<label>` when several incarnations share the path). A missing or foreign uid stays and diverges.
+/// The result fields of the string forms of a selection, which `keep` also stores under a name.
+fn selection_text(
+    ctx: &Ctx,
+    st: &Value,
+    selection: Result<ActorSelection, NumberFormatError>,
+) -> String {
+    let mut out = String::new();
+    let selection = match selection {
+        Ok(selection) => selection,
+        Err(error) => {
+            number_format_json(&mut out, &error);
+            return out;
+        }
+    };
+    out.push_str("\"ok\":true");
+    for (field, text) in [
+        ("toString", selection.to_string()),
+        ("format", selection.to_serialization_format()),
+        ("anchor", selection.anchor_path().to_string()),
+        ("pathString", selection.path_string()),
+    ] {
+        out.push_str(&format!(",\"{field}\":"));
+        write_text(&mut out, &text);
+    }
+    if let Some(keep) = st.get("keep").and_then(Value::as_str) {
+        ctx.selections.lock().unwrap().insert(keep, selection);
+    }
+    out
+}
+
+/// The oracle's `normalizeUids`: uids are random, so the text of a ref the scenario knows, `Actor[path#<its uid>]`, or of a
+/// selection anchored at it, `Anchor(path#<its uid>)`, shows `#uid` (`#uid:<label>` when several incarnations share the
+/// path). A missing or foreign uid stays and diverges.
 fn normalize_uids(mut out: String, refs: &HashMap<String, ActorRef>) -> String {
     let by_label: BTreeMap<&String, &ActorRef> = refs.iter().collect();
     for (label, r) in &by_label {
@@ -1825,8 +1865,10 @@ fn normalize_uids(mut out: String, refs: &HashMap<String, ActorRef>) -> String {
             "uid".to_owned()
         };
         if uid != 0 {
-            let printed = format!("Actor[{path}#{uid}]");
-            out = out.replace(&printed, &format!("Actor[{path}#{token}]"));
+            for (open, close) in [("Actor[", ']'), ("Anchor(", ')')] {
+                let printed = format!("{open}{path}#{uid}{close}");
+                out = out.replace(&printed, &format!("{open}{path}#{token}{close}"));
+            }
         }
     }
     out
@@ -1837,6 +1879,15 @@ fn lookup(system: &ActorSystem, ctx: &Ctx, label: &str) -> Option<ActorRef> {
         Some(system.dead_letters())
     } else {
         ctx.refs.lock().unwrap().get(label).cloned()
+    }
+}
+
+/// [`lookup`], with `user` for the user guardian.
+fn ref_or_guardian(system: &ActorSystem, ctx: &Ctx, label: &str) -> Option<ActorRef> {
+    if label == "user" {
+        Some(system.guardian())
+    } else {
+        lookup(system, ctx, label)
     }
 }
 
@@ -2375,6 +2426,63 @@ fn step(
             let mut shown: Vec<String> = ctx.of(&target).iter().map(Event::json).collect();
             shown.sort();
             out.push_str(&format!(",\"ok\":true,\"events\":[{}]", shown.join(",")));
+        }
+        // `toString` of each ref
+        "ref-text" => {
+            let labels = st.get("refs").and_then(Value::as_array);
+            let mut texts = Vec::new();
+            for name in labels.ok_or("ref-text needs refs")? {
+                let name = name.as_str().ok_or("a ref label")?;
+                let actor = ref_or_guardian(system, ctx, &name).ok_or("unknown ref")?;
+                let mut text = String::new();
+                write_text(&mut text, &actor.to_string());
+                texts.push(text);
+            }
+            out.push_str(&format!(",\"ok\":true,\"texts\":[{}]", texts.join(",")));
+        }
+        // `a.compareTo(b)`: uids are random, so for one path only whether the uid decided it is printed
+        "ref-order" => {
+            let pick = |key| ref_or_guardian(system, ctx, &label(key)?);
+            let (a, b) = (
+                pick("a").ok_or("unknown ref a")?,
+                pick("b").ok_or("unknown ref b")?,
+            );
+            let path = a.path().pekko_compare(b.path()) as i8;
+            let order = a.cmp(&b) as i8;
+            let by_uid = a.path().uid().cmp(&b.path().uid()) as i8;
+            out.push_str(&format!(
+                ",\"ok\":true,\"path\":{path},\"byPath\":{},\"byUid\":{},\"equal\":{},\"refEqual\":{},\"reverse\":{}",
+                path != 0 && order == path,
+                path == 0 && order == by_uid,
+                order == 0,
+                a == b,
+                b.cmp(&a) as i8 == -order,
+            ));
+        }
+        // the string forms of `system.actorSelection(path)`
+        "selection-text" => {
+            let path = label("path").ok_or("selection-text needs path")?;
+            out.push(',');
+            out.push_str(&selection_text(ctx, st, system.actor_selection(&path)));
+        }
+        // `a.equals(b)` and whether the hash codes agree, of two kept selections
+        "selection-compare" => {
+            let kept = ctx.selections.lock().unwrap();
+            let pick = |key| label(key).and_then(|name| kept.get(&name));
+            let (a, b) = (
+                pick("a").ok_or("unknown selection a")?,
+                pick("b").ok_or("unknown selection b")?,
+            );
+            let hash = |selection: &ActorSelection| {
+                let mut hasher = DefaultHasher::new();
+                selection.hash(&mut hasher);
+                hasher.finish()
+            };
+            out.push_str(&format!(
+                ",\"ok\":true,\"equals\":{},\"sameHash\":{}",
+                a == b,
+                hash(a) == hash(b)
+            ));
         }
         "compare-refs" => {
             let a = ctx
