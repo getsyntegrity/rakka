@@ -2762,6 +2762,21 @@ MUTANTS = {
         'Self::Failed { .. } | Self::Recreate { .. }',
         'Self::Failed { .. } | Self::Supervise { .. } | Self::Recreate { .. }',
         'a child that dies during the restart is already forgotten when its `Supervise` is handled, and is reported as unregistered'),
+    'emergency-stop-keeps-the-restart-statistics': (
+        'src/actor/cell.rs',
+        '(std::mem::take(&mut st.restart_stats), perpetrator)',
+        '(std::collections::HashMap::<ActorRef, RestartStats>::new(), perpetrator)',
+        'a restarted child and the actor the emergency stop ended keep each other alive (see UNIT_MUTANTS)'),
+    'emergency-stop-keeps-the-perpetrator': (
+        'src/actor/cell.rs',
+        'st.failed.set_failed(None); // `perpetrator` above still holds it',
+        '',
+        'the child whose failure was escalated and the actor the emergency stop ended keep each other alive (see UNIT_MUTANTS)'),
+    'emergency-stop-drops-the-children-unguarded': (
+        'src/actor/cell.rs',
+        'drop_guarded(children);',
+        'drop(children);',
+        'a panic of a `Drop` of the user, run with the last reference to a child, escapes the emergency stop (see UNIT_MUTANTS)'),
 }
 
 # Mutants of the Python tools (tools/parity): killed by the unit tests of the tool, no replay needed.
@@ -2883,6 +2898,9 @@ def classify_evaluation(ev):
 # unit test (no threads, no sleeps) that the harness runs instead of the replay.
 UNIT_MUTANTS = {
     "no-stack-trace-is-not-inherited": ("actor::fault::tests", "the_kill_and_the_death_pact_are_no_stack_traces_beside_their_superclasses"),
+    "emergency-stop-keeps-the-restart-statistics": ("test:classic_emergency_stop", "the_emergency_stop_after_a_restart_of_a_child_leaves_no_reference_cycle"),
+    "emergency-stop-keeps-the-perpetrator": ("test:classic_emergency_stop", "the_emergency_stop_of_an_escalation_leaves_no_reference_cycle"),
+    "emergency-stop-drops-the-children-unguarded": ("test:classic_emergency_stop", "a_drop_of_the_user_that_panics_with_the_last_reference_to_a_child_stops_there"),
     "interruption-reaches-the-supervisor-bare": ("test:classic_interrupted_exception", "an_interrupted_receive_reaches_the_supervisor_wrapped_and_the_actor_goes_on"),
     "interrupted-creation-is-an-ordinary-one": ("test:classic_interrupted_exception", "an_interrupted_creation_fails_the_initialization_and_stops_the_actor"),
     "interrupted-creation-can-be-made-again": ("test:classic_interrupted_exception", "an_interrupted_creation_is_not_made_again_by_resume_or_restart"),

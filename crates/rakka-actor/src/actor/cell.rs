@@ -819,9 +819,19 @@ impl ActorCell {
         }));
         // no `setTerminated()` here: `postStop` still sees the children and may create one more
         self.finish_terminate();
-        // only now: a dead cell holds no child, each of them holds its parent, so the two would never be freed (Pekko relies
-        // on the GC)
-        *self.children.lock().unwrap() = Children::Terminated;
+        // only now: each child holds its parent, so what a dead cell still holds of a child would keep both from ever being
+        // freed (Pekko relies on the GC): the children, their restart statistics and the perpetrator of an escalation. They
+        // are dropped outside the locks, because the last reference to a cell takes the user's values with it
+        let children = std::mem::replace(&mut *self.children.lock().unwrap(), Children::Terminated);
+        let (restarts, perpetrator) = {
+            let mut st = self.st.lock().unwrap();
+            let perpetrator = st.failed.perpetrator();
+            st.failed.set_failed(None); // `perpetrator` above still holds it
+            (std::mem::take(&mut st.restart_stats), perpetrator)
+        };
+        drop_guarded(children);
+        drop_guarded(restarts);
+        drop_guarded(perpetrator);
         if let Err(payload) = stopped {
             resume_unwind(payload);
         }
