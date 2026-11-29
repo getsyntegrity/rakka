@@ -1,6 +1,7 @@
 # AC-CELL-007.3 and AC-CELL-002.2: traceability. Both rows stay `partial`
 
-Each row has one open `proposed` question that names it; every other clause is implemented and verified. No production change:
+AC-CELL-007.3 has one open `proposed` question that names it; AC-CELL-002.2 has an open question and a missing spec
+assertion (A5). Every other clause is implemented and verified. No production change:
 the new tests and recordings are characterisation (no RED is claimed). Source paths are under
 `actor/src/main/scala/org/apache/pekko/actor/`, spec paths under `actor-tests/src/test/scala/org/apache/pekko/actor/`.
 
@@ -56,14 +57,17 @@ it belongs to AC-DSP-010 only.
 | A4 | `SupervisorSpec.scala:546-569` | `a_custom_restart_of_a_failed_creation_gives_a_working_second_child`, `cf-prestart-restart-ok` |
 | A5 | `SupervisorSpec.scala:516-525` | `a_mailbox_type_that_throws_fails_context_actor_of_and_frees_the_name` (`context.actorOf` returns `ConfigurationException` with the cause as its `toString`), `MBX-TT-01` |
 
-A5 is not a 1:1 port: Rakka returns the `ConfigurationException` as an `Err` that holds the cause's `toString`, where the spec
-sees it thrown with the same cause object. A reviewer should judge it before the row closes.
+**A5 is missing** (independent review, 2026-11-29): the spec asserts that the supervisor of the actor that called
+`context.actorOf` receives the `ConfigurationException`, with the original failure as its cause, and one logged occurrence. The
+test above only checks the `Err` text inside the caller; no supervisor takes part, and there is no conversion from `ActorError`
+to `Throwable` that would carry it there.
 
 Dependencies: AC-SUP-011 is `done`. AC-SUP-004 (`partial`: Q-SUP-5, which superclasses are known undeclared) contributes only
 "the default decider stops an `ActorInitializationException`", implemented and recorded. AC-SUP-003 is not used.
 
 **Missing: Q-REF-2 (`proposed`)**, which names this row for the text of `InstantiationException`. Rakka builds actors from closures,
-so no reflective instantiation exists; whether that clause is not applicable is the Owner's decision.
+so no reflective instantiation exists; whether that clause is not applicable is the Owner's decision. Also missing: spec
+assertion A5 (above).
 
 ## Mutants
 
