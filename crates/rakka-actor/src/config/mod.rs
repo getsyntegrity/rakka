@@ -872,6 +872,7 @@ fn scalar_text(v: &Val) -> Option<String> {
 }
 
 /// `ConfigOps`-style check of `pekko.version` against the version this crate reports (AC-CFG-003, Q-CFG-5 (a)).
+#[doc(hidden)]
 pub fn check_pekko_version(config: &Config) -> Result<(), ConfigurationException> {
     let config_version = config
         .get_string("pekko.version")
