@@ -3,7 +3,7 @@
 Registrada en `owner-decisions.tsv` (2026-11-28): «Autorizo aplicar el criterio de dependencias semánticas específicas a AC-CFG-017.2, .3, .4 y .5. No es obligatorio cerrar AC-CFG-001 si ninguna de sus cláusulas pendientes es necesaria para esos contratos. Exijo evidencia individual y revisión independiente antes de marcar cada fila como done.»
 ## Revisión independiente (2026-11-28)
 
-Resultado transmitido por el agente coordinador (el agente que implementa no la hizo ni la leyó): una revisión independiente concluyó que AC-CFG-017.3, .4 y .5 pueden pasar a `done`, y AC-CFG-017.2 sólo después de grabar la unidad `m`. Los casos `co-0057` a `co-0063` se grabaron después de esa revisión y no fueron revisados de nuevo. Q-CFG-38 sigue `proposed` hasta que el Owner la registre.
+Resultados transmitidos por el agente coordinador (el agente que implementa no hizo ni leyó las revisiones): una primera revisión independiente concluyó que AC-CFG-017.3, .4 y .5 pueden pasar a `done`, y AC-CFG-017.2 sólo después de grabar la unidad `m`. La unidad `m` se grabó después (`co-0057` a `co-0063`). La última revisión independiente (transmitida por el agente coordinador) concluyó que AC-CFG-017.2, .3, .4 y .5 pueden estar `done`. Q-CFG-38 está registrada en `owner-decisions.tsv` (2026-11-28).
 
 Los casos `DUR-*`, `SIZE-*`, `BOOL-*`, `SPECIAL-*`, `REF-*` y `KEY` están en `tests/oracle/config-hocon.golden` y grabados como
 `ch-*`; los `co-*`, en `cases/oracle-config-origin.jsonl`. AC-UTIL-002.4, la otra dependencia, está `done`.
