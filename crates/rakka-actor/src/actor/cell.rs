@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex, PoisonError, Weak};
 
 use crate::actor::ActorPath;
 use crate::actor::actor_ref::{ActorRef, InternalActorRef};
-use crate::actor::behavior::{Behavior, BehaviorStack, NoActorYet};
+use crate::actor::behavior::{Behavior, BehaviorStack, Entry as StackedBehavior, NoActorYet};
 use crate::actor::children::{Children, SuspendReason};
 use crate::actor::fault::{NO_STACK_TRACE, Throwable, throw};
 use crate::actor::props::{
@@ -122,6 +122,15 @@ fn throwable_of(payload: Box<dyn std::any::Any + Send>) -> Throwable {
 /// panic hook has reported it, so it cannot cut a transition of the cell short. Never call it with a lock of the cell held.
 pub(crate) fn drop_guarded<T>(value: T) {
     let _ = catch_unwind(AssertUnwindSafe(|| drop(value)));
+}
+
+/// What Pekko 2.0.0 on JDK 17 says when a constructor reads `actor.receive` before there is an actor.
+const NO_RECEIVE_YET: &str = "Cannot invoke \"org.apache.pekko.actor.Actor.receive()\" because the return value of \
+                              \"org.apache.pekko.actor.ActorCell.actor()\" is null";
+
+/// Drops behaviors one guard each: two captures that panic under one guard would abort the process.
+fn drop_each(behaviors: Vec<StackedBehavior>) {
+    behaviors.into_iter().for_each(drop_guarded);
 }
 
 /// The user queue a new cell gets.
@@ -555,7 +564,7 @@ impl ActorCell {
     /// replaces; it is handed back unless the new one goes on running its `receive`. What the factory threw comes with it.
     fn new_instance(self: &Arc<Self>, replaced: Option<Box<dyn Actor>>) -> Made {
         let stale = (self.st.lock().unwrap().behaviors).start_construction(replaced.is_some());
-        drop_guarded(stale);
+        drop_each(stale);
         // AssertUnwindSafe: no lock of the cell is held and the cell has no instance; the half-built one is gone with the
         // unwind. What the factory did through its context was done by complete calls, so it stays the actor's, as in Pekko.
         // State the factory captures is the user's, as in the JVM.
@@ -581,15 +590,18 @@ impl ActorCell {
     pub(crate) fn pop_behavior(&self) {
         let removed = self.st.lock().unwrap().behaviors.pop();
         match removed {
-            Ok(removed) => drop_guarded(removed),
-            Err(NoActorYet) => throw(Throwable::new("java.lang.NullPointerException", None)),
+            Ok(removed) => drop_each(removed),
+            Err(NoActorYet) => throw(Throwable::new(
+                "java.lang.NullPointerException",
+                Some(NO_RECEIVE_YET),
+            )),
         }
     }
 
     /// `behaviorStack = emptyBehaviorStack`. The captures are dropped outside the state lock.
     fn clear_behaviors(&self) {
         let cleared = self.st.lock().unwrap().behaviors.clear();
-        drop_guarded(cleared);
+        drop_each(cleared);
     }
 
     /// The cell has no instance any more (`clearActorFields`).

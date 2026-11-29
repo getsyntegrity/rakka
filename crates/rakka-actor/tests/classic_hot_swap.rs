@@ -290,3 +290,43 @@ fn a_behavior_of_another_actor_type_fails_the_actor() {
         .unwrap();
     assert!(failure.contains("classic_hot_swap::Hot"), "{failure}");
 }
+
+/// `unbecome` in a first constructor reads `actor.receive` with no actor yet (`ActorCell.scala:628-634`): the creation fails
+/// with the message of the JVM's `NullPointerException`, as Pekko 2.0.0 publishes it on JDK 17.
+#[test]
+fn a_first_constructor_that_unbecomes_fails_the_creation() {
+    let system = RunningSystem::create("t-unbecome-ctor");
+    let (_probe, errors) = probe(&system, Channel::Error);
+    let (_actor, _seen) = spawned(&system, &["unbecome"]);
+    let error = next(&errors);
+    let message = error.downcast_ref::<ErrorEvent>().unwrap().message.clone();
+    let message = message.unwrap();
+    let npe = "Cannot invoke \"org.apache.pekko.actor.Actor.receive()\" because the return value of \
+               \"org.apache.pekko.actor.ActorCell.actor()\" is null";
+    assert!(message.contains(npe), "{message}");
+}
+
+/// The same in a constructor that runs for a restart reads the `receive` of the instance being replaced.
+#[test]
+fn a_restarting_constructor_that_unbecomes_leaves_the_replaced_instances_receive() {
+    let system = RunningSystem::create("t-unbecome-restart");
+    // the first instance answers on `seen`, the second one, which unbecomes, on `by_the_new_instance`
+    let (first, seen) = channel();
+    let (second, by_the_new_instance) = channel();
+    let outs = std::sync::Mutex::new(vec![second, first]);
+    let props = Props::new_with_context(move |ctx| {
+        let mut outs = outs.lock().unwrap();
+        let out = outs.pop().expect("two instances");
+        if outs.is_empty() {
+            ctx.unbecome();
+        }
+        Hot(out)
+    });
+    let (born, child) = channel();
+    let supervisor =
+        Props::new(move || Supervisor(Directive::Restart, props.clone(), born.clone()));
+    system.actor_of(supervisor).unwrap();
+    let answers = told(&next(&child), &seen, &["fail", "ping"]);
+    assert_eq!(answers, ["receive:fail", "receive:ping"]);
+    assert!(by_the_new_instance.try_recv().is_err());
+}
