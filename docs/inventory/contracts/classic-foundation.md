@@ -3944,7 +3944,7 @@ Desviación deliberada de la correspondencia: ningún elemento interno cambia de
 
 ## AC-PATH-007 — ActorPath.fromString
 
-*unidad PATH · visibilidad public · analysis=extracted · impl=partial · validation=oracle+spec*
+*unidad PATH · visibilidad public · analysis=extracted · impl=done · validation=oracle+spec*
 
 **Contrato observable.** `ActorPath.fromString(s)` parsea una cadena de path absoluto; `MalformedURLException("cannot parse as ActorPath: " + s)` si no es parseable.
 
@@ -3960,7 +3960,7 @@ Desviación deliberada de la correspondencia: ningún elemento interno cambia de
 
 **Dependencias.** AC-PATH-006, AC-PATH-010, AC-PATH-011.
 
-**Equivalente Rust propuesto y diferencias observables.** `ActorPath::from_string(&str) -> Result<ActorPath, ParseActorPathError>` con dos variantes: `MalformedUrl` y `NumberFormat` (hoy `MalformedUrl` según el inventario; ver Q-PATH-4).
+**Equivalente Rust propuesto y diferencias observables.** `ActorPath::from_string(&str) -> Result<ActorPath, FromStringError>` con dos variantes: `MalformedUrl` y `NumberFormat` (ver Q-PATH-4).
 
 **Aserciones.**
 - A1 `fromString(path.toString) == path` para `pekko://mysys/user`: ActorPathSpec.scala:25-28.
