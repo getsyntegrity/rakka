@@ -1628,6 +1628,8 @@ impl ActorCell {
                 "cannot create children while terminating or terminated",
             ));
         }
+        #[cfg(test)]
+        child_reservation_race_tests::between_check_and_reservation(self);
         self.children.lock().unwrap().reserve(&name)?;
         let path = self.path.new_child(&name, new_uid());
         // `getMailboxType` runs before any reference exists (`LocalActorRefProvider.actorOf`); a failure releases the name (`makeChild`)
@@ -1948,6 +1950,14 @@ impl ActorCell {
 #[cfg(test)]
 #[path = "death_notification_tests.rs"]
 mod death_notification_tests;
+
+#[cfg(test)]
+#[path = "child_reservation_race_tests.rs"]
+mod child_reservation_race_tests;
+
+#[cfg(test)]
+#[path = "deferred_system_message_tests.rs"]
+mod deferred_system_message_tests;
 
 #[cfg(test)]
 mod logged_message_tests {
