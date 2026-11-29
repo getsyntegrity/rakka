@@ -8,7 +8,7 @@ Entra: las filas listadas en la tabla de trazabilidad (inventario `docs/inventor
 
 ## Prerrequisitos
 
-- Spec 10 `AC-CELL-1` (`10-ac-cell-1.md`), por las filas AC-CELL-008.2, AC-CELL-013.1, AC-CELL-013.3, AC-CELL-014. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
+- Spec 10 `AC-CELL-1` (`10-ac-cell-1.md`), por las filas AC-CELL-008.2, AC-CELL-013.1, AC-CELL-014. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 06 `AC-DSP-1` (`06-ac-dsp-1.md`), por las filas AC-DSP-001, AC-DSP-002, AC-DSP-003, AC-DSP-004, AC-DSP-023. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 08 `AC-EVT-1` (`08-ac-evt-1.md`), por las filas AC-EVT-008. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 03 `AC-CFG-1` (`03-ac-cfg-1.md`), por las filas AC-CFG-001, AC-CFG-016.
@@ -18,7 +18,7 @@ Entra: las filas listadas en la tabla de trazabilidad (inventario `docs/inventor
 Decisiones:
 
 - Bloqueantes: ninguna.
-- Propuestas aún sin decisión del Owner: `Q-CFG-31`, `Q-DSP-2`, `Q-DSP-5`, `Q-MBX-1`, `Q-MBX-11`, `Q-MBX-17`, `Q-MBX-18`, `Q-MBX-19`, `Q-MBX-2`, `Q-MBX-3`, `Q-MBX-4`, `Q-MBX-7`.
+- Propuestas aún sin decisión del Owner: `Q-CFG-31`, `Q-DSP-2`, `Q-DSP-5`, `Q-EVT-9`, `Q-MBX-1`, `Q-MBX-11`, `Q-MBX-17`, `Q-MBX-18`, `Q-MBX-19`, `Q-MBX-2`, `Q-MBX-3`, `Q-MBX-4`, `Q-MBX-7`.
 - Regla: una fila con decisión abierta se implementa hasta donde el contrato no depende de ella y queda `partial`; nunca se cierra sobre una recomendación no aceptada.
 
 ## Estrategia de oráculo y procedencia
@@ -87,7 +87,7 @@ Filas: AC-MBX-019, AC-MBX-020, AC-MBX-021, AC-MBX-022, AC-MBX-023. Contratos y a
 | AC-MBX-018 | Variantes UnboundedStash / UnrestrictedStash, StashFactory, clearStash,… | - | actor-tests/src/test/java/org/apache/pekko/actor/StashJavaAPI.java:40-53 ;… | Q-MBX-2 |
 | AC-MBX-019 | numberOfMessages/hasMessages son aproximados | - | derivada del código (ver bloque de contrato) | - |
 | AC-MBX-020 | Mapeo de requirement LoggerMessageQueueSemantics a mailbox logger-queue… | tipo de cola de logger drenable | derivada del código (ver bloque de contrato) | Q-X-7 |
-| AC-MBX-021 | deadLetterMailbox: mailbox cerrado compartido que reenvía a deadLetters | mailbox singleton cerrado con cola que publica DeadLetter | actor-tests/src/test/scala/org/apache/pekko/actor/ActorWithBoundedStashSpec.scala:122-149… | Q-MBX-5 |
+| AC-MBX-021 | deadLetterMailbox: mailbox cerrado compartido que reenvía a deadLetters | mailbox singleton cerrado con cola que publica DeadLetter | actor-tests/src/test/scala/org/apache/pekko/actor/ActorWithBoundedStashSpec.scala:122-149… | Q-EVT-9, Q-MBX-5 |
 | AC-MBX-022 | Validación y avisos de configuración de mailbox (capacidad negativa,… | validación en constructores de MailboxType | derivada del código (ver bloque de contrato) | - |
 | AC-MBX-023 | Capacidad del stash por dispatcher/mailbox (stash-capacity, caché, alias de… | resolución de config con fallback encadenado | actor-tests/src/test/scala/org/apache/pekko/actor/ActorWithBoundedStashSpec.scala:154-178 | Q-X-1 |
 

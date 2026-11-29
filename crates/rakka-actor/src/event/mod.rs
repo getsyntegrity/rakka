@@ -86,8 +86,9 @@ pub struct DebugEvent {
     pub message: String,
 }
 
-/// The event classes a subscriber can ask for.
+/// The event classes a subscriber can ask for. More are added as the runtime publishes more of Pekko's events.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Channel {
     /// Subscribes to [`DeadLetter`] events.
     DeadLetter,
@@ -130,6 +131,10 @@ impl EventStream {
     /// published as a [`SuppressedDeadLetter`] and no [`DeadLetter`]. The declaration cannot be undone.
     ///
     /// Pekko marks the class itself; a message here is type-erased, so each system is told the types.
+    ///
+    /// `M` is meant to be a message of the user. Do not declare [`SuppressedDeadLetter`]: Pekko's does not extend
+    /// `DeadLetterSuppression`, the call is not rejected (Q-EVT-9 is open), and a `deadLetters` subscribed to the
+    /// [`Channel::SuppressedDeadLetter`] channel of its own system would then publish without end.
     pub fn suppress_dead_letters_of<M: Any>(&self) {
         self.suppressed_types
             .write()

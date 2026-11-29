@@ -11,7 +11,7 @@ Filas ya `done` en esta unidad (no se reabren): AC-REF-001.3, AC-REF-009.1, AC-R
 ## Prerrequisitos
 
 - Spec 05 `AC-MBX-1` (`05-ac-mbx-1.md`), por las filas AC-MBX-001, AC-MBX-002, AC-MBX-003, AC-MBX-005. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
-- Spec 10 `AC-CELL-1` (`10-ac-cell-1.md`), por las filas AC-CELL-002.1, AC-CELL-002.2, AC-CELL-003, AC-CELL-008.2, AC-CELL-013.1, AC-CELL-013.3, AC-CELL-015.1, AC-CELL-016, AC-CELL-027. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
+- Spec 10 `AC-CELL-1` (`10-ac-cell-1.md`), por las filas AC-CELL-002.1, AC-CELL-002.2, AC-CELL-003, AC-CELL-008.2, AC-CELL-013.1, AC-CELL-015.1, AC-CELL-016, AC-CELL-027. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 03 `AC-CFG-1` (`03-ac-cfg-1.md`), por las filas AC-CFG-013.
 - Spec 16 `AC-ASK-1` (`16-ac-ask-1.md`), por las filas AC-ASK-001.1, AC-ASK-001.2, AC-ASK-001.3, AC-ASK-002, AC-ASK-003. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 08 `AC-EVT-1` (`08-ac-evt-1.md`), por las filas AC-EVT-008. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
@@ -96,7 +96,7 @@ Filas: AC-REF-024, AC-REF-025, AC-REF-027. Contratos y aserciones: `docs/invento
 | AC-REF-013 | Identify / ActorIdentity | mensaje manejado por la celda antes del receive de usuario | actor-tests/src/test/scala/org/apache/pekko/actor/ActorSelectionSpec.scala:70-85,179-189,… | Q-REF-7 |
 | AC-REF-014 | Entrega de selección con comodines (ActorSelectionMessage,… | matcher glob propio (sin regex) | actor-tests/src/test/scala/org/apache/pekko/actor/ActorSelectionSpec.scala:361-369 ;… | Q-REF-10, Q-REF-11, Q-REF-8, Q-REF-9 |
 | AC-REF-015 | EmptyLocalActorRef (ref a actor inexistente) | variante `RefInner::EmptyLocal` | actor-tests/src/test/scala/org/apache/pekko/actor/ActorRefSpec.scala:341-365 ;… | - |
-| AC-REF-016 | deadLetters (DeadLetterActorRef) | ref especial que publica en EventStream | actor-tests/src/test/scala/org/apache/pekko/actor/DeadLetterSupressionSpec.scala:74-106… | Q-EVT-9 |
+| AC-REF-016 | deadLetters (DeadLetterActorRef) | ref especial que publica en EventStream | actor-tests/src/test/scala/org/apache/pekko/actor/DeadLetterSupressionSpec.scala:74-106… | Q-EVT-9, Q-REF-10, Q-REF-7 |
 | AC-REF-017 | resolveActorRef(path) del proveedor | `provider.resolve_actor_ref(&ActorPath) -> ActorRef` | actor-tests/src/test/scala/org/apache/pekko/actor/LocalActorRefProviderSpec.scala:48-64… | Q-PATH-7 |
 | AC-REF-018 | Jerarquía interna InternalActorRef / MinimalActorRef / ActorRefWithCell /… | trait sellado `RefInner` con variantes; métodos internos `pub(crate)` | derivada del código (ver bloque de contrato) | - |
 | AC-REF-019 | LocalActorRef: getChild por nombres (incluye FunctionRefs) e isTerminated… | `AtomicBool` de mailbox cerrado | actor-tests/src/test/scala/org/apache/pekko/actor/FunctionRefSpec.scala:89-93 ;… | Q-REF-6 |

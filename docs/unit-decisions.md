@@ -286,7 +286,7 @@
 
 ## P17 REF-MUERTOS
 
-4 filas; 5 decisiones distintas en sus filas: 4 respondidas, 0 bloqueantes, 1 propuestas.
+4 filas; 7 decisiones distintas en sus filas: 4 respondidas, 0 bloqueantes, 3 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -294,7 +294,9 @@
 | Q-MBX-5 | accepted (2026-11-20): aceptar (a) con `Mutex<Vec>` invertido al drenar: la cola de mensajes de sistema es FIFO observable (más antiguo primero), con centinela de cierre y sin… | 2: AC-MBX-003, AC-MBX-021 | — | — | `classic-dispatch` |
 | Q-MBX-8 | accepted (2026-11-20): aceptar (b)+(c): Rust implementa un protocolo de cierre que impide el mensaje varado de CC-05 (el mensaje siempre es dead letter); el oráculo JVM acepta los… | 1: AC-MBX-003 | — | — | `classic-dispatch` |
 | Q-MBX-9 | accepted (2026-11-20): aceptar (B): estado del mailbox separado de las colas de sistema y de usuario (ADR-0001). No aprueba Q-MBX-1, Q-MBX-2, Q-MBX-3, Q-MBX-5 ni Q-MBX-6. | 1: AC-MBX-003 | — | — | `classic-dispatch` |
-| Q-EVT-9 | propuesta | 1: AC-REF-016 | Bloquea el cierre de AC-REF-016. | — | `classic-system` |
+| Q-EVT-9 | propuesta | 2: AC-MBX-021, AC-REF-016 | Bloquea el cierre de AC-REF-016 y AC-MBX-021. | — | `classic-system` |
+| Q-REF-10 | propuesta | 1: AC-REF-016 | Bloquea el cierre de AC-REF-014, AC-CELL-011 y AC-REF-016. | — | `classic-cell` |
+| Q-REF-7 | propuesta | 1: AC-REF-016 | Bloquea el cierre de AC-REF-013. | — | `classic-cell` |
 
 ## P18 CELL-HIJOS
 
@@ -392,14 +394,14 @@
 | Q-DSP-8 | propuesta | 2: AC-CELL-007.3, AC-CELL-007.4 | — | — | `classic-dispatch` |
 | Q-DW-2 | propuesta | 1: AC-DW-010 | Bloquea: `impl` de AC-DW-012 y el orden remoto→local de AC-DW-010. | Puede avanzar: el resto de DW (el orden local es el único observable sin remote). | `classic-cell` |
 | Q-MBX-17 | propuesta | 1: AC-CELL-030 | — | — | `classic-dispatch` |
-| Q-REF-10 | propuesta | 1: AC-CELL-011 | Bloquea el cierre de AC-REF-014. | — | `classic-cell` |
+| Q-REF-10 | propuesta | 1: AC-CELL-011 | Bloquea el cierre de AC-REF-014, AC-CELL-011 y AC-REF-016. | — | `classic-cell` |
 | Q-REF-2 | propuesta | 1: AC-CELL-002.2 | Bloquea: `impl` de AC-REF-008 y la parte reflexiva de AC-REF-007.1/.2; AC-CELL-002.2 sólo en el texto de InstantiationException. | Puede avanzar: Props con closure + trait ActorFactory, AC-CELL-002.1, AC-CELL-026. | `classic-cell` |
 | Q-SUP-10 | propuesta | 1: AC-CELL-007.1 | — | — | `classic-cell` |
 | Q-SUP-11 | propuesta | 2: AC-CELL-007.2, AC-CELL-007.4 | — | — | `classic-cell` |
 
 ## P23 DW-VIGILANCIA
 
-13 filas; 10 decisiones distintas en sus filas: 7 respondidas, 0 bloqueantes, 3 propuestas.
+13 filas; 12 decisiones distintas en sus filas: 9 respondidas, 0 bloqueantes, 3 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -409,7 +411,9 @@
 | Q-DW-5 | accepted_with_changes (2026-11-28): ACCEPTED WITH CHANGES, alternativa (b). Implementar una carga tipada que permita representar los datos específicos de las excepciones, incluyendo dead y… | 1: AC-DW-007 | — | — | `classic-cell` |
 | Q-DW-6 | accepted (2026-11-28): Q-EVT-8 es responsabilidad exclusiva de AC-EVT-017 y no condiciona AC-DW-007; Q-EVT-8 sigue pendiente. Instrucción: «Acepto asignar Q-EVT-8 exclusivamente a… | 1: AC-DW-007 | — | — | `classic-cell` |
 | Q-EVT-1 | accepted (2026-11-18): aceptar, incluida la supresión de dead letters durante el shutdown terminante de 2.0.0. | 1: AC-EVT-010 | Bloquea: la comparación textual exacta de AC-EVT-006/008/009/010/013.3/018/019; la lógica avanza con `message_type_name`. | — | `classic-system` |
+| Q-X-25 | accepted (2026-11-29): Cierre por dependencias semánticas específicas, generalizado a todo el inventario Classic. «Generalizo este criterio a todo el inventario Classic. Un contrato… | 1: AC-CELL-013.3 | — | — | `classic-foundation` |
 | Q-X-26 | accepted_with_changes (2026-11-29): CMPA-17 y comportamientos exclusivamente remotos: identificar antes su contrato responsable; no se eliminan. «Autorizo trasladar las aserciones de Ask a su… | 1: AC-DW-012 | — | — | `classic-foundation` |
+| Q-X-27 | accepted (2026-11-29): Ampliación de Q-X-25 a dependencias pending y partial. «Generalizo el criterio a contratos pending y partial de todo el inventario Classic. Una dependencia no… | 1: AC-CELL-013.3 | — | — | `classic-foundation` |
 | Q-DW-1 | propuesta | 2: AC-DW-002, AC-DW-006 | Bloquea: `impl` de AC-DW-002/006 (PartialEq). | Puede avanzar: el resto de DW. | `classic-cell` |
 | Q-DW-2 | propuesta | 1: AC-DW-012 | Bloquea: `impl` de AC-DW-012 y el orden remoto→local de AC-DW-010. | Puede avanzar: el resto de DW (el orden local es el único observable sin remote). | `classic-cell` |
 | Q-EVT-8 | propuesta | 1: AC-CELL-004 | Bloquea: AC-EVT-017. | — | `classic-system` |
@@ -497,7 +501,7 @@
 |---|---|---|---|---|---|
 | Q-X-25 | accepted (2026-11-29): Cierre por dependencias semánticas específicas, generalizado a todo el inventario Classic. «Generalizo este criterio a todo el inventario Classic. Un contrato… | 1: AC-REF-026 | — | — | `classic-foundation` |
 | Q-X-3 | accepted (2026-11-18): aceptar (A). | 1: AC-REF-011 | — | — | `transversal` |
-| Q-REF-10 | propuesta | 1: AC-REF-014 | Bloquea el cierre de AC-REF-014. | — | `classic-cell` |
+| Q-REF-10 | propuesta | 1: AC-REF-014 | Bloquea el cierre de AC-REF-014, AC-CELL-011 y AC-REF-016. | — | `classic-cell` |
 | Q-REF-11 | propuesta | 1: AC-REF-014 | Bloquea el cierre de AC-REF-014. | — | `classic-cell` |
 | Q-REF-7 | propuesta | 1: AC-REF-013 | Bloquea el cierre de AC-REF-013. | — | `classic-cell` |
 | Q-REF-8 | propuesta | 2: AC-REF-011, AC-REF-014 | Bloquea el cierre de AC-REF-011. | — | `classic-cell` |
@@ -1170,4 +1174,4 @@ Una agrupación (estado `group`) no admite respuesta ni impide cerrar. Estas fil
 
 ## Totales
 
-Total de pares unidad–decisión: 613 (324 respondidas, 0 bloqueantes, 289 propuestas).
+Total de pares unidad–decisión: 617 (326 respondidas, 0 bloqueantes, 291 propuestas).

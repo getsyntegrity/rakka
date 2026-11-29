@@ -734,8 +734,8 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Estado:** propuesta (sin decisión del Owner)
 - **Evidencia:** ActorRef.scala:566-573 (trait publico que el usuario extiende); ActorRef.scala:688-695; DeadLetterSupressionSpec.scala:33,89-93 (`case object SuppressedMsg extends DeadLetterSuppression`). En Rakka el mensaje es `Arc<dyn Any>` y no se puede preguntar si implementa un trait. Caso sdl-user-marker contra 2.0.0.
 - **Alternativas:** (a) registro por tipo y sistema: `EventStream::suppress_dead_letters_of::<M>()`; (b) envoltorio publico alrededor del mensaje (el receptor veria el envoltorio); (c) trait con un envio propio (cambia el sobre y la SPI de colas); (d) registro global del proceso
-- **Recomendación:** (a), implementada provisionalmente: la marca es por TypeId, vale por sistema y no se puede deshacer. Consecuencia: un sistema al que no se le declara el tipo publica DeadLetter donde Pekko publica SuppressedDeadLetter; un subtipo se declara uno por uno. Coherente con la recomendacion (a) de Q-CELL-12. Bloquea el cierre de AC-REF-016.
-- **Filas afectadas:** AC-REF-016
+- **Recomendación:** (a), implementada provisionalmente: la marca es por TypeId, vale por sistema y no se puede deshacer. Consecuencia: un sistema al que no se le declara el tipo publica DeadLetter donde Pekko publica SuppressedDeadLetter; un subtipo se declara uno por uno. Coherente con la recomendacion (a) de Q-CELL-12. Declarar SuppressedDeadLetter no se rechaza (documentado: con deadLetters suscrito a su canal publicaria sin fin). Bloquea el cierre de AC-REF-016 y AC-MBX-021.
+- **Filas afectadas:** AC-REF-016;AC-MBX-021
 - **Unidades afectadas:** EVT
 - **Origen:** classic-system
 
@@ -1094,8 +1094,8 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Estado:** propuesta (sin decisión del Owner)
 - **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/ActorRef.scala:683-699 ; sonda 2.0.0: SuppressedDeadLetter
 - **Alternativas:** (a) no publicar nada (conducta actual) / (b) portar SuppressedDeadLetter
-- **Recomendación:** (a). Consecuencia: un evento que Pekko publica no existe aqui. Bloquea el cierre de AC-REF-014.
-- **Filas afectadas:** AC-REF-014
+- **Recomendación:** (a). Consecuencia: un evento que Pekko publica no existe aqui, tambien para PoisonPill y para un mensaje bajo /deadLetters (SuppressedDeadLetter ya existe en los demas caminos). Bloquea el cierre de AC-REF-014, AC-CELL-011 y AC-REF-016.
+- **Filas afectadas:** AC-REF-014;AC-CELL-011;AC-REF-016
 - **Unidades afectadas:** REF
 - **Origen:** classic-cell
 
@@ -1113,7 +1113,7 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 
 - **Estado:** propuesta (sin decisión del Owner)
 - **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/ActorRef.scala:708-715 ; event/EventStream.scala:51-54 ; sonda 2.0.0: StackOverflowError desde tell; las copias a los demás suscriptores dependen del orden de suscripción (2193 si se suscriben antes de deadLetters, 0 si después)
-- **Alternativas:** (a) no entregar ese canal al deadLetters del mismo stream: los demás reciben cada DeadLetter una vez (conducta actual) / (b) recursar hasta una profundidad fija / (c) rechazar la suscripción
+- **Alternativas:** (a) no entregar al deadLetters del mismo stream ningun evento DeadLetter, por cualquier canal (DeadLetter o AllDeadLetters): se filtra por el tipo del evento, no por el canal; los demas reciben cada DeadLetter una vez (conducta actual) / (b) recursar hasta una profundidad fija / (c) rechazar la suscripción
 - **Recomendación:** (a). Consecuencia: no hay StackOverflowError ni copias repetidas; recursar en Rust abortaría el proceso. Dos sistemas que se suscriban mutuamente sus deadLetters siguen recursando. Bloquea el cierre de AC-EVT-006.
 - **Filas afectadas:** AC-EVT-006
 - **Unidades afectadas:** EVT

@@ -8,7 +8,7 @@ its `Terminate`, and an actor held in `postStop` notifies a watcher that has sto
 import json, os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from make_scenarios_3a import S, EV, TELL, WATCH, STOP, PILL  # noqa: E402
+from make_scenarios_3a import S, C, EV, TELL, WATCH, STOP, STOPC, PILL  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SUBSCRIBE = [{"op": "subscribe", "channel": channel, "as": label} for channel, label in
@@ -47,6 +47,10 @@ CASES = {
         *S("from"), *S("a"), STOP("a"), STOPPED("a"), *SUBSCRIBE, TELL("a", {"suppressed": "stopped"}, "from"),
         TELL("deadLetters", {"suppressed": "direct"}, "from"),
         {"op": "select", "path": "/deadLetters", "msg": {"suppressed": "selected"}, "from": "from"}, *expect(3, 0)],
+    # `c` is held in a turn while two messages of `from` queue and its parent stops it: `cleanUp` keeps sender, recipient and order
+    "sdl-cleanup-keeps-sender": [
+        *S("from"), *S("p"), C("p", "c", "c", "gate"), *SUBSCRIBE, TELL("c", "block"), EV("c", 2), TELL("c", "one", "from"),
+        TELL("c", "two", "from"), STOPC("p", "c"), RELEASE, *expect(0, 2)],
 }
 
 

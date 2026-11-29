@@ -144,6 +144,32 @@ fn a_subscriber_of_two_dead_letter_channels_receives_each_event_once() {
 }
 
 #[test]
+fn dead_letters_subscribed_to_all_dead_letters_does_not_publish_without_end() {
+    let system = RunningSystem::create("suppressed-own");
+    let all = subscriber(&system, &[Channel::AllDeadLetters]);
+    system
+        .event_stream()
+        .subscribe(&system.dead_letters(), Channel::AllDeadLetters);
+
+    system.dead_letters().tell("normal", None);
+    system.dead_letters().tell(PoisonPill, None);
+
+    // `deadLetters` is never handed a `DeadLetter`; the `SuppressedDeadLetter` it is handed is dead-lettered once
+    wait_until("three events", || all.lock().unwrap().len() >= 3);
+    settle_for_absence();
+    let mut events = snapshot_of(&all);
+    events.sort();
+    assert_eq!(
+        events,
+        [
+            "dead other deadLetters deadLetters",
+            "dead text deadLetters deadLetters",
+            "suppressed PoisonPill deadLetters deadLetters",
+        ]
+    );
+}
+
+#[test]
 fn stopping_a_stopped_actor_publishes_its_terminate_as_a_suppressed_dead_letter() {
     let system = RunningSystem::create("suppressed-terminate");
     let stopped = stopped_actor(&system, "gone");
