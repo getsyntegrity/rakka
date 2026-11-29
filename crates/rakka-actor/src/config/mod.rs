@@ -307,6 +307,18 @@ fn bad_value(v: &Val, path: &str, msg: &str) -> ConfigError {
     )
 }
 
+/// A number that does not fit the `int` of `getInt` and `getIntList`.
+fn out_of_int_range(v: &Val, path: &str, number: &Number) -> ConfigError {
+    ConfigError::new(
+        ConfigErrorKind::WrongType,
+        format!(
+            "String: {}: {path} has type out-of-range value {} rather than 32-bit integer",
+            v.line,
+            number.text()
+        ),
+    )
+}
+
 impl Config {
     /// An empty configuration.
     pub fn empty() -> Config {
@@ -560,16 +572,7 @@ impl Config {
             model::NumRepr::Int(i) => i,
             model::NumRepr::Float(f) => f as i64,
         };
-        i32::try_from(long).map_err(|_| {
-            ConfigError::new(
-                ConfigErrorKind::WrongType,
-                format!(
-                    "String: {}: {path} has type out-of-range value {} rather than 32-bit integer",
-                    v.line,
-                    n.text()
-                ),
-            )
-        })
+        i32::try_from(long).map_err(|_| out_of_int_range(&v, path, &n))
     }
 
     /// `getLong`.
@@ -609,14 +612,14 @@ impl Config {
 
     /// `getDuration(path, unit)`, truncating toward zero; a number without unit is milliseconds.
     pub fn get_duration(&self, path: &str, unit: TimeUnit) -> Result<i64, ConfigError> {
-        let v = self.get_val(path, "DURATION")?;
+        let v = self.get_val(path, "STRING")?;
         let text = scalar_text(&v).ok_or_else(|| wrong_type(&v, path, "STRING"))?;
         units::parse_duration(&text, unit).map_err(|m| bad_value(&v, path, &m))
     }
 
     /// `getBytes`.
     pub fn get_bytes(&self, path: &str) -> Result<i64, ConfigError> {
-        let v = self.get_val(path, "MEMORY SIZE")?;
+        let v = self.get_val(path, "STRING")?;
         let text = scalar_text(&v).ok_or_else(|| wrong_type(&v, path, "STRING"))?;
         units::parse_size(&text).map_err(|m| bad_value(&v, path, &m))
     }
@@ -699,7 +702,7 @@ impl Config {
                     model::NumRepr::Int(i) => i,
                     model::NumRepr::Float(f) => f as i64,
                 };
-                i32::try_from(long).map_err(|_| Config::list_error(v, path, "32-bit integer"))
+                i32::try_from(long).map_err(|_| out_of_int_range(v, path, &n))
             })
             .collect()
     }

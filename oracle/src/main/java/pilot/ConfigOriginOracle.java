@@ -1,0 +1,81 @@
+package pilot;
+
+import com.typesafe.config.*;
+import java.util.*;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * The origin Typesafe Config 1.4.9 gives to a value in error messages and renders (Q-CFG-15 (a)), for values taken from
+ * environment variables, plus the getter clauses found open while measuring it. A case id is {@code <getter> | <hocon>};
+ * the output line is that of {@link ConfigHoconOracle}.
+ *
+ * The variables RAKKA_ENV_* must hold the values of {@link #ENVIRONMENT}: each recorded case sets them
+ * (tools/parity/make_oracle_cases.py), and a run without them is refused.
+ */
+final class ConfigOriginOracle {
+  private ConfigOriginOracle() {}
+
+  static final Map<String, String> ENVIRONMENT = Map.of(
+      "RAKKA_ENV_TEXT", "abc", "RAKKA_ENV_EMPTY", "", "RAKKA_ENV_BIG", "3000000000", "RAKKA_ENV_NEG", "-1",
+      "RAKKA_ENV_INFINITE", "infinite", "RAKKA_ENV_UNLIMITED", "unlimited");
+
+  // new cases go at the end: the recorded case names are numbered in this order
+  private static final String[][] CASES = {
+    {"dur", "x = ${RAKKA_ENV_NEG}"}, {"dur", "x = null"},
+    {"bytes", "x = null"},
+    {"str", "x = ${RAKKA_ENV_TEXT}"},
+    {"int", "x { y = ${RAKKA_ENV_TEXT} }"},
+    {"ilist", "x = [3000000000]"},
+    {"render", "x = ${RAKKA_ENV_TEXT}"},
+    // concatenations
+    // the two quoted boolean literals the BOOL-* cases of ConfigHoconOracle lack
+    {"bool", "x = \"no\""}, {"bool", "x = \"false\""},
+  };
+
+  private static String call(String getter, String hocon) {
+    Config c = ConfigFactory.parseString(hocon).resolve();
+    return switch (getter) {
+      case "dur" -> c.getDuration("x", TimeUnit.MILLISECONDS) + "";
+      case "bytes" -> c.getBytes("x") + "";
+      case "memory" -> c.getMemorySize("x").toBytes() + "";
+      case "bool" -> c.getBoolean("x") + "";
+      case "int" -> c.getInt("x") + "";
+      case "long" -> c.getLong("x") + "";
+      case "double" -> c.getDouble("x") + "";
+      case "str" -> c.getString("x");
+      case "obj" -> c.getConfig("x").root().render(ConfigRenderOptions.concise());
+      case "slist" -> c.getStringList("x") + "";
+      case "ilist" -> c.getIntList("x") + "";
+      case "clist" -> c.getConfigList("x").size() + "";
+      case "nested" -> c.getInt("x.y") + "";
+      case "subint" -> c.getConfig("x").getInt("y") + "";
+      case "render" -> c.root().render(ConfigRenderOptions.defaults().setShowEnvVariableValues(false));
+      case "valid" -> {
+        c.checkValid(ConfigFactory.parseString("x { y = 1 }"));
+        yield "valid";
+      }
+      default -> throw new IllegalStateException(getter);
+    };
+  }
+
+  static List<String> ids() {
+    List<String> ids = new ArrayList<>();
+    for (String[] c : CASES) ids.add(UtilCoreOracle.esc(c[0] + " | " + c[1]));
+    return ids;
+  }
+
+  static String line(String escapedId) {
+    ENVIRONMENT.forEach((name, value) -> {
+      if (!value.equals(System.getenv(name))) throw new IllegalStateException("variable " + name + " is not set as recorded");
+    });
+    String id = UtilCoreOracle.unesc(escapedId);
+    int bar = id.indexOf(" | ");
+    String r;
+    try {
+      r = "ok " + call(id.substring(0, bar), id.substring(bar + 3));
+    } catch (Throwable t) {
+      r = "ERR " + t.getClass().getSimpleName() + " [" + t.getMessage() + "]";
+    }
+    return UtilCoreOracle.esc(id + " -> " + r);
+  }
+}
