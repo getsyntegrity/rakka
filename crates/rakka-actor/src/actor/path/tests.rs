@@ -808,3 +808,77 @@ fn relative_actor_path_elements_follow_java_net_uri() {
         );
     }
 }
+
+/// The class and message Pekko 2.0.0 gives for an embedded IPv4 octet that overflows an `int` at its tenth digit.
+fn assert_octet_overflow<T: std::fmt::Debug>(result: Result<T, NumberFormatError>, input: &str) {
+    let error = result.unwrap_err();
+    assert_eq!(error.java_class(), "NumberFormatException", "{input}");
+    assert_eq!(
+        error.message(),
+        "Error at index 9 in: \"99999999999\"",
+        "{input}"
+    );
+}
+
+#[test]
+fn relative_actor_path_elements_keep_the_number_format_error_of_an_embedded_ipv4_octet() {
+    // pa-0433, pa-0434
+    for input in [
+        "//[::1.2.3.99999999999]/a",
+        "pekko://sys@[::1.2.3.99999999999]:1/user",
+    ] {
+        assert_octet_overflow(relative_actor_path_elements(input), input);
+    }
+    // pa-0439: out of range, but still an int
+    assert_eq!(relative_actor_path_elements("//[::1.2.3.256]/a"), Ok(None));
+}
+
+#[test]
+fn actor_path_extractor_gives_the_address_and_the_non_root_elements() {
+    let remote = |protocol| Address::remote(protocol, "my_sys", "host", 1234);
+    let local = || Address::local("pekko", "sys");
+    // pa-0440, pa-0441, pa-0435, pa-0442, pa-0443
+    let cases: [(&str, Address, &[&str]); 5] = [
+        (
+            "pekko://my_sys@host:1234/some/ref",
+            remote("pekko"),
+            &["some", "ref"],
+        ),
+        (
+            "akka://my_sys@host:1234/some/ref",
+            remote("akka"),
+            &["some", "ref"],
+        ),
+        ("pekko://sys/user/a#7", local(), &["user", "a#7"]),
+        ("pekko://sys", local(), &[]),
+        ("pekko://sys/", local(), &[""]),
+    ];
+    for (input, address, elements) in cases {
+        let elements = elements.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(
+            actor_path_extractor(input),
+            Ok(Some((address, elements))),
+            "{input}"
+        );
+    }
+}
+
+#[test]
+fn actor_path_extractor_gives_none_for_a_syntax_error_or_no_valid_address() {
+    // pa-0437, pa-0436, pa-0444, pa-0445
+    for input in [
+        "pekko://sys/a b",
+        "pekko://sys@in_valid:1/user",
+        "/user",
+        "pekko:sys",
+    ] {
+        assert_eq!(actor_path_extractor(input), Ok(None), "{input}");
+    }
+}
+
+#[test]
+fn actor_path_extractor_keeps_the_number_format_error_of_an_embedded_ipv4_octet() {
+    // pa-0438
+    let input = "pekko://sys@[::1.2.3.99999999999]:1/user/a";
+    assert_octet_overflow(actor_path_extractor(input), input);
+}
