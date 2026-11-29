@@ -19,7 +19,7 @@ Filas ya `done` en esta unidad (no se reabren): AC-SUP-008, AC-SUP-009, AC-SUP-0
 Decisiones:
 
 - Bloqueantes: ninguna.
-- Propuestas aún sin decisión del Owner: `Q-MBX-17`, `Q-SUP-10`, `Q-SUP-11`, `Q-SUP-13`, `Q-SUP-14`, `Q-SUP-2`, `Q-SUP-4`, `Q-SUP-5`.
+- Propuestas aún sin decisión del Owner: `Q-MBX-17`, `Q-SUP-10`, `Q-SUP-11`, `Q-SUP-14`, `Q-SUP-2`, `Q-SUP-4`, `Q-SUP-5`.
 - Regla: una fila con decisión abierta se implementa hasta donde el contrato no depende de ella y queda `partial`; nunca se cierra sobre una recomendación no aceptada.
 
 ## Estrategia de oráculo y procedencia

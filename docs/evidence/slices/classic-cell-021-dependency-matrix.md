@@ -1,4 +1,4 @@
-# AC-CELL-021: specific semantic dependencies (row `partial`)
+# AC-CELL-021: specific semantic dependencies (row `done`)
 
 Owner instruction in the session (2026-11-28, verbatim): «Acepto el cierre mediante dependencias semánticas específicas, sin
 exigir que AC-SUP-001 esté completamente cerrado. Demostrá mediante una matriz de trazabilidad que cada cláusula de
@@ -111,3 +111,13 @@ only; the probe above saw the report, and is no recorded case).
 
 This is a reading, not an answer to Q-SUP-13, which stays `proposed`: AC-CELL-021 stays **`partial`** until the Owner answers
 it. Nothing else of the row is missing.
+
+## 2026-11-28: closure
+
+The two sections above that keep the row `partial` are earlier states. The Owner answered Q-SUP-13 (registered in
+`owner-decisions.tsv`, quoted there verbatim): AC-SUP-016 is implemented, and it is not a necessary semantic dependency of
+AC-CELL-021 provided this matrix and the independent review show it. Both do: the trace above, and two independent reviews of
+the emergency stop stack (`02d00460..e65cc9c4`, and its rework `56bffe5e..132d9987`) that found no clause of the row going
+through the `catch` and no other uncovered clause. Every applicable clause of the table is `verified`; the thread flag and A2
+stay excluded by Q-CELL-2; A1 is ported with `tell` instead of `ask`. AC-CELL-021 is **`done`**. AC-SUP-001 and AC-SUP-016
+stay `partial`, and no other row changes state.
