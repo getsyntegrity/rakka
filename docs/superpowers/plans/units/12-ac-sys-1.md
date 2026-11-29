@@ -17,13 +17,13 @@ Filas ya `done` en esta unidad (no se reabren): AC-SYS-001.1, AC-SYS-007.
 - Spec 13 `AC-SUP-1` (`13-ac-sup-1.md`), por las filas AC-SUP-014. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 19 `AC-CS-1` (`19-ac-cs-1.md`), por las filas AC-CS-004.1, AC-CS-004.2, AC-CS-004.3, AC-CS-006.1, AC-CS-006.2, AC-CS-009. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 06 `AC-DSP-1` (`06-ac-dsp-1.md`), por las filas AC-DSP-001, AC-DSP-006, AC-DSP-007, AC-DSP-015.
-- Spec 04 `AC-REF-1` (`04-ac-ref-1.md`), por las filas AC-REF-009.2, AC-REF-010, AC-REF-011, AC-REF-012.
 - Spec 09 `AC-TK-1` (`09-ac-tk-1.md`), por las filas AC-TK-001.1.
 - Spec 14 `AC-DW-1` (`14-ac-dw-1.md`), por las filas AC-DW-012. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 07 `AC-SCH-1` (`07-ac-sch-1.md`), por las filas AC-SCH-001.
 - Spec 05 `AC-MBX-1` (`05-ac-mbx-1.md`), por las filas AC-MBX-013.
 - Spec 18 `AC-RT-1` (`18-ac-rt-1.md`), por las filas AC-RT-003.1. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 01 `AC-PATH-1` (`01-ac-path-1.md`), por las filas AC-PATH-015.
+- Spec 04 `AC-REF-1` (`04-ac-ref-1.md`), por las filas AC-REF-010, AC-REF-011, AC-REF-012.
 - Spec 16 `AC-ASK-1` (`16-ac-ask-1.md`), por las filas AC-ASK-002. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 20 `AC-SER-1` (`20-ac-ser-1.md`), por las filas AC-SER-001.3. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 02 `AC-UTIL-1` (`02-ac-util-1.md`), por las filas AC-UTIL-016.9.

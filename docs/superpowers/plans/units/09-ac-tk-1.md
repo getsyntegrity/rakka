@@ -14,7 +14,7 @@ Entra: las filas listadas en la tabla de trazabilidad (inventario `docs/inventor
 - Spec 03 `AC-CFG-1` (`03-ac-cfg-1.md`), por las filas AC-CFG-001.
 - Spec 15 `AC-EXT-1` (`15-ac-ext-1.md`), por las filas AC-EXT-001.1, AC-EXT-001.2. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 08 `AC-EVT-1` (`08-ac-evt-1.md`), por las filas AC-EVT-008, AC-EVT-011, AC-EVT-012, AC-EVT-017.
-- Spec 04 `AC-REF-1` (`04-ac-ref-1.md`), por las filas AC-REF-002, AC-REF-009.2.
+- Spec 04 `AC-REF-1` (`04-ac-ref-1.md`), por las filas AC-REF-002.
 - Spec 10 `AC-CELL-1` (`10-ac-cell-1.md`), por las filas AC-CELL-001, AC-CELL-004, AC-CELL-010. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 05 `AC-MBX-1` (`05-ac-mbx-1.md`), por las filas AC-MBX-013.
 - Spec 17 `AC-FSM-1` (`17-ac-fsm-1.md`), por las filas AC-FSM-001.1, AC-FSM-002, AC-FSM-004. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**

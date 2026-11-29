@@ -7,9 +7,9 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 
 | Módulo | En alcance | done | partial | pending | excluded | % done | % done + partial |
 |---|---|---|---|---|---|---|---|
-| Classic (`rakka-actor`) | 520 | 86 | 109 | 325 | 5 | 16.5 % | 37.5 % |
+| Classic (`rakka-actor`) | 520 | 87 | 108 | 325 | 5 | 16.7 % | 37.5 % |
 | Typed (`rakka-actor-typed`) | 260 | 0 | 0 | 260 | 0 | 0.0 % | 0.0 % |
-| **Total** | 780 | 86 | 109 | 585 | 5 | 11.0 % | 25.0 % |
+| **Total** | 780 | 87 | 108 | 585 | 5 | 11.2 % | 25.0 % |
 
 ## Por ola
 
@@ -17,7 +17,7 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 |---|---|---|---|---|---|---|---|
 | 0 - valores sin runtime | 57 | 45 | 11 | 1 | 4 | 78.9 % | 98.2 % |
 | 1 - configuracion, eventos y scheduler | 69 | 20 | 30 | 19 | 1 | 29.0 % | 72.5 % |
-| 2 - nucleo del runtime Classic | 134 | 18 | 53 | 63 | 0 | 13.4 % | 53.0 % |
+| 2 - nucleo del runtime Classic | 134 | 19 | 52 | 63 | 0 | 14.2 % | 53.0 % |
 | 3 - sistema, proveedor, referencias y extensiones | 45 | 3 | 14 | 28 | 0 | 6.7 % | 37.8 % |
 | 4 - patrones, routers y logging | 81 | 0 | 0 | 81 | 0 | 0.0 % | 0.0 % |
 | 5 - apagado, serializacion e IO | 84 | 0 | 1 | 83 | 0 | 0.0 % | 1.2 % |
@@ -47,7 +47,7 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 | P15 MBX-NUCLEO | 2 | 7 | 0 | 4 | 3 | 0 | 0.0 % | 57.1 % | sí |
 | P16 DSP-EJECUTORES | 2 | 19 | 0 | 0 | 19 | 0 | 0.0 % | 0.0 % | sí |
 | P17 REF-MUERTOS | 2 | 4 | 0 | 3 | 1 | 0 | 0.0 % | 75.0 % | sí |
-| P18 CELL-HIJOS | 2 | 6 | 2 | 3 | 1 | 0 | 33.3 % | 83.3 % | sí |
+| P18 CELL-HIJOS | 2 | 6 | 3 | 2 | 1 | 0 | 50.0 % | 83.3 % | sí |
 | P19 CELL-EJECUCION | 2 | 11 | 0 | 5 | 6 | 0 | 0.0 % | 45.5 % | sí |
 | P20 SUP-ESTRATEGIAS | 2 | 10 | 0 | 7 | 3 | 0 | 0.0 % | 70.0 % | sí |
 | P21 SUP-FALLO | 2 | 11 | 5 | 5 | 1 | 0 | 45.5 % | 90.9 % | sí |
@@ -135,7 +135,7 @@ Un área figura como comparada cuando se contrastaron las aserciones de cada una
 | AC-JAPI | 21 | 0 | 0 | 21 | 0 | 0.0 % | 0.0 % | no |
 | AC-MBX | 23 | 0 | 8 | 15 | 0 | 0.0 % | 34.8 % | sí |
 | AC-PATH | 16 | 13 | 3 | 0 | 0 | 81.2 % | 100.0 % | sí |
-| AC-REF | 32 | 2 | 12 | 18 | 0 | 6.2 % | 43.8 % | sí |
+| AC-REF | 32 | 3 | 11 | 18 | 0 | 9.4 % | 43.8 % | sí |
 | AC-RT | 22 | 0 | 0 | 22 | 0 | 0.0 % | 0.0 % | no |
 | AC-SCH | 16 | 0 | 7 | 9 | 1 | 0.0 % | 43.8 % | no |
 | AC-SER | 23 | 0 | 0 | 23 | 0 | 0.0 % | 0.0 % | no |
@@ -182,7 +182,7 @@ Cerradas por decisión del Owner (la nota de la fila la cita). **Están incluida
 
 ## Filas con nota «revisar contra 2.0.0»
 
-539 filas (40 done, 75 partial, 424 pending): su texto citado cambió entre 1.7.1 y 2.0.0 (ver `docs/inventory/pekko-2.0.0-reanchor.md`). Se revisan cuando un slice toma su unidad; su estado no se tocó al reanclar.
+539 filas (41 done, 74 partial, 424 pending): su texto citado cambió entre 1.7.1 y 2.0.0 (ver `docs/inventory/pekko-2.0.0-reanchor.md`). Se revisan cuando un slice toma su unidad; su estado no se tocó al reanclar.
 
 ## Casos grabados y filas que cubren
 

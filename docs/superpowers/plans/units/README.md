@@ -9,7 +9,7 @@ Orden de ejecución, dependencias resueltas y estado. Regenerar con `python3 -I 
 | 01 | [AC-PATH-1](01-ac-path-1.md) | 3 | 1 | pendiente de decisiones | 02 |
 | 02 | [AC-UTIL-1](02-ac-util-1.md) | 18 | 3 | pendiente de decisiones | 03, 20, 08, 15, 07 |
 | 03 | [AC-CFG-1](03-ac-cfg-1.md) | 23 | 4 | pendiente de decisiones | 08, 15, 12, 19, 04, 13, 20, 18 |
-| 04 | [AC-REF-1](04-ac-ref-1.md) | 30 | 5 | pendiente de decisiones | 05, 10, 03, 16, 08, 12, 11, 01, 20 |
+| 04 | [AC-REF-1](04-ac-ref-1.md) | 29 | 5 | pendiente de decisiones | 05, 10, 03, 16, 08, 12, 11, 01, 20 |
 | 05 | [AC-MBX-1](05-ac-mbx-1.md) | 23 | 4 | pendiente de decisiones | 10, 06, 08, 03, 18, 04 |
 | 06 | [AC-DSP-1](06-ac-dsp-1.md) | 25 | 5 | pendiente de decisiones | 05, 03, 18, 08, 10 |
 | 07 | [AC-SCH-1](07-ac-sch-1.md) | 16 | 3 | pendiente de decisiones | 06, 03, 10, 05 |
@@ -17,7 +17,7 @@ Orden de ejecución, dependencias resueltas y estado. Regenerar con `python3 -I 
 | 09 | [AC-TK-1](09-ac-tk-1.md) | 27 | 5 | pendiente de decisiones | 06, 12, 13, 03, 15, 08, 04, 10, 05, 17, 07, 23, 20, 21 |
 | 10 | [AC-CELL-1](10-ac-cell-1.md) | 30 | 5 | pendiente de decisiones | 13, 05, 08, 04, 14, 07, 06, 03 |
 | 11 | [AC-CELL-2](11-ac-cell-2.md) | 5 | 1 | pendiente de decisiones | 04, 20, 10, 05 |
-| 12 | [AC-SYS-1](12-ac-sys-1.md) | 25 | 5 | pendiente de decisiones | 03, 15, 08, 10, 13, 19, 06, 04, 09, 14, 07, 05, 18, 01, 16, 20, 02 |
+| 12 | [AC-SYS-1](12-ac-sys-1.md) | 25 | 5 | pendiente de decisiones | 03, 15, 08, 10, 13, 19, 06, 09, 14, 07, 05, 18, 01, 04, 16, 20, 02 |
 | 13 | [AC-SUP-1](13-ac-sup-1.md) | 17 | 3 | pendiente de decisiones | 10, 08, 05, 03, 12 |
 | 14 | [AC-DW-1](14-ac-dw-1.md) | 6 | 1 | pendiente de decisiones | 04, 10, 15, 05 |
 | 15 | [AC-EXT-1](15-ac-ext-1.md) | 5 | 1 | pendiente de decisiones | 12, 03 |
