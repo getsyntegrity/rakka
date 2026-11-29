@@ -2763,8 +2763,8 @@ MUTANTS = {
         'the emergency stop terminates the actor and leaves its children running (es-handling-fails)'),
     'emergency-stop-does-not-terminate': (
         'src/actor/cell.rs',
-        'self.finish_terminate();\n        // only now',
-        '// only now',
+        'let finished = catch_unwind(AssertUnwindSafe(|| self.finish_terminate()));\n        // only now',
+        'let finished: std::thread::Result<()> = Ok(());\n        // only now',
         'the emergency stop stops the children and leaves the actor suspended, with no postStop and no Terminated (es-handling-fails)'),
     'emergency-stop-report-loses-the-no-stack-trace-text': (
         'src/actor/cell.rs',
@@ -2778,8 +2778,8 @@ MUTANTS = {
         'a send that throws poisons the children of the failing actor, which can then not even be stopped (es-handling-fails)'),
     'emergency-stop-forgets-the-children-before-post-stop': (
         'src/actor/cell.rs',
-        'self.finish_terminate();\n        // only now',
-        '*self.children.lock().unwrap() = Children::Terminated;\n        self.finish_terminate();\n        // only now',
+        'let finished = catch_unwind(AssertUnwindSafe(|| self.finish_terminate()));\n        // only now',
+        '*self.children.lock().unwrap() = Children::Terminated;\n        let finished = catch_unwind(AssertUnwindSafe(|| self.finish_terminate()));\n        // only now',
         '`postStop` sees no child and cannot create one, as after `setTerminated()` (es-handling-fails, es-only-child-gone)'),
     'suspend-holds-the-children-lock-across-the-sends': (
         'src/actor/cell.rs',
@@ -2806,6 +2806,11 @@ MUTANTS = {
         'kept.into_iter().for_each(drop_guarded);',
         'drop_guarded(kept);',
         'two panicking drops of the user abort the process (classic_emergency_stop)'),
+    'a-dead-letter-that-throws-skips-the-death-notification': (
+        'src/actor/cell.rs',
+        'let detached = catch_unwind(AssertUnwindSafe(|| self.detach_mailbox()));',
+        'self.detach_mailbox();\n        let detached: std::thread::Result<()> = Ok(());',
+        'the parent is never told and waits for its child for good (fp-dead-letter-fails-while-terminating)'),
 }
 
 # Mutants of the Python tools (tools/parity): killed by the unit tests of the tool, no replay needed.

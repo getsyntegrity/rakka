@@ -820,7 +820,7 @@ impl ActorCell {
             }
         }));
         // no `setTerminated()` here: `postStop` still sees the children and may create one more
-        self.finish_terminate();
+        let finished = catch_unwind(AssertUnwindSafe(|| self.finish_terminate()));
         // only now: each child holds its parent, so what a dead cell still holds of a child would keep both from ever being
         // freed (Pekko relies on the GC): the children, their restart statistics and the perpetrator of an escalation. They
         // are dropped outside the locks, because the last reference to a cell takes the user's values with it
@@ -839,7 +839,7 @@ impl ActorCell {
             .into_iter()
             .for_each(|(child, _)| drop_guarded(child));
         drop_guarded(perpetrator);
-        if let Err(payload) = stopped {
+        if let Err(payload) = finished.and(stopped) {
             resume_unwind(payload);
         }
     }
@@ -1476,6 +1476,35 @@ impl ActorCell {
         // so is the cause of a restart that never finished: it may name this actor, which would keep the cell alive
         let abandoned = self.st.lock().unwrap().recreate_cause.take();
         drop_guarded(abandoned); // it may hold the last reference to a cell, and so the user's captures
+        // a chain of `finally`: each step runs whatever the earlier ones threw, and the last thing thrown goes on, at the end,
+        // to whoever called. Otherwise the parent could wait for a child that is gone, suspended for good
+        let detached = catch_unwind(AssertUnwindSafe(|| self.detach_mailbox()));
+        // AssertUnwindSafe, here and below: no lock of the cell is held across a send
+        let parent_told = catch_unwind(AssertUnwindSafe(|| {
+            self.parent
+                .send_system(SystemMessage::DeathWatchNotification {
+                    actor: self.self_ref(),
+                    existence_confirmed: true,
+                    address_terminated: false,
+                });
+        }));
+        let watchers_told = catch_unwind(AssertUnwindSafe(|| self.tell_watchers_we_died()));
+        let unwatched = catch_unwind(AssertUnwindSafe(|| self.unwatch_watched_actors()));
+        self.publish_lifecycle_of(stopped_class, "stopped");
+        // the repointable reference holds this cell: let go of it so the pair can be freed (Pekko relies on the GC)
+        let released = self
+            .outer
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+        drop(released); // outside the lock: it may be the last reference to the repointable
+        if let Err(thrown) = unwatched.and(watchers_told).and(parent_told).and(detached) {
+            resume_unwind(thrown);
+        }
+    }
+
+    /// `dispatcher.detach`: close the mailbox and hand what is left to dead letters.
+    fn detach_mailbox(self: &Arc<Self>) {
         // dispatcher.detach: close the mailbox, hand what is left to dead letters
         let leftovers = UnboundedMailbox.create();
         self.status.become_closed();
@@ -1493,22 +1522,6 @@ impl ActorCell {
         while let Some(env) = leftovers.dequeue() {
             self.system.dead_letter_mailbox.enqueue(&receiver, env);
         }
-        self.parent
-            .send_system(SystemMessage::DeathWatchNotification {
-                actor: self.self_ref(),
-                existence_confirmed: true,
-                address_terminated: false,
-            });
-        self.tell_watchers_we_died();
-        self.unwatch_watched_actors();
-        self.publish_lifecycle_of(stopped_class, "stopped");
-        // the repointable reference holds this cell: let go of it so the pair can be freed (Pekko relies on the GC)
-        let released = self
-            .outer
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .take();
-        drop(released); // outside the lock: it may be the last reference to the repointable
     }
 
     // ---- children ----
