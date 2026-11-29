@@ -1010,7 +1010,7 @@ Orden **derivado** de las dependencias declaradas en las tablas de cada ola (esa
 - **Resultado verificable:** Receptionist y serializadores tipados.
 - **Filas (14; impl: pending 14):** asignacion explicita en `docs/unit-rows.tsv`: AT-RCP-001, AT-RCP-002, AT-RCP-003, AT-RCP-004, AT-RCP-005.1, AT-RCP-005.2, AT-RCP-005.3, AT-RCP-006, AT-RCP-007, AT-RCP-008, AT-SER-001, AT-SER-002, AT-SER-003, AT-REF-007.
 - **Exclusiones/costuras:** ninguna.
-- **Decisiones:** 7 distintas en sus filas; respondidas: Q-X-2; propuestas sin respuesta: Q-T-RCP-1, Q-T-RCP-2, Q-T-RCP-3, Q-T-SER-1, Q-T-SER-2, Q-T-SER-3. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P56). <!-- generated:unit-decisions -->
+- **Decisiones:** 8 distintas en sus filas; respondidas: Q-PATH-7, Q-X-2; propuestas sin respuesta: Q-T-RCP-1, Q-T-RCP-2, Q-T-RCP-3, Q-T-SER-1, Q-T-SER-2, Q-T-SER-3. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P56). <!-- generated:unit-decisions -->
 - **Dependencias:** P30, P41, P50, P54.
 - **Archivos previstos:** `crates/rakka-actor-typed/src/{receptionist,serializer}.rs` (nuevos; nombres orientativos).
 - **Tests/oraculo:** ReceptionistSpec.

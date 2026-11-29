@@ -36,9 +36,9 @@ Filas: AT-SER-001, AT-SER-002, AT-SER-003. Contratos y aserciones: `docs/invento
 
 | Fila | Comportamiento | Equivalente Rust propuesto | Validación (fuente) | Decisiones |
 |---|---|---|---|---|
-| AT-SER-001 | MiscMessageSerializer para ActorRef tipado (id 24) | trait MessageSerializer con ActorRefCodec; solo si se implementa serializacion… | actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/internal/ActorRefSerializat… | Q-T-SER-1 |
+| AT-SER-001 | MiscMessageSerializer para ActorRef tipado (id 24) | trait MessageSerializer con ActorRefCodec; solo si se implementa serializacion… | actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/internal/ActorRefSerializat… | Q-PATH-7, Q-T-SER-1 |
 | AT-SER-002 | ServiceKeySerializer (id 26) | Serializer de ServiceKey con (type_name, id). | actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/internal/receptionist/Servi… | Q-T-RCP-1, Q-T-SER-1, Q-T-SER-2 |
-| AT-SER-003 | Serializacion Java de ActorRef (SerializedActorRef + currentSystem) | Sin equivalente (serializacion Java); Q-T-SER-3 propone no portar o equivalente serde. | actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/internal/ActorRefSerializat… | Q-T-SER-3 |
+| AT-SER-003 | Serializacion Java de ActorRef (SerializedActorRef + currentSystem) | Sin equivalente (serializacion Java); Q-T-SER-3 propone no portar o equivalente serde. | actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/internal/ActorRefSerializat… | Q-PATH-7, Q-T-SER-3 |
 
 ## Gates y criterio de cierre
 
