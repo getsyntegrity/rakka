@@ -2005,6 +2005,12 @@ MUTANTS = {
         '"Actor name in deployment [{path}] must be empty"',
         "the message of an empty element of a deployment path is wrong",
     ),
+    "remote-deployment-prefix-is-another-text": (
+        "src/util/error_messages.rs",
+        '= "configuration requested remote deployment";',
+        '= "configuration requests remote deployment";',
+        "the prefix the Typed adapter recognises a refused remote deployment by is not Pekko's text (uc-0568)",
+    ),
     # --- slice P10 (AC-CFG-012.1): the Deployer built from pekko.actor.deployment ---
     "deployer-entry-ignores-the-default-section": (
         "src/actor/deployer.rs",

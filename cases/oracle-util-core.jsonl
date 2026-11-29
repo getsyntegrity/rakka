@@ -565,3 +565,4 @@
 {"name": "uc-0565", "args": ["util-core-case"], "stdin": "TO-NEG-OVER HOURS"}
 {"name": "uc-0566", "args": ["util-core-case"], "stdin": "TO-NEG-MAX DAYS"}
 {"name": "uc-0567", "args": ["util-core-case"], "stdin": "TO-NEG-OVER DAYS"}
+{"name": "uc-0568", "args": ["util-core-case"], "stdin": "EM-01 ErrorMessages.RemoteDeploymentConfigErrorPrefix"}

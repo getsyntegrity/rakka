@@ -21,6 +21,7 @@ use rakka_actor::util::helpers::{
     current_time_millis_to_utc_string, identity_hash_comparator, timestamp_at_utc_offset,
     to_root_lower_case,
 };
+use rakka_actor::util::error_messages::REMOTE_DEPLOYMENT_CONFIG_ERROR_PREFIX;
 use rakka_actor::util::line_numbers::{LineNumbersResult, closure_origin, pretty_name};
 use rakka_actor::util::swar::{self, ByteOrder};
 use rakka_actor::util::wall_clock::{AlwaysIncreasingClock, WallClock, always_increasing_clock};
@@ -708,6 +709,11 @@ pub fn rust_lines_for(only: Option<&str>) -> Vec<(String, String)> {
             lines.push((id.clone(), format!("{id} -> {line}")));
         }
     }
+
+    // ---- ErrorMessages (AC-UTIL-016.17)
+    let id = "EM-01 ErrorMessages.RemoteDeploymentConfigErrorPrefix";
+    let prefix = format!("[{REMOTE_DEPLOYMENT_CONFIG_ERROR_PREFIX}]");
+    lines.push((id.to_owned(), format!("{id} -> {}", ok(prefix))));
 
     lines
 }
