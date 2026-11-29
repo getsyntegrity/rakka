@@ -3411,6 +3411,8 @@ co-0065	oracle-config-origin	AC-UTIL-002.5	cited
 co-0066	oracle-config-origin	AC-UTIL-002.5	cited
 es-handling-fails	scenario-emergency-stop	AC-SUP-016	cited
 es-only-child-gone	scenario-emergency-stop	AC-SUP-016	cited
+fp-queue-reads-on-resume	scenario-fault-propagation	AC-SUP-001	cited
+fp-queue-reads-on-suspend	scenario-fault-propagation	AC-SUP-001	cited
 mb-0043	oracle-mailbox	AC-CELL-030,AC-SUP-017	cited
 mb-0044	oracle-mailbox	AC-CELL-030,AC-SUP-017	cited
 nst-kill-resume	scenario-no-stack-trace	AC-DW-007,AC-SUP-017	cited

@@ -545,6 +545,8 @@ struct Behavior {
     mark: Option<String>,
     /// `stop-and-await: {"msg", "child", "hold"}`: that message first stops the child and waits for the hold
     stop_and_await: Option<[String; 3]>,
+    /// `stop-and-await.after`: a hold to wait for before stopping the child
+    stop_after: Option<String>,
     /// `open-hold-on-terminated: gate`
     open_hold_on_terminated: Option<String>,
 }
@@ -691,6 +693,9 @@ impl Behavior {
                 let of = |key: &str| spec.get(key).and_then(Value::as_str);
                 Some([of("msg")?, of("child")?, of("hold")?])
             }),
+            stop_after: v
+                .get("stop-and-await")
+                .and_then(|spec| spec.get("after")?.as_str()),
             open_hold_on_terminated: s("open-hold-on-terminated"),
             ignore_terminated: matches!(v.get("ignore-terminated"), Some(Value::Bool(true))),
             numbered: matches!(v.get("numbered"), Some(Value::Bool(true))),
@@ -1173,6 +1178,9 @@ impl Actor for Scripted {
             && m.as_ref() == Some(trigger)
         {
             let child = self.ctx.refs.lock().unwrap().get(child).cloned();
+            if let Some(after) = &self.cfg.stop_after {
+                self.ctx.await_hold(after); // `after`: first, wait for this hold
+            }
             c.stop(&child.expect("stop-and-await names a known child"));
             self.ctx.await_hold(hold);
         }
@@ -1931,6 +1939,17 @@ fn step(
                     err_json(out, &e);
                 }
             }
+        }
+        // a `DeadLetter` subscriber whose mailbox is `Hooked`
+        "hooked-dead-letters" => {
+            let mailbox = crate::hooked::HookedMailbox {
+                nth: num("nth") as u32,
+                to_b: system.actor_selection("/user/top/g/p/b"),
+            };
+            let props = Props::new(|| Noop).with_mailbox(mailbox);
+            let r = system.actor_of(props).map_err(|e| e.to_string())?;
+            system.event_stream().subscribe(&r, Channel::DeadLetter);
+            out.push_str(",\"ok\":true");
         }
         // a `DeadLetter` subscriber whose mailbox is `Refusing`
         "refusing-dead-letters" => {
