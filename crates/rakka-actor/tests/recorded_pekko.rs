@@ -641,8 +641,8 @@ mod lazy_single_case {
         assert_eq!((ids.len(), unique.len()), (567, 567));
     }
 
-    /// Every concurrent case, the expensive script and a sample of the others (each single-case evaluation re-runs the cheap cases, which is slow in a debug build): the 567 ids are
-    /// compared byte for byte on the real binary, against the unchanged one, by the validation of the change.
+    /// Every concurrent case, the expensive script and a sample of the others (each single-case evaluation re-runs the cheap cases, which is slow in a debug build): each checked
+    /// line is compared with the one the in-process full evaluation gives for the same id. The ids outside the sample are not compared one by one by this test.
     #[test]
     fn the_expensive_cases_and_a_sample_of_the_others_give_the_same_line_when_they_are_the_only_one_asked_for()
      {
