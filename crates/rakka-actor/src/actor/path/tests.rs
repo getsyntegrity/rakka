@@ -833,52 +833,39 @@ fn relative_actor_path_elements_keep_the_number_format_error_of_an_embedded_ipv4
     assert_eq!(relative_actor_path_elements("//[::1.2.3.256]/a"), Ok(None));
 }
 
+/// The `AP-*` oracle cases: `ActorPathExtractor` is crate-private here, so the
+/// recorded `path-address-case` replay lists them as `UNIT_TESTED`. The fixture
+/// holds Pekko 2.0.0's output for them (JDK 17, `oracle/run.sh path-address-case`).
 #[test]
-fn actor_path_extractor_gives_the_address_and_the_non_root_elements() {
-    let remote = |protocol| Address::remote(protocol, "my_sys", "host", 1234);
-    let local = || Address::local("pekko", "sys");
-    // pa-0440, pa-0441, pa-0435, pa-0442, pa-0443
-    let cases: [(&str, Address, &[&str]); 5] = [
-        (
-            "pekko://my_sys@host:1234/some/ref",
-            remote("pekko"),
-            &["some", "ref"],
-        ),
-        (
-            "akka://my_sys@host:1234/some/ref",
-            remote("akka"),
-            &["some", "ref"],
-        ),
-        ("pekko://sys/user/a#7", local(), &["user", "a#7"]),
-        ("pekko://sys", local(), &[]),
-        ("pekko://sys/", local(), &[""]),
-    ];
-    for (input, address, elements) in cases {
-        let elements = elements.iter().map(|s| s.to_string()).collect::<Vec<_>>();
-        assert_eq!(
-            actor_path_extractor(input),
-            Ok(Some((address, elements))),
-            "{input}"
-        );
+fn actor_path_extractor_cases_match_pekko_oracle() {
+    let golden = include_str!("../../../tests/fixtures/pekko-2.0.0-actor-path-extractor.txt");
+    let list = |items: Vec<String>| {
+        let items: Vec<String> = items.iter().map(|item| format!("[{item}]")).collect();
+        format!("({})", items.join(","))
+    };
+    let opt = |value: Option<String>| value.map_or("none".to_owned(), |v| format!("[{v}]"));
+    assert_eq!(golden.lines().count(), 10);
+    for line in golden.lines() {
+        let (id, _) = line.split_once(" -> ").expect("an oracle line");
+        // the id is `<name> [<input>]`; the input of AP-NFE-01 has brackets of its own
+        let input = id
+            .split_once(" [")
+            .and_then(|(_, rest)| rest.strip_suffix(']'));
+        let outcome = match actor_path_extractor(input.expect("an input in brackets")) {
+            Ok(Some((a, elements))) => format!(
+                "ok some str=[{a}] protocol=[{}] system=[{}] host={} port={} local={} global={} hostPort=[{}] elems={}",
+                a.protocol(),
+                a.system(),
+                opt(a.host().map(|h| h.to_string())),
+                opt(a.port().map(|p| p.to_string())),
+                a.has_local_scope(),
+                a.has_global_scope(),
+                a.host_port(),
+                list(elements)
+            ),
+            Ok(None) => "ok none".to_owned(),
+            Err(error) => format!("ERR {} [{}]", error.java_class(), error.message()),
+        };
+        assert_eq!(format!("{id} -> {outcome}"), line);
     }
-}
-
-#[test]
-fn actor_path_extractor_gives_none_for_a_syntax_error_or_no_valid_address() {
-    // pa-0437, pa-0436, pa-0444, pa-0445
-    for input in [
-        "pekko://sys/a b",
-        "pekko://sys@in_valid:1/user",
-        "/user",
-        "pekko:sys",
-    ] {
-        assert_eq!(actor_path_extractor(input), Ok(None), "{input}");
-    }
-}
-
-#[test]
-fn actor_path_extractor_keeps_the_number_format_error_of_an_embedded_ipv4_octet() {
-    // pa-0438
-    let input = "pekko://sys@[::1.2.3.99999999999]:1/user/a";
-    assert_octet_overflow(actor_path_extractor(input), input);
 }

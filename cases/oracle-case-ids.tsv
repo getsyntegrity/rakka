@@ -433,17 +433,7 @@ pa-0431	path-address	AD-NFE-01 [pekko://sys@[::1.2.3.99999999999]:1]
 pa-0432	path-address	AD-NFE-02 [pekko://sys@[1:2:3:4:5:6:1.2.3.2147483648]:1]
 pa-0433	path-address	RP-NFE-01 [//[::1.2.3.99999999999]/a]
 pa-0434	path-address	RP-NFE-02 [pekko://sys@[::1.2.3.99999999999]:1/user]
-pa-0435	path-address	AP-01 [pekko://sys/user/a#7]
-pa-0436	path-address	AP-02 [pekko://sys@in_valid:1/user]
-pa-0437	path-address	AP-03 [pekko://sys/a b]
-pa-0438	path-address	AP-NFE-01 [pekko://sys@[::1.2.3.99999999999]:1/user/a]
 pa-0439	path-address	RP-OCT-01 [//[::1.2.3.256]/a]
-pa-0440	path-address	AP-04 [pekko://my_sys@host:1234/some/ref]
-pa-0441	path-address	AP-05 [akka://my_sys@host:1234/some/ref]
-pa-0442	path-address	AP-06 [pekko://sys]
-pa-0443	path-address	AP-07 [pekko://sys/]
-pa-0444	path-address	AP-08 [/user]
-pa-0445	path-address	AP-09 [pekko:sys]
 uc-0001	util-core	TO-01 Timeout.zero
 uc-0002	util-core	TO-02 Timeout(3, NANOSECONDS)
 uc-0003	util-core	TO-MAX NANOSECONDS

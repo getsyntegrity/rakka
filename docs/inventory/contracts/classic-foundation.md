@@ -3914,13 +3914,13 @@ Falta para cerrar: (1) `util::frequency_sketch`, `util::recency_list` y `util::t
 
 **Dependencias.** AC-PATH-004, AC-PATH-005 (PathUtils).
 
-**Equivalente Rust propuesto y diferencias observables.** `actor_path_extractor(&str) -> Result<Option<(Address, Vec<String>)>, NumberFormatError>` (`#[doc(hidden)]`), usada por `actorSelection`; `ActorPath::from_string` aplica la misma regla.
+**Equivalente Rust propuesto y diferencias observables.** `actor_path_extractor(&str) -> Result<Option<(Address, Vec<String>)>, NumberFormatError>`, privada del crate y usada por `actorSelection`; `ActorPath::from_string` aplica la misma regla. Diferencia: en Pekko `ActorPathExtractor` es un objeto público (Address.scala:222).
 
 **Aserciones.**
 - A1 `pekko://my_sys@host:1234/some/ref` -> Address + [some, ref]: observado vía `fromString(...).toString`: ActorPathSpec.scala:30-33 (oráculo SPEC-APS-32).
 - A2 lo mismo con `akka://`: ActorPathSpec.scala:35-38 (SPEC-APS-37).
 - A3 casos límite: oráculo FS-* (*no afirmados por spec*).
-- A4 `pekko://sys@[::1.2.3.99999999999]:1/user/a` -> NumberFormatException, no None: oráculo 2.0.0 AP-NFE-01, caso pa-0438 (*no afirmado por spec*).
+- A4 `pekko://sys@[::1.2.3.99999999999]:1/user/a` -> NumberFormatException, no None: oráculo 2.0.0 AP-NFE-01, fixture `tests/fixtures/pekko-2.0.0-actor-path-extractor.txt` (*no afirmado por spec*).
 
 **Oráculo.** Sí, con jars oficiales Pekko 1.7.1 + JDK 11 (tools/oracle/path-address.jsh, golden crates/rakka-actor/tests/oracle/path-address.golden, 405 líneas); NO es Pekko compilado de upstream/pekko. Los ids SPEC-APS-<n> corresponden a la línea <n> de ActorPathSpec.
 

@@ -6,15 +6,43 @@ oracle (Pekko 2.0.0, JDK 17); no JDK source was read.
 
 ## Scope of Q-PATH-7
 
-Q-PATH-7's registered affected rows list only AC-PATH-004. The Owner's wording («Autorizo modificar la firma pública
-cuando sea necesario para distinguir los errores de formato numérico ... preservando la semántica observable de Pekko»,
-`owner-decisions.tsv`) was read to cover AC-PATH-005, AC-PATH-006 and `actor_selection` too. That is a reading made by the
-implementation, not a registered extension of the decision.
+The Owner confirmed on 2026-11-29 that Q-PATH-7 also reaches AC-PATH-005, AC-PATH-006 and `actor_selection`, with
+conditions (checked below). Registering that extension in `owner-decisions.tsv` is done apart from this slice.
+
+### The Owner's conditions
+
+| Condition | Evidence | State |
+|---|---|---|
+| Keep numeric format errors apart from the other `ActorPath` errors | Pekko catches `URISyntaxException` only (`Address.scala:172-179, 186-188, 223-232`) and raises `MalformedURLException` itself (`Address.scala:208-211`, `ActorPath.scala:73-76`). Rust: `uri_unless_malformed`, `AddressParseError`, `FromStringError`. Unit tests of each error; `sel-numeric-error` against `sel-invalid-uri` | met |
+| Idiomatic Rust error types | `Result` with `NumberFormatError`, or the enums `AddressParseError` / `FromStringError`: `Display`, `std::error::Error`, `From` (`actor/errors.rs`) | met |
+| Behaviour of each API as in Pekko 2.0.0 | consumer table below | met for the ported consumers |
+| Do not propagate what Pekko catches, transforms or resolves otherwise | syntax error and unusable address select under `deadLetters` (`ActorRefProvider.scala:267-271`): `sel-missing`, `sel-invalid-uri`; `fromString` turns them into `MalformedURLException`; an octet over 255 that is still an `int` stays a syntax error (`sel-numeric-error`, `bad-ipv6-ipv4-octet-over`). No consumer in the actor module catches the `NumberFormatException` | met; no divergence found |
+| No API change foreign to the decision | `actor_path_extractor` is crate-private again (it was `#[doc(hidden)] pub` for the harness only) | met |
+| Consumers and dependent contracts verified by TDD and oracle | consumer table; "Traceability". RED was observed only for the original fixes; tests added over existing behaviour had none | met for ported consumers, with that limit |
+| Register the extension in `owner-decisions.tsv` | not part of this slice | pending (coordinator) |
+
+### Consumers in Pekko's actor module
+
+Searched in `actor/src/main` for `AddressFromURIString`, `RelativeActorPath`, `ActorPathExtractor`, `fromString(`,
+`resolveActorRef(`, `actorSelection(` and `new URI(`. Paths are under `org/apache/pekko/`.
+
+| Pekko consumer | `NumberFormatException` | Rust | Tests |
+|---|---|---|---|
+| `actorSelection(String)`, system and context: `RelativeActorPath`, then `ActorPathExtractor` (`actor/ActorRefProvider.scala:262-272`) | escapes; `None` of both selects under `deadLetters` | `ActorSelection::new` returns it; same `deadLetters` | `classic_actor_selection_numeric_error.rs`; `sel-numeric-*`, `sel-invalid-uri`, `sel-missing` |
+| `ActorPath.fromString`, `ActorPaths.fromString` (`actor/ActorPath.scala:37, 73-76`) | escapes; `None` is `MalformedURLException` | `ActorPath::from_string`: `FromStringError` | `ipv4_octet_overflow_in_ipv6_host_...`; `nfe-uri-ipv6-*`, `bad-ipv6-ipv4-octet-over` |
+| `AddressFromURIString.apply` / `parse` (`actor/Address.scala:208-217`); no caller in the module | escapes; `None` is `MalformedURLException` | `Address::parse`; no caller in `src` | `parse_lets_the_number_format_error_...`; pa-0431, pa-0432 |
+| `LocalActorRefProvider.resolveActorRef(String)` (`actor/ActorRefProvider.scala:629-634`) | escapes (no catch); `None` or foreign address is `deadLetters` | not ported (AC-REF-017, AC-SYS-024) | owed by those rows |
+| `SerializedActorRef.readResolve`, through `resolveActorRef` (`actor/ActorRef.scala:450-458`) | escapes (no catch) | not ported (AC-REF-023) | owed by that row |
+| Group router: `routeeFor` calls `context.actorSelection` in `RoutedActorCell.start` (`routing/RouterConfig.scala:170-171`, `routing/RoutedActorCell.scala:122-125`) | escapes (no catch) | not ported (AC-RT-003.1) | owed by that row |
+
+No other caller was found: the deployer, the settings and the provider selection parse no address.
+`io/dns/DnsSettings.scala:202` calls `new URI` itself, outside these functions. Delivering a selection message parses no
+URI; its `#uid` that is no number is another error (Q-REF-8, open, untouched).
 
 ## Public API change
 
-The first four rows are breaking; the last one only widens visibility. The crate has no release yet, so there is no
-published consumer (`cargo semver-checks` starts at the first release).
+All rows are breaking. The crate has no release yet, so there is no published consumer (`cargo semver-checks` starts at
+the first release).
 
 | Item | Before | After |
 |---|---|---|
@@ -22,7 +50,10 @@ published consumer (`cargo semver-checks` starts at the first release).
 | `actor::relative_actor_path_elements` | `Option<Vec<String>>` | `Result<Option<Vec<String>>, NumberFormatError>` |
 | `actor::system::ActorSystem::actor_selection` | `ActorSelection` | `Result<ActorSelection, NumberFormatError>` |
 | `actor::props::ActorContext::actor_selection` | `ActorSelection` | `Result<ActorSelection, NumberFormatError>` |
-| `actor::actor_path_extractor` | crate-private | `#[doc(hidden)] pub`, `Result<Option<(Address, Vec<String>)>, NumberFormatError>` (for the parity harness) |
+
+`actor_path_extractor` stays crate-private (its return type is now a `Result`). `ActorPathExtractor` is a public object in
+Pekko (`Address.scala:222`, no access modifier), and AC-PATH-006 is inventoried as `public`; publishing it is not needed
+to tell the errors apart, so it is not done here (open point for the row's closure).
 
 Impact on callers:
 
@@ -39,8 +70,7 @@ Impact on callers:
   contract block show the new signature. Its open question Q-REF-8 (a `#uid` that is no number, met while delivering) is a
   different path and stays open; the row stays `partial`.
 - AC-REF-013, AC-REF-014: no behaviour change intended; the recorded cases replay in `tests/recorded_pekko.rs` (see "Checks").
-- `resolveActorRef(String)` (`ActorRefProvider.scala:629-634`), the other consumer of `ActorPathExtractor` besides
-  `actorSelection` and `fromString`, is not ported.
+- `resolveActorRef(String)`, `SerializedActorRef` and group routers are not ported (consumer table).
 
 ## Traceability
 
@@ -86,17 +116,20 @@ Substituted boundary of the integration tests: none. "No other dead letter" is b
 
 | Clause | Evidence |
 |---|---|
-| Address and elements without the leading empty one, fragment kept | pa-0435; pa-0002, pa-0003 and `FS-*` through `fromString` |
-| `URISyntaxException` or invalid address: `None` | pa-0436, pa-0437 |
-| `NumberFormatException` escapes (A4) | pa-0438; `ipv4_octet_overflow_in_ipv6_host_is_number_format_exception_with_jdk17_message` (`fromString`) |
-| `getRawPath` null: `None` | only through `fromString` (pa-0086, pa-0087), which has its own code path |
+| Address and elements without the leading empty one, fragment kept | `AP-01`, `AP-04`..`AP-07`; pa-0002, pa-0003 and `FS-*` through `fromString` |
+| `URISyntaxException` or invalid address: `None` | `AP-02`, `AP-03`, `AP-08` |
+| `getRawPath` null: `None` | `AP-09` (opaque `pekko:sys`); also `fromString` (pa-0086, pa-0087) and `sel-invalid-uri` |
+| `NumberFormatException` escapes (A4) | `AP-NFE-01`; `ipv4_octet_overflow_in_ipv6_host_is_number_format_exception_with_jdk17_message` (`fromString`) |
 | Dependency AC-PATH-004 (and `PathUtils` of 005) | 004 `done` |
-| Unit: address and elements (pa-0435, pa-0440, pa-0441), empty paths `pekko://sys` and `pekko://sys/` (pa-0442, pa-0443) | `actor::path::tests::actor_path_extractor_gives_the_address_and_the_non_root_elements` |
-| Unit: `Ok(None)` (pa-0436, pa-0437, `/user` pa-0444, opaque `pekko:sys` pa-0445) | `actor::path::tests::actor_path_extractor_gives_none_for_a_syntax_error_or_no_valid_address` |
-| Unit: class and message (pa-0438) | `actor::path::tests::actor_path_extractor_keeps_the_number_format_error_of_an_embedded_ipv4_octet` |
+| Unit: every `AP-*` line, byte for byte | `actor::path::tests::actor_path_extractor_cases_match_pekko_oracle` |
+| Integration: invalid address, opaque URI and syntax error through `actorSelection` select under `deadLetters` | `tests/classic_actor_selection_numeric_error.rs`: `actor_selection_of_an_absolute_uri_without_an_address_selects_dead_letters`; `sel-invalid-uri` (also from a context) |
 
-Tests written, pending gates and review. No new integration test: in `actorSelection`, `RelativeActorPath` parses the same
-URI first, so the extractor's error cannot be reached that way (`selection.rs`).
+Tests written, pending gates and review. The extractor's error cannot be reached through `actorSelection`, because
+`RelativeActorPath` parses the same URI first (`selection.rs`).
+
+The `AP-*` lines are in `tests/fixtures/pekko-2.0.0-actor-path-extractor.txt`: the harness cannot call a crate-private
+function, so they are listed as `UNIT_TESTED` there and their recordings (pa-0435..pa-0438, pa-0440..pa-0445, never merged)
+were removed. The file is `oracle/run.sh path-address-case` output (Pekko 2.0.0, JDK 17), compared with `cmp`.
 
 RED of 005 and 006, as recorded by the implementation session (`cargo test -p rakka-actor --test recorded_pekko`,
 signatures changed but the error still swallowed):
@@ -107,8 +140,14 @@ The unit and integration tests of the two sections above were written later (`sl
 file editing tool, under the Owner's authorization of 2026-11-29. The behaviour already existed, so **no RED was observed
 for them**: that would have needed altering production code, which was not done. They passed on their first run.
 
-pa-0439..pa-0445 and `sel-numeric-context` were recorded from Pekko 2.0.0 (JDK 17) with `rust-anything app record`
-(it runs `oracle/run.sh`, never Rust).
+pa-0439, `sel-numeric-context` and `sel-invalid-uri` were recorded from Pekko 2.0.0 (JDK 17) with
+`rust-anything app record` (it runs `oracle/run.sh`, never Rust).
+
+`slice/classic-path-numeric-int-5` (the Owner's conditions) added `sel-invalid-uri`, its integration test and the fixture
+test over behaviour that already existed: **no RED was observed** for them. Run on it: `cargo test -p rakka-actor -j 4`
+(1154 passed, 0 failed, 78 suites), `cargo clippy -j 4 --workspace --all-targets -- -D warnings`, `cargo fmt --all
+--check`, `tools/package/check.py`, `test_mutant_patterns.py` and `test_coverage_matches_recordings.py`. Not run: replay,
+`cargo test --workspace`, `cargo deny`, coverage and mutants.
 
 They count only once they pass the gates. Run on `-4`: `cargo test -p rakka-actor -j 4` (1155 passed, 0 failed, 78 suites;
 the new integration file repeated 30 more times without failure), `cargo clippy -j 4 --workspace --all-targets -- -D
