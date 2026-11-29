@@ -3428,6 +3428,8 @@ Falta para cerrar: (1) `util::frequency_sketch`, `util::recency_list` y `util::t
 
 **Actualización 2026-11-28 (origen de entorno).** `env variables` y `merge of ...` coinciden (casos `co-*`). Sigue `partial`: el contrato nombra la unidad `m` y ningún caso grabado la usa (`docs/evidence/config-env-rows.md`).
 
+**Actualización 2026-11-28 (unidad `m`).** `co-0057` a `co-0063` graban `m` y los nombres largos con `getDuration`; la fila pasa a `done` (Q-CFG-38, `proposed`).
+
 ## AC-CFG-017.3 — Tamaños en memoria: `128 KiB`, `K`, `kB`, `MB`, número sin unidad = bytes; `KB` falla
 
 *unidad CFG · visibilidad internal-required · analysis=extracted · impl=pending · validation=pending*
