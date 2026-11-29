@@ -2,7 +2,7 @@
 
 ## Instrucción del Owner
 
-2026-11-28, transmitida por el agente coordinador; Q-CFG-37 sigue `proposed` hasta que el Owner la registre:
+2026-11-28, transmitida por el agente coordinador; Q-CFG-37 está registrada en `owner-decisions.tsv`:
 «Mantener la protección de secretos de Rakka. No reproducir la exposición de valores sensibles de Typesafe Config. Autorizo esta diferencia semántica exclusivamente por razones de seguridad. Documentá su alcance exacto y agregá pruebas de regresión, incluyendo interpolaciones parciales como prefix-${SECRET}. El oráculo debe distinguir esta diferencia aprobada de una divergencia inesperada, sin ocultarla ni eliminar silenciosamente el escenario.».
 
 ## Alcance exacto

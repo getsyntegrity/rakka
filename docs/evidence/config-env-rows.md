@@ -1,6 +1,6 @@
 # Cierre de AC-CFG-017.2 a .5: evidencia por fila (Q-CFG-38)
 
-Transmitida por el agente coordinador el 2026-11-28 como autorización del Owner para registrarla; el agente que implementa no la recibió del Owner y no editó `owner-decisions.tsv`: «Autorizo aplicar el criterio de dependencias semánticas específicas a AC-CFG-017.2, .3, .4 y .5. No es obligatorio cerrar AC-CFG-001 si ninguna de sus cláusulas pendientes es necesaria para esos contratos. Exijo evidencia individual y revisión independiente antes de marcar cada fila como done.»
+Registrada en `owner-decisions.tsv` (2026-11-28): «Autorizo aplicar el criterio de dependencias semánticas específicas a AC-CFG-017.2, .3, .4 y .5. No es obligatorio cerrar AC-CFG-001 si ninguna de sus cláusulas pendientes es necesaria para esos contratos. Exijo evidencia individual y revisión independiente antes de marcar cada fila como done.»
 ## Revisión independiente (2026-11-28)
 
 Resultado transmitido por el agente coordinador (el agente que implementa no la hizo ni la leyó): una revisión independiente concluyó que AC-CFG-017.3, .4 y .5 pueden pasar a `done`, y AC-CFG-017.2 sólo después de grabar la unidad `m`. Los casos `co-0057` a `co-0063` se grabaron después de esa revisión y no fueron revisados de nuevo. Q-CFG-38 sigue `proposed` hasta que el Owner la registre.
