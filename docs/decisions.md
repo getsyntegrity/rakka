@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 308 decisiones: 0 bloqueantes, 193 propuestas, 80 aceptadas, 32 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 309 decisiones: 0 bloqueantes, 194 propuestas, 80 aceptadas, 32 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -2146,6 +2146,16 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Alternativas:** (a) no implementar nada hasta AC-SER; cuando exista, un formato propio (identidad `u8` 0..3, cuerpo i32 BE + bytes por fragmento) con los mismos tests de ida y vuelta; (b) implementar ya un `to_wire`/`from_wire` con ese formato; (c) excluir la fila (la serialización Java no tiene equivalente).
 - **Recomendación:** (a): ningún efecto observable hoy; el formato de red de los mensajes lo decide AC-SER. AC-UTIL-006.8 queda `partial`. Clasificación: arquitectura (depende de AC-SER).
 - **Filas afectadas:** AC-UTIL-006.8
+- **Unidades afectadas:** UTIL
+- **Origen:** classic-foundation
+
+### Q-UTIL-30 — Timeout.create con una java.time.Duration negativa
+
+- **Estado:** propuesta (sin decisión del Owner)
+- **Evidencia:** docs/evidence/slices/classic-util001-dw010-traceability.md (TO-NEG-CREATE-01..06)
+- **Alternativas:** (a) no aplicable: std::time::Duration no tiene signo; los negativos entran por new/of y no se reproducen los rechazos de create / (b) añadir una entrada con signo (segundos i64 y nanos) que reproduzca create / (c) mantener la fila partial
+- **Recomendación:** (b) por Q-X-21 (paridad observable); es API pública nueva
+- **Filas afectadas:** AC-UTIL-001
 - **Unidades afectadas:** UTIL
 - **Origen:** classic-foundation
 
