@@ -17,7 +17,7 @@ Entra: las filas listadas en la tabla de trazabilidad (inventario `docs/inventor
 Decisiones:
 
 - Bloqueantes: ninguna.
-- Propuestas aún sin decisión del Owner: `Q-CFG-31`, `Q-CFG-32`, `Q-DSP-1`, `Q-DSP-2`, `Q-DSP-3`, `Q-DSP-4`, `Q-DSP-5`, `Q-DSP-6`, `Q-DSP-7`, `Q-MBX-11`, `Q-REF-1`.
+- Propuestas aún sin decisión del Owner: `Q-CFG-31`, `Q-CFG-32`, `Q-DSP-1`, `Q-DSP-2`, `Q-DSP-3`, `Q-DSP-4`, `Q-DSP-5`, `Q-DSP-6`, `Q-DSP-7`, `Q-DSP-8`, `Q-MBX-11`, `Q-REF-1`.
 - Regla: una fila con decisión abierta se implementa hasta donde el contrato no depende de ella y queda `partial`; nunca se cierra sobre una recomendación no aceptada.
 
 ## Estrategia de oráculo y procedencia
@@ -84,7 +84,7 @@ Filas: AC-DSP-023. Contratos y aserciones: `docs/inventory/contracts/classic-dis
 | AC-DSP-007 | Selección del dispatcher de un actor (Props, deployment, "same-as-parent") y… | resolución en el provider | actor-tests/src/test/scala/org/apache/pekko/actor/dispatch/DispatchersSpec.scala:273-302… | Q-DSP-2 |
 | AC-DSP-008 | ForkJoinExecutorConfigurator (PekkoForkJoinPool, parallelism,… | runtime multi-hilo work-stealing (tokio o pool propio) con N=parallelism | actor-tests/src/test/scala/org/apache/pekko/dispatch/ForkJoinExecutorConfiguratorSpec.sca… | Q-DSP-1, Q-DSP-6, Q-X-4 |
 | AC-DSP-009 | ThreadPoolExecutorConfigurator y ThreadPoolConfig | pool de hilos propio (sin work stealing) | actor-tests/src/test/scala/org/apache/pekko/actor/dispatch/DispatchersSpec.scala:241-247 | Q-DSP-1 |
-| AC-DSP-010 | ExecutorServiceConfigurator SPI, default-executor y fallback, executor por FQCN | trait `ExecutorFactory` + registro | actor-tests/src/test/scala/org/apache/pekko/actor/ActorSystemDispatcherSpec.scala:53,77… | Q-CFG-31, Q-DSP-1, Q-DSP-2, Q-X-2 |
+| AC-DSP-010 | ExecutorServiceConfigurator SPI, default-executor y fallback, executor por FQCN | trait `ExecutorFactory` + registro | actor-tests/src/test/scala/org/apache/pekko/actor/ActorSystemDispatcherSpec.scala:53,77… | Q-CFG-31, Q-DSP-1, Q-DSP-2, Q-DSP-8, Q-X-2 |
 | AC-DSP-011 | PinnedDispatcher (un hilo dedicado por actor) | `std::thread` dedicado por actor | actor-tests/src/test/scala/org/apache/pekko/actor/dispatch/PinnedActorSpec.scala:49-62 ;… | Q-DSP-1 |
 | AC-DSP-012 | BalancingDispatcher (cola compartida, work stealing; deprecado como tipo de… | cola MPMC compartida | actor-tests/src/test/scala/org/apache/pekko/actor/dispatch/BalancingDispatcherSpec.scala:… | Q-DSP-1, Q-MBX-6 |
 | AC-DSP-013 | AffinityPool executor (affinity-pool-executor) | pool propio con colas por hilo | derivada del código (ver bloque de contrato) | Q-DSP-1, Q-X-4 |

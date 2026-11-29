@@ -51,3 +51,24 @@ constructor throws, the third works; `preRestart` runs once. 30 of 30 runs ident
 Rakka; **characterisation, no RED, no production change**. The row stays `partial`: the text for a null `originalCause`
 (pending Q-SUP-11) and the `Error` "restarting <child>" are missing. The latter is **reachable** in Pekko 2.0.0 (probe
 `RestartingChildProbe.java` in this folder, with how to run it) and no exception was accepted for it.
+
+## AC-CELL-007.4 E1: the restart send of a survivor that throws (2026-11-28)
+
+Owner decision of 2026-11-28 (given to the agent in its task): an internal test executor, with a scenario recorded in Pekko
+2.0.0. Oracle: `MBX-RS-01/02` in `cases/oracle-only/mailbox.golden` (`MailboxOracle.restartSendThrows`, public SPI executor;
+`check_mailbox_oracle.py --runs 3`: 98 cases, OK). Port: `actor/restart_send_tests.rs`,
+`cargo test -p rakka-actor --lib restart_send`, same script and same line.
+
+| Step | Production code | Result |
+|---|---|---|
+| RED 1 (RS-01) | unchanged | `timed out waiting for b restarted`: the throw left the send and cut the survivor loop |
+| GREEN 1 | `system_dispatch` catches what the registration throws and reports it | `1 passed` |
+| RED 2 (RS-02) | `UnreadableThrow` declared, not handled | `left: .. pekko://mbx/user/p/a\|java.lang.RuntimeException\|RsChild\|swallowing exception during message send ..` against the golden's `pekko://mbx/user/p\|java.lang.IllegalStateException\|RsParent\|restarting Actor[..]` |
+| RED 3 (RS-02) | the send throws what reading the exception throws | `timed out waiting for b restarted` |
+| GREEN 3 | `restart_survivor`: a `catch_unwind` per survivor | `2 passed`; 30 repeated runs, `2 passed` each |
+
+The one stand-in: Pekko's report fails because a `NoStackTrace` exception's `getMessage` throws. A Rakka `Throwable` cannot do
+that and there is no executor SPI, so the executors of the tests throw the crate-internal `UnreadableThrow`; no public path
+reaches `restarting <child>` in Rakka (AC-DSP-010, Q-DSP-8, proposed). The branch `slice/classic-restarting-child-1`
+(a payload whose `Drop` panics past the send guard) was not reused beyond the shape of `restart_survivor`.
+No mutant was run (Q-X-23).

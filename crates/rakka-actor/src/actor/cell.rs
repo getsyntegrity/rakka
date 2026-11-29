@@ -23,7 +23,7 @@ use crate::actor::validate_path_element;
 use crate::actor::watching::{CustomTermination, check_watching_same};
 use crate::actor::{ActorError, ConfigurationError, ErrorClass};
 use crate::dispatch::dispatcher::Dispatcher;
-use crate::dispatch::dispatcher::Rejected;
+use crate::dispatch::dispatcher::{Rejected, UnreadableThrow};
 use crate::dispatch::mailbox_close::enqueue_unless_closed;
 use crate::dispatch::mailbox_status::MailboxStatus;
 use crate::dispatch::message_queue::{Envelope, MessageQueue, UnboundedMailbox};
@@ -573,8 +573,18 @@ impl ActorCell {
             self.dead_system_message(msg); // the queue is closed: the actor terminated
             return;
         }
-        if self.register_for_execution(false, true).is_err() {
-            self.swallow_failed_send(rejected_execution());
+        // `try dispatcher.systemDispatch(..) catch handleException`. AssertUnwindSafe: no lock of the cell is held while the
+        // executor runs; what it throws leaves the mailbox as scheduled, as `registerForExecution` does (only a rejection is undone)
+        match catch_unwind(AssertUnwindSafe(|| {
+            self.register_for_execution(false, true)
+        })) {
+            Ok(Ok(_)) => {}
+            Ok(Err(_)) => self.swallow_failed_send(rejected_execution()),
+            // reading the message of an unreadable exception throws, and that leaves the send: there is no report
+            Err(payload) => match payload.downcast::<UnreadableThrow>() {
+                Ok(unreadable) => throw(unreadable.0),
+                Err(payload) => self.swallow_failed_send(throwable_of(payload)),
+            },
         }
     }
 
@@ -1323,9 +1333,20 @@ impl ActorCell {
         }
         self.publish_lifecycle("restarted"); // before any survivor hears of the restart
         for survivor in survivors {
-            survivor.send_system(SystemMessage::Recreate {
-                cause: cause.clone(),
-            });
+            self.restart_survivor(&survivor, cause.clone());
+        }
+    }
+
+    /// `child.restart(cause)` in a `try` of its own (`FaultHandling.scala:293-297`): what the send throws is published as
+    /// `restarting <child>`, the restart of this actor stays done and the caller goes on with the other survivors.
+    fn restart_survivor(&self, survivor: &ActorRef, cause: Throwable) {
+        // AssertUnwindSafe: no lock of the cell is held, and what the send had queued stays queued
+        let sent = catch_unwind(AssertUnwindSafe(|| {
+            survivor.send_system(SystemMessage::Recreate { cause });
+        }));
+        if let Err(payload) = sent {
+            let message = Some(format!("restarting {survivor:?}"));
+            self.publish_caused_error(throwable_of(payload), message);
         }
     }
 

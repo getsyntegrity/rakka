@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 294 decisiones: 0 bloqueantes, 193 propuestas, 73 aceptadas, 25 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 295 decisiones: 0 bloqueantes, 194 propuestas, 73 aceptadas, 25 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -636,6 +636,16 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Alternativas:** (a) lote en thread_local como optimización + hook explícito `blocking(|| ..)` que reenvía el resto del lote (sin detección automática); (b) no portar el lote ni el reenvío; (c) lote sin reenvío y documentar que el código bloqueante debe ir a un dispatcher bloqueante
 - **Recomendación:** [Clasificación: divergencia funcional] (a) mínimo: lote opcional con las garantías no-inline y ejecución en serie (A1 de AC-DSP-016.2) y un hook explícito de bloqueo; las pruebas A2-A4, A6, A7 de AC-DSP-016.2 (que dependen de `scala.concurrent.blocking`/`Await`) se adaptan al hook y se anotan como adaptadas. Consecuencia observable: no hay compensación automática de hilos bloqueados (ver Q-DSP-1). Bloquea la implementación de AC-DSP-016.2; no bloquea nada más.
 - **Filas afectadas:** AC-DSP-016.2
+- **Unidades afectadas:** DSP
+- **Origen:** classic-dispatch
+
+### Q-DSP-8 — Qué puede lanzar un executor del usuario cuando se migre el SPI ExecutorServiceConfigurator
+
+- **Estado:** propuesta (sin decisión del Owner)
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/dispatch/Dispatcher.scala:146-171 ; actor/src/main/scala/org/apache/pekko/actor/dungeon/Dispatch.scala:136-148 ; actor/src/main/scala/org/apache/pekko/actor/dungeon/FaultHandling.scala:293-297 ; casos MBX-RS-01/02 de cases/oracle-only/mailbox.golden ; crates/rakka-actor/src/dispatch/dispatcher.rs UnreadableThrow
+- **Alternativas:** (a) execute puede lanzar un Throwable, que el envío trata como hoy; un fallo ilegible (getMessage que lanza) no se expone / (b) además una forma pública de lanzarlo / (c) execute sólo puede rechazar, con exclusión explícita
+- **Recomendación:** Sin decidir; (a) como base. Hoy el executor es interno y UnreadableThrow sólo lo lanzan los de los tests. Con (a) el Error restarting <child> sigue sin ser alcanzable desde código de usuario, y en Pekko 2.0.0 sí lo es
+- **Filas afectadas:** AC-DSP-010
 - **Unidades afectadas:** DSP
 - **Origen:** classic-dispatch
 
