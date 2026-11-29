@@ -22,7 +22,7 @@ Filas ya `done` en esta unidad (no se reabren): AC-CELL-006, AC-CELL-012, AC-CEL
 Decisiones:
 
 - Bloqueantes: ninguna.
-- Propuestas aún sin decisión del Owner: `Q-CELL-12`, `Q-CELL-13`, `Q-CELL-14`, `Q-CELL-3`, `Q-CELL-4`, `Q-EVT-8`, `Q-MBX-11`, `Q-REF-10`, `Q-REF-2`, `Q-REF-5`, `Q-SUP-10`, `Q-SUP-11`, `Q-SUP-13`.
+- Propuestas aún sin decisión del Owner: `Q-CELL-12`, `Q-CELL-13`, `Q-CELL-14`, `Q-CELL-3`, `Q-CELL-4`, `Q-EVT-8`, `Q-MBX-11`, `Q-REF-10`, `Q-REF-2`, `Q-REF-5`, `Q-SUP-10`, `Q-SUP-11`, `Q-SUP-13`, `Q-SUP-14`.
 - Regla: una fila con decisión abierta se implementa hasta donde el contrato no depende de ella y queda `partial`; nunca se cierra sobre una recomendación no aceptada.
 
 ## Estrategia de oráculo y procedencia
@@ -105,7 +105,7 @@ Filas: AC-CELL-019, AC-CELL-021, AC-CELL-022, AC-CELL-023, AC-CELL-024, AC-CELL-
 | AC-CELL-017 | ReceiveTimeout | timer por actor en la celda (tarea cancelable) con `ReceiveTimeoutDeadline` | actor-tests/src/test/scala/org/apache/pekko/actor/ReceiveTimeoutSpec.scala:90-350 | Q-CELL-12, Q-CELL-13, Q-X-4 |
 | AC-CELL-018 | API de ActorContext: self, props, system, dispatcher, parent, getters Java | `Context` con métodos equivalentes | actor-tests/src/test/scala/org/apache/pekko/actor/ActorRefSpec.scala:367-388 ;… | Q-X-4, Q-X-8 |
 | AC-CELL-019 | El contexto sólo es válido dentro del procesamiento del actor | `&mut Context` prestado sólo durante el handler | actor-tests/src/test/scala/org/apache/pekko/actor/ActorLifeCycleSpec.scala:193-230 ;… | Q-CELL-3 |
-| AC-CELL-021 | Interrupción de hilo: InterruptedException → ActorInterruptedException al padre | `ActorInterruptedException` implementada; la interrupción de hilos está excluida… | actor-tests/src/test/scala/org/apache/pekko/actor/dispatch/ActorModelSpec.scala:423-478 | Q-CELL-2, Q-SUP-13 |
+| AC-CELL-021 | Interrupción de hilo: InterruptedException → ActorInterruptedException al padre | `ActorInterruptedException` implementada; la interrupción de hilos está excluida… | actor-tests/src/test/scala/org/apache/pekko/actor/dispatch/ActorModelSpec.scala:423-478 | Q-CELL-2, Q-SUP-13, Q-SUP-14 |
 | AC-CELL-022 | Hooks de instrumentación… | trait `Interceptor` o métodos `pub(crate)` con implementación por defecto | derivada del código (ver bloque de contrato) | - |
 | AC-CELL-023 | Eventos Debug de ciclo de vida y AutoReceive ("started", "restarting",… | publicar `LogEvent::Debug` con los mismos textos | actor-tests/src/test/scala/org/apache/pekko/event/LoggingReceiveSpec.scala:187-204,207-22… | Q-CELL-4 |
 | AC-CELL-024 | Limpieza de campos al terminar (props=terminatedProps, instancia nula,… | la celda libera la fábrica y la instancia al terminar | actor-tests/src/test/scala/org/apache/pekko/actor/LocalActorRefProviderSpec.scala:108-128 | - |

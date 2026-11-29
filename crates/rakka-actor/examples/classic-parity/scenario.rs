@@ -93,6 +93,8 @@ enum Event {
     },
     /// `post-stop-spawn` result, already rendered (`"ok":true,...` or the exception fields)
     PostStopSpawn(String),
+    /// `post-stop-children`: what the `children` command answers in `postStop`
+    PostStopChildren(String),
     /// `log-constructor`: what the context answered in the constructor, already rendered
     Constructed(String),
 }
@@ -230,6 +232,9 @@ impl Event {
             }
             Event::Error(rendered) | Event::Constructed(rendered) => o.push_str(rendered),
             Event::PostStopSpawn(r) => o.push_str(&format!("{{\"ev\":\"post-stop-spawn\",{r}}}")),
+            Event::PostStopChildren(r) => {
+                o.push_str(&format!("{{\"ev\":\"post-stop-children\",{r}}}"))
+            }
             Event::DeadLetter {
                 msg,
                 sender,
@@ -318,6 +323,10 @@ fn thrown_class(kind: &str, message: &str) -> Throwable {
         "assertion" => of("java.lang.AssertionError").with_superclasses(["java.lang.Error"]),
         "user-error" => local("UserError").with_superclasses(["java.lang.Error"]),
         "bare" => local("BareFailure").with_superclasses(["java.lang.Throwable"]),
+        "quiet" => local("QuietFailure").with_superclasses([
+            "scala.util.control.NoStackTrace",
+            "java.lang.RuntimeException",
+        ]),
         "interrupted" => of("java.lang.InterruptedException"),
         "interrupted-silent" => Throwable::new("java.lang.InterruptedException", None),
         "interrupted-sub" => {
@@ -417,6 +426,23 @@ impl Ctx {
             .clone()
     }
 
+    fn open_hold(&self, name: &str) {
+        let gate = self.hold(name);
+        *gate.0.lock().unwrap() = true;
+        gate.1.notify_all();
+    }
+
+    /// Waits (at most 30 s) until the hold is opened.
+    fn await_hold(&self, name: &str) {
+        let gate = self.hold(name);
+        let open = gate.0.lock().unwrap();
+        drop(
+            gate.1
+                .wait_timeout_while(open, Duration::from_secs(30), |o| !*o)
+                .unwrap(),
+        );
+    }
+
     fn life(&self, e: String) {
         self.life.lock().unwrap().push(e);
     }
@@ -456,6 +482,8 @@ struct Behavior {
     prefix: Option<String>,
     count: i64,
     post_stop_spawn: Option<String>,
+    /// `post-stop-children: true`: `postStop` records the children it still sees
+    post_stop_children: bool,
     throw_on: Vec<String>,
     /// `throw-class: {<message>: <kind>}`: the message throws the throwable of that kind ([`thrown_class`])
     throw_class: HashMap<String, String>,
@@ -515,6 +543,10 @@ struct Behavior {
     interrupt_in: Vec<String>,
     /// `mark: "<subscriber>"`: that subscriber is told where the actor is (see `Scripted::mark`)
     mark: Option<String>,
+    /// `stop-and-await: {"msg", "child", "hold"}`: that message first stops the child and waits for the hold
+    stop_and_await: Option<[String; 3]>,
+    /// `open-hold-on-terminated: gate`
+    open_hold_on_terminated: Option<String>,
 }
 
 /// Which thread of the dispatcher ran the turn is not part of the report of an uncaught error: its number is printed as `N`.
@@ -557,6 +589,7 @@ impl Behavior {
             msg: s("msg"),
             prefix: s("prefix"),
             post_stop_spawn: s("post-stop-spawn"),
+            post_stop_children: matches!(v.get("post-stop-children"), Some(Value::Bool(true))),
             throw_on: match v.get("throw-on") {
                 Some(Value::Array(a)) => a.iter().filter_map(Value::as_str).collect(),
                 Some(t) => t.as_str().into_iter().collect(),
@@ -654,6 +687,11 @@ impl Behavior {
                 .and_then(Value::as_array)
                 .map(<[Value]>::to_vec)
                 .unwrap_or_default(),
+            stop_and_await: v.get("stop-and-await").and_then(|spec| {
+                let of = |key: &str| spec.get(key).and_then(Value::as_str);
+                Some([of("msg")?, of("child")?, of("hold")?])
+            }),
+            open_hold_on_terminated: s("open-hold-on-terminated"),
             ignore_terminated: matches!(v.get("ignore-terminated"), Some(Value::Bool(true))),
             numbered: matches!(v.get("numbered"), Some(Value::Bool(true))),
             log_generation: matches!(v.get("log-generation"), Some(Value::Bool(true))),
@@ -959,13 +997,7 @@ impl Actor for Scripted {
                     if let Some(h) = &hold {
                         // the decision stays pending until the harness opens the hold
                         ctx.life(format!("{label}:holding"));
-                        let gate = ctx.hold(h);
-                        let open = gate.0.lock().unwrap();
-                        drop(
-                            gate.1
-                                .wait_timeout_while(open, Duration::from_secs(30), |o| !*o)
-                                .unwrap(),
-                        );
+                        ctx.await_hold(h);
                     }
                     chosen
                 };
@@ -1059,6 +1091,11 @@ impl Actor for Scripted {
             let me = c.self_ref();
             c.sender().tell(reply.clone(), Some(&me));
         }
+        if self.cfg.post_stop_children {
+            let listing = Value::Object(vec![("c".into(), Value::Str("children".into()))]);
+            let children = command(&self.ctx, c, &listing);
+            self.ctx.add(&self.label, Event::PostStopChildren(children));
+        }
         if let Some(n) = &self.cfg.post_stop_spawn {
             // creating a child while terminating
             let mut r = String::new();
@@ -1102,6 +1139,9 @@ impl Actor for Scripted {
                 self.label,
                 is.unwrap_or_else(|| "null".into())
             ));
+            if let Some(hold) = &self.cfg.open_hold_on_terminated {
+                self.ctx.open_hold(hold);
+            }
             return true;
         }
         let m = text(msg);
@@ -1128,6 +1168,14 @@ impl Actor for Scripted {
             self.label,
             m.clone().unwrap_or_default()
         ));
+        // the child has terminated and is still listed: this turn is the one that would remove it
+        if let Some([trigger, child, hold]) = &self.cfg.stop_and_await
+            && m.as_ref() == Some(trigger)
+        {
+            let child = self.ctx.refs.lock().unwrap().get(child).cloned();
+            c.stop(&child.expect("stop-and-await names a known child"));
+            self.ctx.await_hold(hold);
+        }
         if msg.is::<ReceiveTimeout>() {
             self.apply_receive_timeout(c, "timeout");
         } else if let Some(text) = &m {
@@ -1884,6 +1932,13 @@ fn step(
                 }
             }
         }
+        // a `DeadLetter` subscriber whose mailbox is `Refusing`
+        "refusing-dead-letters" => {
+            let props = Props::new(|| Noop).with_mailbox(crate::refusing::RefusingMailbox);
+            let r = system.actor_of(props).map_err(|e| e.to_string())?;
+            system.event_stream().subscribe(&r, Channel::DeadLetter);
+            out.push_str(",\"ok\":true");
+        }
         "subscribe" if label("channel").as_deref() == Some("debug") => {
             let lbl = label("as").ok_or("subscribe needs as")?;
             let (c2, l2, source) = (ctx.clone(), lbl.clone(), label("source"));
@@ -2058,9 +2113,7 @@ fn step(
         "open-hold" => {
             let h = label("hold").ok_or("open-hold needs hold")?;
             ctx.life(format!("hold-open:{h}"));
-            let gate = ctx.hold(&h);
-            *gate.0.lock().unwrap() = true;
-            gate.1.notify_all();
+            ctx.open_hold(&h);
             out.push_str(",\"ok\":true");
         }
         "await-quiet" => {

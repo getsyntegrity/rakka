@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 296 decisiones: 0 bloqueantes, 194 propuestas, 74 aceptadas, 25 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 297 decisiones: 0 bloqueantes, 195 propuestas, 74 aceptadas, 25 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -1314,8 +1314,18 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Estado:** propuesta (sin decisión del Owner)
 - **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/dungeon/FaultHandling.scala:214-245 ; actor/src/main/scala/org/apache/pekko/actor/dungeon/Dispatch.scala:136-147,226-228 ; crates/rakka-actor/src/actor/cell.rs `fail` ; docs/evidence/slices/EmergencyStopProbe.java
 - **Alternativas:** (a) es dependencia necesaria: implementar AC-SUP-016 antes de cerrar AC-CELL-021 / (b) no es dependencia (ninguna cláusula de la fila hace fallar el manejo): AC-CELL-021 se cierra y AC-SUP-016 queda aparte / (c) no portar la parada de emergencia, por accidental, con exclusión explícita
-- **Recomendación:** Sin decidir; recomendación: (a). Pekko la alcanza desde un receive interrumpido por SPI pública (sonda de la revisión de 0215b899, no grabada: cola de usuario de un suscriptor de DeadLetter que lanza una NoStackTrace cuyo getMessage lanza) y publica "emergency stop: exception in failure handling for class java.lang.InterruptedException", detiene los hijos y termina el actor. Rakka no la tiene y `fail()` no está protegida: por lectura, sin verificar, un Suspend a un hijo muerto aún listado podría desenrollar antes de enviar Failed y dejar al actor suspendido sin que el padre se entere. Mientras no se responda AC-CELL-021 sigue partial
+- **Recomendación:** Sin responder. Recomendación: (b) en cuanto a la dependencia: por trazabilidad ninguna cláusula ni aserción de AC-CELL-021 pasa por FaultHandling.scala:235-244, y una revisión independiente halló también que AC-SUP-016 no es una dependencia necesaria de AC-CELL-021. La parada de emergencia ya está implementada por autorización del Owner en la sesión (el defecto leído se reprodujo: docs/evidence/slices/classic-emergency-stop-red-green.md), así que la parte "implementar" de (a) está hecha, salvo lo que mantiene AC-SUP-016 partial, y (c) exigiría retirarla. Antecedente: Pekko la alcanza desde un receive interrumpido por SPI pública (sonda de la revisión de 0215b899, no grabada). Mientras no se responda AC-CELL-021 sigue partial
 - **Filas afectadas:** AC-CELL-021 ; AC-SUP-016
+- **Unidades afectadas:** SUP
+- **Origen:** classic-cell
+
+### Q-SUP-14 — Traza de pila del texto de la parada de emergencia (`Logging.stackTraceFor`)
+
+- **Estado:** propuesta (sin decisión del Owner)
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/event/Logging.scala:1165-1174 ; actor/src/main/scala/org/apache/pekko/actor/dungeon/FaultHandling.scala:236-241 ; crates/rakka-actor/src/actor/cell.rs `no_stack_trace_text`
+- **Alternativas:** (a) no añadir nada cuando el fallo tendría traza de la JVM: el texto termina en la clase / (b) añadir ` (clase: mensaje)` también en ese caso / (c) capturar un `std::backtrace::Backtrace` al lanzar y añadirlo
+- **Recomendación:** (a), implementada provisionalmente: para una excepción NoStackTrace el texto es el de Pekko (caso es-handling-fails); para el resto Pekko añade un salto de línea y la traza de la JVM, que no existe en Rust, y no se añade nada. Mientras no se responda AC-SUP-016 sigue partial
+- **Filas afectadas:** AC-SUP-016
 - **Unidades afectadas:** SUP
 - **Origen:** classic-cell
 

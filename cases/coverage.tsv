@@ -1,4 +1,6 @@
 case	family	rows	basis
+es-handling-fails	scenario-emergency-stop	AC-SUP-016	cited
+es-only-child-gone	scenario-emergency-stop	AC-SUP-016	cited
 pa-0001	oracle-path-address	AC-PATH-007,AC-PATH-011	cited
 pa-0002	oracle-path-address	AC-PATH-006,AC-PATH-007	cited
 pa-0003	oracle-path-address	AC-PATH-006,AC-PATH-007	cited

@@ -335,7 +335,7 @@
 
 ## P21 SUP-FALLO
 
-11 filas; 12 decisiones distintas en sus filas: 9 respondidas, 0 bloqueantes, 3 propuestas.
+11 filas; 13 decisiones distintas en sus filas: 9 respondidas, 0 bloqueantes, 4 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -350,6 +350,7 @@
 | Q-X-5 | accepted_with_changes (2026-11-18): aceptar (A). Documentar que con panic=abort no hay supervisión de panics. | 2: AC-SUP-001, AC-SUP-016 | — | — | `transversal` |
 | Q-MBX-17 | propuesta | 1: AC-SUP-001 | — | — | `classic-dispatch` |
 | Q-SUP-13 | propuesta | 2: AC-CELL-021, AC-SUP-016 | — | — | `classic-cell` |
+| Q-SUP-14 | propuesta | 2: AC-CELL-021, AC-SUP-016 | — | — | `classic-cell` |
 | Q-SUP-4 | propuesta | 1: AC-SUP-018 | — | — | `classic-cell` |
 
 ## P22 CELL-REINICIO-PARADA
@@ -1140,4 +1141,4 @@ Una agrupación (estado `group`) no admite respuesta ni impide cerrar. Estas fil
 
 ## Totales
 
-Total de pares unidad–decisión: 583 (297 respondidas, 0 bloqueantes, 286 propuestas).
+Total de pares unidad–decisión: 584 (297 respondidas, 0 bloqueantes, 287 propuestas).
