@@ -17,6 +17,8 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 
 **Contrato observable.** `Timeout` envuelve un `FiniteDuration` (case class, igualdad por valor). `Timeout.zero` = `Timeout(Duration.Zero)`; `Timeout(length, unit)` = `Timeout(Duration(length, unit))`; `Timeout.create(java.time.Duration)` convierte con `JavaDurationConverters.asScala`; la conversión implícita `FiniteDuration => Timeout` permite pasar una duración donde se pide un `Timeout` (ask, resolveOne). Un `Timeout` demasiado corto hace fallar `ask` con `AskTimeoutException`.
 
+*2026-11-29 (Q-UTIL-29): la última frase y el paso implícito a `ask` se verifican en AC-ASK-001.3 (A6, A7); `resolveOne(timeout)` es de AC-REF-012.*
+
 **Fuente.**
 - `actor/src/main/scala/org/apache/pekko/util/Timeout.scala:22-29 (case class + constructor (Long, TimeUnit))`
 - `actor/src/main/scala/org/apache/pekko/util/Timeout.scala:34-55 (zero, apply, create, durationToTimeout)`
@@ -37,15 +39,15 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 **Equivalente Rust propuesto y diferencias observables.** `pub struct Timeout(i64)` (`Copy`, `PartialEq`, `Eq`, `Hash`; campo privado; invariante único |nanos| <= 2^63-1) con `Timeout::ZERO`, `Timeout::new(nanos: i64) -> Result<Timeout, IllegalArgumentError>`, `Timeout::of(length: i64, TimeUnit) -> Result<Timeout, IllegalArgumentError>`, `impl TryFrom<std::time::Duration> for Timeout` (`Error = ArithmeticError`) y `as_nanos() -> i64`. Implementado en crates/rakka-actor/src/util/timeout.rs (decisión Q-UTIL-1 del Owner, 2026-10-31). Diferencias observables que quedan: `Debug` no conserva la unidad (Q-UTIL-2, abierta); `std::time::Duration` no puede ser negativa, así que los negativos se construyen con `new`/`of`, no con `try_from`.
 
 **Aserciones.**
-- A1 `Timeout(testTimeout)` implícito en `echo ? "hallo"` a un actor que no responde falla con `AskTimeoutException` dentro de testTimeout+leeway: ActorTimeoutSpec.scala:34-39 (la aserción es de ask, AC-ASK-001).
-- A2 el mismo resultado con timeout explícito `echo.?("hallo")(testTimeout)`: ActorTimeoutSpec.scala:41-45.
+- A1 *(trasladada a AC-ASK-001.3 A6, Q-UTIL-29, 2026-11-29)* `Timeout(testTimeout)` implícito en `echo ? "hallo"` a un actor que no responde falla con `AskTimeoutException` dentro de testTimeout+leeway: ActorTimeoutSpec.scala:34-39 (la aserción es de ask, AC-ASK-001).
+- A2 *(trasladada a AC-ASK-001.3 A7, Q-UTIL-29, 2026-11-29)* el mismo resultado con timeout explícito `echo.?("hallo")(testTimeout)`: ActorTimeoutSpec.scala:41-45.
 - A3 `Timeout.zero.duration == Duration.Zero`: derivada del código Timeout.scala:39; oráculo TO-* (*no afirmada por spec*).
 - A4 `Timeout(length, unit)` fuera de rango lanza IllegalArgumentException con el mensaje exacto de arriba: oráculo TO-* (*no afirmada por spec*).
 - A5 `Timeout(1000.millis) == Timeout(1.second)` (también para negativos: `Timeout(-1000.millis) == Timeout(-1.second)` y mismo hash, medido en los jars), `Timeout(-5.millis)` válido, `toString` con unidad: oráculo TO-*, TO-NEG-*, TO-STR-* (*no afirmadas por spec*). Activos en Rust: TO-* y TO-NEG-01..05; TO-STR-* siguen pendientes (Q-UTIL-2).
 
 **Oráculo.** Sí, con jars oficiales: jars oficiales Pekko 1.7.1 + JDK 11 (tools/oracle/util-core.jsh, golden crates/rakka-actor/tests/oracle/util-core.golden); NO es Pekko compilado de upstream/pekko. Los jars son el artefacto publicado de 1.7.1, no el commit fijado compilado; si discrepan gana la fuente (docs/upstream.md).
 
-**Decisiones.** Q-UTIL-1 (negativos/rango): resuelta por el Owner el 2026-10-31. Q-UTIL-2 (toString con unidad): abierta; la fila sigue `partial`.
+**Decisiones.** Q-UTIL-1 (negativos/rango): resuelta por el Owner el 2026-10-31. Q-UTIL-2 (toString con unidad): aceptada (a) el 2026-11-18. Q-UTIL-29: aceptada el 2026-11-29. La fila sigue `partial`: faltan casos grabados de los límites negativos por unidad y de `create` con una duración negativa que desborda (`docs/evidence/slices/classic-util001-dw010-traceability.md`).
 
 
 ---
