@@ -2742,6 +2742,11 @@ uc-0564	oracle-util-core	AC-UTIL-001	cited
 uc-0565	oracle-util-core	AC-UTIL-001	cited
 uc-0566	oracle-util-core	AC-UTIL-001	cited
 uc-0567	oracle-util-core	AC-UTIL-001	cited
+uc-0568	oracle-util-core	AC-UTIL-016.17	cited
+uc-0569	oracle-util-core	AC-UTIL-022	cited
+uc-0570	oracle-util-core	AC-UTIL-022	cited
+uc-0571	oracle-util-core	AC-UTIL-022	cited
+uc-0572	oracle-util-core	AC-UTIL-022	cited
 as-0001	oracle-actor-system-setup	AC-CFG-015	cited
 as-0002	oracle-actor-system-setup	AC-CFG-015	cited
 as-0003	oracle-actor-system-setup	AC-CFG-015	cited
@@ -3461,6 +3466,9 @@ nst-pact-other-class	scenario-no-stack-trace	AC-DW-007,AC-SUP-017	cited
 nst-kill-then-pact	scenario-no-stack-trace	AC-DW-007,AC-CELL-004,AC-SUP-017	cited
 nst-user-unmarked	scenario-no-stack-trace	AC-SUP-017	cited
 nst-state-unmarked	scenario-no-stack-trace	AC-SUP-017	cited
+sv-restart-name-order	scenario-creation-restart	AC-CELL-007.3	cited
+cf-prestart-retries	scenario-creation-restart	AC-CELL-002.2	cited
+cf-prestart-restart-ok	scenario-creation-restart	AC-CELL-002.2	cited
 ref-text	scenario-ref-identity	AC-REF-001.3	cited
 ref-order	scenario-ref-identity	AC-REF-001.2	cited
 ref-order-incarnation	scenario-ref-identity	AC-REF-001.2,AC-REF-001.1	cited

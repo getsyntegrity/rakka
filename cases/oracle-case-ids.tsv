@@ -1018,6 +1018,11 @@ uc-0564	util-core	TO-NEG-MAX HOURS
 uc-0565	util-core	TO-NEG-OVER HOURS
 uc-0566	util-core	TO-NEG-MAX DAYS
 uc-0567	util-core	TO-NEG-OVER DAYS
+uc-0568	util-core	EM-01 ErrorMessages.RemoteDeploymentConfigErrorPrefix
+uc-0569	util-core	ST-07 seeded script 7 over every operation of the unsynchronized stream
+uc-0570	util-core	ST-08 seeded script 11 over every operation of the unsynchronized stream
+uc-0571	util-core	ST-09 seeded script 13 over every operation of the unsynchronized stream
+uc-0572	util-core	ST-10 seeded script 17 over every operation of the unsynchronized stream
 ch-0001	config-hocon	FB-01 receiver scalar wins over fallback scalar
 ch-0002	config-hocon	FB-02 objects merge key by key, receiver wins on conflict
 ch-0003	config-hocon	FB-03 scalar in receiver replaces object in fallback

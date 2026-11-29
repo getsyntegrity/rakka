@@ -7,6 +7,8 @@ pub mod clock;
 #[doc(hidden)]
 pub mod double_linked_list;
 #[doc(hidden)]
+pub mod error_messages;
+#[doc(hidden)]
 pub mod fast_hash;
 #[doc(hidden)]
 pub mod frequency_list;

@@ -21,7 +21,7 @@ AC-PATH-004, 005 and 006.
 | Idiomatic Rust error types | `Result` with `NumberFormatError`, or the enums `AddressParseError` / `FromStringError`: `Display`, `std::error::Error`, `From` (`actor/errors.rs`) | met |
 | Behaviour of each API as in Pekko 2.0.0 | consumer table below | met for the ported consumers |
 | Do not propagate what Pekko catches, transforms or resolves otherwise | syntax error and unusable address select under `deadLetters` (`ActorRefProvider.scala:267-271`): `sel-missing`, `sel-invalid-uri`; `fromString` turns them into `MalformedURLException`; an octet over 255 that is still an `int` stays a syntax error (`sel-numeric-error`, `bad-ipv6-ipv4-octet-over`). No consumer in the actor module catches the `NumberFormatException` | met; no divergence found |
-| No API change foreign to the decision | `actor_path_extractor` is crate-private again (it was `#[doc(hidden)] pub` for the harness only) | met |
+| No API change foreign to the decision | `actor_path_extractor` is crate-private again (it was `#[doc(hidden)] pub` for the harness only). Superseded 2026-11-29: the Owner authorized the public surface and AC-PATH-006 publishes it | met |
 | Consumers and dependent contracts verified by TDD and oracle | consumer table; "Traceability". RED was observed only for the original fixes; tests added over existing behaviour had none | met for ported consumers, with that limit |
 | Register the extension in `owner-decisions.tsv` | `owner-decisions.tsv`, Q-PATH-7 (registered apart from these slices) | met |
 
@@ -66,7 +66,7 @@ the first release).
 
 `actor_path_extractor` stays crate-private (its return type is now a `Result`). `ActorPathExtractor` is a public object in
 Pekko (`Address.scala:222`, no access modifier), and AC-PATH-006 is inventoried as `public`; publishing it is not needed
-to tell the errors apart, so it is not done here (Q-PATH-8, proposed).
+to tell the errors apart, so it is not done here (Q-PATH-8, proposed). Superseded 2026-11-29: the extractor is public (`docs/evidence/slices/classic-s100-ref-identity-006.md`).
 
 Impact on callers:
 
@@ -133,7 +133,7 @@ Substituted boundary of the integration tests: none. "No other dead letter" is b
 | Address and elements without the leading empty one, fragment kept | `AP-01`, `AP-04`..`AP-07`; pa-0002, pa-0003 and `FS-*` through `fromString` |
 | `URISyntaxException` or invalid address: `None` | `AP-02`, `AP-03`, `AP-08` |
 | `getRawPath` null: `None` | `AP-09` (opaque `pekko:sys`); also `fromString` (pa-0086, pa-0087) and `sel-invalid-uri` |
-| `NumberFormatException` escapes (A4) | extractor: fixture line `AP-NFE-01` and its unit test below, **no recorded case**; `fromString`: `ipv4_octet_overflow_in_ipv6_host_is_number_format_exception_with_jdk17_message` |
+| `NumberFormatException` escapes (A4) | extractor: fixture line `AP-NFE-01`, its unit test below and the recorded case `pa-0443` (since 2026-11-29); `fromString`: `ipv4_octet_overflow_in_ipv6_host_is_number_format_exception_with_jdk17_message` |
 | Dependency AC-PATH-004 (and `PathUtils` of 005) | 004 `done` |
 | Unit: every `AP-*` line, byte for byte | `actor::path::tests::actor_path_extractor_cases_match_pekko_oracle` |
 | Integration: invalid address, opaque URI and syntax error through `actorSelection` select under `deadLetters` | `tests/classic_actor_selection_numeric_error.rs`: `actor_selection_of_an_absolute_uri_without_an_address_selects_dead_letters`; `sel-invalid-uri` (also from a context) |

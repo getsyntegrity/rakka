@@ -1,6 +1,6 @@
 # AC-REF-026: `ActorSelection` equals, hashCode, toString, toSerializationFormat, anchorPath, pathString
 
-Pekko 2.0.0 (`9fbd2283…`). Proposed state: `done`, validation `oracle+spec`. Independent review: pending. Dependency AC-REF-011
+Pekko 2.0.0 (`9fbd2283…`). State: `done`, validation `oracle+spec`. Independent review (2026-11-29): passes. Dependency AC-REF-011
 stays `partial`; no clause below needs what it lacks (Q-X-25, matrix and last section).
 
 Sources: `ActorSelection.scala` and `ActorSelectionSpec.scala`. Unit tests are in `actor/selection/identity_tests.rs` (they start
@@ -21,7 +21,7 @@ cases are `st-*`.
 | No doubled `/` after the root's text; without elements, the anchor only | ActorSelection.scala:145-150 | `if !text.ends_with('/')`, `if !elements.is_empty()` | same unit test; `st-system` (root anchor with and without elements), `st-context` |
 | An anchor with a cell prints the provider's default address | ActorSelection.scala:139-142 | the anchor's own text | in a local system the two are the same address (`LocalActorRefProvider.getDefaultAddress` is the root's, ActorRefProvider.scala:768); `st-context` (anchor with cell), `st-system` (`deadLetters`, no cell) |
 
-Not reachable through the public API of Rakka, so verified by the unit tests only: a non-root anchor without elements or with an
+Not reachable through the public API of Rakka, so verified by the unit tests only: a non-root anchor with a cell and without elements (`deadLetters`, which has no cell, is recorded by `st-system`) or with an
 absolute-looking path (`ActorSelection(c2, "/")`, `ActorSelection(c2, "/../*/hello")`).
 
 The numeric value of `hashCode` (MurmurHash3) is not reproduced: `std::hash::Hash` exposes no value, and the contract asks for
@@ -53,3 +53,6 @@ had not started); the fixture now has the parent create `c21`. Then `test result
 ## Pending
 
 Mutants `selection-*` of this row (five): registered, not executed (Q-X-23). Coverage and full replay: run by the coordinator.
+
+The port of the spec assertion at lines 352-354 uses the string URI form in place of `actorSelection(ActorPath)`; the
+output is the same.

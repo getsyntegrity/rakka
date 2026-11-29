@@ -351,8 +351,8 @@ mod tests {
     }
 
     /// What Pekko 2.0.0 throws from `reserveChild` while a cell terminates and after (`oracle/run.sh child-reservation-all`). This
-    /// covers `reserve` only: `actorOf` checks `isTerminating` first, and the race between that check and the reservation is not
-    /// covered.
+    /// covers `reserve` only: `actorOf` checks `isTerminating` first, and the race between that check and the reservation is
+    /// covered by `child_reservation_race_tests.rs`.
     #[test]
     fn reserving_while_terminating_gives_the_texts_pekko_gives() {
         let golden = include_str!("../../../../cases/oracle-only/child-reservation.golden");

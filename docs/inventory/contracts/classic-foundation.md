@@ -47,7 +47,7 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 
 **Oráculo.** Sí, con jars oficiales: jars oficiales Pekko 1.7.1 + JDK 11 (tools/oracle/util-core.jsh, golden crates/rakka-actor/tests/oracle/util-core.golden); NO es Pekko compilado de upstream/pekko. Los jars son el artefacto publicado de 1.7.1, no el commit fijado compilado; si discrepan gana la fuente (docs/upstream.md).
 
-**Decisiones.** Q-UTIL-1 (negativos/rango): resuelta por el Owner el 2026-10-31. Q-UTIL-2 (toString con unidad): aceptada (a) el 2026-11-18. Q-UTIL-29: aceptada el 2026-11-29. Límites negativos por unidad grabados (uc-0554..uc-0567). La fila sigue `partial` por `create` con duración negativa, sin entrada en Rust (Q-UTIL-30, `docs/evidence/slices/classic-util001-dw010-traceability.md`). Corrección: en 2.0.0 `create(ofNanos(Long.MIN_VALUE))` lanza «Java duration ... cannot be expressed as a Scala duration», no el mensaje del límite que dice «Condiciones» (medido en 1.7.1), y `create(ofNanos(-Long.MAX_VALUE))` también falla.
+**Decisiones.** Q-UTIL-1 (negativos/rango): resuelta por el Owner el 2026-10-31. Q-UTIL-2 (toString con unidad): aceptada (a) el 2026-11-18. Q-UTIL-29: aceptada el 2026-11-29. Límites negativos por unidad grabados (uc-0554..uc-0567). La fila sigue `partial` por `create` con duración negativa, sin entrada en Rust (`docs/evidence/slices/classic-util001-dw010-traceability.md`). Q-UTIL-30 (Owner 2026-11-29): sigue `partial` salvo que se demuestren las tres condiciones de null. Corrección: en 2.0.0 `create(ofNanos(Long.MIN_VALUE))` lanza «Java duration ... cannot be expressed as a Scala duration», no el mensaje del límite que dice «Condiciones» (medido en 1.7.1), y `create(ofNanos(-Long.MAX_VALUE))` también falla.
 
 
 ---
@@ -1852,6 +1852,7 @@ AC-UTIL-006.4 sigue `partial` por Q-UTIL-24 (`++` entre iteradores).
 
 **Decisiones.** Ninguna.
 
+**Actualización 2026-11-29 (Pekko 2.0.0).** El consumidor que escribe el texto es `RemoteActorRefProvider.scala:491`, no `LocalActorRefProvider`; el adaptador Typed lo reconoce por prefijo (`ActorRefFactoryAdapter.scala:53,67`). Rust: `util::error_messages::REMOTE_DEPLOYMENT_CONFIG_ERROR_PREFIX`; caso uc-0568.
 
 ---
 
@@ -2420,6 +2421,8 @@ Desviación deliberada de la correspondencia: ningún elemento interno cambia de
 
 
 **Actualización P04 (2026-11-18, Pekko 2.0.0).** `UnsynchronizedByteArrayInputStream.skip(n)` ya no avanza el `n` completo: avanza `min(n, restante)` y devuelve ese número (`skip(2^40)` no lanza `ArithmeticException`; ST-03), `available` nunca es negativo, y el constructor con rango usa aritmética long; nuevos `readAllBytes`, `readNBytes`, `skipNBytes` (EOFException) y `transferTo` (ST-06). Texto de `read` con rango inválido: `Range [off, off + len) out of bounds for length n`. `ByteBufferCleaner` es privada del paquete y no se mide; Q-UTIL-25 propuesta; fila `partial`. Casos uc-0530..uc-0536.
+
+**Actualización 2026-11-29.** ByteBufferCleaner: propósito satisfecho por `Drop` (Q-UTIL-25), con pruebas. Casos uc-0569..uc-0572. Sigue `partial`: Q-UTIL-31 (proposed). En 2.0.0 `ByteBufferCleaner` ya no tiene la variante Java 8.
 
 ---
 
@@ -3148,6 +3151,7 @@ Desviación deliberada de la correspondencia: ningún elemento interno cambia de
 
 **Decisiones.** Q-UTIL-8, Q-UTIL-21 (aceptada).
 
+**Actualización 2026-11-29.** La fila no necesita ninguna cláusula pendiente de AC-CFG-012.1 (Q-X-25); DeployerSpec.scala:163-182 y :216-229 portados. Evidencia: docs/evidence/slices/classic-s100-cheap-cfg-012-2.md.
 
 ---
 

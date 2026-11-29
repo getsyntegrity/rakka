@@ -1,12 +1,12 @@
 # Spec 03 — AC-CFG (1/1)
 
-**Estado:** pendiente de decisiones propuestas. **Filas:** 23. **Tareas:** 4 (máximo 5). **Ejecutar con:** `superpowers:test-driven-development` por comportamiento y `superpowers:verification-before-completion` al cerrar.
+**Estado:** pendiente de decisiones propuestas. **Filas:** 22. **Tareas:** 4 (máximo 5). **Ejecutar con:** `superpowers:test-driven-development` por comportamiento y `superpowers:verification-before-completion` al cerrar.
 
 ## Alcance y exclusiones
 
 Entra: las filas listadas en la tabla de trazabilidad (inventario `docs/inventory/actor-classic.tsv`). Exclusiones: ninguna fila se excluye; lo que no figura acá pertenece a otra spec (ver `docs/implementation-order.md`). Una exclusión sólo puede venir de una autorización explícita del Owner registrada en `docs/decisions.md`.
 
-Filas ya `done` en esta unidad (no se reabren): AC-CFG-003, AC-CFG-017.2, AC-CFG-017.3, AC-CFG-017.4, AC-CFG-017.5, AC-CFG-020.
+Filas ya `done` en esta unidad (no se reabren): AC-CFG-003, AC-CFG-012.2, AC-CFG-017.2, AC-CFG-017.3, AC-CFG-017.4, AC-CFG-017.5, AC-CFG-020.
 
 ## Prerrequisitos
 
@@ -42,25 +42,25 @@ Filas: AC-CFG-001, AC-CFG-002, AC-CFG-004, AC-CFG-005, AC-CFG-006, AC-CFG-007. C
 
 ### Tarea 2: pekko.actor.provider y ProviderSelection (local | remote | cluster | FQCN) (+5 filas)
 
-Filas: AC-CFG-008, AC-CFG-009, AC-CFG-010, AC-CFG-011, AC-CFG-012.1, AC-CFG-012.2. Contratos y aserciones: `docs/inventory/contracts/classic-foundation.md` (bloque de cada fila; sección **Aserciones**).
+Filas: AC-CFG-008, AC-CFG-009, AC-CFG-010, AC-CFG-011, AC-CFG-012.1, AC-CFG-012.3. Contratos y aserciones: `docs/inventory/contracts/classic-foundation.md` (bloque de cada fila; sección **Aserciones**).
 
 1. **RED:** por cada aserción `A#` de las filas, escribir el test que la expresa con la interfaz pública y observar que falla por la razón correcta; guardar comando y salida del fallo en la descripción del PR.
 2. **GREEN:** el mínimo código de producción que lo hace pasar; guardar la salida verde.
 3. **REFACTOR:** con los tests en verde; sin cambiar comportamiento.
 4. Cada archivo Rust que traduzca un archivo de Pekko lleva el encabezado de `docs/upstream.md`.
 
-### Tarea 3: Creación del RouterConfig: type-mapping, FQCN, resizer legado, reintento con DynamicAccess (+5 filas)
+### Tarea 3: Secciones resizer y optimal-size-exploring-resizer: claves y defaults de deployment (+5 filas)
 
-Filas: AC-CFG-012.3, AC-CFG-012.4, AC-CFG-013, AC-CFG-014, AC-CFG-015, AC-CFG-016. Contratos y aserciones: `docs/inventory/contracts/classic-foundation.md` (bloque de cada fila; sección **Aserciones**).
+Filas: AC-CFG-012.4, AC-CFG-013, AC-CFG-014, AC-CFG-015, AC-CFG-016, AC-CFG-017.1. Contratos y aserciones: `docs/inventory/contracts/classic-foundation.md` (bloque de cada fila; sección **Aserciones**).
 
 1. **RED:** por cada aserción `A#` de las filas, escribir el test que la expresa con la interfaz pública y observar que falla por la razón correcta; guardar comando y salida del fallo en la descripción del PR.
 2. **GREEN:** el mínimo código de producción que lo hace pasar; guardar la salida verde.
 3. **REFACTOR:** con los tests en verde; sin cambiar comportamiento.
 4. Cada archivo Rust que traduzca un archivo de Pekko lleva el encabezado de `docs/upstream.md`.
 
-### Tarea 4: Combinación y sustitución: withFallback, resolve tardío, `${?x}` opcional, `+=`,… (+4 filas)
+### Tarea 4: Includes: `include "version"` inexistente se ignora; `required(...)` inexistente falla (+3 filas)
 
-Filas: AC-CFG-017.1, AC-CFG-017.6, AC-CFG-017.7, AC-CFG-018, AC-CFG-019. Contratos y aserciones: `docs/inventory/contracts/classic-foundation.md` (bloque de cada fila; sección **Aserciones**).
+Filas: AC-CFG-017.6, AC-CFG-017.7, AC-CFG-018, AC-CFG-019. Contratos y aserciones: `docs/inventory/contracts/classic-foundation.md` (bloque de cada fila; sección **Aserciones**).
 
 1. **RED:** por cada aserción `A#` de las filas, escribir el test que la expresa con la interfaz pública y observar que falla por la razón correcta; guardar comando y salida del fallo en la descripción del PR.
 2. **GREEN:** el mínimo código de producción que lo hace pasar; guardar la salida verde.
@@ -82,7 +82,6 @@ Filas: AC-CFG-017.1, AC-CFG-017.6, AC-CFG-017.7, AC-CFG-018, AC-CFG-019. Contrat
 | AC-CFG-010 | serialize-messages, serialize-creators,… | chequeo opcional en `tell` si hay serializador registrado para el tipo | actor-tests/src/test/scala/org/apache/pekko/actor/dungeon/DispatchSpec.scala:36 ;… | Q-CFG-11, Q-CFG-15, Q-CFG-17, Q-X-3 |
 | AC-CFG-011 | pekko.actor.debug: receive, autoreceive, lifecycle, fsm, event-stream,… | campos de Settings + chequeos en ActorCell | actor-tests/src/test/scala/org/apache/pekko/event/LoggingReceiveSpec.scala:97,187,207,231… | Q-CFG-15, Q-X-6, Q-X-7 |
 | AC-CFG-012.1 | Parseo de pekko.actor.deployment: Config por entrada con fallback a `default`,… | `Deployer::from_settings(&Settings)` que construye `Deploy` por entrada | actor-tests/src/test/scala/org/apache/pekko/actor/DeployerSpec.scala:93-142 | Q-CFG-36, Q-CFG-4, Q-X-2, Q-X-21 |
-| AC-CFG-012.2 | Deployer.lookup/deploy: búsqueda por path con comodines (`*`, `prefix*`, `**`… | `Deployer::lookup(&[&str]) -> Option<Deploy>` sobre `WildcardIndex` | actor-tests/src/test/scala/org/apache/pekko/actor/DeployerSpec.scala:216-229 | Q-UTIL-21, Q-UTIL-8, Q-X-21 |
 | AC-CFG-012.3 | Creación del RouterConfig: type-mapping, FQCN, resizer legado, reintento con… | registro `name -> fn(&Config) -> Box<dyn RouterConfig>` (Q-X-2) | actor-tests/src/test/scala/org/apache/pekko/actor/DeployerSpec.scala:184-214 | Q-X-2 |
 | AC-CFG-012.4 | Secciones resizer y optimal-size-exploring-resizer: claves y defaults de… | structs `DefaultResizerConfig` / `OptimalSizeExploringResizerConfig` leídos de Config | derivada del código (ver bloque de contrato) | - |
 | AC-CFG-013 | Deploy, Scope, LocalScope, NoScopeGiven (valores y withFallback) | `struct Deploy` + `enum Scope { Local, NoScopeGiven, Other(Box<dyn ...>) }` | actor-tests/src/test/scala/org/apache/pekko/actor/DeployerSpec.scala:93,108:93-142 | Q-CFG-12, Q-CFG-35, Q-X-2, Q-X-21 |

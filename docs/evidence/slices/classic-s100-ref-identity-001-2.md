@@ -1,7 +1,7 @@
 # AC-REF-001.2: `ActorRef.compareTo`
 
 Pekko 2.0.0 (`9fbd2283…`). State: **stays `partial`**. Everything the contract lists is implemented and verified; the one open
-item is Q-REF-6 (`proposed`), which names this row and says it blocks its validation. Independent review: pending.
+item is Q-REF-6 (`proposed`), which names this row and says it blocks its validation. Independent review (2026-11-29): `partial` is correct.
 
 ## Traceability
 
@@ -20,7 +20,7 @@ sign only.
 
 ## API change (additive)
 
-`ActorRef` now implements `Ord` and `PartialOrd`. Nothing was removed. Consumers: any code may now sort references or key a
+`ActorRef` now implements `Display` (its `toString`; AC-REF-001.3), `Ord` and `PartialOrd`. Nothing was removed. Consumers: any code may now sort references or key a
 `BTreeMap` by them. One side effect to know: `Ord::max`, `min` and `clamp` are now callable on `ActorRef`.
 
 ## TDD
