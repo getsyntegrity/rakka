@@ -488,6 +488,9 @@ final class MailboxOracle {
   static final AtomicReference<CountDownLatch> HOLD_SUBMITTER_AFTER_NEXT_EXECUTE = new AtomicReference<>();
   static volatile CountDownLatch SUBMITTED_AND_HELD = new CountDownLatch(1);
 
+  /** What the next {@code execute} of {@code rej-disp}'s executor throws, once, when set. */
+  static final AtomicReference<RuntimeException> THROW_NEXT = new AtomicReference<>();
+
   /** A public-SPI executor (one thread) that rejects the next {@link #REJECT_NEXT} tasks, so the rejection path of
    *  {@code Dispatcher.registerForExecution} is exercised without patching Pekko. */
   public static final class RejectingConfigurator extends ExecutorServiceConfigurator {
@@ -498,6 +501,8 @@ final class MailboxOracle {
           return new ThreadPoolExecutor(1, 1, 0L, TimeUnit.SECONDS, new LinkedBlockingQueue<>(), threadFactory) {
             @Override public void execute(Runnable task) {
               if (REJECT_NEXT.getAndUpdate(n -> n > 0 ? n - 1 : 0) > 0) throw new RejectedExecutionException("injected");
+              RuntimeException thrown = THROW_NEXT.getAndSet(null);
+              if (thrown != null) throw thrown;
               super.execute(task);
               // the next submission is accepted and then holds the submitting thread until released: the task runs, its submitter does not move on
               CountDownLatch hold = HOLD_SUBMITTER_AFTER_NEXT_EXECUTE.getAndSet(null);
@@ -1755,6 +1760,85 @@ final class MailboxOracle {
         return "tell=" + told + " log=" + e.log + " dead=" + e.dead + " errors=" + e.errors + " terminated=" + in(a).isTerminated();
       }
     });
+    run("MBX-RS-01 a survivor restart whose executor throws is reported by that send, and the parent goes on with the other survivors",
+        () -> restartSendThrows(new IllegalStateException("execute")));
+    run("MBX-RS-02 a survivor restart whose send failure cannot be reported is published by the parent as restarting <child>, and the other survivors still restart",
+        () -> restartSendThrows(new Unreadable()));
+  }
+
+  // ---- MBX-RS: a survivor's restart send that throws (AC-CELL-007.3, AC-CELL-007.4) ----------------------------------------------
+  /** A user exception mixing in the public trait {@code NoStackTrace} whose {@code getMessage} throws: {@code Dispatch.handleException}
+   *  calls it to build its report (Dispatch.scala:143-146), so the report of the failed send throws too. */
+  static final class Unreadable extends RuntimeException implements scala.util.control.NoStackTrace {
+    @Override public String getMessage() { throw new IllegalStateException("getMessage"); }
+    @Override public String toString() { return "Unreadable"; }
+  }
+
+  /** Keeps its children across the restart; its {@code postRestart} arms the executor of {@code a} once {@code a} is idle again, so the
+   *  next task submitted for {@code a} is the one of its own restart. */
+  public static final class RsParent extends AbstractActor {
+    final Env env; final RuntimeException thrown; final AtomicReference<ActorRef> first;
+    RsParent(Env env, RuntimeException thrown, AtomicReference<ActorRef> first) { this.env = env; this.thrown = thrown; this.first = first; }
+    @Override public void preStart() {
+      first.set(getContext().actorOf(Props.create(RsChild.class, env, "a").withDispatcher("rej-disp"), "a"));
+      getContext().actorOf(Props.create(RsChild.class, env, "b"), "b");
+    }
+    @Override public void preRestart(Throwable reason, java.util.Optional<Object> message) {}
+    @Override public void postRestart(Throwable reason) {
+      ActorRef a = first.get();
+      awaitUntil(() -> box(a).suspendCount() == 1 && !box(a).isScheduled() && !box(a).hasSystemMessages());
+      env.log.add("p:restarted");
+      THROW_NEXT.set(thrown);
+    }
+    @Override public Receive createReceive() {
+      return receiveBuilder()
+          .matchEquals("boom", m -> { throw new IllegalStateException("boom"); })
+          .matchEquals("ping", m -> env.log.add("p:pong"))
+          .build();
+    }
+  }
+
+  public static final class RsChild extends AbstractActor {
+    final Env env; final String name;
+    RsChild(Env env, String name) { this.env = env; this.name = name; }
+    @Override public void postRestart(Throwable reason) { env.log.add(name + ":restarted"); }
+    @Override public Receive createReceive() { return receiveBuilder().build(); }
+  }
+
+  /** Records `logSource|cause class|log class|message` of every {@code Logging.Error}, with the uid of a reference masked. */
+  public static final class RsErrors extends AbstractActor {
+    final Collection<String> errors; RsErrors(Collection<String> errors) { this.errors = errors; }
+    @Override public Receive createReceive() {
+      return receiveBuilder().match(Logging.Error.class, e -> errors.add(e.logSource() + "|" + e.cause().getClass().getName() + "|"
+          + e.logClass().getSimpleName() + "|" + String.valueOf(e.message()).replaceAll("#-?[0-9]+", "#uid"))).build();
+    }
+  }
+
+  /** {@code /user/p} fails and restarts, keeping {@code a} and {@code b}; the executor of {@code a} throws {@code thrown} from the send of
+   *  {@code a}'s restart. */
+  static String restartSendThrows(RuntimeException thrown) throws Exception {
+    try (Env e = new Env(5, "0ms")) {
+      ConcurrentLinkedQueue<String> errors = new ConcurrentLinkedQueue<>();
+      e.sys.eventStream().subscribe(e.sys.actorOf(Props.create(RsErrors.class, errors)), Logging.Error.class);
+      AtomicReference<ActorRef> a = new AtomicReference<>();
+      ActorRef p = e.sys.actorOf(Props.create(RsParent.class, e, thrown, a), "p");
+      awaitUntil(() -> a.get() != null);
+      idle(p);
+      p.tell("boom", ActorRef.noSender());
+      awaitUntil(() -> e.log.contains("b:restarted"));
+      p.tell("ping", ActorRef.noSender());
+      awaitUntil(() -> e.log.contains("p:pong"));
+      // published after everything the parent's turns published: once it arrives, nothing else is on its way
+      e.sys.eventStream().publish(new Logging.Error(new IllegalStateException("marker"), "marker", MailboxOracle.class, "marker"));
+      awaitUntil(() -> errors.stream().anyMatch(x -> x.startsWith("marker|")));
+      List<String> seen = new ArrayList<>(errors);
+      seen.removeIf(x -> x.startsWith("marker|"));
+      List<String> log = new ArrayList<>(e.log);
+      Collections.sort(log);
+      return "errors=" + seen + " log=" + log + " | a: " + view(box(a.get())) + " systemPending=" + box(a.get()).hasSystemMessages();
+    } finally {
+      THROW_NEXT.set(null);
+    }
   }
 
   // ---- MBX-SU: a failure inside a suspension ---------------------------------------------------------------------------------------
