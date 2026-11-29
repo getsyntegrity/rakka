@@ -25,7 +25,7 @@ use rakka_actor::actor::supervision::{
     AllForOneStrategy, Directive, OneForOneStrategy, SupervisorStrategy,
 };
 use rakka_actor::actor::system::{ActorSystem, Settings};
-use rakka_actor::actor::{ActorError, ActorRef, ErrorClass};
+use rakka_actor::actor::{ActorError, ActorRef, ErrorClass, NumberFormatError};
 use rakka_actor::dispatch::{Failed, Terminated};
 use rakka_actor::event::{
     Channel, DeadLetter, DebugEvent, ErrorEvent, UnhandledMessage, WarningEvent,
@@ -1222,7 +1222,8 @@ impl Actor for Scripted {
         }
         if self.cfg.kind == "select-forward" {
             let path = self.cfg.path.as_deref().expect("a path");
-            c.actor_selection(path).forward(msg.clone(), c);
+            let selection = c.actor_selection(path).expect("a path");
+            selection.forward(msg.clone(), c);
         }
         let target = || {
             self.cfg
@@ -1490,8 +1491,13 @@ fn command(ctx: &Arc<Ctx>, c: &mut ActorContext, sp: &Value) -> String {
         "select" => {
             let path = sp.get("path").and_then(Value::as_str).expect("a path");
             let msg = message(sp.get("msg").expect("a message")).expect("a known message");
-            c.actor_selection(&path).tell_any(msg, Some(c.self_ref()));
-            o.push_str("\"ok\":true");
+            match c.actor_selection(&path) {
+                Ok(selection) => {
+                    selection.tell_any(msg, Some(c.self_ref()));
+                    o.push_str("\"ok\":true");
+                }
+                Err(error) => number_format_json(&mut o, &error),
+            }
         }
         other => o.push_str(&format!(
             "\"ok\":false,\"error\":\"unknown command {other}\""
@@ -1630,6 +1636,13 @@ fn js(out: &mut String, t: &str) {
 fn err_json(out: &mut String, e: &ActorError) {
     out.push_str("\"ok\":false,\"exception\":");
     s(out, e.class().java_name());
+    out.push_str(",\"message\":");
+    write_str(out, &e.message_utf16());
+}
+
+fn number_format_json(out: &mut String, e: &NumberFormatError) {
+    out.push_str("\"ok\":false,\"exception\":");
+    s(out, "java.lang.NumberFormatException");
     out.push_str(",\"message\":");
     write_str(out, &e.message_utf16());
 }
@@ -1964,7 +1977,7 @@ fn step(
             let mailbox = crate::hooked::HookedMailbox {
                 nth: num("nth") as u32,
                 refuses: label("then").as_deref() == Some("refuse"),
-                to_b: system.actor_selection("/user/top/g/p/b"),
+                to_b: system.actor_selection("/user/top/g/p/b").expect("a path"),
             };
             let props = Props::new(|| Noop).with_mailbox(mailbox);
             let r = system.actor_of(props).map_err(|e| e.to_string())?;
@@ -2043,8 +2056,16 @@ fn step(
                 path.push_str(&actor.path().uid().to_string());
             }
             let msg = message(st.get("msg").ok_or("select needs msg")?)?;
-            system.actor_selection(&path).tell_any(msg, from());
-            out.push_str(",\"ok\":true");
+            match system.actor_selection(&path) {
+                Ok(selection) => {
+                    selection.tell_any(msg, from());
+                    out.push_str(",\"ok\":true");
+                }
+                Err(error) => {
+                    out.push(',');
+                    number_format_json(out, &error);
+                }
+            }
         }
         "tell-seq" => {
             let target = label("ref").ok_or("tell-seq needs ref")?;

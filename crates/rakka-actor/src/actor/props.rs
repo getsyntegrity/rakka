@@ -357,8 +357,12 @@ impl ActorContext<'_> {
         self.cell.attach_child(props, Some(name), false)
     }
 
-    /// `context.actorSelection(path)`: a relative path starts at this actor.
-    pub fn actor_selection(&self, path: &str) -> crate::actor::selection::ActorSelection {
+    /// `context.actorSelection(path)`: a relative path starts at this actor. Errors as
+    /// [`ActorSystem::actor_selection`](crate::actor::system::ActorSystem::actor_selection) does.
+    pub fn actor_selection(
+        &self,
+        path: &str,
+    ) -> Result<crate::actor::selection::ActorSelection, crate::actor::NumberFormatError> {
         crate::actor::selection::ActorSelection::new(&self.cell.system, &self.self_ref(), path)
     }
 

@@ -105,9 +105,12 @@ fn what_matches_nothing_is_a_dead_letter_and_a_suppressed_message_is_not_one() {
         // another incarnation of an existing actor
         ("/user/r#999999999", "stale"),
     ] {
-        system.actor_selection(path).tell(message, Some(&probe));
+        system
+            .actor_selection(path)
+            .unwrap()
+            .tell(message, Some(&probe));
     }
-    let missing = system.actor_selection("/user/missing");
+    let missing = system.actor_selection("/user/missing").unwrap();
     missing.tell(PoisonPill, Some(&probe));
     missing.tell("last", None);
 
@@ -132,7 +135,10 @@ fn what_matches_nothing_is_a_dead_letter_and_a_suppressed_message_is_not_one() {
 #[test]
 fn the_recipient_of_a_missed_selection_dead_letters_what_it_is_told_but_not_a_dead_letter() {
     let (system, _probe, log) = probe(Channel::DeadLetter);
-    system.actor_selection("/user/no/one").tell("first", None);
+    system
+        .actor_selection("/user/no/one")
+        .unwrap()
+        .tell("first", None);
 
     assert_eq!(
         lines(&log, 3),
@@ -147,7 +153,10 @@ fn the_recipient_of_a_missed_selection_dead_letters_what_it_is_told_but_not_a_de
 #[test]
 fn the_empty_path_is_the_root_guardian() {
     let (system, probe, log) = probe(Channel::UnhandledMessage);
-    system.actor_selection("").tell("root", Some(&probe));
+    system
+        .actor_selection("")
+        .unwrap()
+        .tell("root", Some(&probe));
 
     assert_eq!(lines(&log, 1), ["unhandled root from /user/r to /"]);
 }
@@ -168,7 +177,10 @@ fn identify_through_a_selection_answers_with_the_actor_or_none() {
         let identify = Identify {
             message_id: Arc::new(correlation),
         };
-        system.actor_selection(path).tell(identify, Some(&probe));
+        system
+            .actor_selection(path)
+            .unwrap()
+            .tell(identify, Some(&probe));
         lines(&log, answered + 1);
     }
 

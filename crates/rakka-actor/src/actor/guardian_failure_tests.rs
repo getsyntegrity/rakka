@@ -128,7 +128,7 @@ fn line_after_killing(path: &str) -> String {
     let system = ActorSystem::create("mbx").unwrap();
     let recorder = record_errors(&system);
     let seen = tree_under_user(&system);
-    system.actor_selection(path).tell(Kill, None);
+    system.actor_selection(path).unwrap().tell(Kill, None);
     line_after_termination(&system, &recorder, &seen)
 }
 
@@ -229,7 +229,7 @@ fn a_killed_root_guardian_is_logged_by_the_bubble_walker_and_the_system_never_re
     let system = ActorSystem::create("mbx").unwrap();
     let recorder = record_errors(&system);
     let seen = tree_under_user(&system);
-    system.actor_selection("/").tell(Kill, None);
+    system.actor_selection("/").unwrap().tell(Kill, None);
     wait_until("the tree to stop", || {
         seen.stopped.lock().unwrap().len() == 2
     });
