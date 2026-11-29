@@ -104,14 +104,24 @@ impl ConfigValue {
 }
 
 pub(crate) fn render_concise(v: &Val) -> String {
+    render_compact(v, false)
+}
+
+/// What a redacting render prints instead of a text that holds an environment variable (Q-CFG-37, Q-CFG-39).
+pub(crate) const HIDDEN_ENV: &str = "<env variable>";
+
+/// The compact render; with `hide_env` every text that holds an environment variable is [`HIDDEN_ENV`].
+fn render_compact(v: &Val, hide_env: bool) -> String {
+    let render_item = |item: &Val| render_compact(item, hide_env);
     match &v.kind {
         Kind::Null => "null".to_owned(),
         Kind::Bool(b) => b.to_string(),
         Kind::Num(n) => n.render(),
+        Kind::Str(_) if hide_env && v.holds_env => quote(HIDDEN_ENV),
         Kind::Str(s) => quote(s),
         Kind::List(l) => format!(
             "[{}]",
-            l.iter().map(render_concise).collect::<Vec<_>>().join(",")
+            l.iter().map(render_item).collect::<Vec<_>>().join(",")
         ),
         Kind::Obj(m) => {
             // an unresolved key keeps every layer of its stack, the lowest priority first
@@ -122,7 +132,7 @@ pub(crate) fn render_concise(v: &Val) -> String {
             entries.sort_by(|a, b| compare_render_keys(a.0, b.0));
             let fields: Vec<String> = entries
                 .into_iter()
-                .map(|(k, x)| format!("{}:{}", quote(k), render_concise(x)))
+                .map(|(k, x)| format!("{}:{}", quote(k), render_item(x)))
                 .collect();
             format!("{{{}}}", fields.join(","))
         }
@@ -795,6 +805,17 @@ impl Config {
         {
             list.extend(items);
         }
+    }
+
+    /// [`Config::render_concise`] with environment values hidden, for `Display` of `Deploy` (Q-CFG-39).
+    pub(crate) fn render_concise_with_redactions(&self) -> String {
+        render_compact(&Val::new(1, Kind::Obj(self.root.clone())), true)
+    }
+
+    /// True when `text` is the value at `path` and that value holds an environment variable.
+    pub(crate) fn is_env_text(&self, path: &str, text: &str) -> bool {
+        self.get_val(path, "STRING")
+            .is_ok_and(|v| v.holds_env && v.kind == Kind::Str(text.to_owned()))
     }
 
     /// True when some value of this configuration holds an environment variable.

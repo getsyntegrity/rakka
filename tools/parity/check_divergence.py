@@ -959,9 +959,21 @@ MUTANTS = {
     ),
     "redaction-deploy-debug-prints-configured-strings": (
         "src/actor/deploy.rs",
-        "if self.config.holds_env() {",
-        "if self.config.holds_env() && self.path.is_empty() {",
+        "if self.config.holds_env() || from_env.router || from_env.dispatcher || from_env.mailbox {",
+        "if self.path.is_empty() && from_env.router && from_env.dispatcher && from_env.mailbox {",
         "{:?} of a Deploy prints the dispatcher, mailbox and router read from environment values",
+    ),
+    "redaction-deploy-display-shows-environment-values": (
+        "src/config/mod.rs",
+        "Kind::Str(_) if hide_env && v.holds_env =>",
+        "Kind::Str(_) if hide_env && !v.holds_env =>",
+        "Display of a Deploy prints the environment values of its configuration and hides the others",
+    ),
+    "redaction-deploy-fallback-drops-the-environment-mark": (
+        "src/actor/deploy.rs",
+        "dispatcher: side(self.dispatcher == NO_DISPATCHER_GIVEN).dispatcher,",
+        "dispatcher: self.from_env.dispatcher,",
+        "a dispatcher taken from the fallback deployment is printed although it came from an environment variable",
     ),
     "redaction-slf4j-amend-drops-the-environment-mark": (
         "src/config/settings.rs",
