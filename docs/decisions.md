@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 294 decisiones: 0 bloqueantes, 193 propuestas, 73 aceptadas, 25 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 297 decisiones: 0 bloqueantes, 194 propuestas, 75 aceptadas, 25 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -709,6 +709,16 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Unidades afectadas:** EVT
 - **Origen:** classic-system
 
+### Q-EVT-8 — Formato de la causa NoStackTrace en los loggers (stackTraceFor)
+
+- **Estado:** propuesta (sin decisión del Owner)
+- **Evidencia:** Logging.scala:1164-1174: para un NoStackTrace escribe " (clase: mensaje)" en lugar de la traza; Q-CELL-11 hace NoStackTrace a ActorKilledException y DeathPactException. Rakka no tiene formateador ni trazas de pila, pero sí una salida existente: crates/rakka-actor/src/event/mod.rs:167-172 (informe reentrante de un fallo de despacho) imprime `[ERROR] [src] message (causa)`; si el mensaje de la causa es nulo imprime `(clase)` donde Pekko imprime `(clase: null)`.
+- **Alternativas:** (a) reproducir el sufijo al implementar AC-EVT-017; (b) excluirlo; (c) fijarlo junto con el formato de salida de Q-EVT-2
+- **Recomendación:** [Clasificación: semántica observable (salida de logs)] (a). La diferencia queda trazada y no excluida (instrucción del Owner sobre Q-CELL-11, 2026-11-28). Bloquea: AC-EVT-017.
+- **Filas afectadas:** AC-EVT-017
+- **Unidades afectadas:** EVT
+- **Origen:** classic-system
+
 ### Q-EXT-1 — Identidad del ExtensionId
 
 - **Estado:** propuesta (sin decisión del Owner)
@@ -1299,13 +1309,13 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Unidades afectadas:** SUP
 - **Origen:** classic-cell
 
-### Q-SUP-13 — Parada de emergencia (AC-SUP-016): si es una dependencia necesaria de AC-CELL-021 y si se implementa
+### Q-SUP-14 — Traza de pila del texto de la parada de emergencia (`Logging.stackTraceFor`)
 
 - **Estado:** propuesta (sin decisión del Owner)
-- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/dungeon/FaultHandling.scala:214-245 ; actor/src/main/scala/org/apache/pekko/actor/dungeon/Dispatch.scala:136-147,226-228 ; crates/rakka-actor/src/actor/cell.rs `fail` ; docs/evidence/slices/EmergencyStopProbe.java
-- **Alternativas:** (a) es dependencia necesaria: implementar AC-SUP-016 antes de cerrar AC-CELL-021 / (b) no es dependencia (ninguna cláusula de la fila hace fallar el manejo): AC-CELL-021 se cierra y AC-SUP-016 queda aparte / (c) no portar la parada de emergencia, por accidental, con exclusión explícita
-- **Recomendación:** Sin decidir; recomendación: (a). Pekko la alcanza desde un receive interrumpido por SPI pública (sonda de la revisión de 0215b899, no grabada: cola de usuario de un suscriptor de DeadLetter que lanza una NoStackTrace cuyo getMessage lanza) y publica "emergency stop: exception in failure handling for class java.lang.InterruptedException", detiene los hijos y termina el actor. Rakka no la tiene y `fail()` no está protegida: por lectura, sin verificar, un Suspend a un hijo muerto aún listado podría desenrollar antes de enviar Failed y dejar al actor suspendido sin que el padre se entere. Mientras no se responda AC-CELL-021 sigue partial
-- **Filas afectadas:** AC-CELL-021 ; AC-SUP-016
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/event/Logging.scala:1165-1174 ; actor/src/main/scala/org/apache/pekko/actor/dungeon/FaultHandling.scala:236-241 ; crates/rakka-actor/src/actor/cell.rs `no_stack_trace_text`
+- **Alternativas:** (a) no añadir nada cuando el fallo tendría traza de la JVM: el texto termina en la clase / (b) añadir ` (clase: mensaje)` también en ese caso / (c) capturar un `std::backtrace::Backtrace` al lanzar y añadirlo
+- **Recomendación:** (a), implementada provisionalmente: para una excepción NoStackTrace el texto es el de Pekko (caso es-handling-fails); para el resto Pekko añade un salto de línea y la traza de la JVM, que no existe en Rust, y no se añade nada. Mientras no se responda AC-SUP-016 sigue partial
+- **Filas afectadas:** AC-SUP-016
 - **Unidades afectadas:** SUP
 - **Origen:** classic-cell
 
@@ -2245,7 +2255,7 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Estado:** aceptada con cambios
 - **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/Actor.scala:177,281-284 ; crates/rakka-actor/src/actor/fault.rs ; crates/rakka-actor/src/actor/cell.rs
 - **Alternativas:** (a) sin marca: los Throwable de Rakka no llevan traza y is_a("scala.util.control.NoStackTrace") es falso para las dos / (b) que las clases conocidas DeathPactException y ActorKilledException respondan también is_a("scala.util.control.NoStackTrace") / (c) modelar interfaces en Throwable
-- **Recomendación:** Recomendación inicial: (b). Decidida por el Owner (aceptada el 2026-11-28, registrada el 2026-11-28; owner-decisions.tsv): alternativa (b) con condiciones: conservar la semántica observable del decider; las diferencias de logging quedan trazadas y no se consideran excluidas. Registrada y todavía no implementada en este árbol: un decider con `case _: NoStackTrace` atrapa el death pact y el Kill en Pekko y no en Rakka (no hay caso grabado)
+- **Recomendación:** Recomendación inicial: (b). Decidida por el Owner (aceptada el 2026-11-28, registrada el 2026-11-28; owner-decisions.tsv): alternativa (b) con condiciones: conservar la semántica observable del decider; las diferencias de logging quedan trazadas y no se consideran excluidas. Implementada (b), con el texto del envío fallido (Dispatch.scala:143-146); casos nst-* y MBX-TQ-08..09. El formato de la traza (Logging.scala:1167) queda en Q-EVT-8
 - **Filas afectadas:** AC-CELL-004 ; AC-DW-007
 - **Unidades afectadas:** CELL
 - **Origen:** classic-cell
@@ -2426,6 +2436,17 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Unidades afectadas:** DW
 - **Origen:** classic-cell
 - **Respuesta del Owner:** ACCEPTED WITH CHANGES, alternativa (b). Implementar una carga tipada que permita representar los datos específicos de las excepciones, incluyendo dead y originalCause cuando corresponda. Mantener una solución idiomática de Rust, acotada a las necesidades reales de Pekko. Evitar sistemas genéricos innecesarios, reflexión artificial de Java y duplicación de mecanismos existentes en Throwable. Verificar las consecuencias sobre DW-007, SUP-017, CELL-007.1 y CELL-007.4. Registrada en representación del Owner por su autorización expresa. (Owner (instrucción en la sesión), 2026-11-28)
+
+### Q-DW-6 — Responsabilidad del formato de la traza NoStackTrace en logs: AC-EVT-017, no AC-DW-007
+
+- **Estado:** aceptada
+- **Evidencia:** actor-tests/src/test/scala/org/apache/pekko/actor/DeathWatchSpec.scala:215-245 ; actor/src/main/scala/org/apache/pekko/event/Logging.scala:1164-1174
+- **Alternativas:** (a) asignarlo exclusivamente a AC-EVT-017 / (b) mantenerlo también como condición de AC-DW-007
+- **Recomendación:** Decidida por el Owner el 2026-11-28 (owner-decisions.tsv): (a). La revisión independiente (2026-11-28) concluyó que el sufijo de la traza en logs no es una cláusula de AC-DW-007: su contrato y su aserción A1 no dependen de él.
+- **Filas afectadas:** AC-DW-007 ; AC-EVT-017
+- **Unidades afectadas:** DW
+- **Origen:** classic-cell
+- **Respuesta del Owner:** Q-EVT-8 es responsabilidad exclusiva de AC-EVT-017 y no condiciona AC-DW-007; Q-EVT-8 sigue pendiente. Instrucción: «Acepto asignar Q-EVT-8 exclusivamente a AC-EVT-017 si la revisión demuestra que no es una cláusula necesaria de AC-DW-007. Cerrá AC-DW-007 cuando sus restantes cláusulas estén verificadas. Q-EVT-8 debe conservar su trazabilidad y permanecer pendiente.» La revisión independiente (2026-11-28) concluyó que el sufijo de la traza en logs no es una cláusula de AC-DW-007: su contrato y su aserción A1 no dependen de él. Registrada en representación del Owner por su autorización expresa: «Sí, autorizo explícitamente registrar las tres decisiones adicionales en owner-decisions.tsv». (Owner (instrucción en la sesión), 2026-11-28)
 
 ### Q-EVT-1 — Nombres de clase JVM en mensajes observables (dead letters, canales Debug, `class`/`interface`)
 
@@ -2767,6 +2788,17 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Unidades afectadas:** SUP
 - **Origen:** classic-cell
 - **Respuesta del Owner:** Acepto la prueba reducida como evidencia funcional complementaria, no como porte 1:1 del estrés original. Documentar qué condiciones, aserciones y garantías conserva y cuáles no. Mantener pendiente cualquier criterio que todavía no esté demostrado. Registrada en representación del Owner por su autorización expresa. (Owner (instrucción en la sesión), 2026-11-28)
+
+### Q-SUP-13 — Parada de emergencia (AC-SUP-016): si es una dependencia necesaria de AC-CELL-021 y si se implementa
+
+- **Estado:** aceptada
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/dungeon/FaultHandling.scala:214-245 ; actor/src/main/scala/org/apache/pekko/actor/dungeon/Dispatch.scala:136-147,226-228 ; crates/rakka-actor/src/actor/cell.rs `fail` ; docs/evidence/slices/EmergencyStopProbe.java
+- **Alternativas:** (a) es dependencia necesaria: implementar AC-SUP-016 antes de cerrar AC-CELL-021 / (b) no es dependencia (ninguna cláusula de la fila hace fallar el manejo): AC-CELL-021 se cierra y AC-SUP-016 queda aparte / (c) no portar la parada de emergencia, por accidental, con exclusión explícita
+- **Recomendación:** Decidida por el Owner el 2026-11-28 (owner-decisions.tsv): AC-SUP-016 se implementa y no es una dependencia semántica necesaria de AC-CELL-021, demostrado por la matriz y la revisión independiente. AC-CELL-021 `done`; AC-SUP-016 sigue `partial`.
+- **Filas afectadas:** AC-CELL-021 ; AC-SUP-016
+- **Unidades afectadas:** SUP
+- **Origen:** classic-cell
+- **Respuesta del Owner:** AC-SUP-016 (parada de emergencia) se implementa; y no es una dependencia semántica necesaria de AC-CELL-021, a condición de que la matriz de trazabilidad y la revisión independiente lo demuestren. Texto de la instrucción: «Se implementa AC-SUP-016. Acepto que AC-SUP-016 no es una dependencia semántica necesaria de AC-CELL-021, siempre que la matriz de trazabilidad y la revisión independiente lo demuestren. Registrá ambas decisiones por su descripción semántica, no por las letras de las alternativas. Cerrá AC-CELL-021 cuando todas sus cláusulas aplicables estén verificadas. No cierres AC-SUP-016 mientras tenga comportamientos pendientes de verificar.» Registrada en representación del Owner por autorización de la instrucción. (Owner (instrucción en la sesión), 2026-11-28)
 
 ### Q-SYS-7 — Forma pública de crear un ActorSystem desde una Config y de exponer sus Settings
 

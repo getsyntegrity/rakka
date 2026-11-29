@@ -24,6 +24,7 @@ mod mailbox_cases;
 mod path_address_cases;
 mod path_case;
 mod provider_selection_cases;
+mod refusing;
 mod scenario;
 mod scheduler_cases;
 mod structures_cases;

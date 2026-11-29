@@ -16,6 +16,10 @@ final class ThrownClasses {
     InitFailure(String m, Throwable cause) { super(null, m, cause); }
   }
 
+  public static final class QuietFailure extends RuntimeException implements scala.util.control.NoStackTrace {
+    QuietFailure(String m) { super(m); }
+  }
+
   public static final class LocalInterrupt extends InterruptedException { LocalInterrupt(String m) { super(m); } }
 
   /** `interrupt-in: [moment, ..]` of a behaviour or its supervisor: that moment throws `InterruptedException(moment)`. */
@@ -34,6 +38,7 @@ final class ThrownClasses {
   private static Throwable of(String kind, String message) {
     switch (kind) {
       case "user": return new UserFailure(message);
+      case "quiet": return new QuietFailure(message);
       case "checked": return new CheckedFailure(message);
       case "child": return new ChildFailure(message);
       case "number": return new NumberFormatException(message);

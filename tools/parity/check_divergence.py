@@ -288,8 +288,8 @@ MUTANTS = {
     ),
     "failure-inside-a-suspension-does-not-count": (
         "src/actor/cell.rs",
-        "self.status.suspend(); // suspendNonRecursive\n        for k in self\n",
-        "if !self.status.is_suspended() {\n            self.status.suspend();\n        }\n        for k in self\n",
+        "self.status.suspend(); // suspendNonRecursive\n        // a snapshot",
+        "if !self.status.is_suspended() {\n            self.status.suspend();\n        }\n        // a snapshot",
         "a failure of an already suspended actor does not add a suspension, so one resume lets it run (killed by a unit test, see UNIT_MUTANTS)",
     ),
     "recursive-suspension-does-not-stack": (
@@ -495,8 +495,8 @@ MUTANTS = {
     ),
     "failure-does-not-suspend-mailbox": (
         'src/actor/cell.rs',
-        '        self.status.suspend(); // suspendNonRecursive\n        for k in self\n',
-        '        for k in self\n',
+        '        self.status.suspend(); // suspendNonRecursive\n        // a snapshot',
+        '        // a snapshot',
         "the failed actor keeps processing its mailbox while its supervisor decides",
     ),
     # --- slice 3b, part 2: OneForOneStrategy, directives, restart limit ---
@@ -2588,6 +2588,32 @@ MUTANTS = {
         "drop(dead);",
         "`DeathPactException.dead` cannot be extracted",
     ),
+    # --- `NoStackTrace` (Q-CELL-11). Left to the replay: `kill-is-...` and `death-pact-...` to the `nst-*` cases,
+    # `failed-send-...` to `mb-0043` and `mb-0044`. `no-stack-trace-is-not-inherited` is a UNIT_MUTANTS entry. ---
+    "kill-is-no-no-stack-trace": (
+        "src/actor/fault.rs",
+        "\"org.apache.pekko.actor.ActorKilledException\" | \"org.apache.pekko.actor.DeathPactException\"\n",
+        "\"org.apache.pekko.actor.DeathPactException\"\n",
+        "a decider that classifies by `NoStackTrace` does not catch the `Kill`",
+    ),
+    "death-pact-is-no-no-stack-trace": (
+        "src/actor/fault.rs",
+        "\"org.apache.pekko.actor.ActorKilledException\" | \"org.apache.pekko.actor.DeathPactException\"\n",
+        "\"org.apache.pekko.actor.ActorKilledException\"\n",
+        "a decider that classifies by `NoStackTrace` does not catch the death pact",
+    ),
+    "no-stack-trace-is-not-inherited": (
+        "src/actor/fault.rs",
+        "class == NO_STACK_TRACE && has_no_stack_trace(name)",
+        "class == NO_STACK_TRACE && has_no_stack_trace(&self.class)",
+        "what is declared under `ActorKilledException` or `DeathPactException` is not a `NoStackTrace` (killed by a unit test, see UNIT_MUTANTS)",
+    ),
+    "failed-send-of-a-no-stack-trace-drops-the-message": (
+        "src/actor/cell.rs",
+        "} else if cause.is_a(NO_STACK_TRACE) {",
+        "} else if cause.is_a(NO_STACK_TRACE) && false {",
+        "the report of a failed send of a `NoStackTrace` does not repeat its message",
+    ),
     "init-failure-carries-no-actor": (
         "src/actor/fault.rs",
         "self.payload = Some(Box::new(Payload::Initialization {\n            actor,\n            original_cause: None,\n        }));",
@@ -2736,6 +2762,51 @@ MUTANTS = {
         'Self::Failed { .. } | Self::Recreate { .. }',
         'Self::Failed { .. } | Self::Supervise { .. } | Self::Recreate { .. }',
         'a child that dies during the restart is already forgotten when its `Supervise` is handled, and is reported as unregistered'),
+    'emergency-stop-keeps-the-restart-statistics': (
+        'src/actor/cell.rs',
+        '(std::mem::take(&mut st.restart_stats), perpetrator)',
+        '(std::collections::HashMap::<ActorRef, RestartStats>::new(), perpetrator)',
+        'a restarted child and the actor the emergency stop ended keep each other alive (see UNIT_MUTANTS)'),
+    'emergency-stop-keeps-the-perpetrator': (
+        'src/actor/cell.rs',
+        'st.failed.set_failed(None); // `perpetrator` above still holds it',
+        '',
+        'the child whose failure was escalated and the actor the emergency stop ended keep each other alive (see UNIT_MUTANTS)'),
+    'emergency-stop-drops-the-children-unguarded': (
+        'src/actor/cell.rs',
+        'drop_guarded(children);',
+        'drop(children);',
+        'a panic of a `Drop` of the user, run with the last reference to a child, escapes the emergency stop (see UNIT_MUTANTS)'),
+    'emergency-stop-never-happens': (
+        'src/actor/cell.rs',
+        'self.emergency_stop(&cause, throwable_of(payload));',
+        'drop_guarded(payload);',
+        'what the handling of a failure throws is swallowed: the actor stays suspended and its parent is never told (es-handling-fails)'),
+    'emergency-stop-leaves-the-children': (
+        'src/actor/cell.rs',
+        'for child in &children {\n                self.stop_actor(child);',
+        'for child in children.iter().take(0) {\n                self.stop_actor(child);',
+        'the emergency stop terminates the actor and leaves its children running (es-handling-fails)'),
+    'emergency-stop-does-not-terminate': (
+        'src/actor/cell.rs',
+        'self.finish_terminate();\n        // only now',
+        '// only now',
+        'the emergency stop stops the children and leaves the actor suspended, with no postStop and no Terminated (es-handling-fails)'),
+    'emergency-stop-report-loses-the-no-stack-trace-text': (
+        'src/actor/cell.rs',
+        'no_stack_trace_text(failure)\n        );',
+        '""\n        );',
+        'the report of the emergency stop lacks `stackTraceFor` of a NoStackTrace failure (es-handling-fails)'),
+    'suspension-of-children-holds-their-lock-across-the-sends': (
+        'src/actor/cell.rs',
+        'let children = self.children.lock().unwrap().children();\n        for k in children\n            .iter()',
+        'let guard = self.children.lock().unwrap();\n        let children = guard.children();\n        for k in children\n            .iter()',
+        'a send that throws poisons the children of the failing actor, which can then not even be stopped (es-handling-fails)'),
+    'emergency-stop-forgets-the-children-before-post-stop': (
+        'src/actor/cell.rs',
+        'self.finish_terminate();\n        // only now',
+        '*self.children.lock().unwrap() = Children::Terminated;\n        self.finish_terminate();\n        // only now',
+        '`postStop` sees no child and cannot create one, as after `setTerminated()` (es-handling-fails, es-only-child-gone)'),
 }
 
 # Mutants of the Python tools (tools/parity): killed by the unit tests of the tool, no replay needed.
@@ -2856,6 +2927,10 @@ def classify_evaluation(ev):
 # Mutants that the replay cannot see because they need an interleaving of two threads: they are killed by a deterministic
 # unit test (no threads, no sleeps) that the harness runs instead of the replay.
 UNIT_MUTANTS = {
+    "no-stack-trace-is-not-inherited": ("actor::fault::tests", "the_kill_and_the_death_pact_are_no_stack_traces_beside_their_superclasses"),
+    "emergency-stop-keeps-the-restart-statistics": ("test:classic_emergency_stop", "the_emergency_stop_after_a_restart_of_a_child_leaves_no_reference_cycle"),
+    "emergency-stop-keeps-the-perpetrator": ("test:classic_emergency_stop", "the_emergency_stop_of_an_escalation_leaves_no_reference_cycle"),
+    "emergency-stop-drops-the-children-unguarded": ("test:classic_emergency_stop", "a_drop_of_the_user_that_panics_with_the_last_reference_to_a_child_stops_there"),
     "interruption-reaches-the-supervisor-bare": ("test:classic_interrupted_exception", "an_interrupted_receive_reaches_the_supervisor_wrapped_and_the_actor_goes_on"),
     "interrupted-creation-is-an-ordinary-one": ("test:classic_interrupted_exception", "an_interrupted_creation_fails_the_initialization_and_stops_the_actor"),
     "interrupted-creation-can-be-made-again": ("test:classic_interrupted_exception", "an_interrupted_creation_is_not_made_again_by_resume_or_restart"),

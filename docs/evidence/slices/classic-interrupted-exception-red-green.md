@@ -52,6 +52,8 @@ The `dequeue`/`hasMessages` difference above is Q-CELL-14 (proposed).
 
 ## Closing AC-CELL-021 (2026-11-28)
 
+Earlier state: this was written before Q-SUP-13 was decided (2026-11-28, owner-decisions.tsv): AC-SUP-016 is implemented, it is not a necessary dependency of AC-CELL-021, and AC-CELL-021 is `done`.
+
 Owner instruction in the session (2026-11-28): «D — AC-CELL-021: completar los dos casos pendientes y cerrar el contrato
 únicamente cuando todas sus cláusulas y dependencias estén verificadas.»
 
