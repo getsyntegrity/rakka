@@ -1946,6 +1946,10 @@ impl ActorCell {
 }
 
 #[cfg(test)]
+#[path = "death_notification_tests.rs"]
+mod death_notification_tests;
+
+#[cfg(test)]
 mod logged_message_tests {
     use super::*;
 

@@ -551,3 +551,17 @@
 {"name": "uc-0551", "args": ["util-core-case"], "stdin": "BQ-C10 poll with Long.MAX_VALUE days saturates and waits until an element arrives"}
 {"name": "uc-0552", "args": ["util-core-case"], "stdin": "BQ-C11 offer with Long.MAX_VALUE nanoseconds on a full queue waits until there is room"}
 {"name": "uc-0553", "args": ["util-core-case"], "stdin": "BQ-C12 offer with Long.MAX_VALUE days saturates and waits until there is room"}
+{"name": "uc-0554", "args": ["util-core-case"], "stdin": "TO-NEG-MAX NANOSECONDS"}
+{"name": "uc-0555", "args": ["util-core-case"], "stdin": "TO-NEG-OVER NANOSECONDS"}
+{"name": "uc-0556", "args": ["util-core-case"], "stdin": "TO-NEG-MAX MICROSECONDS"}
+{"name": "uc-0557", "args": ["util-core-case"], "stdin": "TO-NEG-OVER MICROSECONDS"}
+{"name": "uc-0558", "args": ["util-core-case"], "stdin": "TO-NEG-MAX MILLISECONDS"}
+{"name": "uc-0559", "args": ["util-core-case"], "stdin": "TO-NEG-OVER MILLISECONDS"}
+{"name": "uc-0560", "args": ["util-core-case"], "stdin": "TO-NEG-MAX SECONDS"}
+{"name": "uc-0561", "args": ["util-core-case"], "stdin": "TO-NEG-OVER SECONDS"}
+{"name": "uc-0562", "args": ["util-core-case"], "stdin": "TO-NEG-MAX MINUTES"}
+{"name": "uc-0563", "args": ["util-core-case"], "stdin": "TO-NEG-OVER MINUTES"}
+{"name": "uc-0564", "args": ["util-core-case"], "stdin": "TO-NEG-MAX HOURS"}
+{"name": "uc-0565", "args": ["util-core-case"], "stdin": "TO-NEG-OVER HOURS"}
+{"name": "uc-0566", "args": ["util-core-case"], "stdin": "TO-NEG-MAX DAYS"}
+{"name": "uc-0567", "args": ["util-core-case"], "stdin": "TO-NEG-OVER DAYS"}

@@ -572,3 +572,23 @@ BQ-C9 poll with Long.MAX_VALUE nanoseconds waits until an element arrives
 BQ-C10 poll with Long.MAX_VALUE days saturates and waits until an element arrives
 BQ-C11 offer with Long.MAX_VALUE nanoseconds on a full queue waits until there is room
 BQ-C12 offer with Long.MAX_VALUE days saturates and waits until there is room
+TO-NEG-MAX NANOSECONDS
+TO-NEG-OVER NANOSECONDS
+TO-NEG-MAX MICROSECONDS
+TO-NEG-OVER MICROSECONDS
+TO-NEG-MAX MILLISECONDS
+TO-NEG-OVER MILLISECONDS
+TO-NEG-MAX SECONDS
+TO-NEG-OVER SECONDS
+TO-NEG-MAX MINUTES
+TO-NEG-OVER MINUTES
+TO-NEG-MAX HOURS
+TO-NEG-OVER HOURS
+TO-NEG-MAX DAYS
+TO-NEG-OVER DAYS
+TO-NEG-CREATE-01 create(ofNanos(-Long.MAX_VALUE))
+TO-NEG-CREATE-02 create(ofNanos(Long.MIN_VALUE))
+TO-NEG-CREATE-03 create(ofSeconds(-9223372036))
+TO-NEG-CREATE-04 create(ofSeconds(-9223372037))
+TO-NEG-CREATE-05 create(ofSeconds(Long.MIN_VALUE))
+TO-NEG-CREATE-06 create(ofSeconds(Long.MIN_VALUE, 1))

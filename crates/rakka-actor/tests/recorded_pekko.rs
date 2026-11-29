@@ -638,10 +638,10 @@ mod lazy_single_case {
         let mut unique = ids.clone();
         unique.sort_unstable();
         unique.dedup();
-        assert_eq!((ids.len(), unique.len()), (553, 553));
+        assert_eq!((ids.len(), unique.len()), (567, 567));
     }
 
-    /// Every concurrent case, the expensive script and a sample of the others (each single-case evaluation re-runs the cheap cases, which is slow in a debug build): the 553 ids are
+    /// Every concurrent case, the expensive script and a sample of the others (each single-case evaluation re-runs the cheap cases, which is slow in a debug build): the 567 ids are
     /// compared byte for byte on the real binary, against the unchanged one, by the validation of the change.
     #[test]
     fn the_expensive_cases_and_a_sample_of_the_others_give_the_same_line_when_they_are_the_only_one_asked_for()
