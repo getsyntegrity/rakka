@@ -465,6 +465,12 @@ impl ActorCell {
         self.register_for_execution(false, false).map(drop)
     }
 
+    /// The class of the user queue, what `QueueReportingActor` of `ActorMailboxSpec` reports.
+    #[cfg(test)]
+    pub(crate) fn user_queue_class_name(&self) -> &'static str {
+        self.queue.class_name()
+    }
+
     /// The state of the mailbox as the oracle prints it: `open|closed scheduled=<b> suspendCount=<n> queued=<n>`.
     #[cfg(test)]
     pub(crate) fn mailbox_view(&self) -> String {

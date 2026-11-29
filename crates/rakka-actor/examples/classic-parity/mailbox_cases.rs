@@ -29,6 +29,10 @@ use rakka_actor::event::{Channel, DeadLetter, ErrorEvent};
 #[allow(dead_code)] // read by tests/recorded_pekko.rs
 pub const PENDING: &[(&str, &str)] = &[
     (
+        "MBX-MQ-06 the default queue is not a BlockingQueue and has no remainingCapacity",
+        "JVM class property (UnboundedMailbox.MessageQueue is a ConcurrentLinkedQueue): no Rust counterpart",
+    ),
+    (
         "MBX-TK-01 Mailbox is a plain Runnable, not a ForkJoinTask",
         "JVM class property (Mailbox is not a ForkJoinTask): no Rust counterpart",
     ),
@@ -467,6 +471,82 @@ fn default_queue_is_fifo_and_counts() -> String {
     };
     format!(
         "{line} | dequeue {drained} then {after_empty} | after {}",
+        counts(&*queue)
+    )
+}
+
+fn default_queue_counts_by_one_over_a_hundred() -> String {
+    let queue = UnboundedMailbox.create();
+    let (mut up, mut ordered, mut down) = (true, true, true);
+    for number in 1..=100 {
+        put(&*queue, &format!("m{number}"));
+        up &= queue.number_of_messages() == number && queue.has_messages();
+    }
+    for number in 1..=100 {
+        let head = queue.dequeue().expect("a message");
+        ordered &= head.message.downcast_ref::<String>() == Some(&format!("m{number}"));
+        down &=
+            queue.number_of_messages() == 100 - number && queue.has_messages() == (number < 100);
+    }
+    let has = |semantics| queue.satisfies(semantics).expect("declared semantics");
+    format!(
+        "unbounded={} multipleConsumer={} bounded={} | countsUp={up} ordered={ordered} countsDown={down} then {}",
+        has(MessageQueueSemantics::UNBOUNDED),
+        has(MessageQueueSemantics::MULTIPLE_CONSUMER),
+        has(MessageQueueSemantics::BOUNDED),
+        if queue.dequeue().is_none() {
+            "null"
+        } else {
+            "message"
+        }
+    )
+}
+
+/// Twenty producers of 500 messages and four consumers, on one queue.
+fn default_queue_with_many_producers_and_consumers() -> String {
+    let queue: Arc<dyn MessageQueue> = Arc::from(UnboundedMailbox.create());
+    let finished_producers = Arc::new(AtomicUsize::new(0));
+    let producers: Vec<_> = (0..20)
+        .map(|producer| {
+            let (queue, finished) = (queue.clone(), finished_producers.clone());
+            std::thread::spawn(move || {
+                for number in 0..500 {
+                    put(&*queue, &format!("m{}", producer * 500 + number));
+                }
+                finished.fetch_add(1, Ordering::SeqCst);
+            })
+        })
+        .collect();
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let consumers: Vec<_> = (0..4)
+        .map(|_| {
+            let (queue, finished) = (queue.clone(), finished_producers.clone());
+            std::thread::spawn(move || {
+                let mut got = Vec::new();
+                while finished.load(Ordering::SeqCst) < 20 || queue.has_messages() {
+                    assert!(Instant::now() < deadline, "the consumers did not finish");
+                    if let Some(envelope) = queue.dequeue() {
+                        got.extend(envelope.message.downcast_ref::<String>().cloned());
+                    }
+                }
+                got
+            })
+        })
+        .collect();
+    producers
+        .into_iter()
+        .for_each(|producer| producer.join().expect("producer"));
+    let consumed: Vec<String> = consumers
+        .into_iter()
+        .flat_map(|consumer| consumer.join().expect("consumer"))
+        .collect();
+    let distinct = consumed
+        .iter()
+        .collect::<std::collections::HashSet<_>>()
+        .len();
+    format!(
+        "consumed={} distinct={distinct} | {}",
+        consumed.len(),
         counts(&*queue)
     )
 }
@@ -2655,6 +2735,14 @@ pub fn rust_lines() -> Vec<(String, String)> {
         (
             "MBX-MQ-03 cleanUp moves everything to the dead-letters queue in order",
             clean_up_moves_to_dead_letters(),
+        ),
+        (
+            "MBX-MQ-04 default queue counts by one over 100 enqueues and dequeues",
+            default_queue_counts_by_one_over_a_hundred(),
+        ),
+        (
+            "MBX-MQ-05 default queue neither loses nor repeats with twenty producers and four consumers",
+            default_queue_with_many_producers_and_consumers(),
         ),
         (
             "MBX-UT-04 control: a parent stopped after its child started waits for it, and the child dies first",

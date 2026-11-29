@@ -3099,6 +3099,11 @@ MUTANTS = {
         'actor.unhandled(ctx, msg);',
         'default_unhandled(ctx, msg);',
         'aroundReceive publishes past the overridden unhandled (bh-hooks-lifecycle)'),
+    'unbounded-queue-does-not-see-its-last-message': (
+        'src/dispatch/message_queue.rs',
+        '!self.queue.lock().unwrap().is_empty()',
+        'self.queue.lock().unwrap().len() > 1',
+        'the unbounded queue says it has nothing while one message is left (mb-0045, the hundred-message port of MailboxConfigSpec)'),
 }
 
 # Mutants of the Python tools (tools/parity): killed by the unit tests of the tool, no replay needed.

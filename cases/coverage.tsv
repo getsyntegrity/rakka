@@ -3448,6 +3448,8 @@ fp-system-message-failure-keeps-the-perpetrator	scenario-fault-propagation	AC-SU
 fp-forwarded-failed-has-no-perpetrator	scenario-fault-propagation	AC-SUP-001	cited
 mb-0043	oracle-mailbox	AC-CELL-030,AC-SUP-017	cited
 mb-0044	oracle-mailbox	AC-CELL-030,AC-SUP-017	cited
+mb-0045	oracle-mailbox	AC-MBX-005	cited
+mb-0046	oracle-mailbox	AC-MBX-005	cited
 nst-kill-resume	scenario-no-stack-trace	AC-DW-007,AC-SUP-017	cited
 nst-kill-restart	scenario-no-stack-trace	AC-DW-007,AC-SUP-017	cited
 nst-kill-stop	scenario-no-stack-trace	AC-DW-007,AC-SUP-017	cited
