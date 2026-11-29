@@ -8,7 +8,7 @@
 mod common;
 use common::{Gate, RunningSystem, settle_for_absence, snapshot_of, wait_until};
 
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use rakka_actor::actor::ActorRef;
@@ -18,7 +18,7 @@ use rakka_actor::actor::selection::ActorSelection;
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use rakka_actor::dispatch::Terminated;
 use rakka_actor::dispatch::message_queue::{Envelope, MailboxType, MessageQueue, UnboundedMailbox};
-use rakka_actor::event::{Channel, DeadLetter};
+use rakka_actor::event::{Channel, DeadLetter, ErrorEvent};
 
 /// What the actors and the test share.
 #[derive(Default)]
@@ -33,6 +33,8 @@ struct World {
     top_deciding: Gate,
     /// how many `DeadLetter`s of messages to "a" the subscriber has seen
     dead_to_a: AtomicU32,
+    /// the supervisors restart instead of resuming; "p" then keeps its children and waits in `preRestart`
+    restarting: AtomicBool,
 }
 
 impl World {
@@ -130,9 +132,23 @@ impl Actor for Node {
                 world.top_deciding.hold_until_released();
             }
             world.note(format!("decided {}: {}", name.unwrap(), cause.class()));
-            Directive::Resume
+            if world.restarting.load(Ordering::SeqCst) {
+                Directive::Restart
+            } else {
+                Directive::Resume
+            }
         })
         .into()
+    }
+    /// Keeps the children, so that they survive the restart.
+    fn pre_restart(&mut self, ctx: &mut ActorContext, _: &Throwable, _: Option<&AnyMessage>) {
+        if ctx.self_ref().path().name() == "p" {
+            self.world.p_busy.hold_until_released();
+        }
+    }
+    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Throwable) {
+        let name = ctx.self_ref().path().name().to_owned();
+        self.world.note(format!("{name} restarted"));
     }
     fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
         let Some(command) = msg.downcast_ref::<&str>() else {
@@ -172,17 +188,16 @@ enum During {
     Resume,
 }
 
-/// Brings "p" to process `Suspend` (and `Resume`) with the dead "a" listed, running `hook` while it sends to "a"; then
-/// "p" and "b" are told "ping".
-fn suspend_and_resume_p(
+/// The tree, the subscriber that runs `hook` on the `nth` dead letter of "a", and the watcher of "a".
+fn tree(
     system: &RunningSystem,
     world: &Arc<World>,
-    during: During,
+    nth: u32,
     hook: impl Fn() + Send + Sync + 'static,
 ) {
     let on_dead_letter = Arc::new(OnDeadLetter {
         world: world.clone(),
-        nth: if during == During::Suspend { 1 } else { 2 },
+        nth,
         run: Arc::new(hook),
     });
     let props = Node::props(world, "subscriber").with_mailbox(HookedMailbox(on_dead_letter));
@@ -200,7 +215,18 @@ fn suspend_and_resume_p(
     wait_until("the tree", || world.refs.lock().unwrap().len() == 6);
     watcher.tell(world.actor("a"), None);
     world.wait_for("watching");
+}
 
+/// Brings "p" to process `Suspend` (and `Resume`) with the dead "a" listed, running `hook` while it sends to "a"; then
+/// "p" and "b" are told "ping".
+fn suspend_and_resume_p(
+    system: &RunningSystem,
+    world: &Arc<World>,
+    during: During,
+    hook: impl Fn() + Send + Sync + 'static,
+) {
+    let nth = if during == During::Suspend { 1 } else { 2 };
+    tree(system, world, nth, hook);
     world.actor("p").tell("stop a once released", None);
     wait_until("p to be busy", || world.p_busy.entered());
     world.actor("g").tell("fail", None);
@@ -287,4 +313,46 @@ fn a_suspend_that_cannot_be_sent_fails_the_actor_and_leaves_nobody_suspended() {
 #[test]
 fn a_resume_that_cannot_be_sent_fails_the_actor_which_its_supervisor_resumes() {
     a_send_of_p_fails("failing-resume", During::Resume);
+}
+
+struct Errors(Arc<World>);
+impl Actor for Errors {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+        let error = msg.downcast_ref::<ErrorEvent>().unwrap();
+        let message = error.message.as_deref().unwrap_or("null");
+        let message = message.split('#').next().unwrap();
+        self.0.note(format!("error: {message}: {}", error.cause));
+        true
+    }
+}
+
+/// `finishRecreate` restarts each survivor on its own: one that cannot be told is reported and the others are restarted
+/// (`FaultHandling.scala:292-297`). Expected values: `fp-restart-survivor-send-fails`.
+#[test]
+fn a_survivor_that_cannot_be_told_to_restart_does_not_leave_the_others_suspended() {
+    let system = RunningSystem::create("failing-recreate");
+    let world = Arc::new(World::default());
+    world.restarting.store(true, Ordering::SeqCst);
+    let errors = world.clone();
+    let listener = system
+        .actor_of(Props::new(move || Errors(errors.clone())))
+        .unwrap();
+    system.event_stream().subscribe(&listener, Channel::Error);
+    tree(&system, &world, 1, || {
+        std::panic::resume_unwind(Box::new(Unreportable(1)));
+    });
+    world.actor("p").tell("fail", None);
+    wait_until("preRestart of p", || world.p_busy.entered());
+    system.stop(&world.actor("a")); // "a" is gone while "p" cannot hear of it
+    world.a_gone.hold_until_released();
+    world.p_busy.release();
+    world.wait_for("b restarted");
+    world.actor("p").tell("ping", None);
+    world.actor("b").tell("ping", None);
+    world.wait_for("p ping");
+    world.wait_for("b ping");
+    world.wait_for(
+        "error: restarting Actor[pekko://failing-recreate/user/top/g/p/a: \
+         java.lang.IllegalStateException: unreportable",
+    );
 }

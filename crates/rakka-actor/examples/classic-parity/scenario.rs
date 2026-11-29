@@ -535,6 +535,8 @@ struct Behavior {
     log_generation: bool,
     /// `pre-restart-reply: message`: `preRestart` sends it to `sender()`
     pre_restart_reply: Option<String>,
+    /// `pre-restart-hold: name`: `preRestart` waits for that hold
+    pre_restart_hold: Option<String>,
     /// `post-restart-without-pre-start`: `postRestart` only records its event
     post_restart_without_pre_start: bool,
     /// `same-instance`: the factory hands out the instance it made the first time (see `SameInstance`)
@@ -701,6 +703,7 @@ impl Behavior {
             numbered: matches!(v.get("numbered"), Some(Value::Bool(true))),
             log_generation: matches!(v.get("log-generation"), Some(Value::Bool(true))),
             pre_restart_reply: s("pre-restart-reply"),
+            pre_restart_hold: s("pre-restart-hold"),
             post_restart_without_pre_start: matches!(
                 v.get("post-restart-without-pre-start"),
                 Some(Value::Bool(true))
@@ -1036,6 +1039,9 @@ impl Actor for Scripted {
         );
         self.ctx.life(format!("{}:pre-restart", self.label));
         interrupt_in(&self.cfg.interrupt_in, "pre-restart");
+        if let Some(hold) = &self.cfg.pre_restart_hold {
+            self.ctx.await_hold(hold);
+        }
         if let Some(reply) = &self.cfg.pre_restart_reply {
             c.sender().tell(reply.clone(), Some(&c.self_ref()));
         }

@@ -3415,6 +3415,7 @@ fp-queue-reads-on-resume	scenario-fault-propagation	AC-SUP-001	cited
 fp-queue-reads-on-suspend	scenario-fault-propagation	AC-SUP-001	cited
 fp-resume-send-fails	scenario-fault-propagation	AC-SUP-001	cited
 fp-suspend-send-fails	scenario-fault-propagation	AC-SUP-001	cited
+fp-restart-survivor-send-fails	scenario-fault-propagation	AC-SUP-001,AC-CELL-007.4	cited
 mb-0043	oracle-mailbox	AC-CELL-030,AC-SUP-017	cited
 mb-0044	oracle-mailbox	AC-CELL-030,AC-SUP-017	cited
 nst-kill-resume	scenario-no-stack-trace	AC-DW-007,AC-SUP-017	cited

@@ -82,6 +82,10 @@ internal executor exercising real production code was authorized. The type, the 
   that publication only through the `drop_guarded` leak (a second panic from the `Drop` of the caught payload escapes).
 - Same status (read, unconfirmed): the `register_for_execution` of `enqueue_user` (`cell.rs` ~616) is outside any guard.
   None of these is fixed here.
+- Later (`classic-fault-propagation-red-green.md`, section 3): the `Err` arm is no longer untested and the path read above is
+  now run. `tests/classic_fault_propagation.rs` and the recorded case `fp-restart-survivor-send-fails` (Pekko 2.0.0) reach it
+  through that dead-letter hand-over, with the same pathological payload. The two mutants above have a test and a case that
+  should kill them; they were not run (Q-X-23). `MBX-RS-02`, the executor path, stays pending.
 
 No mutant was run (Q-X-23). The branch `slice/classic-restarting-child-1` (a payload whose `Drop` panics past the send
 guard) was not reused beyond the shape of `restart_survivor`.

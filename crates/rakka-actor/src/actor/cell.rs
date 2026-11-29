@@ -1414,7 +1414,8 @@ impl ActorCell {
 
     /// `child.restart(cause)` in a `try` of its own (`FaultHandling.scala:293-297`): what the send throws is published as
     /// `restarting <child>`, the restart of this actor stays done and the caller goes on with the other survivors.
-    /// No test reaches that branch (AC-CELL-007.4, pending).
+    /// `classic_fault_propagation` reaches that branch through the dead-letter hand-over; no test reaches it through
+    /// the executor (AC-CELL-007.4, `MBX-RS-02` pending).
     fn restart_survivor(&self, survivor: &ActorRef, cause: Throwable) {
         // AssertUnwindSafe: no lock of the cell is held, and what the send had queued stays queued
         let sent = catch_unwind(AssertUnwindSafe(|| {
