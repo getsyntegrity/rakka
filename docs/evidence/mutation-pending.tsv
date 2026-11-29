@@ -127,3 +127,4 @@ slice/classic-config-env-origin-final-8	30cecb1c	469	none	none	469 not run (Q-X-
 slice/classic-config-env-origin-ready-1	ec45c013	472	redaction-debug-prints-environment-values,redaction-deploy-debug-prints-configured-strings,redaction-slf4j-amend-drops-the-environment-mark (amend-keeps-the-default-logger re-anchored)	none	472 not run (Q-X-23); src/config and src/actor changed, no case change	PENDING
 slice/classic-config-env-origin-ready-2	73cdf21a	472	none	none	472 not run (Q-X-23); the whole corpus (replay harness changed), no production change	PENDING
 slice/classic-config-env-origin-ready-3	ec2aab1e	472	none	none	472 not run (Q-X-23); the whole corpus (cases and oracle changed), no production change	PENDING
+slice/classic-config-env-origin-ready-4	8302bc58	472	none	none	472 not run (Q-X-23); docs and inventory only	PENDING
