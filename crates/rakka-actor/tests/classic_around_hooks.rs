@@ -17,6 +17,7 @@ use rakka_actor::actor::props::{
     default_unhandled,
 };
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
+use rakka_actor::event::{Channel, UnhandledMessage};
 
 fn next<T>(receiver: &Receiver<T>) -> T {
     receiver
@@ -172,4 +173,94 @@ fn the_cell_calls_each_hook_through_its_around_method() {
             "post-stop"
         ]
     );
+}
+
+#[test]
+fn around_receive_gets_the_current_behavior_and_decides_whether_it_runs() {
+    let system = RunningSystem::create("t-around-receive");
+    let (actor, seen) = intercepted(&system);
+    lines(&seen, 2);
+    for message in ["silent", "swap", "silent", "x"] {
+        actor.tell(message, None);
+    }
+    assert_eq!(
+        lines(&seen, 10),
+        [
+            "before:silent",
+            "after:silent",
+            "before:swap",
+            "receive:swap",
+            "after:swap",
+            "before:silent",
+            "after:silent",
+            "before:x",
+            "swapped:x",
+            "after:x"
+        ]
+    );
+}
+
+struct Listener(Sender<AnyMessage>);
+
+impl Actor for Listener {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+        self.0.send(msg.clone()).unwrap();
+        true
+    }
+}
+
+fn unhandled_events(system: &RunningSystem) -> Receiver<AnyMessage> {
+    let (out, seen) = channel();
+    let listener = system
+        .actor_of(Props::new(move || Listener(out.clone())))
+        .unwrap();
+    system
+        .event_stream()
+        .subscribe(&listener, Channel::UnhandledMessage);
+    seen
+}
+
+/// `around_receive` calls `unhandled` when the behavior does not handle the message; the default publishes it.
+#[test]
+fn what_a_behavior_does_not_handle_goes_to_the_overridable_unhandled() {
+    let system = RunningSystem::create("t-unhandled-hook");
+    let events = unhandled_events(&system);
+    let (actor, seen) = intercepted(&system);
+    lines(&seen, 2);
+    actor.tell("unknown", None);
+    assert_eq!(
+        lines(&seen, 3),
+        ["before:unknown", "unhandled:unknown", "after:unknown"]
+    );
+    let event = next(&events);
+    let event = event.downcast_ref::<UnhandledMessage>().unwrap();
+    assert_eq!(text(&event.message), "unknown");
+    assert_eq!(event.recipient, actor);
+}
+
+#[test]
+fn an_unhandled_override_that_does_nothing_publishes_nothing() {
+    struct Swallows(Sender<String>);
+    impl Actor for Swallows {
+        fn unhandled(&mut self, _: &mut ActorContext, msg: &AnyMessage) {
+            self.0.send(format!("swallowed:{}", text(msg))).unwrap();
+        }
+    }
+    struct Drops;
+    impl Actor for Drops {}
+    let system = RunningSystem::create("t-unhandled-swallowed");
+    let events = unhandled_events(&system);
+    let (out, seen) = channel();
+    let swallows = system
+        .actor_of(Props::new(move || Swallows(out.clone())))
+        .unwrap();
+    swallows.tell("quiet", None);
+    assert_eq!(next(&seen), "swallowed:quiet");
+    system
+        .actor_of(Props::new(|| Drops))
+        .unwrap()
+        .tell("loud", None);
+    let event = next(&events);
+    let event = event.downcast_ref::<UnhandledMessage>().unwrap();
+    assert_eq!(text(&event.message), "loud");
 }

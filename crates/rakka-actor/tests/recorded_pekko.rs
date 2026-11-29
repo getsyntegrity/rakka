@@ -172,7 +172,7 @@ fn recorded_scenario_cases_match_pekko() {
 #[test]
 fn recorded_become_cases_match_pekko() {
     let all = cases(&["become"]);
-    assert!(all.len() >= 12, "recorded cases not found: {}", all.len());
+    assert!(all.len() >= 14, "recorded cases not found: {}", all.len());
     for c in &all {
         let got = become_cases::run(&c.stdin).map(|line| line + "\n").unwrap();
         assert_eq!(got, c.stdout, "case {}", c.name);

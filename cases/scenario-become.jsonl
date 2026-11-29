@@ -10,3 +10,5 @@
 {"name": "bc-resume-keeps", "args": ["become"], "stdin": "resume;;set a,unknown,fail,ping"}
 {"name": "bc-restart-unbecome", "args": ["become"], "stdin": "restart;again unbecome;fail,ping"}
 {"name": "bc-restart-push-pop", "args": ["become"], "stdin": "restart;again push a,again push b,again unbecome;fail,ping"}
+{"name": "bh-hooks-lifecycle", "args": ["become"], "stdin": "restart;;ping,unknown,fail,ping,stop;hooks"}
+{"name": "bh-hooks-become", "args": ["become"], "stdin": "resume;;set a,unknown,ping,fail,ping,stop;hooks"}

@@ -8,7 +8,10 @@ use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::props::{
+    Actor, ActorContext, AnyMessage, CurrentReceive, Props, default_around_receive,
+    default_unhandled,
+};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use rakka_actor::actor::system::ActorSystem;
 use rakka_actor::dispatch::Terminated;
@@ -21,12 +24,18 @@ struct Run {
     log: Mutex<Vec<String>>,
     unhandled: Mutex<Vec<String>>,
     instances: AtomicUsize,
+    hooks: bool,
     ended: Mutex<Sender<()>>,
 }
 
 impl Run {
     fn log(&self, line: String) {
         self.log.lock().unwrap().push(line);
+    }
+    fn hook(&self, line: impl FnOnce() -> String) {
+        if self.hooks {
+            self.log(line());
+        }
     }
     fn end(&self) {
         let _ = self.ended.lock().unwrap().send(());
@@ -64,11 +73,68 @@ fn obey(ctx: &mut ActorContext, command: &str) {
         Some(("push", tag)) => ctx.become_stacked(tagged(tag)),
         _ if command == "unbecome" => ctx.unbecome(),
         _ if command == "fail" => throw(Throwable::illegal_state("buh")),
+        _ if command == "stop" => {
+            let me = ctx.self_ref();
+            ctx.stop(&me);
+        }
         _ => {}
     }
 }
 
+/// The message as the oracle prints it.
+fn text(msg: &AnyMessage) -> String {
+    msg.downcast_ref::<String>().cloned().unwrap_or_default()
+}
+
 impl Actor for Hot {
+    fn around_receive(
+        &mut self,
+        ctx: &mut ActorContext,
+        receive: &CurrentReceive,
+        msg: &AnyMessage,
+    ) {
+        self.0.hook(|| format!("before:{}", text(msg)));
+        default_around_receive(self, ctx, receive, msg);
+        self.0.hook(|| format!("after:{}", text(msg)));
+    }
+    fn around_pre_start(&mut self, ctx: &mut ActorContext) {
+        self.0.hook(|| "around-pre-start".into());
+        self.pre_start(ctx);
+    }
+    fn around_post_stop(&mut self, ctx: &mut ActorContext) {
+        self.0.hook(|| "around-post-stop".into());
+        self.post_stop(ctx);
+    }
+    fn around_pre_restart(
+        &mut self,
+        ctx: &mut ActorContext,
+        reason: &Throwable,
+        message: Option<&AnyMessage>,
+    ) {
+        let told = message.map_or_else(|| "none".to_string(), text);
+        self.0.hook(|| format!("around-pre-restart:{told}"));
+        self.pre_restart(ctx, reason, message);
+    }
+    fn around_post_restart(&mut self, ctx: &mut ActorContext, reason: &Throwable) {
+        self.0.hook(|| "around-post-restart".into());
+        self.post_restart(ctx, reason);
+    }
+    fn pre_start(&mut self, _: &mut ActorContext) {
+        self.0.hook(|| "pre-start".into());
+    }
+    fn post_stop(&mut self, _: &mut ActorContext) {
+        self.0.hook(|| "post-stop".into());
+    }
+    fn pre_restart(&mut self, _: &mut ActorContext, _: &Throwable, _: Option<&AnyMessage>) {
+        self.0.hook(|| "pre-restart".into());
+    }
+    fn post_restart(&mut self, _: &mut ActorContext, _: &Throwable) {
+        self.0.hook(|| "post-restart".into());
+    }
+    fn unhandled(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) {
+        self.0.hook(|| format!("unhandled:{}", text(msg)));
+        default_unhandled(ctx, msg);
+    }
     fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
         let Some(message) = msg.downcast_ref::<String>() else {
             return false;
@@ -169,17 +235,18 @@ fn array(items: &Mutex<Vec<String>>) -> String {
     format!("[{}]", quoted.join(","))
 }
 
-/// One case: `<resume|restart>;<constructor commands>;<messages>`.
+/// One case: `<resume|restart>;<constructor commands>;<messages>[;hooks]`.
 pub fn run(input: &str) -> Result<String, String> {
     let fields: Vec<&str> = input.trim().split(';').collect();
-    let [directive, constructor, messages] = fields[..] else {
-        return Err(format!("expected three fields, got {input:?}"));
+    let [directive, constructor, messages, ref rest @ ..] = fields[..] else {
+        return Err(format!("expected three fields or more, got {input:?}"));
     };
     let (ended, finished) = channel();
     let run = Arc::new(Run {
         log: Mutex::default(),
         unhandled: Mutex::default(),
         instances: AtomicUsize::new(0),
+        hooks: rest == ["hooks"],
         ended: Mutex::new(ended),
     });
     let system = ActorSystem::create("sys").map_err(|e| e.to_string())?;
