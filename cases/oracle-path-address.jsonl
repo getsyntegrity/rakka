@@ -428,3 +428,5 @@
 {"name": "pa-0428", "args": ["path-address-case"], "stdin": "VAL-47 [$a]"}
 {"name": "pa-0429", "args": ["path-address-case"], "stdin": "VAL-48 [actor-\\uD83D\\uDE00]"}
 {"name": "pa-0430", "args": ["path-address-case"], "stdin": "VAL-A8 accepted chars"}
+{"name": "pa-0431", "args": ["path-address-case"], "stdin": "AD-NFE-01 [pekko://sys@[::1.2.3.99999999999]:1]"}
+{"name": "pa-0432", "args": ["path-address-case"], "stdin": "AD-NFE-02 [pekko://sys@[1:2:3:4:5:6:1.2.3.2147483648]:1]"}

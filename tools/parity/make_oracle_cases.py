@@ -27,6 +27,9 @@ def ids(cmd):
 def main():
     os.makedirs(os.path.join(ROOT, "cases", "oracle-ids"), exist_ok=True)
     mapping = []
+    # a recorded id keeps its name: a new one, wherever the oracle registers it, gets the next number of its family
+    with open(os.path.join(ROOT, "cases", "oracle-case-ids.tsv"), encoding="ascii") as fh:
+        named = {(f, i): n for n, f, i in (line.rstrip("\n").split("\t") for line in fh.readlines()[1:])}
     for family, prefix in FAMILIES.items():
         java = ids([ORACLE, f"{family}-ids"])
         rust = set(ids([RUST, f"{family}-ids"]))
@@ -35,12 +38,18 @@ def main():
         with open(os.path.join(ROOT, "cases", "oracle-ids", f"{family}.txt"), "w", encoding="ascii") as fh:
             fh.write("".join(i + "\n" for i in java))
         cases = []
-        for n, case_id in enumerate((i for i in java if i in rust), 1):
-            name = f"{prefix}-{n:04d}"           # unique even when rust-anything truncates names to 24 chars
+        used = max((int(n.rsplit("-", 1)[1]) for (f, _), n in named.items() if f == family), default=0)
+        for case_id in (i for i in java if i in rust):
+            name = named.get((family, case_id))
+            if name is None:
+                used += 1
+                name = f"{prefix}-{used:04d}"    # unique even when rust-anything truncates names to 24 chars
             cases.append({"name": name, "args": [f"{family}-case"], "stdin": case_id})
             if family in ENVIRONMENTS:
                 cases[-1]["env"] = ENVIRONMENTS[family]
             mapping.append((name, family, case_id))
+        cases.sort(key=lambda c: c["name"])
+        mapping[-len(cases):] = sorted(mapping[-len(cases):])
         with open(os.path.join(ROOT, "cases", f"oracle-{family}.jsonl"), "w", encoding="ascii") as fh:
             fh.write("".join(json.dumps(c, ensure_ascii=True) + "\n" for c in cases))
         print(f"{family}: {len(cases)} cases recorded of {len(java)} oracle ids ({len(java) - len(cases)} not produced by Rust)")

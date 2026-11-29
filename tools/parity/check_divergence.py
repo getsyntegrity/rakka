@@ -864,6 +864,13 @@ MUTANTS = {
         "an overflowing IPv4 octet in an IPv6 host no longer escapes as NumberFormatException (the JDK 17 behaviour Pekko 2.0.0 shows)",
     ),
 
+    "address-parse-number-format-is-malformed": (
+        "src/actor/address.rs",
+        "uri::UriError::NumberFormat(error) => AddressParseError::from(error),",
+        "uri::UriError::NumberFormat(_) => malformed(),",
+        "`Address::parse` reports the NumberFormatException of an embedded IPv4 octet as MalformedURLException",
+    ),
+
     # --- slice P04: ByteString, ByteStringBuilder, ByteIterator and the java.io adapters ---
     "byte-string-take-right-saturates": (
         "src/util/byte_string/mod.rs",

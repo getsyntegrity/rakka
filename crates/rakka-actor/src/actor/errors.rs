@@ -123,6 +123,13 @@ macro_rules! java_error_enum {
 }
 
 java_error_enum!(
+    /// Errors of `Address::parse`.
+    AddressParseError {
+        MalformedUrl(MalformedUrlError),
+        NumberFormat(NumberFormatError)
+    }
+);
+java_error_enum!(
     /// Errors of `ActorPath::from_string`.
     FromStringError {
         MalformedUrl(MalformedUrlError),
