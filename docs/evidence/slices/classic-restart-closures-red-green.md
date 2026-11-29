@@ -43,3 +43,11 @@ runs of the Rust harness matched it byte for byte.
 | `rc-watch-mid-restart` | `Terminate` does not wait. It does not show whether `Watch` waits: `Terminate` lowers the state, so a deferred `Watch` would come back at once |
 
 Not closed: AC-CELL-007.2 and AC-CELL-013.2 (reasons in their inventory notes). No mutant was run (Q-X-23).
+
+## AC-CELL-007.4 A1 (2026-11-28)
+
+`rc-ctor-and-hook-fail` records `SupervisorSpec.scala:421-460`: the first instance's `preRestart` throws, the second one's
+constructor throws, the third works; `preRestart` runs once. 30 of 30 runs identical to the recording on Pekko 2.0.0 and on
+Rakka; **characterisation, no RED, no production change**. The row stays `partial`: the text for a null `originalCause`
+(pending Q-SUP-11) and the `Error` "restarting <child>" are missing. The latter is **reachable** in Pekko 2.0.0 (probe
+`RestartingChildProbe.java` in this folder, with how to run it) and no exception was accepted for it.

@@ -115,3 +115,4 @@ slice/classic-lifecycle-debug-2	daac67cd	458	stopping-is-not-reported,stopping-i
 slice/classic-interrupted-exception-1	2c54d4a6	462	interruption-reaches-the-supervisor-bare; interrupted-creation-is-an-ordinary-one; interrupted-creation-can-be-made-again; interrupted-send-reads-as-swallowed (all judged by tests, UNIT_MUTANTS)	none	462 not run (Q-X-23)	PENDING
 slice/classic-interrupted-exception-2	50fec386	462	none	none	462 not run (Q-X-23); the whole corpus (cases, oracle and harness changed)	PENDING
 slice/classic-cell-021-split-1	652bd51c	462	none	none	462 not run (Q-X-23); the whole corpus (cases changed), recordings, a probe and docs only, no production change	PENDING
+slice/classic-cell-021-split-2	7259d345	462	none	none	462 not run (Q-X-23); the whole corpus (cases changed), one recording, a probe and docs only, no production change	PENDING
