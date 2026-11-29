@@ -75,3 +75,26 @@ is published in either, the supervisor decides `IllegalStateException: unreporta
 
 GREEN: `cargo test -p rakka-actor --test classic_fault_propagation`: 4 passed. Mutant registered, not run (Q-X-23):
 `a-throwing-system-message-is-not-a-failure-of-the-actor`.
+
+## 3. A survivor that cannot be told to restart (branch 4)
+
+Found while checking the other send sites. `finishRecreate` restarts each survivor in its own `try` and publishes
+`Error("restarting <child>")` (`FaultHandling.scala:292-297`); `finish_recreate` did not, so one send that threw left every
+later survivor without its `Recreate`. RED, with the changes of branches 1 and 3 in place:
+
+```
+test a_survivor_that_cannot_be_told_to_restart_does_not_leave_the_others_suspended ... FAILED
+timed out waiting for b ping
+test result: FAILED. 4 passed; 1 failed
+```
+
+"p" failed again with what was thrown, restarted a second time, and "b" kept the extra suspension for good. Same pathological
+trigger as section 2. GREEN: 5 passed. Recorded `fp-restart-survivor-send-fails` (5 identical runs of its form without the
+error listener on JDK 17, then `rust-anything app record`, which runs it twice): one `Error` "restarting <a>" with cause
+`IllegalStateException: unreportable`, no new decision, "b" restarted once and processing messages. The Rust harness prints
+the same bytes. The CELL harness masks the uid of the child in the message.
+
+This is the `Error("restarting <child>")` that AC-CELL-007.4 listed as missing; `RestartingChildProbe.java` had shown it
+reachable. The row is not closed here: its other missing item (Q-SUP-11) is open.
+
+Mutant registered, not run (Q-X-23): `a-survivor-that-cannot-be-told-stops-the-other-restarts`.

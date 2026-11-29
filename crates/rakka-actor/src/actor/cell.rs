@@ -1398,9 +1398,17 @@ impl ActorCell {
         }
         self.publish_lifecycle("restarted"); // before any survivor hears of the restart
         for survivor in survivors {
-            survivor.send_system(SystemMessage::Recreate {
-                cause: cause.clone(),
-            });
+            // each on its own: one that cannot be told is reported and the others are still restarted
+            // AssertUnwindSafe: no lock of the cell is held across the send
+            let told = catch_unwind(AssertUnwindSafe(|| {
+                survivor.send_system(SystemMessage::Recreate {
+                    cause: cause.clone(),
+                });
+            }));
+            if let Err(thrown) = told {
+                let message = Some(format!("restarting {survivor:?}"));
+                self.publish_caused_error(throwable_of(thrown), message);
+            }
         }
     }
 

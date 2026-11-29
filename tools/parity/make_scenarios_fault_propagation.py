@@ -55,7 +55,18 @@ def refusing(nth):
             *pings(), {"op": "await-quiet", "target": "b", "count": 1, "ms": 500},
             {"op": "await-quiet", "target": "er", "count": 0, "ms": 300}, *nows("p", "a", "b", "g", "top", "er")]
 
+def restart_with_a_gone():
+    """`p` keeps its children when it restarts; "a" terminates while `preRestart` runs, so the `Recreate` sent to it, the
+    first one `finishRecreate` sends, is refused (`FaultHandling.scala:292-297`)."""
+    keeps = {"keep_children": True, "pre_restart_hold": "restart", "throw_on": "boom"}
+    return [ERRORS, hooked("refuse", 1), *S("w"), *S("g", supervisor={"log-decisions": True, "decider": {"boom": "restart"}}),
+            C("g", "p", "p", **keeps), EV("p", 1), C("p", "a", "a"), C("p", "b", "b"), EV("a", 1), EV("b", 1),
+            DO("w", "watch", target="a"), TELL("p", "boom"), EV("p", 3), {"op": "stop", "ref": "a"}, EV("w", 2),
+            opened("restart"), EV("p", 5), EV("b", 4), TELL("p", "ping"), TELL("b", "ping"), EV("p", 6), EV("b", 5),
+            *nows("p", "b", "g", "er")]
+
 CASES = {
+    "fp-restart-survivor-send-fails": restart_with_a_gone(),
     "fp-queue-reads-on-suspend": reaching(1),
     "fp-queue-reads-on-resume": reaching(2),
     "fp-suspend-send-fails": refusing(1),

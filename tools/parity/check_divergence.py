@@ -2796,6 +2796,11 @@ MUTANTS = {
         'self.handle_invoke_failure(throwable_of(thrown));\n                    }',
         'resume_unwind(thrown);\n                    }',
         'what a system message throws reaches the uncaught handler and the rest of the batch is lost (fp-suspend-send-fails, fp-resume-send-fails)'),
+    'a-survivor-that-cannot-be-told-stops-the-other-restarts': (
+        'src/actor/cell.rs',
+        'self.publish_caused_error(throwable_of(thrown), message);\n            }',
+        'resume_unwind(Box::new(throwable_of(thrown)));\n            }',
+        'the survivors after the one that cannot be told stay suspended (fp-restart-survivor-send-fails)'),
 }
 
 # Mutants of the Python tools (tools/parity): killed by the unit tests of the tool, no replay needed.

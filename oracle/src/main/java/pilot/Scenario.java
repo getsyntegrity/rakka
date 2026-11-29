@@ -351,6 +351,8 @@ final class Scenario {
       ctx.add(label, "{\"ev\":\"pre-restart\",\"reason\":" + Cli.Json.str(reasonStr(reason)) + ",\"msg\":" + (message.isPresent() ? msgJson(message.get()) : "null") + senderIfLogged() + "}");
       ctx.life.add(label + ":pre-restart");
       ThrownClasses.interruptIn(cfg, "pre-restart");
+      // `pre-restart-hold: name`: waits for the harness to open that hold
+      if (cfg.get("pre-restart-hold") != null) ctx.awaitHold((String) cfg.get("pre-restart-hold"));
       // `pre-restart-reply: message`: sent to `sender()`
       if (cfg.get("pre-restart-reply") != null) getSender().tell(cfg.get("pre-restart-reply"), getSelf());
       // `spawn-in-pre-restart`: children made before the default stops every child, these included
