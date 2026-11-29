@@ -47,19 +47,13 @@ Mutants registered, not run (Q-X-23): `suspend-holds-the-children-lock-across-th
 
 ## 2. What a system message throws (branch 3)
 
-Reproduced on the **original** code (`cell.rs` of `468a7ad9`, restored for that one run) with the two `cannot_be_sent` tests:
-a send of "p" to the dead "a" throws, the children lock is poisoned and every later turn of "p" panics:
+RED: with the lock fix of branch 1 and no other change, both `cannot_be_sent` tests still failed with
+`timed out waiting for decided p`: what is thrown left the turn to the uncaught handler, the actor was not marked failed, and
+the rest of the drained batch (the notification that "a" died) was lost. Only that line was kept: the command line and the full
+output of that run were not saved.
 
-```
-panicked at crates/rakka-actor/src/actor/cell.rs:701:35:
-called `Result::unwrap()` on an `Err` value: PoisonError { .. }
-timed out waiting for decided p: java.lang.IllegalStateException
-test result: FAILED. 0 passed; 2 failed
-```
-
-With the lock fix of branch 1 and no other change both still failed (`timed out waiting for decided p`): what is thrown
-left the turn to the uncaught handler, the actor was not marked failed, and the rest of the drained batch (the notification
-that "a" died) was lost.
+An earlier version of this section also showed a run obtained by temporarily restoring the original code of `cell.rs`. Altering
+code to obtain a failure is a manual mutation (Q-X-23): that run is **not evidence** and was removed.
 
 **Trigger: pathological**, the same as the emergency stop: a panic payload whose disposal panics, thrown by a user queue of
 a `DeadLetter` subscriber (it relies on `drop_guarded` not guarding what a disposal raised, which is **not** changed here).
@@ -75,8 +69,8 @@ is published in either, the supervisor decides `IllegalStateException: unreporta
 - suspend: after the `Resume` of the supervisor "p" and "b" process messages;
 - resume: "p" processes messages but **"b" stays suspended for good**. The `Resume` never reached "b", the failure
   handling suspended it once more, and the one later `Resume` takes off only one of the two. This is what Pekko does; Rakka
-  matches it. It is the one way found in which a propagation failure leaves an actor suspended, and changing it would diverge
-  from Pekko: Q-SUP-15 (proposed).
+  matches it, and changing it would diverge from Pekko: Q-SUP-15 (proposed). It is the way reproduced and recorded in which a
+  propagation failure leaves an actor suspended; it is not shown to be the only one (below, "Read, not confirmed").
 
 GREEN: `cargo test -p rakka-actor --test classic_fault_propagation`: 4 passed. Mutant registered, not run (Q-X-23):
 `a-throwing-system-message-is-not-a-failure-of-the-actor`.
@@ -153,6 +147,48 @@ told, as in Pekko's `foreach`) or from the unwatch; `postStop`'s own report and 
 
 Mutants, not run (Q-X-23): `a-dead-letter-that-throws-skips-the-death-notification` is new; `emergency-stop-does-not-terminate`
 and `emergency-stop-forgets-the-children-before-post-stop` were re-anchored.
+
+## 6. The perpetrator of a system message that throws (branch 8, AC-SUP-001)
+
+Review finding on branch 3. `handleInvokeFailure` reads `currentMessage`: a `Failed` that is still current gives the perpetrator,
+which is not suspended again, unless the actor is already failed (`FaultHandling.scala:220-224`; `handleFailure` sets it at
+`:306`). The new catch passed no perpetrator. Scenario: "p" is all-for-one; its child "c" fails; "a" terminates while "p"
+decides to restart; the `Suspend` that "p" sends to "a" first throws; "g" resumes "p". Same pathological trigger as section 2.
+
+Oracle: `oracle/run.sh scenario` (JDK 17) gave 5 identical outputs, then `rust-anything app record` recorded
+`fp-system-message-failure-keeps-the-perpetrator`: "c" receives its later message.
+
+RED, `cargo test -j 4 -p rakka-actor --test classic_fault_propagation` with the new test and the production code of `78ae5efd`
+(exit 101):
+
+```
+test a_system_message_that_throws_after_a_failed_child_does_not_suspend_that_child_again ... FAILED
+thread 'a_system_message_that_throws_after_a_failed_child_does_not_suspend_that_child_again' (73021845) panicked at crates/rakka-actor/tests/common/mod.rs:18:9:
+timed out waiting for b ping
+test result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.02s
+```
+
+The Rust harness on the recorded input, same code (`./target/debug/examples/classic-parity scenario < ...stdin`), differed from
+the recording only in that "c" never received "ping" (`await-events` `ok:false`).
+
+`handle_invoke_failure` now takes `current_failed_child()`. GREEN: 7 passed; the harness prints the recorded bytes.
+
+The other callers, read: `supervise` (a rejected `point`), the three of `create` and the `assert` of `fault_create` go through
+`handle_invoke_failure` and so take it too (none of these has a case of its own for the perpetrator); the strategy or decider
+that throws, `Escalate` and `handle_child_terminated` already took the child. `fail_restart` still passes none: by reading, no
+`Failed` can be current there (`fault_recreate` clears the current message and a `Failed` is deferred while it waits).
+
+Mutant registered, not run (Q-X-23): `a-system-message-failure-forgets-the-perpetrator`.
+
+## Read, not confirmed: other ways an actor may stay suspended
+
+Read in the source only: no test, no oracle case, and not known to be reachable.
+
+- A restarting or terminating parent waits for a child, and the send of `terminate()` to a child that is dead but still listed,
+  or the unwatch to a dead watched actor, throws (`cell.rs` `terminate`, `unwatch_watched_actors`, `stop_actor`): what follows
+  in the function is skipped. `FaultHandling.scala:180-212` reads the same way.
+- A throw inside `watched_actor_terminated` before `handle_child_terminated`: the child is not removed and a parent that waits
+  for it goes on waiting.
 
 ## Other places that send while a lock is held (read, not all tested)
 

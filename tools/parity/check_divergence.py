@@ -2922,6 +2922,11 @@ MUTANTS = {
         'let detached = catch_unwind(AssertUnwindSafe(|| self.detach_mailbox()));',
         'self.detach_mailbox();\n        let detached: std::thread::Result<()> = Ok(());',
         'the parent is never told and waits for its child for good (fp-dead-letter-fails-while-terminating)'),
+    'a-system-message-failure-forgets-the-perpetrator': (
+        'src/actor/cell.rs',
+        'self.fail(cause, self.current_failed_child(), &[]);',
+        'self.fail(cause, None, &[]);',
+        'the child whose handled `Failed` is still current is suspended again and stays so (fp-system-message-failure-keeps-the-perpetrator)'),
 }
 
 # Mutants of the Python tools (tools/parity): killed by the unit tests of the tool, no replay needed.
