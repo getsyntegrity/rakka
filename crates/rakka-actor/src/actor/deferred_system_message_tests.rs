@@ -1,7 +1,7 @@
 // Derived from Apache Pekko 2.0.0 actor/src/main/scala/org/apache/pekko/actor/ActorCell.scala and actor/src/main/scala/org/apache/pekko/actor/dungeon/Children.scala (Apache-2.0).
 //! `systemInvoke`'s stash (`ActorCell.scala:499-553`): the state of a cell and the order in which what it deferred comes back.
-//! Characterisation of existing behaviour (no RED). They create a real system and cells, so they are not unit tests; they live under
-//! `src/` because the batch of system messages one turn drains is only controllable with the crate's test executor and
+//! Characterisation of existing behaviour (no RED). They create a real system and cells, so they are integration tests; they deviate
+//! from `docs/testing-policy.md` §4 by living under `src/`, because the batch of system messages one turn drains is only controllable with the crate's test executor and
 //! `send_system`. Substituted boundary: the executor, and the `Failed` messages are sent by the test instead of by failing children.
 
 use super::*;
@@ -123,6 +123,25 @@ fn a_failure_deferred_while_waiting_stays_deferred_while_the_cell_is_still_suspe
     waiting
         .parent
         .send_system(SystemMessage::Resume { cause: None });
+    waiting.turn_of("parent");
+    assert_eq!(
+        joined(&waiting.log),
+        "preRestart, postRestart, decides late"
+    );
+}
+
+/// The way down from waiting stops at suspended (`ActorCell.scala:546-548`): what is deferred only while waiting, a `Resume`, is
+/// taken back there and runs. A cell that took the stash back only on reaching the default state would stay suspended for ever.
+#[test]
+fn a_resume_deferred_while_waiting_runs_when_the_restart_ends_still_suspended() {
+    let waiting = Waiting::restart("t-stash-resume", 2);
+    waiting
+        .parent
+        .send_system(SystemMessage::Resume { cause: None });
+    waiting.failed(0, "late");
+    waiting.turn_of("parent");
+    assert_eq!(joined(&waiting.log), "preRestart", "both are deferred");
+    waiting.turn_of("dying");
     waiting.turn_of("parent");
     assert_eq!(
         joined(&waiting.log),
