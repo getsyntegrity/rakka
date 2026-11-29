@@ -56,8 +56,8 @@ Rakka; **characterisation, no RED, no production change**. The row stays `partia
 
 Owner decision of 2026-11-28 (given to the agent in its task): an internal test executor, with a scenario recorded in Pekko
 2.0.0. Oracle: `MBX-RS-01/02` in `cases/oracle-only/mailbox.golden` (`MailboxOracle.restartSendThrows`, public SPI executor;
-`check_mailbox_oracle.py --runs 3`: 98 cases, OK). Port: `actor/restart_send_tests.rs`,
-`cargo test -p rakka-actor --lib restart_send`, same script and same line.
+`check_mailbox_oracle.py --runs 3`: 98 cases, OK). Port of `MBX-RS-01` only: `actor/restart_send_tests.rs`,
+`cargo test -p rakka-actor --lib restart_send`, same script and same line. The table is the history of the first version.
 
 | Step | Production code | Result |
 |---|---|---|
@@ -67,8 +67,21 @@ Owner decision of 2026-11-28 (given to the agent in its task): an internal test 
 | RED 3 (RS-02) | the send throws what reading the exception throws | `timed out waiting for b restarted` |
 | GREEN 3 | `restart_survivor`: a `catch_unwind` per survivor | `2 passed`; 30 repeated runs, `2 passed` each |
 
-The one stand-in: Pekko's report fails because a `NoStackTrace` exception's `getMessage` throws. A Rakka `Throwable` cannot do
-that and there is no executor SPI, so the executors of the tests throw the crate-internal `UnreadableThrow`; no public path
-reaches `restarting <child>` in Rakka (AC-DSP-010, Q-DSP-8, proposed). The branch `slice/classic-restarting-child-1`
-(a payload whose `Drop` panics past the send guard) was not reused beyond the shape of `restart_survivor`.
-No mutant was run (Q-X-23).
+**After review (2026-11-28).** The first version stood in for Pekko's unreadable exception with a crate-internal
+`UnreadableThrow` type and a branch for it in `system_dispatch`: test scaffolding in production code, while only an
+internal executor exercising real production code was authorized. The type, the branch, the `MBX-RS-02` test and the mutant
+`unreadable-send-failure-is-reported-by-the-send` were removed; no other trigger replaces them.
+
+- `MBX-RS-02` stays in the golden and is **pending**: it needs the public executor SPI (AC-DSP-010, Q-DSP-8, proposed) and a
+  failure whose report cannot be read.
+- `restart_survivor` keeps its `catch_unwind` per survivor (`FaultHandling.scala:293-297`); its `Err` arm is **untested**
+  (RED 3 and GREEN 3 were observed with the removed scaffold). The mutants `survivor-restart-unwinds-through-the-parent` and
+  `unreportable-survivor-restart-is-not-published` are **open**: no test reaches them.
+- The branch is not unreachable from user code. By reading only, not run: a survivor that terminated but is still listed
+  takes `dead_system_message` (`cell.rs` ~572-575, outside the guard of `system_dispatch`), and a panic can come out of
+  that publication only through the `drop_guarded` leak (a second panic from the `Drop` of the caught payload escapes).
+- Same status (read, unconfirmed): the `register_for_execution` of `enqueue_user` (`cell.rs` ~598) is outside any guard.
+  None of these is fixed here.
+
+No mutant was run (Q-X-23). The branch `slice/classic-restarting-child-1` (a payload whose `Drop` panics past the send
+guard) was not reused beyond the shape of `restart_survivor`.

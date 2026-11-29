@@ -642,11 +642,11 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 ### Q-DSP-8 — Qué puede lanzar un executor del usuario cuando se migre el SPI ExecutorServiceConfigurator
 
 - **Estado:** propuesta (sin decisión del Owner)
-- **Evidencia:** actor/src/main/scala/org/apache/pekko/dispatch/Dispatcher.scala:146-171 ; actor/src/main/scala/org/apache/pekko/actor/dungeon/Dispatch.scala:136-148 ; actor/src/main/scala/org/apache/pekko/actor/dungeon/FaultHandling.scala:293-297 ; casos MBX-RS-01/02 de cases/oracle-only/mailbox.golden ; crates/rakka-actor/src/dispatch/dispatcher.rs UnreadableThrow
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/dispatch/Dispatcher.scala:146-171 ; actor/src/main/scala/org/apache/pekko/actor/dungeon/Dispatch.scala:136-148 ; actor/src/main/scala/org/apache/pekko/actor/dungeon/FaultHandling.scala:293-297 ; casos MBX-RS-01/02 de cases/oracle-only/mailbox.golden ; crates/rakka-actor/src/actor/cell.rs restart_survivor y system_dispatch
 - **Alternativas:** (a) execute puede lanzar un Throwable, que el envío trata como hoy; un fallo ilegible (getMessage que lanza) no se expone / (b) además una forma pública de lanzarlo / (c) execute sólo puede rechazar, con exclusión explícita
-- **Recomendación:** Sin decidir; (a) como base. Hoy el executor es interno y UnreadableThrow sólo lo lanzan los de los tests. Con (a) el Error restarting <child> sigue sin ser alcanzable desde código de usuario, y en Pekko 2.0.0 sí lo es
-- **Filas afectadas:** AC-DSP-010
-- **Unidades afectadas:** DSP
+- **Recomendación:** Sin decidir; (a) como base. Hoy el executor es interno y nada en Rakka produce un fallo ilegible: MBX-RS-02 queda pendiente. Con (a) no hay forma prevista de llegar al Error restarting <child> desde código de usuario, y en Pekko 2.0.0 sí la hay; tampoco es inalcanzable: por lectura (sin ejecutar) queda un camino con un hijo muerto aún listado, sólo a través de la fuga de drop_guarded
+- **Filas afectadas:** AC-DSP-010 ; AC-CELL-007.3 ; AC-CELL-007.4
+- **Unidades afectadas:** DSP ; CELL
 - **Origen:** classic-dispatch
 
 ### Q-DW-1 — Igualdad del mensaje Terminated y existenceConfirmed para actores ya muertos
