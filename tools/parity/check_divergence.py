@@ -2588,6 +2588,27 @@ MUTANTS = {
         "drop(dead);",
         "`DeathPactException.dead` cannot be extracted",
     ),
+    # --- `NoStackTrace` (Q-CELL-11). `kill-is-...` and `death-pact-...` are left to the replay of the `nst-*` cases, which
+    # arrive with NoStackTrace 2/2: without them the replay of 1/2 does not judge these two, so 1/2 must be merged with 2/2.
+    # `no-stack-trace-is-not-inherited` is a UNIT_MUTANTS entry. ---
+    "kill-is-no-no-stack-trace": (
+        "src/actor/fault.rs",
+        "\"org.apache.pekko.actor.ActorKilledException\" | \"org.apache.pekko.actor.DeathPactException\"\n",
+        "\"org.apache.pekko.actor.DeathPactException\"\n",
+        "a decider that classifies by `NoStackTrace` does not catch the `Kill`",
+    ),
+    "death-pact-is-no-no-stack-trace": (
+        "src/actor/fault.rs",
+        "\"org.apache.pekko.actor.ActorKilledException\" | \"org.apache.pekko.actor.DeathPactException\"\n",
+        "\"org.apache.pekko.actor.ActorKilledException\"\n",
+        "a decider that classifies by `NoStackTrace` does not catch the death pact",
+    ),
+    "no-stack-trace-is-not-inherited": (
+        "src/actor/fault.rs",
+        "class == NO_STACK_TRACE && has_no_stack_trace(name)",
+        "class == NO_STACK_TRACE && has_no_stack_trace(&self.class)",
+        "what is declared under `ActorKilledException` or `DeathPactException` is not a `NoStackTrace` (killed by a unit test, see UNIT_MUTANTS)",
+    ),
     "init-failure-carries-no-actor": (
         "src/actor/fault.rs",
         "self.payload = Some(Box::new(Payload::Initialization {\n            actor,\n            original_cause: None,\n        }));",
@@ -2856,6 +2877,7 @@ def classify_evaluation(ev):
 # Mutants that the replay cannot see because they need an interleaving of two threads: they are killed by a deterministic
 # unit test (no threads, no sleeps) that the harness runs instead of the replay.
 UNIT_MUTANTS = {
+    "no-stack-trace-is-not-inherited": ("actor::fault::tests", "the_kill_and_the_death_pact_are_no_stack_traces_beside_their_superclasses"),
     "interruption-reaches-the-supervisor-bare": ("test:classic_interrupted_exception", "an_interrupted_receive_reaches_the_supervisor_wrapped_and_the_actor_goes_on"),
     "interrupted-creation-is-an-ordinary-one": ("test:classic_interrupted_exception", "an_interrupted_creation_fails_the_initialization_and_stops_the_actor"),
     "interrupted-creation-can-be-made-again": ("test:classic_interrupted_exception", "an_interrupted_creation_is_not_made_again_by_resume_or_restart"),
