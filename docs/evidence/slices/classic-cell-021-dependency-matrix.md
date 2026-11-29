@@ -1,4 +1,4 @@
-# AC-CELL-021: specific semantic dependencies (row `partial`)
+# AC-CELL-021: specific semantic dependencies (row `done`)
 
 Owner instruction in the session (2026-11-28, verbatim): «Acepto el cierre mediante dependencias semánticas específicas, sin
 exigir que AC-SUP-001 esté completamente cerrado. Demostrá mediante una matriz de trazabilidad que cada cláusula de
@@ -48,7 +48,7 @@ restart of a survivor (`:295`, AC-CELL-007.4) and `handleChildTerminated` (`:336
 | 14 | `uid = self.path.uid`: the report names the incarnation | yes | the reference carries the uid: `children.rs:71-76`, `cell.rs:1081`; every decision, e.g. `ie-receive-restart`. Dropping a stale one is AC-SUP-002 |
 | 15 | The parent gets `Failed` as a system message, with no order against user messages | yes | `cell.rs:794`, `cell.rs:660-685`, `cell.rs:1071-1113`; `ie-receive-restart`. The clause promises no order; the priority is AC-CELL-013.1 |
 | 16 | A new system message object for each send | no | JVM list-node rule with no observable in this row; each send here moves a new value |
-| 17 | Condition: if the handling itself fails, emergency stop (`:217,:235-244`; AC-SUP-016, `partial`) | **not necessary** by trace (Q-SUP-13 still `proposed`) | no text of this row names it, but an interrupted `receive` can reach it through public SPI (below). Implemented: `cell.rs` `fail`, `emergency_stop`; `es-handling-fails`, `es-only-child-gone` |
+| 17 | Condition: if the handling itself fails, emergency stop (`:217,:235-244`; AC-SUP-016, `partial`) | **not necessary** by trace (Q-SUP-13, decided 2026-11-28: not a necessary dependency) | no text of this row names it, but an interrupted `receive` can reach it through public SPI (below). Implemented: `cell.rs` `fail`, `emergency_stop`; `es-handling-fails`, `es-only-child-gone` |
 | 18 | The failed message stays current for `preRestart` (`ActorCell.scala:572-578`) | yes | `cell.rs:849-855`, `cell.rs:1251-1256`; `ie-receive-restart` (`msg`) |
 | 19 | Receive timeout cancelled and rescheduled around a failed message (`:570,:582-584`) | no | no clause has a receive timeout |
 | 20 | Restart: a new instance takes over the mailbox; the failed message is not run again (`supervision.md:59-79`) | yes | `cell.rs:1239-1276`, `cell.rs:1365-1397`; `ie-receive-restart`, `ie-receive-twice` |
@@ -58,6 +58,8 @@ restart of a survivor (`:295`, AC-CELL-007.4) and `handleChildTerminated` (`:336
 | 24 | Dependency of AC-SUP-001, AC-CELL-013.1 (`partial`): system messages are handled | yes, only the delivery of `Failed` | `cell.rs:660-685`; `ie-escalated`. What that row lacks (its A1, Q-CELL-14: a user queue that throws) is no clause of AC-CELL-021 |
 
 ## The emergency stop (row 17): reachable from an interrupted `receive`
+
+Where this section says the question is undecided, that is its state before Q-SUP-13 was decided (see the closure at the end).
 
 A send can throw. `sendSystemMessage` catches what the dispatch throws and reports it (`Dispatch.scala:136-147,226-228`),
 but the report itself can throw: for a `NoStackTrace` exception it calls `getMessage` (`:143-146`). `suspendChildren`
@@ -79,6 +81,7 @@ reproduced and fixed (`classic-emergency-stop-red-green.md`).
 - The perpetrator taken from a `Failed` already handled, on paths other than those of row 7: no interrupted path of this row
   reaches it (`receive` has its own current message; a creation made again has stopped the old children).
 - The strategy of a cell with no instance: no clause decides without an instance.
+- Rows 10, 21 and 22 run `fault_suspend` and `fault_resume`, which send to the children while holding the children lock; by reading, what such a send throws bypasses `handleInvokeFailure` (`ActorCell.scala:542-544`) and can leave the actor wedged. And the `throwable_of` of `fail` is not guarded. Both need a second, independent failure (a send of the handling throwing), the same argument as row 17: no clause of this row makes a send throw. Both stay open on AC-SUP-001 and AC-SUP-016.
 
 ## Verdict (before the emergency stop was implemented)
 
@@ -111,3 +114,13 @@ only; the probe above saw the report, and is no recorded case).
 
 This is a reading, not an answer to Q-SUP-13, which stays `proposed`: AC-CELL-021 stays **`partial`** until the Owner answers
 it. Nothing else of the row is missing.
+
+## 2026-11-28: closure
+
+The two sections above that keep the row `partial` are earlier states. The Owner answered Q-SUP-13 (registered in
+`owner-decisions.tsv`, quoted there verbatim): AC-SUP-016 is implemented, and it is not a necessary semantic dependency of
+AC-CELL-021 provided this matrix and the independent review show it. Both do: the trace above, and two independent reviews of
+the emergency stop stack (`02d00460..e65cc9c4`, and its rework `56bffe5e..132d9987`) that found no clause of the row going
+through the `catch` and no other uncovered clause. Every applicable clause of the table is `verified`; the thread flag and A2
+stay excluded by Q-CELL-2; A1 is ported with `tell` instead of `ask`. AC-CELL-021 is **`done`**. AC-SUP-001 and AC-SUP-016
+stay `partial`, and no other row changes state.
