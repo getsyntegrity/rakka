@@ -449,6 +449,9 @@ fn two_drops_of_the_user_that_panic_do_not_abort_the_process() {
         .unwrap();
     let said = String::from_utf8_lossy(&child.stderr);
     assert!(child.status.success(), "{}: {said}", child.status);
+    // a filter that matches no test succeeds too: the scenario must have run
+    let ran = String::from_utf8_lossy(&child.stdout);
+    assert!(ran.contains("running 1 test\n"), "{ran}");
 }
 
 #[test]
