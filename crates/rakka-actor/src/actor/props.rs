@@ -349,6 +349,23 @@ impl ActorContext<'_> {
     }
 
     /// `context.actorOf(props, name)`.
+    ///
+    /// As with [`ActorSystem::actor_of_named`](crate::actor::system::ActorSystem::actor_of_named), an absent name cannot
+    /// be written (Q-REF-14), where a name can:
+    ///
+    /// ```no_run
+    /// # use rakka_actor::actor::props::{ActorContext, Props};
+    /// # fn create(context: &mut ActorContext, props: Props) {
+    /// let _ = context.actor_of_named(props, "kid");
+    /// # }
+    /// ```
+    ///
+    /// ```compile_fail,E0308
+    /// # use rakka_actor::actor::props::{ActorContext, Props};
+    /// # fn create(context: &mut ActorContext, props: Props) {
+    /// let _ = context.actor_of_named(props, None::<&str>);
+    /// # }
+    /// ```
     pub fn actor_of_named(
         &mut self,
         props: Props,

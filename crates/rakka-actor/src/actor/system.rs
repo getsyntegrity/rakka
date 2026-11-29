@@ -723,6 +723,23 @@ impl ActorSystem {
     }
 
     /// `system.actorOf(props, name)`.
+    ///
+    /// Pekko refuses a `null` name with `InvalidActorNameException("actor name must not be null")`. Here an absent name
+    /// cannot be written (Q-REF-14), where a name can:
+    ///
+    /// ```no_run
+    /// # use rakka_actor::actor::{props::Props, system::ActorSystem};
+    /// # fn create(system: &ActorSystem, props: Props) {
+    /// let _ = system.actor_of_named(props, "kid");
+    /// # }
+    /// ```
+    ///
+    /// ```compile_fail,E0308
+    /// # use rakka_actor::actor::{props::Props, system::ActorSystem};
+    /// # fn create(system: &ActorSystem, props: Props) {
+    /// let _ = system.actor_of_named(props, None::<&str>);
+    /// # }
+    /// ```
     pub fn actor_of_named(&self, props: Props, name: &str) -> Result<ActorRef, ActorError> {
         self.0
             .guardian

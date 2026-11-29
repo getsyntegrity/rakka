@@ -1,6 +1,8 @@
 // Derived from Apache Pekko 2.0.0 actor/src/main/scala/org/apache/pekko/actor/ActorRef.scala (Apache-2.0).
 //! `ActorRef` and the internal reference kinds of a local system.
 
+use std::cmp::Ordering;
+use std::fmt;
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
@@ -142,9 +144,36 @@ impl Hash for ActorRef {
     }
 }
 
+/// `ActorRef.compareTo` (`ActorRef.scala:123-131`): by path (`ActorPath.compareTo`), then by the signed uid.
+///
+/// [`ActorPath`] itself is not `Ord` because two roots with different addresses can have the same text; references are made
+/// only by local systems, whose names are validated, so here `Equal` and `==` agree.
+impl Ord for ActorRef {
+    fn cmp(&self, other: &Self) -> Ordering {
+        let (a, b) = (self.path(), other.path());
+        a.pekko_compare(b).then_with(|| a.uid().cmp(&b.uid()))
+    }
+}
+
+impl PartialOrd for ActorRef {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
 /// `ActorRef.toString`: `Actor[path#uid]`, without the `#uid` when the uid is undefined (`ActorRef.scala:186-188`).
-impl std::fmt::Debug for ActorRef {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl fmt::Display for ActorRef {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "Actor[{}]", self.path().to_serialization_format())
     }
 }
+
+/// The same text as `Display`.
+impl fmt::Debug for ActorRef {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(self, f)
+    }
+}
+
+#[cfg(test)]
+mod tests;

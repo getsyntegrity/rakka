@@ -301,5 +301,9 @@ final class UtilCoreOracle {
 
     // ---- Negative limits of Timeout (AC-UTIL-001)
     TimeoutLimitsOracle.register();
+
+    // ---- ErrorMessages (AC-UTIL-016.17): `private[pekko]`, public in the bytecode
+    run("EM-01 ErrorMessages.RemoteDeploymentConfigErrorPrefix",
+        () -> "[" + org.apache.pekko.util.ErrorMessages.RemoteDeploymentConfigErrorPrefix() + "]");
   }
 }

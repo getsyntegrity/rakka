@@ -53,6 +53,7 @@ final class Scenario {
     final Map<String, CopyOnWriteArrayList<String>> events = new ConcurrentHashMap<>();
     final CopyOnWriteArrayList<String> order = new CopyOnWriteArrayList<>(); // "label:msg", global receive order
     final Map<String, ActorRef> refs = new ConcurrentHashMap<>();
+    final Map<String, org.apache.pekko.actor.ActorSelection> selections = new ConcurrentHashMap<>(); // kept by `selection-text`
     final Map<String, List<String>> sent = new HashMap<>(); // target label -> messages sent by the harness thread
     final CountDownLatch gate = new CountDownLatch(1);
     final Map<String, java.util.concurrent.atomic.AtomicInteger> strategyCalls = new ConcurrentHashMap<>(); // `supervisorStrategy` calls per label
@@ -479,6 +480,7 @@ final class Scenario {
           case "watch-with": getContext().watchWith(ctx.refs.get((String) sp.get("target")), message(sp.get("msg"))); res = "\"ok\":true"; break;
           case "unwatch": getContext().unwatch(ctx.refs.get((String) sp.get("target"))); res = "\"ok\":true"; break;
           case "stop": getContext().stop(ctx.refs.get((String) sp.get("target"))); res = "\"ok\":true"; break;
+          case "selection-text": res = selectionText(ctx, sp, getContext().actorSelection((String) sp.get("path"))); break;
           case "select": getContext().actorSelection((String) sp.get("path")).tell(message(sp.get("msg")), getSelf()); res = "\"ok\":true"; break;
           default: throw new IllegalArgumentException("unknown command " + sp.get("c"));
         }
@@ -677,7 +679,8 @@ final class Scenario {
   }
 
   /**
-   * Uids are random. The text of a ref the scenario knows, {@code Actor[path#<its uid>]}, becomes {@code Actor[path#uid]}
+   * Uids are random. The text of a ref the scenario knows, {@code Actor[path#<its uid>]}, or of a selection anchored at it,
+   * {@code Anchor(path#<its uid>)}, shows {@code #uid}
    * ({@code #uid:<label>} when several incarnations share the path). A missing or foreign uid is left as printed, so it diverges.
    */
   private static String normalizeUids(String out, Map<String, ActorRef> refs) {
@@ -686,7 +689,8 @@ final class Scenario {
       ActorRef r = known.getValue();
       boolean reused = byLabel.values().stream().anyMatch(o -> o.path().equals(r.path()) && o.path().uid() != r.path().uid());
       if (r.path().uid() != 0)
-        out = out.replace("Actor[" + r.path() + "#" + r.path().uid() + "]", "Actor[" + r.path() + (reused ? "#uid:" + known.getKey() : "#uid") + "]");
+        for (String[] form : new String[][] {{"Actor[", "]"}, {"Anchor(", ")"}})
+          out = out.replace(form[0] + r.path() + "#" + r.path().uid() + form[1], form[0] + r.path() + (reused ? "#uid:" + known.getKey() : "#uid") + form[1]);
     }
     return out;
   }
@@ -704,6 +708,18 @@ final class Scenario {
 
   private static ActorRef ref(Ctx ctx, String label) {
     return "deadLetters".equals(label) ? ctx.system.deadLetters() : ctx.refs.get(label);
+  }
+
+  /** The result fields of the string forms of a selection, which `keep` also stores under a name. */
+  private static String selectionText(Ctx ctx, Map<String, Object> sp, org.apache.pekko.actor.ActorSelection s) {
+    if (sp.get("keep") != null) ctx.selections.put((String) sp.get("keep"), s);
+    return "\"ok\":true,\"toString\":" + Cli.Json.str(s.toString()) + ",\"format\":" + Cli.Json.str(s.toSerializationFormat())
+        + ",\"anchor\":" + Cli.Json.str(s.anchorPath().toString()) + ",\"pathString\":" + Cli.Json.str(s.pathString());
+  }
+
+  /** {@link #ref}, with `user` for the user guardian. */
+  private static ActorRef refOrGuardian(Ctx ctx, String label) {
+    return "user".equals(label) ? ((ExtendedActorSystem) ctx.system).guardian() : ref(ctx, label);
   }
 
   /** Waits until `cond` holds or the timeout elapses; returns whether it holds. */
@@ -963,6 +979,25 @@ final class Scenario {
           List<String> ev = new ArrayList<>(ctx.of((String) st.get("target")));
           java.util.Collections.sort(ev);
           return head + ",\"ok\":true,\"events\":[" + String.join(",", ev) + "]}";
+        }
+        case "ref-text": { // `toString` of each ref
+          List<String> texts = new ArrayList<>();
+          for (Object l : (List<Object>) st.get("refs")) texts.add(Cli.Json.str(refOrGuardian(ctx, (String) l).toString()));
+          return head + ",\"ok\":true,\"texts\":[" + String.join(",", texts) + "]}";
+        }
+        case "ref-order": { // `a.compareTo(b)`: uids are random, so for one path only whether the uid decided it is printed
+          ActorRef a = refOrGuardian(ctx, (String) st.get("a")), b = refOrGuardian(ctx, (String) st.get("b"));
+          int path = Integer.signum(a.path().compareTo(b.path()));
+          int order = Integer.signum(a.compareTo(b));
+          int byUid = Integer.signum(Integer.compare(a.path().uid(), b.path().uid()));
+          return head + ",\"ok\":true,\"path\":" + path + ",\"byPath\":" + (path != 0 && order == path) + ",\"byUid\":" + (path == 0 && order == byUid)
+              + ",\"equal\":" + (order == 0) + ",\"refEqual\":" + a.equals(b) + ",\"reverse\":" + (Integer.signum(b.compareTo(a)) == -order) + "}";
+        }
+        case "selection-text": // the string forms of `system.actorSelection(path)`
+          return head + "," + selectionText(ctx, st, system.actorSelection((String) st.get("path"))) + "}";
+        case "selection-compare": { // `a.equals(b)` and whether the hash codes agree, of two kept selections
+          org.apache.pekko.actor.ActorSelection a = ctx.selections.get((String) st.get("a")), b = ctx.selections.get((String) st.get("b"));
+          return head + ",\"ok\":true,\"equals\":" + a.equals(b) + ",\"sameHash\":" + (a.hashCode() == b.hashCode()) + "}";
         }
         case "compare-refs": {
           ActorRef a = ctx.refs.get((String) st.get("a")), b = ctx.refs.get((String) st.get("b"));
