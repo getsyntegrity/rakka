@@ -1,7 +1,8 @@
 # Matrices de trazabilidad: AC-UTIL-001 y AC-DW-010 (2026-11-29)
 
-Resultado: **AC-DW-010 pasa a `done`; AC-UTIL-001 sigue `partial` por Q-UTIL-30**. Una revisión independiente aprobó
-AC-DW-010. No se ejecutaron el runner de gates, cobertura, `cargo deny`, replay completo ni mutantes.
+Resultado: **AC-DW-010 pasa a `done`; AC-UTIL-001 sigue `partial` por Q-UTIL-30**. Sobre AC-DW-010, una revisión
+independiente concluyó que puede ser `done` una vez pasen los gates; el cambio se integra solo después del gate.
+No se ejecutaron el runner de gates, cobertura, `cargo deny`, replay completo ni mutantes.
 Tras las correcciones de revisión, en el commit `7c50ae32`: `cargo test -p rakka-actor` (1150 pasan, 0 fallan),
 `cargo clippy --workspace --all-targets -- -D warnings`, `cargo fmt --all --check`, `tools/package/check.py` (`failures=0`) y
 `python3.12 -m unittest discover -s tools/gates -p test_mutant_patterns.py` (8 pasan).
