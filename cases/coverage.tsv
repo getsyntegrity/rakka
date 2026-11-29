@@ -3406,6 +3406,9 @@ co-0060	oracle-config-origin	AC-CFG-017.2	cited
 co-0061	oracle-config-origin	AC-CFG-017.2	cited
 co-0062	oracle-config-origin	AC-CFG-017.2	cited
 co-0063	oracle-config-origin	AC-CFG-017.2	cited
+co-0064	oracle-config-origin	AC-UTIL-002.5	cited
+co-0065	oracle-config-origin	AC-UTIL-002.5	cited
+co-0066	oracle-config-origin	AC-UTIL-002.5	cited
 es-handling-fails	scenario-emergency-stop	AC-SUP-016	cited
 es-only-child-gone	scenario-emergency-stop	AC-SUP-016	cited
 mb-0043	oracle-mailbox	AC-CELL-030,AC-SUP-017	cited

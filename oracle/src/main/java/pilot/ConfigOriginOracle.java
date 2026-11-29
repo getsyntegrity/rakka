@@ -50,6 +50,11 @@ final class ConfigOriginOracle {
     // the duration unit `m` and the long unit names the DUR-* cases of ConfigHoconOracle lack, through getDuration
     {"dur", "x = 5 m"}, {"dur", "x = 5m"}, {"dur", "x = 6000000 nanos"}, {"dur", "x = 7000000 nanoseconds"},
     {"dur", "x = 8000 micros"}, {"dur", "x = 9000 microseconds"}, {"dur", "x = 2 seconds"},
+    // toString of a Deploy whose strings are read from its configuration (Q-CFG-39): environment value alone, partial
+    // and nested, and none
+    {"deploy", "dispatcher = ${RAKKA_ENV_TEXT}\nmailbox = plain"},
+    {"deploy", "dispatcher = d\nmailbox = p-${RAKKA_ENV_TEXT}\no { l = [v, [q${RAKKA_ENV_TEXT}]] }"},
+    {"deploy", "dispatcher = d\nmailbox = m\no { l = [v] }"},
   };
 
   private static String call(String getter, String hocon) {
@@ -70,6 +75,8 @@ final class ConfigOriginOracle {
       case "nested" -> c.getInt("x.y") + "";
       case "subint" -> c.getConfig("x").getInt("y") + "";
       case "render" -> c.root().render(ConfigRenderOptions.defaults().setShowEnvVariableValues(false));
+      case "deploy" -> new org.apache.pekko.actor.Deploy("/a", c, org.apache.pekko.routing.NoRouter$.MODULE$,
+          org.apache.pekko.actor.NoScopeGiven$.MODULE$, c.getString("dispatcher"), c.getString("mailbox")).toString();
       case "valid" -> {
         c.checkValid(ConfigFactory.parseString("x { y = 1 }"));
         yield "valid";

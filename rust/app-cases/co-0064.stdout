@@ -1,0 +1,1 @@
+deploy | dispatcher = ${RAKKA_ENV_TEXT}\u000Amailbox = plain -> ok Deploy(/a, Config(SimpleConfigObject({"dispatcher":"abc","mailbox":"plain"})), NoRouter, NoScopeGiven, abc, plain, Set())

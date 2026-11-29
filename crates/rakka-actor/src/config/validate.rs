@@ -189,7 +189,7 @@ fn render_value(v: &Val, indent: usize, out: &mut String) {
             out.push_str(&format!("{pad}]"));
         }
         // Typesafe Config shows a concatenation that holds a variable; hiding it is a security difference (Q-CFG-37)
-        Kind::Str(_) if v.holds_env => out.push_str("\"<env variable>\""),
+        Kind::Str(_) if v.holds_env => out.push_str(&quote(super::HIDDEN_ENV)),
         Kind::Subst(s) => out.push_str(&s.display()),
         Kind::Concat(pieces) => {
             let parts: Vec<String> = pieces
