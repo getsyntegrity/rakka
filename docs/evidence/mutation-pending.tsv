@@ -155,3 +155,4 @@ slice/classic-s100-supervision-2	-	498	deferred-messages-run-after-the-rest-of-t
 slice/classic-s100-supervision-3	-	499	survivors-are-restarted-in-reverse-name-order	none	499 not run (Q-X-23); the whole corpus (cases changed), test-only and recorded cases (characterisation, no RED); expected to be killed by sv-restart-name-order: expected, not executed	PENDING
 slice/classic-s100-slice5-1	-	506	none	none	506 not run (Q-X-23); test-only change under tests/ (characterisation) and docs	PENDING
 slice/classic-s100-slice5-2	-	506	none	none	506 not run (Q-X-23); src/actor/behavior.rs (new), cell.rs and props.rs changed; its mutants are registered on part 4	PENDING
+slice/classic-s100-slice5-2b	-	506	none	none	506 not run (Q-X-23); src/actor/cell.rs and props.rs changed (one drop guard per behavior)	PENDING
