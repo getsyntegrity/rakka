@@ -1,7 +1,10 @@
 # Matrices de trazabilidad: AC-UTIL-001 y AC-DW-010 (2026-11-29)
 
-Resultado: **AC-DW-010 pasa a `done` (pendiente de revisión independiente); AC-UTIL-001 sigue `partial` por Q-UTIL-30**.
-No se ejecutaron gates, cobertura, replay completo ni mutantes, y no hubo revisión independiente.
+Resultado: **AC-DW-010 pasa a `done`; AC-UTIL-001 sigue `partial` por Q-UTIL-30**. Una revisión independiente aprobó
+AC-DW-010. No se ejecutaron el runner de gates, cobertura, `cargo deny`, replay completo ni mutantes.
+Tras las correcciones de revisión, en el commit `7c50ae32`: `cargo test -p rakka-actor` (1150 pasan, 0 fallan),
+`cargo clippy --workspace --all-targets -- -D warnings`, `cargo fmt --all --check`, `tools/package/check.py` (`failures=0`) y
+`python3.12 -m unittest discover -s tools/gates -p test_mutant_patterns.py` (8 pasan).
 
 Rutas abreviadas: `Timeout.scala` = `actor/src/main/scala/org/apache/pekko/util/Timeout.scala`; `DeathWatch.scala` =
 `actor/src/main/scala/org/apache/pekko/actor/dungeon/DeathWatch.scala`; el código y los tests son de `crates/rakka-actor`.
@@ -57,10 +60,23 @@ Para cerrar: respuesta del Owner a Q-UTIL-30.
 | remotos primero | DeathWatch.scala:144-158 | - | trasladada a AC-DW-012 (Q-X-26) |
 | suscripción a `AddressTerminated` | DeathWatch.scala:160-162,242-264 | - | trasladada a AC-DW-012 (Q-X-26) |
 
-Los dos tests (`src/actor/death_notification_tests.rs`) usan una celda real sin arrancar y watchers sustituidos que
-registran los mensajes de sistema; la integración con actores reales son los casos w11 y w20. La conducta ya existía: **no
-se observó RED** (no se altera producción para forzarlo). Mutantes `the-parent-is-told-twice-about-the-death` y
-`watched-by-is-kept-when-a-send-throws` registrados, sin ejecutar (`docs/evidence/mutation-pending.tsv`).
+Los dos tests (`src/actor/death_notification_tests.rs`) son **de integración** según `docs/testing-policy.md` §1 (crean un
+`ActorSystem` real); viven en `src/` porque necesitan internos `pub(crate)` y privados de la celda. Frontera sustituida: la
+celda es real pero no se arranca, y su padre y sus watchers son referencias que registran los mensajes de sistema. La
+notificación entre actores en ejecución son los casos w11 y w20. El sistema se termina en un `Drop`, también si el test
+falla. La conducta ya existía: **no se observó RED** (no se altera producción para forzarlo). Mutantes
+`the-parent-is-told-twice-about-the-death` y `watched-by-is-kept-when-a-send-throws` registrados, sin ejecutar
+(`docs/evidence/mutation-pending.tsv`).
+
+GREEN en el commit `7c50ae32517e968dddc6266bfa3562bf91f1a32b`, `cargo test -p rakka-actor --lib death_notification_tests`:
+
+```text
+running 2 tests
+test actor::cell::death_notification_tests::every_watcher_but_the_parent_is_notified_and_watched_by_is_emptied ... ok
+test actor::cell::death_notification_tests::watched_by_is_emptied_even_when_a_send_throws ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 734 filtered out; finished in 0.00s
+```
 
 Identificación de la fila responsable de las cláusulas remotas: el contrato de AC-DW-012 ya citaba `tellWatchersWeDied`.
 Dependencia: AC-DW-001 `done`; Q-X-25 no interviene. Q-DW-2 acompaña a las cláusulas trasladadas.
