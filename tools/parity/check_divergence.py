@@ -2976,6 +2976,16 @@ MUTANTS = {
         'for survivor in survivors {\n            self.restart_survivor',
         'for survivor in survivors.into_iter().rev() {\n            self.restart_survivor',
         'the survivors of a restart are told to restart from the last name to the first (sv-restart-name-order)'),
+    'unbecome-keeps-the-current-behavior': (
+        'src/actor/behavior.rs',
+        'return Ok(self.entries.pop().into_iter().collect());',
+        'return Ok(Vec::new());',
+        'unbecome with a behavior below leaves the current one (bc-ctor-stack-popped)'),
+    'become-never-discards-the-old-behavior': (
+        'src/actor/behavior.rs',
+        'if discard_old {',
+        'if false && discard_old {',
+        'become stacks even with discardOld (bc-stack-and-discard)'),
 }
 
 # Mutants of the Python tools (tools/parity): killed by the unit tests of the tool, no replay needed.
