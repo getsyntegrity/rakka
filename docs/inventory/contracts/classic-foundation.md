@@ -3844,7 +3844,7 @@ Falta para cerrar: (1) `util::frequency_sketch`, `util::recency_list` y `util::t
 
 **Dependencias.** AC-PATH-001, java.net.URI.
 
-**Equivalente Rust propuesto y diferencias observables.** Parser propio del subconjunto RFC 2396 (`uri.rs`, implementado) + `address_from_uri_string(&str) -> Result<Address, MalformedUrl>`. Diferencia a decidir: licencia del código portado de OpenJDK (Q-PATH-6).
+**Equivalente Rust propuesto y diferencias observables.** Parser propio del subconjunto RFC 2396 (`uri.rs`, sala limpia, Q-PATH-6) + `Address::parse(&str) -> Result<Address, AddressParseError>` (`MalformedUrl` | `NumberFormat`, Q-PATH-7).
 
 **Aserciones.**
 - A1 `AddressFromURIString("pekko://my_sys@host:1234") == Address("pekko","my_sys",Some("host"),Some(1234))`: ActorPathSpec.scala:40-43.
@@ -3877,7 +3877,7 @@ Falta para cerrar: (1) `util::frequency_sketch`, `util::recency_list` y `util::t
 
 **Dependencias.** AC-PATH-004 (java.net.URI).
 
-**Equivalente Rust propuesto y diferencias observables.** `relative_actor_path(&str) -> Option<Vec<String>>` (implementado).
+**Equivalente Rust propuesto y diferencias observables.** `relative_actor_path_elements(&str) -> Result<Option<Vec<String>>, NumberFormatError>` (implementado, Q-PATH-7).
 
 **Aserciones.**
 - A1 `foo` -> [foo]: RelativeActorPathSpec.scala:28-30.
@@ -3909,7 +3909,7 @@ Falta para cerrar: (1) `util::frequency_sketch`, `util::recency_list` y `util::t
 
 **Dependencias.** AC-PATH-004, AC-PATH-005 (PathUtils).
 
-**Equivalente Rust propuesto y diferencias observables.** Función de parseo usada por `ActorPath::from_string` (implementada).
+**Equivalente Rust propuesto y diferencias observables.** `actor_path_extractor(&str) -> Result<Option<(Address, Vec<String>)>, NumberFormatError>` (`#[doc(hidden)]`), usada por `actorSelection`; `ActorPath::from_string` aplica la misma regla.
 
 **Aserciones.**
 - A1 `pekko://my_sys@host:1234/some/ref` -> Address + [some, ref]: observado vía `fromString(...).toString`: ActorPathSpec.scala:30-33 (oráculo SPEC-APS-32).
