@@ -841,8 +841,13 @@ impl ActorCell {
             st.failed.set_failed(None); // `perpetrator` above still holds it
             (std::mem::take(&mut st.restart_stats), perpetrator)
         };
-        drop_guarded(children);
-        drop_guarded(restarts);
+        // each reference under a guard of its own: a second panicking `Drop` while the first one unwinds aborts the process
+        let kept = children.children(); // so that dropping the container frees no cell
+        drop(children);
+        kept.into_iter().for_each(drop_guarded);
+        restarts
+            .into_iter()
+            .for_each(|(child, _)| drop_guarded(child));
         drop_guarded(perpetrator);
         if let Err(payload) = stopped {
             resume_unwind(payload);
