@@ -638,7 +638,7 @@ mod lazy_single_case {
         let mut unique = ids.clone();
         unique.sort_unstable();
         unique.dedup();
-        assert_eq!((ids.len(), unique.len()), (567, 567));
+        assert_eq!((ids.len(), unique.len()), (572, 572));
     }
 
     /// Every concurrent case, the expensive script and a sample of the others (each single-case evaluation re-runs the cheap cases, which is slow in a debug build): each checked

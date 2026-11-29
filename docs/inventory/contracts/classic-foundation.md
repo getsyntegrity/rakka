@@ -1852,6 +1852,7 @@ AC-UTIL-006.4 sigue `partial` por Q-UTIL-24 (`++` entre iteradores).
 
 **Decisiones.** Ninguna.
 
+**Actualización 2026-11-29 (Pekko 2.0.0).** El consumidor que escribe el texto es `RemoteActorRefProvider.scala:491`, no `LocalActorRefProvider`; el adaptador Typed lo reconoce por prefijo (`ActorRefFactoryAdapter.scala:53,67`). Rust: `util::error_messages::REMOTE_DEPLOYMENT_CONFIG_ERROR_PREFIX`; caso uc-0568.
 
 ---
 
@@ -2420,6 +2421,8 @@ Desviación deliberada de la correspondencia: ningún elemento interno cambia de
 
 
 **Actualización P04 (2026-11-18, Pekko 2.0.0).** `UnsynchronizedByteArrayInputStream.skip(n)` ya no avanza el `n` completo: avanza `min(n, restante)` y devuelve ese número (`skip(2^40)` no lanza `ArithmeticException`; ST-03), `available` nunca es negativo, y el constructor con rango usa aritmética long; nuevos `readAllBytes`, `readNBytes`, `skipNBytes` (EOFException) y `transferTo` (ST-06). Texto de `read` con rango inválido: `Range [off, off + len) out of bounds for length n`. `ByteBufferCleaner` es privada del paquete y no se mide; Q-UTIL-25 propuesta; fila `partial`. Casos uc-0530..uc-0536.
+
+**Actualización 2026-11-29.** ByteBufferCleaner: propósito satisfecho por `Drop` (Q-UTIL-25), con pruebas. Casos uc-0569..uc-0572. Sigue `partial`: Q-UTIL-31 (proposed). En 2.0.0 `ByteBufferCleaner` ya no tiene la variante Java 8.
 
 ---
 
@@ -3148,6 +3151,7 @@ Desviación deliberada de la correspondencia: ningún elemento interno cambia de
 
 **Decisiones.** Q-UTIL-8, Q-UTIL-21 (aceptada).
 
+**Actualización 2026-11-29.** La fila no necesita ninguna cláusula pendiente de AC-CFG-012.1 (Q-X-25); DeployerSpec.scala:163-182 y :216-229 portados. Evidencia: docs/evidence/slices/classic-s100-cheap-cfg-012-2.md.
 
 ---
 
@@ -3927,13 +3931,13 @@ Desviación deliberada de la correspondencia: ningún elemento interno cambia de
 
 **Dependencias.** AC-PATH-004, AC-PATH-005 (PathUtils).
 
-**Equivalente Rust propuesto y diferencias observables.** `actor_path_extractor(&str) -> Result<Option<(Address, Vec<String>)>, NumberFormatError>`, privada del crate y usada por `actorSelection`; `ActorPath::from_string` aplica la misma regla. Diferencia: en Pekko `ActorPathExtractor` es un objeto público (Address.scala:222); la superficie pública en Rust está sin decidir (Q-PATH-8, proposed).
+**Equivalente Rust propuesto y diferencias observables.** `actor_path_extractor(&str) -> Result<Option<(Address, Vec<String>)>, NumberFormatError>`, pública; la usan `actorSelection` y `ActorPath::from_string`. El registro de la respuesta del Owner a Q-PATH-8 está pendiente (la decisión sigue proposed).
 
 **Aserciones.**
 - A1 `pekko://my_sys@host:1234/some/ref` -> Address + [some, ref]: observado vía `fromString(...).toString`: ActorPathSpec.scala:30-33 (oráculo SPEC-APS-32).
 - A2 lo mismo con `akka://`: ActorPathSpec.scala:35-38 (SPEC-APS-37).
 - A3 casos límite: oráculo FS-* (*no afirmados por spec*).
-- A4 `pekko://sys@[::1.2.3.99999999999]:1/user/a` -> NumberFormatException, no None: oráculo 2.0.0 AP-NFE-01, fixture `tests/fixtures/pekko-2.0.0-actor-path-extractor.txt` (*no afirmado por spec*).
+- A4 `pekko://sys@[::1.2.3.99999999999]:1/user/a` -> NumberFormatException, no None: oráculo 2.0.0 AP-NFE-01 (caso pa-0443 y fixture `tests/fixtures/pekko-2.0.0-actor-path-extractor.txt`) (*no afirmado por spec*).
 
 **Oráculo.** Sí, con jars oficiales Pekko 1.7.1 + JDK 11 (tools/oracle/path-address.jsh, golden crates/rakka-actor/tests/oracle/path-address.golden, 405 líneas); NO es Pekko compilado de upstream/pekko. Los ids SPEC-APS-<n> corresponden a la línea <n> de ActorPathSpec.
 
