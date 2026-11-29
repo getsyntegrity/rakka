@@ -48,7 +48,8 @@ Rust no puede expresar la entrada (`std::time::Duration` no tiene signo) y `of`/
 `Timeout::of(-i64::MAX, Nanoseconds)` es válido (uc-0554) mientras `create` de la misma duración falla (CREATE-01).
 
 Dependencias parciales: ninguna (la fila no depende de otra), así que Q-X-25 no interviene.
-Para cerrar: respuesta del Owner a Q-UTIL-30.
+Q-UTIL-30 (Owner 2026-11-29, owner-decisions.tsv): la fila sigue `partial` salvo que se demuestren las tres condiciones de null.
+Para cerrar falta demostrar que no hay situación equivalente alcanzable y que no se pierde comportamiento observable, o que el Owner autorice la entrada (alternativa (b)).
 
 ## AC-DW-010
 
