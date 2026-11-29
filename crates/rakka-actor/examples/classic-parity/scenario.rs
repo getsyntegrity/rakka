@@ -28,7 +28,8 @@ use rakka_actor::actor::system::{ActorSystem, Settings};
 use rakka_actor::actor::{ActorError, ActorRef, ErrorClass, NumberFormatError};
 use rakka_actor::dispatch::{Failed, Terminated};
 use rakka_actor::event::{
-    Channel, DeadLetter, DebugEvent, ErrorEvent, UnhandledMessage, WarningEvent,
+    Channel, DeadLetter, DebugEvent, ErrorEvent, SuppressedDeadLetter, UnhandledMessage,
+    WarningEvent,
 };
 
 /// How long an `await-*` step waits for its condition (override with `SCENARIO_AWAIT_MS`, e.g. when debugging).
@@ -73,6 +74,11 @@ enum Event {
         payload: String,
     },
     DeadLetter {
+        msg: Msg,
+        sender: String,
+        recipient: String,
+    },
+    SuppressedDeadLetter {
         msg: Msg,
         sender: String,
         recipient: String,
@@ -240,15 +246,20 @@ impl Event {
                 sender,
                 recipient,
             }
+            | Event::SuppressedDeadLetter {
+                msg,
+                sender,
+                recipient,
+            }
             | Event::Unhandled {
                 msg,
                 sender,
                 recipient,
             } => {
-                o.push_str(if matches!(self, Event::DeadLetter { .. }) {
-                    "{\"ev\":\"dead-letter\""
-                } else {
-                    "{\"ev\":\"unhandled\""
+                o.push_str(match self {
+                    Event::DeadLetter { .. } => "{\"ev\":\"dead-letter\"",
+                    Event::SuppressedDeadLetter { .. } => "{\"ev\":\"suppressed-dead-letter\"",
+                    _ => "{\"ev\":\"unhandled\"",
                 });
                 o.push_str(",\"msg\":");
                 msg_json(&mut o, msg);
@@ -1540,6 +1551,16 @@ impl Actor for Collector {
                 },
             );
             true
+        } else if let Some(d) = msg.downcast_ref::<SuppressedDeadLetter>() {
+            self.ctx.add(
+                &self.label,
+                Event::SuppressedDeadLetter {
+                    msg: msg_of(&d.message),
+                    sender: path_str(&d.sender),
+                    recipient: path_str(&d.recipient),
+                },
+            );
+            true
         } else if let Some(e) = msg.downcast_ref::<ErrorEvent>() {
             let text = e.message.as_deref().unwrap_or("null");
             if text.starts_with(&self.prefix) {
@@ -2030,6 +2051,8 @@ fn step(
             }
             let channel = match label("channel").as_deref() {
                 Some("dead-letters") => Channel::DeadLetter,
+                Some("suppressed-dead-letters") => Channel::SuppressedDeadLetter,
+                Some("all-dead-letters") => Channel::AllDeadLetters,
                 Some("errors" | "logs") => Channel::Error,
                 _ => Channel::UnhandledMessage,
             };

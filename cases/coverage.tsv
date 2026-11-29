@@ -3464,3 +3464,8 @@ nst-state-unmarked	scenario-no-stack-trace	AC-SUP-017	cited
 sv-restart-name-order	scenario-creation-restart	AC-CELL-007.3	cited
 cf-prestart-retries	scenario-creation-restart	AC-CELL-002.2	cited
 cf-prestart-restart-ok	scenario-creation-restart	AC-CELL-002.2	cited
+sdl-pill-to-stopped	scenario-suppressed-dead-letters	AC-CELL-011,AC-CELL-013.3,AC-MBX-021,AC-REF-016	cited
+sdl-to-dead-letters	scenario-suppressed-dead-letters	AC-REF-016	cited
+sdl-terminate-of-stopped	scenario-suppressed-dead-letters	AC-CELL-013.3,AC-MBX-021	cited
+sdl-pill-pending-close	scenario-suppressed-dead-letters	AC-CELL-011,AC-CELL-013.3	cited
+sdl-notice-dead-watcher	scenario-suppressed-dead-letters	AC-CELL-013.3	cited
