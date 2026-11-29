@@ -288,8 +288,8 @@ MUTANTS = {
     ),
     "failure-inside-a-suspension-does-not-count": (
         "src/actor/cell.rs",
-        "self.status.suspend(); // suspendNonRecursive\n        for k in self\n",
-        "if !self.status.is_suspended() {\n            self.status.suspend();\n        }\n        for k in self\n",
+        "self.status.suspend(); // suspendNonRecursive\n        // a snapshot",
+        "if !self.status.is_suspended() {\n            self.status.suspend();\n        }\n        // a snapshot",
         "a failure of an already suspended actor does not add a suspension, so one resume lets it run (killed by a unit test, see UNIT_MUTANTS)",
     ),
     "recursive-suspension-does-not-stack": (
@@ -495,8 +495,8 @@ MUTANTS = {
     ),
     "failure-does-not-suspend-mailbox": (
         'src/actor/cell.rs',
-        '        self.status.suspend(); // suspendNonRecursive\n        for k in self\n',
-        '        for k in self\n',
+        '        self.status.suspend(); // suspendNonRecursive\n        // a snapshot',
+        '        // a snapshot',
         "the failed actor keeps processing its mailbox while its supervisor decides",
     ),
     # --- slice 3b, part 2: OneForOneStrategy, directives, restart limit ---
