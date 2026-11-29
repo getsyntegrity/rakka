@@ -200,3 +200,56 @@ impl io::Read for UnsynchronizedByteArrayInputStream {
         Ok(count)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    use super::*;
+    use crate::util::byte_string::ByteString;
+
+    /// UnsynchronizedByteArrayInputStreamSpec "not copy the backing array": bytes handed over are read where they are.
+    #[test]
+    fn a_stream_over_handed_over_bytes_reads_the_same_allocation() {
+        let array = b"abc".to_vec();
+        let address = array.as_ptr();
+
+        let stream = UnsynchronizedByteArrayInputStream::from_bytes(Bytes::from(array));
+
+        assert_eq!(stream.data.as_ptr(), address);
+    }
+
+    /// An allocation that tells when it is freed.
+    struct TracksRelease(Vec<u8>, Arc<AtomicBool>);
+
+    impl AsRef<[u8]> for TracksRelease {
+        fn as_ref(&self) -> &[u8] {
+            &self.0
+        }
+    }
+
+    impl Drop for TracksRelease {
+        fn drop(&mut self) {
+            self.1.store(true, Ordering::SeqCst);
+        }
+    }
+
+    /// What `ByteBufferCleaner.clean` is for (to release the memory now, not at some later collection) is what the last
+    /// drop does; unlike `clean`, nothing that can still read the memory is left behind.
+    #[test]
+    fn the_memory_is_released_when_its_last_reader_is_dropped_and_not_before() {
+        let released = Arc::new(AtomicBool::new(false));
+        let tracked = TracksRelease(b"abcdef".to_vec(), released.clone());
+        let value = ByteString::from_bytes(Bytes::from_owner(tracked));
+        let part = value.slice(1, 3);
+        let stream = value.as_input_stream();
+
+        drop(value);
+        assert!(!released.load(Ordering::SeqCst));
+        drop(part);
+        assert!(!released.load(Ordering::SeqCst));
+        drop(stream);
+        assert!(released.load(Ordering::SeqCst));
+    }
+}

@@ -565,3 +565,8 @@
 {"name": "uc-0565", "args": ["util-core-case"], "stdin": "TO-NEG-OVER HOURS"}
 {"name": "uc-0566", "args": ["util-core-case"], "stdin": "TO-NEG-MAX DAYS"}
 {"name": "uc-0567", "args": ["util-core-case"], "stdin": "TO-NEG-OVER DAYS"}
+{"name": "uc-0568", "args": ["util-core-case"], "stdin": "EM-01 ErrorMessages.RemoteDeploymentConfigErrorPrefix"}
+{"name": "uc-0569", "args": ["util-core-case"], "stdin": "ST-07 seeded script 7 over every operation of the unsynchronized stream"}
+{"name": "uc-0570", "args": ["util-core-case"], "stdin": "ST-08 seeded script 11 over every operation of the unsynchronized stream"}
+{"name": "uc-0571", "args": ["util-core-case"], "stdin": "ST-09 seeded script 13 over every operation of the unsynchronized stream"}
+{"name": "uc-0572", "args": ["util-core-case"], "stdin": "ST-10 seeded script 17 over every operation of the unsynchronized stream"}

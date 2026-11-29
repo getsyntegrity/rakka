@@ -66,7 +66,7 @@
 
 ## P04 UTIL-BYTES
 
-9 filas; 11 decisiones distintas en sus filas: 7 respondidas, 0 bloqueantes, 4 propuestas.
+9 filas; 12 decisiones distintas en sus filas: 7 respondidas, 0 bloqueantes, 5 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -81,6 +81,7 @@
 | Q-UTIL-23 | propuesta | 2: AC-UTIL-006.1, AC-UTIL-006.4 | Bloquea: AC-UTIL-006.1 (`partial`: mensaje de `apply`/`head`/`last` sobre un valor compacto y del vacío). | — | `classic-foundation` |
 | Q-UTIL-24 | propuesta | 1: AC-UTIL-006.4 | — | — | `classic-foundation` |
 | Q-UTIL-26 | propuesta | 1: AC-UTIL-006.8 | — | — | `classic-foundation` |
+| Q-UTIL-31 | propuesta | 1: AC-UTIL-022 | Bloquea el cierre de AC-UTIL-022. | — | `classic-foundation` |
 
 ## P05 UTIL-GLOB
 
@@ -166,7 +167,7 @@
 
 ## P10 CFG-DEPLOY
 
-3 filas; 8 decisiones distintas en sus filas: 6 respondidas, 0 bloqueantes, 2 propuestas.
+3 filas; 9 decisiones distintas en sus filas: 7 respondidas, 0 bloqueantes, 2 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -176,6 +177,7 @@
 | Q-UTIL-8 | accepted (2026-11-18): aceptar (c). Autoriza no reproducir makePattern bit a bit. | 1: AC-CFG-012.2 | Bloquea: nada si se adopta (a) o (c) con Glob como referencia; el Owner sólo debe autorizar que makePattern NO se reproduzca bit a bit (AC-UTIL-023). | — | `classic-foundation` |
 | Q-X-2 | accepted_with_changes (2026-11-18): aceptar (A). El error de nombre no registrado es ConfigurationException del crate, como en Pekko. | 2: AC-CFG-012.1, AC-CFG-013 | — | — | `transversal` |
 | Q-X-21 | accepted (2026-11-27): ACCEPTED, alternativa (c). La paridad observable estricta se establece como principio transversal de toda la migración de Apache Pekko a Rakka. Replicar la… | 3: AC-CFG-012.1, AC-CFG-012.2, AC-CFG-013 | Bloquea: el cierre de AC-CFG-013, AC-CFG-012.1, AC-CFG-012.2 y AC-UTIL-009 hasta que cada diferencia desaparezca o quede bloqueada por una dependencia. Reversible. | — | `classic-foundation` |
+| Q-X-25 | accepted (2026-11-29): Cierre por dependencias semánticas específicas, generalizado a todo el inventario Classic. «Generalizo este criterio a todo el inventario Classic. Un contrato… | 1: AC-CFG-012.2 | — | — | `classic-foundation` |
 | Q-CFG-35 | propuesta | 1: AC-CFG-013 | Bloquea: el cierre de AC-CFG-013; puede avanzar: todo el comportamiento de datos. Reversible. Propuesta de sustitución por la instrucción del Owner del 2026-11-20: Q-X-21 (paridad observable estricta); esta ficha se conserva por… | — | `classic-foundation` |
 | Q-CFG-36 | propuesta | 1: AC-CFG-012.1 | Bloquea: el cierre de AC-CFG-012.1; puede avanzar: todo el resto. Reversible. Propuesta de sustitución por la instrucción del Owner del 2026-11-20: Q-X-21 (paridad observable estricta); esta ficha se conserva por trazabilidad. | — | `classic-foundation` |
 
@@ -296,11 +298,12 @@
 
 ## P18 CELL-HIJOS
 
-6 filas; 4 decisiones distintas en sus filas: 1 respondidas, 0 bloqueantes, 3 propuestas.
+6 filas; 5 decisiones distintas en sus filas: 2 respondidas, 0 bloqueantes, 3 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
 | Q-REF-14 | accepted_with_changes (2026-11-29): Nombre null (AC-REF-009.1): no aplicable sólo si se demuestran las tres condiciones. «Autorizo clasificar como no aplicables los casos de null en nombres,… | 1: AC-REF-009.1 | — | — | `classic-foundation` |
+| Q-X-25 | accepted (2026-11-29): Cierre por dependencias semánticas específicas, generalizado a todo el inventario Classic. «Generalizo este criterio a todo el inventario Classic. Un contrato… | 1: AC-REF-009.2 | — | — | `classic-foundation` |
 | Q-MBX-11 | propuesta | 1: AC-CELL-015.1 | — | — | `classic-dispatch` |
 | Q-REF-13 | propuesta | 1: AC-REF-010 | Bloquea el cierre de AC-REF-010. | — | `classic-cell` |
 | Q-REF-6 | propuesta | 1: AC-REF-019 | Bloquea: la validación (no la `impl`) de AC-REF-001.x, AC-REF-019 y AC-CELL-031. | Puede avanzar: toda la implementación. | `classic-cell` |
@@ -488,10 +491,11 @@
 
 ## P29 REF-SELECCION
 
-6 filas; 6 decisiones distintas en sus filas: 1 respondidas, 0 bloqueantes, 5 propuestas.
+6 filas; 7 decisiones distintas en sus filas: 2 respondidas, 0 bloqueantes, 5 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
+| Q-X-25 | accepted (2026-11-29): Cierre por dependencias semánticas específicas, generalizado a todo el inventario Classic. «Generalizo este criterio a todo el inventario Classic. Un contrato… | 1: AC-REF-026 | — | — | `classic-foundation` |
 | Q-X-3 | accepted (2026-11-18): aceptar (A). | 1: AC-REF-011 | — | — | `transversal` |
 | Q-REF-10 | propuesta | 1: AC-REF-014 | Bloquea el cierre de AC-REF-014. | — | `classic-cell` |
 | Q-REF-11 | propuesta | 1: AC-REF-014 | Bloquea el cierre de AC-REF-014. | — | `classic-cell` |
@@ -1166,4 +1170,4 @@ Una agrupación (estado `group`) no admite respuesta ni impide cerrar. Estas fil
 
 ## Totales
 
-Total de pares unidad–decisión: 609 (321 respondidas, 0 bloqueantes, 288 propuestas).
+Total de pares unidad–decisión: 613 (324 respondidas, 0 bloqueantes, 289 propuestas).
