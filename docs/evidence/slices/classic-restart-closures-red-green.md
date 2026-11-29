@@ -78,9 +78,9 @@ internal executor exercising real production code was authorized. The type, the 
   (RED 3 and GREEN 3 were observed with the removed scaffold). The mutants `survivor-restart-unwinds-through-the-parent` and
   `unreportable-survivor-restart-is-not-published` are **open**: no test reaches them.
 - The branch is not unreachable from user code. By reading only, not run: a survivor that terminated but is still listed
-  takes `dead_system_message` (`cell.rs` ~572-575, outside the guard of `system_dispatch`), and a panic can come out of
+  takes `dead_system_message` (`cell.rs` ~590-593, outside the guard of `system_dispatch`), and a panic can come out of
   that publication only through the `drop_guarded` leak (a second panic from the `Drop` of the caught payload escapes).
-- Same status (read, unconfirmed): the `register_for_execution` of `enqueue_user` (`cell.rs` ~598) is outside any guard.
+- Same status (read, unconfirmed): the `register_for_execution` of `enqueue_user` (`cell.rs` ~616) is outside any guard.
   None of these is fixed here.
 
 No mutant was run (Q-X-23). The branch `slice/classic-restarting-child-1` (a payload whose `Drop` panics past the send

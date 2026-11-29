@@ -4,14 +4,14 @@
 
 use std::collections::hash_map::Entry;
 use std::collections::{HashMap, VecDeque};
-use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 
 use crate::actor::ActorPath;
 use crate::actor::actor_ref::{ActorRef, InternalActorRef};
 use crate::actor::children::{Children, SuspendReason};
-use crate::actor::fault::{Throwable, throw};
+use crate::actor::fault::{NO_STACK_TRACE, Throwable, throw};
 use crate::actor::props::{
     Actor, ActorContext, ActorIdentity, AnyMessage, Identify, Kill, PoisonPill, Props,
 };
@@ -198,6 +198,21 @@ fn logged_message(failure: &Throwable) -> Option<String> {
         }
         _ => cause.message.clone(),
     }
+}
+
+/// `Logging.stackTraceFor` for a `NoStackTrace` exception: its class and message. The other form is a JVM stack trace, which a
+/// failure here does not have: nothing is appended (Q-SUP-14).
+fn no_stack_trace_text(failure: &Throwable) -> String {
+    let without_stack_trace = [
+        "scala.util.control.NoStackTrace",
+        "org.apache.pekko.actor.ActorKilledException",
+        "org.apache.pekko.actor.DeathPactException",
+    ];
+    if !without_stack_trace.iter().any(|class| failure.is_a(class)) {
+        return String::new();
+    }
+    let message = failure.message.as_deref().unwrap_or("null");
+    format!(" ({}: {message})", failure.class)
 }
 
 /// `new RejectedExecutionException`.
@@ -550,12 +565,15 @@ impl ActorCell {
     }
 
     /// `ActorCell.handleException` for a failed dispatch (`Dispatch.scala:136-148`): the sender swallows the exception and reports
-    /// it, naming an interrupted send apart.
+    /// it, naming an interrupted send apart. The report of a `NoStackTrace` repeats its message.
     fn swallow_failed_send(&self, cause: Throwable) {
         let message = if cause.is_interruption() {
-            "interrupted during message send"
+            "interrupted during message send".to_owned()
+        } else if cause.is_a(NO_STACK_TRACE) {
+            let said = cause.message().unwrap_or("null");
+            format!("swallowing exception during message send: {said}")
         } else {
-            "swallowing exception during message send"
+            "swallowing exception during message send".to_owned()
         };
         report_dispatch_failure(
             &self.system.events,
@@ -563,7 +581,7 @@ impl ActorCell {
                 cause,
                 log_source: self.path.to_string(),
                 log_class: self.log_class(),
-                message: Some(message.to_owned()),
+                message: Some(message),
             },
         );
     }
@@ -742,7 +760,24 @@ impl ActorCell {
     /// `handleInvokeFailure(childrenNotToSuspend, t)`: it has no `isFailed` guard, so every failure suspends and reports. `failed_child`
     /// sent the `Failed` being processed: unless this actor was already failed it becomes the perpetrator and, having suspended itself, is
     /// not suspended again. `still_suspended` are the survivors of a restart that failed: not resumed since the failure that caused it.
+    /// What the handling itself throws is the emergency stop.
     fn fail(
+        self: &Arc<Self>,
+        cause: Throwable,
+        failed_child: Option<ActorRef>,
+        still_suspended: &[ActorRef],
+    ) {
+        // AssertUnwindSafe: no lock of the cell is held across a send, and the cell that was left halfway is stopped for good
+        let handled = catch_unwind(AssertUnwindSafe(|| {
+            self.suspend_and_report(cause.clone(), failed_child, still_suspended);
+        }));
+        if let Err(payload) = handled {
+            self.emergency_stop(&cause, throwable_of(payload));
+        }
+    }
+
+    /// The `try` of `handleInvokeFailure`.
+    fn suspend_and_report(
         self: &Arc<Self>,
         cause: Throwable,
         failed_child: Option<ActorRef>,
@@ -758,13 +793,11 @@ impl ActorCell {
             }
         };
         self.status.suspend(); // suspendNonRecursive
-        for k in self
-            .children
-            .lock()
-            .unwrap()
-            .children()
-            .into_iter()
-            .filter(|k| Some(k) != skipped.as_ref() && !still_suspended.contains(k))
+        // a snapshot: a send to a dead child runs user code (the queues of the `DeadLetter` subscribers)
+        let children = self.children.lock().unwrap().children();
+        for k in children
+            .iter()
+            .filter(|k| Some(*k) != skipped.as_ref() && !still_suspended.contains(k))
         {
             k.send_system(SystemMessage::Suspend); // suspendChildren
         }
@@ -772,6 +805,43 @@ impl ActorCell {
             child: self.self_ref(),
             cause: Throwable::reported_to_supervisor(cause),
         });
+    }
+
+    /// The `catch` of `handleInvokeFailure` (`FaultHandling.scala:235-244`): `failure` could not be handled because of
+    /// `thrown`, so the supervisor is not asked; the children are stopped and the actor terminates without waiting for them.
+    fn emergency_stop(self: &Arc<Self>, failure: &Throwable, thrown: Throwable) {
+        let message = format!(
+            "emergency stop: exception in failure handling for class {}{}",
+            failure.class,
+            no_stack_trace_text(failure)
+        );
+        self.publish_caused_error(thrown, Some(message));
+        // `try children.foreach(stop) finally finishTerminate()`
+        // AssertUnwindSafe: `stop_actor` holds no lock across a send
+        let stopped = catch_unwind(AssertUnwindSafe(|| {
+            let children = self.children.lock().unwrap().children();
+            for child in &children {
+                self.stop_actor(child);
+            }
+        }));
+        // no `setTerminated()` here: `postStop` still sees the children and may create one more
+        self.finish_terminate();
+        // only now: each child holds its parent, so what a dead cell still holds of a child would keep both from ever being
+        // freed (Pekko relies on the GC): the children, their restart statistics and the perpetrator of an escalation. They
+        // are dropped outside the locks, because the last reference to a cell takes the user's values with it
+        let children = std::mem::replace(&mut *self.children.lock().unwrap(), Children::Terminated);
+        let (restarts, perpetrator) = {
+            let mut st = self.st.lock().unwrap();
+            let perpetrator = st.failed.perpetrator();
+            st.failed.set_failed(None); // `perpetrator` above still holds it
+            (std::mem::take(&mut st.restart_stats), perpetrator)
+        };
+        drop_guarded(children);
+        drop_guarded(restarts);
+        drop_guarded(perpetrator);
+        if let Err(payload) = stopped {
+            resume_unwind(payload);
+        }
     }
 
     pub(crate) fn current_sender(&self) -> Option<ActorRef> {
@@ -2040,5 +2110,24 @@ mod fault_create_tests {
             "java.lang.AssertionError: assertion failed"
         );
         assert!(refused.is_a("java.lang.Error") && !refused.is_a("java.lang.Exception"));
+    }
+}
+
+#[cfg(test)]
+mod no_stack_trace_text_tests {
+    use super::*;
+
+    /// `Logging.stackTraceFor` (`Logging.scala:1165-1167`); `ActorKilledException` is `NoStackTrace` (`Actor.scala:177`).
+    #[test]
+    fn a_no_stack_trace_exception_is_named_with_its_message_and_any_other_adds_nothing() {
+        let killed = "org.apache.pekko.actor.ActorKilledException";
+        assert_eq!(
+            no_stack_trace_text(&Throwable::new(killed, Some("Kill"))),
+            format!(" ({killed}: Kill)")
+        );
+        let silent =
+            Throwable::new("a.Quiet", None).with_superclasses(["scala.util.control.NoStackTrace"]);
+        assert_eq!(no_stack_trace_text(&silent), " (a.Quiet: null)");
+        assert_eq!(no_stack_trace_text(&Throwable::illegal_state("boom")), "");
     }
 }

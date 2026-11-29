@@ -35,6 +35,8 @@ mod path_address_cases;
 mod path_case;
 #[path = "../examples/classic-parity/provider_selection_cases.rs"]
 mod provider_selection_cases;
+#[path = "../examples/classic-parity/refusing.rs"]
+mod refusing;
 #[path = "../examples/classic-parity/scenario.rs"]
 mod scenario;
 #[path = "../examples/classic-parity/scheduler_cases.rs"]
