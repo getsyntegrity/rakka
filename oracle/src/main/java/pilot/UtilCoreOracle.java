@@ -298,5 +298,8 @@ final class UtilCoreOracle {
 
     // ---- Refinement 01 (C-BUG-01): timeouts too large for an Instant
     QueuesOracle.registerUnboundedTimeouts();
+
+    // ---- Negative limits of Timeout (AC-UTIL-001)
+    TimeoutLimitsOracle.register();
   }
 }

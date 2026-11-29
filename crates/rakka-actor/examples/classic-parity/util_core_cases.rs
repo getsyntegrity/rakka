@@ -671,6 +671,19 @@ pub fn rust_lines_for(only: Option<&str>) -> Vec<(String, String)> {
         ));
     }
 
+    // ---- Negative limits of Timeout (AC-UTIL-001), `TimeoutLimitsOracle`. Its `TO-NEG-CREATE-*` cases are not
+    // produced: `std::time::Duration` has no sign (Q-UTIL-30).
+    for (name, unit, max) in UNITS {
+        let at_min = Timeout::of(-max, unit)
+            .map_or_else(|e| err(&e), |t| ok(format!("length={} {}", -max, nanos(t))));
+        for (id, line) in [
+            (format!("TO-NEG-MAX {name}"), at_min),
+            (format!("TO-NEG-OVER {name}"), of(-max - 1, unit)),
+        ] {
+            lines.push((id.clone(), format!("{id} -> {line}")));
+        }
+    }
+
     lines
 }
 
