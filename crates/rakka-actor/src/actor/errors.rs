@@ -56,7 +56,8 @@ java_error!(
     "MalformedURLException"
 );
 java_error!(
-    /// `java.lang.NumberFormatException`, from `Integer.valueOf` on an uid.
+    /// `java.lang.NumberFormatException`: from `Integer.valueOf` on an uid, or from `new URI` on an out-of-range IPv4 octet
+    /// embedded in an IPv6 literal.
     NumberFormatError,
     "NumberFormatException"
 );
