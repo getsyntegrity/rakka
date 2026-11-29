@@ -4,7 +4,7 @@ es-only-child-gone	scenario-emergency-stop	AC-SUP-016	cited
 fp-dead-letter-fails-while-terminating	scenario-fault-propagation	AC-SUP-001,AC-SUP-016	cited
 fp-queue-reads-on-resume	scenario-fault-propagation	AC-SUP-001	cited
 fp-queue-reads-on-suspend	scenario-fault-propagation	AC-SUP-001	cited
-fp-restart-survivor-send-fails	scenario-fault-propagation	AC-SUP-001,AC-CELL-007.4	cited
+fp-restart-survivor-send-fails	scenario-fault-propagation	AC-SUP-001,AC-CELL-007.3,AC-CELL-007.4	cited
 fp-resume-send-fails	scenario-fault-propagation	AC-SUP-001	cited
 fp-suspend-send-fails	scenario-fault-propagation	AC-SUP-001	cited
 fp-system-message-failure-keeps-the-perpetrator	scenario-fault-propagation	AC-SUP-001	cited

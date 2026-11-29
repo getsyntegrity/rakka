@@ -1324,7 +1324,7 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Estado:** propuesta (sin decisión del Owner)
 - **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/dungeon/FaultHandling.scala:130-153,214-245 ; crates/rakka-actor/src/actor/cell.rs `fault_resume` ; casos fp-resume-send-fails (Pekko 2.0.0 y Rakka)
 - **Alternativas:** (a) mantener la conducta de Pekko / (b) divergir: avisar a cada hijo por separado en resumeChildren (como finishRecreate), informando lo que lance / (c) divergir: no volver a suspender en el manejo del fallo a los hijos que no recibieron el Resume
-- **Recomendación:** (a), implementada: es la conducta de Pekko 2.0.0. El Owner pidió verificar que ningún actor quede suspendido indefinidamente por fallos de propagación, y éste es el único camino hallado en que ocurre; sólo se conoce un disparador patológico. Mientras no se responda AC-SUP-001 sigue partial
+- **Recomendación:** (a), implementada: es la conducta de Pekko 2.0.0. El Owner pidió verificar que ningún actor quede suspendido indefinidamente por fallos de propagación; éste es el camino reproducido y grabado en que ocurre y sólo se conoce un disparador patológico. No se afirma que sea el único: leído en el código, sin confirmar (sin test ni caso), podrían dejarlo suspendido un padre que reinicia o termina y espera a un hijo cuando lanza el envío de terminate() a un hijo muerto aún listado o el unwatch a un vigilado muerto (cell.rs `terminate`; FaultHandling.scala:180-212 se lee igual), y un lanzamiento dentro de watched_actor_terminated antes de handle_child_terminated. Mientras no se responda AC-SUP-001 sigue partial
 - **Filas afectadas:** AC-SUP-001
 - **Unidades afectadas:** SUP
 - **Origen:** classic-cell
