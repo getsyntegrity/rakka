@@ -50,6 +50,59 @@ and `mb-0042` diverged (`ie-post-stop`, `ie-pre-restart` and `ie-post-restart` a
 `ActorModelSpec` sequence test (`messages_between_two_interruptions_are_all_processed`) was written after the code: no RED.
 The `dequeue`/`hasMessages` difference above is Q-CELL-14 (proposed).
 
+## Closing AC-CELL-021 (2026-11-28)
+
+Owner instruction in the session (2026-11-28): «D — AC-CELL-021: completar los dos casos pendientes y cerrar el contrato
+únicamente cuando todas sus cláusulas y dependencias estén verificadas.»
+
+Recorded from Pekko 2.0.0 (JDK 17), 30 of 30 runs identical to the recording on the oracle and on Rakka. Rakka already
+matched: **characterisation, no RED, no production change**.
+
+| Clause of the row | Cases (`cases/scenario-interrupted.jsonl`) |
+|---|---|
+| `receive` throws: the parent is told `ActorInterruptedException(cause)` | `ie-receive-restart`, `ie-receive-resume`, `ie-subclass`, `ie-escalated`; thrown by the decider: `ie-decider` |
+| Its message is that of the cause (none included) | `ie-receive-twice`, `ie-no-message` |
+| The other messages are still processed | `ie-receive-twice`, `ie-receive-restart` |
+| A1, `ActorModelSpec.scala:423-456` | `ie-receive-twice` (its sequence and "Ping!"), `tests/classic_interrupted_exception.rs` |
+| Creation: `ActorInitializationException(self, "interruption during creation", e)` | `ie-prestart-stop`, `ie-constructor-stop` |
+| Its `self` (`getActor`) | `ie-prestart-actor`, `ie-ctor-actor` |
+| `setFailedFatally` | `ie-create-resume`, `ie-create-restart` |
+| The children of an interrupted actor are suspended (dependency AC-SUP-001, `FaultHandling.scala:225`) | `ie-child-suspended` (added after the review of `0215b899`, characterisation; made deterministic, see below) |
+| `handleNonFatalOrInterruptedException` (`FaultHandling.scala:353-359`): what each caller does with it | `ie-decider` (system message), `ie-pre-restart`, `ie-post-restart`, `ie-post-stop`; `receive`: the first row |
+| The thread is marked interrupted again (`:353-359`, `ActorCell.scala:680`); A2 (`:458-478`) | excluded by Q-CELL-2 |
+
+The row is **`partial`**. The Owner accepted closing through specific semantic dependencies, but whether the emergency stop
+(`FaultHandling.scala:235-244`, AC-SUP-016) is a necessary dependency of it is undecided (Q-SUP-13): see
+`classic-cell-021-dependency-matrix.md`.
+
+The `ActorInterruptedException` that the spec asserts on its `ask` (`ActorModelSpec.scala:103-106`) is sent by the test
+actor itself before it throws; what supervision does with the exception is what the logs subscription observes.
+
+Dependency AC-SUP-001, still `partial`. The clauses of it that this row uses are those marked "yes" in the matrix: rows
+1-3, 5-10, 12-15, 18 and 20-24 (catching, suspension of the actor and of its children, the failed mark, `Failed` to the
+parent and its delivery, the current message, restart and resume, the assertions). Rows 4, 11, 16 and 19 are not used, and
+neither is what the matrix lists under "What else AC-SUP-001 lacks". Row 17, the emergency stop
+(`FaultHandling.scala:235-244`), is **undecided** (Q-SUP-13): it is reachable from an interrupted `receive` when the failure
+handling itself throws (`EmergencyStopProbe.java`), and Rakka does not implement it.
+
+## `ie-child-suspended`: why it mismatched, and the fix
+
+The recording mismatched the oracle in 3 of 430 runs (70 of 1000, 24 in parallel, when reproduced). Fixed in the harness,
+with no production change. The first item is the cause shown by the runs below; the second is another possible race, closed
+as well:
+
+1. A thrown `InterruptedException` leaves the interrupt flag on the worker (`FaultHandling.scala:353-359`,
+   `ForkJoinExecutorConfigurator.scala:86-87`). When the same worker then ran the supervisor, the decider's wait on the hold
+   ended at once, so the decision was **not held** and the child was resumed. `awaitHold` (`oracle/.../Scenario.java`) now
+   waits with the flag cleared and restores it.
+2. An idle child could still be between `shouldProcessMessage` and `dequeue` (`Mailbox.scala:283-284`) of its previous
+   turn (source reading). The child is now inside the `receive` of "block" when its parent fails, and is released after the
+   decision is taken: it handles the queued `Suspend` before any other user message (`:285-290`).
+
+Re-recorded from Pekko 2.0.0. Identical to the recording: 2200 of 2200 oracle runs and 2100 of 2100 Rust runs (2000 of
+each 32 in parallel, the rest one at a time). With the new scenario and the old hold, 1023 of 2000 oracle runs mismatched.
+The 24 recorded cases that use a hold: 480 of 480 oracle runs identical (20 each).
+
 ## Observed with one-off probes (not committed, not recorded)
 
 JDK 17 and Pekko 2.0.0 on the default dispatcher, a one-thread fork-join and a one-thread thread pool; the same sequence in

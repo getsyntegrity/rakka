@@ -334,7 +334,7 @@
 
 ## P21 SUP-FALLO
 
-11 filas; 11 decisiones distintas en sus filas: 9 respondidas, 0 bloqueantes, 2 propuestas.
+11 filas; 12 decisiones distintas en sus filas: 9 respondidas, 0 bloqueantes, 3 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -348,6 +348,7 @@
 | Q-X-4 | accepted_with_changes (2026-11-18): aceptar (A). virtualize y virtual-thread-start-number se aceptan y se ignoran con un warning. minimum-runnable sigue el default de 2.0.0 (-1). | 1: AC-SUP-010 | — | — | `transversal` |
 | Q-X-5 | accepted_with_changes (2026-11-18): aceptar (A). Documentar que con panic=abort no hay supervisión de panics. | 2: AC-SUP-001, AC-SUP-016 | — | — | `transversal` |
 | Q-MBX-17 | propuesta | 1: AC-SUP-001 | — | — | `classic-dispatch` |
+| Q-SUP-13 | propuesta | 2: AC-CELL-021, AC-SUP-016 | — | — | `classic-cell` |
 | Q-SUP-4 | propuesta | 1: AC-SUP-018 | — | — | `classic-cell` |
 
 ## P22 CELL-REINICIO-PARADA
@@ -372,7 +373,7 @@
 | Q-REF-10 | propuesta | 1: AC-CELL-011 | Bloquea el cierre de AC-REF-014. | — | `classic-cell` |
 | Q-REF-2 | propuesta | 1: AC-CELL-002.2 | Bloquea: `impl` de AC-REF-008 y la parte reflexiva de AC-REF-007.1/.2; AC-CELL-002.2 sólo en el texto de InstantiationException. | Puede avanzar: Props con closure + trait ActorFactory, AC-CELL-002.1, AC-CELL-026. | `classic-cell` |
 | Q-SUP-10 | propuesta | 1: AC-CELL-007.1 | — | — | `classic-cell` |
-| Q-SUP-11 | propuesta | 1: AC-CELL-007.2 | — | — | `classic-cell` |
+| Q-SUP-11 | propuesta | 2: AC-CELL-007.2, AC-CELL-007.4 | — | — | `classic-cell` |
 
 ## P23 DW-VIGILANCIA
 
@@ -1133,4 +1134,4 @@ Una agrupación (estado `group`) no admite respuesta ni impide cerrar. Estas fil
 
 ## Totales
 
-Total de pares unidad–decisión: 576 (294 respondidas, 0 bloqueantes, 282 propuestas).
+Total de pares unidad–decisión: 577 (294 respondidas, 0 bloqueantes, 283 propuestas).

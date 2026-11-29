@@ -3311,6 +3311,7 @@ rc-resume-mid-restart	scenario-restart-closures	AC-CELL-007.2,AC-CELL-013.2	cite
 rc-dying-child-fails	scenario-restart-closures	AC-CELL-013.2	cited
 rc-watch-mid-restart	scenario-restart-closures	AC-CELL-013.2	cited
 rc-supervise-mid-restart	scenario-restart-closures	AC-CELL-013.2	cited
+rc-ctor-and-hook-fail	scenario-restart-closures	AC-CELL-007.4	cited
 ie-receive-restart	scenario-interrupted	AC-CELL-021,AC-SUP-017	cited
 ie-receive-resume	scenario-interrupted	AC-CELL-021,AC-SUP-017	cited
 ie-no-message	scenario-interrupted	AC-CELL-021,AC-SUP-017	cited
@@ -3324,6 +3325,10 @@ ie-create-restart	scenario-interrupted	AC-CELL-021,AC-SUP-011	cited
 ie-pre-restart	scenario-interrupted	AC-CELL-007.1	cited
 ie-post-restart	scenario-interrupted	AC-CELL-007.4	cited
 ie-post-stop	scenario-interrupted	AC-CELL-009	cited
+ie-receive-twice	scenario-interrupted	AC-CELL-021	cited
+ie-prestart-actor	scenario-interrupted	AC-CELL-021	cited
+ie-ctor-actor	scenario-interrupted	AC-CELL-021	cited
+ie-child-suspended	scenario-interrupted	AC-CELL-021	cited
 ld-restart	scenario-lifecycle-debug	AC-CELL-007.1,AC-CELL-007.3,AC-CELL-023	cited
 ld-restart-off	scenario-lifecycle-debug	AC-CELL-023	cited
 ld-pre-restart-throws	scenario-lifecycle-debug	AC-CELL-007.1,AC-CELL-007.3	cited
