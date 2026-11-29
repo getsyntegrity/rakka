@@ -34,3 +34,15 @@ GREEN: mismo código de test, `config::tests` completo en verde.
 `CARGO_PKG_NAME`, que `cargo test` siempre define, hace de secreto: ningún test modifica el entorno.
 
 Mutantes registrados y no ejecutados (Q-X-23): ver `mutation-pending.tsv`.
+
+## Cómo distingue el replay la diferencia aprobada
+
+`cases/approved-differences.tsv`, una fila por caso: id, decisión, documento y la salida exacta de Rakka. El caso se
+ejecuta y la grabación de Typesafe Config no se toca. `replay.py`, `replay_subset.py` y `tests/recorded_pekko.rs`:
+
+- sólo aceptan esa salida, con el código de salida grabado; cualquier otra es una divergencia;
+- fallan si la fila sobra: el caso coincide con Pekko, no existe, o la salida aprobada es la grabada;
+- la cuentan aparte (`+ N approved difference`): ni acierto ni divergencia.
+
+Ninguna herramienta exige que la decisión esté en `owner-decisions.tsv`: sólo que su id exista en `register.tsv`.
+RED (2026-11-28), `test_approved_differences.py` antes de la implementación: `FAILED (failures=3, errors=4)`.

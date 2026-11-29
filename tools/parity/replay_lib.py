@@ -7,6 +7,10 @@ by the harness with an explicit error (exit 2, stdout empty, stderr naming the d
 A second, separate category is NA:Q-CFG-30 (decision Q-CFG-30): a divergence that is only the JDK 17 bug in
 `Double.toString`, recognised by its signature (na_q_cfg_30.py), never by case id. It is reported apart and is
 neither a pass nor a divergence.
+
+A third one is the approved difference (cases/approved-differences.tsv): a case, listed by id with its decision, where
+Rakka must print exactly the listed text instead of Pekko's. The case runs and its recording stays; any other output
+diverges, and a mark on a case that does not need it fails. Reported apart.
 """
 import contextlib, csv, dataclasses, fcntl, hashlib, json, os, re, shutil, subprocess, time
 
@@ -299,6 +303,9 @@ def confirm_applicable_divergence(mutant_binary, case, timeout=120):
         return DivergenceConfirmation(False, f"the single-case replay output was rejected: {result.problem}")
     if result.failures != [case]:
         return DivergenceConfirmation(False, "the single-case replay passes this case: the full replay would not fail it")
+    mark = load_approved_differences().get(case)
+    if mark and is_approved_output(mutant_binary, case, mark):
+        return DivergenceConfirmation(False, "the output is the approved difference, which is not an applicable divergence")
     recorded, produced = case_outputs(mutant_binary, case)
     if na_q_cfg_30.is_q_cfg_30(recorded, produced):
         return DivergenceConfirmation(False, "the difference is only the NA:Q-CFG-30 signature, which is not an applicable divergence")
@@ -326,6 +333,51 @@ def read_bytes(path):
         return source_file.read()
 
 
+def load_approved_differences():
+    """-> {case: row} of cases/approved-differences.tsv (next to the NOT_APPLICABLE list); empty when there is none."""
+    path = os.path.join(os.path.dirname(NA_FILE), "approved-differences.tsv")
+    if not os.path.isfile(path):
+        return {}
+    with open(path, encoding="utf-8", newline="") as fh:
+        rows = list(csv.DictReader(fh, delimiter="\t", quoting=csv.QUOTE_NONE))
+    for r in rows:
+        assert r["case"] and r["decision"] and r["link"] and r["expected_stdout"], f"{path}: incomplete row {r}"
+    return {r["case"]: r for r in rows}
+
+
+def run_recording(binary, base):
+    """Runs `binary` as the recording at `base` says: arguments, stdin and the environment it adds."""
+    import tomllib
+    with open(base + ".toml", "rb") as recording_file:
+        recording = tomllib.load(recording_file)
+    environment = {**os.environ, **recording.get("env", {}).get("add", {})}
+    run = subprocess.run([binary, *recording["args"]], input=read_bytes(base + ".stdin"), env=environment, capture_output=True, timeout=60)
+    return recording, run
+
+
+def is_approved_output(binary, case, mark, cases_dir=None):
+    """True only when `binary` ends as the recording did and prints exactly the approved text, which is not Pekko's."""
+    base = os.path.join(cases_dir or os.path.join(ROOT, "rust", "app-cases"), case)
+    expected = (mark["expected_stdout"] + "\n").encode()
+    if expected == read_bytes(base + ".stdout"):
+        return False
+    recording, run = run_recording(binary, base)
+    return run.returncode == recording["status"]["code"] and run.stdout == expected
+
+
+def judge_approved_differences(binary, marks, failing, cases_dir=None):
+    """-> (the marked cases that diverge exactly as approved, problems of the other marks)."""
+    approved, problems = [], []
+    for case, mark in marks.items():
+        if case not in failing:
+            problems.append(f"approved difference {case}: the replay matches Pekko or has no such case (stale mark)")
+        elif is_approved_output(binary, case, mark, cases_dir):
+            approved.append(case)
+        else:
+            problems.append(f"approved difference {case}: the output is not the approved one")
+    return approved, problems
+
+
 def load_recorded_args(base):
     import tomllib
     with open(base + ".toml", "rb") as recording_file:
@@ -343,10 +395,7 @@ def rejects_explicitly(binary, case):
 def case_outputs(binary, case):
     """-> (recorded Pekko stdout, stdout of `binary` for the same input) of a recorded case."""
     base = os.path.join(ROOT, "rust", "app-cases", case)
-    args = load_recorded_args(base)
-    recorded = read_bytes(base + ".stdout")
-    produced = subprocess.run([binary, *args], input=read_bytes(base + ".stdin"), capture_output=True, timeout=60)
-    return recorded, produced.stdout
+    return read_bytes(base + ".stdout"), run_recording(binary, base)[1].stdout
 
 
 DEMONSTRATION_RUNS = 2
@@ -389,23 +438,24 @@ def evaluate(binary, result):
         reason = result.problem or "output not understood"
         tail = (result.stdout.strip() or result.stderr.strip())[-200:]
         return dict(ok=None, line=f"replay output rejected: {reason}; exit {result.returncode}; {tail}", applicable_failing=[], na_problems=[],
-                    passed=None, total=None, na_q_cfg_30=[], other_na=0)
+                    passed=None, total=None, na_q_cfg_30=[], other_na=0, approved=[])
     passed, total = result.passed, result.total
     na = load_not_applicable()
     failing = result.failures if passed < total else []
     unexplained = [c for c in failing if c not in na]
     na_q_cfg_30_cases = [c for c in unexplained if na_q_cfg_30.is_q_cfg_30(*case_outputs(binary, c))]
-    applicable_failing = [c for c in unexplained if c not in na_q_cfg_30_cases]
-    problems = []
+    approved, problems = judge_approved_differences(binary, load_approved_differences(), failing)
+    applicable_failing = [c for c in unexplained if c not in na_q_cfg_30_cases and c not in approved]
     for case in na:
         if case not in failing:
             problems.append(f"{case}: listed as NOT_APPLICABLE but the replay matches it (stale list)")
         if not rejects_explicitly(binary, case):
             problems.append(f"{case}: the harness did not reject the out-of-domain input explicitly")
-    applicable_total = total - len(na) - len(na_q_cfg_30_cases)
+    applicable_total = total - len(na) - len(na_q_cfg_30_cases) - len(approved)
     applicable_passed = applicable_total - len(applicable_failing)
+    apart = f" + {len(approved)} approved difference" if approved else ""
     line = (f"{applicable_passed}/{applicable_total} applicable + {len(na_q_cfg_30_cases)} NA:Q-CFG-30 + "
-            f"{len(na)} not applicable (diverge {len(applicable_failing)})")
+            f"{len(na)} not applicable{apart} (diverge {len(applicable_failing)})")
     return dict(ok=not applicable_failing and not problems, line=line, applicable_failing=applicable_failing,
                 na_problems=problems, passed=applicable_passed, total=applicable_total,
-                na_q_cfg_30=na_q_cfg_30_cases, other_na=len(na))
+                na_q_cfg_30=na_q_cfg_30_cases, other_na=len(na), approved=approved)
