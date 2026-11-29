@@ -179,7 +179,13 @@ impl Actor for Parent {
         let (run, resume) = (self.run.clone(), self.resume);
         OneForOneStrategy::new(3, move |cause: &Throwable| {
             let class = cause.class().rsplit('.').next().unwrap_or_default();
-            run.log(format!("failed:{class}"));
+            let root = cause
+                .cause()
+                .filter(|_| class == "ActorInitializationException");
+            let root = root.map_or_else(String::new, |root| {
+                format!(":{}", root.message().unwrap_or("null"))
+            });
+            run.log(format!("failed:{class}{root}"));
             match class {
                 "ActorInitializationException" => Directive::Stop,
                 _ if resume => Directive::Resume,

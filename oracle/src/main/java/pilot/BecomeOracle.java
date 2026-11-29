@@ -104,8 +104,11 @@ final class BecomeOracle {
 
     @Override public SupervisorStrategy supervisorStrategy() {
       return new OneForOneStrategy(3, scala.concurrent.duration.Duration.create(60, TimeUnit.SECONDS), false, DeciderBuilder.matchAny(e -> {
+        if (e instanceof org.apache.pekko.actor.ActorInitializationException) {
+          log("failed:" + e.getClass().getSimpleName() + ":" + e.getCause().getMessage());
+          return SupervisorStrategy.stop();
+        }
         log("failed:" + e.getClass().getSimpleName());
-        if (e instanceof org.apache.pekko.actor.ActorInitializationException) return SupervisorStrategy.stop();
         return resume ? SupervisorStrategy.resume() : SupervisorStrategy.restart();
       }).build());
     }

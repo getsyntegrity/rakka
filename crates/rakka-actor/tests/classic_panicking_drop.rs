@@ -225,6 +225,38 @@ fn a_subscriber_panic_payload_whose_drop_panics_does_not_stop_the_decision() {
     terminates(&system);
 }
 
+/// Stacks two behaviors that each hold a [`Bomb`]; "fail" throws, anything else is reported.
+struct Stacker(Sender<String>);
+
+impl Actor for Stacker {
+    fn pre_start(&mut self, ctx: &mut ActorContext) {
+        for _ in 0..2 {
+            let bomb = Bomb;
+            ctx.become_stacked(move |actor: &mut Stacker, _, msg| {
+                let _held = &bomb;
+                if msg.downcast_ref::<&str>() == Some(&"fail") {
+                    throw(Throwable::illegal_state("boom"));
+                }
+                actor.0.send("stacked".into()).unwrap();
+                true
+            });
+        }
+    }
+}
+
+/// Each behavior is dropped on its own: two that panic would otherwise abort the process, on a restart as on a stop.
+#[test]
+fn stacked_behaviors_whose_drops_panic_do_not_stop_a_restart_or_a_termination() {
+    let system = RunningSystem::create("t-drop-behaviors");
+    let (events, seen) = channel();
+    let props = Props::new(move || Stacker(events.clone()));
+    let actor = system.actor_of(props).unwrap();
+    actor.tell("fail", None);
+    actor.tell("hello", None);
+    expect(&seen, "stacked");
+    terminates(&system);
+}
+
 /// Its post_stop reports and then waits until the test lets go.
 struct Lingering(Sender<()>, Arc<Mutex<()>>);
 
