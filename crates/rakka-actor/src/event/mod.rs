@@ -1,14 +1,17 @@
 // Derived from Apache Pekko 2.0.0 actor/src/main/scala/org/apache/pekko/event/EventStream.scala, actor/src/main/scala/org/apache/pekko/actor/ActorRef.scala and actor/src/main/scala/org/apache/pekko/actor/Actor.scala (Apache-2.0).
-//! The event stream (`EventStream`), reduced to the channels the Classic runtime publishes on: dead letters,
-//! unhandled messages, errors, warnings and debug events.
+//! The event stream (`EventStream`), reduced to the channels the Classic runtime publishes on: dead letters (suppressed or
+//! not), unhandled messages, errors, warnings and debug events.
 
+use std::any::{Any, TypeId};
 use std::cell::Cell;
+use std::collections::HashSet;
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, RwLock};
 
 use crate::actor::actor_ref::ActorRef;
 use crate::actor::fault::Throwable;
-use crate::actor::props::AnyMessage;
+use crate::actor::props::{AnyMessage, PoisonPill};
+use crate::dispatch::sysmsg::Terminated;
 
 /// `org.apache.pekko.actor.DeadLetter`
 #[derive(Clone)]
@@ -18,6 +21,21 @@ pub struct DeadLetter {
     /// Who sent it (`deadLetters` when nobody did).
     pub sender: ActorRef,
     /// The actor it was addressed to.
+    pub recipient: ActorRef,
+}
+
+/// `org.apache.pekko.actor.SuppressedDeadLetter`: the dead letter of a message Pekko marks `DeadLetterSuppression`, for which
+/// ending up as one is expected and harmless. It is published instead of a [`DeadLetter`], not in addition to it.
+///
+/// The marked messages are `PoisonPill`, `Terminated`, the system messages that stop an actor or tell a watcher that one died
+/// (their type is private) and the types declared with [`EventStream::suppress_dead_letters_of`].
+#[derive(Clone)]
+pub struct SuppressedDeadLetter {
+    /// The undeliverable message.
+    pub message: AnyMessage,
+    /// Who sent it (`deadLetters` when nobody did).
+    pub sender: ActorRef,
+    /// Always `deadLetters`, which published it; the actor it was addressed to is not kept.
     pub recipient: ActorRef,
 }
 
@@ -68,11 +86,16 @@ pub struct DebugEvent {
     pub message: String,
 }
 
-/// The event classes a subscriber can ask for.
+/// The event classes a subscriber can ask for. More are added as the runtime publishes more of Pekko's events.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Channel {
     /// Subscribes to [`DeadLetter`] events.
     DeadLetter,
+    /// Subscribes to [`SuppressedDeadLetter`] events.
+    SuppressedDeadLetter,
+    /// Subscribes to every dead letter (`AllDeadLetters`): [`DeadLetter`] and [`SuppressedDeadLetter`] events.
+    AllDeadLetters,
     /// Subscribes to [`UnhandledMessage`] events.
     UnhandledMessage,
     /// Subscribes to [`ErrorEvent`] events.
@@ -87,6 +110,8 @@ pub enum Channel {
 #[derive(Default)]
 pub struct EventStream {
     subscribers: Mutex<Vec<(Channel, ActorRef)>>,
+    /// The user's message types that extend `DeadLetterSuppression`.
+    suppressed_types: RwLock<HashSet<TypeId>>,
 }
 
 impl EventStream {
@@ -102,6 +127,32 @@ impl EventStream {
         }
     }
 
+    /// Declares that messages of type `M` extend `DeadLetterSuppression`: from now on, one that this system cannot deliver is
+    /// published as a [`SuppressedDeadLetter`] and no [`DeadLetter`]. The declaration cannot be undone.
+    ///
+    /// Pekko marks the class itself; a message here is type-erased, so each system is told the types.
+    ///
+    /// `M` is meant to be a message of the user. Do not declare [`SuppressedDeadLetter`]: Pekko's does not extend
+    /// `DeadLetterSuppression`, the call is not rejected (Q-EVT-9 is open), and a `deadLetters` subscribed to the
+    /// [`Channel::SuppressedDeadLetter`] channel of its own system would then publish without end.
+    pub fn suppress_dead_letters_of<M: Any>(&self) {
+        self.suppressed_types
+            .write()
+            .unwrap()
+            .insert(TypeId::of::<M>());
+    }
+
+    /// Whether `message` is a `DeadLetterSuppression`, system messages aside.
+    pub(crate) fn suppresses(&self, message: &AnyMessage) -> bool {
+        message.is::<PoisonPill>()
+            || message.is::<Terminated>()
+            || self
+                .suppressed_types
+                .read()
+                .unwrap()
+                .contains(&(**message).type_id())
+    }
+
     /// `eventStream.unsubscribe(subscriber)`.
     pub fn unsubscribe(&self, subscriber: &ActorRef) {
         self.subscribers
@@ -110,23 +161,23 @@ impl EventStream {
             .retain(|(_, s)| s != subscriber);
     }
 
-    fn deliver(&self, channel: Channel, event: AnyMessage) {
+    /// Hands `event` to the subscribers of any of `channels`, once each.
+    fn deliver(&self, channels: &[Channel], event: AnyMessage) {
         let targets: Vec<ActorRef> = {
             let mut subs = self.subscribers.lock().unwrap();
             // dead subscribers are dropped (Pekko unsubscribes terminated subscribers), but not `deadLetters`
             subs.retain(|(_, s)| !s.is_terminated() || s.0.dead_letters_stream().is_some());
-            subs.iter()
-                .filter(|(c, _)| *c == channel)
+            let mut targets: Vec<ActorRef> = Vec::new();
+            for (_, s) in subs.iter().filter(|(c, _)| channels.contains(c)) {
                 // the `deadLetters` of this stream would publish a dead letter here again, without end (Q-REF-12)
-                .filter(|(_, s)| {
-                    channel != Channel::DeadLetter
-                        || !s
-                            .0
-                            .dead_letters_stream()
-                            .is_some_and(|own| std::ptr::eq(own, self))
-                })
-                .map(|(_, s)| s.clone())
-                .collect()
+                let own_dead_letters =
+                    s.0.dead_letters_stream()
+                        .is_some_and(|own| std::ptr::eq(own, self));
+                if !(own_dead_letters && event.is::<DeadLetter>()) && !targets.contains(s) {
+                    targets.push(s.clone());
+                }
+            }
+            targets
         };
         for t in targets {
             t.tell_any(event.clone(), None);
@@ -134,23 +185,29 @@ impl EventStream {
     }
 
     pub(crate) fn publish_dead_letter(&self, d: DeadLetter) {
-        self.deliver(Channel::DeadLetter, Arc::new(d));
+        let channels = [Channel::DeadLetter, Channel::AllDeadLetters];
+        self.deliver(&channels, Arc::new(d));
+    }
+
+    pub(crate) fn publish_suppressed_dead_letter(&self, d: SuppressedDeadLetter) {
+        let channels = [Channel::SuppressedDeadLetter, Channel::AllDeadLetters];
+        self.deliver(&channels, Arc::new(d));
     }
 
     pub(crate) fn publish_unhandled(&self, u: UnhandledMessage) {
-        self.deliver(Channel::UnhandledMessage, Arc::new(u));
+        self.deliver(&[Channel::UnhandledMessage], Arc::new(u));
     }
 
     pub(crate) fn publish_error(&self, e: ErrorEvent) {
-        self.deliver(Channel::Error, Arc::new(e));
+        self.deliver(&[Channel::Error], Arc::new(e));
     }
 
     pub(crate) fn publish_warning(&self, w: WarningEvent) {
-        self.deliver(Channel::Warning, Arc::new(w));
+        self.deliver(&[Channel::Warning], Arc::new(w));
     }
 
     pub(crate) fn publish_debug(&self, d: DebugEvent) {
-        self.deliver(Channel::Debug, Arc::new(d));
+        self.deliver(&[Channel::Debug], Arc::new(d));
     }
 }
 

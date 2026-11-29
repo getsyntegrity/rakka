@@ -434,6 +434,23 @@ pa-0432	path-address	AD-NFE-02 [pekko://sys@[1:2:3:4:5:6:1.2.3.2147483648]:1]
 pa-0433	path-address	RP-NFE-01 [//[::1.2.3.99999999999]/a]
 pa-0434	path-address	RP-NFE-02 [pekko://sys@[::1.2.3.99999999999]:1/user]
 pa-0439	path-address	RP-OCT-01 [//[::1.2.3.256]/a]
+pa-0440	path-address	AP-01 [pekko://sys/user/a#7]
+pa-0441	path-address	AP-02 [pekko://sys@in_valid:1/user]
+pa-0442	path-address	AP-03 [pekko://sys/a b]
+pa-0443	path-address	AP-NFE-01 [pekko://sys@[::1.2.3.99999999999]:1/user/a]
+pa-0444	path-address	AP-04 [pekko://my_sys@host:1234/some/ref]
+pa-0445	path-address	AP-05 [akka://my_sys@host:1234/some/ref]
+pa-0446	path-address	AP-06 [pekko://sys]
+pa-0447	path-address	AP-07 [pekko://sys/]
+pa-0448	path-address	AP-08 [/user]
+pa-0449	path-address	AP-09 [pekko:sys]
+pa-0450	path-address	AP-10 [pekko://sys/user/a#x]
+pa-0451	path-address	AP-11 [pekko://sys/user//a/]
+pa-0452	path-address	AP-12 [pekko://sys/user/a?q=1]
+pa-0453	path-address	AP-13 [pekko://sys/user/a%20b]
+pa-0454	path-address	AP-14 [pekko://sys/#12]
+pa-0455	path-address	AP-15 [pekko://sys#12]
+pa-0456	path-address	AP-16 [pekko://sys@[::1.2.3.256]:1/user]
 uc-0001	util-core	TO-01 Timeout.zero
 uc-0002	util-core	TO-02 Timeout(3, NANOSECONDS)
 uc-0003	util-core	TO-MAX NANOSECONDS
@@ -1001,6 +1018,11 @@ uc-0564	util-core	TO-NEG-MAX HOURS
 uc-0565	util-core	TO-NEG-OVER HOURS
 uc-0566	util-core	TO-NEG-MAX DAYS
 uc-0567	util-core	TO-NEG-OVER DAYS
+uc-0568	util-core	EM-01 ErrorMessages.RemoteDeploymentConfigErrorPrefix
+uc-0569	util-core	ST-07 seeded script 7 over every operation of the unsynchronized stream
+uc-0570	util-core	ST-08 seeded script 11 over every operation of the unsynchronized stream
+uc-0571	util-core	ST-09 seeded script 13 over every operation of the unsynchronized stream
+uc-0572	util-core	ST-10 seeded script 17 over every operation of the unsynchronized stream
 ch-0001	config-hocon	FB-01 receiver scalar wins over fallback scalar
 ch-0002	config-hocon	FB-02 objects merge key by key, receiver wins on conflict
 ch-0003	config-hocon	FB-03 scalar in receiver replaces object in fallback
