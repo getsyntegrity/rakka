@@ -11,7 +11,8 @@ use bytes::Bytes;
 use super::ByteStringError;
 
 /// `ByteString.asInputStream` is this stream over the bytes of the value. It implements [`std::io::Read`] and has the
-/// methods of `java.io.InputStream` (`read`, `read_range`, `skip`, `available`, `mark_supported`, `mark`, `reset`);
+/// methods of `java.io.InputStream` (`read`, `read_range`, `skip`, `available`, `mark_supported`, `mark`, `reset`,
+/// `read_all_bytes`, `read_n_bytes`, `read_n_bytes_into`, `skip_n_bytes`, `transfer_to`);
 /// its struct is Pekko's internal `UnsynchronizedByteArrayInputStream`, so rustdoc does not list them.
 pub type ByteStringInputStream = UnsynchronizedByteArrayInputStream;
 

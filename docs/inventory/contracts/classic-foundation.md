@@ -2261,7 +2261,7 @@ AC-UTIL-006.4 sigue `partial` por Q-UTIL-24 (`++` entre iteradores).
 
 ## AC-UTIL-019 — Anotaciones de API: ApiMayChange, DoNotInherit, InternalApi, InternalStableApi
 
-*unidad UTIL · visibilidad public · analysis=extracted · impl=partial · validation=pending*
+*unidad UTIL · visibilidad public · analysis=extracted · impl=done · validation=documented*
 
 **Contrato observable.** Cuatro anotaciones Java con retención `CLASS` (legibles por MiMa, no en tiempo de ejecución) que documentan la estabilidad de la API: `@ApiMayChange(issue = "")` (evoluciona hacia estable; puede cambiar en una versión de parche sin aviso), `@DoNotInherit` (sólo para tipos; no extender fuera de Pekko), `@InternalApi` (interno, puede cambiar sin aviso; el scaladoc debe empezar por `INTERNAL API`), `@InternalStableApi` (interno pero usado entre módulos de Pekko, no cambiar sin considerar usos externos). Efecto observable: ninguno en tiempo de ejecución; la compatibilidad binaria que protegen la comprueba MiMa (AC-UTIL-021).
 
@@ -2303,9 +2303,12 @@ La retención `CLASS` (A1: la lee MiMa, no el programa) corresponde a `cargo sem
 
 Falta para cerrar: (1) `util::frequency_sketch`, `util::recency_list` y `util::token_bucket` son módulos públicos sin `#[doc(hidden)]` aunque en Pekko son INTERNAL API (lista no exhaustiva: falta la revisión completa); (2) la revisión de la API pública (`cargo doc`) por el Owner; (3) `cargo semver-checks` en los gates.
 
-**2026-11-29: (1) y (2) cumplidas; la fila pasa a `done` (`documented`).** Revisión completa, casos límite y matriz de trazabilidad en `docs/evidence/api-markers-util-019.md`; `check.py` vigila las declaraciones marcadas. Los `@DoNotInherit` portados son structs o enums (cerrados sin trait sellado). (3) queda en AC-UTIL-021. La revisión independiente es condición del merge.
+**2026-11-29: (1) cumplida; (2), la revisión con `cargo doc`, hecha por el implementador y una revisión independiente. La revisión por el Owner al cerrar cada crate sigue pendiente: es un paso del cierre del crate, posterior al de sus filas, y Q-UTIL-20 (a) acepta cerrar esta fila con la correspondencia documentada; la fila pasa a `done` (`documented`).** Revisión completa, casos límite y matriz de trazabilidad en `docs/evidence/api-markers-util-019.md`; `check.py` vigila las declaraciones marcadas. Los `@DoNotInherit` portados son structs o enums (cerrados sin trait sellado). (3) queda en AC-UTIL-021. La revisión independiente es condición del merge.
 
 ---
+
+
+Desviación deliberada de la correspondencia: ningún elemento interno cambia de visibilidad; todos quedan `#[doc(hidden)] pub`, para no romper a sus consumidores.
 
 ## AC-UTIL-020 — Acceso Unsafe y offsets de campos (Unsafe.java y clases Abstract*)
 

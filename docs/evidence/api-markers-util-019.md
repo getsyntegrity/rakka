@@ -77,7 +77,15 @@ internos de `ByteString`, `AbstractDispatcher`, `EventStream` y `Logging`; `@DoN
 | La frontera pública/interna es explícita y se ve en la documentación (`@InternalApi`, `@InternalStableApi`) | filas `hidden` y `public` | check y su test; conteo de `cargo doc` |
 | `@DoNotInherit` no se puede extender | filas `closed` | check; los 12 traits públicos no corresponden a ningún tipo `@DoNotInherit` |
 | `@ApiMayChange` documentado | fila `may-change` | check |
-| Revisión de la API pública con `cargo doc` | este documento | revisión del implementador; **la revisión independiente está pendiente y es condición del merge**. La revisión por el Owner que el contrato prevé al cerrar cada crate no se ha hecho: el crate no está cerrado |
-| Compatibilidad (`cargo semver-checks`, en lugar de MiMa) | AC-UTIL-021 | dependencia `pending`: entra en los gates con el primer release (AGENTS.md); ninguna cláusula de 019 la necesita |
+| Revisión de la API pública con `cargo doc` | este documento | revisión del implementador y revisión independiente (2026-11-29). La revisión por el Owner que el contrato prevé al cerrar cada crate no se ha hecho: el crate no está cerrado |
+| Compatibilidad (`cargo semver-checks`, en lugar de MiMa) | AC-UTIL-021 | no es una dependencia declarada (la fila declara `-`): la compatibilidad pertenece a AC-UTIL-021 y entra en los gates con el primer release (AGENTS.md; Q-X-25: ninguna cláusula de 019 la necesita) |
 
 Límite conocido: el check vigila las declaraciones listadas; un elemento público nuevo no entra solo en la tabla.
+
+## Límites del control `tools/package/api_markers.py`
+
+Sólo mira las declaraciones listadas en la tabla. Además de un elemento nuevo que no esté en ella, no detecta: una fila
+borrada o la tabla vacía; un `hidden` reetiquetado como `public` y sin atributo; un elemento público ocultado por el
+módulo que lo contiene, por `#![doc(hidden)]`, `cfg_attr` o una variante como `#[doc(hidden, ...)]`. La rama de
+tratamiento desconocido no tiene test. `Terminated` tiene campos públicos y se puede construir fuera del crate, cuando en
+Pekko su constructor es `private[pekko]`: es anterior a este slice y queda anotado.
