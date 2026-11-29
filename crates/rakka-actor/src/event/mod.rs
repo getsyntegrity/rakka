@@ -1,6 +1,10 @@
 // Derived from Apache Pekko 2.0.0 actor/src/main/scala/org/apache/pekko/event/EventStream.scala, actor/src/main/scala/org/apache/pekko/actor/ActorRef.scala and actor/src/main/scala/org/apache/pekko/actor/Actor.scala (Apache-2.0).
 //! The event stream (`EventStream`), reduced to the channels the Classic runtime publishes on: dead letters (suppressed or
 //! not), unhandled messages, errors, warnings and debug events.
+//! The generic bus contract is [`EventBus`].
+
+mod bus;
+pub use bus::{EventBus, ScanningBus, ScanningClassification, compare_actor_subscribers};
 
 use std::any::{Any, TypeId};
 use std::cell::Cell;

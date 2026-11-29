@@ -181,3 +181,4 @@ slice/classic-s100-s7a-int-8	-	534	fixed-rate-does-not-make-up-for-lateness	none
 slice/classic-s100-s7a-int-9	-	534	none	none	534 not run (Q-X-23); scheduler.rs (the timer drains its queue), scheduler_tests and the golden SCH-MC-01 changed	PENDING
 slice/classic-s100-s7a-int-10	-	534	none	none	534 not run (Q-X-23); documents and inventory only	PENDING
 slice/classic-s100-slice7b-int-1	-	-	get-bytes-parses-a-bare-number-as-text,get-bytes-accepts-a-negative-number (origin-int-list-overflow-reads-as-element-type and origin-null-bytes-expects-memory-size re-anchored)	none	not run (Q-X-23); expected to be killed by co-0295 and co-0300: expected, not executed	PENDING
+slice/classic-s100-slice7b-int-2	-	-	scanning-bus-holds-the-same-subscription-twice,scanning-bus-unsubscribes-only-the-first-pair	none	not run (Q-X-23); expected to be killed by event::bus::tests: expected, not executed	PENDING
