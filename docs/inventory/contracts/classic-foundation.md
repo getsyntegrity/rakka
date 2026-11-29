@@ -47,7 +47,7 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 
 **Oráculo.** Sí, con jars oficiales: jars oficiales Pekko 1.7.1 + JDK 11 (tools/oracle/util-core.jsh, golden crates/rakka-actor/tests/oracle/util-core.golden); NO es Pekko compilado de upstream/pekko. Los jars son el artefacto publicado de 1.7.1, no el commit fijado compilado; si discrepan gana la fuente (docs/upstream.md).
 
-**Decisiones.** Q-UTIL-1 (negativos/rango): resuelta por el Owner el 2026-10-31. Q-UTIL-2 (toString con unidad): aceptada (a) el 2026-11-18. Q-UTIL-29: aceptada el 2026-11-29. Límites negativos por unidad grabados (uc-0554..uc-0567). La fila sigue `partial` por `create` con duración negativa, sin entrada en Rust (Q-UTIL-30, `docs/evidence/slices/classic-util001-dw010-traceability.md`). Corrección: en 2.0.0 `create(ofNanos(Long.MIN_VALUE))` lanza «Java duration ... cannot be expressed as a Scala duration», no el mensaje del límite que dice «Condiciones» (medido en 1.7.1), y `create(ofNanos(-Long.MAX_VALUE))` también falla.
+**Decisiones.** Q-UTIL-1 (negativos/rango): resuelta por el Owner el 2026-10-31. Q-UTIL-2 (toString con unidad): aceptada (a) el 2026-11-18. Q-UTIL-29: aceptada el 2026-11-29. Límites negativos por unidad grabados (uc-0554..uc-0567). La fila sigue `partial` por `create` con duración negativa, sin entrada en Rust (`docs/evidence/slices/classic-util001-dw010-traceability.md`). Q-UTIL-30 (Owner 2026-11-29): sigue `partial` salvo que se demuestren las tres condiciones de null. Corrección: en 2.0.0 `create(ofNanos(Long.MIN_VALUE))` lanza «Java duration ... cannot be expressed as a Scala duration», no el mensaje del límite que dice «Condiciones» (medido en 1.7.1), y `create(ofNanos(-Long.MAX_VALUE))` también falla.
 
 
 ---

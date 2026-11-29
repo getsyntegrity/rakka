@@ -114,20 +114,32 @@ mod tests {
         }
     }
 
+    /// `StashWhenFailed` and `StashWhenWaitingForChildren` (`SystemMessage.scala:215-278`), every system message in the states
+    /// Default, Suspended and WaitingForChildren.
     #[test]
     fn a_suspended_cell_defers_only_failed_and_a_waiting_one_also_recreate_suspend_and_resume() {
         use DeliveryState::{Default, Suspended, WaitingForChildren};
-        let failed = SystemMessage::Failed {
-            child: ActorRef(Arc::new(NoChild)),
-            cause: Throwable::illegal_state("child"),
-        };
-        let deferred = |m: &SystemMessage| {
-            [Default, Suspended, WaitingForChildren].map(|s| m.is_deferred_in(s))
-        };
-        assert_eq!(deferred(&failed), [false, true, true]);
-        assert_eq!(deferred(&SystemMessage::Suspend), [false, false, true]);
-        let resume = SystemMessage::Resume { cause: None };
-        assert_eq!(deferred(&resume), [false, false, true]);
-        assert_eq!(deferred(&SystemMessage::Terminate), [false, false, false]);
+        let child = || ActorRef(Arc::new(NoChild));
+        let cause = || Throwable::illegal_state("child");
+        let (never, while_waiting) = ([false, false, false], [false, false, true]);
+        #[rustfmt::skip] // one system message per line
+        let table = [
+            (SystemMessage::Failed { child: child(), cause: cause() }, [false, true, true]),
+            (SystemMessage::Recreate { cause: cause() }, while_waiting),
+            (SystemMessage::Suspend, while_waiting),
+            (SystemMessage::Resume { cause: None }, while_waiting),
+            (SystemMessage::Create(None), never),
+            (SystemMessage::Terminate, never),
+            (SystemMessage::Supervise { child: child(), is_async: true }, never),
+            (SystemMessage::Watch { watchee: child(), watcher: child() }, never),
+            (SystemMessage::Unwatch { watchee: child(), watcher: child() }, never),
+            (SystemMessage::DeathWatchNotification { actor: child(), existence_confirmed: true, address_terminated: false }, never),
+        ];
+        for (row, (message, expected)) in table.iter().enumerate() {
+            let deferred =
+                [Default, Suspended, WaitingForChildren].map(|s| message.is_deferred_in(s));
+            assert_eq!(deferred, *expected, "row {row}");
+        }
+        assert!(Default < Suspended && Suspended < WaitingForChildren);
     }
 }
