@@ -726,7 +726,7 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko` @ 9a54d1294c3ac7821bbed3c940769c3d5
 - **Orden / concurrencia / ciclo de vida**: la pila sólo se toca en el hilo del actor.
 - **Dependencias**: AC-CELL-001
 - **Equivalente Rust propuesto**: `Vec<Box<dyn Behavior>>` en la celda
-- **Diferencias observables**: ninguna.
+- **Diferencias observables**: una conducta escrita para otro tipo de actor no se detecta al compilar (el contexto no es genérico): cuando recibe un mensaje, el actor falla con `java.lang.ClassCastException`.
 - **Aserciones**:
   - A1: become reemplaza: tras "swap", "swapped" se responde con la nueva conducta — HotSwapSpec.scala:70-83.
   - A2: unbecome revierte a receive — HotSwapSpec.scala:85-107.

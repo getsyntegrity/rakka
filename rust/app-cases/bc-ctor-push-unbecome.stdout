@@ -1,1 +1,1 @@
-{"log":["failed:ActorInitializationException"],"unhandled":[]}
+{"log":["failed:ActorInitializationException:Cannot invoke \"org.apache.pekko.actor.Actor.receive()\" because the return value of \"org.apache.pekko.actor.ActorCell.actor()\" is null"],"unhandled":[]}
