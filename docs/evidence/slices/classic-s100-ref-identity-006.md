@@ -1,7 +1,7 @@
 # AC-PATH-006: the public surface of `ActorPathExtractor`
 
 Pekko 2.0.0 (`9fbd2283…`). State: **stays `partial`**. The one open item is the registration of Q-PATH-8: the Owner's answer is
-not in `docs/decisions/owner-decisions.tsv`. Independent review: pending.
+not in `docs/decisions/owner-decisions.tsv`. Independent review (2026-11-29): `partial` is correct.
 
 ## The Owner's instruction (2026-11-29, relayed to this slice, not yet registered)
 
