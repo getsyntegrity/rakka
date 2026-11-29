@@ -101,7 +101,7 @@
 
 ## P07 CFG-HOCON
 
-12 filas; 15 decisiones distintas en sus filas: 9 respondidas, 0 bloqueantes, 6 propuestas.
+12 filas; 16 decisiones distintas en sus filas: 9 respondidas, 0 bloqueantes, 7 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -120,6 +120,7 @@
 | Q-CFG-19 | propuesta | 1: AC-CFG-019 | Bloquea: nada; reversible. | — | `classic-foundation` |
 | Q-CFG-37 | propuesta | 1: AC-UTIL-002.5 | — | — | `classic-foundation` |
 | Q-CFG-38 | propuesta | 4: AC-CFG-017.2, AC-CFG-017.3, AC-CFG-017.4, AC-CFG-017.5 | — | — | `classic-foundation` |
+| Q-CFG-39 | propuesta | 1: AC-UTIL-002.5 | — | — | `classic-foundation` |
 
 ## P08 CFG-AJUSTES
 
@@ -1145,4 +1146,4 @@ Una agrupación (estado `group`) no admite respuesta ni impide cerrar. Estas fil
 
 ## Totales
 
-Total de pares unidad–decisión: 588 (298 respondidas, 0 bloqueantes, 290 propuestas).
+Total de pares unidad–decisión: 589 (298 respondidas, 0 bloqueantes, 291 propuestas).

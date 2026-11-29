@@ -10,6 +10,7 @@ use std::collections::BTreeSet;
 use std::error::Error;
 use std::fmt;
 
+use super::model::{Kind, Val};
 use super::{ActorSystemSetup, BootstrapSetup, Config, ConfigError, ProviderSelection};
 use crate::ConfigurationException;
 use crate::util::Timeout;
@@ -82,7 +83,7 @@ pub enum SuspendDuration {
 }
 
 /// The settings of an actor system, read from a `Config` (`ActorSystem.Settings`).
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct Settings {
     /// The name of the system.
     pub name: String,
@@ -159,6 +160,17 @@ pub struct Settings {
     pub coordinated_shutdown_run_by_actor_system_terminate: bool,
     /// `DefaultVirtualNodesFactor`.
     pub default_virtual_nodes_factor: i32,
+}
+
+/// `{:?}` shows the name and the configuration, which hides environment values; the fields read from the
+/// configuration are plain strings that carry no mark, so none of them is printed (Q-CFG-37).
+impl fmt::Debug for Settings {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Settings")
+            .field("name", &self.name)
+            .field("config", &self.config)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Settings {
@@ -393,19 +405,26 @@ pub fn amend_slf4j_config(
         let use_key = "pekko.use-slf4j";
         if config.has_path(use_key)? && config.get_boolean(use_key)? && is_registered(SLF4J_LOGGER)
         {
-            let mut loggers = vec![SLF4J_LOGGER.to_owned()];
-            loggers.extend(
-                configured_loggers
-                    .into_iter()
-                    .filter(|l| l != DEFAULT_LOGGER),
-            );
-            let new_loggers = format!("{loggers_key} = [\"{}\"]", loggers.join("\", \""));
+            // each kept logger carries its environment mark into the new list (Q-CFG-37)
+            let kept: Vec<Val> = config
+                .list_vals(loggers_key)?
+                .into_iter()
+                .zip(configured_loggers)
+                .filter(|(_, logger)| logger != DEFAULT_LOGGER)
+                .map(|(read, logger)| Val {
+                    holds_env: read.holds_env,
+                    ..Val::new(1, Kind::Str(logger))
+                })
+                .collect();
+            let new_loggers = format!("{loggers_key} = [\"{SLF4J_LOGGER}\"]");
             let text = if filter_already_configured {
                 new_loggers
             } else {
                 format!("{new_loggers}\n{new_filter}")
             };
-            Ok(Config::parse_string(&text)?.with_fallback(config))
+            let mut overlay = Config::parse_string(&text)?;
+            overlay.append_to_list(&["pekko", "loggers"], kept);
+            Ok(overlay.with_fallback(config))
         } else {
             Ok(config.clone())
         }
