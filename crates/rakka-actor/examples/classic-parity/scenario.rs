@@ -1944,6 +1944,7 @@ fn step(
         "hooked-dead-letters" => {
             let mailbox = crate::hooked::HookedMailbox {
                 nth: num("nth") as u32,
+                refuses: label("then").as_deref() == Some("refuse"),
                 to_b: system.actor_selection("/user/top/g/p/b"),
             };
             let props = Props::new(|| Noop).with_mailbox(mailbox);

@@ -46,9 +46,20 @@ def reaching(nth):
             opened("busy"), opened("decide"), EV("b", 2), *pings(), EV("b", 3),
             {"op": "await-quiet", "target": "er", "count": 0, "ms": 300}, *nows("p", "a", "b", "g", "top", "er")]
 
+def refusing(nth):
+    """The mailbox refuses with something that cannot be reported, so the send of `p` throws: `p` fails with it."""
+    queued = resume_queued(3) if nth == 2 else []
+    decided = [EV("g", 4)] if nth == 2 else [opened("decide"), EV("g", 3)]
+    return [ERRORS, hooked("refuse", nth), *until_p_is_busy_and_top_decides(
+                {"log-decisions": True, "decider": {"unreportable": "resume"}}), *queued, opened("busy"), *decided,
+            *pings(), {"op": "await-quiet", "target": "b", "count": 1, "ms": 500},
+            {"op": "await-quiet", "target": "er", "count": 0, "ms": 300}, *nows("p", "a", "b", "g", "top", "er")]
+
 CASES = {
     "fp-queue-reads-on-suspend": reaching(1),
     "fp-queue-reads-on-resume": reaching(2),
+    "fp-suspend-send-fails": refusing(1),
+    "fp-resume-send-fails": refusing(2),
 }
 
 def main():

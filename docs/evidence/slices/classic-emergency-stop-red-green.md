@@ -122,5 +122,6 @@ warnings`: exit 0. The first recording came after the implementation; its RED is
 - `fault_suspend` and `fault_resume` hold the children lock while they send (review finding): a send that throws poisons it
   and wedges the actor, and what unwinds goes to the uncaught handler, while Pekko hands it to `handleInvokeFailure`
   (`ActorCell.scala:542-544`). AC-SUP-001. Superseded for the lock: both now send with no lock held
-  (`classic-fault-propagation-red-green.md`, section 1).
+  (`classic-fault-propagation-red-green.md`, section 1), and what a system message throws is handed to
+  `handleInvokeFailure` (section 2).
 - `swallow_failed_send` did not append the message of a `NoStackTrace` cause (`Dispatch.scala:143-146`): fixed by Q-CELL-11 3/3 (`eb4d7394`).
