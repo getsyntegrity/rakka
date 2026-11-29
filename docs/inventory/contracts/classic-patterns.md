@@ -50,6 +50,8 @@ Fuente de verdad: Apache Pekko 1.7.1 (`upstream/pekko`, 9a54d129). Rutas de test
   - A3: Contiene `sender.toString` cuando se ask con sender implicito - actor-tests/src/test/scala/org/apache/pekko/pattern/AskSpec.scala:111-118.
   - A4: Contiene "[java.lang.Integer" para un mensaje Integer - actor-tests/src/test/scala/org/apache/pekko/pattern/AskSpec.scala:120-126.
   - A5: Texto completo (codigo): "Ask timed out on [<target>] after [<ms> ms]. Message of type [<clase>]( was sent by [<sender>])?. A typical reason for `AskTimeoutException` is that the recipient actor didn't send a reply." - derivada del codigo actor/src/main/scala/org/apache/pekko/pattern/AskSupport.scala:725-740; *texto completo no afirmado por spec*.
+  - A6 (de AC-UTIL-001 A1, Q-UTIL-29): con un `Timeout` implícito, `echo ? "hallo"` a un actor que no responde falla con AskTimeoutException dentro de testTimeout+leeway - actor-tests/src/test/scala/org/apache/pekko/actor/ActorTimeoutSpec.scala:34-39.
+  - A7 (de AC-UTIL-001 A2): lo mismo con el timeout explícito `echo.?("hallo")(testTimeout)`, una FiniteDuration donde se pide un Timeout (util/Timeout.scala:54) - actor-tests/src/test/scala/org/apache/pekko/actor/ActorTimeoutSpec.scala:41-45. El otro consumidor de Timeout, `resolveOne(timeout)`, es de AC-REF-012.
 - **Oraculo**: oraculo: jshell con pekko-actor 1.7.1 permite comparar mensajes de excepcion y resultados deterministas; los tiempos solo con tolerancia.
 - **Decisiones**: Q-ASK-1, Q-X-4
 - **Estado**: analysis=extracted, impl=pending, validation=pending

@@ -692,7 +692,7 @@ Orden **derivado** de las dependencias declaradas en las tablas de cada ola (esa
 - **Resultado verificable:** ask, PromiseActorRef, actores temporales, StatusReply, pipeTo, gracefulStop, after/retry.
 - **Filas (17; impl: pending 17):** asignacion explicita en `docs/unit-rows.tsv`: AC-SYS-017, AC-SYS-025, AC-REF-027, AC-ASK-001.1, AC-ASK-001.2, AC-ASK-001.3, AC-ASK-002, AC-ASK-003, AC-ASK-004, AC-ASK-005, AC-ASK-006, AC-ASK-007, AC-ASK-008, AC-ASK-009.1, AC-ASK-009.2, AC-ASK-009.3, AC-ASK-010.
 - **Exclusiones/costuras:** Q-ASK-1 abierta fija la forma del Future.
-- **Decisiones:** 7 distintas en sus filas; respondidas: Q-X-3, Q-X-4, Q-X-5; propuestas sin respuesta: Q-ASK-1, Q-ASK-10, Q-ASK-2, Q-CS-7. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P31). <!-- generated:unit-decisions -->
+- **Decisiones:** 8 distintas en sus filas; respondidas: Q-UTIL-29, Q-X-3, Q-X-4, Q-X-5; propuestas sin respuesta: Q-ASK-1, Q-ASK-10, Q-ASK-2, Q-CS-7. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P31). <!-- generated:unit-decisions -->
 - **Dependencias:** P23, P26, P27, P29.
 - **Archivos previstos:** `crates/rakka-actor/src/pattern/{ask,promise_ref,temp}.rs` (nuevos; nombres orientativos).
 - **Tests/oraculo:** AskSpec 1:1.
