@@ -10,9 +10,7 @@ use std::time::Duration;
 
 use crate::actor::actor_ref::{ActorRef, InternalActorRef};
 use crate::actor::cell::{ActorCell, LocalActorRef};
-use crate::actor::props::{
-    Actor, ActorContext, ActorIdentity, AnyMessage, Identify, PoisonPill, Props,
-};
+use crate::actor::props::{Actor, ActorContext, ActorIdentity, AnyMessage, Identify, Props};
 use crate::actor::scheduler::{ParkWaiter, Scheduler, TimerHooks, Waiter};
 use crate::actor::selection::ActorSelection;
 use crate::actor::supervision::{
@@ -26,7 +24,7 @@ use crate::dispatch::mailboxes::Mailboxes;
 use crate::dispatch::queue_semantics::MessageQueueSemantics;
 use crate::dispatch::sysmsg::{StopChild, SystemMessage, Terminated};
 use crate::dispatch::turn::TurnPolicy;
-use crate::event::{DeadLetter, ErrorEvent, EventStream};
+use crate::event::{DeadLetter, ErrorEvent, EventStream, SuppressedDeadLetter};
 use crate::util::clock::{Clock, NanoClock};
 
 /// A write-once value other threads can wait for (`Promise`/`Future`).
@@ -165,11 +163,6 @@ impl SystemInner {
     }
 }
 
-/// Messages marked `DeadLetterSuppression` in Pekko (`Terminated`, `PoisonPill`): never published as `DeadLetter`.
-pub(crate) fn is_dead_letter_suppressed(msg: &AnyMessage) -> bool {
-    msg.is::<Terminated>() || msg.is::<PoisonPill>()
-}
-
 /// `ActorIdentity(messageId, None)`: what `deadLetters` answers to the `Identify` of an actor that is not there.
 fn tell_no_such_actor(identify: &Identify, asker: &ActorRef, reply_sender: Option<ActorRef>) {
     let identity = ActorIdentity {
@@ -201,8 +194,8 @@ pub struct ActorSystem(pub(crate) Arc<SystemInner>);
 
 // ---- the three special references of the provider ----
 
-/// `deadLetters`: every message sent to it (and to dead actors) is published as a `DeadLetter`.
-/// It answers `Watch` as "already dead".
+/// `deadLetters`: every message sent to it (and to dead actors) is published as a `DeadLetter`, or as a `SuppressedDeadLetter`
+/// when it is marked `DeadLetterSuppression`. It answers `Watch` as "already dead".
 struct DeadLetters {
     path: ActorPath,
     events: Arc<EventStream>,
@@ -210,12 +203,13 @@ struct DeadLetters {
 }
 
 impl DeadLetters {
-    /// `DeadLetterActorRef.specialHandle` for system messages: true when `deadLetters` dealt with the message itself.
+    /// `DeadLetterActorRef.specialHandle`: true when `deadLetters` dealt with the message itself, which is then no `DeadLetter`.
     /// A `Watch` is answered with a `DeathWatchNotification` (unless the watchee or the watcher is `deadLetters`), an `Unwatch` is
-    /// ignored, and `Terminate` and `DeathWatchNotification` (`DeadLetterSuppression`) are never published as dead letters.
-    fn special_handle(&self, message: &SystemMessage, me: &ActorRef) -> bool {
-        match message {
-            SystemMessage::Watch { watchee, watcher } => {
+    /// ignored, an `Identify` is answered with no actor, and a message marked `DeadLetterSuppression` is published as a
+    /// `SuppressedDeadLetter` from `sender`.
+    fn special_handle(&self, message: &AnyMessage, sender: &ActorRef, me: &ActorRef) -> bool {
+        let suppressed = match message.downcast_ref::<SystemMessage>() {
+            Some(SystemMessage::Watch { watchee, watcher }) => {
                 if watchee != me && watcher != me {
                     watcher.send_system(SystemMessage::DeathWatchNotification {
                         actor: watchee.clone(),
@@ -223,13 +217,32 @@ impl DeadLetters {
                         address_terminated: false,
                     });
                 }
-                true
+                return true;
             }
-            SystemMessage::Unwatch { .. }
-            | SystemMessage::Terminate
-            | SystemMessage::DeathWatchNotification { .. } => true,
-            _ => false,
+            Some(SystemMessage::Unwatch { .. }) => return true,
+            Some(SystemMessage::Terminate | SystemMessage::DeathWatchNotification { .. }) => true,
+            Some(_) => false,
+            None => {
+                if let Some(identify) = message.downcast_ref::<Identify>() {
+                    tell_no_such_actor(identify, sender, None);
+                    return true;
+                }
+                self.events.suppresses(message)
+            }
+        };
+        if suppressed {
+            self.publish_suppressed(message.clone(), sender.clone(), me.clone());
         }
+        suppressed
+    }
+
+    fn publish_suppressed(&self, message: AnyMessage, sender: ActorRef, me: ActorRef) {
+        let dead = SuppressedDeadLetter {
+            message,
+            sender,
+            recipient: me,
+        };
+        self.events.publish_suppressed_dead_letter(dead);
     }
 }
 
@@ -239,20 +252,9 @@ impl InternalActorRef for DeadLetters {
     }
     fn tell(&self, msg: AnyMessage, sender: Option<ActorRef>) {
         let me = ActorRef(self.me.upgrade().expect("alive"));
-        if is_dead_letter_suppressed(&msg) {
-            return;
-        }
         if let Some(d) = msg.downcast_ref::<DeadLetter>() {
             // `DeadLetterActorRef.!`: `if (!specialHandle(d.message, d.sender)) eventStream.publish(d)`
-            let handled = if let Some(system_message) = d.message.downcast_ref::<SystemMessage>() {
-                self.special_handle(system_message, &me)
-            } else if let Some(identify) = d.message.downcast_ref::<Identify>() {
-                tell_no_such_actor(identify, &d.sender, None);
-                true
-            } else {
-                is_dead_letter_suppressed(&d.message) // Pekko publishes a `SuppressedDeadLetter`; not modelled yet
-            };
-            if !handled {
+            if !self.special_handle(&d.message, &d.sender, &me) {
                 self.events.publish_dead_letter(d.clone());
             }
         } else if let (Some(identify), Some(asker)) = (msg.downcast_ref::<Identify>(), &sender) {
@@ -260,17 +262,22 @@ impl InternalActorRef for DeadLetters {
             // NullPointerException (Q-REF-7, open): the message is published like any other, as before.
             tell_no_such_actor(identify, asker, Some(asker.clone()));
         } else {
-            self.events.publish_dead_letter(DeadLetter {
-                message: msg,
-                sender: sender.unwrap_or_else(|| me.clone()),
-                recipient: me,
-            });
+            let sender = sender.unwrap_or_else(|| me.clone());
+            if self.events.suppresses(&msg) {
+                self.publish_suppressed(msg, sender, me);
+            } else {
+                self.events.publish_dead_letter(DeadLetter {
+                    message: msg,
+                    sender,
+                    recipient: me,
+                });
+            }
         }
     }
     fn send_system(&self, msg: SystemMessage) {
         // `EmptyLocalActorRef.sendSystemMessage`: `specialHandle(message, deadLetters)`; what it does not handle is ignored
         let me = ActorRef(self.me.upgrade().expect("alive"));
-        self.special_handle(&msg, &me);
+        self.special_handle(&(Arc::new(msg) as AnyMessage), &me, &me);
     }
     fn stop(&self) {}
     fn is_terminated(&self) -> bool {
@@ -709,6 +716,23 @@ impl ActorSystem {
     }
 
     /// `system.actorOf(props, name)`.
+    ///
+    /// Pekko refuses a `null` name with `InvalidActorNameException("actor name must not be null")`. Here an absent name
+    /// cannot be written (Q-REF-14), where a name can:
+    ///
+    /// ```no_run
+    /// # use rakka_actor::actor::{props::Props, system::ActorSystem};
+    /// # fn create(system: &ActorSystem, props: Props) {
+    /// let _ = system.actor_of_named(props, "kid");
+    /// # }
+    /// ```
+    ///
+    /// ```compile_fail,E0308
+    /// # use rakka_actor::actor::{props::Props, system::ActorSystem};
+    /// # fn create(system: &ActorSystem, props: Props) {
+    /// let _ = system.actor_of_named(props, None::<&str>);
+    /// # }
+    /// ```
     pub fn actor_of_named(&self, props: Props, name: &str) -> Result<ActorRef, ActorError> {
         self.0
             .guardian

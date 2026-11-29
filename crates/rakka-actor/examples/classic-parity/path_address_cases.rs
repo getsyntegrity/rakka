@@ -8,7 +8,8 @@ use std::hash::{BuildHasher, RandomState};
 use rakka_actor::actor::{
     ActorPath, Address, AddressParseError, ChildError, FromStringError, IllegalArgumentError,
     IllegalStateError, InvalidActorNameError, MalformedUrlError, NumberFormatError,
-    is_valid_path_element, relative_actor_path_elements, validate_path_element,
+    actor_path_extractor, is_valid_path_element, relative_actor_path_elements,
+    validate_path_element,
 };
 
 /// Golden cases that depend on an open Owner question: not produced by Rust on
@@ -24,27 +25,15 @@ pub const PENDING: &[(&str, &str)] = &[
     ),
 ];
 
-/// Golden cases that observe what the public Rust API does not expose, checked
-/// by unit tests of `actor::path::tests`: reference identity (Java `eq`,
-/// `identity_cases_match_pekko_oracle`) and the crate-private
-/// `ActorPathExtractor` (`AP-*`, `actor_path_extractor_cases_match_pekko_oracle`).
-/// Each must exist in the golden and must not be produced below.
+/// Golden cases that observe what the public Rust API does not expose, reference
+/// identity (Java `eq`), checked by `identity_cases_match_pekko_oracle` in
+/// `actor::path::tests`. Each must exist in the golden and must not be produced below.
 #[allow(dead_code)]
 pub const UNIT_TESTED: &[&str] = &[
     "UID-01 root.withUid(0)",
     "UID-06 child#3.withUid(3) same",
     "NAV-01 root",
     "NAV-02 child",
-    "AP-01 [pekko://sys/user/a#7]",
-    "AP-02 [pekko://sys@in_valid:1/user]",
-    "AP-03 [pekko://sys/a b]",
-    "AP-NFE-01 [pekko://sys@[::1.2.3.99999999999]:1/user/a]",
-    "AP-04 [pekko://my_sys@host:1234/some/ref]",
-    "AP-05 [akka://my_sys@host:1234/some/ref]",
-    "AP-06 [pekko://sys]",
-    "AP-07 [pekko://sys/]",
-    "AP-08 [/user]",
-    "AP-09 [pekko:sys]",
 ];
 
 struct JavaErr(&'static str, String);
@@ -162,6 +151,14 @@ fn pair_p(a: &ActorPath, b: &ActorPath) -> String {
 fn rel(s: &str) -> R {
     Ok(match relative_actor_path_elements(s)? {
         Some(e) => format!("some {}", list(&e)),
+        None => "none".to_owned(),
+    })
+}
+
+/// `ActorPathExtractor.unapply`.
+fn extracted(s: &str) -> R {
+    Ok(match actor_path_extractor(s)? {
+        Some((address, elements)) => format!("some {} elems={}", addr(&address), list(&elements)),
         None => "none".to_owned(),
     })
 }
@@ -1124,6 +1121,28 @@ fn validation_cases(c: &mut Cases) {
         c.run(format!("RP-NFE-{:02} [{s}]", i + 1), || rel(s));
     }
     c.run("RP-OCT-01 [//[::1.2.3.256]/a]", || rel("//[::1.2.3.256]/a"));
+    // the extractor itself; `AP-NFE-01` is the overflowing embedded octet
+    for (id, s) in [
+        ("AP-01", "pekko://sys/user/a#7"),
+        ("AP-02", "pekko://sys@in_valid:1/user"),
+        ("AP-03", "pekko://sys/a b"),
+        ("AP-NFE-01", "pekko://sys@[::1.2.3.99999999999]:1/user/a"),
+        ("AP-04", "pekko://my_sys@host:1234/some/ref"),
+        ("AP-05", "akka://my_sys@host:1234/some/ref"),
+        ("AP-06", "pekko://sys"),
+        ("AP-07", "pekko://sys/"),
+        ("AP-08", "/user"),
+        ("AP-09", "pekko:sys"),
+        ("AP-10", "pekko://sys/user/a#x"),
+        ("AP-11", "pekko://sys/user//a/"),
+        ("AP-12", "pekko://sys/user/a?q=1"),
+        ("AP-13", "pekko://sys/user/a%20b"),
+        ("AP-14", "pekko://sys/#12"),
+        ("AP-15", "pekko://sys#12"),
+        ("AP-16", "pekko://sys@[::1.2.3.256]:1/user"),
+    ] {
+        c.run(format!("{id} [{s}]"), || extracted(s));
+    }
 }
 
 /// The chars c for which `before + c + after` is a valid path element, as hex ranges. A surrogate is not a `char`, so no `&str`

@@ -21,7 +21,7 @@ AC-PATH-004, 005 and 006.
 | Idiomatic Rust error types | `Result` with `NumberFormatError`, or the enums `AddressParseError` / `FromStringError`: `Display`, `std::error::Error`, `From` (`actor/errors.rs`) | met |
 | Behaviour of each API as in Pekko 2.0.0 | consumer table below | met for the ported consumers |
 | Do not propagate what Pekko catches, transforms or resolves otherwise | syntax error and unusable address select under `deadLetters` (`ActorRefProvider.scala:267-271`): `sel-missing`, `sel-invalid-uri`; `fromString` turns them into `MalformedURLException`; an octet over 255 that is still an `int` stays a syntax error (`sel-numeric-error`, `bad-ipv6-ipv4-octet-over`). No consumer in the actor module catches the `NumberFormatException` | met; no divergence found |
-| No API change foreign to the decision | `actor_path_extractor` is crate-private again (it was `#[doc(hidden)] pub` for the harness only) | met |
+| No API change foreign to the decision | `actor_path_extractor` is crate-private again (it was `#[doc(hidden)] pub` for the harness only). Superseded 2026-11-29: the Owner authorized the public surface and AC-PATH-006 publishes it | met |
 | Consumers and dependent contracts verified by TDD and oracle | consumer table; "Traceability". RED was observed only for the original fixes; tests added over existing behaviour had none | met for ported consumers, with that limit |
 | Register the extension in `owner-decisions.tsv` | `owner-decisions.tsv`, Q-PATH-7 (registered apart from these slices) | met |
 
@@ -66,7 +66,7 @@ the first release).
 
 `actor_path_extractor` stays crate-private (its return type is now a `Result`). `ActorPathExtractor` is a public object in
 Pekko (`Address.scala:222`, no access modifier), and AC-PATH-006 is inventoried as `public`; publishing it is not needed
-to tell the errors apart, so it is not done here (Q-PATH-8, proposed).
+to tell the errors apart, so it is not done here (Q-PATH-8, proposed). Superseded 2026-11-29: the extractor is public (`docs/evidence/slices/classic-s100-ref-identity-006.md`).
 
 Impact on callers:
 
@@ -133,41 +133,35 @@ Substituted boundary of the integration tests: none. "No other dead letter" is b
 | Address and elements without the leading empty one, fragment kept | `AP-01`, `AP-04`..`AP-07`; pa-0002, pa-0003 and `FS-*` through `fromString` |
 | `URISyntaxException` or invalid address: `None` | `AP-02`, `AP-03`, `AP-08` |
 | `getRawPath` null: `None` | `AP-09` (opaque `pekko:sys`); also `fromString` (pa-0086, pa-0087) and `sel-invalid-uri` |
-| `NumberFormatException` escapes (A4) | extractor: fixture line `AP-NFE-01` and its unit test below, **no recorded case**; `fromString`: `ipv4_octet_overflow_in_ipv6_host_is_number_format_exception_with_jdk17_message` |
+| `NumberFormatException` escapes (A4) | extractor: fixture line `AP-NFE-01`, its unit test below and the recorded case `pa-0443` (since 2026-11-29); `fromString`: `ipv4_octet_overflow_in_ipv6_host_is_number_format_exception_with_jdk17_message` |
 | Dependency AC-PATH-004 (and `PathUtils` of 005) | 004 `done` |
 | Unit: every `AP-*` line, byte for byte | `actor::path::tests::actor_path_extractor_cases_match_pekko_oracle` |
 | Integration: invalid address, opaque URI and syntax error through `actorSelection` select under `deadLetters` | `tests/classic_actor_selection_numeric_error.rs`: `actor_selection_of_an_absolute_uri_without_an_address_selects_dead_letters`; `sel-invalid-uri` (also from a context) |
 
-The row stays `partial`: its public surface is undecided (Q-PATH-8, proposed). The extractor's error cannot be reached
-through `actorSelection`, because `RelativeActorPath` parses the same URI first (`selection.rs`).
+The row stays `partial`: Q-PATH-8 is not yet registered. The extractor's error cannot be reached through
+`actorSelection`, because `RelativeActorPath` parses the same URI first (`selection.rs`).
 
-Public surface (Q-PATH-8). `ActorPath::from_string` applies the same rule as the extractor, with these differences
-(`actor/path.rs`; Pekko: `ActorPath.scala:73-76`, `Address.scala:222-233`): it returns an `ActorPath`, not
-`(Address, elements)`; where the extractor gives `None` it fails with `MalformedURLException`; it drops empty elements,
-which the extractor keeps (`AP-07`); it splits `name#uid` of an element, so a uid that is no number raises
-`NumberFormatException`, while the extractor keeps the text (`AP-01`).
+Public surface (Q-PATH-8). `actor_path_extractor` is public since `docs/evidence/slices/classic-s100-ref-identity-006.md`,
+and `ActorPath::from_string` calls it. On top of it `from_string` returns an `ActorPath`; fails with `MalformedURLException`
+where the extractor gives `None`; drops empty elements, which the extractor keeps (`AP-07`, `AP-11`); and splits `name#uid`,
+so a uid that is no number raises `NumberFormatException`, while the extractor keeps the text (`AP-10`). An earlier version of
+this paragraph cited `AP-01` for that last point; `AP-01` is `a#7`, whose uid is a number.
 
 ### The `AP-*` fixture (AC-PATH-006)
 
-The harness cannot call a crate-private function, so the `AP-*` ids are listed as `UNIT_TESTED` there. Their expected
-lines are in `crates/rakka-actor/tests/fixtures/pekko-2.0.0-actor-path-extractor.txt`, and
-`actor_path_extractor_cases_match_pekko_oracle` compares Rust with that file. To check the file against the oracle
-(Pekko 2.0.0, JDK 17; it runs no Rust), from the repository root:
+While the extractor was crate-private, the ten `AP-*` ids of the time were listed as `UNIT_TESTED` and their expected
+lines kept in `crates/rakka-actor/tests/fixtures/pekko-2.0.0-actor-path-extractor.txt`, compared by
+`actor_path_extractor_cases_match_pekko_oracle`. Both are kept. The check of the file against the oracle (Pekko 2.0.0,
+JDK 17; it runs no Rust), from the repository root:
 
 ```sh
 mvn -o -q -f oracle/pom.xml package   # offline; drop -o if the dependencies are not cached
-oracle/run.sh path-address-all | grep '^AP-' | cmp - crates/rakka-actor/tests/fixtures/pekko-2.0.0-actor-path-extractor.txt
+oracle/run.sh path-address-all | grep '^AP-' | head -10 | cmp - crates/rakka-actor/tests/fixtures/pekko-2.0.0-actor-path-extractor.txt
 ```
 
-Result on 2026-11-29, tree of `9619b2a8` (JDK 17.0.21, `pekko-actor_2.13-2.0.0.jar`): `cmp` printed nothing and exited 0;
-10 `AP-*` lines on each side.
-
-Removing the recorded cases of these lines (pa-0435..pa-0438, pa-0440..pa-0445, never merged) lost:
-
-- replay (`tools/parity/replay.py`, `tests/recorded_pekko.rs`) no longer runs them;
-- the replay-based mutant harness cannot kill a mutant with an `AP-*` case;
-- they have no `cases/coverage.tsv` mapping;
-- nothing re-checks the fixture against the oracle automatically: the command above is run by hand.
+Result on 2026-11-29, tree of `9619b2a8` (JDK 17.0.21, `pekko-actor_2.13-2.0.0.jar`): the command without `head -10`, when
+the oracle had only those ten `AP-*` lines, exited 0. Repeated with `head -10` for the slice that published the extractor:
+exit 0. The same ten cases are now recorded replay cases (`pa-0440`..`pa-0449`), with seven more (`pa-0450`..`pa-0456`).
 
 ### History of the tests of AC-PATH-005 and AC-PATH-006
 
