@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 297 decisiones: 0 bloqueantes, 194 propuestas, 75 aceptadas, 25 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 298 decisiones: 0 bloqueantes, 195 propuestas, 75 aceptadas, 25 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -637,6 +637,16 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Recomendación:** [Clasificación: divergencia funcional] (a) mínimo: lote opcional con las garantías no-inline y ejecución en serie (A1 de AC-DSP-016.2) y un hook explícito de bloqueo; las pruebas A2-A4, A6, A7 de AC-DSP-016.2 (que dependen de `scala.concurrent.blocking`/`Await`) se adaptan al hook y se anotan como adaptadas. Consecuencia observable: no hay compensación automática de hilos bloqueados (ver Q-DSP-1). Bloquea la implementación de AC-DSP-016.2; no bloquea nada más.
 - **Filas afectadas:** AC-DSP-016.2
 - **Unidades afectadas:** DSP
+- **Origen:** classic-dispatch
+
+### Q-DSP-8 — Qué puede lanzar un executor del usuario cuando se migre el SPI ExecutorServiceConfigurator
+
+- **Estado:** propuesta (sin decisión del Owner)
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/dispatch/Dispatcher.scala:146-171 ; actor/src/main/scala/org/apache/pekko/actor/dungeon/Dispatch.scala:136-148 ; actor/src/main/scala/org/apache/pekko/actor/dungeon/FaultHandling.scala:293-297 ; casos MBX-RS-01/02 de cases/oracle-only/mailbox.golden ; crates/rakka-actor/src/actor/cell.rs restart_survivor y system_dispatch
+- **Alternativas:** (a) execute puede lanzar un Throwable, que el envío trata como hoy; un fallo ilegible (getMessage que lanza) no se expone / (b) además una forma pública de lanzarlo / (c) execute sólo puede rechazar, con exclusión explícita
+- **Recomendación:** Sin decidir; (a) como base. Hoy el executor es interno y nada en Rakka produce un fallo ilegible: MBX-RS-02 queda pendiente. Con (a) no hay forma prevista de llegar al Error restarting <child> desde código de usuario, y en Pekko 2.0.0 sí la hay; tampoco es inalcanzable: por lectura (sin ejecutar) queda un camino con un hijo muerto aún listado, sólo a través de la fuga de drop_guarded
+- **Filas afectadas:** AC-DSP-010 ; AC-CELL-007.3 ; AC-CELL-007.4
+- **Unidades afectadas:** DSP ; CELL
 - **Origen:** classic-dispatch
 
 ### Q-DW-1 — Igualdad del mensaje Terminated y existenceConfirmed para actores ya muertos

@@ -255,7 +255,7 @@
 
 ## P16 DSP-EJECUTORES
 
-19 filas; 13 decisiones distintas en sus filas: 5 respondidas, 0 bloqueantes, 8 propuestas.
+19 filas; 14 decisiones distintas en sus filas: 5 respondidas, 0 bloqueantes, 9 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -272,6 +272,7 @@
 | Q-DSP-4 | propuesta | 2: AC-DSP-004, AC-DSP-022 | — | — | `classic-dispatch` |
 | Q-DSP-6 | propuesta | 2: AC-DSP-008, AC-DSP-019 | — | — | `classic-dispatch` |
 | Q-DSP-7 | propuesta | 1: AC-DSP-016.2 | Bloquea la implementación de AC-DSP-016.2; no bloquea nada más. | — | `classic-dispatch` |
+| Q-DSP-8 | propuesta | 1: AC-DSP-010 | — | — | `classic-dispatch` |
 
 ## P17 REF-MUERTOS
 
@@ -355,7 +356,7 @@
 
 ## P22 CELL-REINICIO-PARADA
 
-21 filas; 17 decisiones distintas en sus filas: 10 respondidas, 0 bloqueantes, 7 propuestas.
+21 filas; 18 decisiones distintas en sus filas: 10 respondidas, 0 bloqueantes, 8 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -370,6 +371,7 @@
 | Q-X-23 | accepted (2026-11-26): DECISIÓN DEL OWNER, efecto inmediato. Suspendemos temporalmente el mutation testing obligatorio en el nivel PR (enmienda temporal a Q-X-14 y Q-X-22). La… | 1: AC-CELL-011 | — | — | `classic-foundation` |
 | Q-X-5 | accepted_with_changes (2026-11-18): aceptar (A). Documentar que con panic=abort no hay supervisión de panics. | 4: AC-CELL-002.2, AC-CELL-007.1, AC-CELL-007.4, AC-CELL-009 | — | — | `transversal` |
 | Q-CELL-4 | propuesta | 1: AC-CELL-023 | Bloquea: `validation` de AC-CELL-023 (impl puede avanzar). | Puede avanzar: el resto de CELL. | `classic-cell` |
+| Q-DSP-8 | propuesta | 2: AC-CELL-007.3, AC-CELL-007.4 | — | — | `classic-dispatch` |
 | Q-DW-2 | propuesta | 1: AC-DW-010 | Bloquea: `impl` de AC-DW-012 y el orden remoto→local de AC-DW-010. | Puede avanzar: el resto de DW (el orden local es el único observable sin remote). | `classic-cell` |
 | Q-MBX-17 | propuesta | 1: AC-CELL-030 | — | — | `classic-dispatch` |
 | Q-REF-10 | propuesta | 1: AC-CELL-011 | Bloquea el cierre de AC-REF-014. | — | `classic-cell` |
@@ -1141,4 +1143,4 @@ Una agrupación (estado `group`) no admite respuesta ni impide cerrar. Estas fil
 
 ## Totales
 
-Total de pares unidad–decisión: 584 (298 respondidas, 0 bloqueantes, 286 propuestas).
+Total de pares unidad–decisión: 586 (298 respondidas, 0 bloqueantes, 288 propuestas).

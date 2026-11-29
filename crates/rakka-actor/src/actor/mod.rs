@@ -26,6 +26,8 @@ mod receive_timeout;
 #[cfg(test)]
 mod refailure_tests;
 pub(crate) mod repointable;
+#[cfg(test)]
+mod restart_send_tests;
 pub mod scheduler;
 #[cfg(test)]
 mod scheduler_tests;

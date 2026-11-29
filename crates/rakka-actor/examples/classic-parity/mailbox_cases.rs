@@ -238,7 +238,7 @@ pub const PENDING: &[(&str, &str)] = &[
     ),
     (
         "MBX-RS-02 a survivor restart whose send failure cannot be reported is published by the parent as restarting <child>, and the other survivors still restart",
-        "needs an executor that throws (internal): produced in-crate by actor::restart_send_tests and compared with this line of cases/oracle-only/mailbox.golden, printed by Pekko 2.0.0",
+        "pending, not produced by Rakka: needs the public executor SPI (AC-DSP-010, Q-DSP-8 proposed) AND a failure whose report cannot be read, which a Rakka Throwable cannot express; recorded from Pekko 2.0.0 in cases/oracle-only/mailbox.golden",
     ),
     (
         "MBX-SU-03 a child created under a parent suspended twice inherits both suspensions",
