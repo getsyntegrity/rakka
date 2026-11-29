@@ -1151,7 +1151,7 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko` @ 9a54d1294c3ac7821bbed3c940769c3d5
   - A2: InterruptNicely no produce fallo — ActorModelSpec.scala:458-478. Excluida por Q-CELL-2: sólo marca el flag del hilo y no lanza, y Rust no tiene esa marca.
 - **Oráculo**: `cases/scenario-interrupted.jsonl` (Pekko 2.0.0); A1 con su secuencia en `ie-receive-twice`, `getActor` en `ie-prestart-actor` e `ie-ctor-actor`; el hijo del actor interrumpido, suspendido, en `ie-child-suspended`.
 - **Decisiones**: Q-CELL-2, Q-SUP-13
-- **Notas**: Q-CELL-2 (registrada 2026-11-28): excluir exclusivamente la semántica de interrupción de hilos de la JVM (re-marcar el flag; A2 sólo la ejercita) y conservar los demás comportamientos observables aplicables a Rust. Q-SUP-13 (proposed): sin decidir si la parada de emergencia (AC-SUP-016) es dependencia necesaria; la fila sigue `partial`.
+- **Notas**: Q-CELL-2 (registrada 2026-11-28): excluir exclusivamente la semántica de interrupción de hilos de la JVM (re-marcar el flag; A2 sólo la ejercita) y conservar los demás comportamientos observables aplicables a Rust. Q-SUP-13 (proposed): sin decidir si la parada de emergencia (AC-SUP-016) es dependencia necesaria; la fila sigue `partial`. [2026-11-28] Implementada; por trazabilidad ninguna cláusula de esta fila pasa por ella (matriz). La pregunta sigue sin responder.
 
 ### AC-CELL-022: Hooks de instrumentación aroundReceive/aroundPreStart/aroundPostStop/aroundPreRestart/aroundPostRestart
 
@@ -1632,13 +1632,13 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko` @ 9a54d1294c3ac7821bbed3c940769c3d5
 - **Condiciones** (normales, límites, errores, efectos): n/a.
 - **Orden / concurrencia / ciclo de vida**: finishTerminate completo (AC-CELL-008.2).
 - **Dependencias**: AC-SUP-001
-- **Equivalente Rust propuesto**: -
+- **Equivalente Rust propuesto**: `catch_unwind` en `fail` → `emergency_stop`: `Error`, `stop` de los hijos, `finish_terminate` con los hijos aún listados y sólo después se olvidan.
 - **Diferencias observables**: ninguna.
 - **Aserciones**:
   - A1: derivada de FaultHandling.scala:235-244 (no afirmada por spec).
-- **Oráculo**: no aplica.
-- **Decisiones**: Q-X-5
-- **Notas**: Sin spec. Comportamiento accidental: se conserva sólo por compatibilidad si se decide (Q-X-5).
+- **Oráculo**: `cases/scenario-emergency-stop.jsonl` (Pekko 2.0.0), `es-handling-fails`, `es-only-child-gone`.
+- **Decisiones**: Q-X-5, Q-SUP-14
+- **Notas**: Sin spec. Comportamiento accidental. Q-X-5 está respondida (accepted_with_changes, 2026-11-18) y no queda abierta aquí. [2026-11-28] Implementada (autorización del Owner en la sesión); sigue `partial`: la traza de la JVM de `stackTraceFor` no se reproduce (Q-SUP-14, proposed), faltan los `finally` anidados de finishTerminate (`:254-275`) y las demás faltas que lista la nota de la fila del inventario.
 
 ### AC-SUP-017: Catálogo de excepciones del ciclo de vida: ActorInitializationException (getActor, path en mensaje), PreRestartException, PostRestartException, OriginalRestartException, DeathPactException, ActorKilledException, InvalidActorNameException, InvalidMessageException, IllegalActorStateException, ActorInterruptedException
 

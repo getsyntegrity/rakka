@@ -7,9 +7,9 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 
 | Módulo | En alcance | done | partial | pending | excluded | % done | % done + partial |
 |---|---|---|---|---|---|---|---|
-| Classic (`rakka-actor`) | 520 | 74 | 119 | 327 | 5 | 14.2 % | 37.1 % |
+| Classic (`rakka-actor`) | 520 | 74 | 120 | 326 | 5 | 14.2 % | 37.3 % |
 | Typed (`rakka-actor-typed`) | 260 | 0 | 0 | 260 | 0 | 0.0 % | 0.0 % |
-| **Total** | 780 | 74 | 119 | 587 | 5 | 9.5 % | 24.7 % |
+| **Total** | 780 | 74 | 120 | 586 | 5 | 9.5 % | 24.9 % |
 
 ## Por ola
 
@@ -17,7 +17,7 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 |---|---|---|---|---|---|---|---|
 | 0 - valores sin runtime | 57 | 44 | 12 | 1 | 4 | 77.2 % | 98.2 % |
 | 1 - configuracion, eventos y scheduler | 69 | 14 | 36 | 19 | 1 | 20.3 % | 72.5 % |
-| 2 - nucleo del runtime Classic | 134 | 14 | 56 | 64 | 0 | 10.4 % | 52.2 % |
+| 2 - nucleo del runtime Classic | 134 | 14 | 57 | 63 | 0 | 10.4 % | 53.0 % |
 | 3 - sistema, proveedor, referencias y extensiones | 45 | 2 | 14 | 29 | 0 | 4.4 % | 35.6 % |
 | 4 - patrones, routers y logging | 81 | 0 | 0 | 81 | 0 | 0.0 % | 0.0 % |
 | 5 - apagado, serializacion e IO | 84 | 0 | 1 | 83 | 0 | 0.0 % | 1.2 % |
@@ -50,7 +50,7 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 | P18 CELL-HIJOS | 2 | 6 | 1 | 4 | 1 | 0 | 16.7 % | 83.3 % | sí |
 | P19 CELL-EJECUCION | 2 | 11 | 0 | 5 | 6 | 0 | 0.0 % | 45.5 % | sí |
 | P20 SUP-ESTRATEGIAS | 2 | 10 | 0 | 7 | 3 | 0 | 0.0 % | 70.0 % | sí |
-| P21 SUP-FALLO | 2 | 11 | 4 | 5 | 2 | 0 | 36.4 % | 81.8 % | sí |
+| P21 SUP-FALLO | 2 | 11 | 4 | 6 | 1 | 0 | 36.4 % | 90.9 % | sí |
 | P22 CELL-REINICIO-PARADA | 2 | 21 | 6 | 13 | 2 | 0 | 28.6 % | 90.5 % | sí |
 | P23 DW-VIGILANCIA | 2 | 13 | 3 | 6 | 4 | 0 | 23.1 % | 69.2 % | parcial |
 | P24 MBX-STASH | 2 | 5 | 0 | 0 | 5 | 0 | 0.0 % | 0.0 % | sí |
@@ -139,7 +139,7 @@ Un área figura como comparada cuando se contrastaron las aserciones de cada una
 | AC-RT | 22 | 0 | 0 | 22 | 0 | 0.0 % | 0.0 % | no |
 | AC-SCH | 16 | 0 | 7 | 9 | 1 | 0.0 % | 43.8 % | no |
 | AC-SER | 23 | 0 | 0 | 23 | 0 | 0.0 % | 0.0 % | no |
-| AC-SUP | 22 | 5 | 12 | 5 | 0 | 22.7 % | 77.3 % | sí |
+| AC-SUP | 22 | 5 | 13 | 4 | 0 | 22.7 % | 81.8 % | sí |
 | AC-SYS | 27 | 2 | 5 | 20 | 0 | 7.4 % | 25.9 % | sí |
 | AC-TK | 27 | 0 | 0 | 27 | 0 | 0.0 % | 0.0 % | no |
 | AC-UTIL | 65 | 45 | 13 | 7 | 4 | 69.2 % | 89.2 % | sí |

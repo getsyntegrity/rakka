@@ -34,6 +34,32 @@ The held branch `slice/classic-restarting-child-1` (`5a879c68`) was not used.
 **The reproduction is pathological on purpose.** It uses a panic payload whose disposal panics, again and again, thrown by
 a user queue through the public `MessageQueue` SPI. No ordinary failure of user code is known to reach the emergency stop.
 
+## Pekko 2.0.0
+
+`dungeon/FaultHandling.scala:214-245`: `handleInvokeFailure` wraps suspending, marking, `suspendChildren` and the `Failed` to
+the parent in a `try`; its `catch` publishes `Error(e, path, clazz(actor), "emergency stop: exception in failure handling for
+" + t.getClass + Logging.stackTraceFor(t))` and does `try children.foreach(stop) finally finishTerminate()`. A send reaches
+the `catch` when the report of a send error fails: `dungeon/Dispatch.scala:136-147,226-228` (for a `NoStackTrace` exception
+it calls `getMessage`). `event/Logging.scala:1165-1174`: `stackTraceFor` is ` (class: message)` for `NoStackTrace`, else a
+line break and the JVM stack trace.
+
+Recorded cases `es-handling-fails` and `es-only-child-gone` ("a", terminated and listed, is the only child)
+(`cases/scenario-emergency-stop.jsonl`, generator `tools/parity/make_scenarios_emergency_stop.py`), from the oracle with JDK
+17: one `Error` from "p", `emergency stop: exception in failure handling for class pilot.ThrownClasses$QuietFailure
+(pilot.ThrownClasses$QuietFailure: boom)` with cause `IllegalStateException: unreportable`; "p" and its children run
+`postStop`; the watcher of "p" gets `Terminated`; "ping" is not processed; the parent decides nothing. In `postStop` "p"
+**still lists its children** (`[a, b]`, or `[a]`) and **`actorOf("late")` succeeds**: the `catch` does not call
+`setTerminated` (`FaultHandling.scala:242-243`). `rust-anything app record` ran each case twice. The 30 + 30 identical runs
+measured for the earlier form of `es-handling-fails`, without the `postStop` observation, were not repeated.
+
+Not observed: the interrupted variant (Rust test only). Nor an actor with **no** child at all. The extension of `EmergencyStopProbe.java` for it was refused by the
+worktree-isolation guard of the session (twice) and was dropped. Nor was it observed what becomes of "late" afterwards: it is
+never stopped; it is freed without `postStop` if nothing else references it (read-only, unconfirmed).
+
+What differs in how the report is made to fail: the JVM queue throws an exception whose `getMessage` throws; a Rust failure
+has no user code in its message, so the Rust queue panics with a payload whose disposal panics (`pilot.Refusing`,
+`examples/classic-parity/refusing.rs`).
+
 ## `postStop` of the emergency stop: RED, then GREEN (review finding H1)
 
 The first implementation set `Children::Terminated` before `finish_terminate`. With the new assertions and recordings, before
