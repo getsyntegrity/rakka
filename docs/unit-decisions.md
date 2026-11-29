@@ -339,7 +339,7 @@
 
 ## P21 SUP-FALLO
 
-11 filas; 13 decisiones distintas en sus filas: 10 respondidas, 0 bloqueantes, 3 propuestas.
+11 filas; 14 decisiones distintas en sus filas: 10 respondidas, 0 bloqueantes, 4 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -355,6 +355,7 @@
 | Q-X-5 | accepted_with_changes (2026-11-18): aceptar (A). Documentar que con panic=abort no hay supervisión de panics. | 2: AC-SUP-001, AC-SUP-016 | — | — | `transversal` |
 | Q-MBX-17 | propuesta | 1: AC-SUP-001 | — | — | `classic-dispatch` |
 | Q-SUP-14 | propuesta | 2: AC-CELL-021, AC-SUP-016 | — | — | `classic-cell` |
+| Q-SUP-15 | propuesta | 1: AC-SUP-001 | — | — | `classic-cell` |
 | Q-SUP-4 | propuesta | 1: AC-SUP-018 | — | — | `classic-cell` |
 
 ## P22 CELL-REINICIO-PARADA
@@ -371,7 +372,7 @@
 | Q-SUP-3 | accepted (2026-11-26): aceptar (a): Throwable lleva un campo `cause: Option<Box<Throwable>>`; se acepta que rompe la construcción por literal. logFailure publica el mensaje de la… | 3: AC-CELL-002.2, AC-CELL-007.1, AC-CELL-007.4 | — | — | `classic-cell` |
 | Q-SUP-6 | accepted_with_changes (2026-11-28): ACCEPTED WITH CHANGES, alternativa (a). Supervisar los fallos recuperables que puedan representarse y capturarse en Rust. Preservar la clasificación… | 1: AC-CELL-009 | — | — | `classic-cell` |
 | Q-X-21 | accepted (2026-11-27): ACCEPTED, alternativa (c). La paridad observable estricta se establece como principio transversal de toda la migración de Apache Pekko a Rakka. Replicar la… | 1: AC-CELL-007.3 | Bloquea: el cierre de AC-CFG-013, AC-CFG-012.1, AC-CFG-012.2 y AC-UTIL-009 hasta que cada diferencia desaparezca o quede bloqueada por una dependencia. Reversible. | — | `classic-foundation` |
-| Q-X-23 | accepted (2026-11-26): DECISIÓN DEL OWNER, efecto inmediato. Suspendemos temporalmente el mutation testing obligatorio en el nivel PR (enmienda temporal a Q-X-14 y Q-X-22). La… | 1: AC-CELL-011 | — | — | `classic-foundation` |
+| Q-X-23 | accepted (2026-11-26): DECISIÓN DEL OWNER, efecto inmediato. Suspendemos temporalmente el mutation testing obligatorio en el nivel PR (enmienda temporal a Q-X-14 y Q-X-22). La… | 2: AC-CELL-007.4, AC-CELL-011 | — | — | `classic-foundation` |
 | Q-X-5 | accepted_with_changes (2026-11-18): aceptar (A). Documentar que con panic=abort no hay supervisión de panics. | 4: AC-CELL-002.2, AC-CELL-007.1, AC-CELL-007.4, AC-CELL-009 | — | — | `transversal` |
 | Q-CELL-4 | propuesta | 1: AC-CELL-023 | Bloquea: `validation` de AC-CELL-023 (impl puede avanzar). | Puede avanzar: el resto de CELL. | `classic-cell` |
 | Q-DSP-8 | propuesta | 2: AC-CELL-007.3, AC-CELL-007.4 | — | — | `classic-dispatch` |
@@ -1146,4 +1147,4 @@ Una agrupación (estado `group`) no admite respuesta ni impide cerrar. Estas fil
 
 ## Totales
 
-Total de pares unidad–decisión: 589 (301 respondidas, 0 bloqueantes, 288 propuestas).
+Total de pares unidad–decisión: 590 (301 respondidas, 0 bloqueantes, 289 propuestas).
