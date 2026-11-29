@@ -439,12 +439,13 @@
 
 ## P26 SYS-PROVEEDOR
 
-8 filas; 8 decisiones distintas en sus filas: 6 respondidas, 0 bloqueantes, 2 propuestas.
+8 filas; 9 decisiones distintas en sus filas: 7 respondidas, 0 bloqueantes, 2 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
 | Q-CFG-9 | accepted (2026-11-18): aceptar (a)+(c). | 1: AC-SYS-018 | Bloquea: AC-CFG-008; puede avanzar: provider `local`. | — | `classic-foundation` |
 | Q-EVT-1 | accepted (2026-11-18): aceptar, incluida la supresión de dead letters durante el shutdown terminante de 2.0.0. | 1: AC-SYS-012 | Bloquea: la comparación textual exacta de AC-EVT-006/008/009/010/013.3/018/019; la lógica avanza con `message_type_name`. | — | `classic-system` |
+| Q-PATH-7 | accepted_with_changes (2026-11-29): «Autorizo modificar la firma pública cuando sea necesario para distinguir los errores de formato numérico, utilizando tipos de error idiomáticos de Rust.… | 2: AC-REF-017, AC-SYS-024 | — | — | `classic-foundation` |
 | Q-X-10 | accepted (2026-11-18): autoriza el alcance (A): sólo actor y actor-typed locales (sin remoting, cluster, persistence, streams ni HTTP). | 1: AC-SYS-018 | — | — | `transversal` |
 | Q-X-2 | accepted_with_changes (2026-11-18): aceptar (A). El error de nombre no registrado es ConfigurationException del crate, como en Pekko. | 2: AC-SYS-016, AC-SYS-018 | — | — | `transversal` |
 | Q-X-4 | accepted_with_changes (2026-11-18): aceptar (A). virtualize y virtual-thread-start-number se aceptan y se ignoran con un warning. minimum-runnable sigue el default de 2.0.0 (-1). | 1: AC-SYS-012 | — | — | `transversal` |
@@ -579,10 +580,11 @@
 
 ## P35 RT-NUCLEO
 
-9 filas; 6 decisiones distintas en sus filas: 3 respondidas, 0 bloqueantes, 3 propuestas.
+9 filas; 7 decisiones distintas en sus filas: 4 respondidas, 0 bloqueantes, 3 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
+| Q-PATH-7 | accepted_with_changes (2026-11-29): «Autorizo modificar la firma pública cuando sea necesario para distinguir los errores de formato numérico, utilizando tipos de error idiomáticos de Rust.… | 1: AC-RT-003.1 | — | — | `classic-foundation` |
 | Q-X-3 | accepted (2026-11-18): aceptar (A). | 1: AC-RT-001 | — | — | `transversal` |
 | Q-X-4 | accepted_with_changes (2026-11-18): aceptar (A). virtualize y virtual-thread-start-number se aceptan y se ignoran con un warning. minimum-runnable sigue el default de 2.0.0 (-1). | 1: AC-RT-003.1 | — | — | `transversal` |
 | Q-X-5 | accepted_with_changes (2026-11-18): aceptar (A). Documentar que con panic=abort no hay supervisión de panics. | 1: AC-RT-002 | — | — | `transversal` |
@@ -672,10 +674,11 @@
 
 ## P41 SER-SISTEMA
 
-8 filas; 6 decisiones distintas en sus filas: 1 respondidas, 0 bloqueantes, 5 propuestas.
+8 filas; 7 decisiones distintas en sus filas: 2 respondidas, 0 bloqueantes, 5 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
+| Q-PATH-7 | accepted_with_changes (2026-11-29): «Autorizo modificar la firma pública cuando sea necesario para distinguir los errores de formato numérico, utilizando tipos de error idiomáticos de Rust.… | 1: AC-REF-023 | — | — | `classic-foundation` |
 | Q-X-4 | accepted_with_changes (2026-11-18): aceptar (A). virtualize y virtual-thread-start-number se aceptan y se ignoran con un warning. minimum-runnable sigue el default de 2.0.0 (-1). | 1: AC-SER-014 | — | — | `transversal` |
 | Q-CELL-5 | propuesta | 2: AC-CELL-028, AC-CELL-029 | Bloquea: `impl` de AC-CELL-028/029 hasta que exista SER. | Puede avanzar: todo CELL. | `classic-cell` |
 | Q-REF-3 | propuesta | 1: AC-REF-023 | Bloquea: `impl` de AC-REF-023 (A1–A3 se portan a serialized_actor_path/resolve_actor_ref). | Puede avanzar: todo lo demás; la serialización de ActorRef por la unidad SER es independiente. | `classic-cell` |
@@ -1158,4 +1161,4 @@ Una agrupación (estado `group`) no admite respuesta ni impide cerrar. Estas fil
 
 ## Totales
 
-Total de pares unidad–decisión: 601 (313 respondidas, 0 bloqueantes, 288 propuestas).
+Total de pares unidad–decisión: 604 (316 respondidas, 0 bloqueantes, 288 propuestas).

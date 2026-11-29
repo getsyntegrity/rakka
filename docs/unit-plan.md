@@ -613,7 +613,7 @@ Orden **derivado** de las dependencias declaradas en las tablas de cada ola (esa
 - **Resultado verificable:** Proveedor local: actorOf con Deploy, systemActorOf, resolveActorRef y SPI.
 - **Filas (8; impl: pending 8):** asignacion explicita en `docs/unit-rows.tsv`: AC-UTIL-016.17, AC-REF-017, AC-SYS-010, AC-SYS-012, AC-SYS-016, AC-SYS-018, AC-SYS-019, AC-SYS-024.
 - **Exclusiones/costuras:** SYS-016 parte router->P37 (CFG-012.3), seleccion de dispatcher->P28. Desde 2026-11-01 incluye AC-UTIL-016.17 (constante `RemoteDeploymentConfigErrorPrefix`, consumida por AC-SYS-016), proveniente de P05.
-- **Decisiones:** 8 distintas en sus filas; respondidas: Q-CFG-9, Q-EVT-1, Q-X-10, Q-X-2, Q-X-4, Q-X-5; propuestas sin respuesta: Q-SYS-5, Q-SYS-6. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P26). <!-- generated:unit-decisions -->
+- **Decisiones:** 9 distintas en sus filas; respondidas: 7 (ver detalle); propuestas sin respuesta: Q-SYS-5, Q-SYS-6. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P26). <!-- generated:unit-decisions -->
 - **Dependencias:** P09, P10, P16, P25.
 - **Archivos previstos:** `crates/rakka-actor/src/system/provider.rs` (nuevos; nombres orientativos).
 - **Tests/oraculo:** LocalActorRefProviderSpec.
@@ -736,7 +736,7 @@ Orden **derivado** de las dependencias declaradas en las tablas de cada ola (esa
 - **Resultado verificable:** Router, RoutedActorCell, Pool/Group, RoundRobin/Random/Broadcast, listeners.
 - **Filas (9; impl: pending 9):** asignacion explicita en `docs/unit-rows.tsv`: AC-RT-001, AC-RT-002, AC-RT-003.1, AC-RT-003.2, AC-RT-003.3, AC-RT-005, AC-RT-006, AC-RT-007, AC-RT-015.
 - **Exclusiones/costuras:** Costura RT-S1 para ask: ROUTER-GATHER usa trait Asker hasta P31.
-- **Decisiones:** 6 distintas en sus filas; respondidas: Q-X-3, Q-X-4, Q-X-5; propuestas sin respuesta: Q-RT-1, Q-RT-2, Q-RT-8. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P35). <!-- generated:unit-decisions -->
+- **Decisiones:** 7 distintas en sus filas; respondidas: Q-PATH-7, Q-X-3, Q-X-4, Q-X-5; propuestas sin respuesta: Q-RT-1, Q-RT-2, Q-RT-8. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P35). <!-- generated:unit-decisions -->
 - **Dependencias:** P21, P23, P26, P31.
 - **Archivos previstos:** `crates/rakka-actor/src/routing/*.rs` (nuevos; nombres orientativos).
 - **Tests/oraculo:** RoutingSpec parcial.
@@ -813,7 +813,7 @@ Orden **derivado** de las dependencias declaradas en las tablas de cada ola (esa
 - **Resultado verificable:** SerializationExtension, serialized paths, verificacion de mensajes/creadores.
 - **Filas (8; impl: pending 8):** asignacion explicita en `docs/unit-rows.tsv`: AC-SER-007.1, AC-SER-007.2, AC-SER-008.1, AC-SER-008.2, AC-SER-014, AC-REF-023, AC-CELL-028, AC-CELL-029.
 - **Exclusiones/costuras:** Resuelve R3 (SER-001.3 + SER-007.2 + SYS-018).
-- **Decisiones:** 6 distintas en sus filas; respondidas: Q-X-4; propuestas sin respuesta: Q-CELL-5, Q-REF-3, Q-SER-3, Q-SER-4, Q-SER-6. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P41). <!-- generated:unit-decisions -->
+- **Decisiones:** 7 distintas en sus filas; respondidas: Q-PATH-7, Q-X-4; propuestas sin respuesta: Q-CELL-5, Q-REF-3, Q-SER-3, Q-SER-4, Q-SER-6. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P41). <!-- generated:unit-decisions -->
 - **Dependencias:** P26, P29, P30, P40.
 - **Archivos previstos:** `crates/rakka-actor/src/serialization/ext.rs` (nuevos; nombres orientativos).
 - **Tests/oraculo:** SerializationSetupSpec.

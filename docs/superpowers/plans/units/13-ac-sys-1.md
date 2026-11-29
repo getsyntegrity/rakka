@@ -112,7 +112,7 @@ Filas: AC-SYS-025. Contratos y aserciones: `docs/inventory/contracts/classic-sys
 | AC-SYS-021 | Main (arranca un sistema con un actor y termina al morir) | `rakka::Main::run::<A>()` (feature `deprecated`) | derivada del código (ver bloque de contrato) | Q-SYS-3, Q-X-2 |
 | AC-SYS-022 | Settings.toString con redacción de datos sensibles (renderWithRedactions) | `Settings::to_redacted_string()` y `Display` | actor-tests/src/test/scala/org/apache/pekko/actor/ActorSystemSpec.scala:412-428 | Q-SYS-5, Q-X-1 |
 | AC-SYS-023 | assertInitialized: guardia contra uso del sistema durante la inicialización | `system.assert_initialized() -> Result<(), InitializationError>` | derivada del código (ver bloque de contrato) | Q-X-5 |
-| AC-SYS-024 | LocalActorRefProvider.resolveActorRef (String y ActorPath): paths ajenos o… | `provider.resolve_actor_ref(path) -> ActorRef` | actor-tests/src/test/scala/org/apache/pekko/actor/LocalActorRefProviderSpec.scala:48-64 | - |
+| AC-SYS-024 | LocalActorRefProvider.resolveActorRef (String y ActorPath): paths ajenos o… | `provider.resolve_actor_ref(path) -> ActorRef` | actor-tests/src/test/scala/org/apache/pekko/actor/LocalActorRefProviderSpec.scala:48-64 | Q-PATH-7 |
 | AC-SYS-025 | Hijos especiales del guardián raíz: temp, deadLetters y extraNames… | `RootGuardian::child(name)` con tabla de nombres especiales | derivada del código (ver bloque de contrato) | - |
 
 ## Gates y criterio de cierre
