@@ -349,7 +349,7 @@
 
 ## P21 SUP-FALLO
 
-11 filas; 17 decisiones distintas en sus filas: 13 respondidas, 0 bloqueantes, 4 propuestas.
+11 filas; 18 decisiones distintas en sus filas: 13 respondidas, 0 bloqueantes, 5 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -369,6 +369,7 @@
 | Q-CELL-14 | propuesta | 1: AC-SUP-001 | — | — | `classic-cell` |
 | Q-MBX-17 | propuesta | 1: AC-SUP-001 | — | — | `classic-dispatch` |
 | Q-SUP-14 | propuesta | 2: AC-CELL-021, AC-SUP-016 | — | — | `classic-cell` |
+| Q-SUP-16 | propuesta | 1: AC-SUP-002 | — | — | `classic-cell` |
 | Q-SUP-4 | propuesta | 1: AC-SUP-018 | — | — | `classic-cell` |
 
 ## P22 CELL-REINICIO-PARADA
@@ -1169,4 +1170,4 @@ Una agrupación (estado `group`) no admite respuesta ni impide cerrar. Estas fil
 
 ## Totales
 
-Total de pares unidad–decisión: 612 (324 respondidas, 0 bloqueantes, 288 propuestas).
+Total de pares unidad–decisión: 613 (324 respondidas, 0 bloqueantes, 289 propuestas).
