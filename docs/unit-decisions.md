@@ -378,7 +378,7 @@
 
 ## P23 DW-VIGILANCIA
 
-13 filas; 8 decisiones distintas en sus filas: 5 respondidas, 0 bloqueantes, 3 propuestas.
+13 filas; 9 decisiones distintas en sus filas: 6 respondidas, 0 bloqueantes, 3 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -386,10 +386,11 @@
 | Q-DW-3 | accepted (2026-11-26): aceptar (a): igualdad por tipo concreto y valor mediante PartialEq: watch_with<M: Any + PartialEq + Send + Sync>(ref, msg). Se aceptan explícitamente las… | 1: AC-DW-005 | Bloquea AC-DW-005. | — | `classic-cell` |
 | Q-DW-4 | accepted (2026-11-26): aceptar (a): en la IllegalStateException de watch / watchWith, String y &str se muestran por valor y cualquier otro tipo por su nombre Rust, sin cotas nuevas… | 1: AC-DW-005 | Bloquea el cierre de AC-DW-005. | — | `classic-cell` |
 | Q-DW-5 | accepted_with_changes (2026-11-28): ACCEPTED WITH CHANGES, alternativa (b). Implementar una carga tipada que permita representar los datos específicos de las excepciones, incluyendo dead y… | 1: AC-DW-007 | — | — | `classic-cell` |
+| Q-DW-6 | accepted (2026-11-28): Q-EVT-8 es responsabilidad exclusiva de AC-EVT-017 y no condiciona AC-DW-007; Q-EVT-8 sigue pendiente. Instrucción: «Acepto asignar Q-EVT-8 exclusivamente a… | 1: AC-DW-007 | — | — | `classic-cell` |
 | Q-EVT-1 | accepted (2026-11-18): aceptar, incluida la supresión de dead letters durante el shutdown terminante de 2.0.0. | 1: AC-EVT-010 | Bloquea: la comparación textual exacta de AC-EVT-006/008/009/010/013.3/018/019; la lógica avanza con `message_type_name`. | — | `classic-system` |
 | Q-DW-1 | propuesta | 2: AC-DW-002, AC-DW-006 | Bloquea: `impl` de AC-DW-002/006 (PartialEq). | Puede avanzar: el resto de DW. | `classic-cell` |
 | Q-DW-2 | propuesta | 1: AC-DW-012 | Bloquea: `impl` de AC-DW-012 y el orden remoto→local de AC-DW-010. | Puede avanzar: el resto de DW (el orden local es el único observable sin remote). | `classic-cell` |
-| Q-EVT-8 | propuesta | 2: AC-CELL-004, AC-DW-007 | Bloquea: AC-EVT-017. | — | `classic-system` |
+| Q-EVT-8 | propuesta | 1: AC-CELL-004 | Bloquea: AC-EVT-017. | — | `classic-system` |
 
 ## P24 MBX-STASH
 
@@ -542,11 +543,12 @@
 
 ## P34 EVT-LOGGING
 
-11 filas; 11 decisiones distintas en sus filas: 6 respondidas, 0 bloqueantes, 5 propuestas.
+11 filas; 12 decisiones distintas en sus filas: 7 respondidas, 0 bloqueantes, 5 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
 | Q-CELL-11 | accepted_with_changes (2026-11-28): Autorización de registro (2026-11-28): «Q-CELL-11 — Autorizo su registro en owner-decisions.tsv, conforme a la alternativa B previamente aceptada. No excluyas… | 1: AC-EVT-017 | — | — | `classic-cell` |
+| Q-DW-6 | accepted (2026-11-28): Q-EVT-8 es responsabilidad exclusiva de AC-EVT-017 y no condiciona AC-DW-007; Q-EVT-8 sigue pendiente. Instrucción: «Acepto asignar Q-EVT-8 exclusivamente a… | 1: AC-EVT-017 | — | — | `classic-cell` |
 | Q-EVT-1 | accepted (2026-11-18): aceptar, incluida la supresión de dead letters durante el shutdown terminante de 2.0.0. | 4: AC-EVT-009, AC-EVT-013.3, AC-EVT-018, AC-EVT-019 | Bloquea: la comparación textual exacta de AC-EVT-006/008/009/010/013.3/018/019; la lógica avanza con `message_type_name`. | — | `classic-system` |
 | Q-X-2 | accepted_with_changes (2026-11-18): aceptar (A). El error de nombre no registrado es ConfigurationException del crate, como en Pekko. | 1: AC-EVT-011 | — | — | `transversal` |
 | Q-X-3 | accepted (2026-11-18): aceptar (A). | 1: AC-EVT-019 | — | — | `transversal` |
@@ -1138,4 +1140,4 @@ Una agrupación (estado `group`) no admite respuesta ni impide cerrar. Estas fil
 
 ## Totales
 
-Total de pares unidad–decisión: 581 (295 respondidas, 0 bloqueantes, 286 propuestas).
+Total de pares unidad–decisión: 583 (297 respondidas, 0 bloqueantes, 286 propuestas).
