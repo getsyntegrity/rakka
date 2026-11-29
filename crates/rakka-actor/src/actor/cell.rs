@@ -748,8 +748,9 @@ impl ActorCell {
     }
 
     /// `handleInvokeFailure`: suspend the mailbox and every child, mark the actor failed and report to the parent, which decides.
+    /// A `Failed` that is still the current message, handled already or not, gives the perpetrator (`FaultHandling.scala:220-224`).
     fn handle_invoke_failure(self: &Arc<Self>, cause: Throwable) {
-        self.fail(cause, None, &[]);
+        self.fail(cause, self.current_failed_child(), &[]);
     }
 
     /// `handleInvokeFailure(childrenNotToSuspend, t)`: it has no `isFailed` guard, so every failure suspends and reports. `failed_child`

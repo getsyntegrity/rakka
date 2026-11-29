@@ -7,6 +7,7 @@ fp-queue-reads-on-suspend	scenario-fault-propagation	AC-SUP-001	cited
 fp-restart-survivor-send-fails	scenario-fault-propagation	AC-SUP-001,AC-CELL-007.4	cited
 fp-resume-send-fails	scenario-fault-propagation	AC-SUP-001	cited
 fp-suspend-send-fails	scenario-fault-propagation	AC-SUP-001	cited
+fp-system-message-failure-keeps-the-perpetrator	scenario-fault-propagation	AC-SUP-001	cited
 pa-0001	oracle-path-address	AC-PATH-007,AC-PATH-011	cited
 pa-0002	oracle-path-address	AC-PATH-006,AC-PATH-007	cited
 pa-0003	oracle-path-address	AC-PATH-006,AC-PATH-007	cited
