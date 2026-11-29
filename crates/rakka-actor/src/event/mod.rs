@@ -21,6 +21,21 @@ pub struct DeadLetter {
     pub recipient: ActorRef,
 }
 
+/// `org.apache.pekko.actor.SuppressedDeadLetter`: the dead letter of a message Pekko marks `DeadLetterSuppression`, for which
+/// ending up as one is expected and harmless. It is published instead of a [`DeadLetter`], not in addition to it.
+///
+/// The marked messages are [`PoisonPill`], [`Terminated`] and the system messages that stop an actor or tell a watcher that one
+/// died (their type is private).
+#[derive(Clone)]
+pub struct SuppressedDeadLetter {
+    /// The undeliverable message.
+    pub message: AnyMessage,
+    /// Who sent it (`deadLetters` when nobody did).
+    pub sender: ActorRef,
+    /// Always `deadLetters`, which published it; the actor it was addressed to is not kept.
+    pub recipient: ActorRef,
+}
+
 /// `org.apache.pekko.actor.UnhandledMessage`
 #[derive(Clone)]
 pub struct UnhandledMessage {
@@ -73,6 +88,10 @@ pub struct DebugEvent {
 pub enum Channel {
     /// Subscribes to [`DeadLetter`] events.
     DeadLetter,
+    /// Subscribes to [`SuppressedDeadLetter`] events.
+    SuppressedDeadLetter,
+    /// Subscribes to every dead letter (`AllDeadLetters`): [`DeadLetter`] and [`SuppressedDeadLetter`] events.
+    AllDeadLetters,
     /// Subscribes to [`UnhandledMessage`] events.
     UnhandledMessage,
     /// Subscribes to [`ErrorEvent`] events.
@@ -110,23 +129,23 @@ impl EventStream {
             .retain(|(_, s)| s != subscriber);
     }
 
-    fn deliver(&self, channel: Channel, event: AnyMessage) {
+    /// Hands `event` to the subscribers of any of `channels`, once each.
+    fn deliver(&self, channels: &[Channel], event: AnyMessage) {
         let targets: Vec<ActorRef> = {
             let mut subs = self.subscribers.lock().unwrap();
             // dead subscribers are dropped (Pekko unsubscribes terminated subscribers), but not `deadLetters`
             subs.retain(|(_, s)| !s.is_terminated() || s.0.dead_letters_stream().is_some());
-            subs.iter()
-                .filter(|(c, _)| *c == channel)
+            let mut targets: Vec<ActorRef> = Vec::new();
+            for (_, s) in subs.iter().filter(|(c, _)| channels.contains(c)) {
                 // the `deadLetters` of this stream would publish a dead letter here again, without end (Q-REF-12)
-                .filter(|(_, s)| {
-                    channel != Channel::DeadLetter
-                        || !s
-                            .0
-                            .dead_letters_stream()
-                            .is_some_and(|own| std::ptr::eq(own, self))
-                })
-                .map(|(_, s)| s.clone())
-                .collect()
+                let own_dead_letters =
+                    s.0.dead_letters_stream()
+                        .is_some_and(|own| std::ptr::eq(own, self));
+                if !(own_dead_letters && event.is::<DeadLetter>()) && !targets.contains(s) {
+                    targets.push(s.clone());
+                }
+            }
+            targets
         };
         for t in targets {
             t.tell_any(event.clone(), None);
@@ -134,23 +153,29 @@ impl EventStream {
     }
 
     pub(crate) fn publish_dead_letter(&self, d: DeadLetter) {
-        self.deliver(Channel::DeadLetter, Arc::new(d));
+        let channels = [Channel::DeadLetter, Channel::AllDeadLetters];
+        self.deliver(&channels, Arc::new(d));
+    }
+
+    pub(crate) fn publish_suppressed_dead_letter(&self, d: SuppressedDeadLetter) {
+        let channels = [Channel::SuppressedDeadLetter, Channel::AllDeadLetters];
+        self.deliver(&channels, Arc::new(d));
     }
 
     pub(crate) fn publish_unhandled(&self, u: UnhandledMessage) {
-        self.deliver(Channel::UnhandledMessage, Arc::new(u));
+        self.deliver(&[Channel::UnhandledMessage], Arc::new(u));
     }
 
     pub(crate) fn publish_error(&self, e: ErrorEvent) {
-        self.deliver(Channel::Error, Arc::new(e));
+        self.deliver(&[Channel::Error], Arc::new(e));
     }
 
     pub(crate) fn publish_warning(&self, w: WarningEvent) {
-        self.deliver(Channel::Warning, Arc::new(w));
+        self.deliver(&[Channel::Warning], Arc::new(w));
     }
 
     pub(crate) fn publish_debug(&self, d: DebugEvent) {
-        self.deliver(Channel::Debug, Arc::new(d));
+        self.deliver(&[Channel::Debug], Arc::new(d));
     }
 }
 
