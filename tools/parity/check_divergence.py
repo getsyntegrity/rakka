@@ -2971,6 +2971,11 @@ MUTANTS = {
         'reason: SuspendReason::Recreation | SuspendReason::Creation,',
         'reason: SuspendReason::Recreation,',
         'a cell that waits to create again defers nothing but what a suspended one defers (killed by a unit test, see UNIT_MUTANTS)'),
+    'survivors-are-restarted-in-reverse-name-order': (
+        'src/actor/cell.rs',
+        'for survivor in survivors {\n            self.restart_survivor',
+        'for survivor in survivors.into_iter().rev() {\n            self.restart_survivor',
+        'the survivors of a restart are told to restart from the last name to the first (sv-restart-name-order)'),
 }
 
 # Mutants of the Python tools (tools/parity): killed by the unit tests of the tool, no replay needed.
