@@ -943,13 +943,31 @@ MUTANTS = {
         "src/config/validate.rs",
         "Kind::Str(_) if v.holds_env =>",
         "Kind::Str(_) if v.holds_env && indent == usize::MAX =>",
-        "renderWithRedactions prints the value of an environment variable (a secret) in Settings.toString and error messages",
+        "renderWithRedactions prints the value of an environment variable (a secret) in Settings.toString",
     ),
     "redaction-concatenation-keeps-only-its-first-piece": (
         "src/config/resolve.rs",
         "joined.holds_env = vals.iter().any(|v| v.holds_env);",
         "joined.holds_env = first.holds_env;",
         "text written before an environment variable (prefix-${SECRET}) prints the secret in renderWithRedactions",
+    ),
+    "redaction-debug-prints-environment-values": (
+        "src/config/model.rs",
+        "if self.holds_env {",
+        "if self.holds_env && self.origin.first_line() == 0 {",
+        "{:?} of Config, ConfigValue and their values prints environment values (secrets)",
+    ),
+    "redaction-deploy-debug-prints-configured-strings": (
+        "src/actor/deploy.rs",
+        "if self.config.holds_env() {",
+        "if self.config.holds_env() && self.path.is_empty() {",
+        "{:?} of a Deploy prints the dispatcher, mailbox and router read from environment values",
+    ),
+    "redaction-slf4j-amend-drops-the-environment-mark": (
+        "src/config/settings.rs",
+        "holds_env: read.holds_env,",
+        "holds_env: read.holds_env && read.kind == Kind::Null,",
+        "adding the slf4j logger makes an environment logger name visible in renderWithRedactions",
     ),
     "origin-environment-value-reads-as-a-text-line": (
         "src/config/resolve.rs",
@@ -1164,8 +1182,8 @@ MUTANTS = {
     ),
     "amend-keeps-the-default-logger": (
         "src/config/settings.rs",
-        "filter(|l| l != DEFAULT_LOGGER)",
-        "filter(|l| l != SLF4J_LOGGER)",
+        "filter(|(_, logger)| logger != DEFAULT_LOGGER)",
+        "filter(|(_, logger)| logger != SLF4J_LOGGER)",
         "the default logger is not removed when the Slf4j logger takes over, so every event is logged twice",
     ),
     "amend-always-replaces-the-filter": (

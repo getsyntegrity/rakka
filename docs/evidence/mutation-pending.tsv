@@ -124,3 +124,4 @@ slice/classic-config-env-origin-final-5	32932e75	466	none	none	466 not run (Q-X-
 slice/classic-config-env-origin-final-6	5fa8180a	469	origin-concatenation-keeps-its-first-piece,origin-merge-repeats-the-prefix,origin-written-text-is-not-joined-first	none	469 not run (Q-X-23); the whole corpus (cases changed)	PENDING
 slice/classic-config-env-origin-final-7	9f307da1	469	none	none	469 not run (Q-X-23); the whole corpus (cases and approved differences changed), recordings and docs only, no production change	PENDING
 slice/classic-config-env-origin-final-8	30cecb1c	469	none	none	469 not run (Q-X-23); docs and inventory only	PENDING
+slice/classic-config-env-origin-ready-1	ready-1	472	redaction-debug-prints-environment-values,redaction-deploy-debug-prints-configured-strings,redaction-slf4j-amend-drops-the-environment-mark (amend-keeps-the-default-logger re-anchored)	none	472 not run (Q-X-23); src/config and src/actor changed, no case change	PENDING
