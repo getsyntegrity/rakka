@@ -54,3 +54,10 @@ render | y = ${RAKKA_ENV_TEXT}s\u000Ax = ${y}${y}
 render | x = [q${RAKKA_ENV_TEXT}, ${RAKKA_ENV_TEXT}]
 bool | x = "no"
 bool | x = "false"
+dur | x = 5 m
+dur | x = 5m
+dur | x = 6000000 nanos
+dur | x = 7000000 nanoseconds
+dur | x = 8000 micros
+dur | x = 9000 microseconds
+dur | x = 2 seconds

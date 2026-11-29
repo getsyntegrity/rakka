@@ -47,6 +47,9 @@ final class ConfigOriginOracle {
     {"render", "y = ${RAKKA_ENV_TEXT}s\nx = ${y}${y}"}, {"render", "x = [q${RAKKA_ENV_TEXT}, ${RAKKA_ENV_TEXT}]"},
     // the two quoted boolean literals the BOOL-* cases of ConfigHoconOracle lack
     {"bool", "x = \"no\""}, {"bool", "x = \"false\""},
+    // the duration unit `m` and the long unit names the DUR-* cases of ConfigHoconOracle lack, through getDuration
+    {"dur", "x = 5 m"}, {"dur", "x = 5m"}, {"dur", "x = 6000000 nanos"}, {"dur", "x = 7000000 nanoseconds"},
+    {"dur", "x = 8000 micros"}, {"dur", "x = 9000 microseconds"}, {"dur", "x = 2 seconds"},
   };
 
   private static String call(String getter, String hocon) {

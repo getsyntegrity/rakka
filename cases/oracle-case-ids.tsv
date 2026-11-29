@@ -2536,3 +2536,10 @@ co-0053	config-origin	render | y = ${RAKKA_ENV_TEXT}s\u000Ax = ${y}${y}
 co-0054	config-origin	render | x = [q${RAKKA_ENV_TEXT}, ${RAKKA_ENV_TEXT}]
 co-0055	config-origin	bool | x = "no"
 co-0056	config-origin	bool | x = "false"
+co-0057	config-origin	dur | x = 5 m
+co-0058	config-origin	dur | x = 5m
+co-0059	config-origin	dur | x = 6000000 nanos
+co-0060	config-origin	dur | x = 7000000 nanoseconds
+co-0061	config-origin	dur | x = 8000 micros
+co-0062	config-origin	dur | x = 9000 microseconds
+co-0063	config-origin	dur | x = 2 seconds
