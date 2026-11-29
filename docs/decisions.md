@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 295 decisiones: 0 bloqueantes, 194 propuestas, 73 aceptadas, 25 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 296 decisiones: 0 bloqueantes, 195 propuestas, 73 aceptadas, 25 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -1316,6 +1316,16 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Alternativas:** (a) no añadir nada cuando el fallo tendría traza de la JVM: el texto termina en la clase / (b) añadir ` (clase: mensaje)` también en ese caso / (c) capturar un `std::backtrace::Backtrace` al lanzar y añadirlo
 - **Recomendación:** (a), implementada provisionalmente: para una excepción NoStackTrace el texto es el de Pekko (caso es-handling-fails); para el resto Pekko añade un salto de línea y la traza de la JVM, que no existe en Rust, y no se añade nada. Mientras no se responda AC-SUP-016 sigue partial
 - **Filas afectadas:** AC-SUP-016
+- **Unidades afectadas:** SUP
+- **Origen:** classic-cell
+
+### Q-SUP-15 — Un Resume que no se puede enviar a un hijo deja suspendidos para siempre a ese hijo y a los siguientes
+
+- **Estado:** propuesta (sin decisión del Owner)
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/dungeon/FaultHandling.scala:130-153,214-245 ; crates/rakka-actor/src/actor/cell.rs `fault_resume` ; casos fp-resume-send-fails (Pekko 2.0.0 y Rakka)
+- **Alternativas:** (a) mantener la conducta de Pekko / (b) divergir: avisar a cada hijo por separado en resumeChildren (como finishRecreate), informando lo que lance / (c) divergir: no volver a suspender en el manejo del fallo a los hijos que no recibieron el Resume
+- **Recomendación:** (a), implementada: es la conducta de Pekko 2.0.0. El Owner pidió verificar que ningún actor quede suspendido indefinidamente por fallos de propagación, y éste es el único camino hallado en que ocurre; sólo se conoce un disparador patológico. Mientras no se responda AC-SUP-001 sigue partial
+- **Filas afectadas:** AC-SUP-001
 - **Unidades afectadas:** SUP
 - **Origen:** classic-cell
 
