@@ -1,6 +1,6 @@
 # AC-REF-009.2: `actorOf`, uniqueness and atomic reservation of the name
 
-Pekko 2.0.0 (`9fbd2283…`). Proposed state: `done`, validation `oracle+spec`. Independent review: pending.
+Pekko 2.0.0 (`9fbd2283…`). State: `done`, validation `oracle+spec`. Independent review (2026-11-29): the row passes; its findings are applied.
 Test names below are in `crates/rakka-actor/tests/classic_child_names.rs` unless another file is named.
 
 ## Traceability

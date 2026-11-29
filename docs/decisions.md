@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 310 decisiones: 0 bloqueantes, 195 propuestas, 80 aceptadas, 32 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 311 decisiones: 0 bloqueantes, 194 propuestas, 81 aceptadas, 33 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -2159,16 +2159,6 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Unidades afectadas:** UTIL
 - **Origen:** classic-foundation
 
-### Q-UTIL-30 — Timeout.create con una java.time.Duration negativa
-
-- **Estado:** propuesta (sin decisión del Owner)
-- **Evidencia:** docs/evidence/slices/classic-util001-dw010-traceability.md (TO-NEG-CREATE-01..06)
-- **Alternativas:** (a) no aplicable: std::time::Duration no tiene signo; los negativos entran por new/of y no se reproducen los rechazos de create / (b) añadir una entrada con signo (segundos i64 y nanos) que reproduzca create / (c) mantener la fila partial
-- **Recomendación:** (b) por Q-X-21 (paridad observable); es API pública nueva
-- **Filas afectadas:** AC-UTIL-001
-- **Unidades afectadas:** UTIL
-- **Origen:** classic-foundation
-
 ### Q-X-19 — Fijar el oráculo en JDK 21 (o 25 LTS) y regrabar todo el corpus, para dejar de mezclar JDK 17 y 21
 
 - **Estado:** propuesta (sin decisión del Owner)
@@ -3195,6 +3185,17 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Origen:** classic-foundation
 - **Respuesta del Owner:** Las aserciones de Ask se trasladan a su contrato correspondiente, sin perder trazabilidad. «Autorizo trasladar las aserciones de Ask a su contrato correspondiente. Para CMPA-17 y los comportamientos exclusivamente remotos, identificá primero su contrato responsable. No los elimines del inventario ni de la trazabilidad.» Registrada en representación del Owner por su instrucción: «Registrar las decisiones aprobadas en owner-decisions.tsv». (Owner (instrucción en la sesión), 2026-11-29)
 
+### Q-UTIL-30 — Timeout.create con una java.time.Duration negativa
+
+- **Estado:** aceptada con cambios
+- **Evidencia:** docs/evidence/slices/classic-util001-dw010-traceability.md (TO-NEG-CREATE-01..06)
+- **Alternativas:** (a) no aplicable: std::time::Duration no tiene signo; los negativos entran por new/of y no se reproducen los rechazos de create / (b) añadir una entrada con signo (segundos i64 y nanos) que reproduzca create / (c) mantener la fila partial
+- **Recomendación:** (b) por Q-X-21 (paridad observable); es API pública nueva
+- **Filas afectadas:** AC-UTIL-001
+- **Unidades afectadas:** UTIL
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Mensaje del Owner del 2026-11-29 (13:40Z): «3. Q-UTIL-30: de acuerdo. La fila queda partial salvo que demuestres las tres condiciones de null con evidencia (prueba o firma de la API), no con argumento. Si std::time::Duration ya descarta el negativo, mostralo.» Contexto: respondía a la propuesta del coordinador «Recomiendo marcarlo no aplicable solo si se demuestran las tres condiciones que fijaste para null, y si no, dejar la fila partial». No autoriza por sí sola cerrar AC-UTIL-001. Registrada en representación del Owner por su instrucción posterior: «Registrá únicamente decisiones previas que puedas verificar contra mis mensajes originales». (Owner (instrucción en la sesión), 2026-11-29)
+
 ### Q-X-20 — Veredictos del gate MILESTONE: PASS, INCOMPLETE, FAIL, ERROR y CANCELLED
 
 - **Estado:** aceptada
@@ -3260,4 +3261,15 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Unidades afectadas:** PATH ; DW ; CELL ; SYS
 - **Origen:** classic-foundation
 - **Respuesta del Owner:** CMPA-17 y comportamientos exclusivamente remotos: identificar antes su contrato responsable; no se eliminan. «Autorizo trasladar las aserciones de Ask a su contrato correspondiente. Para CMPA-17 y los comportamientos exclusivamente remotos, identificá primero su contrato responsable. No los elimines del inventario ni de la trazabilidad.» Registrada en representación del Owner por su instrucción: «Registrar las decisiones aprobadas en owner-decisions.tsv». (Owner (instrucción en la sesión), 2026-11-29)
+
+### Q-X-27 — Ampliación del cierre por dependencias específicas a dependencias pending y partial
+
+- **Estado:** aceptada
+- **Evidencia:** docs/inventory/actor-classic.tsv (columna depends_on) ; Q-X-25
+- **Alternativas:** (a) aplica también a dependencias pending, con evidencia, matriz y revisión por fila / (b) sólo a dependencias partial
+- **Recomendación:** Decidida por el Owner (2026-11-29, owner-decisions.tsv): (a).
+- **Filas afectadas:** ninguna fila en particular (regla de cierre)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Ampliación de Q-X-25 a dependencias pending y partial. «Generalizo el criterio a contratos pending y partial de todo el inventario Classic. Una dependencia no necesita estar completamente cerrada si todas las cláusulas requeridas están implementadas y verificadas. Exijo evidencia individual, trazabilidad y revisión independiente. Registrá esta ampliación en owner-decisions.tsv.» Respuesta previa del mismo día (13:40Z): «4. Dependencias pending: sí, el criterio de dependencias específicas también las alcanza.» Registrada en representación del Owner por su instrucción: «Registrá esta ampliación en owner-decisions.tsv». (Owner (instrucción en la sesión), 2026-11-29)
 

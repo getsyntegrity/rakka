@@ -2968,6 +2968,26 @@ MUTANTS = {
         'let watchers = std::mem::take(&mut self.st.lock().unwrap().watched_by);\n        let me = self.self_ref();\n        for w in watchers {',
         'let watchers = self.st.lock().unwrap().watched_by.clone();\n        let empty_after = std::iter::from_fn(|| {\n            self.st.lock().unwrap().watched_by.clear();\n            None\n        });\n        let me = self.self_ref();\n        for w in watchers.into_iter().chain(empty_after) {',
         'watchedBy is emptied only when every send returns, not in a finally (DeathWatch.scala:159-163; unit test only)'),
+    'restart-count-fails-at-the-largest-limit': (
+        'src/actor/supervision.rs',
+        'self.count = self.count.wrapping_add(1);',
+        'self.count += 1;',
+        'the count of the largest limit overflows instead of wrapping as the JVM `Int` (killed by a unit test, see UNIT_MUTANTS)'),
+    'deferred-messages-run-after-the-rest-of-the-batch': (
+        'src/actor/cell.rs',
+        'for earlier in deferred.into_iter().rev() {\n                        todo.push_front(earlier);',
+        'for earlier in deferred {\n                        todo.push_back(earlier);',
+        'what the cell takes back waits behind the rest of the batch (killed by a unit test, see UNIT_MUTANTS)'),
+    'a-retried-creation-is-not-a-waiting-state': (
+        'src/actor/cell.rs',
+        'reason: SuspendReason::Recreation | SuspendReason::Creation,',
+        'reason: SuspendReason::Recreation,',
+        'a cell that waits to create again defers nothing but what a suspended one defers (killed by a unit test, see UNIT_MUTANTS)'),
+    'survivors-are-restarted-in-reverse-name-order': (
+        'src/actor/cell.rs',
+        'for survivor in survivors {\n            self.restart_survivor',
+        'for survivor in survivors.into_iter().rev() {\n            self.restart_survivor',
+        'the survivors of a restart are told to restart from the last name to the first (sv-restart-name-order)'),
 }
 
 # Mutants of the Python tools (tools/parity): killed by the unit tests of the tool, no replay needed.
@@ -3234,6 +3254,9 @@ UNIT_MUTANTS = {
     "supervise-is-ignored-while-restarting": ("actor::unstarted_termination_tests", "a_restart_waiting_for_a_started_child_processes_the_supervise_of_an_unstarted_child_meanwhile"),
     "the-parent-is-told-twice-about-the-death": ("actor::cell::death_notification_tests", "every_watcher_but_the_parent_is_notified_and_watched_by_is_emptied"),
     "watched-by-is-kept-when-a-send-throws": ("actor::cell::death_notification_tests", "watched_by_is_emptied_even_when_a_send_throws"),
+    "restart-count-fails-at-the-largest-limit": ("actor::supervision", "the_count_of_the_largest_limit_wraps_as_a_jvm_int"),
+    "deferred-messages-run-after-the-rest-of-the-batch": ("actor::cell::deferred_system_message_tests", "deferred_failures_run_in_arrival_order_before_the_rest_of_the_batch"),
+    "a-retried-creation-is-not-a-waiting-state": ("actor::cell::deferred_system_message_tests", "the_state_is_waiting_only_for_a_recreation_or_a_creation"),
 }
 
 

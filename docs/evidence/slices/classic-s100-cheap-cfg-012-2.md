@@ -1,6 +1,6 @@
 # AC-CFG-012.2: `Deployer.lookup` / `deploy` with wildcards
 
-Pekko 2.0.0 (`9fbd2283…`). Proposed state: `done`, validation `oracle+spec`. Independent review: pending.
+Pekko 2.0.0 (`9fbd2283…`). State: `done`, validation `oracle+spec`. Independent review (2026-11-29): the row passes; its findings are applied.
 No production code changed; this slice ports the missing spec assertions and settles what the row owns.
 
 ## Traceability
@@ -27,7 +27,8 @@ Recorded cases are the family `deployer` (`dr-0001..dr-0136`, expected from the 
 - `depends_on` is AC-UTIL-009 (`done`). A3 also needs AC-PATH-008 (`done`).
 - The `contract` column repeats the text of AC-CFG-012: "detects invalid nr-of-instances and invalid paths; config overrides
   Props". Invalid paths are the rows above. `nr-of-instances` is read by `createRouterConfig` (Deployer.scala:229-250,278-321):
-  AC-CFG-012.3 (`pending`). The merge of the configured `Deploy` over the one in `Props` is made by the provider
+  the assertion that an invalid
+  `nr-of-instances` fails (DeployerSpec.scala:144-161) is AC-CFG-012.1 A5, blocked by AC-CFG-012.3 (`pending`). The merge of the configured `Deploy` over the one in `Props` is made by the provider
   (ActorRefProvider.scala:666-764): AC-SYS-016. Neither is in this row's sources (Deployer.scala:252-268,
   WildcardIndex.scala:19-114) nor asserted by its spec lines (:216-229).
 - AC-CFG-012.1 (`partial`) reads `pekko.actor.deployment` and calls `deploy` once per entry. Its open items (the order of keys
