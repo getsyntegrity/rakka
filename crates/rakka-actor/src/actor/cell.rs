@@ -35,6 +35,12 @@ use crate::event::UnhandledMessage;
 use crate::event::{DebugEvent, ErrorEvent, EventStream, WarningEvent, report_dispatch_failure};
 use crate::util::helpers::base64_append;
 
+/// The instance a factory made and the one it replaces, or what the factory threw and the one it was to replace.
+type Made = Result<
+    (Box<dyn Actor>, Option<Box<dyn Actor>>),
+    (Box<dyn std::any::Any + Send>, Option<Box<dyn Actor>>),
+>;
+
 #[derive(Default)]
 struct CellState {
     actor: Option<Box<dyn Actor>>,
@@ -546,12 +552,8 @@ impl ActorCell {
     }
 
     /// Runs the factory, with the behavior stack of the instance it makes (`newActor`). `replaced` is the instance a restart
-    /// replaces; it is handed back unless the new one goes on running its `receive`. A failure hands it back with the cause.
-    #[allow(clippy::type_complexity)] // the instance made and the one replaced, or the cause and the one replaced
-    fn new_instance(
-        self: &Arc<Self>,
-        replaced: Option<Box<dyn Actor>>,
-    ) -> Result<(Box<dyn Actor>, Option<Box<dyn Actor>>), (Throwable, Option<Box<dyn Actor>>)> {
+    /// replaces; it is handed back unless the new one goes on running its `receive`. What the factory threw comes with it.
+    fn new_instance(self: &Arc<Self>, replaced: Option<Box<dyn Actor>>) -> Made {
         let stale = (self.st.lock().unwrap().behaviors).start_construction(replaced.is_some());
         drop_guarded(stale);
         // AssertUnwindSafe: no lock of the cell is held and the cell has no instance; the half-built one is gone with the
@@ -564,7 +566,7 @@ impl ActorCell {
             }
             Err(payload) => {
                 self.clear_behaviors();
-                Err((throwable_of(payload), replaced))
+                Err((payload, replaced))
             }
         }
     }
@@ -1029,8 +1031,8 @@ impl ActorCell {
         // `newActor()` runs the user's factory: a throw there is an `ActorInitializationException`, like one in `preStart`
         let actor = match self.new_instance(None) {
             Ok((actor, _)) => actor,
-            Err((thrown, _)) => {
-                let cause = self.creation_failure(thrown);
+            Err((payload, _)) => {
+                let cause = self.creation_failure(throwable_of(payload));
                 self.handle_invoke_failure(cause);
                 return;
             }
@@ -1455,11 +1457,11 @@ impl ActorCell {
         let replaced = self.st.lock().unwrap().replaced_actor.take();
         let (fresh, replaced) = match self.new_instance(replaced) {
             Ok(made) => made,
-            Err((thrown, replaced)) => {
+            Err((payload, replaced)) => {
                 // the old instance stays in place, so it is stopped (and post-stopped) with the cell; it never receives
                 // again (`FailedFatally`)
                 self.st.lock().unwrap().actor = replaced;
-                self.fail_restart(thrown, &cause, &survivors);
+                self.fail_restart(throwable_of(payload), &cause, &survivors);
                 return;
             }
         };
