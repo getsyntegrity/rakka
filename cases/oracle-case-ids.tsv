@@ -2482,3 +2482,12 @@ sc-0010	scheduler	SCH-FD-04 the delay must be positive and within the reach of t
 sc-0011	scheduler	SCH-FD-06 a target that stops between two sends gets one more, a dead letter, and the repetition ends uncancelled
 sc-0012	scheduler	SCH-FD-07 deadLetters counts as terminated: it gets the message once and the repetition ends
 sc-0013	scheduler	SCH-FD-08 termination discards a pending repetition, and the scheduler then rejects new ones
+co-0004	config-origin	dur | x = ${RAKKA_ENV_NEG}
+co-0005	config-origin	dur | x = null
+co-0009	config-origin	bytes | x = null
+co-0018	config-origin	str | x = ${RAKKA_ENV_TEXT}
+co-0024	config-origin	int | x { y = ${RAKKA_ENV_TEXT} }
+co-0029	config-origin	ilist | x = [3000000000]
+co-0031	config-origin	render | x = ${RAKKA_ENV_TEXT}
+co-0055	config-origin	bool | x = "no"
+co-0056	config-origin	bool | x = "false"

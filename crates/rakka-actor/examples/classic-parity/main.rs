@@ -11,6 +11,7 @@ mod actor_system_setup_cases;
 mod bytes_cases;
 mod child_names;
 mod config_hocon_cases;
+mod config_origin_cases;
 mod config_render;
 mod config_settings_cases;
 mod deploy_cases;
@@ -160,6 +161,10 @@ fn main() -> ExitCode {
         }
         "config-hocon-case" => {
             return oracle_case(&mut out, &input, config_hocon_cases::rust_lines());
+        }
+        "config-origin-ids" => print_ids(&mut out, config_origin_cases::rust_lines()),
+        "config-origin-case" => {
+            return oracle_case(&mut out, &input, config_origin_cases::rust_lines());
         }
         "dynamic-access-ids" => print_ids(&mut out, dynamic_access_cases::rust_lines()),
         "dynamic-access-all" => {

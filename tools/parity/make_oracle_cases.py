@@ -13,7 +13,10 @@ import json, os, subprocess, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 RUST = os.path.join(ROOT, "target", "release", "examples", "classic-parity")
 ORACLE = os.path.join(ROOT, "oracle", "run.sh")
-FAMILIES = {"path-address": "pa", "util-core": "uc", "config-hocon": "ch", "config-settings": "cs", "dynamic-access": "da", "provider-selection": "ps", "actor-system-setup": "as", "deploy": "dp", "deployer": "dr", "deployer-settings": "ds", "mailbox": "mb", "scheduler": "sc"}
+FAMILIES = {"path-address": "pa", "util-core": "uc", "config-hocon": "ch", "config-settings": "cs", "dynamic-access": "da", "provider-selection": "ps", "actor-system-setup": "as", "deploy": "dp", "deployer": "dr", "deployer-settings": "ds", "mailbox": "mb", "scheduler": "sc", "config-origin": "co"}
+# the environment a family's cases are recorded and replayed with (ConfigOriginOracle.ENVIRONMENT)
+ENVIRONMENTS = {"config-origin": {"RAKKA_ENV_TEXT": "abc", "RAKKA_ENV_EMPTY": "", "RAKKA_ENV_BIG": "3000000000",
+                                  "RAKKA_ENV_NEG": "-1", "RAKKA_ENV_INFINITE": "infinite", "RAKKA_ENV_UNLIMITED": "unlimited"}}
 
 
 def ids(cmd):
@@ -35,6 +38,8 @@ def main():
         for n, case_id in enumerate((i for i in java if i in rust), 1):
             name = f"{prefix}-{n:04d}"           # unique even when rust-anything truncates names to 24 chars
             cases.append({"name": name, "args": [f"{family}-case"], "stdin": case_id})
+            if family in ENVIRONMENTS:
+                cases[-1]["env"] = ENVIRONMENTS[family]
             mapping.append((name, family, case_id))
         with open(os.path.join(ROOT, "cases", f"oracle-{family}.jsonl"), "w", encoding="ascii") as fh:
             fh.write("".join(json.dumps(c, ensure_ascii=True) + "\n" for c in cases))
