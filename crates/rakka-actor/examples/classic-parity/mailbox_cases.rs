@@ -233,6 +233,14 @@ pub const PENDING: &[(&str, &str)] = &[
         "sends the internal Suspend/Resume system messages and reads mailbox state: produced in-crate by actor::suspension_oracle_tests and compared with this line of cases/oracle-only/mailbox.golden, printed by Pekko 2.0.0 (AC-SUP-010)",
     ),
     (
+        "MBX-RS-01 a survivor restart whose executor throws is reported by that send, and the parent goes on with the other survivors",
+        "needs an executor that throws (internal): produced in-crate by actor::restart_send_tests and compared with this line of cases/oracle-only/mailbox.golden, printed by Pekko 2.0.0",
+    ),
+    (
+        "MBX-RS-02 a survivor restart whose send failure cannot be reported is published by the parent as restarting <child>, and the other survivors still restart",
+        "needs an executor that throws (internal): produced in-crate by actor::restart_send_tests and compared with this line of cases/oracle-only/mailbox.golden, printed by Pekko 2.0.0",
+    ),
+    (
         "MBX-SU-03 a child created under a parent suspended twice inherits both suspensions",
         "needs attachChild and the internal Suspend: produced in-crate by actor::suspension_oracle_tests and compared with this line of cases/oracle-only/mailbox.golden, printed by Pekko 2.0.0 (AC-SUP-010)",
     ),
