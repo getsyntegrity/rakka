@@ -40,7 +40,7 @@ Filas: AC-PATH-002, AC-PATH-004, AC-PATH-005, AC-PATH-006, AC-PATH-015. Contrato
 | AC-PATH-002 | Orden de Address (addressOrdering) | `Address::pekko_compare(&self, &Address) -> Ordering` (sin `impl Ord`) | actor-tests/src/test/scala/org/apache/pekko/actor/AddressSpec.scala:26-37 | Q-PATH-1, Q-PATH-6, Q-X-26 |
 | AC-PATH-004 | AddressFromURIString / parse (semántica de java.net.URI) | parser propio del subconjunto RFC 2396 (`uri.rs`) | actor-tests/src/test/scala/org/apache/pekko/actor/ActorPathSpec.scala:41-49,204 ;… | Q-PATH-4, Q-PATH-6, Q-PATH-7 |
 | AC-PATH-005 | RelativeActorPath (extractor de paths relativos) | `fn relative_actor_path(&str) -> Option<Vec<String>>` | actor-tests/src/test/scala/org/apache/pekko/actor/RelativeActorPathSpec.scala:27-40 | Q-PATH-6, Q-PATH-7 |
-| AC-PATH-006 | ActorPathExtractor (Address + elementos desde URI absoluta) | función de parseo | actor-tests/src/test/scala/org/apache/pekko/actor/ActorPathSpec.scala:26-49 | Q-PATH-6 |
+| AC-PATH-006 | ActorPathExtractor (Address + elementos desde URI absoluta) | función de parseo | actor-tests/src/test/scala/org/apache/pekko/actor/ActorPathSpec.scala:26-49 | Q-PATH-6, Q-PATH-7 |
 | AC-PATH-015 | Paths especiales del proveedor local: "/", "/user", "/system", "/deadLetters",… | constantes en `provider::local` | actor-tests/src/test/scala/org/apache/pekko/pattern/AskSpec.scala:248 ;… | - |
 
 ## Gates y criterio de cierre
