@@ -2859,8 +2859,8 @@ MUTANTS = {
         'the child whose failure was escalated and the actor the emergency stop ended keep each other alive (see UNIT_MUTANTS)'),
     'emergency-stop-drops-the-children-unguarded': (
         'src/actor/cell.rs',
-        'drop_guarded(children);',
-        'drop(children);',
+        'kept.into_iter().for_each(drop_guarded);',
+        'kept.into_iter().for_each(drop);',
         'a panic of a `Drop` of the user, run with the last reference to a child, escapes the emergency stop (see UNIT_MUTANTS)'),
     'emergency-stop-never-happens': (
         'src/actor/cell.rs',
@@ -2912,6 +2912,11 @@ MUTANTS = {
         'self.publish_caused_error(throwable_of(payload), message);\n        }',
         'resume_unwind(Box::new(throwable_of(payload)));\n        }',
         'the survivors after the one that cannot be told stay suspended (fp-restart-survivor-send-fails)'),
+    'emergency-stop-drops-the-children-under-one-guard': (
+        'src/actor/cell.rs',
+        'kept.into_iter().for_each(drop_guarded);',
+        'drop_guarded(kept);',
+        'two panicking drops of the user abort the process (classic_emergency_stop)'),
 }
 
 # Mutants of the Python tools (tools/parity): killed by the unit tests of the tool, no replay needed.
@@ -3036,6 +3041,7 @@ UNIT_MUTANTS = {
     "emergency-stop-keeps-the-restart-statistics": ("test:classic_emergency_stop", "the_emergency_stop_after_a_restart_of_a_child_leaves_no_reference_cycle"),
     "emergency-stop-keeps-the-perpetrator": ("test:classic_emergency_stop", "the_emergency_stop_of_an_escalation_leaves_no_reference_cycle"),
     "emergency-stop-drops-the-children-unguarded": ("test:classic_emergency_stop", "a_drop_of_the_user_that_panics_with_the_last_reference_to_a_child_stops_there"),
+    "emergency-stop-drops-the-children-under-one-guard": ("test:classic_emergency_stop", "two_drops_of_the_user_that_panic_do_not_abort_the_process"),
     "interruption-reaches-the-supervisor-bare": ("test:classic_interrupted_exception", "an_interrupted_receive_reaches_the_supervisor_wrapped_and_the_actor_goes_on"),
     "interrupted-creation-is-an-ordinary-one": ("test:classic_interrupted_exception", "an_interrupted_creation_fails_the_initialization_and_stops_the_actor"),
     "interrupted-creation-can-be-made-again": ("test:classic_interrupted_exception", "an_interrupted_creation_is_not_made_again_by_resume_or_restart"),

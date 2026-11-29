@@ -80,16 +80,19 @@ impl Actor for Ignores {
     }
 }
 
-/// Opens the gate when "a" is gone, and logs the end of "p".
-struct Watcher(Log, Arc<Gate>);
+/// Opens the gate when its count of children of "p" ("a", or "a" and "b") are gone, and logs the end of "p".
+struct Watcher(Log, Arc<Gate>, usize);
 impl Actor for Watcher {
     fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
         if let Some(watched) = msg.downcast_ref::<ActorRef>() {
             ctx.watch(watched);
             note(&self.0, format!("watching {}", watched.path().name()));
         } else if let Some(t) = msg.downcast_ref::<Terminated>() {
-            if t.actor.path().name() == "a" {
-                self.1.release();
+            if t.actor.path().name() != "p" {
+                self.2 -= 1;
+                if self.2 == 0 {
+                    self.1.release();
+                }
             } else {
                 note(&self.0, "p terminated");
             }
@@ -123,6 +126,8 @@ struct Variant {
     escalated: bool,
     /// the last reference to "a" takes a value of the user whose `Drop` panics
     drop_of_a_panics: bool,
+    /// "b" too, and it has also terminated before "p" fails: both last references are among the children of "p"
+    drops_of_a_and_b_panic: bool,
 }
 
 struct Child(Log);
@@ -161,7 +166,8 @@ impl Actor for Failing {
             self.captured.lock().unwrap().push(Arc::downgrade(&alive));
             let held = Held {
                 _alive: alive,
-                panics: name == "a" && self.variant.drop_of_a_panics,
+                panics: self.variant.drops_of_a_and_b_panic
+                    || name == "a" && self.variant.drop_of_a_panics,
             };
             let props = Props::new(move || {
                 let _captured = &held;
@@ -170,6 +176,8 @@ impl Actor for Failing {
             let child = ctx.actor_of_named(props, name).unwrap();
             if name == "a" {
                 self.a = Some(child.clone());
+                self.watcher.tell(child, None);
+            } else if self.variant.drops_of_a_and_b_panic {
                 self.watcher.tell(child, None);
             }
         }
@@ -210,8 +218,11 @@ impl Actor for Failing {
             return true;
         }
         if command == "boom" {
-            let a = ctx.children().into_iter().find(|c| c.path().name() == "a");
-            ctx.stop(&a.unwrap());
+            for child in ctx.children() {
+                if child.path().name() == "a" || self.variant.drops_of_a_and_b_panic {
+                    ctx.stop(&child);
+                }
+            }
             self.a_gone.hold_until_released();
             throw(self.thrown.clone());
         }
@@ -293,8 +304,11 @@ fn fail_p_with(name: &str, thrown: Throwable, variant: Variant) -> Outcome {
         .event_stream()
         .subscribe(&refusing, Channel::DeadLetter);
     let (seen, gate) = (log.clone(), a_gone.clone());
+    let awaited = if variant.drops_of_a_and_b_panic { 2 } else { 1 };
     let watcher = system
-        .actor_of(Props::new(move || Watcher(seen.clone(), gate.clone())))
+        .actor_of(Props::new(move || {
+            Watcher(seen.clone(), gate.clone(), awaited)
+        }))
         .unwrap();
     let (seen, gate, kept) = (log.clone(), a_gone.clone(), captured.clone());
     let p = Props::new(move || Failing {
@@ -310,7 +324,7 @@ fn fail_p_with(name: &str, thrown: Throwable, variant: Variant) -> Outcome {
     let g = system
         .actor_of(Props::new(move || Guardian(p.clone(), seen.clone())))
         .unwrap();
-    wait_until("both watches", || snapshot_of(&log).len() == 2);
+    wait_until("the watches", || snapshot_of(&log).len() == 1 + awaited);
     if variant.restart_b_first {
         g.tell("fail b", None);
         let restarted = || snapshot_of(&log).iter().any(|l| l == "restarted b");
@@ -407,6 +421,34 @@ fn a_drop_of_the_user_that_panics_with_the_last_reference_to_a_child_stops_there
     let errors = snapshot_of(&outcome.errors);
     assert_eq!(errors.len(), 1, "{errors:?}");
     assert!(errors[0].starts_with(REPORT), "{errors:?}");
+}
+
+/// Set in the child process that runs the scenario of the test below.
+const IN_CHILD_PROCESS: &str = "RAKKA_TWO_PANICKING_DROPS";
+
+/// Two values of the user that panic when dropped, among the children the emergency stop forgets. A second panic while the
+/// first unwinds would abort the process, so the scenario runs in a process of its own.
+#[test]
+fn two_drops_of_the_user_that_panic_do_not_abort_the_process() {
+    if std::env::var_os(IN_CHILD_PROCESS).is_some() {
+        let variant = Variant {
+            drops_of_a_and_b_panic: true,
+            ..Variant::default()
+        };
+        let outcome = fail_p_with("emergency-two-drops", quiet_failure(), variant);
+        outcome.wait_until_children_are_freed();
+        common::settle_for_absence();
+        assert_eq!(snapshot_of(&outcome.errors).len(), 1);
+        return;
+    }
+    let name = "two_drops_of_the_user_that_panic_do_not_abort_the_process";
+    let child = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", name, "--nocapture"])
+        .env(IN_CHILD_PROCESS, "1")
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&child.stderr);
+    assert!(child.status.success(), "{}: {said}", child.status);
 }
 
 #[test]
