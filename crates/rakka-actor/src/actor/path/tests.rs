@@ -801,6 +801,10 @@ fn relative_actor_path_elements_follow_java_net_uri() {
     ];
     for (input, expected) in cases {
         let expected = expected.map(|e| e.iter().map(|s| s.to_string()).collect::<Vec<_>>());
-        assert_eq!(relative_actor_path_elements(input), expected, "{input:?}");
+        assert_eq!(
+            relative_actor_path_elements(input),
+            Ok(expected),
+            "{input:?}"
+        );
     }
 }

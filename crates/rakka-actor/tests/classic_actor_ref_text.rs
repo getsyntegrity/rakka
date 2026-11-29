@@ -183,7 +183,7 @@ fn a_message_no_guardian_acts_upon_is_published_as_unhandled() {
             "Hello, Mr. System Guardian",
         ),
     ] {
-        system.actor_selection(path).tell(message, None);
+        system.actor_selection(path).unwrap().tell(message, None);
 
         let line =
             format!("unhandled message from Actor[pekko://t-guardians/deadLetters]: {message}");

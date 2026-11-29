@@ -7,8 +7,9 @@ use std::hash::{BuildHasher, RandomState};
 
 use rakka_actor::actor::{
     ActorPath, Address, AddressParseError, ChildError, FromStringError, IllegalArgumentError,
-    IllegalStateError, InvalidActorNameError, MalformedUrlError, is_valid_path_element,
-    relative_actor_path_elements, validate_path_element,
+    IllegalStateError, InvalidActorNameError, MalformedUrlError, NumberFormatError,
+    actor_path_extractor, is_valid_path_element, relative_actor_path_elements,
+    validate_path_element,
 };
 
 /// Golden cases that depend on an open Owner question: not produced by Rust on
@@ -53,6 +54,7 @@ java_err!(
     IllegalStateError,
     InvalidActorNameError,
     AddressParseError,
+    NumberFormatError,
     FromStringError,
     ChildError
 );
@@ -147,11 +149,18 @@ fn pair_p(a: &ActorPath, b: &ActorPath) -> String {
     s
 }
 
-fn rel(s: &str) -> String {
-    match relative_actor_path_elements(s) {
+fn rel(s: &str) -> R {
+    Ok(match relative_actor_path_elements(s)? {
         Some(e) => format!("some {}", list(&e)),
         None => "none".to_owned(),
-    }
+    })
+}
+
+fn extracted(s: &str) -> R {
+    Ok(match actor_path_extractor(s)? {
+        Some((address, e)) => format!("some {} elems={}", addr(&address), list(&e)),
+        None => "none".to_owned(),
+    })
 }
 
 fn val(e: &str, full: Option<&str>) -> R {
@@ -325,7 +334,7 @@ fn spec_cases(c: &mut Cases, mysys: &Address) {
         ),
         ("SPEC-RAP-39", "foo/bar/baz#1234"),
     ] {
-        c.run(id, || Ok(rel(s)));
+        c.run(id, || rel(s));
     }
 
     let larp = [
@@ -575,7 +584,7 @@ fn parser_cases(c: &mut Cases) {
         "foo#1#2",
     ];
     for (i, s) in rp_in.iter().enumerate() {
-        c.run(format!("RP-{:02} [{s}]", i + 1), || Ok(rel(s)));
+        c.run(format!("RP-{:02} [{s}]", i + 1), || rel(s));
     }
 }
 
@@ -1102,6 +1111,23 @@ fn validation_cases(c: &mut Cases) {
             accepted("%0", "")
         ))
     });
+    for (i, s) in [
+        "//[::1.2.3.99999999999]/a",
+        "pekko://sys@[::1.2.3.99999999999]:1/user",
+    ]
+    .iter()
+    .enumerate()
+    {
+        c.run(format!("RP-NFE-{:02} [{s}]", i + 1), || rel(s));
+    }
+    for (id, s) in [
+        ("AP-01", "pekko://sys/user/a#7"),
+        ("AP-02", "pekko://sys@in_valid:1/user"),
+        ("AP-03", "pekko://sys/a b"),
+        ("AP-NFE-01", "pekko://sys@[::1.2.3.99999999999]:1/user/a"),
+    ] {
+        c.run(format!("{id} [{s}]"), || extracted(s));
+    }
 }
 
 /// The chars c for which `before + c + after` is a valid path element, as hex ranges. A surrogate is not a `char`, so no `&str`
