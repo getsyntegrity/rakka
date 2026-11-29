@@ -126,6 +126,11 @@ CASES = {
     "sel-numeric-context": [DL(), *S("p"), inside("p", "//[::1.2.3.99999999999]/a", "relative"),
                             inside("p", "//[::1.2.3.256]/a", "not-numeric"), EV("dl", 1), TELL("p", "barrier"), EV("p", 2),
                             NOW("p"), NOW("dl")],
+    # an absolute URI that gives no address (invalid host, opaque, syntax error) selects under `deadLetters`, no exception
+    "sel-invalid-uri": [DL(), *S("r"), *S("p"), select("pekko://sys@in_valid:1/user/p", "invalid-address"),
+                        select("pekko:sys", "opaque"), select("pekko://sys/user/p q", "syntax"),
+                        inside("p", "pekko://sys@in_valid:1/user/p", "context"), EV("dl", 4), TELL("p", "barrier"), EV("p", 2),
+                        NOW("p"), NOW("dl")],
 }
 
 
