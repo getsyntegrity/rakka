@@ -157,6 +157,7 @@ impl Actor for Node {
         let name = ctx.self_ref().path().name().to_owned();
         match *command {
             "fail" => throw(Throwable::illegal_state("g")),
+            "block" => self.world.p_busy.hold_until_released(),
             "stop a once released" => {
                 self.world.p_busy.hold_until_released();
                 ctx.stop(&self.world.actor("a"));
@@ -175,6 +176,7 @@ impl Actor for Watcher {
             ctx.watch(watched);
             self.0.note("watching");
         } else if msg.is::<Terminated>() {
+            self.0.note("a terminated");
             self.0.a_gone.release();
         }
         true
@@ -355,4 +357,28 @@ fn a_survivor_that_cannot_be_told_to_restart_does_not_leave_the_others_suspended
         "error: restarting Actor[pekko://failing-recreate/user/top/g/p/a: \
          java.lang.IllegalStateException: unreportable",
     );
+}
+
+/// `finishTerminate` is a chain of `finally` (`FaultHandling.scala:254-275`): handing a message left in the mailbox of "a" to
+/// dead letters throws, and "p" is still told that "a" died. Otherwise "p" would wait for it for good, suspended, once it
+/// stops. Expected values: `fp-dead-letter-fails-while-terminating`.
+#[test]
+fn a_dead_letter_that_cannot_be_published_while_terminating_does_not_leave_the_parent_waiting() {
+    let system = RunningSystem::create("failing-terminate");
+    let world = Arc::new(World::default());
+    tree(&system, &world, 1, || {
+        std::panic::resume_unwind(Box::new(Unreportable(1)));
+    });
+    let (a, p) = (world.actor("a"), world.actor("p"));
+    a.tell("block", None);
+    wait_until("a to be busy", || world.p_busy.entered());
+    a.tell("left in the mailbox", None);
+    system.stop(&a);
+    world.p_busy.release();
+    wait_until("the dead letter", || {
+        world.dead_to_a.load(Ordering::SeqCst) >= 1
+    });
+    system.stop(&p);
+    world.wait_for("a terminated"); // the watcher of "a" is told too
+    wait_until("p to terminate", || p.is_terminated());
 }

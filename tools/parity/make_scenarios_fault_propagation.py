@@ -65,7 +65,18 @@ def restart_with_a_gone():
             opened("restart"), EV("p", 5), EV("b", 4), TELL("p", "ping"), TELL("b", "ping"), EV("p", 6), EV("b", 5),
             *nows("p", "b", "g", "er")]
 
+def terminating_with_mail():
+    """"a" is stopped with a message still in its mailbox: handing it to dead letters is refused while "a" terminates
+    (`FaultHandling.scala:254-275`); then `p` is stopped."""
+    return [ERRORS, hooked("refuse", 1), *S("w"), *S("g", supervisor={"log-decisions": True}),
+            C("g", "p", "p", supervisor={"log-decisions": True}), EV("p", 1), C("p", "a", "a", "gate"), EV("a", 1),
+            DO("w", "watch", target="a"), DO("w", "watch", target="p"), TELL("a", "block"), EV("a", 2),
+            TELL("a", "left"), {"op": "stop", "ref": "a"}, {"op": "release"}, EV("w", 2),
+            {"op": "stop", "ref": "p"}, EV("w", 3), {"op": "await-quiet", "target": "er", "count": 0, "ms": 300},
+            *nows("p", "a", "w", "g", "er")]
+
 CASES = {
+    "fp-dead-letter-fails-while-terminating": terminating_with_mail(),
     "fp-restart-survivor-send-fails": restart_with_a_gone(),
     "fp-queue-reads-on-suspend": reaching(1),
     "fp-queue-reads-on-resume": reaching(2),
