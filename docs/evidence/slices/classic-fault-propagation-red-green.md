@@ -153,3 +153,23 @@ told, as in Pekko's `foreach`) or from the unwatch; `postStop`'s own report and 
 
 Mutants, not run (Q-X-23): `a-dead-letter-that-throws-skips-the-death-notification` is new; `emergency-stop-does-not-terminate`
 and `emergency-stop-forgets-the-children-before-post-stop` were re-anchored.
+
+## Other places that send while a lock is held (read, not all tested)
+
+- `cell.rs`: after branch 1 no send to a child, the parent or a watcher runs with the children lock or the state lock held
+  (`suspend_and_report`, `process_failure`, `terminate`, `fault_create`, `finish_recreate`, `emergency_stop`, `stop_actor`,
+  `tell_watchers_we_died`, `unwatch_watched_actors`, `supervise` take a snapshot or release first).
+- `repointable.rs`: `send_system` and `tell` release the lock before they send to a started cell; `replace_with` sends from
+  the `HandingOver` state without holding it.
+- `event/mod.rs`: `deliver` releases the subscribers lock before it tells them.
+- Not changed, by reading: `terminate` assigns `Children::Terminated` under the children lock, so what that drops is dropped
+  under it.
+
+## Not done
+
+- `drop_guarded` is unchanged: it stops one panic, not one raised by disposing that panic's payload. Both the emergency stop
+  tests and the `cannot_be_sent` tests reach their path only through that hole; closing it would leave them with no trigger.
+  The same hole at the `throwable_of` of `fail` and of the new catch could still let a repeatedly panicking payload escape.
+- No ordinary (non-pathological) failure of user code that throws out of a send was found. The non-pathological trigger found
+  is re-entrancy (section 1).
+- Coverage, the gates, the full replay and mutants were not run (Q-X-23, battery power).
