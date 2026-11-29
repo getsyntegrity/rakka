@@ -1,6 +1,6 @@
 """cases/approved-differences.tsv: a recorded case where Rakka is allowed to print something else than Pekko, case by case.
 The case still runs and its recording stays; only the exact approved output is accepted, and a mark that is not needed fails."""
-import contextlib, csv, os, stat, tempfile, unittest
+import contextlib, csv, os, re, stat, tempfile, unittest
 
 import replay_lib as lib
 import replay_subset as subset
@@ -57,6 +57,32 @@ class ApprovedDifference(unittest.TestCase):
             verdict = self.evaluate(script)
             self.assertEqual((verdict["ok"], verdict["approved"], verdict["applicable_failing"]), (False, [], ["co-hidden"]), script)
 
+    def test_the_approved_output_with_another_stderr_than_the_recording_still_diverges(self):
+        verdict = self.evaluate('echo "secret $SHOWN"; echo leaked >&2')
+        self.assertEqual((verdict["ok"], verdict["approved"], verdict["applicable_failing"]), (False, [], ["co-hidden"]))
+
+    def test_the_recorded_stderr_is_the_one_expected(self):
+        self.write("rust/app-cases/co-hidden.stderr", "warned\n")
+        self.assertEqual(self.evaluate('echo "secret $SHOWN"; echo warned >&2')["approved"], ["co-hidden"])
+        self.assertEqual(self.evaluate('echo "secret $SHOWN"')["approved"], [])
+
+    def test_a_case_marked_twice_is_an_error(self):
+        row = f"co-hidden\tQ-CFG-37\tdocs/evidence/x.md\t{APPROVED}\n"
+        self.write("cases/approved-differences.tsv", HEADER + row + row)
+        with self.assertRaisesRegex(AssertionError, "co-hidden"):
+            lib.load_approved_differences()
+
+    def test_a_case_listed_twice_as_not_applicable_is_an_error(self):
+        row = "co-plain\treason\tQ-X-17\tdocs/x.md\n"
+        self.write("cases/not-applicable.tsv", "case\treason\tdecision\tlink\n" + row + row)
+        with self.assertRaisesRegex(AssertionError, "co-plain"):
+            lib.load_not_applicable()
+
+    def test_a_case_in_both_lists_is_an_error(self):
+        self.write("cases/not-applicable.tsv", "case\treason\tdecision\tlink\nco-hidden\treason\tQ-X-17\tdocs/x.md\n")
+        with self.assertRaisesRegex(AssertionError, "co-hidden"):
+            lib.load_approved_differences()
+
     def test_a_mark_on_a_case_that_matches_pekko_is_stale_and_fails(self):
         verdict = self.evaluate(f'echo "{PEKKO}"', failing=())
         self.assertFalse(verdict["ok"])
@@ -90,6 +116,24 @@ class TheRepositoryMarks(unittest.TestCase):
         # a header that is not exactly this would hide the first mark from the readers
         with open(os.path.join(lib.ROOT, "cases", "approved-differences.tsv"), encoding="utf-8") as marks:
             self.assertEqual(marks.readline(), HEADER)
+
+    def test_the_approved_set_is_exactly_the_three_concatenations_of_q_cfg_37(self):
+        marks = lib.load_approved_differences()
+        self.assertEqual({case: mark["decision"] for case, mark in marks.items()},
+                         {"co-0051": "Q-CFG-37", "co-0053": "Q-CFG-37", "co-0054": "Q-CFG-37"})
+
+    def test_each_approved_text_differs_from_the_recording_only_by_hidden_quoted_values(self):
+        quoted = re.compile(r'("[^"]*")')
+        for case, mark in lib.load_approved_differences().items():
+            with open(os.path.join(lib.ROOT, "rust", "app-cases", case + ".stdout"), encoding="utf-8") as recorded:
+                pekko = quoted.split(recorded.read())
+            approved = quoted.split(mark["expected_stdout"] + "\n")
+            self.assertEqual(len(approved), len(pekko), case)
+            changed = [(position, old, new) for position, (old, new) in enumerate(zip(pekko, approved)) if old != new]
+            self.assertTrue(changed, case)
+            for position, old, new in changed:
+                self.assertEqual((position % 2, new), (1, '"<env variable>"'), case)
+                self.assertIn("abc", old, case)     # the recorded value held the variable (RAKKA_ENV_TEXT = abc)
 
     def test_every_mark_names_a_recorded_case_a_registered_decision_and_an_existing_document(self):
         with open(os.path.join(lib.ROOT, "docs", "decisions", "register.tsv"), encoding="utf-8") as register:
