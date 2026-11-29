@@ -1,7 +1,7 @@
 # AC-SUP-006.1: OneForOneStrategy, the failed child only and `maxNrOfRetries` without a window
 
-Closure proposed under Q-X-25 (extended by the Owner to `pending` dependencies). **Independent review pending**; the row
-closes only if that review confirms this matrix. Source paths are under `actor/src/main/scala/org/apache/pekko/` of Pekko 2.0.0,
+Closure under Q-X-25, extended to `pending` dependencies by Q-X-27. Independent review (2026-11-29): passes on substance;
+its findings are applied here. Source paths are under `actor/src/main/scala/org/apache/pekko/` of Pekko 2.0.0,
 spec paths under `actor-tests/src/test/scala/org/apache/pekko/actor/`.
 
 ## Traceability
@@ -28,7 +28,8 @@ spec paths under `actor-tests/src/test/scala/org/apache/pekko/actor/`.
 | A5 | `SupervisorSpec.scala:574-587` | `restarts_a_child_infinitely_with_minus_one` | port, characterisation |
 | A6 | `SupervisorSpec.scala:603-614` | `an_infinite_window_still_respects_the_retries` | port, characterisation |
 
-New ports are in `crates/rakka-actor/tests/classic_restart_limit_specs.rs` (`ask` replaced by `tell` plus a channel).
+New ports are in `crates/rakka-actor/tests/classic_restart_limit_specs.rs` (`ask` replaced by `tell` plus a channel). Their `Employee` overrides `pre_restart` as a no-op while the spec actors
+keep the default one. A2's second assertion (`restarts + 1` logged errors) belongs to AC-SUP-003 and is not asserted here.
 
 ## RED / GREEN (the only production change)
 
