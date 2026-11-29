@@ -156,3 +156,4 @@ slice/classic-s100-supervision-3	-	499	survivors-are-restarted-in-reverse-name-o
 slice/classic-s100-slice5-1	-	506	none	none	506 not run (Q-X-23); test-only change under tests/ (characterisation) and docs	PENDING
 slice/classic-s100-slice5-2	-	506	none	none	506 not run (Q-X-23); src/actor/behavior.rs (new), cell.rs and props.rs changed; its mutants are registered on part 4	PENDING
 slice/classic-s100-slice5-2b	-	506	none	none	506 not run (Q-X-23); src/actor/cell.rs and props.rs changed (one drop guard per behavior)	PENDING
+slice/classic-s100-slice5-3	-	506	none	none	506 not run (Q-X-23); test-only change under tests/ and the become oracle	PENDING
