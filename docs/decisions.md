@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 295 decisiones: 0 bloqueantes, 194 propuestas, 73 aceptadas, 25 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 296 decisiones: 0 bloqueantes, 194 propuestas, 74 aceptadas, 25 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -2436,6 +2436,17 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Unidades afectadas:** DW
 - **Origen:** classic-cell
 - **Respuesta del Owner:** ACCEPTED WITH CHANGES, alternativa (b). Implementar una carga tipada que permita representar los datos específicos de las excepciones, incluyendo dead y originalCause cuando corresponda. Mantener una solución idiomática de Rust, acotada a las necesidades reales de Pekko. Evitar sistemas genéricos innecesarios, reflexión artificial de Java y duplicación de mecanismos existentes en Throwable. Verificar las consecuencias sobre DW-007, SUP-017, CELL-007.1 y CELL-007.4. Registrada en representación del Owner por su autorización expresa. (Owner (instrucción en la sesión), 2026-11-28)
+
+### Q-DW-6 — Responsabilidad del formato de la traza NoStackTrace en logs: AC-EVT-017, no AC-DW-007
+
+- **Estado:** aceptada
+- **Evidencia:** actor-tests/src/test/scala/org/apache/pekko/actor/DeathWatchSpec.scala:215-245 ; actor/src/main/scala/org/apache/pekko/event/Logging.scala:1164-1174
+- **Alternativas:** (a) asignarlo exclusivamente a AC-EVT-017 / (b) mantenerlo también como condición de AC-DW-007
+- **Recomendación:** Decidida por el Owner el 2026-11-28 (owner-decisions.tsv): (a). La revisión independiente (2026-11-28) concluyó que el sufijo de la traza en logs no es una cláusula de AC-DW-007: su contrato y su aserción A1 no dependen de él.
+- **Filas afectadas:** AC-DW-007 ; AC-EVT-017
+- **Unidades afectadas:** DW
+- **Origen:** classic-cell
+- **Respuesta del Owner:** Q-EVT-8 es responsabilidad exclusiva de AC-EVT-017 y no condiciona AC-DW-007; Q-EVT-8 sigue pendiente. Instrucción: «Acepto asignar Q-EVT-8 exclusivamente a AC-EVT-017 si la revisión demuestra que no es una cláusula necesaria de AC-DW-007. Cerrá AC-DW-007 cuando sus restantes cláusulas estén verificadas. Q-EVT-8 debe conservar su trazabilidad y permanecer pendiente.» La revisión independiente (2026-11-28) concluyó que el sufijo de la traza en logs no es una cláusula de AC-DW-007: su contrato y su aserción A1 no dependen de él. Registrada en representación del Owner por su autorización expresa: «Sí, autorizo explícitamente registrar las tres decisiones adicionales en owner-decisions.tsv». (Owner (instrucción en la sesión), 2026-11-28)
 
 ### Q-EVT-1 — Nombres de clase JVM en mensajes observables (dead letters, canales Debug, `class`/`interface`)
 
