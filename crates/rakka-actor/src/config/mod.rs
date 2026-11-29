@@ -7,6 +7,7 @@ mod dynamic_access;
 mod error;
 mod exact_decimal;
 mod model;
+mod origin;
 mod parse;
 mod provider_selection;
 mod reference;
@@ -213,7 +214,7 @@ fn render_concatenation(pieces: &[Piece]) -> String {
                     fused = merge_obj(next, &fused);
                     position += 1;
                 }
-                out.push_str(&render_concise(&Val::new(0, Kind::Obj(fused))));
+                out.push_str(&render_concise(&Val::new(1, Kind::Obj(fused))));
             }
             Piece::V(
                 value @ Val {
@@ -283,8 +284,8 @@ fn wrong_type(v: &Val, path: &str, expected: &str) -> ConfigError {
     ConfigError::new(
         ConfigErrorKind::WrongType,
         format!(
-            "String: {}: {path} has type {} rather than {expected}",
-            v.line,
+            "{}: {path} has type {} rather than {expected}",
+            v.origin,
             type_of(v)
         ),
     )
@@ -294,8 +295,8 @@ fn null_error(v: &Val, path: &str, expected: &str) -> ConfigError {
     ConfigError::new(
         ConfigErrorKind::Null,
         format!(
-            "String: {}: Configuration key '{path}' is set to null but expected {expected}",
-            v.line
+            "{}: Configuration key '{path}' is set to null but expected {expected}",
+            v.origin
         ),
     )
 }
@@ -303,7 +304,7 @@ fn null_error(v: &Val, path: &str, expected: &str) -> ConfigError {
 fn bad_value(v: &Val, path: &str, msg: &str) -> ConfigError {
     ConfigError::new(
         ConfigErrorKind::BadValue,
-        format!("String: {}: Invalid value at '{path}': {msg}", v.line),
+        format!("{}: Invalid value at '{path}': {msg}", v.origin),
     )
 }
 
@@ -312,8 +313,8 @@ fn out_of_int_range(v: &Val, path: &str, number: &Number) -> ConfigError {
     ConfigError::new(
         ConfigErrorKind::WrongType,
         format!(
-            "String: {}: {path} has type out-of-range value {} rather than 32-bit integer",
-            v.line,
+            "{}: {path} has type out-of-range value {} rather than 32-bit integer",
+            v.origin,
             number.text()
         ),
     )
@@ -357,10 +358,7 @@ impl Config {
     /// `root.render(ConfigRenderOptions.concise())`: the whole configuration as compact JSON-like text. A value that is
     /// not resolved yet (a substitution) is shown as `"<unresolved>"`, where Pekko shows the substitution (`${y}`).
     pub fn render_concise(&self) -> String {
-        render_concise(&Val {
-            line: 0,
-            kind: Kind::Obj(self.root.clone()),
-        })
+        render_concise(&Val::new(1, Kind::Obj(self.root.clone())))
     }
 
     /// `equals`: the two configurations hold the same values, whatever text they were read from (the origin of a value is
@@ -515,13 +513,13 @@ impl Config {
             .iter()
             .filter_map(|(key, stack)| match stack.first() {
                 Some(Val {
-                    line,
+                    origin,
                     kind: Kind::Obj(entries),
                 }) => Some((
                     key.clone(),
                     Config {
                         root: entries.clone(),
-                        origin: format!("String: {line}"),
+                        origin: origin.to_string(),
                     },
                 )),
                 _ => None,
@@ -668,8 +666,8 @@ impl Config {
         ConfigError::new(
             ConfigErrorKind::WrongType,
             format!(
-                "String: {}: {path} has type list of {} rather than list of {expected}",
-                v.line,
+                "{}: {path} has type list of {} rather than list of {expected}",
+                v.origin,
                 type_of(v)
             ),
         )
@@ -713,7 +711,7 @@ impl Config {
         match v.kind {
             Kind::Obj(root) => Ok(Config {
                 root,
-                origin: format!("String: {}", v.line),
+                origin: v.origin.to_string(),
             }),
             _ => Err(wrong_type(&v, path, "OBJECT")),
         }
@@ -726,7 +724,7 @@ impl Config {
             .map(|v| match v.kind {
                 Kind::Obj(root) => Ok(Config {
                     root,
-                    origin: format!("String: {}", v.line),
+                    origin: v.origin.to_string(),
                 }),
                 _ => Err(Config::list_error(&v, path, "OBJECT")),
             })

@@ -5,6 +5,7 @@
 use super::Config;
 use super::error::{ConfigError, ConfigErrorKind};
 use super::model::{Kind, Obj, Val, join_path, quote};
+use super::origin::Origin;
 
 fn describe(v: &Val) -> String {
     match &v.kind {
@@ -75,8 +76,8 @@ fn check(
     };
     if !compatible(reference, value) {
         problems.push(format!(
-            "String: {}: {shown}: Wrong value type at '{shown}', expecting: {} but got: {}",
-            value.line,
+            "{}: {shown}: Wrong value type at '{shown}', expecting: {} but got: {}",
+            value.origin,
             describe(reference),
             describe(value)
         ));
@@ -188,7 +189,7 @@ fn render_value(v: &Val, indent: usize, out: &mut String) {
             }
             out.push_str(&format!("{pad}]"));
         }
-        Kind::Str(_) if v.line == 0 => out.push_str("\"<env variable>\""),
+        Kind::Str(_) if v.origin == Origin::Env => out.push_str("\"<env variable>\""),
         Kind::Subst(s) => out.push_str(&s.display()),
         Kind::Concat(pieces) => {
             let parts: Vec<String> = pieces
@@ -209,12 +210,7 @@ fn render_value(v: &Val, indent: usize, out: &mut String) {
 }
 
 fn comment(v: &Val, indent: usize, out: &mut String) {
-    let text = if v.line == 0 {
-        "env variables".to_owned()
-    } else {
-        format!("String: {}", v.line)
-    };
-    out.push_str(&format!("{}# {text}\n", " ".repeat(indent)));
+    out.push_str(&format!("{}# {}\n", " ".repeat(indent), v.origin));
 }
 
 /// The user name of the running process (what Java reads as `user.name`).

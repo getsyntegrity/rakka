@@ -1,0 +1,1 @@
+bytes | x = ${RAKKA_ENV_TEXT} -> ERR BadValue [env variables: Invalid value at 'x': No number in size-in-bytes value 'abc']

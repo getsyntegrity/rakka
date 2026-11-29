@@ -941,9 +941,15 @@ MUTANTS = {
     ),
     "hocon-render-shows-environment-values": (
         "src/config/validate.rs",
-        "Kind::Str(_) if v.line == 0 =>",
-        "Kind::Str(_) if v.line == u32::MAX =>",
+        "Kind::Str(_) if v.origin == Origin::Env =>",
+        "Kind::Str(_) if v.origin == Origin::Line(u32::MAX) =>",
         "renderWithRedactions prints the value of an environment variable (a secret) in Settings.toString and error messages",
+    ),
+    "origin-environment-value-reads-as-a-text-line": (
+        "src/config/resolve.rs",
+        "Val::with_origin(Origin::Env, Kind::Str(v))",
+        "Val::new(0, Kind::Str(v))",
+        "an error on a value taken from an environment variable names `String: 0` instead of `env variables`",
     ),
     "origin-int-list-overflow-reads-as-element-type": (
         "src/config/mod.rs",

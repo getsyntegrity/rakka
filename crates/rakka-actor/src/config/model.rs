@@ -8,14 +8,15 @@
 use std::collections::BTreeMap;
 
 use super::double_text::java_double_to_string;
+use super::origin::Origin;
 
 /// Object: key -> stack of values (highest priority first).
 pub(crate) type Obj = BTreeMap<String, Vec<Val>>;
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Val {
-    /// 1-based line of the origin; shown in error messages as `String: <line>`.
-    pub line: u32,
+    /// Where the value was written; error messages and renders show it.
+    pub origin: Origin,
     pub kind: Kind,
 }
 
@@ -166,7 +167,11 @@ impl Number {
 
 impl Val {
     pub(crate) fn new(line: u32, kind: Kind) -> Val {
-        Val { line, kind }
+        Val::with_origin(Origin::Line(line), kind)
+    }
+
+    pub(crate) fn with_origin(origin: Origin, kind: Kind) -> Val {
+        Val { origin, kind }
     }
 }
 
