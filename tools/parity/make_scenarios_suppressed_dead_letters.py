@@ -42,6 +42,11 @@ CASES = {
     "sdl-notice-dead-watcher": [
         *S("c", post_stop_gate=True), *S("w"), WATCH("w", "c"), *SUBSCRIBE, STOP("c"), EV("c", 2), STOP("w"), STOPPED("w"),
         quiet("all", 0), RELEASE, *expect(1, 0)],
+    # `DeadLetterSupressionSpec`: a user's own `DeadLetterSuppression`, to a stopped actor, to `deadLetters` and selecting it
+    "sdl-user-marker": [
+        *S("from"), *S("a"), STOP("a"), STOPPED("a"), *SUBSCRIBE, TELL("a", {"suppressed": "stopped"}, "from"),
+        TELL("deadLetters", {"suppressed": "direct"}, "from"),
+        {"op": "select", "path": "/deadLetters", "msg": {"suppressed": "selected"}, "from": "from"}, *expect(3, 0)],
 }
 
 

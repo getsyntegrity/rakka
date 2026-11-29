@@ -114,6 +114,8 @@ enum Msg {
     Identity(String, Option<String>),
     /// a [`WatchMsg`]
     Custom(String),
+    /// a [`QuietMsg`]
+    Suppressed(String),
     /// a [`ReceiveTimeout`]: its duration in milliseconds
     ReceiveTimeout(u128),
     Unknown,
@@ -132,6 +134,8 @@ fn msg_of(m: &AnyMessage) -> Msg {
         Msg::Class("org.apache.pekko.actor.Kill$")
     } else if let Some(custom) = m.downcast_ref::<WatchMsg>() {
         Msg::Custom(custom.0.clone())
+    } else if let Some(quiet) = m.downcast_ref::<QuietMsg>() {
+        Msg::Suppressed(quiet.0.clone())
     } else if m.is::<PoisonPill>() {
         Msg::Class("org.apache.pekko.actor.PoisonPill$")
     } else if m.is::<Failed>() {
@@ -159,6 +163,11 @@ fn msg_json(out: &mut String, m: &Msg) {
         }
         Msg::Custom(name) => {
             out.push_str("{\"custom\":");
+            write_text(out, name);
+            out.push('}');
+        }
+        Msg::Suppressed(name) => {
+            out.push_str("{\"suppressed\":");
             write_text(out, name);
             out.push('}');
         }
@@ -1375,6 +1384,9 @@ fn props_for(ctx: &Arc<Ctx>, behavior: Option<&Value>, label: Option<String>) ->
     }
 }
 
+/// A user message type that extends `DeadLetterSuppression` (`{"suppressed": name}`).
+struct QuietMsg(String);
+
 /// A user message type with value equality (`{"custom": name}`), for `watch-with`.
 #[derive(PartialEq)]
 struct WatchMsg(String);
@@ -1750,6 +1762,7 @@ pub fn run(text: &str) -> Result<String, String> {
             return Ok(out);
         }
     };
+    system.event_stream().suppress_dead_letters_of::<QuietMsg>();
     out.push_str("{\"ok\":true,\"name\":");
     s(&mut out, system.name());
     out.push_str(",\"toString\":");
@@ -1845,6 +1858,9 @@ fn message(v: &Value) -> Result<AnyMessage, String> {
         return Ok(Arc::new(Identify {
             message_id: Arc::new(correlation.ok_or("Identify needs an id")?),
         }));
+    }
+    if let Some(name) = v.get("suppressed").and_then(Value::as_str) {
+        return Ok(Arc::new(QuietMsg(name.to_owned())));
     }
     Ok(Arc::new(v.as_str().ok_or(
         "message must be a string or {\"special\":\"PoisonPill\"}",

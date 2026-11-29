@@ -19,6 +19,7 @@ import org.apache.pekko.actor.ActorRef;
 import org.apache.pekko.actor.ActorSystem;
 import org.apache.pekko.actor.AllDeadLetters;
 import org.apache.pekko.actor.DeadLetter;
+import org.apache.pekko.actor.DeadLetterSuppression;
 import org.apache.pekko.actor.ExtendedActorSystem;
 import org.apache.pekko.actor.InternalActorRef;
 import org.apache.pekko.actor.Kill;
@@ -110,7 +111,11 @@ final class Scenario {
   /** A user message type with value equality (`{"custom": name}`), for `watch-with`. */
   public record WatchMsg(String name) {}
 
+  /** A user message type that extends {@code DeadLetterSuppression} ({@code {"suppressed": name}}). */
+  public record QuietMsg(String name) implements DeadLetterSuppression {}
+
   static String msgJson(Object m) {
+    if (m instanceof QuietMsg) return "{\"suppressed\":" + Cli.Json.str(((QuietMsg) m).name()) + "}";
     if (m instanceof WatchMsg) return "{\"custom\":" + Cli.Json.str(((WatchMsg) m).name()) + "}";
     if (m instanceof ActorIdentity) {
       ActorIdentity i = (ActorIdentity) m;
@@ -716,6 +721,7 @@ final class Scenario {
   }
 
   private static Object message(Object raw) {
+    if (raw instanceof Map && ((Map<?, ?>) raw).get("suppressed") != null) return new QuietMsg((String) ((Map<?, ?>) raw).get("suppressed"));
     if (raw instanceof Map && ((Map<?, ?>) raw).get("custom") != null) return new WatchMsg((String) ((Map<?, ?>) raw).get("custom"));
     if (raw instanceof Map && "Identify".equals(((Map<?, ?>) raw).get("special"))) return new Identify(((Map<?, ?>) raw).get("id"));
     if (raw instanceof Map && "PoisonPill".equals(((Map<?, ?>) raw).get("special"))) return PoisonPill.getInstance();

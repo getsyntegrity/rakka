@@ -1,14 +1,17 @@
 // Derived from Apache Pekko 2.0.0 actor/src/main/scala/org/apache/pekko/event/EventStream.scala, actor/src/main/scala/org/apache/pekko/actor/ActorRef.scala and actor/src/main/scala/org/apache/pekko/actor/Actor.scala (Apache-2.0).
-//! The event stream (`EventStream`), reduced to the channels the Classic runtime publishes on: dead letters,
-//! unhandled messages, errors, warnings and debug events.
+//! The event stream (`EventStream`), reduced to the channels the Classic runtime publishes on: dead letters (suppressed or
+//! not), unhandled messages, errors, warnings and debug events.
 
+use std::any::{Any, TypeId};
 use std::cell::Cell;
+use std::collections::HashSet;
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, RwLock};
 
 use crate::actor::actor_ref::ActorRef;
 use crate::actor::fault::Throwable;
-use crate::actor::props::AnyMessage;
+use crate::actor::props::{AnyMessage, PoisonPill};
+use crate::dispatch::sysmsg::Terminated;
 
 /// `org.apache.pekko.actor.DeadLetter`
 #[derive(Clone)]
@@ -24,8 +27,8 @@ pub struct DeadLetter {
 /// `org.apache.pekko.actor.SuppressedDeadLetter`: the dead letter of a message Pekko marks `DeadLetterSuppression`, for which
 /// ending up as one is expected and harmless. It is published instead of a [`DeadLetter`], not in addition to it.
 ///
-/// The marked messages are [`PoisonPill`], [`Terminated`] and the system messages that stop an actor or tell a watcher that one
-/// died (their type is private).
+/// The marked messages are `PoisonPill`, `Terminated`, the system messages that stop an actor or tell a watcher that one died
+/// (their type is private) and the types declared with [`EventStream::suppress_dead_letters_of`].
 #[derive(Clone)]
 pub struct SuppressedDeadLetter {
     /// The undeliverable message.
@@ -106,6 +109,8 @@ pub enum Channel {
 #[derive(Default)]
 pub struct EventStream {
     subscribers: Mutex<Vec<(Channel, ActorRef)>>,
+    /// The user's message types that extend `DeadLetterSuppression`.
+    suppressed_types: RwLock<HashSet<TypeId>>,
 }
 
 impl EventStream {
@@ -119,6 +124,28 @@ impl EventStream {
         if !subs.iter().any(|(c, s)| *c == channel && s == subscriber) {
             subs.push((channel, subscriber.clone()));
         }
+    }
+
+    /// Declares that messages of type `M` extend `DeadLetterSuppression`: from now on, one that this system cannot deliver is
+    /// published as a [`SuppressedDeadLetter`] and no [`DeadLetter`]. The declaration cannot be undone.
+    ///
+    /// Pekko marks the class itself; a message here is type-erased, so each system is told the types.
+    pub fn suppress_dead_letters_of<M: Any>(&self) {
+        self.suppressed_types
+            .write()
+            .unwrap()
+            .insert(TypeId::of::<M>());
+    }
+
+    /// Whether `message` is a `DeadLetterSuppression`, system messages aside.
+    pub(crate) fn suppresses(&self, message: &AnyMessage) -> bool {
+        message.is::<PoisonPill>()
+            || message.is::<Terminated>()
+            || self
+                .suppressed_types
+                .read()
+                .unwrap()
+                .contains(&(**message).type_id())
     }
 
     /// `eventStream.unsubscribe(subscriber)`.
