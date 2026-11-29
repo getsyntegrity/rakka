@@ -1,12 +1,14 @@
 # Spec 12 — AC-SYS (1/1)
 
-**Estado:** pendiente de decisiones propuestas. **Filas:** 25. **Tareas:** 5 (máximo 5). **Ejecutar con:** `superpowers:test-driven-development` por comportamiento y `superpowers:verification-before-completion` al cerrar.
+**Estado:** pendiente de decisiones propuestas. **Filas:** 24. **Tareas:** 4 (máximo 5). **Ejecutar con:** `superpowers:test-driven-development` por comportamiento y `superpowers:verification-before-completion` al cerrar.
 
 ## Alcance y exclusiones
 
 Entra: las filas listadas en la tabla de trazabilidad (inventario `docs/inventory/actor-classic.tsv`). Exclusiones: ninguna fila se excluye; lo que no figura acá pertenece a otra spec (ver `docs/implementation-order.md`). Una exclusión sólo puede venir de una autorización explícita del Owner registrada en `docs/decisions.md`.
 
 Filas ya `done` en esta unidad (no se reabren): AC-SYS-001.1, AC-SYS-007.
+
+Filas retiradas en Pekko 2.0.0 (`removed_upstream`; no se implementan ni cuentan como `done`): AC-SYS-021.
 
 ## Prerrequisitos
 
@@ -69,16 +71,7 @@ Filas: AC-SYS-013, AC-SYS-014, AC-SYS-015, AC-SYS-016, AC-SYS-017, AC-SYS-018. C
 
 ### Tarea 4: terminationFuture del proveedor y 'bubble-walker' (theOneWhoWalksTheBubblesOfSpaceTime) (+5 filas)
 
-Filas: AC-SYS-019, AC-SYS-020, AC-SYS-021, AC-SYS-022, AC-SYS-023, AC-SYS-024. Contratos y aserciones: `docs/inventory/contracts/classic-system.md` (bloque de cada fila; sección **Aserciones**).
-
-1. **RED:** por cada aserción `A#` de las filas, escribir el test que la expresa con la interfaz pública y observar que falla por la razón correcta; guardar comando y salida del fallo en la descripción del PR.
-2. **GREEN:** el mínimo código de producción que lo hace pasar; guardar la salida verde.
-3. **REFACTOR:** con los tests en verde; sin cambiar comportamiento.
-4. Cada archivo Rust que traduzca un archivo de Pekko lleva el encabezado de `docs/upstream.md`.
-
-### Tarea 5: Hijos especiales del guardián raíz: temp, deadLetters y extraNames (registerExtraNames)
-
-Filas: AC-SYS-025. Contratos y aserciones: `docs/inventory/contracts/classic-system.md` (bloque de cada fila; sección **Aserciones**).
+Filas: AC-SYS-019, AC-SYS-020, AC-SYS-022, AC-SYS-023, AC-SYS-024, AC-SYS-025. Contratos y aserciones: `docs/inventory/contracts/classic-system.md` (bloque de cada fila; sección **Aserciones**).
 
 1. **RED:** por cada aserción `A#` de las filas, escribir el test que la expresa con la interfaz pública y observar que falla por la razón correcta; guardar comando y salida del fallo en la descripción del PR.
 2. **GREEN:** el mínimo código de producción que lo hace pasar; guardar la salida verde.
@@ -109,7 +102,6 @@ Filas: AC-SYS-025. Contratos y aserciones: `docs/inventory/contracts/classic-sys
 | AC-SYS-018 | SPI ActorRefProvider (@DoNotInherit): rootGuardian, guardian, systemGuardian,… | trait sellado `ActorRefProvider` con impl local | actor-tests/src/test/scala/org/apache/pekko/actor/ProviderSelectionSpec.scala:38-43 ;… | Q-CFG-9, Q-SYS-6, Q-X-10, Q-X-2 |
 | AC-SYS-019 | terminationFuture del proveedor y 'bubble-walker'… | oneshot interno + ref mínimo | derivada del código (ver bloque de contrato) | - |
 | AC-SYS-020 | ManifestInfo: chequeo de versiones mezcladas de módulos Pekko | verificación en tiempo de compilación (cargo resuelve una versión por crate) + `Version`… | actor-tests/src/test/scala/org/apache/pekko/util/ManifestInfoSpec.scala:21-33 ;… | Q-SYS-3 |
-| AC-SYS-021 | Main (arranca un sistema con un actor y termina al morir) | `rakka::Main::run::<A>()` (feature `deprecated`) | derivada del código (ver bloque de contrato) | Q-SYS-3, Q-X-2 |
 | AC-SYS-022 | Settings.toString con redacción de datos sensibles (renderWithRedactions) | `Settings::to_redacted_string()` y `Display` | actor-tests/src/test/scala/org/apache/pekko/actor/ActorSystemSpec.scala:412-428 | Q-SYS-5, Q-X-1 |
 | AC-SYS-023 | assertInitialized: guardia contra uso del sistema durante la inicialización | `system.assert_initialized() -> Result<(), InitializationError>` | derivada del código (ver bloque de contrato) | Q-X-5 |
 | AC-SYS-024 | LocalActorRefProvider.resolveActorRef (String y ActorPath): paths ajenos o… | `provider.resolve_actor_ref(path) -> ActorRef` | actor-tests/src/test/scala/org/apache/pekko/actor/LocalActorRefProviderSpec.scala:48-64 | Q-PATH-7 |

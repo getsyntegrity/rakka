@@ -1,12 +1,14 @@
 # Spec 08 — AC-EVT (1/1)
 
-**Estado:** pendiente de decisiones propuestas. **Filas:** 23. **Tareas:** 4 (máximo 5). **Ejecutar con:** `superpowers:test-driven-development` por comportamiento y `superpowers:verification-before-completion` al cerrar.
+**Estado:** pendiente de decisiones propuestas. **Filas:** 22. **Tareas:** 4 (máximo 5). **Ejecutar con:** `superpowers:test-driven-development` por comportamiento y `superpowers:verification-before-completion` al cerrar.
 
 ## Alcance y exclusiones
 
 Entra: las filas listadas en la tabla de trazabilidad (inventario `docs/inventory/actor-classic.tsv`). Exclusiones: ninguna fila se excluye; lo que no figura acá pertenece a otra spec (ver `docs/implementation-order.md`). Una exclusión sólo puede venir de una autorización explícita del Owner registrada en `docs/decisions.md`.
 
 Filas ya `done` en esta unidad (no se reabren): AC-EVT-004.
+
+Filas retiradas en Pekko 2.0.0 (`removed_upstream`; no se implementan ni cuentan como `done`): AC-EVT-021.
 
 ## Prerrequisitos
 
@@ -25,7 +27,7 @@ Filas ya `done` en esta unidad (no se reabren): AC-EVT-004.
 Decisiones:
 
 - Bloqueantes: ninguna.
-- Propuestas aún sin decisión del Owner: `Q-EVT-2`, `Q-EVT-4`, `Q-EVT-5`, `Q-EVT-6`, `Q-EVT-7`, `Q-EVT-8`, `Q-REF-12`.
+- Propuestas aún sin decisión del Owner: `Q-EVT-2`, `Q-EVT-5`, `Q-EVT-6`, `Q-EVT-7`, `Q-EVT-8`, `Q-REF-12`.
 - Regla: una fila con decisión abierta se implementa hasta donde el contrato no depende de ella y queda `partial`; nunca se cierra sobre una recomendación no aceptada.
 
 ## Estrategia de oráculo y procedencia
@@ -61,9 +63,9 @@ Filas: AC-EVT-013.2, AC-EVT-013.3, AC-EVT-014, AC-EVT-015, AC-EVT-016, AC-EVT-01
 3. **REFACTOR:** con los tests en verde; sin cambiar comportamiento.
 4. Cada archivo Rust que traduzca un archivo de Pekko lleva el encabezado de `docs/upstream.md`.
 
-### Tarea 4: ActorLogging (log perezoso con logSource = path del actor) (+4 filas)
+### Tarea 4: ActorLogging (log perezoso con logSource = path del actor) (+3 filas)
 
-Filas: AC-EVT-018, AC-EVT-019, AC-EVT-020, AC-EVT-021, AC-EVT-022. Contratos y aserciones: `docs/inventory/contracts/classic-system.md` (bloque de cada fila; sección **Aserciones**).
+Filas: AC-EVT-018, AC-EVT-019, AC-EVT-020, AC-EVT-022. Contratos y aserciones: `docs/inventory/contracts/classic-system.md` (bloque de cada fila; sección **Aserciones**).
 
 1. **RED:** por cada aserción `A#` de las filas, escribir el test que la expresa con la interfaz pública y observar que falla por la razón correcta; guardar comando y salida del fallo en la descripción del PR.
 2. **GREEN:** el mínimo código de producción que lo hace pasar; guardar la salida verde.
@@ -95,7 +97,6 @@ Filas: AC-EVT-018, AC-EVT-019, AC-EVT-020, AC-EVT-021, AC-EVT-022. Contratos y a
 | AC-EVT-018 | ActorLogging (log perezoso con logSource = path del actor) | `ctx.log()` | actor-tests/src/test/scala/org/apache/pekko/event/jul/JavaLoggerSpec.scala:36-43 (1.7.1)… | Q-EVT-1 |
 | AC-EVT-019 | LoggingReceive (decora receive con log Debug; activable por debug.receive) | `logging_receive(ctx, receive)` / `with_label`; exige un Receive con `is_defined_at`… | actor-tests/src/test/scala/org/apache/pekko/event/LoggingReceiveSpec.scala:75-95 ;… | Q-EVT-1, Q-EVT-7, Q-X-3 |
 | AC-EVT-020 | LoggerMailbox (vacía la cola de logs al cerrar) | mailbox del logger con drenaje final | actor-tests/src/test/scala/org/apache/pekko/event/LoggerSpec.scala:190-206 | Q-X-7 |
-| AC-EVT-021 | JavaLogger / JavaLoggingFilter (java.util.logging) | bridge a la fachada `log`/`tracing` (feature opcional) | actor-tests/src/test/scala/org/apache/pekko/event/jul/JavaLoggerSpec.scala:66-79 (1.7.1)… | Q-EVT-4 |
 | AC-EVT-022 | API Java del EventBus (event/japi/EventBusJavaAPI.scala): clases abstractas… | mismas implementaciones; sin distinción Java/Scala (verificar paridad de puntos de… | docs/src/test/java/jdocs/event/EventBusDocTest.java:277-349 | Q-EVT-5 |
 
 ## Gates y criterio de cierre

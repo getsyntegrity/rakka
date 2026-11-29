@@ -1,10 +1,12 @@
 # Spec 23 — AC-JAPI (1/1)
 
-**Estado:** pendiente de decisiones propuestas. **Filas:** 21. **Tareas:** 4 (máximo 5). **Ejecutar con:** `superpowers:test-driven-development` por comportamiento y `superpowers:verification-before-completion` al cerrar.
+**Estado:** pendiente de decisiones propuestas. **Filas:** 17. **Tareas:** 3 (máximo 5). **Ejecutar con:** `superpowers:test-driven-development` por comportamiento y `superpowers:verification-before-completion` al cerrar.
 
 ## Alcance y exclusiones
 
 Entra: las filas listadas en la tabla de trazabilidad (inventario `docs/inventory/actor-classic.tsv`). Exclusiones: ninguna fila se excluye; lo que no figura acá pertenece a otra spec (ver `docs/implementation-order.md`). Una exclusión sólo puede venir de una autorización explícita del Owner registrada en `docs/decisions.md`.
+
+Filas retiradas en Pekko 2.0.0 (`removed_upstream`; no se implementan ni cuentan como `done`): AC-JAPI-005.4, AC-JAPI-009.1, AC-JAPI-009.2, AC-JAPI-009.3.
 
 ## Prerrequisitos
 
@@ -14,15 +16,14 @@ Entra: las filas listadas en la tabla de trazabilidad (inventario `docs/inventor
 - Spec 08 `AC-EVT-1` (`08-ac-evt-1.md`), por las filas AC-EVT-001.
 - Spec 12 `AC-SYS-1` (`12-ac-sys-1.md`), por las filas AC-SYS-004.
 - Spec 07 `AC-SCH-1` (`07-ac-sch-1.md`), por las filas AC-SCH-001, AC-SCH-002, AC-SCH-003, AC-SCH-010.
-- Spec 16 `AC-ASK-1` (`16-ac-ask-1.md`), por las filas AC-ASK-001.1, AC-ASK-001.2, AC-ASK-001.3.
-- Spec 20 `AC-SER-1` (`20-ac-ser-1.md`), por las filas AC-SER-002, AC-SER-013.
 - Spec 21 `AC-IO-1` (`21-ac-io-1.md`), por las filas AC-IO-002.1, AC-IO-005, AC-IO-006.2, AC-IO-007.
 - Spec 02 `AC-UTIL-1` (`02-ac-util-1.md`), por las filas AC-UTIL-020.
+- Spec 20 `AC-SER-1` (`20-ac-ser-1.md`), por las filas AC-SER-002.
 
 Decisiones:
 
 - Bloqueantes: ninguna.
-- Propuestas aún sin decisión del Owner: `Q-EVT-5`, `Q-JAPI-1`, `Q-JAPI-2`, `Q-JAPI-3`, `Q-JAPI-4`.
+- Propuestas aún sin decisión del Owner: `Q-EVT-5`, `Q-JAPI-1`, `Q-JAPI-2`, `Q-JAPI-4`.
 - Regla: una fila con decisión abierta se implementa hasta donde el contrato no depende de ella y queda `partial`; nunca se cierra sobre una recomendación no aceptada.
 
 ## Estrategia de oráculo y procedencia
@@ -42,25 +43,16 @@ Filas: AC-JAPI-001, AC-JAPI-002, AC-JAPI-003, AC-JAPI-004.1, AC-JAPI-004.2, AC-J
 
 ### Tarea 2: japi.pf DeciderBuilder: decider de supervisión por tipo de Throwable (+5 filas)
 
-Filas: AC-JAPI-004.4, AC-JAPI-005.1, AC-JAPI-005.2, AC-JAPI-005.3, AC-JAPI-005.4, AC-JAPI-013. Contratos y aserciones: `docs/inventory/contracts/classic-io-ser.md` (bloque de cada fila; sección **Aserciones**).
+Filas: AC-JAPI-004.4, AC-JAPI-005.1, AC-JAPI-005.2, AC-JAPI-005.3, AC-JAPI-013, AC-JAPI-006. Contratos y aserciones: `docs/inventory/contracts/classic-io-ser.md` (bloque de cada fila; sección **Aserciones**).
 
 1. **RED:** por cada aserción `A#` de las filas, escribir el test que la expresa con la interfaz pública y observar que falla por la razón correcta; guardar comando y salida del fallo en la descripción del PR.
 2. **GREEN:** el mínimo código de producción que lo hace pasar; guardar la salida verde.
 3. **REFACTOR:** con los tests en verde; sin cambiar comportamiento.
 4. Cada archivo Rust que traduzca un archivo de Pekko lleva el encabezado de `docs/upstream.md`.
 
-### Tarea 3: Props Java (Props.create con clase/args o Creator) y AbstractProps: validaciones y… (+5 filas)
+### Tarea 3: EventBus Java (EventBus, LookupEventBus, SubchannelEventBus, ScanningEventBus,… (+4 filas)
 
-Filas: AC-JAPI-006, AC-JAPI-007, AC-JAPI-008, AC-JAPI-009.1, AC-JAPI-009.2, AC-JAPI-009.3. Contratos y aserciones: `docs/inventory/contracts/classic-io-ser.md` (bloque de cada fila; sección **Aserciones**).
-
-1. **RED:** por cada aserción `A#` de las filas, escribir el test que la expresa con la interfaz pública y observar que falla por la razón correcta; guardar comando y salida del fallo en la descripción del PR.
-2. **GREEN:** el mínimo código de producción que lo hace pasar; guardar la salida verde.
-3. **REFACTOR:** con los tests en verde; sin cambiar comportamiento.
-4. Cada archivo Rust que traduzca un archivo de Pekko lleva el encabezado de `docs/upstream.md`.
-
-### Tarea 4: Fábricas Java de mensajes IO: TcpMessage, UdpMessage, UdpConnectedMessage, TcpSO, UdpSO… (+2 filas)
-
-Filas: AC-JAPI-010, AC-JAPI-011, AC-JAPI-012. Contratos y aserciones: `docs/inventory/contracts/classic-io-ser.md` (bloque de cada fila; sección **Aserciones**).
+Filas: AC-JAPI-007, AC-JAPI-008, AC-JAPI-010, AC-JAPI-011, AC-JAPI-012. Contratos y aserciones: `docs/inventory/contracts/classic-io-ser.md` (bloque de cada fila; sección **Aserciones**).
 
 1. **RED:** por cada aserción `A#` de las filas, escribir el test que la expresa con la interfaz pública y observar que falla por la razón correcta; guardar comando y salida del fallo en la descripción del PR.
 2. **GREEN:** el mínimo código de producción que lo hace pasar; guardar la salida verde.
@@ -81,14 +73,10 @@ Filas: AC-JAPI-010, AC-JAPI-011, AC-JAPI-012. Contratos y aserciones: `docs/inve
 | AC-JAPI-005.1 | japi.function: Function, Function2, Procedure, Effect, Predicate (+ identity),… | Closures `Fn`; `Option<T>`; tuplas | actor-tests/src/test/java/org/apache/pekko/japi/JavaAPITestBase.java:23-25 ;… | Q-JAPI-1 |
 | AC-JAPI-005.2 | Funciones y tuplas generadas (japi.function.Functions, japi.tuple.Tuple1..22)… | tuplas nativas | actor-tests/src/test/java/org/apache/pekko/actor/JavaAPI.java:141-145 | Q-JAPI-1 |
 | AC-JAPI-005.3 | japi.Throwables: isFatal / isNonFatal con la semántica de… | `is_fatal(&panic_payload)` / clasificación de fallos | actor-tests/src/test/java/org/apache/pekko/japi/ThrowablesTest.java:21-42 | Q-X-5 |
-| AC-JAPI-005.4 | japi.JAPI (deprecado) y utilidades Java de colecciones/conversión | n/a | derivada del código (ver bloque de contrato) | Q-JAPI-1 |
 | AC-JAPI-013 | JavaPartialFunction: función parcial pura para Java (noMatch, isCheck,… | Fn(&A) -> Option<B> (las dos fases isCheck se sustituyen por Option) | derivada del código (ver bloque de contrato) | Q-JAPI-1 |
 | AC-JAPI-006 | Props Java (Props.create con clase/args o Creator) y AbstractProps:… | `Props::new(\|\| Actor)` (closure) y `Props::with_args` | actor-tests/src/test/scala/org/apache/pekko/actor/PropsCreationSpec.scala:51-75 ;… | Q-JAPI-1 |
 | AC-JAPI-007 | EventBus Java (EventBus, LookupEventBus, SubchannelEventBus, ScanningEventBus,… | Traits de bus de eventos de AC-EVT | derivada del código (ver bloque de contrato) | Q-EVT-5, Q-JAPI-1 |
 | AC-JAPI-008 | Sobrecargas con java.time.Duration, Optional y CompletionStage en Scheduler,… | `std::time::Duration`, `Option<T>`, `Future` | actor-tests/src/test/java/org/apache/pekko/actor/ActorSelectionTest.java:33-44 ;… | Q-JAPI-1, Q-JAPI-4 |
-| AC-JAPI-009.1 | TypedActor (clásico, deprecado): proxies JDK; semántica de invocación (void,… | Q-JAPI-3: exclusión propuesta; alternativa macro `#[typed_actor]` | actor-tests/src/test/scala/org/apache/pekko/actor/TypedActorSpec.scala:340-441 (1.7.1) | Q-JAPI-3, Q-X-5 |
-| AC-JAPI-009.2 | TypedActor: self/context, hooks de ciclo de vida (PreStart, PostStop,… | Q-JAPI-3 | actor-tests/src/test/scala/org/apache/pekko/actor/TypedActorSpec.scala:292-338,443-588… | Q-JAPI-3 |
-| AC-JAPI-009.3 | TypedProps, TypedActorExtension y createActorRefProxy (creación de proxies,… | Q-JAPI-3 | actor-tests/src/test/scala/org/apache/pekko/actor/TypedActorSpec.scala:290-305 (1.7.1) ;… | Q-JAPI-3 |
 | AC-JAPI-010 | Fábricas Java de mensajes IO: TcpMessage, UdpMessage, UdpConnectedMessage,… | n/a: se construyen los enums directamente | derivada del código (ver bloque de contrato) | Q-JAPI-1, Q-JAPI-4 |
 | AC-JAPI-011 | Clases base Java del núcleo: AbstractScheduler, JSerializer, offsets Unsafe… | n/a | derivada del código (ver bloque de contrato) | Q-JAPI-1 |
 | AC-JAPI-012 | ReceiveBuilder (receiveBuilder()): casos… | match nativo sobre enum de mensajes; ReceiveBuilder opcional con… | actor-tests/src/test/java/org/apache/pekko/japi/pf/ReceiveBuilderTest.java:60-258 | Q-JAPI-1, Q-JAPI-2, Q-JAPI-4 |

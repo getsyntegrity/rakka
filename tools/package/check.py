@@ -28,7 +28,7 @@ for i, r in rows.items():
     for tok in re.findall(r'A[CT]-[A-Z]+-\d+(?:\.\d+)?', r["depends_on"]):
         check(tok in rows or tok in children, f"{i}: unresolved dependency {tok}")
     check(r["analysis"] in ("extracted", "listed"), f"{i}: bad analysis")
-    check(r["impl"] in ("pending", "partial", "done"), f"{i}: bad impl")
+    check(r["impl"] in ("pending", "partial", "done", "removed_upstream"), f"{i}: bad impl")
     if r["analysis"] == "listed": check(r["notes"].strip() not in ("", "-"), f"{i}: listed without reason in notes")
 # decisions
 reg = {x[0]: x for x in R("docs/decisions/register.tsv")[1:]}
@@ -37,11 +37,22 @@ for p in glob.glob("docs/inventory/contracts/*.md") + ["docs/inventory/actor-cla
     for q in set(re.findall(r'Q-(?:T-)?[A-Z]+-\d+', open(p, encoding="utf-8").read())):
         check(q in reg or q in ALIAS, f"{p}: undefined decision {q}")
 check(all(x[2] in ("proposed", "blocking", "accepted", "accepted_with_changes", "rejected", "group") for x in reg.values()), "register: bad status")
-# rows closed without own implementation: `documented` needs done and the marker; the marker needs an accepted decision
-from closures import marker
+# rows closed without own implementation: `documented` needs done and the marker; the marker needs an accepted decision.
+# rows removed in 2.0.0: `removed_upstream` and its marker go together, with evidence that exists in upstream/pekko
+from closures import REMOVAL_MARKER, UNASSIGNED_REMOVED, marker, removal_evidence_problem, removed_upstream
 for i, r in rows.items():
     found = marker(r)
-    if r["validation"] == "documented":
+    removal = REMOVAL_MARKER.search(r["notes"])
+    if removed_upstream(r):
+        check(removal is not None, f"{i}: impl=removed_upstream needs the removal marker")
+        check(r["validation"] == "documented", f"{i}: impl=removed_upstream needs validation=documented")
+        check(found is None, f"{i}: a removed row cannot carry a closure marker")
+        if removal and not upstream_unusable:
+            problem = removal_evidence_problem(r, "upstream/pekko")
+            check(problem is None, f"{i}: {problem}")
+    else:
+        check(removal is None, f"{i}: the removal marker needs impl=removed_upstream")
+    if r["validation"] == "documented" and not removed_upstream(r):
         check(r["impl"] == "done", f"{i}: validation=documented needs impl=done")
         check(found is not None, f"{i}: validation=documented needs the closure marker")
     if found:
@@ -53,7 +64,9 @@ fail.extend("api-markers: " + p for p in api_marker_problems(ROOT))
 mapped = {x[0]: x for x in R("docs/contract-map.tsv")[1:]}
 check(set(mapped) == set(rows), "contract-map.tsv does not cover exactly the inventory rows")
 for i, r in rows.items():
-    if r["impl"] != "done": check(mapped.get(i, [""] * 4)[3] not in ("", "(implementada)"), f"{i}: not assigned to a spec")
+    spec = mapped.get(i, [""] * 4)[3]
+    if r["impl"] != "done": check(spec not in ("", "(implementada)"), f"{i}: not assigned to a spec")
+    check((spec == UNASSIGNED_REMOVED) == removed_upstream(r), f"{i}: contract-map.tsv does not show it as removed upstream (regenerate it)")
 # decisions a contract block declares must appear (normalized) in the generated traceability column
 from contract_decisions import declared_decisions
 for path in glob.glob("docs/inventory/contracts/*.md"):
@@ -155,9 +168,9 @@ if os.path.exists(prog_path):
     prog = open(prog_path, encoding="utf-8").read()
     excluded = [r for r in rows.values() if r["validation"] == "excluded" or "EXCLUIDA (autorizada" in r["notes"]]
     live = [r for r in rows.values() if r not in excluded]
-    n_done = sum(1 for r in live if r["impl"] == "done"); n_part = sum(1 for r in live if r["impl"] == "partial")
-    m = re.search(r"\| \*\*Total\*\* \| (\d+) \| (\d+) \| (\d+) \| (\d+) \| (\d+) \|", prog)
-    check(m is not None and tuple(map(int, m.groups())) == (len(live), n_done, n_part, len(live) - n_done - n_part, len(excluded)), "docs/progress.md totals do not match the inventory (regenerate it)")
+    n_done, n_part, n_pend, n_removed = (sum(1 for r in live if r["impl"] == s) for s in ("done", "partial", "pending", "removed_upstream"))
+    m = re.search(r"\| \*\*Total\*\* \| (\d+) \| (\d+) \| (\d+) \| (\d+) \| (\d+) \| (\d+) \|", prog)
+    check(m is not None and tuple(map(int, m.groups())) == (len(live), n_done, n_part, n_pend, n_removed, len(excluded)), "docs/progress.md totals do not match the inventory (regenerate it)")
 print(f"abbreviated_citations_skipped={abbreviated}")
 print(f"rows={len(rows)} decisions={sum(c.values())} groups={len(reg) - sum(c.values())} citation_problems={'not-checked' if upstream_unusable else bad} failures={len(fail)}")
 for f in fail: print("FAIL", f)
