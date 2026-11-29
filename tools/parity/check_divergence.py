@@ -2662,6 +2662,24 @@ MUTANTS = {
         "write!(f, \"Actor[{}]\", self.path())",
         "the text of a ref has no `#uid`, so two incarnations of a path print alike",
     ),
+    "ref-text-prints-an-undefined-uid": (
+        "src/actor/actor_ref.rs",
+        "write!(f, \"Actor[{}]\", self.path().to_serialization_format())",
+        "write!(f, \"Actor[{}#{}]\", self.path(), self.path().uid())",
+        "the text of a ref without a uid (`deadLetters`) ends in `#0` (ref-text)",
+    ),
+    "ref-order-ignores-the-uid": (
+        "src/actor/actor_ref.rs",
+        "a.pekko_compare(b).then_with(|| a.uid().cmp(&b.uid()))",
+        "a.pekko_compare(b)",
+        "two incarnations of one path compare Equal although they are not equal (ref-order-incarnation)",
+    ),
+    "ref-order-takes-the-uid-first": (
+        "src/actor/actor_ref.rs",
+        "a.pekko_compare(b).then_with(|| a.uid().cmp(&b.uid()))",
+        "a.uid().cmp(&b.uid()).then_with(|| a.pekko_compare(b))",
+        "references of different paths are ordered by their random uids instead of their paths (ref-order)",
+    ),
     "death-pact-names-the-watcher": (
         "src/actor/cell.rs",
         "Throwable::death_pact(t.actor.clone())",

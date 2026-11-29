@@ -3461,3 +3461,6 @@ nst-pact-other-class	scenario-no-stack-trace	AC-DW-007,AC-SUP-017	cited
 nst-kill-then-pact	scenario-no-stack-trace	AC-DW-007,AC-CELL-004,AC-SUP-017	cited
 nst-user-unmarked	scenario-no-stack-trace	AC-SUP-017	cited
 nst-state-unmarked	scenario-no-stack-trace	AC-SUP-017	cited
+ref-text	scenario-ref-identity	AC-REF-001.3	cited
+ref-order	scenario-ref-identity	AC-REF-001.2	cited
+ref-order-incarnation	scenario-ref-identity	AC-REF-001.2,AC-REF-001.1	cited

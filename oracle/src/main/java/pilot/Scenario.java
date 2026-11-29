@@ -701,6 +701,11 @@ final class Scenario {
     return "deadLetters".equals(label) ? ctx.system.deadLetters() : ctx.refs.get(label);
   }
 
+  /** {@link #ref}, with `user` for the user guardian. */
+  private static ActorRef refOrGuardian(Ctx ctx, String label) {
+    return "user".equals(label) ? ((ExtendedActorSystem) ctx.system).guardian() : ref(ctx, label);
+  }
+
   /** Waits until `cond` holds or the timeout elapses; returns whether it holds. */
   private static boolean await(java.util.function.BooleanSupplier cond) throws InterruptedException { return await(cond, AWAIT_MS); }
 
@@ -956,6 +961,19 @@ final class Scenario {
           List<String> ev = new ArrayList<>(ctx.of((String) st.get("target")));
           java.util.Collections.sort(ev);
           return head + ",\"ok\":true,\"events\":[" + String.join(",", ev) + "]}";
+        }
+        case "ref-text": { // `toString` of each ref
+          List<String> texts = new ArrayList<>();
+          for (Object l : (List<Object>) st.get("refs")) texts.add(Cli.Json.str(refOrGuardian(ctx, (String) l).toString()));
+          return head + ",\"ok\":true,\"texts\":[" + String.join(",", texts) + "]}";
+        }
+        case "ref-order": { // `a.compareTo(b)`: uids are random, so for one path only whether the uid decided it is printed
+          ActorRef a = refOrGuardian(ctx, (String) st.get("a")), b = refOrGuardian(ctx, (String) st.get("b"));
+          int path = Integer.signum(a.path().compareTo(b.path()));
+          int order = Integer.signum(a.compareTo(b));
+          int byUid = Integer.signum(Integer.compare(a.path().uid(), b.path().uid()));
+          return head + ",\"ok\":true,\"path\":" + path + ",\"byPath\":" + (path != 0 && order == path) + ",\"byUid\":" + (path == 0 && order == byUid)
+              + ",\"equal\":" + (order == 0) + ",\"refEqual\":" + a.equals(b) + ",\"reverse\":" + (Integer.signum(b.compareTo(a)) == -order) + "}";
         }
         case "compare-refs": {
           ActorRef a = ctx.refs.get((String) st.get("a")), b = ctx.refs.get((String) st.get("b"));

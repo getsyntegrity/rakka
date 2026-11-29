@@ -1806,6 +1806,15 @@ fn lookup(system: &ActorSystem, ctx: &Ctx, label: &str) -> Option<ActorRef> {
     }
 }
 
+/// [`lookup`], with `user` for the user guardian.
+fn ref_or_guardian(system: &ActorSystem, ctx: &Ctx, label: &str) -> Option<ActorRef> {
+    if label == "user" {
+        Some(system.guardian())
+    } else {
+        lookup(system, ctx, label)
+    }
+}
+
 fn message(v: &Value) -> Result<AnyMessage, String> {
     if matches!(v, Value::Object(_))
         && v.get("special").and_then(Value::as_str).as_deref() == Some("PoisonPill")
@@ -2336,6 +2345,38 @@ fn step(
             let mut shown: Vec<String> = ctx.of(&target).iter().map(Event::json).collect();
             shown.sort();
             out.push_str(&format!(",\"ok\":true,\"events\":[{}]", shown.join(",")));
+        }
+        // `toString` of each ref
+        "ref-text" => {
+            let labels = st.get("refs").and_then(Value::as_array);
+            let mut texts = Vec::new();
+            for name in labels.ok_or("ref-text needs refs")? {
+                let name = name.as_str().ok_or("a ref label")?;
+                let actor = ref_or_guardian(system, ctx, &name).ok_or("unknown ref")?;
+                let mut text = String::new();
+                write_text(&mut text, &actor.to_string());
+                texts.push(text);
+            }
+            out.push_str(&format!(",\"ok\":true,\"texts\":[{}]", texts.join(",")));
+        }
+        // `a.compareTo(b)`: uids are random, so for one path only whether the uid decided it is printed
+        "ref-order" => {
+            let pick = |key| ref_or_guardian(system, ctx, &label(key)?);
+            let (a, b) = (
+                pick("a").ok_or("unknown ref a")?,
+                pick("b").ok_or("unknown ref b")?,
+            );
+            let path = a.path().pekko_compare(b.path()) as i8;
+            let order = a.cmp(&b) as i8;
+            let by_uid = a.path().uid().cmp(&b.path().uid()) as i8;
+            out.push_str(&format!(
+                ",\"ok\":true,\"path\":{path},\"byPath\":{},\"byUid\":{},\"equal\":{},\"refEqual\":{},\"reverse\":{}",
+                path != 0 && order == path,
+                path == 0 && order == by_uid,
+                order == 0,
+                a == b,
+                b.cmp(&a) as i8 == -order,
+            ));
         }
         "compare-refs" => {
             let a = ctx
