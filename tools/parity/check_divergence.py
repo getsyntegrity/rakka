@@ -871,6 +871,13 @@ MUTANTS = {
         "`Address::parse` reports the NumberFormatException of an embedded IPv4 octet as MalformedURLException",
     ),
 
+    "path-extractors-swallow-number-format": (
+        "src/actor/path.rs",
+        "Err(uri::UriError::NumberFormat(error)) => Err(error),",
+        "Err(uri::UriError::NumberFormat(_)) => Ok(None),",
+        "RelativeActorPath, ActorPathExtractor and actorSelection take an out-of-range embedded IPv4 octet as a plain miss",
+    ),
+
     # --- slice P04: ByteString, ByteStringBuilder, ByteIterator and the java.io adapters ---
     "byte-string-take-right-saturates": (
         "src/util/byte_string/mod.rs",

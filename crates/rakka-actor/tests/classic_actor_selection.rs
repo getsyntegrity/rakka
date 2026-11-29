@@ -61,7 +61,7 @@ fn children(parent: &ActorRef, log: &Log, names: &'static [&'static str]) -> Vec
 fn send_from(actor: &ActorRef, path: &'static str, message: &'static str) {
     let send = move |ctx: &mut ActorContext| {
         let me = ctx.self_ref();
-        ctx.actor_selection(path).tell(message, Some(&me));
+        ctx.actor_selection(path).unwrap().tell(message, Some(&me));
     };
     actor.tell(Run(Box::new(send)), None);
 }
@@ -90,9 +90,15 @@ fn absolute_relative_and_full_uri_paths_deliver_with_the_sender() {
         ("/../user/p/c", "above-root"),
         ("/user/p/c/..", "up"),
     ] {
-        system.actor_selection(path).tell(message, Some(&probe));
+        system
+            .actor_selection(path)
+            .unwrap()
+            .tell(message, Some(&probe));
     }
-    system.actor_selection("/user/p/c").tell("unsent", None);
+    system
+        .actor_selection("/user/p/c")
+        .unwrap()
+        .tell("unsent", None);
 
     assert_eq!(
         lines(&log, 7),
@@ -109,7 +115,7 @@ fn absolute_relative_and_full_uri_paths_deliver_with_the_sender() {
 
     // `#uid`: another incarnation gets nothing before the plain path does; the live uid and 0 deliver
     log.lock().unwrap().clear();
-    let tell = |path: &str, message| system.actor_selection(path).tell(message, None);
+    let tell = |path: &str, message| system.actor_selection(path).unwrap().tell(message, None);
     tell("/user/p/c#999999999", "stale-absolute");
     tell("user/p/c#999999999", "stale-relative");
     tell("pekko://sel/user/p/c#999999999", "stale-uri");
@@ -156,7 +162,9 @@ fn a_context_selection_is_anchored_at_the_actor() {
     log.lock().unwrap().clear();
     for (message, sender) in [("kept", Some(d)), ("nobody-sent", None)] {
         let forward = move |ctx: &mut ActorContext| {
-            ctx.actor_selection("../c").forward(Arc::new(message), ctx);
+            ctx.actor_selection("../c")
+                .unwrap()
+                .forward(Arc::new(message), ctx);
         };
         d.tell(Run(Box::new(forward)), sender);
     }

@@ -270,7 +270,7 @@ fn queue_reaches_a_child_of_p(name: &str, during: During) {
     let world = Arc::new(World::default());
     let selection: Arc<OnceLock<ActorSelection>> = Arc::default();
     let to_b = selection.clone();
-    selection.get_or_init(|| system.actor_selection("/user/top/g/p/b"));
+    selection.get_or_init(|| system.actor_selection("/user/top/g/p/b").unwrap());
     suspend_and_resume_p(&system, &world, during, move || {
         to_b.get().unwrap().tell("from the queue", None);
     });

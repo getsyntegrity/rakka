@@ -15,26 +15,38 @@ use super::uri;
 
 /// `RelativeActorPath.unapply`: elements of a relative URI, raw (not
 /// decoded), with the raw fragment glued to the last one as `#fragment`.
-/// `None` for absolute URIs and for strings `java.net.URI` rejects.
-pub fn relative_actor_path_elements(s: &str) -> Option<Vec<String>> {
-    let uri = uri::parse(s).ok()?;
-    if uri.is_absolute() {
-        return None;
-    }
-    Some(split(
-        uri.raw_path.as_deref().unwrap_or(""),
-        uri.raw_fragment.as_deref(),
-    ))
+/// `Ok(None)` for absolute URIs and for strings with a syntax error; the
+/// `NumberFormatException` of an out-of-range embedded IPv4 octet is the error.
+pub fn relative_actor_path_elements(s: &str) -> Result<Option<Vec<String>>, NumberFormatError> {
+    let relative = uri_unless_malformed(s)?.filter(|uri| !uri.is_absolute());
+    Ok(relative.map(|uri| {
+        split(
+            uri.raw_path.as_deref().unwrap_or(""),
+            uri.raw_fragment.as_deref(),
+        )
+    }))
 }
 
 /// `ActorPathExtractor.unapply`: the address of a URI and its non-root elements, the raw `#fragment` kept on the last one.
-pub(crate) fn actor_path_extractor(s: &str) -> Option<(Address, Vec<String>)> {
-    let uri = uri::parse(s).ok()?;
-    let elements = split(uri.raw_path.as_deref()?, uri.raw_fragment.as_deref());
-    Some((
-        Address::from_uri(&uri)?,
-        elements.into_iter().skip(1).collect(),
-    ))
+/// Errors as [`relative_actor_path_elements`] does.
+#[doc(hidden)]
+pub fn actor_path_extractor(s: &str) -> Result<Option<(Address, Vec<String>)>, NumberFormatError> {
+    Ok(uri_unless_malformed(s)?.and_then(|uri| {
+        let elements = split(uri.raw_path.as_deref()?, uri.raw_fragment.as_deref());
+        Some((
+            Address::from_uri(&uri)?,
+            elements.into_iter().skip(1).collect(),
+        ))
+    }))
+}
+
+/// `new URI(s)` where the caller catches `URISyntaxException` only.
+fn uri_unless_malformed(s: &str) -> Result<Option<uri::Uri>, NumberFormatError> {
+    match uri::parse(s) {
+        Ok(parsed) => Ok(Some(parsed)),
+        Err(uri::UriError::Syntax) => Ok(None),
+        Err(uri::UriError::NumberFormat(error)) => Err(error),
+    }
 }
 
 /// `PathUtils.split`: every `/`-separated piece, empty ones included, with

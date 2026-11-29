@@ -12,7 +12,7 @@ use crate::actor::actor_ref::{ActorRef, InternalActorRef};
 use crate::actor::path::{actor_path_extractor, split_name_and_uid};
 use crate::actor::props::{ActorContext, ActorIdentity, AnyMessage, Identify};
 use crate::actor::system::{SystemInner, is_dead_letter_suppressed};
-use crate::actor::{ActorPath, relative_actor_path_elements};
+use crate::actor::{ActorPath, NumberFormatError, relative_actor_path_elements};
 use crate::dispatch::sysmsg::SystemMessage;
 use crate::event::DeadLetter;
 use crate::util::glob_matches;
@@ -44,20 +44,25 @@ pub struct ActorSelection {
 impl ActorSelection {
     /// `ActorRefFactory.actorSelection(path)`: a relative path starts at `lookup_root`, one that begins with `/` or is a URI of
     /// this system at the root guardian; a URI of another system, or text that is no path, selects under `deadLetters`.
-    pub(crate) fn new(system: &Arc<SystemInner>, lookup_root: &ActorRef, path: &str) -> Self {
+    /// An out-of-range IPv4 octet embedded in an IPv6 literal is a `NumberFormatException`, and no selection.
+    pub(crate) fn new(
+        system: &Arc<SystemInner>,
+        lookup_root: &ActorRef,
+        path: &str,
+    ) -> Result<Self, NumberFormatError> {
         let root = system.root_guardian();
         let dead_letters = system.dead_letters.clone();
-        let (anchor, names) = if let Some(names) = relative_actor_path_elements(path) {
+        let (anchor, names) = if let Some(names) = relative_actor_path_elements(path)? {
             let absolute = names.first().is_some_and(String::is_empty);
             let anchor = if absolute { root } else { lookup_root.clone() };
             (anchor, names)
-        } else if let Some((address, names)) = actor_path_extractor(path) {
+        } else if let Some((address, names)) = actor_path_extractor(path)? {
             let ours = address == *root.path().address();
             (if ours { root } else { dead_letters }, names)
         } else {
             (dead_letters, Vec::new())
         };
-        Self::from_elements(system, anchor, names)
+        Ok(Self::from_elements(system, anchor, names))
     }
 
     /// `ActorSelection(anchorRef, elements)`: empty elements are dropped.
@@ -303,7 +308,7 @@ mod tests {
         // the parent is parked, so it cannot process the `Supervise` that would start this child
         parent.attach_child_for_tests(props, "lazy").unwrap();
 
-        let select = |path| system.actor_selection(path);
+        let select = |path| system.actor_selection(path).unwrap();
         select("/user/p/lazy/..").tell("to-parent", None);
         select("/user/p/lazy").tell("to-child", None);
         open.send(()).unwrap();

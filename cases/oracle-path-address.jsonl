@@ -430,3 +430,9 @@
 {"name": "pa-0430", "args": ["path-address-case"], "stdin": "VAL-A8 accepted chars"}
 {"name": "pa-0431", "args": ["path-address-case"], "stdin": "AD-NFE-01 [pekko://sys@[::1.2.3.99999999999]:1]"}
 {"name": "pa-0432", "args": ["path-address-case"], "stdin": "AD-NFE-02 [pekko://sys@[1:2:3:4:5:6:1.2.3.2147483648]:1]"}
+{"name": "pa-0433", "args": ["path-address-case"], "stdin": "RP-NFE-01 [//[::1.2.3.99999999999]/a]"}
+{"name": "pa-0434", "args": ["path-address-case"], "stdin": "RP-NFE-02 [pekko://sys@[::1.2.3.99999999999]:1/user]"}
+{"name": "pa-0435", "args": ["path-address-case"], "stdin": "AP-01 [pekko://sys/user/a#7]"}
+{"name": "pa-0436", "args": ["path-address-case"], "stdin": "AP-02 [pekko://sys@in_valid:1/user]"}
+{"name": "pa-0437", "args": ["path-address-case"], "stdin": "AP-03 [pekko://sys/a b]"}
+{"name": "pa-0438", "args": ["path-address-case"], "stdin": "AP-NFE-01 [pekko://sys@[::1.2.3.99999999999]:1/user/a]"}

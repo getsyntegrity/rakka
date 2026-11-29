@@ -672,8 +672,12 @@ impl ActorSystem {
             .self_ref()
     }
 
-    /// `system.actorSelection(path)`: a relative path starts at the root guardian.
-    pub fn actor_selection(&self, path: &str) -> ActorSelection {
+    /// `system.actorSelection(path)`: a relative path starts at the root guardian. A path `java.net.URI` answers with a
+    /// `NumberFormatException` (an out-of-range IPv4 octet embedded in an IPv6 literal) is an error, not a selection.
+    pub fn actor_selection(
+        &self,
+        path: &str,
+    ) -> Result<ActorSelection, crate::actor::NumberFormatError> {
         ActorSelection::new(&self.0, &self.0.root_guardian(), path)
     }
 

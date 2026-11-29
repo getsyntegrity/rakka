@@ -471,6 +471,19 @@ final class PathAddressOracle {
     String[] moreIn = {"a", "actor-1", "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", "%20", "a%20b", "$a", "actor-😀"};
     for (int i = 0; i < moreIn.length; i++) val("VAL-" + (42 + i) + " [" + moreIn[i] + "]", moreIn[i], null);
     run("VAL-A8 accepted chars", () -> "c=" + accepted("", "") + " a+c=" + accepted("a", "") + " %+c+0=" + accepted("%", "0") + " %0+c=" + accepted("%0", ""));
+    // ---------------------------------------------------------------- NFE: both extractors let the NumberFormatException of an
+    // out-of-range embedded IPv4 octet escape (Address.scala:172-179, 223-232 catch only URISyntaxException)
+    run("RP-NFE-01 [//[::1.2.3.99999999999]/a]", () -> rel("//[::1.2.3.99999999999]/a"));
+    run("RP-NFE-02 [pekko://sys@[::1.2.3.99999999999]:1/user]", () -> rel("pekko://sys@[::1.2.3.99999999999]:1/user"));
+    run("AP-01 [pekko://sys/user/a#7]", () -> extracted("pekko://sys/user/a#7"));
+    run("AP-02 [pekko://sys@in_valid:1/user]", () -> extracted("pekko://sys@in_valid:1/user"));
+    run("AP-03 [pekko://sys/a b]", () -> extracted("pekko://sys/a b"));
+    run("AP-NFE-01 [pekko://sys@[::1.2.3.99999999999]:1/user/a]", () -> extracted("pekko://sys@[::1.2.3.99999999999]:1/user/a"));
+  }
+
+  static String extracted(String s) {
+    scala.Option<scala.Tuple2<Address, scala.collection.immutable.Iterable<String>>> o = ActorPathExtractor$.MODULE$.unapply(s);
+    return o.isDefined() ? "some " + addr(o.get()._1()) + " elems=" + list(scala.jdk.javaapi.CollectionConverters.asJava(o.get()._2())) : "none";
   }
 
   /** The chars c, of all 65,536, for which {@code before + c + after} is a valid path element, as hex ranges. */
