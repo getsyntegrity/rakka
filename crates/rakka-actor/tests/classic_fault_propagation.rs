@@ -323,7 +323,8 @@ fn a_suspend_that_cannot_be_sent_fails_the_actor_and_leaves_nobody_suspended() {
 }
 
 /// The `Resume` never reached "b", the failure handling suspended it once more and the one later `Resume` takes off only
-/// one of the two: as in Pekko, "b" stays suspended (`fp-resume-send-fails`; Q-SUP-15, proposed).
+/// one of the two: as in Pekko, "b" stays suspended (`fp-resume-send-fails`). Q-SUP-15 (accepted with changes) keeps
+/// parity for now: a permanent suspension is a risk, not a desired behaviour nor a general exclusion.
 #[test]
 fn a_resume_that_cannot_be_sent_fails_the_actor_and_leaves_the_unreached_child_suspended() {
     let (_system, world) = a_send_of_p_fails("failing-resume", During::Resume);
