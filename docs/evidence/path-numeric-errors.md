@@ -57,7 +57,7 @@ the first release).
 
 `actor_path_extractor` stays crate-private (its return type is now a `Result`). `ActorPathExtractor` is a public object in
 Pekko (`Address.scala:222`, no access modifier), and AC-PATH-006 is inventoried as `public`; publishing it is not needed
-to tell the errors apart, so it is not done here (open point for the row's closure).
+to tell the errors apart, so it is not done here (Q-PATH-8, proposed).
 
 Impact on callers:
 
@@ -97,7 +97,7 @@ RED, as recorded by the implementation session (`cargo test -p rakka-actor --lib
 the fix): `left: ("MalformedURLException", "pekko://sys@[::1.2.3.99999999999]:1")`, `right: ("NumberFormatException", ...)`.
 GREEN after.
 
-### AC-PATH-005 — partial
+### AC-PATH-005 — done
 
 | Clause | Evidence |
 |---|---|
@@ -111,7 +111,8 @@ GREEN after.
 | Integration, system: error returned (relative and absolute), 256 is a dead letter, no other one | `tests/classic_actor_selection_numeric_error.rs`: `system_actor_selection_returns_the_error_and_publishes_nothing` |
 | Integration, context: error returned, the actor keeps receiving, 256 is a dead letter | same file: `context_actor_selection_returns_the_error_and_the_actor_keeps_receiving` |
 
-Tests written, pending gates and review.
+An independent review of slice 4 concluded that the row may be `done` once the gates pass; the change that marks it
+`done` is integrated only after that gate.
 
 Substituted boundary of the integration tests: none. "No other dead letter" is bounded by a later dead letter (`last`, to
 `/deadLetters`) that the test publishes itself, not by waiting.
@@ -128,8 +129,14 @@ Substituted boundary of the integration tests: none. "No other dead letter" is b
 | Unit: every `AP-*` line, byte for byte | `actor::path::tests::actor_path_extractor_cases_match_pekko_oracle` |
 | Integration: invalid address, opaque URI and syntax error through `actorSelection` select under `deadLetters` | `tests/classic_actor_selection_numeric_error.rs`: `actor_selection_of_an_absolute_uri_without_an_address_selects_dead_letters`; `sel-invalid-uri` (also from a context) |
 
-Tests written, pending gates and review. The extractor's error cannot be reached through `actorSelection`, because
-`RelativeActorPath` parses the same URI first (`selection.rs`).
+The row stays `partial`: its public surface is undecided (Q-PATH-8, proposed). The extractor's error cannot be reached
+through `actorSelection`, because `RelativeActorPath` parses the same URI first (`selection.rs`).
+
+Public surface (Q-PATH-8). `ActorPath::from_string` applies the same rule as the extractor, with these differences
+(`actor/path.rs`; Pekko: `ActorPath.scala:73-76`, `Address.scala:222-233`): it returns an `ActorPath`, not
+`(Address, elements)`; where the extractor gives `None` it fails with `MalformedURLException`; it drops empty elements,
+which the extractor keeps (`AP-07`); it splits `name#uid` of an element, so a uid that is no number raises
+`NumberFormatException`, while the extractor keeps the text (`AP-01`).
 
 The `AP-*` lines are in `tests/fixtures/pekko-2.0.0-actor-path-extractor.txt`: the harness cannot call a crate-private
 function, so they are listed as `UNIT_TESTED` there and their recordings (pa-0435..pa-0438, pa-0440..pa-0445, never merged)

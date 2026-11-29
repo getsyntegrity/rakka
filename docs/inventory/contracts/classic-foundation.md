@@ -3911,7 +3911,7 @@ Desviación deliberada de la correspondencia: ningún elemento interno cambia de
 
 ## AC-PATH-006 — ActorPathExtractor (Address + elementos desde URI absoluta)
 
-*unidad PATH · visibilidad public · analysis=extracted · impl=done · validation=oracle+spec*
+*unidad PATH · visibilidad public · analysis=extracted · impl=partial · validation=oracle+spec*
 
 **Contrato observable.** `ActorPathExtractor.unapply(addr)` extrae `(Address, elementos)` de una URI absoluta de actor; None ante URISyntaxException, path nulo o dirección inválida. La `NumberFormatException` de un octeto IPv4 embebido fuera de rango en un literal IPv6 escapa.
 
@@ -3927,7 +3927,7 @@ Desviación deliberada de la correspondencia: ningún elemento interno cambia de
 
 **Dependencias.** AC-PATH-004, AC-PATH-005 (PathUtils).
 
-**Equivalente Rust propuesto y diferencias observables.** `actor_path_extractor(&str) -> Result<Option<(Address, Vec<String>)>, NumberFormatError>`, privada del crate y usada por `actorSelection`; `ActorPath::from_string` aplica la misma regla. Diferencia: en Pekko `ActorPathExtractor` es un objeto público (Address.scala:222).
+**Equivalente Rust propuesto y diferencias observables.** `actor_path_extractor(&str) -> Result<Option<(Address, Vec<String>)>, NumberFormatError>`, privada del crate y usada por `actorSelection`; `ActorPath::from_string` aplica la misma regla. Diferencia: en Pekko `ActorPathExtractor` es un objeto público (Address.scala:222); la superficie pública en Rust está sin decidir (Q-PATH-8, proposed).
 
 **Aserciones.**
 - A1 `pekko://my_sys@host:1234/some/ref` -> Address + [some, ref]: observado vía `fromString(...).toString`: ActorPathSpec.scala:30-33 (oráculo SPEC-APS-32).
@@ -3937,7 +3937,7 @@ Desviación deliberada de la correspondencia: ningún elemento interno cambia de
 
 **Oráculo.** Sí, con jars oficiales Pekko 1.7.1 + JDK 11 (tools/oracle/path-address.jsh, golden crates/rakka-actor/tests/oracle/path-address.golden, 405 líneas); NO es Pekko compilado de upstream/pekko. Los ids SPEC-APS-<n> corresponden a la línea <n> de ActorPathSpec.
 
-**Decisiones.** Q-PATH-6, Q-PATH-7
+**Decisiones.** Q-PATH-6, Q-PATH-7, Q-PATH-8
 
 
 ---

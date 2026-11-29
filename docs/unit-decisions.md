@@ -13,7 +13,7 @@
 
 ## P01 PATH
 
-16 filas; 11 decisiones distintas en sus filas: 10 respondidas, 0 bloqueantes, 1 propuestas.
+16 filas; 12 decisiones distintas en sus filas: 10 respondidas, 0 bloqueantes, 2 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -27,6 +27,7 @@
 | Q-UTIL-14 | accepted (2026-11-18): aceptar (a) para FrequencySketch, incluida la validación de desbordamiento de 2.0.0, y (b) para el resto. | 2: AC-PATH-001, AC-PATH-014 | Bloquea: AC-UTIL-017.1 (impl exacta); puede avanzar: el resto de AC-UTIL-017.* y AC-UTIL-006.*. | — | `classic-foundation` |
 | Q-X-17 | accepted (2026-11-18): aceptar: el dominio de entrada de la API pública es &str; las entradas con sustitutos UTF-16 sueltos (representables en Java, no en Rust) quedan fuera de… | 1: AC-PATH-008 | — | — | `transversal` |
 | Q-X-26 | accepted_with_changes (2026-11-29): CMPA-17 y comportamientos exclusivamente remotos: identificar antes su contrato responsable; no se eliminan. «Autorizo trasladar las aserciones de Ask a su… | 1: AC-PATH-002 | — | — | `classic-foundation` |
+| Q-PATH-8 | propuesta | 1: AC-PATH-006 | — | — | `classic-foundation` |
 | Q-REF-8 | propuesta | 1: AC-PATH-016 | Bloquea el cierre de AC-REF-011. | — | `classic-cell` |
 
 ## P02 UTIL-NUCLEO
@@ -1157,4 +1158,4 @@ Una agrupación (estado `group`) no admite respuesta ni impide cerrar. Estas fil
 
 ## Totales
 
-Total de pares unidad–decisión: 600 (313 respondidas, 0 bloqueantes, 287 propuestas).
+Total de pares unidad–decisión: 601 (313 respondidas, 0 bloqueantes, 288 propuestas).
