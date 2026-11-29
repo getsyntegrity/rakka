@@ -2751,6 +2751,36 @@ MUTANTS = {
         'drop_guarded(children);',
         'drop(children);',
         'a panic of a `Drop` of the user, run with the last reference to a child, escapes the emergency stop (see UNIT_MUTANTS)'),
+    'emergency-stop-never-happens': (
+        'src/actor/cell.rs',
+        'self.emergency_stop(&cause, throwable_of(payload));',
+        'drop_guarded(payload);',
+        'what the handling of a failure throws is swallowed: the actor stays suspended and its parent is never told (es-handling-fails)'),
+    'emergency-stop-leaves-the-children': (
+        'src/actor/cell.rs',
+        'for child in &children {\n                self.stop_actor(child);',
+        'for child in children.iter().take(0) {\n                self.stop_actor(child);',
+        'the emergency stop terminates the actor and leaves its children running (es-handling-fails)'),
+    'emergency-stop-does-not-terminate': (
+        'src/actor/cell.rs',
+        'self.finish_terminate();\n        // only now',
+        '// only now',
+        'the emergency stop stops the children and leaves the actor suspended, with no postStop and no Terminated (es-handling-fails)'),
+    'emergency-stop-report-loses-the-no-stack-trace-text': (
+        'src/actor/cell.rs',
+        'no_stack_trace_text(failure)\n        );',
+        '""\n        );',
+        'the report of the emergency stop lacks `stackTraceFor` of a NoStackTrace failure (es-handling-fails)'),
+    'suspension-of-children-holds-their-lock-across-the-sends': (
+        'src/actor/cell.rs',
+        'let children = self.children.lock().unwrap().children();\n        for k in children\n            .iter()',
+        'let guard = self.children.lock().unwrap();\n        let children = guard.children();\n        for k in children\n            .iter()',
+        'a send that throws poisons the children of the failing actor, which can then not even be stopped (es-handling-fails)'),
+    'emergency-stop-forgets-the-children-before-post-stop': (
+        'src/actor/cell.rs',
+        'self.finish_terminate();\n        // only now',
+        '*self.children.lock().unwrap() = Children::Terminated;\n        self.finish_terminate();\n        // only now',
+        '`postStop` sees no child and cannot create one, as after `setTerminated()` (es-handling-fails, es-only-child-gone)'),
 }
 
 # Mutants of the Python tools (tools/parity): killed by the unit tests of the tool, no replay needed.

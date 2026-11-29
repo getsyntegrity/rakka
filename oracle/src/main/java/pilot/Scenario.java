@@ -387,6 +387,8 @@ final class Scenario {
       if (Boolean.TRUE.equals(cfg.get("post-stop-gate"))) { try { ctx.gate.await(); } catch (InterruptedException e) { throw new RuntimeException(e); } }
       // `post-stop-reply: message`: sent to `sender()`
       if (cfg.get("post-stop-reply") != null) getSender().tell(cfg.get("post-stop-reply"), getSelf());
+      // `post-stop-children: true`: the children `postStop` still sees
+      if (Boolean.TRUE.equals(cfg.get("post-stop-children"))) ctx.add(label, "{\"ev\":\"post-stop-children\"," + run(Map.of("c", "children")) + "}");
       if (cfg.get("post-stop-spawn") != null) { // creating a child while terminating
         String r;
         try { r = "\"ok\":true," + refJson(getContext().actorOf(Props.create(Noop.class), (String) cfg.get("post-stop-spawn"))); }
@@ -413,6 +415,8 @@ final class Scenario {
           + ",\"existenceConfirmed\":" + t.getExistenceConfirmed() + ",\"addressTerminated\":" + t.getAddressTerminated()
           + ",\"sender\":" + Cli.Json.str(getSender().path().toString()) + "}");
       ctx.life.add(label + ":terminated:" + is);
+      // `open-hold-on-terminated: gate`
+      if (cfg.get("open-hold-on-terminated") != null) ctx.hold((String) cfg.get("open-hold-on-terminated")).countDown();
     }
 
     private String isJson(ActorRef r) { String is = ctx.labelOf(r); return "\"is\":" + (is == null ? "null" : Cli.Json.str(is)); }
@@ -485,6 +489,13 @@ final class Scenario {
       ctx.add(label, "{\"ev\":\"received\",\"msg\":" + msgJson(m) + ",\"sender\":" + Cli.Json.str(getSender().path().toString())
           + (Boolean.TRUE.equals(cfg.get("numbered")) ? ",\"n\":" + (++received) : "") + "}");
       ctx.order.add(label + ":" + m);
+      // `stop-and-await: {"msg", "child", "hold"}`: that message first stops the child and waits for the hold, which whoever
+      // watches it opens: the child has terminated and is still listed, this turn being the one that would remove it
+      @SuppressWarnings("unchecked") Map<String, String> stopping = (Map<String, String>) cfg.get("stop-and-await");
+      if (stopping != null && m.equals(stopping.get("msg"))) {
+        getContext().stop(ctx.refs.get(stopping.get("child")));
+        ctx.awaitHold(stopping.get("hold"));
+      }
       applyReceiveTimeout(m instanceof org.apache.pekko.actor.ReceiveTimeout ? "timeout" : String.valueOf(m));
       // `throw-on: "@timeout"` fails on a ReceiveTimeout
       if (m instanceof org.apache.pekko.actor.ReceiveTimeout && throwsOn("@timeout")) throw new IllegalStateException("timeout");
@@ -605,6 +616,7 @@ final class Scenario {
     Map<String, Object> sc = (Map<String, Object>) Jv.parse(text);
     StringBuilder out = new StringBuilder("{\"system\":");
     String hocon = "pekko.loglevel = OFF\npekko.stdout-loglevel = OFF\n" + ChildNames.HOCON;
+    hocon += "pilot-refusing.mailbox-type = \"pilot.Refusing\"\n"; // only used by `refusing-dead-letters`
     // `log-errors`: what Pekko reports through `log.error` is published too (the port publishes it whatever the log level)
     if (Boolean.TRUE.equals(sc.get("log-errors"))) hocon += PUBLISH_LOG_ERRORS;
     if (Boolean.TRUE.equals(sc.get("debug-lifecycle"))) hocon += "pekko.actor.debug.lifecycle = on\n";
@@ -731,6 +743,11 @@ final class Scenario {
           system.eventStream().subscribe(c, errors ? org.apache.pekko.event.Logging.Error.class
               : "dead-letters".equals(st.get("channel")) ? DeadLetter.class : UnhandledMessage.class);
           if (logs) system.eventStream().subscribe(c, org.apache.pekko.event.Logging.Warning.class);
+          return head + ",\"ok\":true}";
+        }
+        case "refusing-dead-letters": { // a `DeadLetter` subscriber whose mailbox is `Refusing`
+          ActorRef refusing = system.actorOf(Props.create(Noop.class).withMailbox("pilot-refusing"));
+          system.eventStream().subscribe(refusing, DeadLetter.class);
           return head + ",\"ok\":true}";
         }
         case "tell": {
