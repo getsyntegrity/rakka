@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use super::error::{ConfigError, ConfigErrorKind};
 use super::model::{Kind, Obj, Piece, Subst, Val, join_path, merge_obj};
-use super::origin::Origin;
+use super::origin::{JoinedOrigin, Origin};
 
 fn text_of(v: &Val) -> Option<String> {
     match &v.kind {
@@ -78,7 +78,8 @@ pub(crate) fn fold_pieces(pieces: &[Piece], line: u32) -> Result<Option<Val>, Co
             Piece::V(v) => s.push_str(&text_of(v).ok_or_else(|| bad_concat(line))?),
         }
     }
-    let mut joined = Val::with_origin(first.origin.clone(), Kind::Str(s));
+    // a resolved concatenation replaces the origin with the merged origin of its pieces
+    let mut joined = Val::new(line, Kind::Str(s));
     joined.holds_env = vals.iter().any(|v| v.holds_env);
     Ok(Some(joined))
 }
@@ -213,15 +214,22 @@ impl Resolver<'_> {
             },
             Kind::Concat(pieces) => {
                 let mut resolved: Vec<Piece> = Vec::with_capacity(pieces.len());
+                let mut origins = JoinedOrigin::default();
                 for p in pieces {
                     match p {
-                        Piece::Ws(w) => resolved.push(Piece::Ws(w.clone())),
+                        Piece::Ws(w) => {
+                            origins.written(&item.origin);
+                            resolved.push(Piece::Ws(w.clone()));
+                        }
                         Piece::V(v) => {
-                            let val = match &v.kind {
-                                Kind::Subst(s) => {
-                                    self.eval_subst(s, v.origin.first_line(), path, &acc)?
-                                }
-                                _ => self.resolve_item(v, path, None)?,
+                            let val = if let Kind::Subst(s) = &v.kind {
+                                let line = v.origin.first_line();
+                                let found = self.eval_subst(s, line, path, &acc)?;
+                                origins.substituted(found.as_ref().map(|x| &x.origin));
+                                found
+                            } else {
+                                origins.written(&v.origin);
+                                self.resolve_item(v, path, None)?
                             };
                             if let Some(x) = val {
                                 resolved.push(Piece::V(x));
@@ -229,8 +237,15 @@ impl Resolver<'_> {
                         }
                     }
                 }
+                // a single value that is left keeps its own origin
+                let joined = resolved.len() > 1;
                 match fold_pieces(&resolved, item.origin.first_line())? {
-                    Some(v) => Ok(Some(place(acc, v))),
+                    Some(mut v) => {
+                        if joined && matches!(v.kind, Kind::Str(_)) {
+                            v.origin = origins.finish().unwrap_or(v.origin);
+                        }
+                        Ok(Some(place(acc, v)))
+                    }
                     None => Ok(acc),
                 }
             }
