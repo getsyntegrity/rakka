@@ -1950,6 +1950,10 @@ impl ActorCell {
 mod death_notification_tests;
 
 #[cfg(test)]
+#[path = "deferred_system_message_tests.rs"]
+mod deferred_system_message_tests;
+
+#[cfg(test)]
 mod logged_message_tests {
     use super::*;
 
