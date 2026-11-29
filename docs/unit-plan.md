@@ -824,7 +824,7 @@ Orden **derivado** de las dependencias declaradas en las tablas de cada ola (esa
 - **Resultado verificable:** IO: extension, Tcp y gestores de selector.
 - **Filas (16; impl: pending 16):** asignacion explicita en `docs/unit-rows.tsv`: AC-IO-001, AC-IO-002.1, AC-IO-002.2, AC-IO-002.3, AC-IO-002.4, AC-IO-002.5, AC-IO-002.6, AC-IO-002.7, AC-IO-003, AC-IO-004.1, AC-IO-004.2, AC-IO-004.3, AC-IO-004.4, AC-IO-010, AC-IO-012, AC-IO-013.
 - **Exclusiones/costuras:** ninguna.
-- **Decisiones:** 7 distintas en sus filas; respondidas: Q-X-1, Q-X-3, Q-X-5; propuestas sin respuesta: Q-IO-1, Q-IO-2, Q-IO-3, Q-IO-4. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P42). <!-- generated:unit-decisions -->
+- **Decisiones:** 8 distintas en sus filas; respondidas: Q-X-1, Q-X-3, Q-X-5; propuestas sin respuesta: Q-IO-1, Q-IO-2, Q-IO-3, Q-IO-4, Q-UTIL-31. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P42). <!-- generated:unit-decisions -->
 - **Dependencias:** P04, P08, P16, P26, P30.
 - **Archivos previstos:** `crates/rakka-actor/src/io/tcp/*.rs` (nuevos; nombres orientativos).
 - **Tests/oraculo:** TcpIntegrationSpec.
