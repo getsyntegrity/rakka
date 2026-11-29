@@ -1,7 +1,8 @@
 // Derived from Apache Pekko 2.0.0 actor/src/main/scala/org/apache/pekko/actor/dungeon/DeathWatch.scala (Apache-2.0).
 //! `tellWatchersWeDied` (AC-DW-010, DeathWatch.scala:134-164): the parent is skipped and `watchedBy` is emptied in a
 //! `finally`. Neither is observable between actors, so the cell is never started and its watchers are references that
-//! count the notifications sent to them. Unit: one transition of one cell; the system only provides its construction.
+//! record the notifications sent to them (substituted boundary). One transition of one cell; the system is only what
+//! its construction needs. The same notification between running actors: recorded cases w11 and w20.
 
 use super::*;
 use crate::actor::Address;

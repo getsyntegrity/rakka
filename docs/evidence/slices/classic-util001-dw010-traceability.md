@@ -1,8 +1,7 @@
 # Matrices de trazabilidad: AC-UTIL-001 y AC-DW-010 (2026-11-29)
 
-Resultado: **las dos filas siguen `partial`**. Verificado por lectura de la fuente de Pekko 2.0.0, del código, de los tests y
-de las grabaciones; en este slice no se ejecutaron tests ni replay, y no hubo revisión independiente. No se escribieron
-tests ni casos nuevos.
+Resultado: **AC-DW-010 pasa a `done` (pendiente de revisión independiente); AC-UTIL-001 sigue `partial` por Q-UTIL-30**.
+No se ejecutaron gates, cobertura, replay completo ni mutantes, y no hubo revisión independiente.
 
 Rutas abreviadas: `Timeout.scala` = `actor/src/main/scala/org/apache/pekko/util/Timeout.scala`; `DeathWatch.scala` =
 `actor/src/main/scala/org/apache/pekko/actor/dungeon/DeathWatch.scala`; el código y los tests son de `crates/rakka-actor`.
@@ -16,21 +15,36 @@ Rutas abreviadas: `Timeout.scala` = `actor/src/main/scala/org/apache/pekko/util/
 | `(length, unit)` | Timeout.scala:28,44 | `Timeout::of` | `of_converts_length_and_unit_for_negative_zero_and_positive_lengths` | uc-0002, uc-0005, uc-0008, uc-0011, uc-0014, uc-0017, uc-0020, uc-0024 |
 | límites positivos y mensaje (A4) | Timeout.scala:28 | `of`, `LIMIT_MESSAGE` | `of_accepts_both_exact_limits_of_every_unit`, `of_rejects_the_length_just_outside_each_limit_with_the_pekko_message`, `of_rejects_a_conversion_that_overflows_a_long_in_every_unit` | `TO-MAX`/`TO-OVER` (uc-0003..uc-0022), uc-0025 |
 | negativos válidos; `Long.MinValue` rechazado (Q-UTIL-1) | Timeout.scala:23,28 | `Timeout::new` | `new_accepts_negative_zero_and_positive_nanoseconds`, `new_accepts_both_exact_limits_and_rejects_the_values_just_outside` | uc-0030, uc-0031 |
-| **límites negativos por unidad** (`-max` válido, `-max-1` rechazado) | Timeout.scala:28 | `of` | los dos tests de límites de arriba | **falta**: ninguna grabación 2.0.0 (el contrato los midió en los jars) |
+| límites negativos por unidad (`-max` válido, `-max-1` rechazado) | Timeout.scala:28 | `of` | los dos tests de límites de arriba | `TO-NEG-MAX`/`TO-NEG-OVER` (uc-0554..uc-0567) |
 | `create(java.time.Duration)`, rango no negativo | Timeout.scala:49-52 | `TryFrom<std::time::Duration>` | `a_std_duration_converts_with_try_from_and_keeps_its_nanoseconds`, `a_std_duration_beyond_the_range_fails_like_scala_duration_converters_in_pekko_2_0_0` | uc-0028, uc-0029, uc-0033, uc-0034 |
-| `create` con duración negativa | Timeout.scala:49-52 | `std::time::Duration` no la representa: entra por `of`/`new` | - | sólo uc-0032 (-250 ms) |
-| **`create` negativa que desborda** (`ofNanos(Long.MIN_VALUE)`) | Timeout.scala:49-52 | sin entrada Rust | - | **falta**: el texto del contrato es de 1.7.1; no se sabe el de 2.0.0 |
+| **`create` con duración negativa** | Timeout.scala:49-52 | sin entrada Rust | - | **falta** (Q-UTIL-30); uc-0032 (-250 ms) lo compara con `of` |
 | conversión implícita desde una duración | Timeout.scala:54 | no hay tipo aparte: `Timeout` es la duración finita (`PekkoDuration::Finite(Timeout)`) | - | su uso en ask y resolveOne: AC-ASK-001.3 A7, AC-REF-012 |
 | `toString` con unidad | case class | `Debug` derivado | - | no reproducido por decisión (Q-UTIL-2 (a)); `TO-STR-*` en las excepciones de `util_core_cases.rs` |
 | ask con timeout corto falla (A1, A2) | actor-tests/src/test/scala/org/apache/pekko/actor/ActorTimeoutSpec.scala:34-45 | - | - | trasladadas a AC-ASK-001.3 A6, A7 (Q-UTIL-29) |
 
 Observación: la alternativa (a) de Q-UTIL-2 pone como ejemplo `Timeout(100ms)`; el `Debug` actual imprime los nanosegundos.
-La decisión no promete formato.
+La decisión no promete formato. Los límites negativos ya existían en el código: no se observó RED y los casos son caracterización.
+
+### `create` negativa en Pekko 2.0.0 (Q-UTIL-30)
+
+`oracle/run.sh util-core-case` con el id por stdin (`TimeoutLimitsOracle`; ids en `cases/oracle-ids/util-core.txt`, sin
+grabación porque Rust no los produce). `<limit>` = `requirement failed: Duration is limited to +-(2^63-1)ns (ca. 292 years)`;
+`<cannot X>` = `Java duration X cannot be expressed as a Scala duration`; los errores son `IllegalArgumentException`.
+
+| Id | `create` de | Pekko 2.0.0 |
+|---|---|---|
+| TO-NEG-CREATE-01 | `ofNanos(-Long.MAX_VALUE)` | `<cannot PT-2562047H-47M-16.854775807S>` |
+| TO-NEG-CREATE-02 | `ofNanos(Long.MIN_VALUE)` | `<cannot PT-2562047H-47M-16.854775808S>` |
+| TO-NEG-CREATE-03 | `ofSeconds(-9223372036)` | `ok nanos=-9223372036000000000` |
+| TO-NEG-CREATE-04 | `ofSeconds(-9223372037)` | `<limit>` |
+| TO-NEG-CREATE-05 | `ofSeconds(Long.MIN_VALUE)` | `<limit>` |
+| TO-NEG-CREATE-06 | `ofSeconds(Long.MIN_VALUE, 1)` | `<cannot PT-2562047788015215H-30M-7.999999999S>` |
+
+Rust no puede expresar la entrada (`std::time::Duration` no tiene signo) y `of`/`new` no la sustituyen:
+`Timeout::of(-i64::MAX, Nanoseconds)` es válido (uc-0554) mientras `create` de la misma duración falla (CREATE-01).
 
 Dependencias parciales: ninguna (la fila no depende de otra), así que Q-X-25 no interviene.
-
-Para cerrar: casos del oráculo 2.0.0 para los límites negativos por unidad y para `create` negativa que desborda (o una
-decisión del Owner de que esta última no es aplicable).
+Para cerrar: respuesta del Owner a Q-UTIL-30.
 
 ## AC-DW-010
 
@@ -38,15 +52,15 @@ decisión del Owner de que esta última no es aplicable).
 |---|---|---|---|
 | sin watchers no hace nada | DeathWatch.scala:135 | `tell_watchers_we_died` (bucle vacío) | cualquier parada sin watchers; sin efecto observable |
 | `DWN(self, true, false)` a cada watcher; tres watchers, un `Terminated` cada uno (A1) | DeathWatch.scala:138-142; actor-tests/src/test/scala/org/apache/pekko/actor/DeathWatchSpec.scala:153-166 | `tell_watchers_we_died` | `tests/recorded_pekko.rs`; casos w20-watch-from-many-then-stop-all (tres), w11-two-watchers-one-each (uno solo cada uno) |
-| **salvo al padre** | DeathWatch.scala:139 | `if w != self.parent` | **falta**: un segundo DWN al padre no es visible (el primero ya quitó la entrada de `watching`); ningún test ni caso fallaría sin la condición |
-| **vacía `watchedBy`, también si un envío lanza** | DeathWatch.scala:136,159-163 | `std::mem::take` antes de enviar | **falta**: ningún test ni caso lee `watchedBy` ni distingue un segundo aviso |
+| salvo al padre | DeathWatch.scala:139 | `if w != self.parent` | `death_notification_tests`: `every_watcher_but_the_parent_is_notified_and_watched_by_is_emptied` |
+| vacía `watchedBy`, también si un envío lanza | DeathWatch.scala:136,159-163 | `std::mem::take` antes de enviar | el test anterior y `watched_by_is_emptied_even_when_a_send_throws` |
 | remotos primero | DeathWatch.scala:144-158 | - | trasladada a AC-DW-012 (Q-X-26) |
 | suscripción a `AddressTerminated` | DeathWatch.scala:160-162,242-264 | - | trasladada a AC-DW-012 (Q-X-26) |
 
-Identificación de la fila responsable: el contrato de AC-DW-012 ya citaba `tellWatchersWeDied` en la suscripción, el aviso a
-remotos antes que locales y las fuentes DeathWatch.scala:134-164,218-265.
+Los dos tests (`src/actor/death_notification_tests.rs`) usan una celda real sin arrancar y watchers sustituidos que
+registran los mensajes de sistema; la integración con actores reales son los casos w11 y w20. La conducta ya existía: **no
+se observó RED** (no se altera producción para forzarlo). Mutantes `the-parent-is-told-twice-about-the-death` y
+`watched-by-is-kept-when-a-send-throws` registrados, sin ejecutar (`docs/evidence/mutation-pending.tsv`).
 
-Dependencia: AC-DW-001 `done`; Q-X-25 no interviene.
-
-Para cerrar: una prueba que distinga las dos cláusulas marcadas (p. ej. unitaria del crate sobre los mensajes de sistema
-enviados y sobre `watched_by`), o una decisión de que, no siendo observables, basta la lectura del código.
+Identificación de la fila responsable de las cláusulas remotas: el contrato de AC-DW-012 ya citaba `tellWatchersWeDied`.
+Dependencia: AC-DW-001 `done`; Q-X-25 no interviene. Q-DW-2 acompaña a las cláusulas trasladadas.
