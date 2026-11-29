@@ -4,6 +4,7 @@
 //! is written twice. The `RAKKA_ENV_*` variables the documents refer to are set by whoever runs the cases.
 
 use crate::text_escape::escape_non_ascii_units;
+use rakka_actor::actor::{Deploy, RouterConfig, Scope};
 use rakka_actor::config::{Config, ConfigError};
 use rakka_actor::util::TimeUnit;
 
@@ -33,6 +34,21 @@ fn call(getter: &str, document: &str) -> Result<String, ConfigError> {
         "nested" => config.get_int("x.y")?.to_string(),
         "subint" => config.get_config("x")?.get_int("y")?.to_string(),
         "render" => config.render_with_redactions(),
+        "deploy" => {
+            let (dispatcher, mailbox) = (
+                config.get_string("dispatcher")?,
+                config.get_string("mailbox")?,
+            );
+            Deploy::new(
+                "/a",
+                config,
+                RouterConfig::NoRouter,
+                Scope::NoScopeGiven,
+                &dispatcher,
+                &mailbox,
+            )
+            .to_string()
+        }
         "valid" => {
             config.check_valid(&Config::parse_string("x { y = 1 }")?, &[])?;
             "valid".to_owned()

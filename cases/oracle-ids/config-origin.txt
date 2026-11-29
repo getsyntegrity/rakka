@@ -61,3 +61,6 @@ dur | x = 7000000 nanoseconds
 dur | x = 8000 micros
 dur | x = 9000 microseconds
 dur | x = 2 seconds
+deploy | dispatcher = ${RAKKA_ENV_TEXT}\u000Amailbox = plain
+deploy | dispatcher = d\u000Amailbox = p-${RAKKA_ENV_TEXT}\u000Ao { l = [v, [q${RAKKA_ENV_TEXT}]] }
+deploy | dispatcher = d\u000Amailbox = m\u000Ao { l = [v] }
