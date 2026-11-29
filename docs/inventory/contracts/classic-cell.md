@@ -1851,7 +1851,7 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko` @ 9a54d1294c3ac7821bbed3c940769c3d5
 - **Aserciones**:
   - A1: orden observado: Failed(ActorKilledException) por el vigilado, Failed(DeathPactException(failed)) por el hermano, y finalmente Terminated(brother) — DeathWatchSpec.scala:237-245.
 - **Oráculo**: jshell contra Pekko 1.7.1 (jars oficiales).
-- **Decisiones**: Q-CELL-11, Q-DW-5
+- **Decisiones**: Q-CELL-11, Q-DW-5, Q-DW-6
 
 ### AC-DW-008: El padre siempre recibe la terminación del hijo (DeathWatchNotification) aunque no lo vigile
 

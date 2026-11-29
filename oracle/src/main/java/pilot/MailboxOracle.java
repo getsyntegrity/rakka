@@ -171,7 +171,7 @@ final class MailboxOracle {
   }
 
   /** The mailbox operation that throws in a {@link FaultyQueue} (the {@code MBX-TQ} cases): the public SPI is user code and may fail. */
-  enum Fault { ENQUEUE, DEQUEUE, HAS_MESSAGES, ENQUEUE_OF_UNCAUGHT_REPORT, CLEAN_UP, EVERY_ENQUEUE, ENQUEUE_INTERRUPTED }
+  enum Fault { ENQUEUE, DEQUEUE, HAS_MESSAGES, ENQUEUE_OF_UNCAUGHT_REPORT, CLEAN_UP, EVERY_ENQUEUE, ENQUEUE_INTERRUPTED, ENQUEUE_KILLED, ENQUEUE_KILLED_SILENT }
   static volatile Fault nextFault;
 
   /** A FIFO queue with one operation that throws: {@code enqueue}/{@code dequeue} of "bad", the {@code hasMessages} that follows the dequeue of "bad", or {@code cleanUp}. */
@@ -183,6 +183,9 @@ final class MailboxOracle {
       if (fault == Fault.ENQUEUE_INTERRUPTED && "bad".equals(e.message())) ThrownClasses.raise("interrupted", "enqueue boom");
       if (fault == Fault.ENQUEUE &&"bad".equals(e.message()) || fault == Fault.EVERY_ENQUEUE) throw new IllegalStateException("enqueue boom");
       if (fault == Fault.ENQUEUE_OF_UNCAUGHT_REPORT && e.message() instanceof Logging.Error error && String.valueOf(error.message()).startsWith("Uncaught")) throw new IllegalStateException("enqueue boom");
+      // `ActorKilledException` is a `NoStackTrace`: the report of such a failed send repeats its message
+      if ((fault == Fault.ENQUEUE_KILLED || fault == Fault.ENQUEUE_KILLED_SILENT) && "bad".equals(e.message()))
+        throw new org.apache.pekko.actor.ActorKilledException(fault == Fault.ENQUEUE_KILLED ? "enqueue boom" : null);
       q.add(e);
     }
     public Envelope dequeue() {
@@ -1750,6 +1753,22 @@ final class MailboxOracle {
         String told;
         try { a.tell("bad", ActorRef.noSender()); told = "returned"; } catch (Throwable t) { told = "threw " + t; }
         Thread.interrupted(); // the send marks this thread again; the flag itself is not part of the case
+        a.tell("c", ActorRef.noSender());
+        awaitUntil(() -> e.log.size() == 2 && !e.errors.isEmpty());
+        return "tell=" + told + " log=" + e.log + " dead=" + e.dead + " errors=" + e.errors + " terminated=" + in(a).isTerminated();
+      }
+    });
+    noStackTraceSend("MBX-TQ-08 an enqueue that throws a NoStackTrace: the Error repeats its message", Fault.ENQUEUE_KILLED);
+    noStackTraceSend("MBX-TQ-09 an enqueue that throws a NoStackTrace without a message: the Error says null", Fault.ENQUEUE_KILLED_SILENT);
+  }
+
+  static void noStackTraceSend(String id, Fault fault) {
+    run(id, () -> {
+      try (Env e = new Env(5, "0ms")) {
+        ActorRef a = faulty(e, fault);
+        a.tell("a", ActorRef.noSender());
+        String told;
+        try { a.tell("bad", ActorRef.noSender()); told = "returned"; } catch (Throwable t) { told = "threw " + t; }
         a.tell("c", ActorRef.noSender());
         awaitUntil(() -> e.log.size() == 2 && !e.errors.isEmpty());
         return "tell=" + told + " log=" + e.log + " dead=" + e.dead + " errors=" + e.errors + " terminated=" + in(a).isTerminated();

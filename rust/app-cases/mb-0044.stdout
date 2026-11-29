@@ -1,0 +1,1 @@
+MBX-TQ-09 an enqueue that throws a NoStackTrace without a message: the Error says null -> tell=returned log=[r:a, r:c] dead=[] errors=[pekko://mbx/user/a|org.apache.pekko.actor.ActorKilledException|swallowing exception during message send: null] terminated=false

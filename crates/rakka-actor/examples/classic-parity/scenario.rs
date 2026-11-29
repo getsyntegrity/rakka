@@ -130,6 +130,8 @@ fn msg_of(m: &AnyMessage) -> Msg {
         Msg::Class("org.apache.pekko.actor.PoisonPill$")
     } else if m.is::<Failed>() {
         Msg::Class("org.apache.pekko.dispatch.sysmsg.Failed")
+    } else if m.is::<Terminated>() {
+        Msg::Class("org.apache.pekko.actor.Terminated")
     } else {
         Msg::Unknown
     }
