@@ -941,9 +941,15 @@ MUTANTS = {
     ),
     "hocon-render-shows-environment-values": (
         "src/config/validate.rs",
-        "Kind::Str(_) if v.origin == Origin::Env =>",
-        "Kind::Str(_) if v.origin == Origin::Line(u32::MAX) =>",
+        "Kind::Str(_) if v.holds_env =>",
+        "Kind::Str(_) if v.holds_env && indent == usize::MAX =>",
         "renderWithRedactions prints the value of an environment variable (a secret) in Settings.toString and error messages",
+    ),
+    "redaction-concatenation-keeps-only-its-first-piece": (
+        "src/config/resolve.rs",
+        "joined.holds_env = vals.iter().any(|v| v.holds_env);",
+        "joined.holds_env = first.holds_env;",
+        "text written before an environment variable (prefix-${SECRET}) prints the secret in renderWithRedactions",
     ),
     "origin-environment-value-reads-as-a-text-line": (
         "src/config/resolve.rs",

@@ -515,6 +515,7 @@ impl Config {
                 Some(Val {
                     origin,
                     kind: Kind::Obj(entries),
+                    ..
                 }) => Some((
                     key.clone(),
                     Config {

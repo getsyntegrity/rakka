@@ -782,3 +782,68 @@ fn render_concise_prints_substitution_path_elements_bare_unless_they_hold_other_
         "{\"a\":${\"q k\"}\" \"${\"\"}\" \"${1}\" \"${a-b}\" \"${\"\u{1F600}\"}}"
     );
 }
+
+/// Q-CFG-37: `cargo test` always sets `CARGO_PKG_NAME`, which stands for a secret (no test changes the environment).
+const SECRET: &str = "rakka-actor";
+
+fn redacted(document: &str) -> String {
+    let document = document.replace("SECRET", "CARGO_PKG_NAME");
+    p(&document).resolve().unwrap().render_with_redactions()
+}
+
+#[test]
+fn no_value_holding_an_environment_variable_is_rendered() {
+    let shapes = [
+        "x = ${SECRET}",
+        "x = ${SECRET}\"-suffix\"",
+        "x = prefix-${SECRET}",
+        "x = prefix-${SECRET}-suffix",
+        "x = ${SECRET}/${SECRET}",
+        "x = prefix ${SECRET} ${SECRET}",
+        "y = text\nx = ${y}-${SECRET}",
+        "y = ${SECRET}\nx = prefix-${y}",
+        "y = prefix-${SECRET}\nx = ${y}",
+        "y = prefix-${SECRET}\nx = again-${y}",
+        "x = ${SECRET}\nx = prefix-${x}",
+        "x = prefix-${?SECRET}",
+        "x = ${?RAKKA_ENV_UNSET}-${?SECRET}",
+        "a { b = [plain, prefix-${SECRET}], c { d = prefix-${SECRET} } }",
+        "x = [prefix-${SECRET}] [plain]",
+        "x = { a = prefix-${SECRET} } { b = 1 }",
+    ];
+    let shown: Vec<&str> = shapes
+        .into_iter()
+        .filter(|shape| {
+            let text = redacted(shape);
+            text.contains(SECRET) || !text.contains("\"<env variable>\"")
+        })
+        .collect();
+    assert_eq!(shown, Vec::<&str>::new());
+}
+
+#[test]
+fn a_value_holding_an_environment_variable_stays_hidden_in_other_configurations() {
+    let holder = p("a { b = prefix-${CARGO_PKG_NAME} }").resolve().unwrap();
+    let sub = holder.get_config("a").unwrap();
+    let merged = p("c = 1").with_fallback(&holder);
+    for text in [
+        sub.render_with_redactions(),
+        merged.render_with_redactions(),
+    ] {
+        assert!(!text.contains(SECRET), "{text}");
+    }
+    // only the rendering hides it: the getters give the value
+    assert_eq!(holder.get_string("a.b").unwrap(), "prefix-rakka-actor");
+}
+
+#[test]
+fn a_concatenation_without_environment_variables_is_rendered() {
+    for document in [
+        "y = plain\nx = prefix-${y}",
+        "x = prefix-${?RAKKA_ENV_UNSET}",
+    ] {
+        let text = redacted(document);
+        assert!(text.contains("\"x\" : \"prefix-"), "{text}");
+        assert!(!text.contains("<env variable>"), "{text}");
+    }
+}

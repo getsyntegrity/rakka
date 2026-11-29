@@ -18,6 +18,9 @@ pub(crate) struct Val {
     /// Where the value was written; error messages and renders show it.
     pub origin: Origin,
     pub kind: Kind,
+    /// The text came from an environment variable or holds one: renders hide it (Q-CFG-37). Kept apart from the
+    /// origin, so that how origins are described never changes what is hidden.
+    pub holds_env: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -171,7 +174,12 @@ impl Val {
     }
 
     pub(crate) fn with_origin(origin: Origin, kind: Kind) -> Val {
-        Val { origin, kind }
+        let holds_env = origin == Origin::Env;
+        Val {
+            origin,
+            kind,
+            holds_env,
+        }
     }
 }
 
