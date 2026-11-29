@@ -9,16 +9,16 @@ Orden de ejecución, dependencias resueltas y estado. Regenerar con `python3 -I 
 | 01 | [AC-PATH-1](01-ac-path-1.md) | 3 | 1 | pendiente de decisiones | 02 |
 | 02 | [AC-UTIL-1](02-ac-util-1.md) | 18 | 3 | pendiente de decisiones | 03, 20, 08, 15, 07 |
 | 03 | [AC-CFG-1](03-ac-cfg-1.md) | 22 | 4 | pendiente de decisiones | 08, 15, 12, 19, 04, 13, 20, 18 |
-| 04 | [AC-REF-1](04-ac-ref-1.md) | 29 | 5 | pendiente de decisiones | 05, 10, 03, 16, 08, 12, 11, 01, 20 |
+| 04 | [AC-REF-1](04-ac-ref-1.md) | 29 | 5 | pendiente de decisiones | 05, 10, 03, 16, 08, 12, 01, 20 |
 | 05 | [AC-MBX-1](05-ac-mbx-1.md) | 23 | 4 | pendiente de decisiones | 10, 06, 08, 03, 18, 04 |
 | 06 | [AC-DSP-1](06-ac-dsp-1.md) | 25 | 5 | pendiente de decisiones | 05, 03, 18, 08, 10 |
 | 07 | [AC-SCH-1](07-ac-sch-1.md) | 16 | 3 | pendiente de decisiones | 06, 03, 10, 05 |
 | 08 | [AC-EVT-1](08-ac-evt-1.md) | 24 | 4 | pendiente de decisiones | 02, 12, 14, 04, 03, 09, 10, 01, 17, 05, 23 |
 | 09 | [AC-TK-1](09-ac-tk-1.md) | 27 | 5 | pendiente de decisiones | 06, 12, 13, 03, 15, 08, 04, 10, 05, 17, 07, 23, 20, 21 |
 | 10 | [AC-CELL-1](10-ac-cell-1.md) | 30 | 5 | pendiente de decisiones | 13, 05, 08, 04, 14, 07, 06, 03 |
-| 11 | [AC-CELL-2](11-ac-cell-2.md) | 5 | 1 | pendiente de decisiones | 04, 20, 10, 05 |
+| 11 | [AC-CELL-2](11-ac-cell-2.md) | 4 | 1 | pendiente de decisiones | 04, 20, 10, 05 |
 | 12 | [AC-SYS-1](12-ac-sys-1.md) | 25 | 5 | pendiente de decisiones | 03, 15, 08, 10, 13, 19, 06, 09, 14, 07, 05, 18, 01, 04, 16, 20, 02 |
-| 13 | [AC-SUP-1](13-ac-sup-1.md) | 17 | 3 | pendiente de decisiones | 10, 08, 05, 03, 12 |
+| 13 | [AC-SUP-1](13-ac-sup-1.md) | 16 | 3 | pendiente de decisiones | 10, 08, 05, 03, 12 |
 | 14 | [AC-DW-1](14-ac-dw-1.md) | 6 | 1 | pendiente de decisiones | 04, 10, 15, 05 |
 | 15 | [AC-EXT-1](15-ac-ext-1.md) | 5 | 1 | pendiente de decisiones | 12, 03 |
 | 16 | [AC-ASK-1](16-ac-ask-1.md) | 30 | 5 | pendiente de decisiones | 02, 12, 04, 07, 03, 15, 13 |
@@ -56,7 +56,7 @@ Orden de ejecución, dependencias resueltas y estado. Regenerar con `python3 -I 
 
 ## Ciclos y dependencias hacia adelante
 
-El grafo `depends_on` del inventario es cíclico a nivel de fila (Classic: CELL, SYS, EVT, SCH, TK se necesitan entre sí), por eso el orden es por unidad. 108 dependencias de spec van hacia una spec posterior. Regla de costura para todas: la spec que consume define un trait con el contrato mínimo que necesita, lo prueba con un doble de prueba que cumple las aserciones del bloque de contrato de la fila, y cuando llega la spec que lo implementa el doble se reemplaza y se re-ejecutan los tests; nada de eso reduce el contrato de la fila posterior. Lista:
+El grafo `depends_on` del inventario es cíclico a nivel de fila (Classic: CELL, SYS, EVT, SCH, TK se necesitan entre sí), por eso el orden es por unidad. 107 dependencias de spec van hacia una spec posterior. Regla de costura para todas: la spec que consume define un trait con el contrato mínimo que necesita, lo prueba con un doble de prueba que cumple las aserciones del bloque de contrato de la fila, y cuando llega la spec que lo implementa el doble se reemplaza y se re-ejecutan los tests; nada de eso reduce el contrato de la fila posterior. Lista:
 
 - `AC-PATH-1` necesita `AC-UTIL-1`.
 - `AC-UTIL-1` necesita `AC-CFG-1`.
@@ -77,7 +77,6 @@ El grafo `depends_on` del inventario es cíclico a nivel de fila (Classic: CELL,
 - `AC-REF-1` necesita `AC-ASK-1`.
 - `AC-REF-1` necesita `AC-EVT-1`.
 - `AC-REF-1` necesita `AC-SYS-1`.
-- `AC-REF-1` necesita `AC-CELL-2`.
 - `AC-REF-1` necesita `AC-SER-1`.
 - `AC-MBX-1` necesita `AC-CELL-1`.
 - `AC-MBX-1` necesita `AC-DSP-1`.

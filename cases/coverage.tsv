@@ -3466,3 +3466,6 @@ nst-pact-other-class	scenario-no-stack-trace	AC-DW-007,AC-SUP-017	cited
 nst-kill-then-pact	scenario-no-stack-trace	AC-DW-007,AC-CELL-004,AC-SUP-017	cited
 nst-user-unmarked	scenario-no-stack-trace	AC-SUP-017	cited
 nst-state-unmarked	scenario-no-stack-trace	AC-SUP-017	cited
+sv-restart-name-order	scenario-creation-restart	AC-CELL-007.3	cited
+cf-prestart-retries	scenario-creation-restart	AC-CELL-002.2	cited
+cf-prestart-restart-ok	scenario-creation-restart	AC-CELL-002.2	cited

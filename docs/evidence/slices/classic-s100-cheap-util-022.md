@@ -5,7 +5,9 @@ Pekko 2.0.0 (`9fbd2283…`). **State: stays `partial`.** One item is open: Q-UTI
 ## `UnsynchronizedByteArrayInputStream`
 
 Rust: `util/byte_string/streams.rs`. Spec: `actor-tests/src/test/scala/org/apache/pekko/io/UnsynchronizedByteArrayInputStreamSpec.scala`;
-its ports are the `unsynchronized_stream_*` tests of `util/byte_string/tests.rs`.
+the `unsynchronized_stream_*` tests of `util/byte_string/tests.rs` cover it, but several are **not 1:1 ports** (independent
+review, 2026-11-29): the `(buf,1,3)`, `(buf,0,4)` and out of bounds `(buf,2,3)` assertions of spec :96-107 and the data of spec
+:134-155 differ. Before this row closes, port them or map each assertion to a recorded case.
 
 | Clause | Pekko (java :line; spec :line) | Verification |
 |---|---|---|
@@ -18,7 +20,7 @@ its ports are the `unsynchronized_stream_*` tests of `util/byte_string/tests.rs`
 | `available` | :105-107 | spec ports |
 | Constructor with offset and length: negative values refused, both clamped, no overflow | :93-102; spec :134-164 | `unsynchronized_stream_range_constructor`; `ST-04` |
 | Behaves like `ByteArrayInputStream` over random operation sequences (two documented deviations) | spec :172-260 | recorded seeded scripts `ST-07..ST-10` (`uc-0569..uc-0572`), 100 operations each over every operation, with several streams, both constructors and out of range arguments; `ST-R6`, `ST-R9` |
-| "This class does not copy the provided byte array" | :31-32 | `from_bytes` reads the allocation it is handed: `a_stream_over_handed_over_bytes_reads_the_same_allocation` (`new(&[u8])` and `with_range` copy, since a borrowed slice cannot be kept) |
+| "This class does not copy the provided byte array" | :31-32 | `from_bytes` reads the allocation it is handed: `a_stream_over_handed_over_bytes_reads_the_same_allocation` (`new(&[u8])` and `with_range` copy, since a borrowed slice cannot be kept; there is no range constructor taking ownership, and `from_bytes(bytes.slice(..))` is the no-copy equivalent, with the caller doing the clamping) |
 | The caller changes the array after construction and the stream sees it | spec :165-171 | **open, Q-UTIL-31** |
 | `data`, `dest`, `out` not `null` (`NullPointerException`) | :79,96,127,133,204 | not representable with `&[u8]`, `Bytes`, `&mut [u8]`, `&mut impl Write`; **no decision covers it, Q-UTIL-31** |
 
