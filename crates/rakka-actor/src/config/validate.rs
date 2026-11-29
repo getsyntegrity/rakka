@@ -5,7 +5,6 @@
 use super::Config;
 use super::error::{ConfigError, ConfigErrorKind};
 use super::model::{Kind, Obj, Val, join_path, quote};
-use super::origin::Origin;
 
 fn describe(v: &Val) -> String {
     match &v.kind {
@@ -189,7 +188,8 @@ fn render_value(v: &Val, indent: usize, out: &mut String) {
             }
             out.push_str(&format!("{pad}]"));
         }
-        Kind::Str(_) if v.origin == Origin::Env => out.push_str("\"<env variable>\""),
+        // Typesafe Config shows a concatenation that holds a variable; hiding it is a security difference (Q-CFG-37)
+        Kind::Str(_) if v.holds_env => out.push_str("\"<env variable>\""),
         Kind::Subst(s) => out.push_str(&s.display()),
         Kind::Concat(pieces) => {
             let parts: Vec<String> = pieces

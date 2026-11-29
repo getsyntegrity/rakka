@@ -78,7 +78,9 @@ pub(crate) fn fold_pieces(pieces: &[Piece], line: u32) -> Result<Option<Val>, Co
             Piece::V(v) => s.push_str(&text_of(v).ok_or_else(|| bad_concat(line))?),
         }
     }
-    Ok(Some(Val::with_origin(first.origin.clone(), Kind::Str(s))))
+    let mut joined = Val::with_origin(first.origin.clone(), Kind::Str(s));
+    joined.holds_env = vals.iter().any(|v| v.holds_env);
+    Ok(Some(joined))
 }
 
 /// A parsed concatenation: kept unresolved when it holds a substitution, folded otherwise.
