@@ -70,19 +70,17 @@ GREEN after.
 | Relative URI: raw elements, fragment on the last, leading empty element, query dropped | `RP-*`, pa-0048..pa-0051; `relative_actor_path_elements_follow_java_net_uri` |
 | Absolute URI or `URISyntaxException`: `None` | `RP-*`; same unit test |
 | `NumberFormatException` escapes (A5) | pa-0433, pa-0434 |
-| Consumer `actorSelection` (system and context); 256 stays a miss | `sel-numeric-error` |
+| Consumer `actorSelection` (system and context); 256 stays a miss | `sel-numeric-error`, `sel-numeric-context` |
 | Spec A1..A4 (`RelativeActorPathSpec.scala:27-40`) | `tests/relative_actor_path_spec.rs` |
 | Dependency AC-PATH-004 | `done` |
+| Unit: class and message (pa-0433, pa-0434); `Ok(None)` for `//[::1.2.3.256]/a` (pa-0439) | `actor::path::tests::relative_actor_path_elements_keep_the_number_format_error_of_an_embedded_ipv4_octet` |
+| Integration, system: error returned (relative and absolute), 256 is a dead letter, no other one | `tests/classic_actor_selection_numeric_error.rs`: `system_actor_selection_returns_the_error_and_publishes_nothing` |
+| Integration, context: error returned, the actor keeps receiving, 256 is a dead letter | same file: `context_actor_selection_returns_the_error_and_the_actor_keeps_receiving` |
 
-Pending:
+Tests written, pending gates and review.
 
-- Unit test (`actor::path::tests`): `relative_actor_path_elements` returns `Err(NumberFormatError)`, with Pekko's class and
-  message, for the inputs of pa-0433 and pa-0434.
-- Integration test (`crates/rakka-actor/tests`, real `ActorSystem`): `ActorSystem::actor_selection` returns that error for
-  `//[::1.2.3.99999999999]/a` and `pekko://sys@[::1.2.3.99999999999]:1/user/p`; `ActorContext::actor_selection` returns it
-  inside an actor, which keeps receiving; `//[::1.2.3.256]/a` returns `Ok` and the message goes to dead letters (as in
-  `sel-numeric-error`).
-- Independent review.
+Substituted boundary of the integration tests: none. "No other dead letter" is bounded by a later dead letter (`last`, to
+`/deadLetters`) that the test publishes itself, not by waiting.
 
 ### AC-PATH-006 — partial
 
@@ -93,23 +91,29 @@ Pending:
 | `NumberFormatException` escapes (A4) | pa-0438; `ipv4_octet_overflow_in_ipv6_host_is_number_format_exception_with_jdk17_message` (`fromString`) |
 | `getRawPath` null: `None` | only through `fromString` (pa-0086, pa-0087), which has its own code path |
 | Dependency AC-PATH-004 (and `PathUtils` of 005) | 004 `done` |
+| Unit: address and elements (pa-0435, pa-0440, pa-0441), empty paths `pekko://sys` and `pekko://sys/` (pa-0442, pa-0443) | `actor::path::tests::actor_path_extractor_gives_the_address_and_the_non_root_elements` |
+| Unit: `Ok(None)` (pa-0436, pa-0437, `/user` pa-0444, opaque `pekko:sys` pa-0445) | `actor::path::tests::actor_path_extractor_gives_none_for_a_syntax_error_or_no_valid_address` |
+| Unit: class and message (pa-0438) | `actor::path::tests::actor_path_extractor_keeps_the_number_format_error_of_an_embedded_ipv4_octet` |
 
-Pending:
-
-- Oracle case for the opaque URI `pekko:sys` against `ActorPathExtractor`.
-- Unit test (`actor::path::tests`) of `actor_path_extractor`: `Ok(Some)` with address and elements with the fragment
-  (pa-0435); `Ok(None)` for the invalid address and the syntax error (pa-0436, pa-0437) and for `pekko:sys` (expected value
-  from the oracle); `Err(NumberFormatError)` with class and message (pa-0438).
-- No new integration test: in `actorSelection`, `RelativeActorPath` parses the same URI first, so the extractor's error
-  cannot be reached that way (`selection.rs`).
-- Independent review.
+Tests written, pending gates and review. No new integration test: in `actorSelection`, `RelativeActorPath` parses the same
+URI first, so the extractor's error cannot be reached that way (`selection.rs`).
 
 RED of 005 and 006, as recorded by the implementation session (`cargo test -p rakka-actor --test recorded_pekko`,
 signatures changed but the error still swallowed):
 `case pa-0433 (...): expected "... -> ERR NumberFormatException [...]", got "... -> ok none"` and
 `assertion failed: case sel-numeric-error`. GREEN after the one-line fix in `uri_unless_malformed`.
 
-The tests listed as pending are not written: they are held until the Owner answers.
+The unit and integration tests of the two sections above were written later (`slice/classic-path-numeric-int-4`), with the
+file editing tool, under the Owner's authorization of 2026-11-29. The behaviour already existed, so **no RED was observed
+for them**: that would have needed altering production code, which was not done. They passed on their first run.
+
+pa-0439..pa-0445 and `sel-numeric-context` were recorded from Pekko 2.0.0 (JDK 17) with `rust-anything app record`
+(it runs `oracle/run.sh`, never Rust).
+
+They count only once they pass the gates. Run on `-4`: `cargo test -p rakka-actor -j 4` (1155 passed, 0 failed, 78 suites;
+the new integration file repeated 30 more times without failure), `cargo clippy -j 4 --workspace --all-targets -- -D
+warnings`, `cargo fmt --all --check`, `tools/package/check.py`, `test_mutant_patterns.py` and
+`test_coverage_matches_recordings.py`.
 
 ## Checks
 
