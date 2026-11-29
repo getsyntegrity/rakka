@@ -1081,11 +1081,17 @@ impl ActorCell {
         Some(strategy.map_err(throwable_of))
     }
 
-    /// The child whose `Failed` is still the current message: `handleInvokeFailure` takes it as the perpetrator.
+    /// The sender of a `Failed` that is still the current message, which `handleInvokeFailure` takes as the perpetrator
+    /// (`FaultHandling.scala:221`): the failed child for the system message; for one a user told, whoever sent it, whatever
+    /// child it names. `None` stands for `self`, and serves no sender too: neither is a child.
     fn current_failed_child(&self) -> Option<ActorRef> {
-        let st = self.st.lock().unwrap();
-        let failed = st.current.as_ref()?.message.downcast_ref::<Failed>()?;
-        Some(failed.child.clone())
+        let sender = {
+            let st = self.st.lock().unwrap();
+            let current = st.current.as_ref()?;
+            current.message.downcast_ref::<Failed>()?;
+            current.sender.clone()
+        };
+        sender.filter(|sender| *sender != self.self_ref())
     }
 
     /// `handleFailure`: ask the strategy's decider what to do with the failed child and apply it to that child only.

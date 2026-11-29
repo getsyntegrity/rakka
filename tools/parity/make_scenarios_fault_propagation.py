@@ -88,7 +88,23 @@ def restart_after_a_failed_child():
             EV("c", 3), EV("p", 3),
             {"op": "await-quiet", "target": "er", "count": 1, "ms": 300}, *nows("p", "a", "c", "g", "er")]
 
+def forwarded_failed_from_itself():
+    """`p` escalates the failure of "c"; `preRestart` of `p` sends that `Failed` to itself and the new instance throws on it.
+    Its sender is `p`, so no child is the perpetrator (`FaultHandling.scala:221`): "c", which survived the restart, is
+    suspended with `p` and processes nothing while "top" decides about the escalation of `g`."""
+    deciding = {"log-decisions": True, "hold": "decide", "decider": {"failed": "resume"}}
+    return [*S("top", supervisor=deciding),
+            C("top", "g", "g", supervisor={"log-decisions": True, "decider": {"boom": "restart", "failed": "escalate"}}),
+            EV("g", 1),
+            C("g", "p", "p", supervisor={"log-decisions": True, "decider": {"boom": "escalate"}}, keep_children=True,
+              pre_restart_forward=True, throw_on="@failed"),
+            EV("p", 1), C("p", "c", "c", throw_on="boom"), EV("c", 1), TELL("c", "boom"), EV("top", 2), EV("c", 6),
+            TELL("c", "ping"),
+            {"op": "await-quiet", "target": "c", "count": 6, "ms": 500}, opened("decide"), EV("c", 7),
+            TELL("p", "ping"), EV("p", 7), *nows("p", "c", "g", "top")]
+
 CASES = {
+    "fp-forwarded-failed-has-no-perpetrator": forwarded_failed_from_itself(),
     "fp-system-message-failure-keeps-the-perpetrator": restart_after_a_failed_child(),
     "fp-dead-letter-fails-while-terminating": terminating_with_mail(),
     "fp-restart-survivor-send-fails": restart_with_a_gone(),
