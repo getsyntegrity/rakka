@@ -98,3 +98,25 @@ This is the `Error("restarting <child>")` that AC-CELL-007.4 listed as missing; 
 reachable. The row is not closed here: its other missing item (Q-SUP-11) is open.
 
 Mutant registered, not run (Q-X-23): `a-survivor-that-cannot-be-told-stops-the-other-restarts`.
+
+## 4. Two panicking drops among the children of the emergency stop (branch 5, AC-SUP-016)
+
+Review finding on the base. `emergency_stop` dropped the whole children map under one `drop_guarded`: a second `Drop` of the
+user that panics while the first one unwinds aborts the process. RED, with the scenario in a child process of the test
+binary (`cargo test -p rakka-actor --test classic_emergency_stop`):
+
+```
+test two_drops_of_the_user_that_panic_do_not_abort_the_process ... FAILED
+signal: 6 (SIGABRT): .. panic in a destructor during cleanup
+thread caused non-unwinding panic. aborting.
+test result: FAILED. 5 passed; 1 failed
+```
+
+Each reference of the map and of the restart statistics is now dropped under a guard of its own. GREEN: 6 passed; the other
+five emergency stop tests are unchanged in what they assert (their shared actors gained a second watched child for the new
+variant). Pekko has no counterpart (no destructors), so there is no recorded case. `drop_guarded` itself is unchanged.
+Not covered: two panicking fields inside one value of the user (a double panic in the user's own destructor), and the other
+places that drop several references together (`terminate`'s `Children::Terminated` assignment, under the lock).
+
+Mutants, not run (Q-X-23): `emergency-stop-drops-the-children-under-one-guard` is new;
+`emergency-stop-drops-the-children-unguarded` was re-anchored.
