@@ -121,3 +121,4 @@ slice/classic-config-env-origin-final-2	7a8f0c4e	465	origin-environment-value-re
 slice/classic-config-env-origin-final-3	a37ad2fb	465	none	none	465 not run (Q-X-23); the whole corpus (cases changed), recordings and docs only, no production change	PENDING
 slice/classic-config-env-origin-final-4	636e2849	466	redaction-concatenation-keeps-only-its-first-piece (hocon-render-shows-environment-values re-anchored)	none	466 not run (Q-X-23); src/config changed; unit tests only, no case change	PENDING
 slice/classic-config-env-origin-final-5	32932e75	466	none	none	466 not run (Q-X-23); the whole corpus (replay harness changed), no production change	PENDING
+slice/classic-config-env-origin-final-6	5fa8180a	469	origin-concatenation-keeps-its-first-piece,origin-merge-repeats-the-prefix,origin-written-text-is-not-joined-first	none	469 not run (Q-X-23); the whole corpus (cases changed)	PENDING
