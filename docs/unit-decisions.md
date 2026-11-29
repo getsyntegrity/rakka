@@ -183,13 +183,14 @@
 
 ## P11 EVT-BUS
 
-11 filas; 6 decisiones distintas en sus filas: 5 respondidas, 0 bloqueantes, 1 propuestas.
+11 filas; 7 decisiones distintas en sus filas: 6 respondidas, 0 bloqueantes, 1 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
 | Q-EVT-1 | accepted (2026-11-18): aceptar, incluida la supresión de dead letters durante el shutdown terminante de 2.0.0. | 2: AC-EVT-006, AC-EVT-008 | Bloquea: la comparación textual exacta de AC-EVT-006/008/009/010/013.3/018/019; la lógica avanza con `message_type_name`. | — | `classic-system` |
 | Q-EVT-3 | accepted (2026-11-18): aceptar tal cual la recomendación (lista ACEPTAR EN BLOQUE del lote 01). Criterio general del Owner: paridad con Pekko 2.0.0; donde 2.0.0 cambió respecto de… | 1: AC-EVT-013.1 | Bloquea: nada (puede decidirse al implementar AC-EVT-013.1). | — | `classic-system` |
 | Q-X-2 | accepted_with_changes (2026-11-18): aceptar (A). El error de nombre no registrado es ConfigurationException del crate, como en Pekko. | 1: AC-EVT-016 | — | — | `transversal` |
+| Q-X-25 | accepted (2026-11-29): Cierre por dependencias semánticas específicas, generalizado a todo el inventario Classic. «Generalizo este criterio a todo el inventario Classic. Un contrato… | 1: AC-EVT-004 | — | — | `classic-foundation` |
 | Q-X-3 | accepted (2026-11-18): aceptar (A). | 1: AC-EVT-008 | — | — | `transversal` |
 | Q-X-6 | accepted (2026-11-18): aceptar (A). | 2: AC-EVT-003, AC-EVT-006 | — | — | `transversal` |
 | Q-REF-12 | propuesta | 1: AC-EVT-006 | Bloquea el cierre de AC-EVT-006. | — | `classic-cell` |
@@ -1182,4 +1183,4 @@ Una agrupación (estado `group`) no admite respuesta ni impide cerrar. Estas fil
 
 ## Totales
 
-Total de pares unidad–decisión: 625 (332 respondidas, 0 bloqueantes, 293 propuestas).
+Total de pares unidad–decisión: 626 (333 respondidas, 0 bloqueantes, 293 propuestas).
