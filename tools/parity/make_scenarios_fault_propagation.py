@@ -75,7 +75,21 @@ def terminating_with_mail():
             {"op": "stop", "ref": "p"}, EV("w", 3), {"op": "await-quiet", "target": "er", "count": 0, "ms": 300},
             *nows("p", "a", "w", "g", "er")]
 
+def restart_after_a_failed_child():
+    """"c" fails; "a" terminates while `p`, all-for-one, decides to restart, so the `Suspend` it sends to "a" first is
+    refused. The `Failed` of "c" is still the current message of `p`: "c" is the perpetrator, it is not suspended again and
+    the later `Resume` reaches it (`FaultHandling.scala:220-224,306`)."""
+    deciding = {"log-decisions": True, "strategy": "all-for-one", "decider": {"boom": "restart"}, "hold": "decide"}
+    return [ERRORS, hooked("refuse", 1), *S("w"),
+            *S("g", supervisor={"log-decisions": True, "decider": {"unreportable": "resume"}}),
+            C("g", "p", "p", supervisor=deciding), EV("p", 1), C("p", "a", "a"), C("p", "c", "c", throw_on="boom"),
+            EV("a", 1), EV("c", 1), DO("w", "watch", target="a"), TELL("c", "boom"), EV("p", 2),
+            {"op": "stop", "ref": "a"}, EV("w", 2), opened("decide"), EV("g", 2), TELL("c", "ping"), TELL("p", "ping"),
+            EV("c", 3), EV("p", 3),
+            {"op": "await-quiet", "target": "er", "count": 1, "ms": 300}, *nows("p", "a", "c", "g", "er")]
+
 CASES = {
+    "fp-system-message-failure-keeps-the-perpetrator": restart_after_a_failed_child(),
     "fp-dead-letter-fails-while-terminating": terminating_with_mail(),
     "fp-restart-survivor-send-fails": restart_with_a_gone(),
     "fp-queue-reads-on-suspend": reaching(1),

@@ -15,7 +15,9 @@ use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
 use rakka_actor::actor::selection::ActorSelection;
-use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
+use rakka_actor::actor::supervision::{
+    AllForOneStrategy, Directive, OneForOneStrategy, SupervisorStrategy,
+};
 use rakka_actor::dispatch::Terminated;
 use rakka_actor::dispatch::message_queue::{Envelope, MailboxType, MessageQueue, UnboundedMailbox};
 use rakka_actor::event::{Channel, DeadLetter, ErrorEvent};
@@ -35,6 +37,8 @@ struct World {
     dead_to_a: AtomicU32,
     /// the supervisors restart instead of resuming; "p" then keeps its children and waits in `preRestart`
     restarting: AtomicBool,
+    /// "p" is all-for-one and restarts, holding its decision behind `top_deciding`
+    p_restarts_all: AtomicBool,
 }
 
 impl World {
@@ -127,6 +131,13 @@ impl Actor for Node {
     /// "top" holds its decision; both "top" and "g" log the failure and resume.
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let (world, name) = (self.world.clone(), self.children.first().copied());
+        if name == Some("a") && world.p_restarts_all.load(Ordering::SeqCst) {
+            return AllForOneStrategy::new(-1, move |_: &Throwable| {
+                world.top_deciding.hold_until_released();
+                Directive::Restart
+            })
+            .into();
+        }
         OneForOneStrategy::new(-1, move |cause: &Throwable| {
             if name == Some("g") {
                 world.top_deciding.hold_until_released();
@@ -311,10 +322,36 @@ fn a_suspend_that_cannot_be_sent_fails_the_actor_and_leaves_nobody_suspended() {
     world.wait_for("b ping");
 }
 
-/// "b" is not asserted: Pekko leaves it suspended (`fp-resume-send-fails`; Q-SUP-15, proposed).
+/// The `Resume` never reached "b", the failure handling suspended it once more and the one later `Resume` takes off only
+/// one of the two: as in Pekko, "b" stays suspended (`fp-resume-send-fails`; Q-SUP-15, proposed).
 #[test]
-fn a_resume_that_cannot_be_sent_fails_the_actor_which_its_supervisor_resumes() {
-    a_send_of_p_fails("failing-resume", During::Resume);
+fn a_resume_that_cannot_be_sent_fails_the_actor_and_leaves_the_unreached_child_suspended() {
+    let (_system, world) = a_send_of_p_fails("failing-resume", During::Resume);
+    assert!(!snapshot_of(&world.log).iter().any(|line| line == "b ping"));
+}
+
+/// "b" fails and "a" terminates while "p" decides, all-for-one, to restart: the `Suspend` it sends to "a" first throws. The
+/// `Failed` of "b" is still the current message of "p", so "b" is the perpetrator: it is not suspended again and the `Resume`
+/// that "g" decides reaches it (`FaultHandling.scala:220-224,306`). Expected values:
+/// `fp-system-message-failure-keeps-the-perpetrator`.
+#[test]
+fn a_system_message_that_throws_after_a_failed_child_does_not_suspend_that_child_again() {
+    let system = RunningSystem::create("failing-restart-decision");
+    let world = Arc::new(World::default());
+    world.p_restarts_all.store(true, Ordering::SeqCst);
+    tree(&system, &world, 1, || {
+        std::panic::resume_unwind(Box::new(Unreportable(1)));
+    });
+    world.actor("b").tell("fail", None);
+    wait_until("p to decide", || world.top_deciding.entered());
+    system.stop(&world.actor("a")); // "a" is gone while "p" cannot hear of it
+    world.a_gone.hold_until_released();
+    world.top_deciding.release();
+    world.wait_for("decided p: java.lang.IllegalStateException");
+    world.actor("b").tell("ping", None);
+    world.actor("p").tell("ping", None);
+    world.wait_for("p ping");
+    world.wait_for("b ping");
 }
 
 struct Errors(Arc<World>);
