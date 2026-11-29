@@ -2588,6 +2588,32 @@ MUTANTS = {
         "drop(dead);",
         "`DeathPactException.dead` cannot be extracted",
     ),
+    # --- `NoStackTrace` (Q-CELL-11). Left to the replay: `kill-is-...` and `death-pact-...` to the `nst-*` cases,
+    # `failed-send-...` to `mb-0043` and `mb-0044`. `no-stack-trace-is-not-inherited` is a UNIT_MUTANTS entry. ---
+    "kill-is-no-no-stack-trace": (
+        "src/actor/fault.rs",
+        "\"org.apache.pekko.actor.ActorKilledException\" | \"org.apache.pekko.actor.DeathPactException\"\n",
+        "\"org.apache.pekko.actor.DeathPactException\"\n",
+        "a decider that classifies by `NoStackTrace` does not catch the `Kill`",
+    ),
+    "death-pact-is-no-no-stack-trace": (
+        "src/actor/fault.rs",
+        "\"org.apache.pekko.actor.ActorKilledException\" | \"org.apache.pekko.actor.DeathPactException\"\n",
+        "\"org.apache.pekko.actor.ActorKilledException\"\n",
+        "a decider that classifies by `NoStackTrace` does not catch the death pact",
+    ),
+    "no-stack-trace-is-not-inherited": (
+        "src/actor/fault.rs",
+        "class == NO_STACK_TRACE && has_no_stack_trace(name)",
+        "class == NO_STACK_TRACE && has_no_stack_trace(&self.class)",
+        "what is declared under `ActorKilledException` or `DeathPactException` is not a `NoStackTrace` (killed by a unit test, see UNIT_MUTANTS)",
+    ),
+    "failed-send-of-a-no-stack-trace-drops-the-message": (
+        "src/actor/cell.rs",
+        "} else if cause.is_a(NO_STACK_TRACE) {",
+        "} else if cause.is_a(NO_STACK_TRACE) && false {",
+        "the report of a failed send of a `NoStackTrace` does not repeat its message",
+    ),
     "init-failure-carries-no-actor": (
         "src/actor/fault.rs",
         "self.payload = Some(Box::new(Payload::Initialization {\n            actor,\n            original_cause: None,\n        }));",
@@ -2901,6 +2927,7 @@ def classify_evaluation(ev):
 # Mutants that the replay cannot see because they need an interleaving of two threads: they are killed by a deterministic
 # unit test (no threads, no sleeps) that the harness runs instead of the replay.
 UNIT_MUTANTS = {
+    "no-stack-trace-is-not-inherited": ("actor::fault::tests", "the_kill_and_the_death_pact_are_no_stack_traces_beside_their_superclasses"),
     "emergency-stop-keeps-the-restart-statistics": ("test:classic_emergency_stop", "the_emergency_stop_after_a_restart_of_a_child_leaves_no_reference_cycle"),
     "emergency-stop-keeps-the-perpetrator": ("test:classic_emergency_stop", "the_emergency_stop_of_an_escalation_leaves_no_reference_cycle"),
     "emergency-stop-drops-the-children-unguarded": ("test:classic_emergency_stop", "a_drop_of_the_user_that_panics_with_the_last_reference_to_a_child_stops_there"),

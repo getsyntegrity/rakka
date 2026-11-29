@@ -1,0 +1,1 @@
+MBX-TQ-08 an enqueue that throws a NoStackTrace: the Error repeats its message -> tell=returned log=[r:a, r:c] dead=[] errors=[pekko://mbx/user/a|org.apache.pekko.actor.ActorKilledException|swallowing exception during message send: enqueue boom] terminated=false
