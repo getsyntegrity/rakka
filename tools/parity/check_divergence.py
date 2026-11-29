@@ -2818,11 +2818,11 @@ MUTANTS = {
     'survivor-restart-unwinds-through-the-parent': ('src/actor/cell.rs',
         'self.restart_survivor(&survivor, cause.clone());',
         'survivor.send_system(SystemMessage::Recreate { cause: cause.clone() });',
-        'what leaves one send cuts the loop, and the later survivors stay suspended (OPEN: no test reaches it, AC-CELL-007.4)'),
+        'what leaves one send cuts the loop, and the later survivors stay suspended (fp-restart-survivor-send-fails)'),
     'unreportable-survivor-restart-is-not-published': ('src/actor/cell.rs',
         'self.publish_caused_error(throwable_of(payload), message);',
         'drop((payload, message));',
-        'no "restarting <child>" is published (OPEN: no test reaches it, AC-CELL-007.4)'),
+        'no "restarting <child>" is published (fp-restart-survivor-send-fails)'),
     'thrown-system-send-is-silent': ('src/actor/cell.rs',
         'Err(payload) => self.swallow_failed_send(throwable_of(payload)),',
         'Err(payload) => drop_guarded(payload),',
@@ -2907,6 +2907,11 @@ MUTANTS = {
         'self.handle_invoke_failure(throwable_of(thrown));\n                    }',
         'resume_unwind(thrown);\n                    }',
         'what a system message throws reaches the uncaught handler and the rest of the batch is lost (fp-suspend-send-fails, fp-resume-send-fails)'),
+    'a-survivor-that-cannot-be-told-stops-the-other-restarts': (
+        'src/actor/cell.rs',
+        'self.publish_caused_error(throwable_of(payload), message);\n        }',
+        'resume_unwind(Box::new(throwable_of(payload)));\n        }',
+        'the survivors after the one that cannot be told stay suspended (fp-restart-survivor-send-fails)'),
 }
 
 # Mutants of the Python tools (tools/parity): killed by the unit tests of the tool, no replay needed.
