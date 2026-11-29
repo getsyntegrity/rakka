@@ -179,7 +179,7 @@ impl ActorSelection {
 
 /// What `EmptyLocalActorRef` and `DeadLetterActorRef` do with a selection that ends at them: an `Identify` is answered with no
 /// actor and no sender (not at all once the selection fanned out); anything else is a dead letter addressed to `recipient`. For a suppressed message Pekko publishes a
-/// `SuppressedDeadLetter`, which is not ported: nothing is published (Q-REF-10, open).
+/// `SuppressedDeadLetter`; here nothing is published (Q-REF-10, open).
 fn answer_not_found(
     system: &SystemInner,
     recipient: ActorRef,
