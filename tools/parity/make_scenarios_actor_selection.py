@@ -122,6 +122,10 @@ CASES = {
                           inside("p", "pekko://sys@[1:2:3:4:5:6:1.2.3.2147483648]:1/user", "context"),
                           select("//[::1.2.3.256]/a", "not-numeric"), EV("dl", 1), TELL("p", "barrier"), EV("p", 2),
                           NOW("p"), NOW("dl")],
+    # the same from an actor's context, for a relative path
+    "sel-numeric-context": [DL(), *S("p"), inside("p", "//[::1.2.3.99999999999]/a", "relative"),
+                            inside("p", "//[::1.2.3.256]/a", "not-numeric"), EV("dl", 1), TELL("p", "barrier"), EV("p", 2),
+                            NOW("p"), NOW("dl")],
 }
 
 
