@@ -17,12 +17,14 @@ import org.apache.pekko.actor.ActorIdentity;
 import org.apache.pekko.actor.Identify;
 import org.apache.pekko.actor.ActorRef;
 import org.apache.pekko.actor.ActorSystem;
+import org.apache.pekko.actor.AllDeadLetters;
 import org.apache.pekko.actor.DeadLetter;
 import org.apache.pekko.actor.ExtendedActorSystem;
 import org.apache.pekko.actor.InternalActorRef;
 import org.apache.pekko.actor.Kill;
 import org.apache.pekko.actor.AllForOneStrategy;
 import org.apache.pekko.actor.OneForOneStrategy;
+import org.apache.pekko.actor.SuppressedDeadLetter;
 import org.apache.pekko.actor.SupervisorStrategy;
 import org.apache.pekko.japi.pf.DeciderBuilder;
 import org.apache.pekko.actor.PoisonPill;
@@ -613,6 +615,9 @@ final class Scenario {
           .match(DeadLetter.class, d -> ctx.add(label, "{\"ev\":\"dead-letter\",\"msg\":" + msgJson(d.message())
               + ",\"sender\":" + Cli.Json.str(d.sender().path().toString())
               + ",\"recipient\":" + Cli.Json.str(d.recipient().path().toString()) + "}"))
+          .match(SuppressedDeadLetter.class, d -> ctx.add(label, "{\"ev\":\"suppressed-dead-letter\",\"msg\":" + msgJson(d.message())
+              + ",\"sender\":" + Cli.Json.str(d.sender().path().toString())
+              + ",\"recipient\":" + Cli.Json.str(d.recipient().path().toString()) + "}"))
           .match(UnhandledMessage.class, u -> ctx.add(label, "{\"ev\":\"unhandled\",\"msg\":" + msgJson(u.message())
               + ",\"sender\":" + Cli.Json.str(u.sender().path().toString())
               + ",\"recipient\":" + Cli.Json.str(u.recipient().path().toString()) + text(u) + "}"))
@@ -765,7 +770,9 @@ final class Scenario {
               : Props.create(Collector.class, () -> new Collector(label, Boolean.TRUE.equals(st.get("log-text")), ctx)));
           ctx.refs.put(label, c);
           system.eventStream().subscribe(c, errors ? org.apache.pekko.event.Logging.Error.class
-              : "dead-letters".equals(st.get("channel")) ? DeadLetter.class : UnhandledMessage.class);
+              : "dead-letters".equals(st.get("channel")) ? DeadLetter.class
+              : "suppressed-dead-letters".equals(st.get("channel")) ? SuppressedDeadLetter.class
+              : "all-dead-letters".equals(st.get("channel")) ? AllDeadLetters.class : UnhandledMessage.class);
           if (logs) system.eventStream().subscribe(c, org.apache.pekko.event.Logging.Warning.class);
           return head + ",\"ok\":true}";
         }
