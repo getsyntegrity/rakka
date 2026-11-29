@@ -21,7 +21,7 @@ Filas cerradas sin implementación propia por decisión del Owner (`done`, pero 
 Decisiones:
 
 - Bloqueantes: ninguna.
-- Propuestas aún sin decisión del Owner: `Q-UTIL-18`, `Q-UTIL-19`, `Q-UTIL-22`, `Q-UTIL-23`, `Q-UTIL-24`, `Q-UTIL-26`, `Q-UTIL-30`.
+- Propuestas aún sin decisión del Owner: `Q-UTIL-18`, `Q-UTIL-19`, `Q-UTIL-22`, `Q-UTIL-23`, `Q-UTIL-24`, `Q-UTIL-26`.
 - Regla: una fila con decisión abierta se implementa hasta donde el contrato no depende de ella y queda `partial`; nunca se cierra sobre una recomendación no aceptada.
 
 ## Estrategia de oráculo y procedencia
