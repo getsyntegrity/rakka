@@ -37,6 +37,7 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko` @ 9a54d1294c3ac7821bbed3c940769c3d5
 - **Oráculo**: no aplica: sin diferencia observable más que el signo; se puede comparar con jshell sobre Pekko 1.7.1 si se agrega escenario (jars oficiales).
 - **Decisiones**: Q-REF-6
 - **Notas**: Hijo de AC-REF-001. Ningún spec upstream de actor-tests lo afirma (búsqueda de compareTo en ActorRefSpec/ActorSelectionSpec sin resultado); aserciones derivadas del código.
+- **Trazabilidad 2026-11-29**: A1 y A2 implementadas en `impl Ord for ActorRef`; unitarios en `actor/actor_ref/tests.rs`, casos `ref-order` y `ref-order-incarnation` (docs/evidence/slices/classic-s100-ref-identity-001-2.md). Abierto: Q-REF-6.
 
 ### AC-REF-001.3: Identidad de ActorRef: toString
 

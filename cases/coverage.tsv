@@ -3469,3 +3469,6 @@ nst-state-unmarked	scenario-no-stack-trace	AC-SUP-017	cited
 sv-restart-name-order	scenario-creation-restart	AC-CELL-007.3	cited
 cf-prestart-retries	scenario-creation-restart	AC-CELL-002.2	cited
 cf-prestart-restart-ok	scenario-creation-restart	AC-CELL-002.2	cited
+ref-text	scenario-ref-identity	AC-REF-001.3	cited
+ref-order	scenario-ref-identity	AC-REF-001.2	cited
+ref-order-incarnation	scenario-ref-identity	AC-REF-001.2,AC-REF-001.1	cited

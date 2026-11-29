@@ -3,7 +3,7 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
-use common::RunningSystem;
+use common::{RunningSystem, wait_until};
 
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
@@ -44,6 +44,31 @@ fn the_text_of_a_ref_carries_its_uid_only_when_it_has_one() {
         format!("{:?}", system.guardian()),
         "Actor[pekko://t-ref-text/user]"
     );
+}
+
+/// `ActorSelectionSpec` "take actor incarnation into account when comparing actor references" (`:139-143`, AC-REF-001.3 and
+/// AC-REF-001.2): the same name used again gives the same path and another reference, text and place in the order.
+#[test]
+fn two_incarnations_of_a_name_differ_in_text_and_order_but_not_in_path() {
+    let system = RunningSystem::create("t-incarnations");
+    let spawn = || system.actor_of_named(Props::new(|| Silent), "abcdefg");
+    let first = spawn().unwrap();
+    system.stop(&first);
+    let reborn = std::cell::RefCell::new(None);
+    wait_until("the name to be free", || {
+        *reborn.borrow_mut() = spawn().ok();
+        reborn.borrow().is_some()
+    });
+    let second = reborn.take().expect("spawned");
+
+    assert_eq!(second.path(), first.path());
+    assert_eq!(second.path().to_string(), first.path().to_string());
+    assert_ne!(second, first);
+    assert_ne!(second.to_string(), first.to_string());
+    let by_uid = first.path().uid().cmp(&second.path().uid());
+    assert_eq!(first.cmp(&second), by_uid);
+    assert_eq!(second.cmp(&first), by_uid.reverse());
+    assert_eq!(first.cmp(&first.clone()), std::cmp::Ordering::Equal);
 }
 
 /// Asks the supervisor for a child.
