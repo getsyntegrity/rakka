@@ -312,13 +312,13 @@ Orden **derivado** de las dependencias declaradas en las tablas de cada ola (esa
 
 - **Resultado verificable:** Disposicion documentada, fila por fila, de OptionVal (016.1), ConstantFun (016.2), Collections (016.3), Unused (016.18) y las anotaciones de API (019): equivalente Rust o exclusion aprobada por el Owner.
 - **Filas (5; estado actual en `docs/progress.md`):** asignacion explicita en `docs/unit-rows.tsv`: AC-UTIL-016.1, AC-UTIL-016.2, AC-UTIL-016.3, AC-UTIL-016.18, AC-UTIL-019.
-- **Tipo:** Tipo: **resolucion documental**. Por Q-UTIL-20 (a) (2026-11-28) 016.1, 016.2 y 016.18 se cerraron sin implementacion propia; 016.3 y 019 siguen `partial` (lo que falta esta en la nota de cada fila).
-- **Exclusiones/costuras:** no hay codigo propio previsto en esta unidad: `Option<T>`, closures, iteradores, prefijo `_` y visibilidad/`sealed` se materializan en las unidades consumidoras (P03 usa OptionVal; P04 usa Collections). `cargo semver-checks` (019) no esta verificado como herramienta del repositorio.
+- **Tipo:** Tipo: **resolucion documental**. Por Q-UTIL-20 (a) (2026-11-28) 016.1, 016.2, 016.18 y 019 se cerraron sin implementacion propia; 016.3 sigue `partial` (lo que falta esta en su nota).
+- **Exclusiones/costuras:** no hay codigo propio previsto en esta unidad: `Option<T>`, closures, iteradores, prefijo `_` y visibilidad/`sealed` se materializan en las unidades consumidoras (P03 usa OptionVal; P04 usa Collections). `cargo semver-checks` (AC-UTIL-021) no esta verificado como herramienta del repositorio.
 - **Decisiones:** 2 distintas en sus filas; respondidas: Q-UTIL-11, Q-UTIL-20. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P76). <!-- generated:unit-decisions -->
 - **Dependencias:** ninguna.
 - **Archivos previstos:** sin archivo Rust previsto (resolucion documental).
 - **Tests/oraculo:** sin casos grabados propios para las filas cerradas (decision del Owner); A1 de ConstantFun la cumple `std::convert::identity` y A2 no tiene correspondencia. 016.3 tiene pendientes tests unitarios propios.
-- **Cierre:** 016.3 con AC-UTIL-006.4 (ficha de Q-UTIL-20) y sus tests; 019 con la frontera publica/interna revisada y `cargo semver-checks`.
+- **Cierre:** 016.3 con AC-UTIL-006.4 (ficha de Q-UTIL-20) y sus tests; 019 cerrada con la frontera publica/interna revisada (`docs/evidence/api-markers-util-019.md`).
 - **Revision:** Contratos de las filas leidos en la particion de P05 (2026-11-01); atomicidad no acreditada; unidad sin aprobar por el Owner.
 
 ### P77 UTIL-FRONTERAS

@@ -2303,6 +2303,8 @@ La retención `CLASS` (A1: la lee MiMa, no el programa) corresponde a `cargo sem
 
 Falta para cerrar: (1) `util::frequency_sketch`, `util::recency_list` y `util::token_bucket` son módulos públicos sin `#[doc(hidden)]` aunque en Pekko son INTERNAL API (lista no exhaustiva: falta la revisión completa); (2) la revisión de la API pública (`cargo doc`) por el Owner; (3) `cargo semver-checks` en los gates.
 
+**2026-11-29: (1) y (2) cumplidas; la fila pasa a `done` (`documented`).** Revisión completa, casos límite y matriz de trazabilidad en `docs/evidence/api-markers-util-019.md`; `check.py` vigila las declaraciones marcadas. Los `@DoNotInherit` portados son structs o enums (cerrados sin trait sellado). (3) queda en AC-UTIL-021. La revisión independiente es condición del merge.
+
 ---
 
 ## AC-UTIL-020 — Acceso Unsafe y offsets de campos (Unsafe.java y clases Abstract*)

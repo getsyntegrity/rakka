@@ -2,24 +2,33 @@
 
 pub mod bounded_blocking_queue;
 pub mod byte_string;
+#[doc(hidden)]
 pub mod clock;
+#[doc(hidden)]
 pub mod double_linked_list;
+#[doc(hidden)]
 pub mod fast_hash;
+#[doc(hidden)]
 pub mod frequency_list;
+#[doc(hidden)]
 pub mod frequency_sketch;
 mod glob;
 pub mod hash_code;
 pub mod helpers;
+#[doc(hidden)]
 pub mod immutable_int_map;
 pub mod index;
 pub mod line_numbers;
 pub mod message_buffer;
 mod pretty_duration;
+#[doc(hidden)]
 pub mod recency_list;
 pub(crate) mod scala_hash_order;
+#[doc(hidden)]
 pub mod segmented_recency_list;
 pub mod stable_priority_queue;
 pub mod subclassified_index;
+#[doc(hidden)]
 pub mod swar;
 pub mod switch;
 #[cfg(test)]
@@ -54,8 +63,10 @@ pub mod typed_multi_map;
 mod uuid_order;
 mod version;
 pub mod wall_clock;
+#[doc(hidden)]
 pub mod wildcard_index;
 
+#[doc(hidden)]
 pub use glob::glob_matches;
 pub use pretty_duration::PekkoDuration;
 pub use time_unit::TimeUnit;

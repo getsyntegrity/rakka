@@ -10,6 +10,7 @@ use crate::actor::IllegalArgumentError;
 use crate::util::clock::{Clock, NanoClock};
 
 /// `def currentTime: Long`: the current time in nanoseconds, monotonic and possibly wrapping.
+#[doc(hidden)]
 pub trait TokenBucketClock {
     /// The current time in nanoseconds.
     fn current_time(&self) -> i64;
@@ -28,6 +29,7 @@ impl TokenBucketClock for NanoClock {
 }
 
 /// `TokenBucket(capacity, nanosBetweenTokens)`.
+#[doc(hidden)]
 pub struct TokenBucket<C> {
     capacity: i64,
     nanos_between_tokens: i64,
@@ -36,7 +38,9 @@ pub struct TokenBucket<C> {
     clock: C,
 }
 
-/// `NanoTimeTokenBucket`: the bucket over `System.nanoTime`.
+/// `NanoTimeTokenBucket`: the bucket over `System.nanoTime`. Create it with `nano_time(capacity, period)`, call `init()`
+/// before use and take tokens with `offer(cost)`; the last two belong to the internal `TokenBucket`, so rustdoc does not
+/// list them.
 pub type NanoTimeTokenBucket = TokenBucket<NanoClock>;
 
 impl NanoTimeTokenBucket {

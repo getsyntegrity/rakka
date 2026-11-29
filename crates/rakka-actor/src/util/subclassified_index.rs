@@ -24,6 +24,7 @@ pub trait Subclassification<K> {
 }
 
 /// `Changes = Seq[(K, Set[V])]`.
+#[doc(hidden)]
 pub type Changes<K, V> = Vec<(K, HashSet<V>)>;
 
 struct Node<K, V> {
@@ -36,6 +37,7 @@ struct Node<K, V> {
 const ROOT: usize = 0;
 
 /// `SubclassifiedIndex[K, V]`.
+#[doc(hidden)]
 pub struct SubclassifiedIndex<K, V, S> {
     classification: S,
     nodes: Vec<Node<K, V>>,

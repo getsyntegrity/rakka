@@ -155,6 +155,7 @@ impl<T: Send + Sync> QueueElement for Arc<T> {
 
 /// The lock operations of a [`BoundedBlockingQueue`], for tests to observe.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[doc(hidden)]
 pub enum QueueEvent {
     AwaitNotEmpty,
     AwaitNotFull,

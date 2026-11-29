@@ -78,6 +78,7 @@ impl ActorRef {
     }
 
     /// `ActorRef.isTerminated` (internal API in Pekko, deprecated for users).
+    #[doc(hidden)]
     pub fn is_terminated(&self) -> bool {
         self.0.is_terminated()
     }
