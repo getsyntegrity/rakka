@@ -61,6 +61,8 @@ def main(arguments):
     print(f"breakdown: pass {evaluation['passed']} / NA:Q-CFG-30 {len(evaluation['na_q_cfg_30'])} / other NA {evaluation['other_na']} / diverge {len(evaluation['applicable_failing'])}")
     for case in evaluation["na_q_cfg_30"]:
         print("NA:Q-CFG-30:", case)
+    for case in evaluation.get("approved", []):
+        print("APPROVED DIFFERENCE:", case)
     for case in evaluation["applicable_failing"]:
         print("DIVERGES:", case)
     for problem in evaluation["na_problems"]:
