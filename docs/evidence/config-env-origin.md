@@ -21,6 +21,8 @@ La misma ejecución, caso por caso contra el binario, mostró además de `String
 
 GREEN: mismo comando, `1 passed`.
 
+Dónde se observó y renumeración: el RED de la parte 1 se observó en la primera pila local (`slice/classic-config-env-origin-1` a `-3`, partes 1/3 a 3/3), sobre el código de producción de c177b871. La pila se reconstruyó sobre d789145b (`-final-1` a `-final-8`) y se renumeró: los asuntos de commit dicen `1/5` a `3/5` en las tres primeras y `/8` desde el commit de decisiones. El RED no se volvió a observar sobre d789145b; entre c177b871 y d789145b `crates/rakka-actor/src/config` no cambió.
+
 Mutantes registrados y no ejecutados (Q-X-23): ver `mutation-pending.tsv`.
 
 ## Parte 2: origen de las concatenaciones
