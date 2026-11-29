@@ -1,0 +1,66 @@
+source	declaration	treatment	pekko_marker	pekko_source
+util/mod.rs	pub mod clock;	hidden	INTERNAL API	util/Clock.scala:34-77
+util/mod.rs	pub mod double_linked_list;	hidden	INTERNAL API	util/DoubleLinkedList.scala:22-27
+util/mod.rs	pub mod fast_hash;	hidden	INTERNAL API	java:util/Unsafe.java:21-23
+util/mod.rs	pub mod frequency_list;	hidden	INTERNAL API	util/FrequencyList.scala:23-64
+util/mod.rs	pub mod frequency_sketch;	hidden	INTERNAL API	util/FrequencySketch.scala:39-390
+util/mod.rs	pub mod immutable_int_map;	hidden	INTERNAL API	util/ImmutableIntMap.scala:24-36
+util/mod.rs	pub mod recency_list;	hidden	INTERNAL API	util/RecencyList.scala:23-47
+util/mod.rs	pub mod segmented_recency_list;	hidden	INTERNAL API	util/SegmentedRecencyList.scala:23-51
+util/mod.rs	pub mod swar;	hidden	@InternalApi	util/SWARUtil.scala:63-64
+util/mod.rs	pub mod wildcard_index;	hidden	private[pekko]	util/WildcardIndex.scala:19-54
+util/mod.rs	pub use glob::glob_matches;	hidden	INTERNAL API	util/Glob.scala:23-38
+util/token_bucket.rs	pub struct TokenBucket<C>	hidden	INTERNAL API	util/TokenBucket.scala:17-19
+util/token_bucket.rs	pub trait TokenBucketClock	hidden	INTERNAL API	util/TokenBucket.scala:17-19
+util/subclassified_index.rs	pub struct SubclassifiedIndex<	hidden	private[pekko]	util/SubclassifiedIndex.scala:87
+util/subclassified_index.rs	pub type Changes<	hidden	private[pekko]	util/SubclassifiedIndex.scala:32-87
+util/wall_clock.rs	pub struct AlwaysIncreasingClock	hidden	INTERNAL API	util/WallClock.scala:41-44
+util/pretty_duration.rs	pub fn pretty(	hidden	INTERNAL API	util/PrettyDuration.scala:20-21
+util/pretty_duration.rs	pub fn pretty_with(	hidden	INTERNAL API	util/PrettyDuration.scala:20-21
+util/message_buffer.rs	pub fn filter_not(	hidden	INTERNAL API	util/MessageBuffer.scala:125-127
+util/byte_string/streams.rs	pub struct UnsynchronizedByteArrayInputStream	hidden	@InternalApi	java:io/UnsynchronizedByteArrayInputStream.java:30-44
+util/bounded_blocking_queue.rs	pub enum QueueEvent	hidden	none (rakka test seam)	-
+dispatch/mod.rs	pub mod mailbox_status;	hidden	INTERNAL API	dispatch/Mailbox.scala:74-76
+dispatch/mod.rs	pub mod system_queue;	hidden	INTERNAL API, @InternalStableApi	dispatch/Mailbox.scala:466-487
+dispatch/mod.rs	pub use sysmsg::Failed;	hidden	INTERNAL API	dispatch/sysmsg/SystemMessage.scala:271-274
+actor/mod.rs	pub use deployer::{Deployer, DeployerError};	public	private[pekko] class, public member	actor/Deployer.scala:225; actor/ActorRefProvider.scala:96
+actor/actor_ref.rs	pub fn is_terminated(	hidden	@InternalApi	actor/ActorRef.scala:165-171
+actor/address.rs	pub fn has_invalid_host_characters(	hidden	@InternalApi	actor/Address.scala:105-110
+actor/address.rs	pub fn check_host_characters(	hidden	@InternalApi	actor/Address.scala:113-115
+actor/path.rs	pub fn uid(	hidden	INTERNAL API	actor/ActorPath.scala:288-344
+actor/path.rs	pub fn with_uid(	hidden	INTERNAL API	actor/ActorPath.scala:295-349
+actor/path.rs	pub fn child_with_uid(	hidden	INTERNAL API	actor/ActorPath.scala:295-298
+config/provider_selection.rs	pub const LOCAL_ACTOR_REF_PROVIDER:	hidden	private[pekko]	actor/ActorSystem.scala:106-114
+config/provider_selection.rs	pub const REMOTE_ACTOR_REF_PROVIDER:	hidden	private[pekko]	actor/ActorSystem.scala:111
+config/provider_selection.rs	pub const CLUSTER_ACTOR_REF_PROVIDER:	hidden	private[pekko]	actor/ActorSystem.scala:112
+config/provider_selection.rs	pub fn from_identifier(	hidden	@InternalApi	actor/ActorSystem.scala:135-136
+config/provider_selection.rs	pub fn identifier(	hidden	private[pekko]	actor/ActorSystem.scala:107
+config/provider_selection.rs	pub fn fqcn(	hidden	private[pekko]	actor/ActorSystem.scala:108
+config/provider_selection.rs	pub fn has_cluster(	hidden	private[pekko]	actor/ActorSystem.scala:109
+config/settings.rs	pub fn amend_slf4j_config(	hidden	@InternalApi	actor/ActorSystem.scala:332-342
+config/settings.rs	pub const SLF4J_LOGGER:	hidden	@InternalApi (local of amendSlf4jConfig)	actor/ActorSystem.scala:342-372
+config/settings.rs	pub const SLF4J_LOGGING_FILTER:	hidden	@InternalApi (local of amendSlf4jConfig)	actor/ActorSystem.scala:342-372
+config/settings.rs	pub const DEFAULT_LOGGER:	hidden	@InternalApi (local of amendSlf4jConfig)	actor/ActorSystem.scala:342-372
+config/settings.rs	pub const DEFAULT_LOGGING_FILTER:	hidden	@InternalApi (local of amendSlf4jConfig)	actor/ActorSystem.scala:342-372
+config/reference.rs	pub const TYPED_REFERENCE_CONF:	hidden	none (seam for rakka-actor-typed)	-
+config/mod.rs	pub fn default_reference_with_typed(	hidden	none (seam for rakka-actor-typed)	-
+pekko_version.rs	pub fn require_against(	hidden	@InternalApi	PekkoVersion.scala:38-41
+util/wall_clock.rs	pub trait WallClock	may-change	@ApiMayChange	util/WallClock.scala:26-27
+done.rs	pub struct Done	closed	@DoNotInherit	Done.scala:26
+not_used.rs	pub struct NotUsed	closed	@DoNotInherit	NotUsed.scala:27
+actor/path.rs	pub struct ActorPath	closed	@DoNotInherit	actor/ActorPath.scala:200
+actor/system.rs	pub struct ActorSystem	closed	@DoNotInherit	actor/ActorSystem.scala:753-754
+actor/props.rs	pub struct ActorContext	closed	@DoNotInherit	actor/AbstractActor.scala:65
+actor/supervision.rs	pub enum Directive	closed	@DoNotInherit	actor/FaultHandling.scala:118
+config/dynamic_access.rs	pub struct FactoryRegistry	closed	@DoNotInherit	actor/DynamicAccess.scala:32
+util/line_numbers.rs	pub enum LineNumbersResult	closed	@DoNotInherit	util/LineNumbers.scala:44
+util/byte_string/mod.rs	pub struct ByteString	closed	@DoNotInherit	util/ByteString.scala:2190
+dispatch/mailboxes.rs	pub struct Mailboxes	public	private[pekko] class, public member	dispatch/Mailboxes.scala:40-46; actor/ActorSystem.scala:633-636
+actor/system.rs	pub fn guardian(	public	public member of ExtendedActorSystem	actor/ActorSystem.scala:764
+actor/system.rs	pub fn system_guardian(	public	public member of ExtendedActorSystem	actor/ActorSystem.scala:769
+util/token_bucket.rs	pub type NanoTimeTokenBucket	public	none	util/TokenBucket.scala:96
+util/subclassified_index.rs	pub trait Subclassification<	public	none	util/SubclassifiedIndex.scala:19
+util/wall_clock.rs	pub fn always_increasing_clock(	public	none	util/WallClock.scala:31-38
+util/version.rs	pub fn parse(	public	none (this is Version.apply)	util/Version.scala:24
+dispatch/mod.rs	pub use sysmsg::Terminated;	public	none	actor/Actor.scala:125
+util/byte_string/streams.rs	pub type ByteStringInputStream	public	none (asInputStream)	util/ByteString.scala:2190

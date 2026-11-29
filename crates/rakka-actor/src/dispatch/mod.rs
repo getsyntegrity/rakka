@@ -7,16 +7,20 @@ pub(crate) mod dispatcher;
 #[cfg(test)]
 mod executor_rejection_tests;
 pub(crate) mod mailbox_close;
+#[doc(hidden)]
 pub mod mailbox_status;
 pub mod mailboxes;
 pub mod message_queue;
 pub mod queue_semantics;
 pub mod single_consumer_mailbox;
 pub(crate) mod sysmsg;
+#[doc(hidden)]
 pub mod system_queue;
 #[cfg(test)]
 pub(crate) mod test_support;
 #[cfg(test)]
 mod thread_pool_tests;
 pub(crate) mod turn;
-pub use sysmsg::{Failed, Terminated};
+#[doc(hidden)]
+pub use sysmsg::Failed;
+pub use sysmsg::Terminated;

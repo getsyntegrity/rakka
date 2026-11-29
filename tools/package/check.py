@@ -46,6 +46,9 @@ for i, r in rows.items():
         check(found is not None, f"{i}: validation=documented needs the closure marker")
     if found:
         check(reg.get(found[1], ["", "", ""])[2] in ("accepted", "accepted_with_changes"), f"{i}: closure marker cites {found[1]}, which the Owner has not accepted")
+# AC-UTIL-019: the sources declare the API markers recorded in docs/evidence/api-markers-util-019.tsv
+from api_markers import problems as api_marker_problems
+fail.extend("api-markers: " + p for p in api_marker_problems(ROOT))
 # rows assigned to a spec; specs <= 5 tasks
 mapped = {x[0]: x for x in R("docs/contract-map.tsv")[1:]}
 check(set(mapped) == set(rows), "contract-map.tsv does not cover exactly the inventory rows")

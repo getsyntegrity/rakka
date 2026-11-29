@@ -86,6 +86,7 @@ impl<M, R> MessageBuffer<M, R> {
     }
 
     /// `filterNot(p)`: removes the elements for which `p` holds, keeping the order of the others.
+    #[doc(hidden)]
     pub fn filter_not(&mut self, mut p: impl FnMut(&M, &R) -> bool) {
         self.items.retain(|(message, sender)| !p(message, sender));
     }

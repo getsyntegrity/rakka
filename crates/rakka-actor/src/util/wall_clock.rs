@@ -14,6 +14,8 @@ use std::sync::atomic::{AtomicI64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// `trait WallClock`: a time source.
+///
+/// May change (`@ApiMayChange`): this trait can change in a patch release without notice.
 pub trait WallClock: Send + Sync {
     /// `currentTimeMillis()`.
     fn current_time_millis(&self) -> i64;
@@ -28,6 +30,7 @@ fn system_time_millis() -> i64 {
 }
 
 /// `AlwaysIncreasingClock`: based on the system time but guaranteed to increase on every reading.
+#[doc(hidden)]
 pub struct AlwaysIncreasingClock {
     state: AtomicI64,
     time_source: Box<dyn Fn() -> i64 + Send + Sync>,

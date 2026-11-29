@@ -7,15 +7,15 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 
 | Módulo | En alcance | done | partial | pending | excluded | % done | % done + partial |
 |---|---|---|---|---|---|---|---|
-| Classic (`rakka-actor`) | 520 | 80 | 114 | 326 | 5 | 15.4 % | 37.3 % |
+| Classic (`rakka-actor`) | 520 | 81 | 113 | 326 | 5 | 15.6 % | 37.3 % |
 | Typed (`rakka-actor-typed`) | 260 | 0 | 0 | 260 | 0 | 0.0 % | 0.0 % |
-| **Total** | 780 | 80 | 114 | 586 | 5 | 10.3 % | 24.9 % |
+| **Total** | 780 | 81 | 113 | 586 | 5 | 10.4 % | 24.9 % |
 
 ## Por ola
 
 | Ola | En alcance | done | partial | pending | excluded | % done | % done + partial |
 |---|---|---|---|---|---|---|---|
-| 0 - valores sin runtime | 57 | 44 | 12 | 1 | 4 | 77.2 % | 98.2 % |
+| 0 - valores sin runtime | 57 | 45 | 11 | 1 | 4 | 78.9 % | 98.2 % |
 | 1 - configuracion, eventos y scheduler | 69 | 18 | 32 | 19 | 1 | 26.1 % | 72.5 % |
 | 2 - nucleo del runtime Classic | 134 | 16 | 55 | 63 | 0 | 11.9 % | 53.0 % |
 | 3 - sistema, proveedor, referencias y extensiones | 45 | 2 | 14 | 29 | 0 | 4.4 % | 35.6 % |
@@ -105,7 +105,7 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 | P73 UTIL-JFR | 1 | 2 | 0 | 0 | 2 | 0 | 0.0 % | 0.0 % | sí |
 | P74 UTIL-TIPOS-DESERIALIZACION | 0 | 0 | 0 | 0 | 0 | 1 | - | - | sí |
 | P75 UTIL-ORIGEN-CLOSURES | 0 | 1 | 1 | 0 | 0 | 0 | 100.0 % | 100.0 % | sí |
-| P76 UTIL-EQUIVALENCIAS | 0 | 5 | 3 | 2 | 0 | 0 | 60.0 % | 100.0 % | sí |
+| P76 UTIL-EQUIVALENCIAS | 0 | 5 | 4 | 1 | 0 | 0 | 80.0 % | 100.0 % | sí |
 | P77 UTIL-FRONTERAS | 0 | 3 | 3 | 0 | 0 | 0 | 100.0 % | 100.0 % | sí |
 
 ## Más avanzadas y más atrasadas
@@ -142,7 +142,7 @@ Un área figura como comparada cuando se contrastaron las aserciones de cada una
 | AC-SUP | 22 | 5 | 13 | 4 | 0 | 22.7 % | 81.8 % | sí |
 | AC-SYS | 27 | 2 | 5 | 20 | 0 | 7.4 % | 25.9 % | sí |
 | AC-TK | 27 | 0 | 0 | 27 | 0 | 0.0 % | 0.0 % | no |
-| AC-UTIL | 65 | 45 | 13 | 7 | 4 | 69.2 % | 89.2 % | sí |
+| AC-UTIL | 65 | 46 | 12 | 7 | 4 | 70.8 % | 89.2 % | sí |
 | AT-ADP | 13 | 0 | 0 | 13 | 0 | 0.0 % | 0.0 % | no |
 | AT-ASK | 4 | 0 | 0 | 4 | 0 | 0.0 % | 0.0 % | no |
 | AT-BEH | 26 | 0 | 0 | 26 | 0 | 0.0 % | 0.0 % | no |
@@ -178,7 +178,7 @@ Cerradas por decisión del Owner (la nota de la fila la cita). **Están incluida
 | Motivo del cierre | Filas | Ids |
 |---|---|---|
 | Eliminado en 2.0.0 | 4 | AC-UTIL-016.18, AC-UTIL-018.1, AC-UTIL-018.2, AC-UTIL-018.3 |
-| Equivalencia documentada | 2 | AC-UTIL-016.1, AC-UTIL-016.2 |
+| Equivalencia documentada | 3 | AC-UTIL-016.1, AC-UTIL-016.2, AC-UTIL-019 |
 
 ## Filas con nota «revisar contra 2.0.0»
 

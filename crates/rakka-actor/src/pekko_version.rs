@@ -117,6 +117,7 @@ fn to_int(digits: &str) -> Result<i32, RequireError> {
 /// Versions that do not match the numeric pattern (snapshots, timestamps, anything else) always pass. Numbers
 /// are first compared as text and, only when the text differs, as `Int`s, exactly like Pekko: `"2.5.6"`
 /// against `"2.05.5"` passes because the minor numbers are equal as ints and the patch is never looked at.
+#[doc(hidden)]
 pub fn require_against(library: &str, required: &str, current: &str) -> Result<(), RequireError> {
     if required == current {
         return Ok(());

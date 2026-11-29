@@ -17,12 +17,16 @@ use crate::util::Timeout;
 use crate::util::helpers::to_root_lower_case;
 
 /// Name of the Slf4j logger class Pekko looks for (`ActorSystem.scala:344`).
+#[doc(hidden)]
 pub const SLF4J_LOGGER: &str = "org.apache.pekko.event.slf4j.Slf4jLogger";
 /// Name of the Slf4j logging filter class.
+#[doc(hidden)]
 pub const SLF4J_LOGGING_FILTER: &str = "org.apache.pekko.event.slf4j.Slf4jLoggingFilter";
 /// `classOf[DefaultLogger].getName`.
+#[doc(hidden)]
 pub const DEFAULT_LOGGER: &str = "org.apache.pekko.event.Logging$DefaultLogger";
 /// `classOf[DefaultLoggingFilter].getName`.
+#[doc(hidden)]
 pub const DEFAULT_LOGGING_FILTER: &str = "org.apache.pekko.event.DefaultLoggingFilter";
 
 /// Why a `Settings` could not be built.
@@ -383,6 +387,7 @@ pub fn normalize_extension_name(name: &str) -> &str {
 /// - `pekko.use-slf4j` is on and the Slf4j logger is registered: the Slf4j logger goes first, the default logger is
 ///   dropped, and a default filter becomes the Slf4j one.
 /// - anything else: unchanged.
+#[doc(hidden)]
 pub fn amend_slf4j_config(
     config: &Config,
     is_registered: impl Fn(&str) -> bool,
