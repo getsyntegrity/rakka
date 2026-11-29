@@ -484,8 +484,11 @@ impl ActorContext<'_> {
     }
 
     /// `context.become(behavior)`: `behavior` replaces the current one from the next message on. It gets the actor, whose
-    /// type is `A`, and returns whether it handled the message, as [`Actor::receive`] does; run on an actor of another type
-    /// it fails that actor. A restart, like the actor's end, discards it.
+    /// type is `A`, and returns whether it handled the message, as [`Actor::receive`] does. A restart, like the actor's
+    /// end, discards it.
+    ///
+    /// `A` is not checked here, because the context is not generic: when the behavior gets a message and the actor is not an
+    /// `A`, the actor fails with `java.lang.ClassCastException`, which its supervisor decides about.
     pub fn become_behavior<A: Actor>(
         &mut self,
         behavior: impl FnMut(&mut A, &mut ActorContext, &AnyMessage) -> bool + Send + 'static,
