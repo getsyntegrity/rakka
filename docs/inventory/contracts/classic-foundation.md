@@ -3834,13 +3834,14 @@ Desviación deliberada de la correspondencia: ningún elemento interno cambia de
 
 *unidad PATH · visibilidad public · analysis=extracted · impl=done · validation=oracle+spec*
 
-**Contrato observable.** `AddressFromURIString(s)` / `.parse` / `.unapply` construye un Address a partir de `protocol://system[@host:port]` usando `java.net.URI`; falla con `MalformedURLException(s)` si no es una dirección válida.
+**Contrato observable.** `AddressFromURIString(s)` / `.parse` / `.unapply` construye un Address a partir de `protocol://system[@host:port]` usando `java.net.URI`; falla con `MalformedURLException(s)` si no es una dirección válida. La excepción: la `NumberFormatException` de `java.net.URI` ante un octeto IPv4 embebido fuera de rango en un literal IPv6 escapa sin convertirse.
 
 **Fuente.**
 - `actor/src/main/scala/org/apache/pekko/actor/Address.scala:186-217`
 
 **Condiciones.**
 - Rechaza (None / MalformedURLException(addr)) si: URI mal formada (URISyntaxException), sin esquema, sin userInfo ni host, `pekko://system:5` (con puerto pero sin userInfo), userInfo sin host o sin puerto (Address.scala:190-202).
+- Sólo se atrapa `URISyntaxException` (Address.scala:186-188): la `NumberFormatException` de un octeto IPv4 embebido fuera de rango se propaga (Q-PATH-7).
 - Con `pekko://system` (userInfo null, host=system) crea `Address(scheme, host)`; con `pekko://sys@host:1234` crea `Address(scheme, userInfo, host, port)`.
 - Dependencia de java.net.URI: hosts con `_` o no ASCII caen en autoridad 'registry' y se rechazan; sólo el userInfo (nombre del sistema) se decodifica (%XX como UTF-8 con U+FFFD por secuencia malformada); host, path y fragmento quedan crudos; IPv6 conserva corchetes; puerto > Int.MaxValue se rechaza (oráculo AD-*, UTF-AD-*, UTF-FS-*).
 - Nota: java.net.URI del JDK no está en upstream/pekko: su comportamiento se conoce sólo por el oráculo (JDK 11 en el golden; el port mira OpenJDK 21: ver Q-PATH-6).
@@ -3849,17 +3850,18 @@ Desviación deliberada de la correspondencia: ningún elemento interno cambia de
 
 **Dependencias.** AC-PATH-001, java.net.URI.
 
-**Equivalente Rust propuesto y diferencias observables.** Parser propio del subconjunto RFC 2396 (`uri.rs`, implementado) + `address_from_uri_string(&str) -> Result<Address, MalformedUrl>`. Diferencia a decidir: licencia del código portado de OpenJDK (Q-PATH-6).
+**Equivalente Rust propuesto y diferencias observables.** Parser propio del subconjunto RFC 2396 (`uri.rs`, sala limpia, Q-PATH-6) + `Address::parse(&str) -> Result<Address, AddressParseError>` (`MalformedUrl` | `NumberFormat`, Q-PATH-7).
 
 **Aserciones.**
 - A1 `AddressFromURIString("pekko://my_sys@host:1234") == Address("pekko","my_sys",Some("host"),Some(1234))`: ActorPathSpec.scala:40-43.
 - A2 lo mismo con protocolo `akka`: ActorPathSpec.scala:45-48.
-- A3 host con `_` inválido -> MalformedURLException: ActorPathSpec.scala:126.
+- A3 host con `_` inválido -> MalformedURLException: ActorPathSpec.scala:204.
 - A4 forma sin `@` y casos límite (puerto, IPv6, UTF-8 del userInfo): oráculo AD-*, UTF-AD-01..30 (*no afirmados por spec*).
+- A5 `pekko://sys@[::1.2.3.99999999999]:1` y `pekko://sys@[1:2:3:4:5:6:1.2.3.2147483648]:1` -> NumberFormatException, no MalformedURLException: oráculo 2.0.0 AD-NFE-01/02, casos pa-0431, pa-0432 (*no afirmado por spec*).
 
 **Oráculo.** Sí, con jars oficiales Pekko 1.7.1 + JDK 11 (tools/oracle/path-address.jsh, golden crates/rakka-actor/tests/oracle/path-address.golden, 405 líneas); NO es Pekko compilado de upstream/pekko. Los ids SPEC-APS-<n> corresponden a la línea <n> de ActorPathSpec.
 
-**Decisiones.** Q-PATH-6, Q-PATH-4
+**Decisiones.** Q-PATH-6, Q-PATH-4, Q-PATH-7
 
 
 ---
@@ -3868,13 +3870,14 @@ Desviación deliberada de la correspondencia: ningún elemento interno cambia de
 
 *unidad PATH · visibilidad public · analysis=extracted · impl=done · validation=oracle+spec*
 
-**Contrato observable.** `RelativeActorPath.unapply(addr)` devuelve los elementos de un path relativo (`grand/child`, `/user/hello/world`) y None si la cadena es una URI absoluta o inválida.
+**Contrato observable.** `RelativeActorPath.unapply(addr)` devuelve los elementos de un path relativo (`grand/child`, `/user/hello/world`) y None si la cadena es una URI absoluta o inválida (URISyntaxException). La `NumberFormatException` de un octeto IPv4 embebido fuera de rango en un literal IPv6 escapa.
 
 **Fuente.**
 - `actor/src/main/scala/org/apache/pekko/actor/Address.scala:149-181 (PathUtils.split + RelativeActorPath)`
 
 **Condiciones.**
 - `new URI(addr)`: si `isAbsolute` -> None; si URISyntaxException -> None; si no `split(uri.getRawPath, uri.getRawFragment)`.
+- Sólo se atrapa `URISyntaxException` (Address.scala:172-179): la `NumberFormatException` se propaga (Q-PATH-7).
 - `split`: parte por `/` desde la derecha; si hay fragmento se concatena `#fragmento` al último elemento (`foo/bar/baz#1234` -> `baz#1234`); un path que empieza con `/` produce un primer elemento vacío.
 - No decodifica (usa las versiones 'raw'); la query se descarta (oráculo RP-*).
 
@@ -3882,17 +3885,18 @@ Desviación deliberada de la correspondencia: ningún elemento interno cambia de
 
 **Dependencias.** AC-PATH-004 (java.net.URI).
 
-**Equivalente Rust propuesto y diferencias observables.** `relative_actor_path(&str) -> Option<Vec<String>>` (implementado).
+**Equivalente Rust propuesto y diferencias observables.** `relative_actor_path_elements(&str) -> Result<Option<Vec<String>>, NumberFormatError>` (implementado, Q-PATH-7).
 
 **Aserciones.**
 - A1 `foo` -> [foo]: RelativeActorPathSpec.scala:28-30.
 - A2 `foo/bar/baz` -> [foo, bar, baz]: :31-33.
 - A3 un nombre URL-encodeado (`pekko%3A%2F%2FClusterSystem%40127.0.0.1%3A7355`) queda como un solo elemento: :34-37.
 - A4 `foo/bar/baz#1234` -> [foo, bar, baz#1234]: :38-40.
+- A5 `//[::1.2.3.99999999999]/a` y `pekko://sys@[::1.2.3.99999999999]:1/user` -> NumberFormatException, no None: oráculo 2.0.0 RP-NFE-01/02, casos pa-0433, pa-0434 (*no afirmado por spec*).
 
 **Oráculo.** Sí, con jars oficiales Pekko 1.7.1 + JDK 11 (tools/oracle/path-address.jsh, golden crates/rakka-actor/tests/oracle/path-address.golden, 405 líneas); NO es Pekko compilado de upstream/pekko. Los ids SPEC-APS-<n> corresponden a la línea <n> de ActorPathSpec.
 
-**Decisiones.** Q-PATH-6
+**Decisiones.** Q-PATH-6, Q-PATH-7
 
 
 ---
@@ -3901,7 +3905,7 @@ Desviación deliberada de la correspondencia: ningún elemento interno cambia de
 
 *unidad PATH · visibilidad public · analysis=extracted · impl=done · validation=oracle+spec*
 
-**Contrato observable.** `ActorPathExtractor.unapply(addr)` extrae `(Address, elementos)` de una URI absoluta de actor.
+**Contrato observable.** `ActorPathExtractor.unapply(addr)` extrae `(Address, elementos)` de una URI absoluta de actor; None ante URISyntaxException, path nulo o dirección inválida. La `NumberFormatException` de un octeto IPv4 embebido fuera de rango en un literal IPv6 escapa.
 
 **Fuente.**
 - `actor/src/main/scala/org/apache/pekko/actor/Address.scala:219-233`
@@ -3909,21 +3913,23 @@ Desviación deliberada de la correspondencia: ningún elemento interno cambia de
 **Condiciones.**
 - `new URI(addr)`; si `getRawPath` es null o hay URISyntaxException -> None; si no, `AddressFromURIString.unapply(uri)` y `split(path, rawFragment).drop(1)` (se descarta el primer elemento vacío).
 - Con fragmento, el último elemento lleva `#uid`.
+- Sólo se atrapa `URISyntaxException` (Address.scala:223-232): la `NumberFormatException` se propaga (Q-PATH-7).
 
 **Orden / concurrencia / ciclo de vida.** Pura.
 
 **Dependencias.** AC-PATH-004, AC-PATH-005 (PathUtils).
 
-**Equivalente Rust propuesto y diferencias observables.** Función de parseo usada por `ActorPath::from_string` (implementada).
+**Equivalente Rust propuesto y diferencias observables.** `actor_path_extractor(&str) -> Result<Option<(Address, Vec<String>)>, NumberFormatError>` (`#[doc(hidden)]`), usada por `actorSelection`; `ActorPath::from_string` aplica la misma regla.
 
 **Aserciones.**
 - A1 `pekko://my_sys@host:1234/some/ref` -> Address + [some, ref]: observado vía `fromString(...).toString`: ActorPathSpec.scala:30-33 (oráculo SPEC-APS-32).
 - A2 lo mismo con `akka://`: ActorPathSpec.scala:35-38 (SPEC-APS-37).
 - A3 casos límite: oráculo FS-* (*no afirmados por spec*).
+- A4 `pekko://sys@[::1.2.3.99999999999]:1/user/a` -> NumberFormatException, no None: oráculo 2.0.0 AP-NFE-01, caso pa-0438 (*no afirmado por spec*).
 
 **Oráculo.** Sí, con jars oficiales Pekko 1.7.1 + JDK 11 (tools/oracle/path-address.jsh, golden crates/rakka-actor/tests/oracle/path-address.golden, 405 líneas); NO es Pekko compilado de upstream/pekko. Los ids SPEC-APS-<n> corresponden a la línea <n> de ActorPathSpec.
 
-**Decisiones.** Q-PATH-6
+**Decisiones.** Q-PATH-6, Q-PATH-7
 
 
 ---
