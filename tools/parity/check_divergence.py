@@ -2698,6 +2698,36 @@ MUTANTS = {
         "a.uid().cmp(&b.uid()).then_with(|| a.pekko_compare(b))",
         "references of different paths are ordered by their random uids instead of their paths (ref-order)",
     ),
+    "selection-equality-ignores-the-anchor": (
+        "src/actor/selection.rs",
+        "self.anchor == other.anchor && self.elements == other.elements",
+        "self.elements == other.elements",
+        "selections from different actors, or incarnations, with the same elements are equal (st-compare, st-incarnation)",
+    ),
+    "selection-equality-ignores-the-elements": (
+        "src/actor/selection.rs",
+        "self.anchor == other.anchor && self.elements == other.elements",
+        "self.anchor == other.anchor",
+        "every selection from one actor is equal to the others (st-compare)",
+    ),
+    "selection-hash-ignores-the-elements": (
+        "src/actor/selection.rs",
+        "self.elements.hash(state);",
+        "",
+        "selections from one actor all share a hash code (st-compare)",
+    ),
+    "selection-text-omits-the-uid": (
+        "src/actor/selection.rs",
+        "let anchor = self.anchor.path().to_serialization_format();",
+        "let anchor = self.anchor.path();",
+        "the text of a selection does not carry the uid of its anchor (st-context)",
+    ),
+    "selection-format-doubles-the-root-slash": (
+        "src/actor/selection.rs",
+        "if !text.ends_with('/') {",
+        "if true {",
+        "the serialized form of a selection anchored at the root has `//` after the address (st-system)",
+    ),
     "death-pact-names-the-watcher": (
         "src/actor/cell.rs",
         "Throwable::death_pact(t.actor.clone())",
