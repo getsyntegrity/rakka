@@ -1128,6 +1128,20 @@ fn validation_cases(c: &mut Cases) {
     ] {
         c.run(format!("{id} [{s}]"), || extracted(s));
     }
+    c.run("RP-OCT-01 [//[::1.2.3.256]/a]", || rel("//[::1.2.3.256]/a"));
+    for (i, s) in [
+        "pekko://my_sys@host:1234/some/ref",
+        "akka://my_sys@host:1234/some/ref",
+        "pekko://sys",
+        "pekko://sys/",
+        "/user",
+        "pekko:sys",
+    ]
+    .iter()
+    .enumerate()
+    {
+        c.run(format!("AP-0{} [{s}]", 4 + i), || extracted(s));
+    }
 }
 
 /// The chars c for which `before + c + after` is a valid path element, as hex ranges. A surrogate is not a `char`, so no `&str`

@@ -479,6 +479,12 @@ final class PathAddressOracle {
     run("AP-02 [pekko://sys@in_valid:1/user]", () -> extracted("pekko://sys@in_valid:1/user"));
     run("AP-03 [pekko://sys/a b]", () -> extracted("pekko://sys/a b"));
     run("AP-NFE-01 [pekko://sys@[::1.2.3.99999999999]:1/user/a]", () -> extracted("pekko://sys@[::1.2.3.99999999999]:1/user/a"));
+    // an octet that is out of range but still an int is no NumberFormatException
+    run("RP-OCT-01 [//[::1.2.3.256]/a]", () -> rel("//[::1.2.3.256]/a"));
+    // the extractor itself on the spec's addresses, empty paths, a relative and an opaque URI
+    String[] extractorIn = {"pekko://my_sys@host:1234/some/ref", "akka://my_sys@host:1234/some/ref", "pekko://sys", "pekko://sys/",
+        "/user", "pekko:sys"};
+    for (int i = 0; i < extractorIn.length; i++) { String s = extractorIn[i]; run("AP-0" + (4 + i) + " [" + s + "]", () -> extracted(s)); }
   }
 
   static String extracted(String s) {
