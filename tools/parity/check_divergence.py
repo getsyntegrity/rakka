@@ -2946,6 +2946,16 @@ MUTANTS = {
         'current.sender.clone()\n        };',
         'current.message.downcast_ref::<Failed>().map(|failed| failed.child.clone())\n        };',
         'a `Failed` an actor told itself spares the child it names (fp-forwarded-failed-has-no-perpetrator)'),
+    'the-parent-is-told-twice-about-the-death': (
+        'src/actor/cell.rs',
+        'if w != self.parent {',
+        'if w != me {',
+        'a parent that watches its child gets a second DeathWatchNotification (DeathWatch.scala:139; unit test only)'),
+    'watched-by-is-kept-when-a-send-throws': (
+        'src/actor/cell.rs',
+        'let watchers = std::mem::take(&mut self.st.lock().unwrap().watched_by);\n        let me = self.self_ref();\n        for w in watchers {',
+        'let watchers = self.st.lock().unwrap().watched_by.clone();\n        let empty_after = std::iter::from_fn(|| {\n            self.st.lock().unwrap().watched_by.clear();\n            None\n        });\n        let me = self.self_ref();\n        for w in watchers.into_iter().chain(empty_after) {',
+        'watchedBy is emptied only when every send returns, not in a finally (DeathWatch.scala:159-163; unit test only)'),
 }
 
 # Mutants of the Python tools (tools/parity): killed by the unit tests of the tool, no replay needed.
@@ -3210,6 +3220,8 @@ UNIT_MUTANTS = {
     "nonblocking-queue-clean-up-moves-only-the-first": ("dispatch::bounded_node_queue", "clean_up_moves_a_full_queue_to_the_target_in_order_and_frees_every_slot"),
     "supervise-is-processed-while-terminating": ("actor::unstarted_termination_tests", "a_parent_already_waiting_for_a_started_child_ignores_the_supervise_of_a_new_child_and_still_terminates"),
     "supervise-is-ignored-while-restarting": ("actor::unstarted_termination_tests", "a_restart_waiting_for_a_started_child_processes_the_supervise_of_an_unstarted_child_meanwhile"),
+    "the-parent-is-told-twice-about-the-death": ("actor::cell::death_notification_tests", "every_watcher_but_the_parent_is_notified_and_watched_by_is_emptied"),
+    "watched-by-is-kept-when-a-send-throws": ("actor::cell::death_notification_tests", "watched_by_is_emptied_even_when_a_send_throws"),
 }
 
 

@@ -43,6 +43,31 @@ pub const PENDING: &[(&str, &str)] = &[
     ("TO-STR-01 Timeout(100, MILLISECONDS)", "Q-UTIL-2"),
     ("TO-STR-02 Timeout.zero", "Q-UTIL-2"),
     ("TO-STR-03 Timeout(1000, MILLISECONDS)", "Q-UTIL-2"),
+    // `Timeout.create` of a negative duration: no Rust input type, the Owner has not decided.
+    (
+        "TO-NEG-CREATE-01 create(ofNanos(-Long.MAX_VALUE))",
+        "Q-UTIL-30 (proposed)",
+    ),
+    (
+        "TO-NEG-CREATE-02 create(ofNanos(Long.MIN_VALUE))",
+        "Q-UTIL-30 (proposed)",
+    ),
+    (
+        "TO-NEG-CREATE-03 create(ofSeconds(-9223372036))",
+        "Q-UTIL-30 (proposed)",
+    ),
+    (
+        "TO-NEG-CREATE-04 create(ofSeconds(-9223372037))",
+        "Q-UTIL-30 (proposed)",
+    ),
+    (
+        "TO-NEG-CREATE-05 create(ofSeconds(Long.MIN_VALUE))",
+        "Q-UTIL-30 (proposed)",
+    ),
+    (
+        "TO-NEG-CREATE-06 create(ofSeconds(Long.MIN_VALUE, 1))",
+        "Q-UTIL-30 (proposed)",
+    ),
     ("RQ-NULL 1.requiring(false, null)", "Q-UTIL-3"),
     ("RQ-LAZY msg not evaluated when cond holds", "Q-UTIL-3"),
     ("EX-NULL PekkoException(null)", "Q-UTIL-3"),
@@ -669,6 +694,19 @@ pub fn rust_lines_for(only: Option<&str>) -> Vec<(String, String)> {
             escape_non_ascii_units(&id),
             escape_non_ascii_units(&format!("{id} -> {line}")),
         ));
+    }
+
+    // ---- Negative limits of Timeout (AC-UTIL-001), `TimeoutLimitsOracle`. Its `TO-NEG-CREATE-*` cases are not
+    // produced: `std::time::Duration` has no sign (Q-UTIL-30).
+    for (name, unit, max) in UNITS {
+        let at_min = Timeout::of(-max, unit)
+            .map_or_else(|e| err(&e), |t| ok(format!("length={} {}", -max, nanos(t))));
+        for (id, line) in [
+            (format!("TO-NEG-MAX {name}"), at_min),
+            (format!("TO-NEG-OVER {name}"), of(-max - 1, unit)),
+        ] {
+            lines.push((id.clone(), format!("{id} -> {line}")));
+        }
     }
 
     lines
