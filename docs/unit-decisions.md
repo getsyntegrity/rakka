@@ -118,7 +118,7 @@
 | Q-CFG-16 | propuesta | 1: AC-CFG-001 | — | — | `classic-foundation` |
 | Q-CFG-18 | propuesta | 1: AC-CFG-019 | Bloquea: nada; las filas quedan `partial`. | — | `classic-foundation` |
 | Q-CFG-19 | propuesta | 1: AC-CFG-019 | Bloquea: nada; reversible. | — | `classic-foundation` |
-| Q-CFG-37 | propuesta | 1: AC-UTIL-002.5 | Bloquea: el merge del origen de las concatenaciones y el cierre de AC-CFG-017.2 a 017.5, que depende de él; puede avanzar: el origen de entorno de los valores sueltos. | — | `classic-foundation` |
+| Q-CFG-37 | propuesta | 1: AC-UTIL-002.5 | — | — | `classic-foundation` |
 
 ## P08 CFG-AJUSTES
 
