@@ -86,6 +86,11 @@ class ApprovedDifference(unittest.TestCase):
 
 
 class TheRepositoryMarks(unittest.TestCase):
+    def test_the_list_starts_with_its_header_line(self):
+        # a header that is not exactly this would hide the first mark from the readers
+        with open(os.path.join(lib.ROOT, "cases", "approved-differences.tsv"), encoding="utf-8") as marks:
+            self.assertEqual(marks.readline(), HEADER)
+
     def test_every_mark_names_a_recorded_case_a_registered_decision_and_an_existing_document(self):
         with open(os.path.join(lib.ROOT, "docs", "decisions", "register.tsv"), encoding="utf-8") as register:
             decisions = {line.split("\t")[0] for line in register}
