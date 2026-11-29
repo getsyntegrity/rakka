@@ -2,7 +2,7 @@
 
 ## Instrucción del Owner
 
-2026-11-28, transmitida por el agente coordinador; Q-CFG-37 sigue `proposed` hasta que el Owner la registre:
+2026-11-28, transmitida por el agente coordinador; Q-CFG-37 está registrada en `owner-decisions.tsv`:
 «Mantener la protección de secretos de Rakka. No reproducir la exposición de valores sensibles de Typesafe Config. Autorizo esta diferencia semántica exclusivamente por razones de seguridad. Documentá su alcance exacto y agregá pruebas de regresión, incluyendo interpolaciones parciales como prefix-${SECRET}. El oráculo debe distinguir esta diferencia aprobada de una divergencia inesperada, sin ocultarla ni eliminar silenciosamente el escenario.».
 
 ## Alcance exacto
@@ -22,9 +22,9 @@
 - Mecanismo: `Val::holds_env`, que pone la búsqueda en el entorno y propaga la concatenación. No depende de cómo se
   describa el origen.
 
-## `Display` de `Deploy` (Q-CFG-39, `proposed`)
+## `Display` de `Deploy` (Q-CFG-39)
 
-Instrucción del Owner del 2026-11-28, transmitida por el agente coordinador:
+Instrucción del Owner del 2026-11-28, transmitida por el agente coordinador y registrada en `owner-decisions.tsv`:
 «Autorizo redactar los secretos en Display de Deploy como diferencia semántica explícita respecto de Pekko por razones de seguridad. Condiciones: Reutilizá el mecanismo de protección de secretos de Config, evitando duplicar lógica. Conservá la procedencia sensible de los valores, incluyendo interpolaciones parciales y anidadas. No ocultes indiscriminadamente valores no sensibles. No modifiques los getters ni los valores efectivos utilizados por los actores. Registrá la decisión en owner-decisions.tsv, con alcance, justificación y evidencia. Incorporá pruebas de regresión mediante TDD. El oráculo debe reconocer exclusivamente esta diferencia aprobada. Cualquier otra divergencia debe seguir fallando.»
 
 - Mecanismo: la misma marca `Val::holds_env` y el mismo texto `HIDDEN_ENV` que el render que oculta; el render compacto
@@ -92,11 +92,14 @@ RED (2026-11-28), `test_approved_differences.py` antes de la implementación: `F
 La salida aprobada exige además el mismo stderr que la grabación, y `load_approved_differences` falla ante un caso
 repetido o presente también en `not-applicable.tsv` (que tampoco admite repetidos). RED (2026-11-28):
 `Ran 16 tests`, `FAILED (failures=5)`; GREEN: `OK`. Dos pruebas de caracterización, que pasaron desde el principio, fijan
-el conjunto aprobado (`co-0051`, `co-0053`, `co-0054`, decisión Q-CFG-37) y que cada texto aprobado sólo difiere de la
-grabación en valores entre comillas cambiados por `"<env variable>"`.
+el conjunto aprobado (`co-0051`, `co-0053`, `co-0054`, decisión Q-CFG-37; `co-0064`, `co-0065`, decisión Q-CFG-39) y que
+cada texto aprobado sólo difiere de la grabación en valores que contienen la variable cambiados por `<env variable>`.
 
 ## Casos marcados
 
 `co-0051` (`${X}s`), `co-0053` (`y = ${X}s`, `x = ${y}${y}`) y `co-0054` (`[q${X}, ${X}]`). La salida aprobada es la
 grabada con sólo los valores que contienen la variable cambiados por `"<env variable>"`; comentarios de origen iguales.
 Con la grabación sin marca, `recorded_config_origin_cases_match_pekko` falla en `co-0051`; marcada, pasa.
+
+`co-0064` y `co-0065` (`Display` de `Deploy`, Q-CFG-39) son los otros dos marcados; `co-0066` es el control sin variables
+y no está marcado.

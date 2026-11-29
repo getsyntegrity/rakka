@@ -3428,7 +3428,7 @@ Falta para cerrar: (1) `util::frequency_sketch`, `util::recency_list` y `util::t
 
 **Actualización 2026-11-28 (origen de entorno).** `env variables` y `merge of ...` coinciden (casos `co-*`). Sigue `partial`: el contrato nombra la unidad `m` y ningún caso grabado la usa (`docs/evidence/config-env-rows.md`).
 
-**Actualización 2026-11-28 (unidad `m`).** `co-0057` a `co-0063` graban `m` y los nombres largos con `getDuration`; la fila pasa a `done` (Q-CFG-38, `proposed`).
+**Actualización 2026-11-28 (unidad `m`).** `co-0057` a `co-0063` graban `m` y los nombres largos con `getDuration`; la fila pasa a `done` (Q-CFG-38, registrada en `owner-decisions.tsv`). La última revisión independiente (transmitida por el agente coordinador) concluyó que AC-CFG-017.2, .3, .4 y .5 pueden estar `done`.
 
 ## AC-CFG-017.3 — Tamaños en memoria: `128 KiB`, `K`, `kB`, `MB`, número sin unidad = bytes; `KB` falla
 
@@ -3466,7 +3466,7 @@ Falta para cerrar: (1) `util::frequency_sketch`, `util::recency_list` y `util::t
 
 **Actualización 2026-11-28 (instrucción del Owner, citada en AC-CFG-001): «Autorizo que AC-CFG-001 sea responsable de la verificación del origen de archivos correspondiente a CFG-017...».** La verificación del origen de archivo pasa a **AC-CFG-001 A6.3**; esta fila ya no la exige. Sigue `partial` sólo por el origen de entorno (Q-CFG-15 (a)): el error de un getter sobre un valor de variable de entorno es `env variables: ...` en Typesafe Config 1.4.9 (sondeo puntual, no grabado) y `String: 0: ...` en Rust.
 
-**Actualización 2026-11-28 (origen de entorno).** Pasa a `done` (Q-CFG-38, `proposed`): tabla de cláusulas y dependencias en `docs/evidence/config-env-rows.md`. Revisión independiente pendiente.
+**Actualización 2026-11-28 (origen de entorno).** Pasa a `done` (Q-CFG-38, registrada en `owner-decisions.tsv`): tabla de cláusulas y dependencias en `docs/evidence/config-env-rows.md`. La última revisión independiente (transmitida por el agente coordinador) concluyó que AC-CFG-017.2, .3, .4 y .5 pueden estar `done`.
 
 ## AC-CFG-017.4 — Booleanos `on/off/yes/no/true/false` con y sin comillas; `ON`, `1`, `maybe` fallan
 
@@ -3504,7 +3504,7 @@ Falta para cerrar: (1) `util::frequency_sketch`, `util::recency_list` y `util::t
 
 **Actualización 2026-11-28 (instrucción del Owner, citada en AC-CFG-001): «Autorizo que AC-CFG-001 sea responsable de la verificación del origen de archivos correspondiente a CFG-017...».** La verificación del origen de archivo pasa a **AC-CFG-001 A6.4**; esta fila ya no la exige. Sigue `partial` sólo por el origen de entorno (Q-CFG-15 (a)): el error de un getter sobre un valor de variable de entorno es `env variables: ...` en Typesafe Config 1.4.9 (sondeo puntual, no grabado) y `String: 0: ...` en Rust.
 
-**Actualización 2026-11-28 (origen de entorno).** Pasa a `done` (Q-CFG-38, `proposed`): tabla de cláusulas y dependencias en `docs/evidence/config-env-rows.md`. Revisión independiente pendiente.
+**Actualización 2026-11-28 (origen de entorno).** Pasa a `done` (Q-CFG-38, registrada en `owner-decisions.tsv`): tabla de cláusulas y dependencias en `docs/evidence/config-env-rows.md`. La última revisión independiente (transmitida por el agente coordinador) concluyó que AC-CFG-017.2, .3, .4 y .5 pueden estar `done`.
 
 ## AC-CFG-017.5 — Literales que Pekko interpreta por su cuenta: `infinite`, `unlimited`, `forever`, `never`, `default`, `on/off` en log-dead-letters
 
@@ -3542,7 +3542,7 @@ Falta para cerrar: (1) `util::frequency_sketch`, `util::recency_list` y `util::t
 
 **Actualización 2026-11-28 (instrucción del Owner, citada en AC-CFG-001): «Autorizo que AC-CFG-001 sea responsable de la verificación del origen de archivos correspondiente a CFG-017...».** La verificación del origen de archivo pasa a **AC-CFG-001 A6.5**; esta fila ya no la exige. El origen de texto (SPECIAL-08) está ratificado por Q-CFG-15 (a). Sigue `partial` sólo por el origen de entorno: el error de un getter sobre un valor de variable de entorno es `env variables: ...` en Typesafe Config 1.4.9 (sondeo puntual, no grabado) y `String: 0: ...` en Rust.
 
-**Actualización 2026-11-28 (origen de entorno).** Pasa a `done` (Q-CFG-38, `proposed`): tabla de cláusulas y dependencias en `docs/evidence/config-env-rows.md`. Revisión independiente pendiente.
+**Actualización 2026-11-28 (origen de entorno).** Pasa a `done` (Q-CFG-38, registrada en `owner-decisions.tsv`): tabla de cláusulas y dependencias en `docs/evidence/config-env-rows.md`. La última revisión independiente (transmitida por el agente coordinador) concluyó que AC-CFG-017.2, .3, .4 y .5 pueden estar `done`.
 
 ## AC-CFG-017.6 — Includes: `include "version"` inexistente se ignora; `required(...)` inexistente falla
 
