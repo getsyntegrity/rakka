@@ -110,7 +110,8 @@ interrupted `receive`, and was a real divergence there until this slice. AC-SUP-
 that path: the JVM stack trace in the text of the report (Q-SUP-14); the nested `finally` of `finishTerminate`
 (`FaultHandling.scala:254-275`), of which `finish_terminate` contains only what `postStop` and `cleanUp` throw; and, by reading,
 unconfirmed, the `throwable_of` of `fail`, which no catch guards. The interrupted variant is not observed on the JVM (Rust test
-only; the probe above saw the report, and is no recorded case).
+only; the probe above saw the report, and is no recorded case). Later: the steps of `finishTerminate` run whatever the
+earlier ones threw (`classic-fault-propagation-red-green.md`, section 5).
 
 This is a reading, not an answer to Q-SUP-13, which stays `proposed`: AC-CELL-021 stays **`partial`** until the Owner answers
 it. Nothing else of the row is missing.

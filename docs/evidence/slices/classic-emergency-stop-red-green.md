@@ -106,7 +106,9 @@ warnings`: exit 0. The first recording came after the implementation; its RED is
 - The JVM stack trace appended for other exceptions (`stackTraceFor`) has no counterpart: Q-SUP-14 (proposed).
 - Pre-existing and unfixed: `finishTerminate` is a chain of nested `finally` (`FaultHandling.scala:254-275`);
   `finish_terminate` only contains what `postStop` and `cleanUp` throw. What a later step throws skips the rest, and in the
-  emergency stop also the forgetting of the children.
+  emergency stop also the forgetting of the children. Superseded in part: the dead-letter hand-over, the parent, the watchers
+  and the unwatch each run whatever the earlier ones threw, and the emergency stop forgets the children even then
+  (`classic-fault-propagation-red-green.md`, section 5).
 - `resume_unwind` of `emergency_stop` (the `finally` when stopping a child itself throws): no test reaches it.
 - An actor with no child (above).
 - By reading, unconfirmed, outside the emergency stop: a termination that never waits for children keeps the perpetrator of an

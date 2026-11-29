@@ -129,3 +129,27 @@ places that drop several references together (`terminate`'s `Children::Terminate
 
 Mutants, not run (Q-X-23): `emergency-stop-drops-the-children-under-one-guard` is new;
 `emergency-stop-drops-the-children-unguarded` was re-anchored.
+
+## 5. `finishTerminate` skipped the death notification (branch 6)
+
+The chain of nested `finally` of `finishTerminate` (`FaultHandling.scala:254-275`) was missing, as the emergency stop
+evidence had noted. It is needed for "no actor stays suspended": handing a leftover message to dead letters publishes on the
+terminating actor's thread; if that throws, `finish_terminate` skipped the `DeathWatchNotification` to the parent, so a parent
+that waits for that child (stop, restart, creation) waits suspended for good, and skipped the notice to the watchers. RED:
+
+```
+test a_dead_letter_that_cannot_be_published_while_terminating_does_not_leave_the_parent_waiting ... FAILED
+timed out waiting for a terminated
+```
+
+The mailbox hand-over, the parent notification, the watchers and the unwatch now each run whatever the earlier ones threw,
+and the last thing thrown goes on afterwards (to `systemInvoke`'s catch, as in Pekko); the emergency stop forgets its
+children even then. GREEN: 6 passed. Same pathological trigger as section 2. Recorded
+`fp-dead-letter-fails-while-terminating` (5 identical runs on JDK 17): "a" and then "p" terminate, the watcher gets both, no
+`Error`, no supervision decision.
+
+Not covered by a test: a throw from the parent notification, from a watcher notification (the later watchers are then not
+told, as in Pekko's `foreach`) or from the unwatch; `postStop`'s own report and the lifecycle `Debug` were already guarded.
+
+Mutants, not run (Q-X-23): `a-dead-letter-that-throws-skips-the-death-notification` is new; `emergency-stop-does-not-terminate`
+and `emergency-stop-forgets-the-children-before-post-stop` were re-anchored.
