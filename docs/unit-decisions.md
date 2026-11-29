@@ -507,10 +507,11 @@
 
 ## P31 ASK
 
-17 filas; 7 decisiones distintas en sus filas: 3 respondidas, 0 bloqueantes, 4 propuestas.
+17 filas; 8 decisiones distintas en sus filas: 4 respondidas, 0 bloqueantes, 4 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
+| Q-UTIL-29 | accepted (2026-11-29): Las aserciones de Ask se trasladan a su contrato correspondiente, sin perder trazabilidad. «Autorizo trasladar las aserciones de Ask a su contrato… | 1: AC-ASK-001.3 | — | — | `classic-foundation` |
 | Q-X-3 | accepted (2026-11-18): aceptar (A). | 4: AC-ASK-001.1, AC-ASK-001.2, AC-ASK-001.3, AC-ASK-003 | — | — | `transversal` |
 | Q-X-4 | accepted_with_changes (2026-11-18): aceptar (A). virtualize y virtual-thread-start-number se aceptan y se ignoran con un warning. minimum-runnable sigue el default de 2.0.0 (-1). | 4: AC-ASK-001.1, AC-ASK-001.3, AC-ASK-006, AC-ASK-009.2 | — | — | `transversal` |
 | Q-X-5 | accepted_with_changes (2026-11-18): aceptar (A). Documentar que con panic=abort no hay supervisión de panics. | 3: AC-ASK-006, AC-ASK-009.1, AC-ASK-009.3 | — | — | `transversal` |
@@ -1155,4 +1156,4 @@ Una agrupación (estado `group`) no admite respuesta ni impide cerrar. Estas fil
 
 ## Totales
 
-Total de pares unidad–decisión: 598 (312 respondidas, 0 bloqueantes, 286 propuestas).
+Total de pares unidad–decisión: 599 (313 respondidas, 0 bloqueantes, 286 propuestas).
