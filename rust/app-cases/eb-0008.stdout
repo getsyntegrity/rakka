@@ -1,0 +1,1 @@
+EB-08 sub s#1 a; sub s#2 a; pub a; unsub s#3 a; pub a; sub s#4 b; sub s#5 c; unsuball s#6; pub b; pub c -> true | false | [s#1<-a] | true | [] | true | true | () | [] | []

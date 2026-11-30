@@ -1,0 +1,1 @@
+str | x = "a"\u001C"b" -> ok a\u001Cb

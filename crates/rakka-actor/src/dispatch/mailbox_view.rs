@@ -23,6 +23,7 @@ pub(crate) struct ActorCellView {
     pub(crate) is_scheduled: bool,
     /// `mailbox.isSuspended`.
     pub(crate) is_suspended: bool,
-    /// `currentMessage`: the user message being processed, or the one that failed; `None` after a successful one.
+    /// `currentMessage`: the message being processed, or the one that failed. It is not always a user message: after a
+    /// child's failure was handled it stays that `Failed` envelope. `None` after a successful user message.
     pub(crate) current_message: Option<AnyMessage>,
 }
