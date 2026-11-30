@@ -30,6 +30,7 @@ mod provider_selection_cases;
 mod refusing;
 mod scenario;
 mod scheduler_cases;
+mod serialization_cases;
 mod structures_cases;
 mod text_escape;
 mod util_core_cases;
@@ -176,6 +177,10 @@ fn main() -> ExitCode {
         "config-origin-ids" => print_ids(&mut out, config_origin_cases::rust_lines()),
         "config-origin-case" => {
             return oracle_case(&mut out, &input, config_origin_cases::rust_lines());
+        }
+        "serialization-ids" => print_ids(&mut out, serialization_cases::rust_lines()),
+        "serialization-case" => {
+            return oracle_case(&mut out, &input, serialization_cases::rust_lines());
         }
         "dynamic-access-ids" => print_ids(&mut out, dynamic_access_cases::rust_lines()),
         "dynamic-access-all" => {

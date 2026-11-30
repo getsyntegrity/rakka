@@ -2534,6 +2534,67 @@ sc-0016	scheduler	SCH-FR-03 at a fixed rate: an initial delay of zero sends at o
 sc-0017	scheduler	SCH-FR-04 at a fixed rate: the interval is checked as the delay of a fixed-delay repetition
 sc-0018	scheduler	SCH-FR-05 at a fixed rate: a repetition cancelled after the initial delay has sent once and sends no more
 sc-0019	scheduler	SCH-FR-06 at a fixed rate: a target that stops between two sends gets one more and the repetition ends uncancelled
+se-0001	serialization	LONG-0
+se-0002	serialization	LONG-1
+se-0003	serialization	LONG--1
+se-0004	serialization	LONG-258
+se-0005	serialization	LONG--9223372036854775808
+se-0006	serialization	LONG-9223372036854775807
+se-0007	serialization	INT-0
+se-0008	serialization	INT-1
+se-0009	serialization	INT--1
+se-0010	serialization	INT-258
+se-0011	serialization	INT--2147483648
+se-0012	serialization	INT-2147483647
+se-0013	serialization	STR-[]
+se-0014	serialization	STR-[hello]
+se-0015	serialization	STR-[\u00E1rv\u00EDz]
+se-0016	serialization	BOOL-true
+se-0017	serialization	BOOL-false
+se-0018	serialization	BYTESTRING-abc
+se-0019	serialization	BYTES-abc
+se-0020	serialization	NULL
+se-0021	serialization	UTF8-61ff
+se-0022	serialization	UTF8-c3
+se-0023	serialization	UTF8-e282
+se-0024	serialization	UTF8-e28261
+se-0025	serialization	UTF8-eda080
+se-0026	serialization	UTF8-f0808080
+se-0027	serialization	UTF8-c0af
+se-0028	serialization	UTF8-f4908080
+se-0029	serialization	UTF8-80bf
+se-0030	serialization	READ-long-short
+se-0031	serialization	READ-long-extra
+se-0032	serialization	READ-int-short
+se-0033	serialization	READ-int-extra
+se-0034	serialization	READ-bool-ff
+se-0035	serialization	READ-bool-empty
+se-0036	serialization	READ-bool-extra
+se-0037	serialization	WRITE-bool-string
+se-0038	serialization	BUFFER-long
+se-0039	serialization	BUFFER-long-overflow
+se-0040	serialization	BUFFER-int
+se-0041	serialization	BUFFER-string-overflow
+se-0042	serialization	BUFFER-bytestring-overflow
+se-0043	serialization	RESOLVE-marker-class
+se-0044	serialization	RESOLVE-superclass
+se-0045	serialization	RESOLVE-subclass
+se-0046	serialization	RESOLVE-sub-subclass
+se-0047	serialization	RESOLVE-unbound
+se-0048	serialization	MANIFEST-included
+se-0049	serialization	MANIFEST-empty
+se-0050	serialization	MANIFEST-unused
+se-0051	serialization	MANIFEST-unknown
+se-0052	serialization	ID-unknown
+se-0053	serialization	ID-unknown-buffer
+se-0054	serialization	NEST-at-limit
+se-0055	serialization	NEST-beyond-limit
+se-0056	serialization	NEST-after-failure
+se-0057	serialization	LOAD-unknown-serializer
+se-0058	serialization	LOAD-unknown-class
+se-0059	serialization	LOAD-unknown-alias
+se-0060	serialization	LOAD-duplicate-identifier
+se-0061	serialization	LOAD-identifier-zero
 co-0001	config-origin	dur | x = ${RAKKA_ENV_TEXT}
 co-0002	config-origin	dur | x = ${RAKKA_ENV_EMPTY}
 co-0003	config-origin	dur | x = ${RAKKA_ENV_INFINITE}

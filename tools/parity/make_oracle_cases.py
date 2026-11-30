@@ -13,7 +13,7 @@ import json, os, subprocess, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 RUST = os.path.join(ROOT, "target", "release", "examples", "classic-parity")
 ORACLE = os.path.join(ROOT, "oracle", "run.sh")
-FAMILIES = {"path-address": "pa", "util-core": "uc", "config-hocon": "ch", "config-settings": "cs", "dynamic-access": "da", "provider-selection": "ps", "actor-system-setup": "as", "deploy": "dp", "deployer": "dr", "deployer-settings": "ds", "mailbox": "mb", "scheduler": "sc", "config-origin": "co"}
+FAMILIES = {"path-address": "pa", "util-core": "uc", "config-hocon": "ch", "config-settings": "cs", "dynamic-access": "da", "provider-selection": "ps", "actor-system-setup": "as", "deploy": "dp", "deployer": "dr", "deployer-settings": "ds", "mailbox": "mb", "scheduler": "sc", "serialization": "se", "config-origin": "co"}
 # the environment a family's cases are recorded and replayed with (ConfigOriginOracle.ENVIRONMENT)
 ENVIRONMENTS = {"config-origin": {"RAKKA_ENV_TEXT": "abc", "RAKKA_ENV_EMPTY": "", "RAKKA_ENV_BIG": "3000000000",
                                   "RAKKA_ENV_NEG": "-1", "RAKKA_ENV_INFINITE": "infinite", "RAKKA_ENV_UNLIMITED": "unlimited"}}
