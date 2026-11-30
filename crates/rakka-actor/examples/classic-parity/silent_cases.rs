@@ -1,12 +1,13 @@
 // Derived from Apache Pekko 2.0.0 actor/src/main/scala/org/apache/pekko/actor/ActorRef.scala (Apache-2.0).
 //! The `silent` command: drives Rakka as `SilentOracle.java` drives Pekko; stdin is the name of one scenario.
 
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
 use rakka_actor::actor::system::ActorSystem;
+use rakka_actor::config::Config;
 use rakka_actor::dispatch::Terminated;
 use rakka_actor::event::{Channel, DeadLetter};
 
@@ -152,6 +153,128 @@ fn create_loads_application_config(log: &Log) -> Result<(), String> {
     create_with(log, "a bad value", "app", Some(soon))
 }
 
+const DEFAULT_DISPATCHER: &str = "pekko.actor.default-dispatcher.";
+
+/// What the reporters took, and the latch that releases the ones holding their thread.
+#[derive(Clone, Default)]
+struct Held {
+    taken: Log,
+    released: Arc<(Mutex<bool>, Condvar)>,
+}
+
+impl Held {
+    fn release(&self) {
+        *self.released.0.lock().unwrap() = true;
+        self.released.1.notify_all();
+    }
+
+    fn taken(&self) -> Vec<String> {
+        self.taken.0.lock().unwrap().clone()
+    }
+}
+
+/// Reports each message it takes; `hold` keeps its thread until the latch opens.
+struct Reporter(Held);
+
+impl Actor for Reporter {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+        let message = msg.downcast_ref::<String>().cloned().unwrap_or_default();
+        let name = ctx.self_ref().path().name().to_owned();
+        self.0
+            .taken
+            .line(format!("{name}{}", message.replace("hold", "")));
+        if message == "hold" {
+            let (lock, opened) = &*self.0.released;
+            let guard = lock.lock().unwrap();
+            drop(opened.wait_timeout_while(guard, WAIT, |released| !*released));
+        }
+        true
+    }
+}
+
+fn configured(name: &str, config: &str) -> Result<ActorSystem, String> {
+    let config = Config::parse_string(config).map_err(|e| e.to_string())?;
+    ActorSystem::create_from_config(name, config).map_err(|e| e.to_string())
+}
+
+fn reporter(system: &ActorSystem, held: &Held, name: &str) -> Result<ActorRef, String> {
+    let held = held.clone();
+    let props = Props::new(move || Reporter(held.clone()));
+    system
+        .actor_of_named(props, name)
+        .map_err(|e| e.to_string())
+}
+
+fn send(to: &ActorRef, message: &str) {
+    to.tell(message.to_owned(), None);
+}
+
+/// How many actors of six that never give their thread back get to run.
+fn parallelism(log: &Log, label: &str, config: &str) -> Result<(), String> {
+    let system = configured("par", config)?;
+    let held = Held::default();
+    for i in 0..6 {
+        send(&reporter(&system, &held, &format!("a{i}"))?, "hold");
+    }
+    std::thread::sleep(Duration::from_millis(600));
+    log.line(format!("{label}: running={}", held.taken().len()));
+    held.release();
+    held.taken.await_lines(6)?;
+    terminate(&system)
+}
+
+/// The order in which one thread takes four messages of each of two actors.
+fn throughput(log: &Log, throughput: usize) -> Result<(), String> {
+    let config = format!(
+        "{DEFAULT_DISPATCHER}executor = thread-pool-executor\n\
+         {DEFAULT_DISPATCHER}thread-pool-executor.fixed-pool-size = 1\n\
+         {DEFAULT_DISPATCHER}throughput = {throughput}"
+    );
+    let system = configured("thr", &config)?;
+    let held = Held::default();
+    let gate = reporter(&system, &held, "g")?;
+    let a = reporter(&system, &held, "a")?;
+    let b = reporter(&system, &held, "b")?;
+    send(&a, "0");
+    send(&b, "0");
+    held.taken.await_lines(2)?;
+    std::thread::sleep(Duration::from_millis(100));
+    held.taken.0.lock().unwrap().clear();
+    send(&gate, "hold");
+    held.taken.await_lines(1)?;
+    for to in [&a, &b] {
+        for i in 1..=4 {
+            send(to, &i.to_string());
+        }
+    }
+    held.release();
+    held.taken.await_lines(9)?;
+    let order = held.taken()[1..9].join(" ");
+    log.line(format!("throughput {throughput}: {order}"));
+    terminate(&system)
+}
+
+fn default_dispatcher_config(log: &Log) -> Result<(), String> {
+    let fork_join = format!("{DEFAULT_DISPATCHER}fork-join-executor.");
+    parallelism(
+        log,
+        "fork-join 2",
+        &format!("{fork_join}parallelism-min = 2\n{fork_join}parallelism-max = 2"),
+    )?;
+    let factor = format!(
+        "{fork_join}parallelism-min = 1\n{fork_join}parallelism-factor = 100.0\n\
+         {fork_join}parallelism-max = 3"
+    );
+    parallelism(log, "fork-join factor", &factor)?;
+    let pool = format!(
+        "{DEFAULT_DISPATCHER}executor = thread-pool-executor\n\
+         {DEFAULT_DISPATCHER}thread-pool-executor.fixed-pool-size = 4"
+    );
+    parallelism(log, "thread pool 4", &pool)?;
+    throughput(log, 1)?;
+    throughput(log, 3)
+}
+
 /// The scenarios that change the working directory: only a process of their own may run them.
 #[allow(dead_code)] // read by `recorded_pekko.rs`, not by the command line
 pub const NEEDS_OWN_PROCESS: &[&str] = &["create-loads-application-config"];
@@ -160,6 +283,7 @@ pub fn run(input: &str) -> Result<String, String> {
     let log = Log::default();
     match input.trim() {
         "watch-missed-selection" => watch_missed_selection(&log)?,
+        "default-dispatcher-config" => default_dispatcher_config(&log)?,
         "create-loads-application-config" => create_loads_application_config(&log)?,
         other => return Err(format!("unknown scenario {other}")),
     }

@@ -1,0 +1,1 @@
+{"lines":["fork-join 2: running=2","fork-join factor: running=3","thread pool 4: running=4","throughput 1: a1 b1 a2 b2 a3 b3 a4 b4","throughput 3: a1 a2 a3 b1 b2 b3 a4 b4"]}
