@@ -3505,3 +3505,17 @@ sdl-pill-pending-close	scenario-suppressed-dead-letters	AC-CELL-011,AC-CELL-013.
 sdl-notice-dead-watcher	scenario-suppressed-dead-letters	AC-CELL-013.3	cited
 sdl-user-marker	scenario-suppressed-dead-letters	AC-REF-016	cited
 sdl-cleanup-keeps-sender	scenario-suppressed-dead-letters	AC-CELL-013.3,AC-MBX-021	cited
+bc-ctor-pop-keeps-one	scenario-become	AC-CELL-005	cited
+bc-ctor-push-unbecome	scenario-become	AC-CELL-005	cited
+bc-ctor-replaces	scenario-become	AC-CELL-005	cited
+bc-ctor-stack-popped	scenario-become	AC-CELL-005	cited
+bc-ctor-unbecome	scenario-become	AC-CELL-005	cited
+bc-restart-clears	scenario-become	AC-CELL-005	cited
+bc-restart-ctor-again	scenario-become	AC-CELL-005	cited
+bc-restart-push-pop	scenario-become	AC-CELL-005	cited
+bc-restart-unbecome	scenario-become	AC-CELL-005	cited
+bc-resume-keeps	scenario-become	AC-CELL-005	cited
+bc-stack-and-discard	scenario-become	AC-CELL-005	cited
+bc-swap-and-revert	scenario-become	AC-CELL-005	cited
+bh-hooks-become	scenario-become	AC-CELL-022	cited
+bh-hooks-lifecycle	scenario-become	AC-CELL-022	cited
