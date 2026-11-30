@@ -85,6 +85,8 @@ EX-03 PekkoException(boom, cause)
 EX-04 ConfigurationException(bad)
 EX-05 ConfigurationException(bad, cause)
 EX-06 PekkoException(msg, null)
+EX-07 PekkoException chain of 200000 causes
+EX-08 ConfigurationException chain of 200000 causes
 EX-SUB ConfigurationException isA PekkoException
 EX-NULL PekkoException(null)
 TO-06N eq Timeout(-1000 ms) Timeout(-1 s)

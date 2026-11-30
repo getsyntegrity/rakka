@@ -173,6 +173,18 @@ fn exception(class: &str, message: &str, cause: Option<String>) -> String {
     ok(format!("class=[{class}] msg=[{message}] cause={cause}"))
 }
 
+/// Far more causes than a stack holds frames for.
+const CHAIN_LINKS: usize = 200_000;
+
+/// The class of an exception, how many causes follow it and the message of the last.
+fn long_chain(class: &str, top: &(dyn std::error::Error + 'static)) -> String {
+    let (mut last, mut depth) = (top, 0);
+    while let Some(cause) = last.source() {
+        (last, depth) = (cause, depth + 1);
+    }
+    ok(format!("class=[{class}] depth={depth} root=[{last}]"))
+}
+
 pub fn rust_lines() -> Vec<(String, String)> {
     rust_lines_for(None)
 }
@@ -416,6 +428,22 @@ pub fn rust_lines_for(only: Option<&str>) -> Vec<(String, String)> {
     case(
         "EX-06 PekkoException(msg, null)".into(),
         exception(e.java_class(), e.message(), None),
+    );
+    let mut chain = PekkoException::with_cause("link", std::io::Error::other("root"));
+    for _ in 1..CHAIN_LINKS {
+        chain = PekkoException::with_cause("link", chain);
+    }
+    case(
+        "EX-07 PekkoException chain of 200000 causes".into(),
+        long_chain(chain.java_class(), &chain),
+    );
+    let mut chain = ConfigurationException::with_cause("link", std::io::Error::other("root"));
+    for _ in 1..CHAIN_LINKS {
+        chain = ConfigurationException::with_cause("link", chain);
+    }
+    case(
+        "EX-08 ConfigurationException chain of 200000 causes".into(),
+        long_chain(chain.java_class(), &chain),
     );
 
     // ---- Glob (AC-UTIL-016.6), slice P05
