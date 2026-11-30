@@ -568,7 +568,7 @@ Orden **derivado** de las dependencias declaradas en las tablas de cada ola (esa
 - **Resultado verificable:** Watch/unwatch, Terminated, death pact, unhandled y entrega a celda terminada.
 - **Filas (13; impl: pending 13):** asignacion explicita en `docs/unit-rows.tsv`: AC-DW-001, AC-DW-002, AC-DW-003, AC-DW-004, AC-DW-005, AC-DW-006, AC-DW-007, AC-DW-011, AC-DW-012, AC-CELL-004, AC-CELL-013.3, AC-CELL-025, AC-EVT-010.
 - **Exclusiones/costuras:** Resuelve R1(a): DW-002 + CELL-013.3 juntas; CELL-004 + DW-007 juntas.
-- **Decisiones:** 12 distintas en sus filas; respondidas: 9 (ver detalle); propuestas sin respuesta: Q-DW-1, Q-DW-2, Q-EVT-8. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P23). <!-- generated:unit-decisions -->
+- **Decisiones:** 13 distintas en sus filas; respondidas: 10 (ver detalle); propuestas sin respuesta: Q-DW-1, Q-DW-2, Q-EVT-8. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P23). <!-- generated:unit-decisions -->
 - **Dependencias:** P11, P17, P20, P22.
 - **Archivos previstos:** `crates/rakka-actor/src/actor/{deathwatch,unhandled}.rs` (nuevos; nombres orientativos).
 - **Tests/oraculo:** DeathWatchSpec 1:1 (oraculo por comportamiento).
@@ -602,7 +602,7 @@ Orden **derivado** de las dependencias declaradas en las tablas de cada ola (esa
 - **Resultado verificable:** ActorSystem: constructores, arranque, jerarquia de guardianes y guardian de usuario.
 - **Filas (12; impl: pending 12):** asignacion explicita en `docs/unit-rows.tsv`: AC-SYS-001.1, AC-SYS-001.2, AC-SYS-002, AC-SYS-003.1, AC-SYS-003.2, AC-SYS-007, AC-SYS-008, AC-SYS-009, AC-SYS-013, AC-SYS-020, AC-SYS-023, AC-SUP-014.
 - **Exclusiones/costuras:** Costura SYS-S1: hooks de terminacion via trait TerminationHooks (P39); registro de extensiones via ExtensionRegistry (P30). (2026-11-01) Declara P67 (AC-SYS-020 consume util.Version, 005.2); AC-SYS-020 -> AC-UTIL-016.9 (P72) es una costura hacia adelante.
-- **Decisiones:** 13 distintas en sus filas; respondidas: 8 (ver detalle); propuestas sin respuesta: Q-CFG-31, Q-CFG-32, Q-SYS-3, Q-SYS-4, Q-SYS-6. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P25). <!-- generated:unit-decisions -->
+- **Decisiones:** 14 distintas en sus filas; respondidas: 9 (ver detalle); propuestas sin respuesta: Q-CFG-31, Q-CFG-32, Q-SYS-3, Q-SYS-4, Q-SYS-6. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P25). <!-- generated:unit-decisions -->
 - **Dependencias:** P10, P16, P20, P22, P23, P67.
 - **Archivos previstos:** `crates/rakka-actor/src/system/{system,guardians}.rs` (nuevos; nombres orientativos).
 - **Tests/oraculo:** ActorSystemSpec parcial + oraculo.
@@ -866,7 +866,7 @@ Orden **derivado** de las dependencias declaradas en las tablas de cada ola (esa
 - **Resultado verificable:** TestKit/TestProbe, EventFilter, TestFSMRef, utilidades y SocketUtil.
 - **Filas (22; impl: pending 22):** asignacion explicita en `docs/unit-rows.tsv`: AC-TK-001.2, AC-TK-001.3, AC-TK-001.4, AC-TK-001.5, AC-TK-002.1, AC-TK-002.2, AC-TK-002.3, AC-TK-003, AC-TK-004, AC-TK-005.1, AC-TK-005.2, AC-TK-005.3, AC-TK-007, AC-TK-009, AC-TK-010, AC-TK-011, AC-TK-012.1, AC-TK-012.2, AC-TK-013, AC-TK-014, AC-TK-015, AC-TK-017.
 - **Exclusiones/costuras:** TK-011 (javadsl) tras P46.
-- **Decisiones:** 14 distintas en sus filas; respondidas: Q-TK-1, Q-X-2, Q-X-3, Q-X-5, Q-X-7; propuestas sin respuesta: 9 (ver detalle). Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P45). <!-- generated:unit-decisions -->
+- **Decisiones:** 15 distintas en sus filas; respondidas: Q-TK-1, Q-X-2, Q-X-3, Q-X-30, Q-X-5, Q-X-7; propuestas sin respuesta: 9 (ver detalle). Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P45). <!-- generated:unit-decisions -->
 - **Dependencias:** P11, P23, P27, P34, P39, P44, P46.
 - **Archivos previstos:** `testkit/src/*.rs` relativo a un crate de testkit **que no existe y cuya ubicacion no esta decidida** (hoy solo existen `rakka-actor` y `rakka-actor-typed`; ver propuesta pendiente de ubicacion de los testkits).
 - **Tests/oraculo:** TestKitSpec 1:1.

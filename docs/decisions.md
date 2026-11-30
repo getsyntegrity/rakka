@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 316 decisiones: 0 bloqueantes, 196 propuestas, 81 aceptadas, 36 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 317 decisiones: 0 bloqueantes, 196 propuestas, 81 aceptadas, 37 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -3325,4 +3325,15 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Unidades afectadas:** todas
 - **Origen:** classic-foundation
 - **Respuesta del Owner:** Código eliminado en Pekko 2.0.0: se registra como removed_upstream. «Autorizo registrar el código eliminado de Pekko 2.0.0 como removed_upstream, previa verificación individual. No lo contabilices como funcionalidad migrada ni modifiques unilateralmente el denominador oficial.» Registrada en representación del Owner por su instrucción. (Owner (instrucción en la sesión), 2026-11-30)
+
+### Q-X-30 — Separación entre comportamiento productivo e infraestructura de pruebas (Warning de TestEventListener)
+
+- **Estado:** aceptada con cambios
+- **Evidencia:** docs/inventory/contracts/ (AC-CELL-004, AC-SYS-003.1, AC-TK-005.3)
+- **Alternativas:** (a) asignar a AC-TK-005.3 lo que produce sólo la infraestructura de pruebas, con verificación por fila y la obligación conservada / (b) exigirlo en la fila productiva
+- **Recomendación:** Decidida por el Owner (2026-11-30, owner-decisions.tsv): (a).
+- **Filas afectadas:** AC-CELL-004 ; AC-SYS-003.1 ; AC-TK-005.3
+- **Unidades afectadas:** CELL ; SYS ; TK
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Separación entre comportamiento productivo e infraestructura de pruebas (Warning de TestEventListener). «Autorizo la reasignación de la línea Warning generada específicamente por TestEventListener a AC-TK-005.3. Aplicá el criterio de separación de responsabilidades semánticas: Verificá contra el código Scala de Pekko 2.0.0 que el Warning es responsabilidad exclusiva de TestEventListener. Demostrá que AC-CELL-004 y AC-SYS-003.1 satisfacen todas sus restantes cláusulas aplicables. Conservá la evidencia original y la trazabilidad hacia AC-TK-005.3. No elimines la obligación de verificar ese comportamiento cuando migremos TestKit. No excluyas los Warning producidos por el runtime de Actor Classic. Registrá la decisión en owner-decisions.tsv. Si ambas filas satisfacen estos criterios, autorizo su cierre. Generalizo este criterio a otros casos equivalentes donde exista una separación demostrable entre el comportamiento productivo y la infraestructura de pruebas.» «No detengas el desarrollo ni esperes nuevas confirmaciones para casos equivalentes que cumplan estrictamente este criterio.» Registrada en representación del Owner por su instrucción. (Owner (instrucción en la sesión), 2026-11-30)
 
