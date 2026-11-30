@@ -1283,9 +1283,9 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 
 - **Estado:** propuesta (sin decisión del Owner)
 - **Evidencia:** Serializer.scala:432-460; SerializeSpec.scala:245-250
-- **Alternativas:** (a) no aplicable: None sólo en find_serializer_for y () como resultado de NullSerializer; toBinary(null)=null de ByteArraySerializer no se puede expresar; (b) Option en todo el SPI; (c) mantener partial
+- **Alternativas:** (a) no aplicable: None sólo en find_serializer_for y () como resultado de NullSerializer; toBinary(null)=null de ByteArraySerializer no se puede expresar, ni null en LongSerializer/IntSerializer, que en Pekko da 8/4 bytes a cero, también en la forma buffer (oráculo se: NULL-long, NULL-long-buffer, NULL-int, NULL-int-buffer); (b) Option en todo el SPI; (c) mantener partial
 - **Recomendación:** (a)
-- **Filas afectadas:** AC-SER-002 ; AC-SER-003.1
+- **Filas afectadas:** AC-SER-002 ; AC-SER-003.1 ; AC-SER-003.2
 - **Unidades afectadas:** SER
 - **Origen:** classic-io-ser
 

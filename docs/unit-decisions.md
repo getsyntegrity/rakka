@@ -683,7 +683,7 @@
 | Q-SER-1 | accepted (2026-11-18): aceptar (a)+(c), incluido el comportamiento de 2.0.0 con includeManifest=false. El typo "synch" se copia por compatibilidad de configuración. | 7: AC-SER-001.1, AC-SER-001.2, AC-SER-001.3, AC-SER-002, AC-SER-003.2, AC-SER-003.3 … (+1) | — | — | `classic-io-ser` |
 | Q-X-1 | accepted_with_changes (2026-11-18): aceptar (A) (parser HOCON propio). Condición: antes de implementar P07, ampliar el golden con las claves del reference.conf de 2.0.0. | 2: AC-SER-010, AC-SER-011 | — | — | `transversal` |
 | Q-X-2 | accepted_with_changes (2026-11-18): aceptar (A). El error de nombre no registrado es ConfigurationException del crate, como en Pekko. | 3: AC-SER-001.1, AC-SER-001.2, AC-SER-005 | — | — | `transversal` |
-| Q-X-25 | accepted (2026-11-29): Cierre por dependencias semánticas específicas, generalizado a todo el inventario Classic. «Generalizo este criterio a todo el inventario Classic. Un contrato… | 3: AC-SER-003.2, AC-SER-003.3, AC-SER-009 | — | — | `classic-foundation` |
+| Q-X-25 | accepted (2026-11-29): Cierre por dependencias semánticas específicas, generalizado a todo el inventario Classic. «Generalizo este criterio a todo el inventario Classic. Un contrato… | 2: AC-SER-003.3, AC-SER-009 | — | — | `classic-foundation` |
 | Q-X-3 | accepted (2026-11-18): aceptar (A). | 2: AC-SER-002, AC-SER-003.3 | — | — | `transversal` |
 | Q-X-4 | accepted_with_changes (2026-11-18): aceptar (A). virtualize y virtual-thread-start-number se aceptan y se ignoran con un warning. minimum-runnable sigue el default de 2.0.0 (-1). | 1: AC-SER-006 | — | — | `transversal` |
 | Q-X-6 | accepted (2026-11-18): aceptar (A). | 1: AC-SER-001.1 | — | — | `transversal` |
@@ -692,7 +692,7 @@
 | Q-SER-3 | propuesta | 1: AC-SER-001.3 | — | — | `classic-io-ser` |
 | Q-SER-5 | propuesta | 1: AC-SER-006 | — | — | `classic-io-ser` |
 | Q-SER-6 | propuesta | 3: AC-SER-001.2, AC-SER-010, AC-SER-012 | — | — | `classic-io-ser` |
-| Q-SER-7 | propuesta | 2: AC-SER-002, AC-SER-003.1 | — | — | `classic-io-ser` |
+| Q-SER-7 | propuesta | 3: AC-SER-002, AC-SER-003.1, AC-SER-003.2 | — | — | `classic-io-ser` |
 | Q-SER-8 | propuesta | 1: AC-SER-003.4 | — | — | `classic-io-ser` |
 
 ## P41 SER-SISTEMA

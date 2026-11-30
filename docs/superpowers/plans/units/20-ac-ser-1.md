@@ -1,12 +1,12 @@
 # Spec 20 — AC-SER (1/1)
 
-**Estado:** pendiente de decisiones propuestas. **Filas:** 20. **Tareas:** 4 (máximo 5). **Ejecutar con:** `superpowers:test-driven-development` por comportamiento y `superpowers:verification-before-completion` al cerrar.
+**Estado:** pendiente de decisiones propuestas. **Filas:** 21. **Tareas:** 4 (máximo 5). **Ejecutar con:** `superpowers:test-driven-development` por comportamiento y `superpowers:verification-before-completion` al cerrar.
 
 ## Alcance y exclusiones
 
 Entra: las filas listadas en la tabla de trazabilidad (inventario `docs/inventory/actor-classic.tsv`). Exclusiones: ninguna fila se excluye; lo que no figura acá pertenece a otra spec (ver `docs/implementation-order.md`). Una exclusión sólo puede venir de una autorización explícita del Owner registrada en `docs/decisions.md`.
 
-Filas ya `done` en esta unidad (no se reabren): AC-SER-003.2, AC-SER-003.3, AC-SER-009.
+Filas ya `done` en esta unidad (no se reabren): AC-SER-003.3, AC-SER-009.
 
 ## Prerrequisitos
 
@@ -30,34 +30,34 @@ casos rust-anything contra Pekko 2.0.0 (JDK 17) con `oracle/` y `tools/parity/` 
 
 ### Tarea 1: Resolución de serializador por clase: serializerFor/findSerializerFor, bindings… (+5 filas)
 
-Filas: AC-SER-001.1, AC-SER-001.2, AC-SER-001.3, AC-SER-002, AC-SER-003.1, AC-SER-003.4. Contratos y aserciones: `docs/inventory/contracts/classic-io-ser.md` (bloque de cada fila; sección **Aserciones**).
+Filas: AC-SER-001.1, AC-SER-001.2, AC-SER-001.3, AC-SER-002, AC-SER-003.1, AC-SER-003.2. Contratos y aserciones: `docs/inventory/contracts/classic-io-ser.md` (bloque de cada fila; sección **Aserciones**).
 
 1. **RED:** por cada aserción `A#` de las filas, escribir el test que la expresa con la interfaz pública y observar que falla por la razón correcta; guardar comando y salida del fallo en la descripción del PR.
 2. **GREEN:** el mínimo código de producción que lo hace pasar; guardar la salida verde.
 3. **REFACTOR:** con los tests en verde; sin cambiar comportamiento.
 4. Cada archivo Rust que traduzca un archivo de Pekko lleva el encabezado de `docs/upstream.md`.
 
-### Tarea 2: Tabla por defecto de reference.conf: serializers, serialization-bindings y… (+5 filas)
+### Tarea 2: BooleanSerializer (id 35): 1 byte, 0=false 1=true, rechaza otros valores (+5 filas)
 
-Filas: AC-SER-003.5, AC-SER-004.1, AC-SER-004.2, AC-SER-005, AC-SER-006, AC-SER-007.1. Contratos y aserciones: `docs/inventory/contracts/classic-io-ser.md` (bloque de cada fila; sección **Aserciones**).
-
-1. **RED:** por cada aserción `A#` de las filas, escribir el test que la expresa con la interfaz pública y observar que falla por la razón correcta; guardar comando y salida del fallo en la descripción del PR.
-2. **GREEN:** el mínimo código de producción que lo hace pasar; guardar la salida verde.
-3. **REFACTOR:** con los tests en verde; sin cambiar comportamiento.
-4. Cada archivo Rust que traduzca un archivo de Pekko lleva el encabezado de `docs/upstream.md`.
-
-### Tarea 3: Información de transporte (Serialization.Information, currentTransportInformation,… (+5 filas)
-
-Filas: AC-SER-007.2, AC-SER-008.1, AC-SER-008.2, AC-SER-010, AC-SER-011, AC-SER-012. Contratos y aserciones: `docs/inventory/contracts/classic-io-ser.md` (bloque de cada fila; sección **Aserciones**).
+Filas: AC-SER-003.4, AC-SER-003.5, AC-SER-004.1, AC-SER-004.2, AC-SER-005, AC-SER-006. Contratos y aserciones: `docs/inventory/contracts/classic-io-ser.md` (bloque de cada fila; sección **Aserciones**).
 
 1. **RED:** por cada aserción `A#` de las filas, escribir el test que la expresa con la interfaz pública y observar que falla por la razón correcta; guardar comando y salida del fallo en la descripción del PR.
 2. **GREEN:** el mínimo código de producción que lo hace pasar; guardar la salida verde.
 3. **REFACTOR:** con los tests en verde; sin cambiar comportamiento.
 4. Cada archivo Rust que traduzca un archivo de Pekko lleva el encabezado de `docs/upstream.md`.
 
-### Tarea 4: JavaSerializer habilitado: toBinary/fromBinary con ObjectStream y… (+1 filas)
+### Tarea 3: Serialization.serializedActorPath(actorRef): formato con la dirección de transporte actual (+5 filas)
 
-Filas: AC-SER-013, AC-SER-014. Contratos y aserciones: `docs/inventory/contracts/classic-io-ser.md` (bloque de cada fila; sección **Aserciones**).
+Filas: AC-SER-007.1, AC-SER-007.2, AC-SER-008.1, AC-SER-008.2, AC-SER-010, AC-SER-011. Contratos y aserciones: `docs/inventory/contracts/classic-io-ser.md` (bloque de cada fila; sección **Aserciones**).
+
+1. **RED:** por cada aserción `A#` de las filas, escribir el test que la expresa con la interfaz pública y observar que falla por la razón correcta; guardar comando y salida del fallo en la descripción del PR.
+2. **GREEN:** el mínimo código de producción que lo hace pasar; guardar la salida verde.
+3. **REFACTOR:** con los tests en verde; sin cambiar comportamiento.
+4. Cada archivo Rust que traduzca un archivo de Pekko lleva el encabezado de `docs/upstream.md`.
+
+### Tarea 4: pekko.serialization.protobuf.allowed-classes / whitelist-class (solo reference.conf; sin… (+2 filas)
+
+Filas: AC-SER-012, AC-SER-013, AC-SER-014. Contratos y aserciones: `docs/inventory/contracts/classic-io-ser.md` (bloque de cada fila; sección **Aserciones**).
 
 1. **RED:** por cada aserción `A#` de las filas, escribir el test que la expresa con la interfaz pública y observar que falla por la razón correcta; guardar comando y salida del fallo en la descripción del PR.
 2. **GREEN:** el mínimo código de producción que lo hace pasar; guardar la salida verde.
@@ -73,6 +73,7 @@ Filas: AC-SER-013, AC-SER-014. Contratos y aserciones: `docs/inventory/contracts
 | AC-SER-001.3 | Serialization.serialize/deserialize: por id+manifest, por clase y por… | `Serialization::{serialize, deserialize, deserialize_by_type, deserialize_buffer}` | actor-tests/src/test/scala/org/apache/pekko/serialization/SerializationSetupSpec.scala:10… | Q-SER-1, Q-SER-3 |
 | AC-SER-002 | SPI Serializer (identifier, toBinary, fromBinary, includeManifest),… | `trait Serializer { fn identifier(&self)->i32; fn to_binary(&self,&dyn… | actor-tests/src/test/scala/org/apache/pekko/serialization/SerializeSpec.scala:260-290 ;… | Q-SER-1, Q-SER-7, Q-X-3 |
 | AC-SER-003.1 | NullSerializer (id 0) y ByteArraySerializer (id 4, binding "[B") | `NullSerializer`, `BytesSerializer` | actor-tests/src/test/scala/org/apache/pekko/serialization/SerializeSpec.scala:260-290,401… | Q-SER-7 |
+| AC-SER-003.2 | LongSerializer (id 18) e IntSerializer (id 19): formato little-endian de ancho… | `I64Serializer`, `I32Serializer` | actor-tests/src/test/scala/org/apache/pekko/serialization/PrimitivesSerializationSpec.sca… | Q-SER-1, Q-SER-7 |
 | AC-SER-003.4 | BooleanSerializer (id 35): 1 byte, 0=false 1=true, rechaza otros valores | `BoolSerializer` | actor-tests/src/test/scala/org/apache/pekko/serialization/PrimitivesSerializationSpec.sca… | Q-SER-8 |
 | AC-SER-003.5 | Tabla por defecto de reference.conf: serializers, serialization-bindings y… | `default_serialization_table() -> SerializationSettings` | actor-tests/src/test/scala/org/apache/pekko/serialization/SerializeSpec.scala:389-426 | Q-SER-1, Q-SER-2 |
 | AC-SER-004.1 | DisabledJavaSerializer: reemplaza JavaSerializer con… | `DisabledJavaSerializer` | actor-tests/src/test/scala/org/apache/pekko/serialization/DisabledJavaSerializerWarningSp… | Q-SER-2 |

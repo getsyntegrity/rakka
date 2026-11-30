@@ -47,7 +47,7 @@ Fases: 1 valores sin concurrencia (PATH, UTIL, CFG); 2 runtime Classic (REF, MBX
 | AC-FSM | 11 | 17 |
 | AC-RT | 22 | 18 |
 | AC-CS | 15 | 19 |
-| AC-SER | 20 | 20 |
+| AC-SER | 21 | 20 |
 | AC-IO | 35 | 21, 22 |
 | AC-JAPI | 21 | 23 |
 | AT-BEH | 26 | 24 |

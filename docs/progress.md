@@ -7,9 +7,9 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 
 | Módulo | En alcance | done | partial | pending | excluded | % done | % done + partial |
 |---|---|---|---|---|---|---|---|
-| Classic (`rakka-actor`) | 520 | 103 | 111 | 306 | 5 | 19.8 % | 41.2 % |
+| Classic (`rakka-actor`) | 520 | 102 | 112 | 306 | 5 | 19.6 % | 41.2 % |
 | Typed (`rakka-actor-typed`) | 260 | 0 | 0 | 260 | 0 | 0.0 % | 0.0 % |
-| **Total** | 780 | 103 | 111 | 566 | 5 | 13.2 % | 27.4 % |
+| **Total** | 780 | 102 | 112 | 566 | 5 | 13.1 % | 27.4 % |
 
 ## Por ola
 
@@ -20,7 +20,7 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 | 2 - nucleo del runtime Classic | 134 | 29 | 48 | 57 | 0 | 21.6 % | 57.5 % |
 | 3 - sistema, proveedor, referencias y extensiones | 45 | 4 | 14 | 27 | 0 | 8.9 % | 40.0 % |
 | 4 - patrones, routers y logging | 81 | 0 | 0 | 81 | 0 | 0.0 % | 0.0 % |
-| 5 - apagado, serializacion e IO | 84 | 3 | 9 | 72 | 0 | 3.6 % | 14.3 % |
+| 5 - apagado, serializacion e IO | 84 | 2 | 10 | 72 | 0 | 2.4 % | 14.3 % |
 | 6 - testkit Classic y superficie Java | 50 | 0 | 0 | 50 | 0 | 0.0 % | 0.0 % |
 | 7 - Typed: nucleo, adaptador y sistema | 105 | 0 | 0 | 105 | 0 | 0.0 % | 0.0 % |
 | 8 - Typed: contexto, supervision, receptionist y entrega fiable | 96 | 0 | 0 | 96 | 0 | 0.0 % | 0.0 % |
@@ -69,7 +69,7 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 | P37 RT-CONFIG | 4 | 9 | 0 | 0 | 9 | 0 | 0.0 % | 0.0 % | no |
 | P38 CS-NUCLEO | 5 | 13 | 0 | 0 | 13 | 0 | 0.0 % | 0.0 % | no |
 | P39 TERMINACION | 5 | 10 | 0 | 1 | 9 | 0 | 0.0 % | 10.0 % | parcial |
-| P40 SER-NUCLEO | 5 | 18 | 3 | 8 | 7 | 0 | 16.7 % | 61.1 % | no |
+| P40 SER-NUCLEO | 5 | 18 | 2 | 9 | 7 | 0 | 11.1 % | 61.1 % | no |
 | P41 SER-SISTEMA | 5 | 8 | 0 | 0 | 8 | 0 | 0.0 % | 0.0 % | parcial |
 | P42 IO-TCP | 5 | 16 | 0 | 0 | 16 | 0 | 0.0 % | 0.0 % | no |
 | P43 IO-UDP-DNS | 5 | 19 | 0 | 0 | 19 | 0 | 0.0 % | 0.0 % | no |
@@ -138,7 +138,7 @@ Un área figura como comparada cuando se contrastaron las aserciones de cada una
 | AC-REF | 32 | 5 | 12 | 15 | 0 | 15.6 % | 53.1 % | sí |
 | AC-RT | 22 | 0 | 0 | 22 | 0 | 0.0 % | 0.0 % | no |
 | AC-SCH | 16 | 1 | 7 | 8 | 1 | 6.2 % | 50.0 % | no |
-| AC-SER | 23 | 3 | 8 | 12 | 0 | 13.0 % | 47.8 % | no |
+| AC-SER | 23 | 2 | 9 | 12 | 0 | 8.7 % | 47.8 % | no |
 | AC-SUP | 22 | 7 | 11 | 4 | 0 | 31.8 % | 81.8 % | sí |
 | AC-SYS | 27 | 2 | 5 | 20 | 0 | 7.4 % | 25.9 % | sí |
 | AC-TK | 27 | 0 | 0 | 27 | 0 | 0.0 % | 0.0 % | no |
@@ -182,7 +182,7 @@ Cerradas por decisión del Owner (la nota de la fila la cita). **Están incluida
 
 ## Filas con nota «revisar contra 2.0.0»
 
-539 filas (46 done, 80 partial, 413 pending): su texto citado cambió entre 1.7.1 y 2.0.0 (ver `docs/inventory/pekko-2.0.0-reanchor.md`). Se revisan cuando un slice toma su unidad; su estado no se tocó al reanclar.
+539 filas (45 done, 81 partial, 413 pending): su texto citado cambió entre 1.7.1 y 2.0.0 (ver `docs/inventory/pekko-2.0.0-reanchor.md`). Se revisan cuando un slice toma su unidad; su estado no se tocó al reanclar.
 
 ## Casos grabados y filas que cubren
 
