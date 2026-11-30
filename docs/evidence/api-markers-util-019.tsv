@@ -64,3 +64,6 @@ util/wall_clock.rs	pub fn always_increasing_clock(	public	none	util/WallClock.sc
 util/version.rs	pub fn parse(	public	none (this is Version.apply)	util/Version.scala:24
 dispatch/mod.rs	pub use sysmsg::Terminated;	public	none	actor/Actor.scala:125
 util/byte_string/streams.rs	pub type ByteStringInputStream	public	none (asInputStream)	util/ByteString.scala:2190
+config/mod.rs	pub fn check_pekko_version(	hidden	none (rakka helper)	-
+config/settings.rs	pub fn normalize_extension_name(	hidden	none (rakka helper)	-
+util/bounded_blocking_queue.rs	pub fn with_listener(	hidden	none (rakka test seam)	-

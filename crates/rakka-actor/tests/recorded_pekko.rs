@@ -24,6 +24,8 @@ mod deployer_cases;
 mod deployer_settings_cases;
 #[path = "../examples/classic-parity/dynamic_access_cases.rs"]
 mod dynamic_access_cases;
+#[path = "../examples/classic-parity/event_bus_cases.rs"]
+mod event_bus_cases;
 #[path = "../examples/classic-parity/fronteras_cases.rs"]
 mod fronteras_cases;
 #[path = "../examples/classic-parity/guardian_strategies.rs"]
@@ -485,6 +487,16 @@ fn recorded_provider_selection_cases_match_pekko() {
 }
 
 #[test]
+fn recorded_event_bus_cases_match_pekko() {
+    oracle_family_matches_pekko(
+        "event-bus-case",
+        "event-bus.txt",
+        event_bus_cases::rust_lines(),
+        Vec::new(),
+    );
+}
+
+#[test]
 fn recorded_scheduler_cases_match_pekko() {
     oracle_family_matches_pekko(
         "scheduler-case",
@@ -662,7 +674,7 @@ mod lazy_single_case {
         let mut unique = ids.clone();
         unique.sort_unstable();
         unique.dedup();
-        assert_eq!((ids.len(), unique.len()), (572, 572));
+        assert_eq!((ids.len(), unique.len()), (580, 580));
     }
 
     /// Every concurrent case, the expensive script and a sample of the others (each single-case evaluation re-runs the cheap cases, which is slow in a debug build): each checked
