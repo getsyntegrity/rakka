@@ -3,7 +3,7 @@
 //! death watch and the termination sequence. Follows `ActorCell.scala` and `dungeon/*`.
 
 use std::collections::hash_map::Entry;
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashMap, VecDeque};
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, Weak};
@@ -25,7 +25,7 @@ use crate::actor::supervision::{
 };
 use crate::actor::system::SystemInner;
 use crate::actor::validate_path_element;
-use crate::actor::watching::{CustomTermination, check_watching_same};
+use crate::actor::watching::{CustomTermination, InsertionOrdered, check_watching_same};
 use crate::actor::{ActorError, ConfigurationError, ErrorClass};
 use crate::dispatch::dispatcher::Dispatcher;
 use crate::dispatch::dispatcher::Rejected;
@@ -53,9 +53,9 @@ struct CellState {
     /// `clazz(actor)` of the current instance, kept while the instance is taken out to run a callback; `None` without an instance
     actor_class: Option<&'static str>,
     /// `watching`: the watched actors, with the message of a `watch_with` (`None`: a `Terminated` is delivered)
-    watching: HashMap<ActorRef, Option<CustomTermination>>,
+    watching: InsertionOrdered<Option<CustomTermination>>,
     /// `watchedBy`
-    watched_by: HashSet<ActorRef>,
+    watched_by: InsertionOrdered<()>,
     /// `terminatedQueued`: a `Terminated` that was put in our mailbox and not delivered yet, with what is delivered in its place;
     /// `unwatch` cancels it.
     terminated_queued: HashMap<ActorRef, Option<CustomTermination>>,
@@ -1907,7 +1907,9 @@ impl ActorCell {
             check_watching_same(&me, subject, previous.as_ref(), custom.as_ref());
             return;
         }
-        self.st
+        // nothing is refused: it was just looked up, and only this actor's turn adds to `watching`
+        let _refused = self
+            .st
             .lock()
             .unwrap()
             .watching
@@ -1941,7 +1943,10 @@ impl ActorCell {
         let me = self.self_ref();
         let (watchee_self, watcher_self) = (watchee == me, watcher == me);
         if watchee_self && !watcher_self {
-            let added = self.st.lock().unwrap().watched_by.insert(watcher.clone());
+            let added = {
+                let mut st = self.st.lock().unwrap();
+                st.watched_by.insert(watcher.clone(), ()).is_none()
+            };
             if added && self.system.settings.debug_lifecycle {
                 self.publish_lifecycle(&format!("now watched by {watcher:?}"));
             }
@@ -1957,7 +1962,13 @@ impl ActorCell {
         let me = self.self_ref();
         let (watchee_self, watcher_self) = (watchee == me, watcher == me);
         if watchee_self && !watcher_self {
-            let removed = self.st.lock().unwrap().watched_by.remove(&watcher);
+            let removed = self
+                .st
+                .lock()
+                .unwrap()
+                .watched_by
+                .remove(&watcher)
+                .is_some();
             if removed && self.system.settings.debug_lifecycle {
                 self.publish_lifecycle(&format!("no longer watched by {watcher:?}"));
             }
@@ -2036,7 +2047,10 @@ impl ActorCell {
         let watchers = std::mem::take(&mut self.st.lock().unwrap().watched_by);
         let me = self.self_ref();
         // those of other nodes first, so that a remote daemon does not go before they were told (`DeathWatch.scala:144-158`)
-        let (local, remote): (Vec<_>, Vec<_>) = watchers.into_iter().partition(|w| w.0.is_local());
+        let (local, remote): (Vec<_>, Vec<_>) = watchers
+            .into_ordered()
+            .map(|(watcher, ())| watcher)
+            .partition(|watcher| watcher.0.is_local());
         for w in remote.into_iter().chain(local) {
             // the parent receives a DeathWatchNotification by default
             if w != self.parent {
@@ -2056,7 +2070,7 @@ impl ActorCell {
             (std::mem::take(&mut st.watching), queued)
         };
         let me = self.self_ref();
-        for (w, _) in watching {
+        for (w, _) in watching.into_ordered() {
             w.send_system(SystemMessage::Unwatch {
                 watchee: w.clone(),
                 watcher: me.clone(),

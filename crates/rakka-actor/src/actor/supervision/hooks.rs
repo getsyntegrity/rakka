@@ -16,7 +16,8 @@ use crate::dispatch::sysmsg::SystemMessage;
 /// [`SupervisorStrategy::custom`](crate::actor::supervision::SupervisorStrategy::custom). The hooks run on the turn of the
 /// supervisor, with its [`ActorContext`]; while a failure is handled, `context.sender()` is the failed child. A strategy is
 /// shared, so a hook that keeps state uses interior mutability. What a hook throws is a failure of the supervisor.
-/// Scala's `super` is a call to a held strategy, [`default_handle_failure`] or [`default_log_failure`].
+/// Scala's `super` is a call to a held strategy, [`default_handle_failure`] or [`default_log_failure`]. A strategy that
+/// holds a `OneForOneStrategy` does not inherit its `logging_enabled` or class name unless it delegates those methods.
 pub trait SupervisorHooks: Send + Sync + 'static {
     /// `decider`: what to do with a child that failed with `cause`.
     fn decide(&self, context: &mut ActorContext, cause: &Throwable) -> Directive;

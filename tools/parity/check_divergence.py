@@ -579,6 +579,11 @@ MUTANTS = {
     'restart-of-an-unsuspended-actor-goes-on': (
         'src/actor/cell.rs', 'if !self.status.is_suspended() {',
         'if false {', 'a restart of an actor that was not suspended parks the instance with the mailbox open'),
+    'death-watch-walks-newest-first': (
+        'src/actor/watching.rs',
+        'entries.sort_unstable_by_key(|(_, (at, _))| *at);',
+        'entries.sort_unstable_by_key(|(_, (at, _))| std::cmp::Reverse(*at));',
+        'watchers are notified and watched actors unwatched newest first (unit test only, see UNIT_MUTANTS)'),
     # --- slice 3b-3: Escalate ---
     "escalate-resolved-locally": (
         'src/actor/supervision/hooks.rs',
@@ -3074,8 +3079,8 @@ MUTANTS = {
         'a parent that watches its child gets a second DeathWatchNotification (DeathWatch.scala:139; unit test only)'),
     'watched-by-is-kept-when-a-send-throws': (
         'src/actor/cell.rs',
-        'let watchers = std::mem::take(&mut self.st.lock().unwrap().watched_by);\n        let me = self.self_ref();\n        // those of other nodes first, so that a remote daemon does not go before they were told (`DeathWatch.scala:144-158`)\n        let (local, remote): (Vec<_>, Vec<_>) = watchers.into_iter().partition(|w| w.0.is_local());\n        for w in remote.into_iter().chain(local) {',
-        'let watchers = self.st.lock().unwrap().watched_by.clone();\n        let empty_after = std::iter::from_fn(|| {\n            self.st.lock().unwrap().watched_by.clear();\n            None\n        });\n        let me = self.self_ref();\n        // those of other nodes first, so that a remote daemon does not go before they were told (`DeathWatch.scala:144-158`)\n        let (local, remote): (Vec<_>, Vec<_>) = watchers.into_iter().partition(|w| w.0.is_local());\n        for w in remote.into_iter().chain(local).chain(empty_after) {',
+        'let watchers = std::mem::take(&mut self.st.lock().unwrap().watched_by);\n        let me = self.self_ref();\n        // those of other nodes first, so that a remote daemon does not go before they were told (`DeathWatch.scala:144-158`)\n        let (local, remote): (Vec<_>, Vec<_>) = watchers\n            .into_ordered()\n            .map(|(watcher, ())| watcher)\n            .partition(|watcher| watcher.0.is_local());\n        for w in remote.into_iter().chain(local) {',
+        'let watchers = self.st.lock().unwrap().watched_by.clone();\n        let empty_after = std::iter::from_fn(|| {\n            self.st.lock().unwrap().watched_by = InsertionOrdered::default();\n            None\n        });\n        let me = self.self_ref();\n        // those of other nodes first, so that a remote daemon does not go before they were told (`DeathWatch.scala:144-158`)\n        let (local, remote): (Vec<_>, Vec<_>) = watchers\n            .into_ordered()\n            .map(|(watcher, ())| watcher)\n            .partition(|watcher| watcher.0.is_local());\n        for w in remote.into_iter().chain(local).chain(empty_after) {',
         'watchedBy is emptied only when every send returns, not in a finally (DeathWatch.scala:159-163; unit test only)'),
     'remote-watchers-are-told-last': (
         'src/actor/cell.rs',
@@ -3204,8 +3209,8 @@ MUTANTS = {
         'the internal mailbox view says a suspended actor is not (mailbox_view_tests; unit test only)'),
     'repeated-watch-is-logged-again': (
         'src/actor/cell.rs',
-        'let added = self.st.lock().unwrap().watched_by.insert(watcher.clone());',
-        'let added = { self.st.lock().unwrap().watched_by.insert(watcher.clone()); true };',
+        'st.watched_by.insert(watcher.clone(), ()).is_none()',
+        '{ st.watched_by.insert(watcher.clone(), ()); true }',
         'a second Watch of the same watcher adds and logs it again (watch_protocol_tests, MBX-WA-02)'),
     'already-cancelled-reports-not-cancelled': (
         'src/actor/scheduler.rs',
@@ -3337,6 +3342,7 @@ def classify_evaluation(ev):
 # Mutants that the replay cannot see because they need an interleaving of two threads: they are killed by a deterministic
 # unit test (no threads, no sleeps) that the harness runs instead of the replay.
 UNIT_MUTANTS = {
+    "death-watch-walks-newest-first": ("actor::cell::death_notification_tests", "watchers_are_notified_and_watched_actors_unwatched_in_registration_order"),
     "remote-watchers-are-told-last": ("actor::cell::death_notification_tests", "watchers_that_are_not_local_are_notified_first"),
     "window-is-not-capped": ("actor::supervision::tests", "the_window_is_whole_milliseconds_capped_at_the_largest_jvm_int"),
     "fixed-rate-does-not-make-up-for-lateness": ("actor::scheduler_tests", "a_fixed_rate_makes_up_for_the_sends_missed_while_the_timer_overslept"),

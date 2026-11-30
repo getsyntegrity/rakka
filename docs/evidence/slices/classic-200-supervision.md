@@ -95,3 +95,11 @@ One test changed: `a_restarted_user_or_system_guardian_keeps_its_children` sent 
 `Suspend` first, as a supervisor does.
 
 Mutant registered, not run: `restart-of-an-unsuspended-actor-goes-on`.
+
+## Review fix: the order of `watching` and `watchedBy`
+
+Both are found by reference and walked in the order of registration (`watching.rs` `InsertionOrdered`): the order of
+`Unwatch` and of the notifications is Pekko's up to four entries (its immutable `Map` and `Set`), and deterministic beyond,
+where Pekko states none. RED: `watchers_are_notified_and_watched_actors_unwatched_in_registration_order` listed
+`["n1", "n7", "n2", ..]` for `["n0", "n1", "n2", ..]`. Mutant registered, not run: `death-watch-walks-newest-first`; two
+patterns moved.

@@ -136,7 +136,10 @@ impl InternalActorRef for Remote {
     }
     fn tell(&self, _: AnyMessage, _: Option<ActorRef>) {}
     fn send_system(&self, msg: SystemMessage) {
-        if matches!(msg, SystemMessage::DeathWatchNotification { .. }) {
+        if matches!(
+            msg,
+            SystemMessage::DeathWatchNotification { .. } | SystemMessage::Unwatch { .. }
+        ) {
             self.order.lock().unwrap().push(self.path.name().to_owned());
         }
     }
@@ -196,4 +199,37 @@ fn a_watcher_is_notified_once() {
     cell.tell_watchers_we_died();
 
     assert_eq!(other.notified.lock().unwrap().len(), 1);
+}
+
+/// `watching` and `watchedBy` are walked in the order of registration (Pekko's immutable `Map` and `Set` keep it up to four
+/// entries; beyond that it states no order).
+#[test]
+fn watchers_are_notified_and_watched_actors_unwatched_in_registration_order() {
+    let system = system("dw-order");
+    let (_, parent_ref) = watcher("parent");
+    let order = Arc::new(Mutex::new(Vec::new()));
+    let root = ActorPath::root(Address::local("pekko", "dw"));
+    let cell = unstarted_cell(&system.0, parent_ref);
+    let names: Vec<String> = (0..12).map(|n| format!("n{n}")).collect();
+    let others: Vec<ActorRef> = names
+        .iter()
+        .map(|name| {
+            ActorRef(Arc::new(Remote {
+                path: root.new_child(name, 1),
+                order: order.clone(),
+                local: true,
+            }))
+        })
+        .collect();
+    for other in &others {
+        cell.add_watcher(cell.self_ref(), other.clone());
+        cell.watch(other, None);
+    }
+
+    cell.tell_watchers_we_died();
+    let notified = std::mem::take(&mut *order.lock().unwrap());
+    cell.unwatch_watched_actors();
+
+    assert_eq!(notified, names);
+    assert_eq!(*order.lock().unwrap(), names);
 }
