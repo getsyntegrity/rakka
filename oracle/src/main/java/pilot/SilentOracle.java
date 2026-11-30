@@ -173,12 +173,24 @@ final class SilentOracle {
     dead.clear();
     ActorRef actor = system.actorOf(props, name);
     actor.tell("hold", ActorRef.noSender());
-    await(taken, 1);
+    // by name: {@code taken} is shared, and an actor of an earlier round may report late
+    awaitLine(taken, name);
     actor.tell("1", ActorRef.noSender());
     actor.tell("2", ActorRef.noSender());
-    Thread.sleep(200);
+    // the dead letters published above reach the listener before this one does
+    system.deadLetters().tell("barrier", ActorRef.noSender());
+    awaitLine(dead, "barrier");
+    dead.remove("barrier");
     LOG.add(label + ": dead=" + String.join(" ", dead));
     released.countDown();
+  }
+
+  private static void awaitLine(List<String> lines, String line) throws InterruptedException {
+    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+    while (!lines.contains(line)) {
+      if (System.nanoTime() > deadline) throw new IllegalStateException("no " + line + " in " + lines);
+      Thread.sleep(2);
+    }
   }
 
   static final class DeadTexts extends AbstractActor {
