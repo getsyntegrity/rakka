@@ -575,4 +575,6 @@
 {"name": "uc-0575", "args": ["util-core-case"], "stdin": "BU-09 a negative putLongPart takes bytes back"}
 {"name": "uc-0576", "args": ["util-core-case"], "stdin": "BU-10 taking back past what was written breaks result"}
 {"name": "uc-0577", "args": ["util-core-case"], "stdin": "BU-11 bytes already handed to a result are not taken back"}
+{"name": "uc-0578", "args": ["util-core-case"], "stdin": "MB-DL-01 drop to deadLetters"}
+{"name": "uc-0579", "args": ["util-core-case"], "stdin": "MB-DL-02 drop to an actor"}
 {"name": "uc-0580", "args": ["util-core-case"], "stdin": "BU-12 an array added in one go is its own segment"}

@@ -195,4 +195,9 @@ slice/classic-s100-close-followups	-	-	fixed-rate-takes-the-queue-only-once	none
 slice/classic-s100-divergent-1	-	-	next-line-is-config-white-space,separator-controls-are-not-config-white-space,path-expressions-trim-rust-white-space	none	not run (Q-X-23); expected to be killed by co-0397..co-0418: expected, not executed	PENDING
 slice/classic-s100-divergent-2	-	-	cause-chain-is-dropped-by-recursion,cause-chain-debug-does-not-close-the-nesting	none	not run (Q-X-23); expected to be killed by uc-0573/uc-0574 and a unit test: expected, not executed	PENDING
 slice/classic-s100-divergent-3	-	-	negative-put-long-part-writes-nothing,corrupted-builder-accepts-writes,corrupted-builder-result-succeeds	none	not run (Q-X-23); expected to be killed by uc-0575..uc-0577 and a unit test: expected, not executed	PENDING
+slice/classic-s100-divergent-4	-	-	drop-to-tells-nothing,dropped-names-its-destination-as-recipient	none	not run (Q-X-23); expected to be killed by uc-0578/uc-0579: expected, not executed	PENDING
 slice/classic-s100-divergent-3-review	-	-	added-array-goes-to-the-temporary-array	none	not run (Q-X-23); expected to be killed by uc-0580: expected, not executed	PENDING
+slice/classic-s100-divergent-4-review	-	-	drop-to-sends-from-the-destination	none	not run (Q-X-23); expected to be killed by uc-0579: expected, not executed	PENDING
+slice/classic-s100-divergent-4-strict	-	-	none (documentation)	none	not run (Q-X-23); no code change	PENDING
+slice/classic-s100-divergent-4-multiline	-	-	none (documentation)	none	not run (Q-X-23); no code change	PENDING
+slice/classic-s100-divergent-4-literals	-	-	none (documentation)	none	not run (Q-X-23); no code change	PENDING

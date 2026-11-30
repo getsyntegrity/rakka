@@ -54,6 +54,20 @@ pub struct UnhandledMessage {
     pub recipient: ActorRef,
 }
 
+/// `org.apache.pekko.actor.Dropped`: a message discarded on purpose. Whoever discards it tells this to a reference; told
+/// to `deadLetters` it is published as a [`DeadLetter`] that carries it.
+#[derive(Clone)]
+pub struct Dropped {
+    /// The discarded message.
+    pub message: AnyMessage,
+    /// Why it was discarded.
+    pub reason: String,
+    /// Who sent it; `None` is Pekko's `ActorRef.noSender`.
+    pub sender: Option<ActorRef>,
+    /// The actor it was addressed to, `None` where Pekko names `ActorRef.noSender`.
+    pub recipient: Option<ActorRef>,
+}
+
 /// `org.apache.pekko.event.Logging.Error`: an error the runtime reports on the event stream.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ErrorEvent {

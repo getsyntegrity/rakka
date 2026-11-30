@@ -3252,11 +3252,29 @@ MUTANTS = {
         'if true {',
         'result of a corrupted builder returns bytes instead of failing (uc-0575, uc-0576)',
     ),
+    'drop-to-tells-nothing': (
+        'src/util/message_buffer.rs',
+        'destination.tell_any(Arc::new(message), None);',
+        'drop(message);',
+        'the dropped messages never reach the destination (uc-0578, uc-0579)',
+    ),
+    'dropped-names-its-destination-as-recipient': (
+        'src/util/message_buffer.rs',
+        'recipient: None,',
+        'recipient: Some(destination.clone()),',
+        'the Dropped of a buffered message is addressed to the destination instead of nobody (uc-0578, uc-0579)',
+    ),
     'added-array-goes-to-the-temporary-array': (
         'src/util/byte_string/builder.rs',
         'self.add_segment(&bytes);',
         'self.buffer.extend_from_slice(&bytes);',
         'a negative putLongPart takes back bytes of an added array (uc-0580)',
+    ),
+    'drop-to-sends-from-the-destination': (
+        'src/util/message_buffer.rs',
+        'destination.tell_any(Arc::new(message), None);',
+        'destination.tell_any(Arc::new(message), Some(destination.clone()));',
+        'drop_to names a sender where Pekko sends with none (uc-0579 prints the sender)',
     ),
 }
 

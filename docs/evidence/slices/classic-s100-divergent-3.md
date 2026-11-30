@@ -26,8 +26,9 @@ corrupted builder was written after the change (characterization of the new beha
 - three or more segments and a take-back (three appends, then 2 back): Pekko's result says length 4 while its `toString`
   and iterator show all 6 bytes; Rakka returns the first 4 bytes;
 - an appended `ByteString` of several fragments counting as several segments (Rakka has no fragments, Q-UTIL-12);
-- `add_all` is always the `addAll` of an array-backed sequence; Pekko writes a `List` or a short `Vector` to the temporary
-  array, from which a negative `n` can take bytes back.
+- `add_all` is always the `addAll` of an array-backed sequence; Pekko writes a `List`, and a `Vector` only if its length fits
+  the capacity already allocated (with none allocated it makes a segment of its own), to the temporary array, from which a
+  negative `n` can take bytes back.
 
 The text of the range error of `putBytes` on a sound builder stays as recorded before.
 

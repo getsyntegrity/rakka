@@ -3,12 +3,12 @@ AC-UTIL-001	UTIL	classic	AC-UTIL-1	2	extracted	partial	actor-tests/src/test/scal
 AC-UTIL-002.1	UTIL	classic	(implementada)		extracted	done	derivada del código	existente		docs/inventory/contracts/classic-foundation.md
 AC-UTIL-002.2	UTIL	classic	(implementada)		extracted	done	derivada del código	existente	Q-UTIL-7	docs/inventory/contracts/classic-foundation.md
 AC-UTIL-002.3	UTIL	classic	(implementada)		extracted	done	derivada del código	existente	Q-UTIL-3,Q-X-9	docs/inventory/contracts/classic-foundation.md
-AC-UTIL-002.4	UTIL	classic	(implementada)		extracted	done	derivada del código	existente	Q-CFG-4,Q-UTIL-1,Q-X-1,Q-X-9	docs/inventory/contracts/classic-foundation.md
+AC-UTIL-002.4	UTIL	classic	AC-UTIL-1	2	extracted	partial	derivada del código	casos rust-anything contra Pekko 2.0.0 (	Q-CFG-4,Q-UTIL-1,Q-X-1,Q-X-9	docs/inventory/contracts/classic-foundation.md
 AC-UTIL-002.5	UTIL	classic	AC-UTIL-1	2	extracted	partial	derivada del código	casos rust-anything contra Pekko 2.0.0 (	Q-CFG-15,Q-CFG-30,Q-CFG-37,Q-CFG-39,Q-CFG-4	docs/inventory/contracts/classic-foundation.md
 AC-UTIL-003.1	UTIL	classic	(implementada)		extracted	done	derivada del código	existente	Q-UTIL-5,Q-X-9	docs/inventory/contracts/classic-foundation.md
 AC-UTIL-003.2	UTIL	classic	(implementada)		extracted	done	derivada del código	existente	Q-UTIL-5,Q-X-9	docs/inventory/contracts/classic-foundation.md
-AC-UTIL-004.1	UTIL	classic	(implementada)		extracted	done	actor-tests/src/test/scala/org/apache/pekko/PekkoExceptionSpec.scala:32-44	existente	Q-UTIL-17,Q-UTIL-3,Q-X-9	docs/inventory/contracts/classic-foundation.md
-AC-UTIL-004.2	UTIL	classic	(implementada)		extracted	done	derivada del código	existente	Q-UTIL-17,Q-UTIL-3,Q-UTIL-4,Q-X-9	docs/inventory/contracts/classic-foundation.md
+AC-UTIL-004.1	UTIL	classic	AC-UTIL-1	2	extracted	partial	actor-tests/src/test/scala/org/apache/pekko/PekkoExceptionSpec.scala:32-44	casos rust-anything contra Pekko 2.0.0 (	Q-UTIL-17,Q-UTIL-3,Q-UTIL-32,Q-X-9	docs/inventory/contracts/classic-foundation.md
+AC-UTIL-004.2	UTIL	classic	AC-UTIL-1	2	extracted	partial	derivada del código	casos rust-anything contra Pekko 2.0.0 (	Q-UTIL-17,Q-UTIL-3,Q-UTIL-32,Q-UTIL-4,Q-X-9	docs/inventory/contracts/classic-foundation.md
 AC-UTIL-004.3	UTIL	classic	(implementada)		extracted	done	derivada del código	existente	Q-UTIL-4,Q-X-9	docs/inventory/contracts/classic-foundation.md
 AC-UTIL-005.1	UTIL	classic	(implementada)		extracted	done	actor-tests/src/test/scala/org/apache/pekko/PekkoVersionSpec.scala:23-106	existente	Q-CFG-5,Q-UTIL-17	docs/inventory/contracts/classic-foundation.md
 AC-UTIL-005.2	UTIL	classic	(implementada)		extracted	done	actor-tests/src/test/scala/org/apache/pekko/util/VersionSpec.scala:19-105	existente	Q-UTIL-6,Q-X-9	docs/inventory/contracts/classic-foundation.md
@@ -88,10 +88,10 @@ AC-CFG-014	CFG	classic	AC-CFG-1	3	extracted	pending	actor-tests/src/test/scala/o
 AC-CFG-015	CFG	classic	AC-CFG-1	3	extracted	partial	actor-tests/src/test/scala/org/apache/pekko/actor/setup/ActorSystemSetupSpec.scala:31-78 ;…	casos rust-anything contra Pekko 2.0.0 (	Q-CFG-13,Q-CFG-32,Q-CFG-33,Q-CFG-34	docs/inventory/contracts/classic-foundation.md
 AC-CFG-016	CFG	classic	AC-CFG-1	3	extracted	partial	actor-tests/src/test/scala/org/apache/pekko/actor/DynamicAccessSpec.scala:53,63,72,85 (DynamicAccessSpec.scala:34-76)	casos rust-anything contra Pekko 2.0.0 (	Q-CFG-31,Q-CFG-9,Q-X-2	docs/inventory/contracts/classic-foundation.md
 AC-CFG-017.1	CFG	classic	AC-CFG-1	3	extracted	partial	golden FB-01..08, SUB-01..14, REF-01..02	casos rust-anything contra Pekko 2.0.0 (	Q-CFG-15,Q-CFG-30,Q-CFG-4,Q-X-1	docs/inventory/contracts/classic-foundation.md
-AC-CFG-017.2	CFG	classic	(implementada)		extracted	done	golden DUR-MS-*, DUR-NS-*, DUR-ERR-*, DUR-SCI-*, DUR-ROUND-*, DUR-LARGE-*, DUR-NUMBER, DUR-UNQUOTED	existente	Q-CFG-15,Q-CFG-38,Q-CFG-4,Q-X-1	docs/inventory/contracts/classic-foundation.md
+AC-CFG-017.2	CFG	classic	AC-CFG-1	3	extracted	partial	golden DUR-MS-*, DUR-NS-*, DUR-ERR-*, DUR-SCI-*, DUR-ROUND-*, DUR-LARGE-*, DUR-NUMBER, DUR-UNQUOTED	casos rust-anything contra Pekko 2.0.0 (	Q-CFG-15,Q-CFG-38,Q-CFG-4,Q-X-1	docs/inventory/contracts/classic-foundation.md
 AC-CFG-017.3	CFG	classic	AC-CFG-1	3	extracted	partial	golden SIZE-*, SIZE-ERR-*, SIZE-MEMORY, SIZE-NUMBER	casos rust-anything contra Pekko 2.0.0 (	Q-CFG-15,Q-CFG-38,Q-CFG-4,Q-CFG-42,Q-X-1	docs/inventory/contracts/classic-foundation.md
-AC-CFG-017.4	CFG	classic	(implementada)		extracted	done	golden BOOL-*; ConfigSpec.scala:44-97	existente	Q-CFG-15,Q-CFG-38,Q-CFG-4,Q-X-1	docs/inventory/contracts/classic-foundation.md
-AC-CFG-017.5	CFG	classic	(implementada)		extracted	done	golden SPECIAL-*, REF-03	existente	Q-CFG-15,Q-CFG-38,Q-CFG-4,Q-X-1	docs/inventory/contracts/classic-foundation.md
+AC-CFG-017.4	CFG	classic	AC-CFG-1	3	extracted	partial	golden BOOL-*; ConfigSpec.scala:44-97	casos rust-anything contra Pekko 2.0.0 (	Q-CFG-15,Q-CFG-38,Q-CFG-4,Q-X-1	docs/inventory/contracts/classic-foundation.md
+AC-CFG-017.5	CFG	classic	AC-CFG-1	3	extracted	partial	golden SPECIAL-*, REF-03	casos rust-anything contra Pekko 2.0.0 (	Q-CFG-15,Q-CFG-38,Q-CFG-4,Q-X-1	docs/inventory/contracts/classic-foundation.md
 AC-CFG-017.6	CFG	classic	AC-CFG-1	3	extracted	partial	golden INC-01..04	casos rust-anything contra Pekko 2.0.0 (	Q-CFG-14,Q-CFG-4,Q-X-1	docs/inventory/contracts/classic-foundation.md
 AC-CFG-017.7	CFG	classic	AC-CFG-1	3	extracted	partial	golden REF-04..10, LIST-*, TYPE-*	casos rust-anything contra Pekko 2.0.0 (	Q-CFG-15,Q-CFG-4,Q-X-1	docs/inventory/contracts/classic-foundation.md
 AC-CFG-018	CFG	classic	AC-CFG-1	3	extracted	partial	actor-tests/src/test/scala/org/apache/pekko/config/ConfigSpec.scala:187-205	casos rust-anything contra Pekko 2.0.0 (	Q-CFG-10,Q-CFG-15,Q-SYS-7,Q-X-2,Q-X-7	docs/inventory/contracts/classic-foundation.md

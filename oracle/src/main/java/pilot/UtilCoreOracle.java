@@ -317,5 +317,9 @@ final class UtilCoreOracle {
     // ---- ErrorMessages (AC-UTIL-016.17): `private[pekko]`, public in the bytecode
     run("EM-01 ErrorMessages.RemoteDeploymentConfigErrorPrefix",
         () -> "[" + org.apache.pekko.util.ErrorMessages.RemoteDeploymentConfigErrorPrefix() + "]");
+
+    // ---- MessageBufferMap.drop with a real destination (AC-UTIL-010): MessageBuffer.scala:265-272
+    run("MB-DL-01 drop to deadLetters", MessageBufferDropOracle::toDeadLetters);
+    run("MB-DL-02 drop to an actor", MessageBufferDropOracle::toAnActor);
   }
 }
