@@ -1126,7 +1126,7 @@ Convención de `impl`/`validation`: todas las filas del grupo están `pending` (
 
 **Decisiones.** ninguna específica
 
-**Actualización 2026-11-29.** Implementada (`event/bus.rs`) y verificada: A1 con el port de `ScanningEventBusSpec`, A2 y el orden con `eb-0003`..`eb-0006`; `eb-0009`..`eb-0017` fijan además lo que ve un publish cuando una entrega suscribe o da de baja (no lo afirma el contrato; el iterador de Pekko es débilmente consistente).
+**Actualización 2026-11-29.** Implementada (`event/bus.rs`) y verificada: A1 con el port de `ScanningEventBusSpec`, A2 y el orden con `eb-0003`..`eb-0006`; `eb-0009`..`eb-0017` fijan además lo que ve un publish cuando una entrega suscribe o da de baja (no lo afirma el contrato; el iterador de Pekko es débilmente consistente). `eb-0018`..`eb-0027`: si la suscripción ya elegida se da de baja, el publish sigue por la que la seguía en ese momento (y no visita una añadida después detrás de ella).
 
 ## AC-EVT-005 — ManagedActorClassification (desuscripción automática al morir el suscriptor) y ActorClassificationUnsubscriber
 

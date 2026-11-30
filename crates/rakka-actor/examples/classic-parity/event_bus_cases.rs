@@ -46,9 +46,12 @@ impl ScanningClassification for Words {
             let mut reactions = self.reactions.lock().unwrap();
             reactions.get_mut(subscriber).and_then(VecDeque::pop_front)
         };
-        if let Some(op) = waiting {
+        if let Some(ops) = waiting {
             let bus = self.bus.lock().unwrap().upgrade();
-            run(&bus.expect("the bus is alive"), self, &op);
+            let bus = bus.expect("the bus is alive");
+            for op in ops.split(" & ") {
+                run(&bus, self, op);
+            }
         }
     }
 }

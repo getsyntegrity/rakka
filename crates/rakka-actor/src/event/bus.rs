@@ -6,7 +6,7 @@
 //! [`ScanningBus`] owns.
 
 use std::cmp::Ordering;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
 use crate::actor::actor_ref::ActorRef;
 
@@ -65,17 +65,37 @@ pub trait ScanningClassification {
     fn publish_to(&self, event: &Self::Event, subscriber: &Self::Subscriber);
 }
 
-type Subscription<C> = Arc<(
-    <C as ScanningClassification>::Classifier,
-    <C as ScanningClassification>::Subscriber,
-)>;
+/// One element of the set.
+struct Entry<K, S> {
+    classifier: K,
+    subscriber: S,
+    /// Set when the subscription is removed: what followed it at that moment, which is where a publish
+    /// that had already chosen it goes on.
+    successor_at_removal: OnceLock<Option<Arc<Entry<K, S>>>>,
+}
+
+impl<K, S> Drop for Entry<K, S> {
+    fn drop(&mut self) {
+        // a loop over the successors only this one holds: dropping them in turn would recurse once
+        // per subscription removed behind a publish
+        let mut next = self.successor_at_removal.take().flatten();
+        while let Some(mut only_held_here) = next.and_then(Arc::into_inner) {
+            next = only_held_here.successor_at_removal.take().flatten();
+        }
+    }
+}
+
+type Subscription<C> = Arc<
+    Entry<<C as ScanningClassification>::Classifier, <C as ScanningClassification>::Subscriber>,
+>;
 
 /// An [`EventBus`] with a [`ScanningClassification`].
 ///
 /// `publish` visits the subscriptions in their order, one delivery for each that matches. As with the
 /// weakly consistent iterator of Pekko's set, the subscription after the one being delivered is
 /// already chosen while the delivery runs: removing it does not spare it, and one added before it is
-/// not visited.
+/// not visited. After a chosen subscription that was removed, the publish goes on with what followed it
+/// when it was removed, so one added behind it since is not visited either.
 pub struct ScanningBus<C: ScanningClassification> {
     classification: C,
     /// Sorted by [`ScanningBus::order`], without two that compare equal.
@@ -110,10 +130,10 @@ impl<C: ScanningClassification> ScanningBus<C> {
         classifier: &C::Classifier,
         subscriber: &C::Subscriber,
     ) -> Ordering {
-        let (classification, pair) = (&self.classification, &**subscription);
+        let classification = &self.classification;
         classification
-            .compare_classifiers(&pair.0, classifier)
-            .then_with(|| classification.compare_subscribers(&pair.1, subscriber))
+            .compare_classifiers(&subscription.classifier, classifier)
+            .then_with(|| classification.compare_subscribers(&subscription.subscriber, subscriber))
     }
 
     /// Where the pair is, or where it would go.
@@ -126,15 +146,29 @@ impl<C: ScanningClassification> ScanningBus<C> {
         subscriptions.binary_search_by(|held| self.order(held, classifier, subscriber))
     }
 
-    /// The first subscription that follows `current`, whether or not `current` is still held.
+    /// The subscription a publish visits after `current`.
     fn after(&self, current: &Subscription<C>) -> Option<Subscription<C>> {
         let subscriptions = self.lock();
-        let (classifier, subscriber) = &**current;
-        let at = match self.position(&subscriptions, classifier, subscriber) {
-            Ok(held) => held + 1,
-            Err(gap) => gap,
+        let Some(at_removal) = current.successor_at_removal.get() else {
+            let held = self.position(&subscriptions, &current.classifier, &current.subscriber);
+            let at = held.map_or_else(|gap| gap, |at| at + 1);
+            return subscriptions.get(at).cloned();
         };
-        subscriptions.get(at).cloned()
+        // the successor may have been removed since, and so on
+        let mut next = at_removal.clone();
+        while let Some(further) = next.as_ref().and_then(|s| s.successor_at_removal.get()) {
+            next = further.clone();
+        }
+        next
+    }
+
+    /// Takes the subscription at `at` out of the set.
+    fn remove_at(subscriptions: &mut Vec<Subscription<C>>, at: usize) -> Subscription<C> {
+        let removed = subscriptions.remove(at);
+        let successor = subscriptions.get(at).cloned();
+        // nothing else sets it, and a subscription leaves the set once
+        let _ = removed.successor_at_removal.set(successor);
+        removed
     }
 }
 
@@ -149,7 +183,12 @@ impl<C: ScanningClassification> EventBus for ScanningBus<C> {
         let Err(at) = self.position(&subscriptions, &to, &subscriber) else {
             return false;
         };
-        subscriptions.insert(at, Arc::new((to, subscriber)));
+        let entry = Entry {
+            classifier: to,
+            subscriber,
+            successor_at_removal: OnceLock::new(),
+        };
+        subscriptions.insert(at, Arc::new(entry));
         true
     }
 
@@ -157,7 +196,7 @@ impl<C: ScanningClassification> EventBus for ScanningBus<C> {
         let removed = {
             let mut subscriptions = self.lock();
             let found = self.position(&subscriptions, from, subscriber);
-            found.ok().map(|at| subscriptions.remove(at))
+            found.ok().map(|at| Self::remove_at(&mut subscriptions, at))
         };
         // dropped here, unlocked: the drop of a subscriber may use the bus
         removed.is_some()
@@ -171,9 +210,9 @@ impl<C: ScanningClassification> EventBus for ScanningBus<C> {
         while let Some(subscription) = subscriptions.get(at) {
             let order = self
                 .classification
-                .compare_subscribers(subscriber, &subscription.1);
+                .compare_subscribers(subscriber, &subscription.subscriber);
             if order == Ordering::Equal {
-                removed.push(subscriptions.remove(at));
+                removed.push(Self::remove_at(&mut subscriptions, at));
             } else {
                 at += 1;
             }
@@ -184,9 +223,8 @@ impl<C: ScanningClassification> EventBus for ScanningBus<C> {
         let mut next = self.lock().first().cloned();
         while let Some(current) = next {
             next = self.after(&current);
-            let (classifier, subscriber) = &*current;
-            if self.classification.matches(classifier, event) {
-                self.classification.publish_to(event, subscriber);
+            if self.classification.matches(&current.classifier, event) {
+                self.classification.publish_to(event, &current.subscriber);
             }
         }
     }

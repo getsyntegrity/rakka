@@ -140,3 +140,24 @@ fn the_next_subscription_is_chosen_before_a_delivery_runs() {
     });
     assert_eq!(delivered(&adds_after_the_last, "e"), ["a<-e"]);
 }
+
+/// A publish that holds a removed subscription keeps the chain of those removed after it: letting go of
+/// it must not recurse once per link.
+#[test]
+fn a_long_chain_of_removed_subscriptions_is_dropped_without_recursion() {
+    let names: Vec<&'static str> = (0..20_000)
+        .map(|n| &*Box::leak(format!("{n:05}").into_boxed_str()))
+        .collect();
+    let subscriptions: Vec<_> = names.iter().map(|name| (*name, "")).collect();
+    let bus = bus(&subscriptions);
+    let all = names.clone();
+    when(&bus, "00000", move |bus| {
+        for name in &all {
+            assert!(bus.unsubscribe(name, &""));
+        }
+    });
+    let small_stack = std::thread::Builder::new().stack_size(128 * 1024);
+    let publishing = small_stack.spawn(move || delivered(&bus, "e").len());
+    // the first and the subscription already chosen after it
+    assert_eq!(publishing.unwrap().join().unwrap(), 2);
+}
