@@ -416,7 +416,7 @@
 
 ## P23 DW-VIGILANCIA
 
-13 filas; 12 decisiones distintas en sus filas: 9 respondidas, 0 bloqueantes, 3 propuestas.
+13 filas; 13 decisiones distintas en sus filas: 10 respondidas, 0 bloqueantes, 3 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -429,6 +429,7 @@
 | Q-X-25 | accepted (2026-11-29): Cierre por dependencias semánticas específicas, generalizado a todo el inventario Classic. «Generalizo este criterio a todo el inventario Classic. Un contrato… | 2: AC-CELL-013.3, AC-DW-011 | — | — | `classic-foundation` |
 | Q-X-26 | accepted_with_changes (2026-11-29): CMPA-17 y comportamientos exclusivamente remotos: identificar antes su contrato responsable; no se eliminan. «Autorizo trasladar las aserciones de Ask a su… | 1: AC-DW-012 | — | — | `classic-foundation` |
 | Q-X-27 | accepted (2026-11-29): Ampliación de Q-X-25 a dependencias pending y partial. «Generalizo el criterio a contratos pending y partial de todo el inventario Classic. Una dependencia no… | 1: AC-CELL-013.3 | — | — | `classic-foundation` |
+| Q-X-30 | accepted_with_changes (2026-11-30): Separación entre comportamiento productivo e infraestructura de pruebas (Warning de TestEventListener). «Autorizo la reasignación de la línea Warning generada… | 1: AC-CELL-004 | — | — | `classic-foundation` |
 | Q-DW-1 | propuesta | 2: AC-DW-002, AC-DW-006 | Bloquea: `impl` de AC-DW-002/006 (PartialEq). | Puede avanzar: el resto de DW. | `classic-cell` |
 | Q-DW-2 | propuesta | 1: AC-DW-012 | Bloquea: `impl` de AC-DW-012 y el orden remoto→local de AC-DW-010. | Puede avanzar: el resto de DW (el orden local es el único observable sin remote). | `classic-cell` |
 | Q-EVT-8 | propuesta | 1: AC-CELL-004 | Bloquea: AC-EVT-017. | — | `classic-system` |
@@ -445,7 +446,7 @@
 
 ## P25 SYS-GUARDIANES
 
-12 filas; 13 decisiones distintas en sus filas: 8 respondidas, 0 bloqueantes, 5 propuestas.
+12 filas; 14 decisiones distintas en sus filas: 9 respondidas, 0 bloqueantes, 5 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -453,6 +454,7 @@
 | Q-X-1 | accepted_with_changes (2026-11-18): aceptar (A) (parser HOCON propio). Condición: antes de implementar P07, ampliar el golden con las claves del reference.conf de 2.0.0. | 1: AC-SYS-001.2 | — | — | `transversal` |
 | Q-X-2 | accepted_with_changes (2026-11-18): aceptar (A). El error de nombre no registrado es ConfigurationException del crate, como en Pekko. | 3: AC-SUP-014, AC-SYS-002, AC-SYS-008 | — | — | `transversal` |
 | Q-X-3 | accepted (2026-11-18): aceptar (A). | 1: AC-SYS-003.1 | — | — | `transversal` |
+| Q-X-30 | accepted_with_changes (2026-11-30): Separación entre comportamiento productivo e infraestructura de pruebas (Warning de TestEventListener). «Autorizo la reasignación de la línea Warning generada… | 1: AC-SYS-003.1 | — | — | `classic-foundation` |
 | Q-X-4 | accepted_with_changes (2026-11-18): aceptar (A). virtualize y virtual-thread-start-number se aceptan y se ignoran con un warning. minimum-runnable sigue el default de 2.0.0 (-1). | 2: AC-SYS-001.2, AC-SYS-007 | — | — | `transversal` |
 | Q-X-5 | accepted_with_changes (2026-11-18): aceptar (A). Documentar que con panic=abort no hay supervisión de panics. | 7: AC-SYS-001.1, AC-SYS-001.2, AC-SYS-002, AC-SYS-007, AC-SYS-008, AC-SYS-009 … (+1) | — | — | `transversal` |
 | Q-X-7 | accepted (2026-11-18): aceptar (A). | 1: AC-SYS-002 | — | — | `transversal` |
@@ -758,13 +760,14 @@
 
 ## P45 TK-API
 
-22 filas; 14 decisiones distintas en sus filas: 5 respondidas, 0 bloqueantes, 9 propuestas.
+22 filas; 15 decisiones distintas en sus filas: 6 respondidas, 0 bloqueantes, 9 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
 | Q-TK-1 | accepted (2026-11-18): aceptar (a): dispatcher inline obligatorio para el testActor. | 2: AC-TK-002.1, AC-TK-007 | Bloquea: AC-TK-001.1, AC-TK-002.1, AC-TK-006.1, AC-TK-006.2 y el port de los specs que usen testActor/TestProbe con 0 ms. | Puede avanzar: el resto de AC-SYS/AC-EVT/AC-TK y los specs con esperas no nulas (con sondeo, opción b). | `classic-system` |
 | Q-X-2 | accepted_with_changes (2026-11-18): aceptar (A). El error de nombre no registrado es ConfigurationException del crate, como en Pekko. | 1: AC-TK-015 | — | — | `transversal` |
 | Q-X-3 | accepted (2026-11-18): aceptar (A). | 2: AC-TK-002.3, AC-TK-003 | — | — | `transversal` |
+| Q-X-30 | accepted_with_changes (2026-11-30): Separación entre comportamiento productivo e infraestructura de pruebas (Warning de TestEventListener). «Autorizo la reasignación de la línea Warning generada… | 1: AC-TK-005.3 | — | — | `classic-foundation` |
 | Q-X-5 | accepted_with_changes (2026-11-18): aceptar (A). Documentar que con panic=abort no hay supervisión de panics. | 3: AC-TK-001.2, AC-TK-002.3, AC-TK-017 | — | — | `transversal` |
 | Q-X-7 | accepted (2026-11-18): aceptar (A). | 2: AC-TK-005.2, AC-TK-005.3 | — | — | `transversal` |
 | Q-EVT-5 | propuesta | 1: AC-TK-011 | Bloquea: nada. | — | `classic-system` |
@@ -1189,4 +1192,4 @@ Una agrupación (estado `group`) no admite respuesta ni impide cerrar. Estas fil
 
 ## Totales
 
-Total de pares unidad–decisión: 632 (340 respondidas, 0 bloqueantes, 292 propuestas).
+Total de pares unidad–decisión: 635 (343 respondidas, 0 bloqueantes, 292 propuestas).
