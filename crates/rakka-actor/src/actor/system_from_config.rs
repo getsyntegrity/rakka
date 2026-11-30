@@ -7,9 +7,10 @@ use std::fmt;
 
 use crate::actor::cell::DEFAULT_DISPATCHER_ID;
 use crate::actor::system::{self, ActorSystem, check_name};
-use crate::actor::{ActorError, DeployerError};
+use crate::actor::{ActorError, DeployerError, ErrorClass};
 use crate::config::{Config, Settings, SettingsError, amend_slf4j_config};
 use crate::dispatch::configured::{available_processors, read_dispatcher};
+use crate::dispatch::mailboxes::{MailboxSelectionError, Mailboxes};
 
 /// Why [`ActorSystem::create_from_config`] did not create the system.
 #[derive(Clone, Debug)]
@@ -66,6 +67,26 @@ fn with_default_dispatcher(
     })
 }
 
+/// `runtime` with the mailboxes of the configuration. The default one is made now: the guardians take it, and a system
+/// whose default mailbox cannot be made does not start.
+fn with_configured_mailboxes(
+    runtime: system::Settings,
+    settings: &Settings,
+) -> Result<system::Settings, CreateError> {
+    let mailboxes = Mailboxes::from_config(settings.config().clone());
+    if let Err(error) = mailboxes.select(Mailboxes::DEFAULT_MAILBOX_ID) {
+        let class = match error {
+            MailboxSelectionError::Configuration(_) => ErrorClass::Configuration,
+            _ => ErrorClass::IllegalArgument,
+        };
+        return Err(CreateError::Actor(ActorError::new(class, error.message())));
+    }
+    Ok(system::Settings {
+        mailboxes,
+        ..runtime
+    })
+}
+
 impl ActorSystem {
     /// `ActorSystem(name)`: [`create_from_config`](Self::create_from_config) over what [`Config::load`] reads, that is
     /// `application.conf` of the working directory (none is an empty one) over the embedded reference configuration. A
@@ -90,6 +111,11 @@ impl ActorSystem {
     /// executors are not read, nor is `pekko.actor.internal-dispatcher` (the guardians run on four threads of their own,
     /// with the turn limits of the default dispatcher).
     ///
+    /// Mailboxes are read from the configuration: the id of `Props::with_mailbox_id` or of a deployment, the default
+    /// mailbox and `pekko.actor.mailbox.requirements`. The mailbox types are `UnboundedMailbox`,
+    /// `SingleConsumerOnlyUnboundedMailbox`, `UnboundedDequeBasedMailbox` and `NonBlockingBoundedMailbox` (its
+    /// `mailbox-capacity`); another one fails where it is selected.
+    ///
     /// rakka has no `Slf4jLogger`, so it is not on the classpath of `amendSlf4jConfig`.
     ///
     /// Limits: nothing resolves these names yet, so configurations Pekko rejects at start-up are accepted:
@@ -106,6 +132,7 @@ impl ActorSystem {
         let settings = Settings::new(name, config).map_err(CreateError::Settings)?;
         let runtime = system::Settings::from_config(&settings).map_err(CreateError::Deployer)?;
         let runtime = with_default_dispatcher(runtime, &settings).map_err(CreateError::Settings)?;
+        let runtime = with_configured_mailboxes(runtime, &settings)?;
         let system = Self::create_with_settings(name, runtime).map_err(CreateError::Actor)?;
         // No other handle of the system exists yet, so this is the only write.
         system.0.config_settings.get_or_init(|| Box::new(settings));

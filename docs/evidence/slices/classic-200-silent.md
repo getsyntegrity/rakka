@@ -62,3 +62,27 @@ Behaviour change: a system made by `create` or `create_from_config` has `ceil(pr
 Mutants registered, not run: `configured-parallelism-is-ignored`, `configured-throughput-is-ignored`.
 
 The parity harness and the recorded case `si-default-dispatcher` follow in the next branch.
+
+## 4: mailboxes come from the configuration (AC-MBX-004, AC-MBX-013, AC-MBX-014, `partial`)
+
+| Clause | Pekko | Rakka | Tests | Cases |
+|---|---|---|---|---|
+| an id is a section with `mailbox-type`, over the default mailbox | `dispatch/Mailboxes.scala` `lookupConfigurator` | `dispatch/mailboxes.rs`, `dispatch/configured.rs` | `dispatch::configured::tests` | `si-config-mailboxes` |
+| selected by deployment, `Props` and `default-mailbox` | `Mailboxes.scala` `getMailboxType` | `actor/props.rs` | `recorded_pekko.rs` | `si-config-mailboxes` |
+| empty, unknown and unconfigured ids fail with Pekko's class and text; a default mailbox that cannot be made stops creation | same | same | same | `si-config-mailboxes` |
+| the `requirements` table | `Mailboxes.scala` `lookupByQueueType` | `select_by_queue_type` | `dispatch::configured::tests` | none |
+
+RED: none observed. The production code was written before the harness scenario ran, so these are recorded-parity and
+characterization tests, not TDD evidence.
+
+Explicit failures (temporary): `bounded`, `bounded-capacity:N`, and the mailbox types of Pekko other than
+`UnboundedMailbox`, `SingleConsumerOnlyUnboundedMailbox`, `UnboundedDequeBasedMailbox`, `NonBlockingBoundedMailbox`
+(`ConfigurationException`, where Pekko makes them). So the reference's `Bounded*` and `ControlAware*` requirements
+now fail with that text (before: `Mailbox Mapping .. not configured`). Not read: `mailbox-push-timeout-time`,
+`stash-capacity`.
+
+Behaviour change: in a system made from a configuration, `Mailboxes::lookup` reads unregistered ids and requirements
+from it, and the deque requirements resolve. No API signature change.
+
+Mutants registered, not run: `configured-mailbox-id-is-not-read`, `configured-requirement-table-is-not-read`.
+The parity harness and the recorded case `si-config-mailboxes` follow in the next branch.

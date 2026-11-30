@@ -7,11 +7,18 @@
 //! `attempt-teamwork`, `keep-alive-time`, `allow-core-timeout`, `task-peeking-mode`, `maximum-pool-size`,
 //! `minimum-runnable` and `virtualize`: the pool of rakka is a fixed set of threads over one first-in, first-out queue.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use crate::ConfigurationException;
+use crate::actor::IllegalArgumentError;
 use crate::config::{Config, SettingsError};
+use crate::dispatch::bounded_node_queue::NonBlockingBoundedMailbox;
+use crate::dispatch::deque_mailbox::UnboundedDequeBasedMailbox;
+use crate::dispatch::mailboxes::{MailboxSelectionError, Mailboxes};
+use crate::dispatch::message_queue::{MailboxType, UnboundedMailbox};
 use crate::dispatch::queue_semantics::MessageQueueSemantics;
+use crate::dispatch::single_consumer_mailbox::SingleConsumerOnlyUnboundedMailbox;
 
 /// The part of a dispatcher configuration rakka honours.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -112,6 +119,67 @@ pub(crate) fn read_dispatcher(
     })
 }
 
+/// `Mailboxes.lookupConfigurator` of an id that is not registered: the section `id` over the default mailbox.
+pub(crate) fn configured_mailbox_type(
+    config: &Config,
+    id: &str,
+) -> Result<Arc<dyn MailboxType>, MailboxSelectionError> {
+    let refuse =
+        |message: String| -> MailboxSelectionError { ConfigurationException::new(message).into() };
+    // Pekko builds a `BoundedMailbox` for these two without looking for a section
+    if id == "bounded" || id.starts_with("bounded-capacity:") {
+        return Err(refuse(format!(
+            "mailbox id [{id}] is not supported by rakka yet"
+        )));
+    }
+    if !matches!(config.has_path(id), Ok(true)) {
+        return Err(refuse(format!("Mailbox Type [{id}] not configured")));
+    }
+    let section = config
+        .get_config(id)
+        .and_then(|own| {
+            let default = config.get_config(Mailboxes::DEFAULT_MAILBOX_ID)?;
+            Ok(own.with_fallback(&default))
+        })
+        .map_err(|error| refuse(error.message().to_owned()))?;
+    let class = section
+        .get_string("mailbox-type")
+        .map_err(|error| refuse(error.message().to_owned()))?;
+    let cannot_instantiate = || {
+        MailboxSelectionError::CannotInstantiate(IllegalArgumentError::new(format!(
+            "Cannot instantiate MailboxType [{class}], defined in [{id}], make sure it has a public \
+             constructor with [org.apache.pekko.actor.ActorSystem.Settings, com.typesafe.config.Config] \
+             parameters"
+        )))
+    };
+    Ok(match class.as_str() {
+        "" => {
+            return Err(refuse(format!(
+                "The setting mailbox-type, defined in [{id}] is empty"
+            )));
+        }
+        "org.apache.pekko.dispatch.UnboundedMailbox" => Arc::new(UnboundedMailbox),
+        "org.apache.pekko.dispatch.SingleConsumerOnlyUnboundedMailbox" => {
+            Arc::new(SingleConsumerOnlyUnboundedMailbox)
+        }
+        "org.apache.pekko.dispatch.UnboundedDequeBasedMailbox" => {
+            Arc::new(UnboundedDequeBasedMailbox)
+        }
+        "org.apache.pekko.dispatch.NonBlockingBoundedMailbox" => {
+            let capacity = section.get_int("mailbox-capacity").ok();
+            let mailbox = capacity.and_then(|n| NonBlockingBoundedMailbox::new(n).ok());
+            Arc::new(mailbox.ok_or_else(cannot_instantiate)?)
+        }
+        // a mailbox of Pekko that is not ported, or a class of the application, which only `Mailboxes::register` can give
+        other if other.starts_with("org.apache.pekko.") => {
+            return Err(refuse(format!(
+                "mailbox-type [{other}] of mailbox [{id}] is not supported by rakka yet"
+            )));
+        }
+        _ => return Err(cannot_instantiate()),
+    })
+}
+
 /// `Runtime.availableProcessors`.
 pub(crate) fn available_processors() -> usize {
     std::thread::available_parallelism().map_or(1, usize::from)
@@ -161,6 +229,34 @@ mod tests {
             read.mailbox_requirement,
             Some(MessageQueueSemantics::UNBOUNDED)
         );
+    }
+
+    #[test]
+    fn a_mailbox_type_rakka_does_not_have_is_refused_where_it_is_selected() {
+        let overrides = "ported { mailbox-type = \"org.apache.pekko.dispatch.UnboundedPriorityMailbox\" }\n\
+            negative { mailbox-type = \"org.apache.pekko.dispatch.NonBlockingBoundedMailbox\", mailbox-capacity = -1 }";
+        let config = Config::parse_string(overrides)
+            .unwrap()
+            .with_fallback(&Config::default_reference());
+        let mailboxes = Mailboxes::from_config(config);
+        let refused = |id: &str| mailboxes.lookup(id).err().unwrap().message().to_owned();
+        assert_eq!(
+            refused("ported"),
+            "mailbox-type [org.apache.pekko.dispatch.UnboundedPriorityMailbox] of mailbox [ported] is not supported by rakka yet"
+        );
+        assert!(refused("negative").starts_with("Cannot instantiate MailboxType"));
+        assert_eq!(
+            refused("bounded"),
+            "mailbox id [bounded] is not supported by rakka yet"
+        );
+        // the requirements of the reference: a deque is there, a `BoundedMailbox` is not
+        let deque = "org.apache.pekko.dispatch.DequeBasedMessageQueueSemantics";
+        let deque = MessageQueueSemantics::new(deque);
+        assert!(mailboxes.lookup_by_queue_type(deque).is_ok());
+        let bounded = MessageQueueSemantics::BOUNDED;
+        assert!(mailboxes.lookup_by_queue_type(bounded).is_err());
+        let unknown = MessageQueueSemantics::new("app.Unknown");
+        assert!(mailboxes.lookup_by_queue_type(unknown).is_err());
     }
 
     #[test]

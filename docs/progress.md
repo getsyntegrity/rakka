@@ -7,9 +7,9 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 
 | Módulo | En alcance | done | partial | pending | excluded | % done | % done + partial |
 |---|---|---|---|---|---|---|---|
-| Classic (`rakka-actor`) | 520 | 104 | 107 | 309 | 5 | 20.0 % | 40.6 % |
+| Classic (`rakka-actor`) | 520 | 104 | 108 | 308 | 5 | 20.0 % | 40.8 % |
 | Typed (`rakka-actor-typed`) | 260 | 0 | 0 | 260 | 0 | 0.0 % | 0.0 % |
-| **Total** | 780 | 104 | 107 | 569 | 5 | 13.3 % | 27.1 % |
+| **Total** | 780 | 104 | 108 | 568 | 5 | 13.3 % | 27.2 % |
 
 ## Por ola
 
@@ -17,7 +17,7 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 |---|---|---|---|---|---|---|---|
 | 0 - valores sin runtime | 57 | 45 | 11 | 1 | 4 | 78.9 % | 98.2 % |
 | 1 - configuracion, eventos y scheduler | 69 | 22 | 29 | 18 | 1 | 31.9 % | 73.9 % |
-| 2 - nucleo del runtime Classic | 134 | 31 | 51 | 52 | 0 | 23.1 % | 61.2 % |
+| 2 - nucleo del runtime Classic | 134 | 31 | 52 | 51 | 0 | 23.1 % | 61.9 % |
 | 3 - sistema, proveedor, referencias y extensiones | 45 | 4 | 15 | 26 | 0 | 8.9 % | 42.2 % |
 | 4 - patrones, routers y logging | 81 | 0 | 0 | 81 | 0 | 0.0 % | 0.0 % |
 | 5 - apagado, serializacion e IO | 84 | 2 | 1 | 81 | 0 | 2.4 % | 3.6 % |
@@ -42,7 +42,7 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 | P10 CFG-DEPLOY | 1 | 3 | 1 | 2 | 0 | 0 | 33.3 % | 100.0 % | no |
 | P11 EVT-BUS | 1 | 11 | 0 | 0 | 11 | 0 | 0.0 % | 0.0 % | no |
 | P12 SCH-RUEDA | 1 | 12 | 1 | 6 | 5 | 1 | 8.3 % | 58.3 % | no |
-| P13 MBX-COLAS | 2 | 12 | 2 | 3 | 7 | 0 | 16.7 % | 41.7 % | sí |
+| P13 MBX-COLAS | 2 | 12 | 2 | 4 | 6 | 0 | 16.7 % | 50.0 % | sí |
 | P14 REF-BASE | 2 | 15 | 1 | 7 | 7 | 0 | 6.7 % | 53.3 % | sí |
 | P15 MBX-NUCLEO | 2 | 7 | 0 | 4 | 3 | 0 | 0.0 % | 57.1 % | sí |
 | P16 DSP-EJECUTORES | 2 | 19 | 0 | 2 | 17 | 0 | 0.0 % | 10.5 % | sí |
@@ -133,7 +133,7 @@ Un área figura como comparada cuando se contrastaron las aserciones de cada una
 | AC-FSM | 11 | 0 | 0 | 11 | 0 | 0.0 % | 0.0 % | no |
 | AC-IO | 35 | 0 | 0 | 35 | 0 | 0.0 % | 0.0 % | no |
 | AC-JAPI | 21 | 0 | 0 | 21 | 0 | 0.0 % | 0.0 % | no |
-| AC-MBX | 23 | 2 | 8 | 13 | 0 | 8.7 % | 43.5 % | sí |
+| AC-MBX | 23 | 2 | 9 | 12 | 0 | 8.7 % | 47.8 % | sí |
 | AC-PATH | 16 | 13 | 3 | 0 | 0 | 81.2 % | 100.0 % | sí |
 | AC-REF | 32 | 5 | 13 | 14 | 0 | 15.6 % | 56.2 % | sí |
 | AC-RT | 22 | 0 | 0 | 22 | 0 | 0.0 % | 0.0 % | no |
@@ -186,4 +186,4 @@ Cerradas por decisión del Owner (la nota de la fila la cita). **Están incluida
 
 ## Casos grabados y filas que cubren
 
-`cases/coverage.tsv` declara las filas que cubre cada uno de los 3542 casos (`tools/parity/apply_comparison.py`). Base `cited`: el caso lo cita una fila comparada; `same-group`: hereda las filas de su grupo de nombres; `none`: **251 casos sin fila asignada**, a mapear cuando un slice tome su unidad.
+`cases/coverage.tsv` declara las filas que cubre cada uno de los 3543 casos (`tools/parity/apply_comparison.py`). Base `cited`: el caso lo cita una fila comparada; `same-group`: hereda las filas de su grupo de nombres; `none`: **251 casos sin fila asignada**, a mapear cuando un slice tome su unidad.

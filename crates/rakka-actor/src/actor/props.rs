@@ -303,7 +303,7 @@ impl Props {
             let dispatcher_requirement = dispatcher_requirement
                 .filter(|semantics| *semantics != MessageQueueSemantics::MESSAGE_QUEUE);
             let dispatcher_requirement_as_fallback = |error| match dispatcher_requirement {
-                Some(semantics) => mailboxes.lookup_by_queue_type(semantics),
+                Some(semantics) => mailboxes.select_by_queue_type(semantics),
                 None => Err(error),
             };
             self.mailbox = Some(
@@ -312,12 +312,12 @@ impl Props {
                     self.required_queue,
                     dispatcher_requirement,
                 ) {
-                    (Some(_), _, _) => mailboxes.lookup(self.mailbox_id())?,
+                    (Some(_), _, _) => mailboxes.select(self.mailbox_id())?,
                     (None, Some(semantics), _) => mailboxes
-                        .lookup_by_queue_type(semantics)
+                        .select_by_queue_type(semantics)
                         .or_else(dispatcher_requirement_as_fallback)?,
-                    (None, None, Some(semantics)) => mailboxes.lookup_by_queue_type(semantics)?,
-                    (None, None, None) => mailboxes.lookup(self.mailbox_id())?,
+                    (None, None, Some(semantics)) => mailboxes.select_by_queue_type(semantics)?,
+                    (None, None, None) => mailboxes.select(self.mailbox_id())?,
                 },
             );
             if let Some(selected) = self.mailbox.take() {
@@ -345,7 +345,7 @@ impl Props {
             dispatcher_requirement,
         ) {
             (None, Some(_), Some(semantics)) => {
-                let fallback = mailboxes.lookup_by_queue_type(semantics)?;
+                let fallback = mailboxes.select_by_queue_type(semantics)?;
                 self.verify_requirements(&*fallback, dispatcher_requirement)?;
                 Ok(fallback)
             }
