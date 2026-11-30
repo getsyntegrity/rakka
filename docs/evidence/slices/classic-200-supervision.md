@@ -1,6 +1,7 @@
 # Phase 200: supervision, restart and DeathWatch
 
-Independent review: pending (coordinator). Paths are under `actor/src/main/scala/org/apache/pekko/actor/`. Expected values:
+Independent review: PASS (2026-11-30) for the branches `slice/classic-200-supervision-b-1` to `-b-15`: `-b-1` to
+`-b-12` were reviewed with changes, which the later branches fixed, and the re-review passed. Paths are under `actor/src/main/scala/org/apache/pekko/actor/`. Expected values:
 Pekko 2.0.0 through `oracle/run.sh supervision` (JDK 17).
 
 ## Slice 1: AC-SUP-006.2 (closes), Q-SUP-2
