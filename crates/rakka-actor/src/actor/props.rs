@@ -195,6 +195,8 @@ impl Actor for Terminating {}
 #[derive(Clone)]
 pub(crate) struct DeployedDispatcher {
     pub(crate) id: Arc<str>,
+    /// The id of its section, which `verifyRequirements` names (not an alias).
+    pub(crate) section: Arc<str>,
     pub(crate) dispatcher: Arc<Dispatcher>,
 }
 
@@ -302,6 +304,16 @@ impl Props {
         self
     }
 
+    /// `getMailboxType` of a dispatcher whose section names a `mailbox-type`: props that select no mailbox take that
+    /// section as their mailbox.
+    pub(crate) fn with_mailbox_of_dispatcher(self, section: &str) -> Props {
+        if self.mailbox.is_some() || self.mailbox_id.is_some() {
+            self
+        } else {
+            self.with_mailbox_id(section)
+        }
+    }
+
     /// The dispatcher of the actor these props make: the one a deployment gave them, else `default`.
     pub(crate) fn dispatcher_or(&self, default: &Arc<Dispatcher>) -> Arc<Dispatcher> {
         let deployed = self.deployed_dispatcher.as_ref();
@@ -396,10 +408,9 @@ impl Props {
             ),
             _ => Ok(()),
         };
-        check(
-            dispatcher_requirement,
-            format!("dispatcher [{DEFAULT_DISPATCHER_ID}]"),
-        )?;
+        let deployed = self.deployed_dispatcher.as_ref();
+        let dispatcher = deployed.map_or(DEFAULT_DISPATCHER_ID, |d| &d.section);
+        check(dispatcher_requirement, format!("dispatcher [{dispatcher}]"))?;
         check(
             self.required_queue,
             format!("actor class [class {}]", self.actor_class),

@@ -17,8 +17,18 @@ const MAX_ALIAS_DEPTH: usize = 20;
 
 /// A dispatcher other than the default one.
 pub(crate) struct Configured {
+    /// The id of its section, which differs from the one asked for through an alias.
+    pub(crate) id: Arc<str>,
     pub(crate) dispatcher: Arc<Dispatcher>,
     pub(crate) mailbox_requirement: Option<MessageQueueSemantics>,
+    /// Its section names a `mailbox-type`.
+    pub(crate) has_mailbox_type: bool,
+}
+
+/// `dispatcherConfig.hasPath("mailbox-type") && getString("mailbox-type") != ""` of a section.
+pub(crate) fn names_mailbox_type(section: &Config) -> bool {
+    let named = section.get_string("mailbox-type");
+    named.is_ok_and(|mailbox_type| !mailbox_type.is_empty())
 }
 
 /// What an id of a dispatcher leads to.
@@ -152,7 +162,9 @@ fn make(
     });
     let turns = TurnPolicy::new(read.throughput, read.throughput_deadline_time);
     Ok(Configured {
+        id: id.into(),
         dispatcher: Dispatcher::with_executor(Arc::new(pool), turns, clock),
         mailbox_requirement: read.mailbox_requirement,
+        has_mailbox_type: names_mailbox_type(&section),
     })
 }
