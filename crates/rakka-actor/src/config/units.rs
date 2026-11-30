@@ -318,10 +318,28 @@ fn size_multiplier(unit: &str) -> Option<u128> {
     })
 }
 
+/// Why a text is not a size.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum SizeError {
+    /// Not a size, or a negative one.
+    BadValue(String),
+    /// A number with a unit beyond a `long`: `getMemorySize` reports it as an `IllegalArgumentException`.
+    BeyondLong(String),
+}
+
+impl SizeError {
+    pub(crate) fn into_message(self) -> String {
+        match self {
+            SizeError::BadValue(message) | SizeError::BeyondLong(message) => message,
+        }
+    }
+}
+
 /// A size given as a number: it cannot be negative.
-pub(crate) fn non_negative_size(bytes: i64) -> Result<i64, String> {
+pub(crate) fn non_negative_size(bytes: i64) -> Result<i64, SizeError> {
     if bytes < 0 {
-        return Err(negative_size(&bytes.unsigned_abs().to_string()));
+        let magnitude = bytes.unsigned_abs().to_string();
+        return Err(SizeError::BadValue(negative_size(&magnitude)));
     }
     Ok(bytes)
 }
@@ -331,23 +349,29 @@ fn negative_size(magnitude: &str) -> String {
 }
 
 /// `config.getBytes(path)` on the text of a value that is not a number by itself; `Err` is the message after `Invalid value at '<path>': `.
-pub(crate) fn parse_size(input: &str) -> Result<i64, String> {
+pub(crate) fn parse_size(input: &str) -> Result<i64, SizeError> {
     let (num, unit_text) = split_unit(input);
+    let refused = |message: String| SizeError::BadValue(message);
     if num.is_empty() {
-        return Err(format!("No number in size-in-bytes value '{input}'"));
+        return Err(refused(format!(
+            "No number in size-in-bytes value '{input}'"
+        )));
     }
     let mult = size_multiplier(unit_text).ok_or_else(|| {
-        format!("Could not parse size-in-bytes unit '{unit_text}' ({SIZE_UNITS_HINT})")
+        refused(format!(
+            "Could not parse size-in-bytes unit '{unit_text}' ({SIZE_UNITS_HINT})"
+        ))
     })?;
-    let (negative, bytes) = exact_decimal::scaled_product(&with_ascii_digits(num), mult)
-        .ok_or_else(|| format!("Could not parse size-in-bytes number '{num}'"))?;
-    let exact = bytes.to_decimal_string();
-    if negative && !bytes.is_zero() {
-        return Err(negative_size(&exact));
+    let (negative, exact) = exact_decimal::scaled_product(&with_ascii_digits(num), mult)
+        .ok_or_else(|| refused(format!("Could not parse size-in-bytes number '{num}'")))?;
+    if negative && exact != "0" {
+        return Err(refused(negative_size(&exact)));
     }
-    exact
-        .parse::<i64>()
-        .map_err(|_| format!("size-in-bytes value is out of range for a 64-bit long: '{exact}'"))
+    exact.parse::<i64>().map_err(|_| {
+        SizeError::BeyondLong(format!(
+            "size-in-bytes value is out of range for a 64-bit long: '{exact}'"
+        ))
+    })
 }
 
 /// The letters above ASCII (`Character.isLetter` of one UTF-16 unit), as ranges. Measured through the oracle (JDK 17):

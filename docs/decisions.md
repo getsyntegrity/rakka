@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 314 decisiones: 0 bloqueantes, 197 propuestas, 81 aceptadas, 33 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 315 decisiones: 0 bloqueantes, 198 propuestas, 81 aceptadas, 33 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -496,6 +496,16 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Alternativas:** (a) Orden alfabético de claves, gana la última: es lo implementado, sencillo y determinista; difiere de Pekko cuando varias claves dan el mismo path (53 de 99 en la medición). (b) Reproducir el orden de Pekko: emular `HashSet` de entradas de Java (hash de clave XOR hash del valor, es decir `hashCode` de cada `ConfigValue` de Typesafe Config, objetos anidados incluidos, y el tamaño de la tabla), validado con fuzz diferencial; paridad exacta pero acoplada a internos de Typesafe Config 1.4.9 y de `HashSet`, y de coste alto. (c) Rechazar las colisiones con un error: descartada por el Owner (Pekko las acepta). (d) Otra regla determinista (p. ej. gana la clave más corta, la más larga o la primera): igual de ajena a Pekko que (a).
 - **Recomendación:** (a) mientras ninguna configuración real tenga claves en colisión, que son casi seguro errores de configuración (barras finales o clave sin `/` inicial); (b) solo si el Owner quiere paridad total. Clasificación: divergencia funcional acotada a configuraciones ambiguas. Bloquea: el cierre de AC-CFG-012.1; puede avanzar: todo el resto. Reversible. Propuesta de sustitución por la instrucción del Owner del 2026-11-20: Q-X-21 (paridad observable estricta); esta ficha se conserva por trazabilidad.
 - **Filas afectadas:** AC-CFG-012.1
+- **Unidades afectadas:** CFG
+- **Origen:** classic-foundation
+
+### Q-CFG-42 — Tamaños en memoria con exponentes de cientos de millones
+
+- **Estado:** propuesta (sin decisión del Owner)
+- **Evidencia:** Sondeo con Typesafe Config 1.4.9 (JDK 17; no grabado): `1e-2147483647 B`, `1e-646456000 B`, `1e646456000 B` y `1e2147483647 B` dan ArithmeticException «BigInteger would overflow supported range»; `1e-30000000 B` da 0 tras 7 s; `1e-300000000 B` no terminó en 3 min. Rakka responde 0 al instante con exponente negativo y «Could not parse size-in-bytes number» si el exponente añadiría más de 10000000 ceros. `docs/evidence/slices/classic-s100-slice7b-int-8.md`
+- **Alternativas:** (a) diferencia aceptada: Rakka no reproduce cómputos de minutos ni el límite interno de BigInteger; (b) reproducir la excepción a partir de un límite fijado por Rakka; (c) mantener AC-CFG-017.3 `partial`
+- **Recomendación:** (a)
+- **Filas afectadas:** AC-CFG-017.3
 - **Unidades afectadas:** CFG
 - **Origen:** classic-foundation
 
@@ -2185,7 +2195,7 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Evidencia:** actor-tests/src/test/scala/org/apache/pekko/io/UnsynchronizedByteArrayInputStreamSpec.scala:165-171; actor/src/main/java/org/apache/pekko/io/UnsynchronizedByteArrayInputStream.java:31-32,79,96,127,133,204; docs/evidence/slices/classic-s100-cheap-util-022.md
 - **Alternativas:** (a) no aplicable: bytes entregados por propiedad, misma asignación y mutación que no compila (el constructor de tres argumentos equivale a from_bytes(bytes.slice(..)), con el recorte a cargo del llamador); (b) stream sobre memoria mutable compartida; (c) mantener partial
 - **Recomendación:** (a): clase @InternalApi cuyos consumidores no mutan el array; Q-REF-14 cubre sólo nombres, mensajes y colas, así que los null de bytes necesitan decisión propia. Bloquea el cierre de AC-UTIL-022.
-- **Filas afectadas:** AC-UTIL-022
+- **Filas afectadas:** AC-UTIL-022, AC-IO-012
 - **Unidades afectadas:** UTIL
 - **Origen:** classic-foundation
 

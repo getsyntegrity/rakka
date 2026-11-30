@@ -1660,7 +1660,7 @@ Resumen (cierre documental 2026-10-31): 79 filas, todas `extracted` (las 15 `lis
 
 **Estado.** analysis=extracted; impl=partial; validation=oracle+spec.
 
-**Actualización 2026-11-29.** Texto reanclado a 2.0.0. A1-A4 verificadas; sigue `partial` por Q-UTIL-31 (proposed): las comprobaciones de `null` y «no copia el array» de este tipo. Evidencia: `docs/evidence/slices/classic-s100-slice7b-int-5.md`.
+**Actualización 2026-11-29.** Texto reanclado a 2.0.0. A1-A4 verificadas; sigue `partial` por Q-UTIL-31 (proposed): las comprobaciones de `null` y «no copia el array» de este tipo (fila afectada de Q-UTIL-31). Evidencia: `docs/evidence/slices/classic-s100-slice7b-int-5.md`.
 
 ### AC-IO-013 — ByteBufferCleaner (java io): liberación explícita de ByteBuffer directo (Java8Cleaner / Java9Cleaner) e isSupported
 

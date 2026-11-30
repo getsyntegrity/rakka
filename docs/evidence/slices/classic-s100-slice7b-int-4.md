@@ -24,7 +24,7 @@ system). `testActor` is a channel; for actor subscribers a marker sent behind th
 If the reviewer reads the last clause as a requirement of those three rows and not of this one, nothing else is missing
 here; until then the row is partial.
 
-## AC-EVT-004: done (independent review pending)
+## AC-EVT-004: done (independent review passed 2026-11-29, after the fix of int-6)
 
 | Clause | Source | Code | Test / recorded case |
 |---|---|---|---|

@@ -321,7 +321,11 @@ fn bad_value(v: &Val, path: &str, msg: &str) -> ConfigError {
 /// The number a getter reads from `v`: a number of the document, or a string that holds one.
 fn number_value(v: &Val) -> Option<model::NumRepr> {
     match &v.kind {
-        Kind::Num(n) => Some(n.repr),
+        // a whole number written with a fraction or an exponent is a `long` (`-0.0` is `0`)
+        Kind::Num(n) => Some(match n.repr {
+            model::NumRepr::Float(f) if (f as i64) as f64 == f => model::NumRepr::Int(f as i64),
+            repr => repr,
+        }),
         Kind::Str(s) => units::number_from_text(s),
         _ => None,
     }
@@ -636,20 +640,32 @@ impl Config {
     /// `getBytes`: a number, or a string that holds one, is read like `getLong` reads it (truncated and saturated at the
     /// limits of a `long`); any other string is a number with a unit, which must fit a `long` exactly.
     pub fn get_bytes(&self, path: &str) -> Result<i64, ConfigError> {
+        let (v, size) = self.size_of(path)?;
+        size.map_err(|e| bad_value(&v, path, &e.into_message()))
+    }
+
+    /// `getMemorySize(path).toBytes`: `get_bytes`, except that a size beyond a `long` is an
+    /// `IllegalArgumentException` without the origin and the path.
+    pub fn get_memory_size(&self, path: &str) -> Result<i64, ConfigError> {
+        let (v, size) = self.size_of(path)?;
+        size.map_err(|e| match e {
+            units::SizeError::BeyondLong(message) => {
+                ConfigError::new(ConfigErrorKind::IllegalArgument, message)
+            }
+            other => bad_value(&v, path, &other.into_message()),
+        })
+    }
+
+    fn size_of(&self, path: &str) -> Result<(Val, Result<i64, units::SizeError>), ConfigError> {
         let v = self.get_val(path, "STRING")?;
-        match number_value(&v) {
+        let size = match number_value(&v) {
             Some(number) => units::non_negative_size(long_value(number)),
             None => {
                 let text = scalar_text(&v).ok_or_else(|| wrong_type(&v, path, "STRING"))?;
                 units::parse_size(&text)
             }
-        }
-        .map_err(|m| bad_value(&v, path, &m))
-    }
-
-    /// `getMemorySize(path).toBytes`.
-    pub fn get_memory_size(&self, path: &str) -> Result<i64, ConfigError> {
-        self.get_bytes(path)
+        };
+        Ok((v, size))
     }
 
     /// `ConfigOps.getMillisDuration` (AC-UTIL-002.4): whole milliseconds as a duration.

@@ -2685,6 +2685,24 @@ co-0375	config-origin	bytes | x = "1 \u0345"
 co-0376	config-origin	bytes | x = "1 \u2160"
 co-0377	config-origin	bytes | x = "\uFF4B"
 co-0378	config-origin	dur | x = "5 \uFF53"
+co-0379	config-origin	bytes | x = "189985e-1000000000000 B"
+co-0380	config-origin	memory | x = "189985e-1000000000000 B"
+co-0381	config-origin	bytes | x = "1e-2147483648 B"
+co-0382	config-origin	bytes | x = "0.0e2147483648 B"
+co-0383	config-origin	bytes | x = "1.5e-2147483647 B"
+co-0384	config-origin	bytes | x = "0e-2147483647 B"
+co-0385	config-origin	bytes | x = "1e10001 B"
+co-0386	config-origin	memory | x = 46E
+co-0387	config-origin	memory | x = 8E
+co-0388	config-origin	memory | x = "8 EiB"
+co-0389	config-origin	memory | x = "-46E"
+co-0390	config-origin	memory | x = 7E
+co-0391	config-origin	double | x = -0.0
+co-0392	config-origin	double | x = -0.0e0
+co-0393	config-origin	double | x = "-0.0"
+co-0394	config-origin	double | x = 5e18
+co-0395	config-origin	long | x = -0.0
+co-0396	config-origin	str | x = -0.0
 eb-0001	event-bus	EB-01 sub s k; unsub s k; unsub t k; sub s k; sub s k; unsub s k; sub s k; unsub s k; unsub s k
 eb-0002	event-bus	EB-02 pub k; sub s k; pub k; pub k; unsub s k; pub k
 eb-0003	event-bus	EB-03 sub s3 k; sub s1 k; sub s2 k; sub other j; pub k; pub j

@@ -86,6 +86,11 @@ final class ConfigOriginOracle {
     {"dur", "x = \"\\u008512\""}, {"dur", "x = \"\\ufeff12\""}, {"bytes", "x = \"\\u001c12 B\""}, {"bytes", "x = \"\\u008512 B\""},
     {"bytes", "x = \"\\ufeff12 B\""}, {"bytes", "x = \"5 \u00b5s\""}, {"dur", "x = \"5 \u00b5s\""}, {"bytes", "x = \"1 \u6f22\""},
     {"bytes", "x = \"1 \u0345\""}, {"bytes", "x = \"1 \u2160\""}, {"bytes", "x = \"\uff4b\""}, {"dur", "x = \"5 \uff53\""},
+    {"bytes", "x = \"189985e-1000000000000 B\""}, {"memory", "x = \"189985e-1000000000000 B\""}, {"bytes", "x = \"1e-2147483648 B\""},
+    {"bytes", "x = \"0.0e2147483648 B\""}, {"bytes", "x = \"1.5e-2147483647 B\""}, {"bytes", "x = \"0e-2147483647 B\""},
+    {"bytes", "x = \"1e10001 B\""}, {"memory", "x = 46E"}, {"memory", "x = 8E"}, {"memory", "x = \"8 EiB\""}, {"memory", "x = \"-46E\""},
+    {"memory", "x = 7E"}, {"double", "x = -0.0"}, {"double", "x = -0.0e0"}, {"double", "x = \"-0.0\""}, {"double", "x = 5e18"},
+    {"long", "x = -0.0"}, {"str", "x = -0.0"},
   };
 
   private static String call(String getter, String hocon) {

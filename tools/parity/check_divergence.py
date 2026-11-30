@@ -1025,6 +1025,18 @@ MUTANTS = {
         "java_double(text).map(DurationNumber::Fractional)",
         "getDuration refuses the hexadecimal and padded numbers Double.valueOf reads",
     ),
+    "memory-size-beyond-a-long-is-a-bad-value": (
+        "src/config/mod.rs",
+        "ConfigError::new(ConfigErrorKind::IllegalArgument, message)",
+        "bad_value(&v, path, &message)",
+        "getMemorySize beyond a long reports BadValue instead of IllegalArgumentException",
+    ),
+    "whole-number-token-stays-a-double": (
+        "src/config/mod.rs",
+        "model::NumRepr::Float(f) if (f as i64) as f64 == f =>",
+        "model::NumRepr::Float(f) if f.is_nan() =>",
+        "getDouble of -0.0 keeps the sign Typesafe Config drops",
+    ),
     "get-bytes-parses-a-bare-number-as-text": (
         "src/config/mod.rs",
         "match number_value(&v) {\n            Some(number) => units::non_negative_size",
@@ -1063,8 +1075,8 @@ MUTANTS = {
     ),
     "origin-null-bytes-expects-memory-size": (
         "src/config/mod.rs",
-        'let v = self.get_val(path, "STRING")?;\n        match number_value(&v) {',
-        'let v = self.get_val(path, "MEMORY SIZE")?;\n        match number_value(&v) {',
+        'let v = self.get_val(path, "STRING")?;\n        let size = match number_value(&v) {',
+        'let v = self.get_val(path, "MEMORY SIZE")?;\n        let size = match number_value(&v) {',
         "getBytes on a null value says a memory size was expected, where Typesafe Config says a string",
     ),
     "scanning-bus-forgets-what-followed-a-removed-subscription": (
@@ -1172,7 +1184,7 @@ MUTANTS = {
     ),
     "hocon-size-negative-zero-is-an-error": (
         "src/config/units.rs",
-        "if negative && !bytes.is_zero() {",
+        "if negative && exact != \"0\" {",
         "if negative {",
         "-0.5 B (BigDecimal truncates to 0) is rejected as a negative memory size",
     ),
@@ -1184,14 +1196,14 @@ MUTANTS = {
     ),
     "hocon-size-fraction-rounds-instead-of-truncating": (
         "src/config/exact_decimal.rs",
-        "product.divide_by_ten();",
-        "product.times_ten();",
+        "exact.truncate(exact.len().saturating_sub(shift));",
+        "exact.extend(std::iter::repeat_n('0', shift));",
         "the decimal places of a size are not dropped by truncation (8.2 MB is 8200000, 0.9 B is 0)",
     ),
     "hocon-size-exponent-sign-flipped": (
         "src/config/exact_decimal.rs",
-        "let scale = i64::try_from(fraction.len()).ok()? - exponent;",
-        "let scale = i64::try_from(fraction.len()).ok()? + exponent;",
+        "i64::try_from(fraction.len()).ok()? - i64::from(exponent)",
+        "i64::try_from(fraction.len()).ok()? + i64::from(exponent)",
         "1e3 B and 1e-3 kB scale the wrong way",
     ),
     "hocon-render-small-double-in-decimal-form": (
