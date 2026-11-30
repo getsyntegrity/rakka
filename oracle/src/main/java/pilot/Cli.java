@@ -78,6 +78,9 @@ public final class Cli {
       case "config-settings-case" -> System.out.println(ConfigSettingsOracle.line(oneLine()));
       case "config-origin-ids" -> System.out.print(String.join("\n", ConfigOriginOracle.ids()) + "\n");
       case "config-origin-case" -> System.out.println(ConfigOriginOracle.line(oneLine()));
+      case "serialization-ids" -> System.out.print(String.join("\n", SerializationOracle.ids()) + "\n");
+      case "serialization-all" -> { SerializationOracle.ids().forEach(id -> System.out.println(SerializationOracle.line(id))); System.out.flush(); System.exit(0); }
+      case "serialization-case" -> { System.out.println(SerializationOracle.line(oneLine())); System.out.flush(); System.exit(0); }
       case "dynamic-access-ids" -> System.out.print(String.join("\n", DynamicAccessOracle.ids()) + "\n");
       case "dynamic-access-all" -> DynamicAccessOracle.ids().forEach(id -> System.out.println(DynamicAccessOracle.line(id)));
       case "dynamic-access-case" -> System.out.println(DynamicAccessOracle.line(oneLine()));
