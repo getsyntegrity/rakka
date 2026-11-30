@@ -418,7 +418,7 @@
 
 ## P23 DW-VIGILANCIA
 
-13 filas; 12 decisiones distintas en sus filas: 9 respondidas, 0 bloqueantes, 3 propuestas.
+13 filas; 13 decisiones distintas en sus filas: 9 respondidas, 0 bloqueantes, 4 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -433,6 +433,7 @@
 | Q-X-27 | accepted (2026-11-29): Ampliación de Q-X-25 a dependencias pending y partial. «Generalizo el criterio a contratos pending y partial de todo el inventario Classic. Una dependencia no… | 1: AC-CELL-013.3 | — | — | `classic-foundation` |
 | Q-DW-1 | propuesta | 2: AC-DW-002, AC-DW-006 | Bloquea: `impl` de AC-DW-002/006 (PartialEq). | Puede avanzar: el resto de DW. | `classic-cell` |
 | Q-DW-2 | propuesta | 1: AC-DW-012 | Bloquea: `impl` de AC-DW-012 y el orden remoto→local de AC-DW-010. | Puede avanzar: el resto de DW (el orden local es el único observable sin remote). | `classic-cell` |
+| Q-EVT-10 | propuesta | 1: AC-EVT-010 | — | — | `classic-system` |
 | Q-EVT-8 | propuesta | 1: AC-CELL-004 | Bloquea: AC-EVT-017. | — | `classic-system` |
 
 ## P24 MBX-STASH
@@ -590,7 +591,7 @@
 
 ## P34 EVT-LOGGING
 
-11 filas; 12 decisiones distintas en sus filas: 7 respondidas, 0 bloqueantes, 5 propuestas.
+11 filas; 13 decisiones distintas en sus filas: 7 respondidas, 0 bloqueantes, 6 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -601,6 +602,7 @@
 | Q-X-3 | accepted (2026-11-18): aceptar (A). | 1: AC-EVT-019 | — | — | `transversal` |
 | Q-X-4 | accepted_with_changes (2026-11-18): aceptar (A). virtualize y virtual-thread-start-number se aceptan y se ignoran con un warning. minimum-runnable sigue el default de 2.0.0 (-1). | 2: AC-EVT-005, AC-EVT-007 | — | — | `transversal` |
 | Q-X-7 | accepted (2026-11-18): aceptar (A). | 4: AC-EVT-009, AC-EVT-011, AC-EVT-017, AC-EVT-020 | — | — | `transversal` |
+| Q-EVT-10 | propuesta | 1: AC-EVT-009 | — | — | `classic-system` |
 | Q-EVT-2 | propuesta | 2: AC-EVT-011, AC-EVT-017 | Bloquea: AC-EVT-011/017 en su validación diferencial; el resto avanza. | — | `classic-system` |
 | Q-EVT-4 | propuesta | 1: AC-EVT-021 | Bloquea: nada; AC-EVT-021 avanza detrás de la feature `log-bridge`. | — | `classic-system` |
 | Q-EVT-6 | propuesta | 1: AC-EVT-013.3 | Bloquea: nada. | — | `classic-system` |
@@ -1191,4 +1193,4 @@ Una agrupación (estado `group`) no admite respuesta ni impide cerrar. Estas fil
 
 ## Totales
 
-Total de pares unidad–decisión: 634 (340 respondidas, 0 bloqueantes, 294 propuestas).
+Total de pares unidad–decisión: 636 (340 respondidas, 0 bloqueantes, 296 propuestas).

@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 316 decisiones: 0 bloqueantes, 196 propuestas, 81 aceptadas, 36 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 317 decisiones: 0 bloqueantes, 197 propuestas, 81 aceptadas, 36 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -736,6 +736,16 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Alternativas:** (a) registro por tipo y sistema: `EventStream::suppress_dead_letters_of::<M>()`; (b) envoltorio publico alrededor del mensaje (el receptor veria el envoltorio); (c) trait con un envio propio (cambia el sobre y la SPI de colas); (d) registro global del proceso
 - **Recomendación:** (a), implementada provisionalmente: la marca es por TypeId, vale por sistema y no se puede deshacer. Consecuencia: un sistema al que no se le declara el tipo publica DeadLetter donde Pekko publica SuppressedDeadLetter; un subtipo se declara uno por uno. Coherente con la recomendacion (a) de Q-CELL-12. Declarar SuppressedDeadLetter no se rechaza (documentado: con deadLetters suscrito a su canal publicaria sin fin). Bloquea el cierre de AC-REF-016 y AC-MBX-021.
 - **Filas afectadas:** AC-REF-016;AC-MBX-021
+- **Unidades afectadas:** EVT
+- **Origen:** classic-system
+
+### Q-EVT-10 — Texto (toString) de un mensaje de un tipo no conocido en los logs del runtime
+
+- **Estado:** propuesta (sin decisión del Owner)
+- **Evidencia:** event/Logging.scala:164-173 (Debug "unhandled message from <sender>: <msg>"); event/DeadLetterListener.scala:134-164. En Rakka el mensaje es `Arc<dyn Any>` (Q-X-3) y no tiene Display. Casos uf-* contra 2.0.0 (texto, entero y booleano).
+- **Alternativas:** (a) registro por tipo y sistema de como se muestra un mensaje del usuario; (b) exigir Debug o Display al enviar; (c) texto fijo
+- **Recomendación:** (a); hoy, sin registro, se imprime `<message without text>` para todo lo que no es texto, entero, booleano o caracter. Solo afecta al texto de logs.
+- **Filas afectadas:** AC-EVT-010, AC-EVT-009
 - **Unidades afectadas:** EVT
 - **Origen:** classic-system
 
