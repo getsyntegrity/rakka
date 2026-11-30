@@ -1,6 +1,6 @@
 # AC-SUP-001: failure propagation (suspend the actor and its children, report `Failed` to the parent)
 
-Closure under Q-X-25 and Q-X-27. Independent review: pending (to be done by the coordinator). No production code changed.
+Closure under Q-X-25 and Q-X-27. Independent review: done; the row passes. No production code changed.
 Source paths are under `actor/src/main/scala/org/apache/pekko/actor/` of Pekko 2.0.0.
 
 ## Traceability
