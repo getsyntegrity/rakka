@@ -8,10 +8,12 @@ use bytes::{Buf, BufMut, Bytes};
 use super::{MessageTypes, SerializationError};
 use crate::actor::props::AnyMessage;
 use crate::config::Config;
+/// The order of the multi-byte values in a buffer (`ByteBuffer.order`); a new `ByteBuffer` is big-endian.
+pub use crate::util::swar::ByteOrder;
 
 /// `Serializer`: a bimap between messages and bytes. Serializers are shared between threads.
 #[allow(clippy::wrong_self_convention)] // `fromBinary` is the name of the SPI
-pub trait Serializer: Any + Send + Sync {
+pub trait Serializer: Send + Sync {
     /// Unique value of this implementation; 0 to 40 are reserved for Pekko.
     fn identifier(&self) -> i32;
 
@@ -101,15 +103,6 @@ impl<S: SerializerWithStringManifest> Serializer for StringManifest<S> {
     fn as_byte_buffer(&self) -> Option<&dyn ByteBufferSerializer> {
         self.0.as_byte_buffer()
     }
-}
-
-/// The order of the multi-byte values in a buffer (`ByteBuffer.order`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ByteOrder {
-    /// The default of a new `ByteBuffer`.
-    BigEndian,
-    /// What Pekko remoting uses.
-    LittleEndian,
 }
 
 /// `ByteBufferSerializer`: serialization into and out of a caller's buffer.
