@@ -3141,6 +3141,16 @@ MUTANTS = {
         'let wait = interval_nanos.wrapping_sub(drift).max(1);',
         'let wait = (*interval_nanos).max(drift.min(1));',
         'a fixed rate waits a whole interval after a late send (the oversleeping-timer test of scheduler_tests; unit test only)'),
+    'scanning-bus-holds-the-same-subscription-twice': (
+        'src/event/bus.rs',
+        'let Err(at) = self.position(&subscriptions, &to, &subscriber) else {\n            return false;\n        };',
+        'let at = self\n            .position(&subscriptions, &to, &subscriber)\n            .unwrap_or_else(|gap| gap);',
+        'a second subscription of the same pair is accepted (killed by a unit test, see UNIT_MUTANTS)'),
+    'scanning-bus-unsubscribes-only-the-first-pair': (
+        'src/event/bus.rs',
+        'removed.push(subscriptions.remove(at));',
+        'removed.push(subscriptions.remove(at));\n                break;',
+        'unsubscribing from everything stops at the first pair of the subscriber (killed by a unit test, see UNIT_MUTANTS)'),
 }
 
 # Mutants of the Python tools (tools/parity): killed by the unit tests of the tool, no replay needed.
@@ -3263,6 +3273,8 @@ def classify_evaluation(ev):
 UNIT_MUTANTS = {
     "fixed-rate-does-not-make-up-for-lateness": ("actor::scheduler_tests", "a_fixed_rate_makes_up_for_the_sends_missed_while_the_timer_overslept"),
     "repeated-watch-is-logged-again": ("actor::watch_protocol_tests", "a_watcher_is_added_and_removed_once_and_only_that_change_is_logged"),
+    "scanning-bus-holds-the-same-subscription-twice": ("event::bus::tests", "subscriptions_that_compare_equal_are_one_and_keep_the_first"),
+    "scanning-bus-unsubscribes-only-the-first-pair": ("event::bus::tests", "unsubscribing_from_everything_removes_every_pair_that_compares_equal"),
     "input-stream-copies-the-bytes-handed-over": ("util::byte_string::streams", "a_stream_over_handed_over_bytes_reads_the_same_allocation"),
     "mailbox-view-never-says-suspended": ("actor::mailbox_view_tests", "a_suspended_actor_keeps_its_messages_and_says_it_is_suspended"),
     "no-stack-trace-is-not-inherited": ("actor::fault::tests", "the_kill_and_the_death_pact_are_no_stack_traces_beside_their_superclasses"),
