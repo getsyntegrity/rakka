@@ -7,11 +7,13 @@
 mod builtin;
 mod error;
 mod message_types;
+mod primitive;
 mod serializer;
 
 pub use builtin::{ByteArraySerializer, NullSerializer};
 pub use error::SerializationError;
 pub use message_types::MessageTypes;
+pub use primitive::{ByteStringSerializer, IntSerializer, LongSerializer, StringSerializer};
 pub use serializer::{
     ByteBufferSerializer, ByteOrder, Serializer, SerializerWithStringManifest, StringManifest,
     identifier_from_config, manifest_for,
