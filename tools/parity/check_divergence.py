@@ -1044,9 +1044,57 @@ MUTANTS = {
         "Val::new(0, Kind::Str(v))",
         "an error on a value taken from an environment variable names `String: 0` instead of `env variables`",
     ),
+    "long-reads-only-ascii-digits": (
+        "src/config/units.rs",
+        "char::from_digit(value, 10)\n",
+        "char::from_digit(value, 10).filter(|_| unit < 0x80)\n",
+        "a string of non-ASCII decimal digits is not a number, which Long.parseLong reads",
+    ),
+    "hex-double-rounds-every-tie-up": (
+        "src/config/units.rs",
+        "(inexact || kept & 1 == 1)",
+        "(inexact || kept & 1 <= 1)",
+        "a hexadecimal tie rounds up instead of to the even double",
+    ),
+    "unit-letters-are-ascii-only": (
+        "src/config/units.rs",
+        "c.is_ascii_alphabetic()\n        || NON_ASCII_LETTERS",
+        "c.is_ascii_alphabetic()\n        || false && NON_ASCII_LETTERS",
+        "a unit written with a non-ASCII letter is read as part of the number",
+    ),
+    "duration-reads-only-decimal-doubles": (
+        "src/config/units.rs",
+        "double_value(text).map(DurationNumber::Fractional)",
+        "java_double(text).map(DurationNumber::Fractional)",
+        "getDuration refuses the hexadecimal and padded numbers Double.valueOf reads",
+    ),
+    "memory-size-beyond-a-long-is-a-bad-value": (
+        "src/config/mod.rs",
+        "ConfigError::new(ConfigErrorKind::IllegalArgument, message)",
+        "bad_value(&v, path, &message)",
+        "getMemorySize beyond a long reports BadValue instead of IllegalArgumentException",
+    ),
+    "whole-number-token-stays-a-double": (
+        "src/config/mod.rs",
+        "model::NumRepr::Float(f) if (f as i64) as f64 == f =>",
+        "model::NumRepr::Float(f) if f.is_nan() =>",
+        "getDouble of -0.0 keeps the sign Typesafe Config drops",
+    ),
+    "get-bytes-parses-a-bare-number-as-text": (
+        "src/config/mod.rs",
+        "match number_value(&v) {\n            Some(number) => units::non_negative_size",
+        "match None::<model::NumRepr> {\n            Some(number) => units::non_negative_size",
+        "getBytes of a number beyond a long fails instead of saturating, and a fraction is not truncated",
+    ),
+    "get-bytes-accepts-a-negative-number": (
+        "src/config/units.rs",
+        "if bytes < 0 {",
+        "if bytes == i64::MIN {",
+        "getBytes of a negative bare number returns it instead of failing",
+    ),
     "origin-int-list-overflow-reads-as-element-type": (
         "src/config/mod.rs",
-        "i32::try_from(long).map_err(|_| out_of_int_range(v, path, &n))",
+        "i32::try_from(long).map_err(|_| out_of_int_range(v, path, long))",
         'i32::try_from(long).map_err(|_| Config::list_error(v, path, "32-bit integer"))',
         "an element of an int list that does not fit an int is reported as a list of the wrong type instead of an out-of-range value",
     ),
@@ -1070,9 +1118,21 @@ MUTANTS = {
     ),
     "origin-null-bytes-expects-memory-size": (
         "src/config/mod.rs",
-        'let v = self.get_val(path, "STRING")?;\n        let text = scalar_text(&v).ok_or_else(|| wrong_type(&v, path, "STRING"))?;\n        units::parse_size',
-        'let v = self.get_val(path, "MEMORY SIZE")?;\n        let text = scalar_text(&v).ok_or_else(|| wrong_type(&v, path, "STRING"))?;\n        units::parse_size',
+        'let v = self.get_val(path, "STRING")?;\n        let size = match number_value(&v) {',
+        'let v = self.get_val(path, "MEMORY SIZE")?;\n        let size = match number_value(&v) {',
         "getBytes on a null value says a memory size was expected, where Typesafe Config says a string",
+    ),
+    "scanning-bus-forgets-what-followed-a-removed-subscription": (
+        "src/event/bus.rs",
+        "let _ = removed.successor_at_removal.set(successor);",
+        "let _ = successor;",
+        "a publish that had chosen a removed subscription visits one added behind it, which Pekko does not",
+    ),
+    "scanning-bus-chooses-the-next-after-delivery": (
+        "src/event/bus.rs",
+        "next = self.after(&current);\n            if self.classification.matches(&current.classifier, event) {\n                self.classification.publish_to(event, &current.subscriber);\n            }",
+        "if self.classification.matches(&current.classifier, event) {\n                self.classification.publish_to(event, &current.subscriber);\n            }\n            next = self.after(&current);",
+        "a delivery that removes the following subscription spares it, which Pekko does not",
     ),
     # --- refinement 01, A-BUG-03: an exception escaping the actor factory or the decider ---
     "factory-failure-not-reported": (
@@ -1167,7 +1227,7 @@ MUTANTS = {
     ),
     "hocon-size-negative-zero-is-an-error": (
         "src/config/units.rs",
-        "if negative && !bytes.is_zero() {",
+        "if negative && exact != \"0\" {",
         "if negative {",
         "-0.5 B (BigDecimal truncates to 0) is rejected as a negative memory size",
     ),
@@ -1179,14 +1239,14 @@ MUTANTS = {
     ),
     "hocon-size-fraction-rounds-instead-of-truncating": (
         "src/config/exact_decimal.rs",
-        "product.divide_by_ten();",
-        "product.times_ten();",
+        "exact.truncate(exact.len().saturating_sub(shift));",
+        "exact.extend(std::iter::repeat_n('0', shift));",
         "the decimal places of a size are not dropped by truncation (8.2 MB is 8200000, 0.9 B is 0)",
     ),
     "hocon-size-exponent-sign-flipped": (
         "src/config/exact_decimal.rs",
-        "let scale = i64::try_from(fraction.len()).ok()? - exponent;",
-        "let scale = i64::try_from(fraction.len()).ok()? + exponent;",
+        "i64::try_from(fraction.len()).ok()? - i64::from(exponent)",
+        "i64::try_from(fraction.len()).ok()? + i64::from(exponent)",
         "1e3 B and 1e-3 kB scale the wrong way",
     ),
     "hocon-render-small-double-in-decimal-form": (
@@ -3212,11 +3272,98 @@ MUTANTS = {
         'Handle::AlreadyCancelled => true,',
         'Handle::AlreadyCancelled => false,',
         '`Cancellable::ALREADY_CANCELLED` says it was not cancelled (sc-0014)'),
+    'fixed-rate-takes-the-queue-only-once': (
+        'src/actor/scheduler.rs',
+        '            loop {\n                let new = std::mem::take(&mut queue.lock().unwrap().new);\n                if new.is_empty() {\n                    break;\n                }\n                execute(wheel.place(now, new));\n            }\n',
+        '            let new = std::mem::take(&mut queue.lock().unwrap().new);\n            execute(wheel.place(now, new));\n',
+        'a fixed rate that is behind sends one missed message per tick instead of all of them in one pass (SCH-MC-01; unit test only)'),
     'fixed-rate-does-not-make-up-for-lateness': (
         'src/actor/scheduler.rs',
         'let wait = interval_nanos.wrapping_sub(drift).max(1);',
         'let wait = (*interval_nanos).max(drift.min(1));',
         'a fixed rate waits a whole interval after a late send (the oversleeping-timer test of scheduler_tests; unit test only)'),
+    'scanning-bus-holds-the-same-subscription-twice': (
+        'src/event/bus.rs',
+        'let Err(at) = self.position(&subscriptions, &to, &subscriber) else {\n            return false;\n        };',
+        'let at = self\n            .position(&subscriptions, &to, &subscriber)\n            .unwrap_or_else(|gap| gap);',
+        'a second subscription of the same pair is accepted (killed by a unit test, see UNIT_MUTANTS)'),
+    'scanning-bus-unsubscribes-only-the-first-pair': (
+        'src/event/bus.rs',
+        'removed.push(Self::remove_at(&mut subscriptions, at));',
+        'removed.push(Self::remove_at(&mut subscriptions, at));\n                break;',
+        'unsubscribing from everything stops at the first pair of the subscriber (killed by a unit test, see UNIT_MUTANTS)'),
+    'next-line-is-config-white-space': (
+        'src/config/parse.rs',
+        "(c.is_whitespace() && c != '\\u{85}')",
+        'c.is_whitespace()',
+        'U+0085 is trimmed around unquoted values and path expressions (co-0400)',
+    ),
+    'separator-controls-are-not-config-white-space': (
+        'src/config/parse.rs',
+        "matches!(c, '\\u{1c}'..='\\u{1f}' | '\\u{feff}')",
+        "matches!(c, '\\u{feff}')",
+        'U+001C to U+001F stay inside unquoted values (co-0397)',
+    ),
+    'path-expressions-trim-rust-white-space': (
+        'src/config/parse.rs',
+        'text.trim_matches(is_config_space).chars().collect()',
+        'text.trim().chars().collect()',
+        'a substitution path keeps U+001C and loses U+0085 (co-0412)',
+    ),
+    'cause-chain-is-dropped-by-recursion': (
+        'src/pekko_exception.rs',
+        'drop_chain(self.cause.take());',
+        '',
+        'dropping a very long chain overflows the stack and aborts the process (uc-0573, uc-0574)',
+    ),
+    'cause-chain-debug-does-not-close-the-nesting': (
+        'src/pekko_exception.rs',
+        'nested += 1;',
+        '',
+        'Debug of a nested chain leaves its parentheses open (unit test only)',
+    ),
+    'negative-put-long-part-writes-nothing': (
+        'src/util/byte_string/builder.rs',
+        'return self.take_back(n.unsigned_abs() as usize);',
+        'return;',
+        'a negative putLongPart takes nothing back (uc-0575)',
+    ),
+    'corrupted-builder-accepts-writes': (
+        'src/util/byte_string/builder.rs',
+        'if self.below > 0 {',
+        'if false {',
+        'a write into a corrupted builder succeeds (unit test only)',
+    ),
+    'corrupted-builder-result-succeeds': (
+        'src/util/byte_string/builder.rs',
+        'if self.below == 0 {',
+        'if true {',
+        'result of a corrupted builder returns bytes instead of failing (uc-0575, uc-0576)',
+    ),
+    'drop-to-tells-nothing': (
+        'src/util/message_buffer.rs',
+        'destination.tell_any(Arc::new(message), None);',
+        'drop(message);',
+        'the dropped messages never reach the destination (uc-0578, uc-0579)',
+    ),
+    'dropped-names-its-destination-as-recipient': (
+        'src/util/message_buffer.rs',
+        'recipient: None,',
+        'recipient: Some(destination.clone()),',
+        'the Dropped of a buffered message is addressed to the destination instead of nobody (uc-0578, uc-0579)',
+    ),
+    'added-array-goes-to-the-temporary-array': (
+        'src/util/byte_string/builder.rs',
+        'self.add_segment(&bytes);',
+        'self.buffer.extend_from_slice(&bytes);',
+        'a negative putLongPart takes back bytes of an added array (uc-0580)',
+    ),
+    'drop-to-sends-from-the-destination': (
+        'src/util/message_buffer.rs',
+        'destination.tell_any(Arc::new(message), None);',
+        'destination.tell_any(Arc::new(message), Some(destination.clone()));',
+        'drop_to names a sender where Pekko sends with none (uc-0579 prints the sender)',
+    ),
 }
 
 # Mutants of the Python tools (tools/parity): killed by the unit tests of the tool, no replay needed.
@@ -3337,10 +3484,15 @@ def classify_evaluation(ev):
 # Mutants that the replay cannot see because they need an interleaving of two threads: they are killed by a deterministic
 # unit test (no threads, no sleeps) that the harness runs instead of the replay.
 UNIT_MUTANTS = {
+    "corrupted-builder-accepts-writes": ("util::byte_string::tests", "taking_back_more_than_was_written_corrupts_the_builder_until_it_is_cleared"),
+    "cause-chain-debug-does-not-close-the-nesting": ("pekko_exception::tests", "debug_names_each_exception_with_its_message_and_cause"),
+    "fixed-rate-takes-the-queue-only-once": ("actor::scheduler_tests", "a_fixed_rate_makes_up_for_the_sends_missed_while_the_timer_overslept"),
     "remote-watchers-are-told-last": ("actor::cell::death_notification_tests", "watchers_that_are_not_local_are_notified_first"),
     "window-is-not-capped": ("actor::supervision::tests", "the_window_is_whole_milliseconds_capped_at_the_largest_jvm_int"),
     "fixed-rate-does-not-make-up-for-lateness": ("actor::scheduler_tests", "a_fixed_rate_makes_up_for_the_sends_missed_while_the_timer_overslept"),
     "repeated-watch-is-logged-again": ("actor::watch_protocol_tests", "a_watcher_is_added_and_removed_once_and_only_that_change_is_logged"),
+    "scanning-bus-holds-the-same-subscription-twice": ("event::bus::tests", "subscriptions_that_compare_equal_are_one_and_keep_the_first"),
+    "scanning-bus-unsubscribes-only-the-first-pair": ("event::bus::tests", "unsubscribing_from_everything_removes_every_pair_that_compares_equal"),
     "input-stream-copies-the-bytes-handed-over": ("util::byte_string::streams", "a_stream_over_handed_over_bytes_reads_the_same_allocation"),
     "mailbox-view-never-says-suspended": ("actor::mailbox_view_tests", "a_suspended_actor_keeps_its_messages_and_says_it_is_suspended"),
     "no-stack-trace-is-not-inherited": ("actor::fault::tests", "the_kill_and_the_death_pact_are_no_stack_traces_beside_their_superclasses"),
