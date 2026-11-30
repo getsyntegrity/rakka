@@ -184,3 +184,4 @@ slice/classic-200-lifecycle-1	-	537	termination-callbacks-run-in-registration-or
 slice/classic-200-lifecycle-3	-	540	empty-behavior-handles-every-message; context-parent-is-the-actor-itself; a-failing-task-is-not-reported	none	540 not run (Q-X-23); behavior.rs, cell.rs, new execution_context.rs and the corpus changed (sl-behaviors-*, sl-context-*)	PENDING
 slice/classic-200-lifecycle-6	-	542	system-actor-is-made-under-user; terminated-actor-keeps-its-props	none	542 not run (Q-X-23); system.rs, cell.rs and props.rs changed	PENDING
 slice/classic-200-supervision-b-1	-	547	closed-window-refuses-the-restart; closed-window-is-never-reopened; window-without-a-limit-allows-none; window-is-not-capped; strategy-window-is-ignored	none	547 not run (Q-X-23); supervision.rs and cell.rs changed	PENDING
+slice/classic-200-supervision-b-2	-	547	none	none	547 not run (Q-X-23); tests and the oracle command only	PENDING
