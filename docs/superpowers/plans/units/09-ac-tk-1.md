@@ -9,19 +9,19 @@ Entra: las filas listadas en la tabla de trazabilidad (inventario `docs/inventor
 ## Prerrequisitos
 
 - Spec 06 `AC-DSP-1` (`06-ac-dsp-1.md`), por las filas AC-DSP-001, AC-DSP-002.
-- Spec 12 `AC-SYS-1` (`12-ac-sys-1.md`), por las filas AC-SYS-004, AC-SYS-010, AC-SYS-013. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
-- Spec 13 `AC-SUP-1` (`13-ac-sup-1.md`), por las filas AC-SUP-003, AC-SUP-014. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
+- Spec 11 `AC-SYS-1` (`11-ac-sys-1.md`), por las filas AC-SYS-004, AC-SYS-010, AC-SYS-013. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
+- Spec 12 `AC-SUP-1` (`12-ac-sup-1.md`), por las filas AC-SUP-003, AC-SUP-014. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 03 `AC-CFG-1` (`03-ac-cfg-1.md`), por las filas AC-CFG-001.
-- Spec 15 `AC-EXT-1` (`15-ac-ext-1.md`), por las filas AC-EXT-001.1, AC-EXT-001.2. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
+- Spec 14 `AC-EXT-1` (`14-ac-ext-1.md`), por las filas AC-EXT-001.1, AC-EXT-001.2. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 08 `AC-EVT-1` (`08-ac-evt-1.md`), por las filas AC-EVT-008, AC-EVT-011, AC-EVT-012, AC-EVT-017.
 - Spec 04 `AC-REF-1` (`04-ac-ref-1.md`), por las filas AC-REF-002.
-- Spec 10 `AC-CELL-1` (`10-ac-cell-1.md`), por las filas AC-CELL-001, AC-CELL-004, AC-CELL-010. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
+- Spec 10 `AC-CELL-1` (`10-ac-cell-1.md`), por las filas AC-CELL-001, AC-CELL-010. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 05 `AC-MBX-1` (`05-ac-mbx-1.md`), por las filas AC-MBX-013.
-- Spec 17 `AC-FSM-1` (`17-ac-fsm-1.md`), por las filas AC-FSM-001.1, AC-FSM-002, AC-FSM-004. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
+- Spec 16 `AC-FSM-1` (`16-ac-fsm-1.md`), por las filas AC-FSM-001.1, AC-FSM-002, AC-FSM-004. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 07 `AC-SCH-1` (`07-ac-sch-1.md`), por las filas AC-SCH-010.
-- Spec 23 `AC-JAPI-1` (`23-ac-japi-1.md`), por las filas AC-JAPI-001. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
-- Spec 20 `AC-SER-1` (`20-ac-ser-1.md`), por las filas AC-SER-002, AC-SER-003.5, AC-SER-004.1, AC-SER-004.2, AC-SER-013. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
-- Spec 21 `AC-IO-1` (`21-ac-io-1.md`), por las filas AC-IO-001. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
+- Spec 22 `AC-JAPI-1` (`22-ac-japi-1.md`), por las filas AC-JAPI-001. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
+- Spec 19 `AC-SER-1` (`19-ac-ser-1.md`), por las filas AC-SER-002, AC-SER-003.5, AC-SER-004.1, AC-SER-004.2, AC-SER-013. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
+- Spec 20 `AC-IO-1` (`20-ac-io-1.md`), por las filas AC-IO-001. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 
 Decisiones:
 

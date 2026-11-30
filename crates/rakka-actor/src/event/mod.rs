@@ -39,7 +39,7 @@ pub struct SuppressedDeadLetter {
     pub recipient: ActorRef,
 }
 
-/// `org.apache.pekko.actor.UnhandledMessage`
+/// `org.apache.pekko.actor.UnhandledMessage`; as in Pekko it is one of the `AllDeadLetters`.
 #[derive(Clone)]
 pub struct UnhandledMessage {
     /// The message the actor did not handle.
@@ -94,7 +94,7 @@ pub enum Channel {
     DeadLetter,
     /// Subscribes to [`SuppressedDeadLetter`] events.
     SuppressedDeadLetter,
-    /// Subscribes to every dead letter (`AllDeadLetters`): [`DeadLetter`] and [`SuppressedDeadLetter`] events.
+    /// Subscribes to `AllDeadLetters`: [`DeadLetter`], [`SuppressedDeadLetter`] and [`UnhandledMessage`] events.
     AllDeadLetters,
     /// Subscribes to [`UnhandledMessage`] events.
     UnhandledMessage,
@@ -195,7 +195,8 @@ impl EventStream {
     }
 
     pub(crate) fn publish_unhandled(&self, u: UnhandledMessage) {
-        self.deliver(&[Channel::UnhandledMessage], Arc::new(u));
+        let channels = [Channel::UnhandledMessage, Channel::AllDeadLetters];
+        self.deliver(&channels, Arc::new(u));
     }
 
     pub(crate) fn publish_error(&self, e: ErrorEvent) {

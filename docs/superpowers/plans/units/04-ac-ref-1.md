@@ -13,11 +13,11 @@ Filas ya `done` en esta unidad (no se reabren): AC-REF-009.1, AC-REF-009.2, AC-R
 - Spec 05 `AC-MBX-1` (`05-ac-mbx-1.md`), por las filas AC-MBX-001, AC-MBX-002, AC-MBX-003. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 10 `AC-CELL-1` (`10-ac-cell-1.md`), por las filas AC-CELL-002.1, AC-CELL-002.2, AC-CELL-003, AC-CELL-008.2, AC-CELL-013.1, AC-CELL-015.1, AC-CELL-016, AC-CELL-027. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 03 `AC-CFG-1` (`03-ac-cfg-1.md`), por las filas AC-CFG-013.
-- Spec 16 `AC-ASK-1` (`16-ac-ask-1.md`), por las filas AC-ASK-001.1, AC-ASK-001.2, AC-ASK-001.3, AC-ASK-002, AC-ASK-003. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
+- Spec 15 `AC-ASK-1` (`15-ac-ask-1.md`), por las filas AC-ASK-001.1, AC-ASK-001.2, AC-ASK-001.3, AC-ASK-002, AC-ASK-003. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 08 `AC-EVT-1` (`08-ac-evt-1.md`), por las filas AC-EVT-008. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
-- Spec 12 `AC-SYS-1` (`12-ac-sys-1.md`), por las filas AC-SYS-012, AC-SYS-017, AC-SYS-018. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
+- Spec 11 `AC-SYS-1` (`11-ac-sys-1.md`), por las filas AC-SYS-012, AC-SYS-017, AC-SYS-018. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 01 `AC-PATH-1` (`01-ac-path-1.md`), por las filas AC-PATH-015.
-- Spec 20 `AC-SER-1` (`20-ac-ser-1.md`), por las filas AC-SER-007.1, AC-SER-007.2. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
+- Spec 19 `AC-SER-1` (`19-ac-ser-1.md`), por las filas AC-SER-007.1, AC-SER-007.2. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 
 Decisiones:
 

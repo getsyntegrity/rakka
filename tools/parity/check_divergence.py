@@ -3129,6 +3129,11 @@ MUTANTS = {
         'let wait = interval_nanos.wrapping_sub(drift).max(1);',
         'let wait = (*interval_nanos).max(drift.min(1));',
         'a fixed rate waits a whole interval after a late send (the oversleeping-timer test of scheduler_tests; unit test only)'),
+    'unhandled-messages-are-not-among-all-dead-letters': (
+        'src/event/mod.rs',
+        'let channels = [Channel::UnhandledMessage, Channel::AllDeadLetters];',
+        'let channels = [Channel::UnhandledMessage];',
+        'a subscriber of AllDeadLetters is not told the unhandled messages (uh-all-dead-letters)'),
 }
 
 # Mutants of the Python tools (tools/parity): killed by the unit tests of the tool, no replay needed.

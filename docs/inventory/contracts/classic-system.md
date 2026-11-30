@@ -173,6 +173,8 @@ Convención de `impl`/`validation`: todas las filas del grupo están `pending` (
 
 **Diferencias observables.** Rust: tres actores internos con mailbox sin límite (UnboundedMessageQueueSemantics, actor/src/main/scala/org/apache/pekko/actor/ActorRefProvider.scala:324,340). Diferencia: ninguna observable si el path y el warning se conservan.
 
+**Separación de pruebas (Q-X-30).** La línea Warning de A1-A3 la produce sólo TestEventListener y se verifica en AC-TK-005.3 A7; esta fila exige el `UnhandledMessage` que la origina (y que no sea `DeadLetter`).
+
 **Aserciones.**
 - A1: `rootGuardian ! "Hello, Mr. Root Guardian"` produce exactamente 1 warning `unhandled message from Actor[<path de deadLetters>]: Hello, Mr. Root Guardian` — actor-tests/src/test/scala/org/apache/pekko/actor/LocalActorRefProviderSpec.scala:69-80.
 - A2: ídem para /user — actor-tests/src/test/scala/org/apache/pekko/actor/LocalActorRefProviderSpec.scala:82-93.
@@ -2288,6 +2290,7 @@ Convención de `impl`/`validation`: todas las filas del grupo están `pending` (
 - A4: DeadLettersFilter coincide con el Warning interno (prefijo no incluido) — testkit/src/main/scala/org/apache/pekko/testkit/TestEventListener.scala:536-540,572-573, *no afirmada por spec leída*.
 - A5: Dropped -> Warning `dropped message from <sender>. <reason>: <msg>` — derivada de testkit/src/main/scala/org/apache/pekko/testkit/TestEventListener.scala:585-588.
 - A6: Terminate se ignora — derivada de testkit/src/main/scala/org/apache/pekko/testkit/TestEventListener.scala:571.
+- A7 (Q-X-30, recibida de AC-CELL-004 A1 y AC-SYS-003.1 A1-A3): cada mensaje a `/`, `/user` y `/system` produce exactamente 1 Warning `unhandled message from Actor[<path de deadLetters>]: <msg>`, con logSource = path del destinatario y logClass = su clase — actor-tests/src/test/scala/org/apache/pekko/actor/LocalActorRefProviderSpec.scala:69-106 ; testkit/src/main/scala/org/apache/pekko/testkit/TestEventListener.scala:582-584.
 
 **Oráculo.** Jar oficial pekko-testkit: `tk-testeventlistener.jsh`.
 

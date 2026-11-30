@@ -13,10 +13,10 @@ Filas cerradas sin implementación propia por decisión del Owner (`done`, pero 
 ## Prerrequisitos
 
 - Spec 03 `AC-CFG-1` (`03-ac-cfg-1.md`), por las filas AC-CFG-001, AC-CFG-007, AC-CFG-016. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
-- Spec 20 `AC-SER-1` (`20-ac-ser-1.md`), por las filas AC-SER-004.1, AC-SER-004.2. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
+- Spec 19 `AC-SER-1` (`19-ac-ser-1.md`), por las filas AC-SER-004.1, AC-SER-004.2. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 08 `AC-EVT-1` (`08-ac-evt-1.md`), por las filas AC-EVT-003. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 05 `AC-MBX-1` (`05-ac-mbx-1.md`), por las filas AC-MBX-010. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
-- Spec 15 `AC-EXT-1` (`15-ac-ext-1.md`), por las filas AC-EXT-001.1. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
+- Spec 14 `AC-EXT-1` (`14-ac-ext-1.md`), por las filas AC-EXT-001.1. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 07 `AC-SCH-1` (`07-ac-sch-1.md`), por las filas AC-SCH-008.3. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 
 Decisiones:
