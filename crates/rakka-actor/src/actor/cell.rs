@@ -20,7 +20,7 @@ use crate::actor::props::{
 };
 use crate::actor::receive_timeout::{ReceiveTimeout, ReceiveTimer, influences_receive_timeout};
 use crate::actor::repointable::{PushPolicy, RepointableActorRef};
-use crate::actor::supervision::{Directive, RestartStats, SupervisorStrategy};
+use crate::actor::supervision::{ChildRestartStats, Directive, SupervisorStrategy};
 use crate::actor::system::SystemInner;
 use crate::actor::validate_path_element;
 use crate::actor::watching::{CustomTermination, check_watching_same};
@@ -66,7 +66,7 @@ struct CellState {
     /// the cause of a `Recreate` that waits for the children to die (`Recreation(cause)`)
     recreate_cause: Option<Throwable>,
     /// `ChildRestartStats` of the children this actor supervises, by child
-    restart_stats: std::collections::HashMap<ActorRef, RestartStats>,
+    restart_stats: std::collections::HashMap<ActorRef, ChildRestartStats>,
     /// `sysmsgStash`: system messages deferred while the cell is suspended or waits for its children to die, oldest first
     deferred: Vec<SystemMessage>,
 }
@@ -969,9 +969,10 @@ impl ActorCell {
         let kept = children.children(); // so that dropping the container frees no cell
         drop(children);
         kept.into_iter().for_each(drop_guarded);
-        restarts
-            .into_iter()
-            .for_each(|(child, _)| drop_guarded(child));
+        restarts.into_iter().for_each(|(child, stats)| {
+            drop_guarded(child);
+            drop_guarded(stats);
+        });
         drop_guarded(perpetrator);
         if let Err(payload) = finished.and(stopped) {
             resume_unwind(payload);
@@ -1301,15 +1302,15 @@ impl ActorCell {
         } else {
             vec![child.clone()]
         };
-        let max = strategy.max_nr_of_retries();
+        let (max, within) = (strategy.max_nr_of_retries(), strategy.within_time_range());
         // `children.forall(_.requestRestartPermission(...))` short-circuits at the first refusal
         let granted = restart && {
             let mut st = self.st.lock().unwrap();
             affected.iter().all(|k| {
                 st.restart_stats
                     .entry(k.clone())
-                    .or_default()
-                    .request_restart_permission(max)
+                    .or_insert_with(|| ChildRestartStats::new(k.clone()))
+                    .request_restart_permission(max, within)
             })
         };
         if granted {

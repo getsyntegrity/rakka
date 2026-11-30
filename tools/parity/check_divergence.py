@@ -514,27 +514,58 @@ MUTANTS = {
     ),
     "restart-limit-allows-one-more": (
         "src/actor/supervision.rs",
-        "self.count <= max_nr_of_retries",
-        "self.count <= max_nr_of_retries + 1",
+        "self.count <= retries",
+        "self.count <= retries + 1",
         "the restart limit is shifted up by one: the first restart beyond `maxNrOfRetries` is still granted",
     ),
     "restart-limit-allows-one-fewer": (
         "src/actor/supervision.rs",
-        "self.count <= max_nr_of_retries",
-        "self.count < max_nr_of_retries",
+        "self.count <= retries",
+        "self.count < retries",
         "the restart limit is shifted down by one: the last allowed restart is refused",
     ),
     "minus-one-is-not-unlimited": (
         "src/actor/supervision.rs",
-        "if max_nr_of_retries < 0 {",
-        "if max_nr_of_retries < -1 {",
+        "let limit = (max >= 0).then_some(max);",
+        "let limit = (max >= -1).then_some(max);",
         "`maxNrOfRetries = -1` (unlimited) is treated as a zero limit",
     ),
     "restart-counter-shared-by-siblings": (
         'src/actor/cell.rs',
-        '.entry(k.clone())\n                    .or_default()\n                    .request_restart_permission(max)',
-        '.entry(self.self_ref())\n                    .or_default()\n                    .request_restart_permission(max)',
+        '.entry(k.clone())\n                    .or_insert_with(|| ChildRestartStats::new(k.clone()))',
+        '.entry(self.self_ref())\n                    .or_insert_with(|| ChildRestartStats::new(k.clone()))',
         "all children share one restart counter instead of having one each",
+    ),
+    # --- withinTimeRange (AC-SUP-006.2) ---
+    "closed-window-refuses-the-restart": (
+        "src/actor/supervision.rs",
+        "self.window_start = Some(now);\n            true",
+        "self.window_start = Some(now);\n            false",
+        "the first restart after the window closed is refused",
+    ),
+    "closed-window-is-never-reopened": (
+        "src/actor/supervision.rs",
+        "self.window_start = Some(now);\n            true",
+        "true",
+        "the window that closed is not replaced, so no later restart is limited",
+    ),
+    "window-without-a-limit-allows-none": (
+        "src/actor/supervision.rs",
+        "retries.unwrap_or(1)",
+        "retries.unwrap_or(0)",
+        "a window with no limit refuses the first restart instead of allowing one",
+    ),
+    "window-is-not-capped": (
+        "src/actor/supervision.rs",
+        "within.as_millis().min(i32::MAX as u128) as u64",
+        "within.as_millis() as u64",
+        "a window longer than `Int.MaxValue` milliseconds is not capped (killed by a unit test, see UNIT_MUTANTS)",
+    ),
+    "strategy-window-is-ignored": (
+        "src/actor/cell.rs",
+        ".request_restart_permission(max, within)",
+        ".request_restart_permission(max, None)",
+        "the supervisor never applies `withinTimeRange`",
     ),
     # --- slice 3b-3: Escalate ---
     "escalate-resolved-locally": (
@@ -2942,7 +2973,7 @@ MUTANTS = {
     'emergency-stop-keeps-the-restart-statistics': (
         'src/actor/cell.rs',
         '(std::mem::take(&mut st.restart_stats), perpetrator)',
-        '(std::collections::HashMap::<ActorRef, RestartStats>::new(), perpetrator)',
+        '(std::collections::HashMap::<ActorRef, ChildRestartStats>::new(), perpetrator)',
         'a restarted child and the actor the emergency stop ended keep each other alive (see UNIT_MUTANTS)'),
     'emergency-stop-keeps-the-perpetrator': (
         'src/actor/cell.rs',
@@ -3289,6 +3320,7 @@ def classify_evaluation(ev):
 # Mutants that the replay cannot see because they need an interleaving of two threads: they are killed by a deterministic
 # unit test (no threads, no sleeps) that the harness runs instead of the replay.
 UNIT_MUTANTS = {
+    "window-is-not-capped": ("actor::supervision::tests", "the_window_is_whole_milliseconds_capped_at_the_largest_jvm_int"),
     "fixed-rate-does-not-make-up-for-lateness": ("actor::scheduler_tests", "a_fixed_rate_makes_up_for_the_sends_missed_while_the_timer_overslept"),
     "repeated-watch-is-logged-again": ("actor::watch_protocol_tests", "a_watcher_is_added_and_removed_once_and_only_that_change_is_logged"),
     "input-stream-copies-the-bytes-handed-over": ("util::byte_string::streams", "a_stream_over_handed_over_bytes_reads_the_same_allocation"),
@@ -3773,7 +3805,7 @@ RETIRED_MUTANTS = {
 }
 
 SELFTEST = {"selftest-equivalent-whitespace": (
-    "src/actor/supervision.rs", "self.count <= max_nr_of_retries", "self.count <= max_nr_of_retries /* same */",
+    "src/actor/supervision.rs", "self.count <= retries", "self.count <= retries /* same */",
     "self-test of the launcher: an equivalent edit that must NOT be detected")}
 
 
