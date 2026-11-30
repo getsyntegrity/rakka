@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 314 decisiones: 0 bloqueantes, 197 propuestas, 81 aceptadas, 33 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 316 decisiones: 0 bloqueantes, 196 propuestas, 81 aceptadas, 36 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -988,16 +988,6 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Filas afectadas:** AC-MBX-008
 - **Unidades afectadas:** MBX
 - **Origen:** classic-dispatch
-
-### Q-PATH-8 — Superficie pública de ActorPathExtractor
-
-- **Estado:** propuesta (sin decisión del Owner)
-- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/Address.scala:222 (objeto público; la fila AC-PATH-006 es `public`); crates/rakka-actor/src/actor/path.rs (`actor_path_extractor` es privada del crate; no hay extractor público) ; docs/evidence/path-numeric-errors.md
-- **Alternativas:** (a) publicarla como API pública / (b) aceptar ActorPath::from_string como superficie pública, con la equivalencia demostrada y sus diferencias (devuelve ActorPath, MalformedURLException en lugar de None, descarta elementos vacíos, separa name#uid) / (c) mantener la fila partial
-- **Recomendación:** Sin recomendación más allá de la evidencia.
-- **Filas afectadas:** AC-PATH-006
-- **Unidades afectadas:** PATH
-- **Origen:** classic-foundation
 
 ### Q-REF-1 — Representación de "sin sender" y valor de sender() fuera de un mensaje
 
@@ -2742,6 +2732,17 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Origen:** classic-foundation
 - **Respuesta del Owner:** «Autorizo modificar la firma pública cuando sea necesario para distinguir los errores de formato numérico, utilizando tipos de error idiomáticos de Rust. Evaluá el impacto sobre consumidores y contratos dependientes, preservando la semántica observable de Pekko.» Registrada en representación del Owner por su instrucción: «Registrar las decisiones aprobadas en owner-decisions.tsv». Ampliación del alcance (2026-11-29, instrucción en la sesión): «Confirmo que Q-PATH-7 alcanza también a AC-PATH-005, AC-PATH-006 y actor_selection, bajo las siguientes condiciones: Preservar la distinción semántica entre errores de formato numérico y los demás errores de ActorPath. Utilizar tipos de error idiomáticos de Rust. Respetar el comportamiento específico de cada API en Pekko 2.0.0. No propagar automáticamente errores donde Pekko los captura, transforma o resuelve mediante otro comportamiento observable. No introducir cambios de API ajenos a esta decisión. Verificar los consumidores y contratos dependientes mediante TDD y oráculo. Registrar la ampliación de Q-PATH-7 en owner-decisions.tsv.» Ampliación registrada en representación del Owner por su instrucción. (Owner (instrucción en la sesión), 2026-11-29)
 
+### Q-PATH-8 — Superficie pública de ActorPathExtractor
+
+- **Estado:** aceptada con cambios
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/Address.scala:222 (objeto público; la fila AC-PATH-006 es `public`); crates/rakka-actor/src/actor/path.rs (`actor_path_extractor` es privada del crate; no hay extractor público) ; docs/evidence/path-numeric-errors.md
+- **Alternativas:** (a) publicarla como API pública / (b) aceptar ActorPath::from_string como superficie pública, con la equivalencia demostrada y sus diferencias (devuelve ActorPath, MalformedURLException en lugar de None, descarta elementos vacíos, separa name#uid) / (c) mantener la fila partial
+- **Recomendación:** Sin recomendación más allá de la evidencia.
+- **Filas afectadas:** AC-PATH-006
+- **Unidades afectadas:** PATH
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Superficie pública del extractor. Decisión semántica (2026-11-29): «Autorizo una superficie pública idiomática en Rust que preserve el comportamiento observable del extractor de Pekko. Verificá primero si from_string satisface íntegramente ese contrato. Si lo satisface, reutilizalo y documentá la equivalencia. Si no, implementá mediante TDD la capacidad pública faltante. No agregues APIs redundantes ni cierres AC-PATH-006 sin evidencia suficiente.» Autorización del registro (2026-11-30): «Autorizo registrar Q-PATH-8 conforme a la decisión semántica previamente aprobada. AC-PATH-006 solo puede cerrarse con evidencia completa.» Registrada en representación del Owner por su instrucción. (Owner (instrucción en la sesión), 2026-11-30)
+
 ### Q-REF-14 — actorOf con nombre null
 
 - **Estado:** aceptada con cambios
@@ -3302,4 +3303,26 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Unidades afectadas:** todas
 - **Origen:** classic-foundation
 - **Respuesta del Owner:** Ampliación de Q-X-25 a dependencias pending y partial. «Generalizo el criterio a contratos pending y partial de todo el inventario Classic. Una dependencia no necesita estar completamente cerrada si todas las cláusulas requeridas están implementadas y verificadas. Exijo evidencia individual, trazabilidad y revisión independiente. Registrá esta ampliación en owner-decisions.tsv.» Respuesta previa del mismo día (13:40Z): «4. Dependencias pending: sí, el criterio de dependencias específicas también las alcanza.» Registrada en representación del Owner por su instrucción: «Registrá esta ampliación en owner-decisions.tsv». (Owner (instrucción en la sesión), 2026-11-29)
+
+### Q-X-28 — Criterio de cierre para filas done con reserva abierta
+
+- **Estado:** aceptada con cambios
+- **Evidencia:** docs/evidence/type-b-rows.md
+- **Alternativas:** (a) partial salvo demostración por fila / (b) mantener done con la reserva anotada
+- **Recomendación:** Decidida por el Owner (2026-11-30, owner-decisions.tsv): (a).
+- **Filas afectadas:** AC-UTIL-006.5 ; AC-PATH-016 ; AC-REF-001.3 ; AC-SUP-015
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Criterio estricto para las siete filas con reserva (auditoría 2026-11-30). «Confirmo el criterio estricto de aceptación, sin congelar ni ralentizar la migración funcional hacia los 200 contratos Classic. Sobre las siete filas de tipo B: AC-UTIL-006.5: mantené partial hasta demostrar que Q-UTIL-12 cubre específicamente la diferencia observable de lecturas cortas en streams fragmentados. AC-UTIL-013 y AC-CFG-020: aplicá el criterio de dependencias semánticas previamente autorizado. Si la aserción reasignada pertenece exclusivamente a otro contrato, documentá la evidencia y mantené done. Si es necesaria para satisfacer el contrato original, devolvelo a partial. AC-PATH-016: partial hasta resolver la divergencia de selección con #uid. Q-REF-8 permanece abierta. AC-REF-001.3: partial hasta verificar el alcance exacto de Q-REF-6. No amplíes implícitamente una decisión del Owner. AC-CELL-005: no exijo reproducir literalmente el texto de NullPointerException de la JVM si es un detalle específico de plataforma sin relevancia contractual. Exijo preservar el comportamiento observable. Para los dos bordes implementados antes de sus pruebas, demostrá la capacidad de detección de las pruebas mediante una regresión controlada. No declares retroactivamente que hubo TDD. AC-SUP-015: partial hasta demostrar que el camino del ejecutor está efectivamente cubierto o que no pertenece a este contrato. Registrá estas decisiones y corregí el inventario mediante un PR acotado.» Registrada en representación del Owner por su instrucción. (Owner (instrucción en la sesión), 2026-11-30)
+
+### Q-X-29 — Registro de contratos eliminados en Pekko 2.0.0
+
+- **Estado:** aceptada con cambios
+- **Evidencia:** docs/inventory/actor-classic.tsv (impl)
+- **Alternativas:** (a) estado removed_upstream dentro del denominador, sin contar como migrado / (b) excluirlos del denominador
+- **Recomendación:** Decidida por el Owner (2026-11-30, owner-decisions.tsv): (a).
+- **Filas afectadas:** ninguna fila en particular (regla de registro)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Código eliminado en Pekko 2.0.0: se registra como removed_upstream. «Autorizo registrar el código eliminado de Pekko 2.0.0 como removed_upstream, previa verificación individual. No lo contabilices como funcionalidad migrada ni modifiques unilateralmente el denominador oficial.» Registrada en representación del Owner por su instrucción. (Owner (instrucción en la sesión), 2026-11-30)
 

@@ -1,12 +1,12 @@
 # Spec 04 — AC-REF (1/1)
 
-**Estado:** pendiente de decisiones propuestas. **Filas:** 27. **Tareas:** 5 (máximo 5). **Ejecutar con:** `superpowers:test-driven-development` por comportamiento y `superpowers:verification-before-completion` al cerrar.
+**Estado:** pendiente de decisiones propuestas. **Filas:** 28. **Tareas:** 5 (máximo 5). **Ejecutar con:** `superpowers:test-driven-development` por comportamiento y `superpowers:verification-before-completion` al cerrar.
 
 ## Alcance y exclusiones
 
 Entra: las filas listadas en la tabla de trazabilidad (inventario `docs/inventory/actor-classic.tsv`). Exclusiones: ninguna fila se excluye; lo que no figura acá pertenece a otra spec (ver `docs/implementation-order.md`). Una exclusión sólo puede venir de una autorización explícita del Owner registrada en `docs/decisions.md`.
 
-Filas ya `done` en esta unidad (no se reabren): AC-REF-001.3, AC-REF-009.1, AC-REF-009.2, AC-REF-009.3, AC-REF-026.
+Filas ya `done` en esta unidad (no se reabren): AC-REF-009.1, AC-REF-009.2, AC-REF-009.3, AC-REF-026.
 
 ## Prerrequisitos
 
@@ -33,43 +33,43 @@ casos rust-anything contra Pekko 2.0.0 (JDK 17) con `oracle/` y `tools/parity/` 
 
 ### Tarea 1: Identidad de ActorRef: equals y hashCode (+5 filas)
 
-Filas: AC-REF-001.1, AC-REF-001.2, AC-REF-002, AC-REF-003, AC-REF-004, AC-REF-005. Contratos y aserciones: `docs/inventory/contracts/classic-cell.md` (bloque de cada fila; sección **Aserciones**).
+Filas: AC-REF-001.1, AC-REF-001.2, AC-REF-001.3, AC-REF-002, AC-REF-003, AC-REF-004. Contratos y aserciones: `docs/inventory/contracts/classic-cell.md` (bloque de cada fila; sección **Aserciones**).
 
 1. **RED:** por cada aserción `A#` de las filas, escribir el test que la expresa con la interfaz pública y observar que falla por la razón correcta; guardar comando y salida del fallo en la descripción del PR.
 2. **GREEN:** el mínimo código de producción que lo hace pasar; guardar la salida verde.
 3. **REFACTOR:** con los tests en verde; sin cambiar comportamiento.
 4. Cada archivo Rust que traduzca un archivo de Pekko lleva el encabezado de `docs/upstream.md`.
 
-### Tarea 2: Los actores sólo se crean vía actorOf (+5 filas)
+### Tarea 2: sender() (+5 filas)
 
-Filas: AC-REF-006, AC-REF-007.1, AC-REF-007.2, AC-REF-008, AC-REF-010, AC-REF-011. Contratos y aserciones: `docs/inventory/contracts/classic-cell.md` (bloque de cada fila; sección **Aserciones**).
-
-1. **RED:** por cada aserción `A#` de las filas, escribir el test que la expresa con la interfaz pública y observar que falla por la razón correcta; guardar comando y salida del fallo en la descripción del PR.
-2. **GREEN:** el mínimo código de producción que lo hace pasar; guardar la salida verde.
-3. **REFACTOR:** con los tests en verde; sin cambiar comportamiento.
-4. Cada archivo Rust que traduzca un archivo de Pekko lleva el encabezado de `docs/upstream.md`.
-
-### Tarea 3: resolveOne(timeout) y ActorNotFound (+5 filas)
-
-Filas: AC-REF-012, AC-REF-013, AC-REF-014, AC-REF-015, AC-REF-016, AC-REF-017. Contratos y aserciones: `docs/inventory/contracts/classic-cell.md` (bloque de cada fila; sección **Aserciones**).
+Filas: AC-REF-005, AC-REF-006, AC-REF-007.1, AC-REF-007.2, AC-REF-008, AC-REF-010. Contratos y aserciones: `docs/inventory/contracts/classic-cell.md` (bloque de cada fila; sección **Aserciones**).
 
 1. **RED:** por cada aserción `A#` de las filas, escribir el test que la expresa con la interfaz pública y observar que falla por la razón correcta; guardar comando y salida del fallo en la descripción del PR.
 2. **GREEN:** el mínimo código de producción que lo hace pasar; guardar la salida verde.
 3. **REFACTOR:** con los tests en verde; sin cambiar comportamiento.
 4. Cada archivo Rust que traduzca un archivo de Pekko lleva el encabezado de `docs/upstream.md`.
 
-### Tarea 4: Jerarquía interna InternalActorRef / MinimalActorRef / ActorRefWithCell / Nobody /… (+5 filas)
+### Tarea 3: ActorSelection: actorSelection(path|ActorPath), relativo, `..`, comodines * y ?;… (+5 filas)
 
-Filas: AC-REF-018, AC-REF-019, AC-REF-020, AC-REF-021, AC-REF-022, AC-REF-023. Contratos y aserciones: `docs/inventory/contracts/classic-cell.md` (bloque de cada fila; sección **Aserciones**).
+Filas: AC-REF-011, AC-REF-012, AC-REF-013, AC-REF-014, AC-REF-015, AC-REF-016. Contratos y aserciones: `docs/inventory/contracts/classic-cell.md` (bloque de cada fila; sección **Aserciones**).
 
 1. **RED:** por cada aserción `A#` de las filas, escribir el test que la expresa con la interfaz pública y observar que falla por la razón correcta; guardar comando y salida del fallo en la descripción del PR.
 2. **GREEN:** el mínimo código de producción que lo hace pasar; guardar la salida verde.
 3. **REFACTOR:** con los tests en verde; sin cambiar comportamiento.
 4. Cada archivo Rust que traduzca un archivo de Pekko lleva el encabezado de `docs/upstream.md`.
 
-### Tarea 5: noSender (null) y sender implícito (+2 filas)
+### Tarea 4: resolveActorRef(path) del proveedor (+5 filas)
 
-Filas: AC-REF-024, AC-REF-025, AC-REF-027. Contratos y aserciones: `docs/inventory/contracts/classic-cell.md` (bloque de cada fila; sección **Aserciones**).
+Filas: AC-REF-017, AC-REF-018, AC-REF-019, AC-REF-020, AC-REF-021, AC-REF-022. Contratos y aserciones: `docs/inventory/contracts/classic-cell.md` (bloque de cada fila; sección **Aserciones**).
+
+1. **RED:** por cada aserción `A#` de las filas, escribir el test que la expresa con la interfaz pública y observar que falla por la razón correcta; guardar comando y salida del fallo en la descripción del PR.
+2. **GREEN:** el mínimo código de producción que lo hace pasar; guardar la salida verde.
+3. **REFACTOR:** con los tests en verde; sin cambiar comportamiento.
+4. Cada archivo Rust que traduzca un archivo de Pekko lleva el encabezado de `docs/upstream.md`.
+
+### Tarea 5: Serialización Java de ActorRef (SerializedActorRef, writeReplace/readResolve) (+3 filas)
+
+Filas: AC-REF-023, AC-REF-024, AC-REF-025, AC-REF-027. Contratos y aserciones: `docs/inventory/contracts/classic-cell.md` (bloque de cada fila; sección **Aserciones**).
 
 1. **RED:** por cada aserción `A#` de las filas, escribir el test que la expresa con la interfaz pública y observar que falla por la razón correcta; guardar comando y salida del fallo en la descripción del PR.
 2. **GREEN:** el mínimo código de producción que lo hace pasar; guardar la salida verde.
@@ -82,6 +82,7 @@ Filas: AC-REF-024, AC-REF-025, AC-REF-027. Contratos y aserciones: `docs/invento
 |---|---|---|---|---|
 | AC-REF-001.1 | Identidad de ActorRef: equals y hashCode | `ActorRef` con `PartialEq/Eq/Hash` por (path, uid); `ActorIncarnationUid` no nulo para… | actor-tests/src/test/scala/org/apache/pekko/actor/ActorSelectionSpec.scala:124-148 | Q-REF-6 |
 | AC-REF-001.2 | Identidad de ActorRef: compareTo | `impl Ord for ActorRef`: orden por `ActorPath` y luego `uid` | derivada del código (ver bloque de contrato) | Q-REF-6 |
+| AC-REF-001.3 | Identidad de ActorRef: toString | `impl Display for ActorRef` | actor-tests/src/test/scala/org/apache/pekko/actor/ActorSelectionSpec.scala:139-143,346-34… | Q-REF-6, Q-X-28 |
 | AC-REF-002 | tell / `!` (fire-and-forget) y Envelope | `fn tell(&self, msg: Message, sender: Option<&ActorRef>)`; el Envelope guarda `sender:… | actor-tests/src/test/scala/org/apache/pekko/actor/ActorRefSpec.scala:390-413 ;… | Q-REF-1, Q-REF-15, Q-X-3 |
 | AC-REF-003 | Garantías de entrega: at-most-once y orden por par emisor–receptor | cola MPSC FIFO por actor | actor-tests/src/test/scala/org/apache/pekko/actor/ConsistencySpec.scala:41-81 ;… | - |
 | AC-REF-004 | forward (preserva el sender original) | `fn forward(&self, msg, ctx: &Context)` | actor-tests/src/test/scala/org/apache/pekko/actor/ForwardActorSpec.scala:45-60 ;… | - |
