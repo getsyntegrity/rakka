@@ -13,6 +13,8 @@ use rakka_actor::actor::supervision::{
 };
 use rakka_actor::actor::system::ActorSystem;
 
+use crate::supervision_hooks_children_cases as children;
+
 const WAIT: Duration = Duration::from_secs(10);
 
 /// One run of a scenario: the system, what happened and the children that were made.
@@ -71,7 +73,7 @@ pub fn run(name: &str, system: &ActorSystem, log: &mut Vec<String>) -> Result<()
         "hooks-sender" => sender(&run, log),
         "hooks-order" => order(&run, log),
         "hooks-escalate-and-throw" => escalate_and_throw(&run, log),
-        _ => Err(format!("unknown scenario {name}")),
+        _ => children::run(name, &run, log),
     }
 }
 

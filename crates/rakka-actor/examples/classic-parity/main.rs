@@ -36,6 +36,7 @@ mod scheduler_cases;
 mod structures_cases;
 mod supervision_cases;
 mod supervision_hooks_cases;
+mod supervision_hooks_children_cases;
 mod text_escape;
 mod util_core_cases;
 mod wildcard_winners;

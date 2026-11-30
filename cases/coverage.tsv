@@ -3548,3 +3548,6 @@ sup-restart-stats	scenario-supervision-window	AC-SUP-006.1,AC-SUP-006.2	cited
 sup-hooks-sender	scenario-supervision-hooks	AC-SUP-013	cited
 sup-hooks-order	scenario-supervision-hooks	AC-SUP-006.1,AC-SUP-013	cited
 sup-hooks-escalate-and-throw	scenario-supervision-hooks	AC-SUP-008,AC-SUP-013	cited
+sup-hooks-death-pact	scenario-supervision-hooks-children	AC-DW-007,AC-SUP-013	cited
+sup-hooks-similar-kid	scenario-supervision-hooks-children	AC-CELL-015.2,AC-SUP-013,AC-SUP-020	cited
+sup-hooks-kid-during-restart	scenario-supervision-hooks-children	AC-CELL-007.2,AC-SUP-013,AC-SUP-015	cited
