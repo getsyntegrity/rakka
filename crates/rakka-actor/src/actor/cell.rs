@@ -165,7 +165,8 @@ pub(crate) struct ActorCell {
     pub(crate) path: ActorPath,
     pub(crate) system: Arc<SystemInner>,
     parent: ActorRef,
-    props: Props,
+    /// `_props`: replaced by [`Props::terminated`] when the actor terminates
+    props: Mutex<Props>,
     /// the dispatcher this actor's mailbox runs on (`internal-dispatcher` for guardians)
     dispatcher: Arc<Dispatcher>,
     me: Weak<ActorCell>,
@@ -418,7 +419,7 @@ impl ActorCell {
             path,
             system: system.clone(),
             parent: parent.clone(),
-            props,
+            props: Mutex::new(props),
             dispatcher,
             me: me.clone(),
             outer: Mutex::new(outer.clone()),
@@ -476,7 +477,19 @@ impl ActorCell {
 
     /// `context.props`.
     pub(crate) fn props(&self) -> Props {
-        self.props.clone()
+        self.props
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    /// `clearFieldsForTermination`: what the factory captured is let go of. It is dropped outside the lock.
+    fn release_props(&self) {
+        let released = std::mem::replace(
+            &mut *self.props.lock().unwrap_or_else(PoisonError::into_inner),
+            Props::terminated(),
+        );
+        drop_guarded(released);
     }
 
     /// `context.dispatcher`.
@@ -579,7 +592,7 @@ impl ActorCell {
         let class =
             catch_unwind(AssertUnwindSafe(|| actor.class_name())).unwrap_or_else(|thrown| {
                 drop_guarded(thrown);
-                self.props.actor_class()
+                self.props().actor_class()
             });
         let mut state = self.st.lock().unwrap();
         state.actor_class = Some(class);
@@ -594,7 +607,7 @@ impl ActorCell {
         // AssertUnwindSafe: no lock of the cell is held and the cell has no instance; the half-built one is gone with the
         // unwind. What the factory did through its context was done by complete calls, so it stays the actor's, as in Pekko.
         // State the factory captures is the user's, as in the JVM.
-        match catch_unwind(AssertUnwindSafe(|| self.props.new_actor(self))) {
+        match catch_unwind(AssertUnwindSafe(|| self.props().new_actor(self))) {
             Ok(actor) => {
                 let replaced = (self.st.lock().unwrap().behaviors).finish_construction(replaced);
                 Ok((actor, replaced))
@@ -1592,6 +1605,7 @@ impl ActorCell {
         // so is the cause of a restart that never finished: it may name this actor, which would keep the cell alive
         let abandoned = self.st.lock().unwrap().recreate_cause.take();
         drop_guarded(abandoned); // it may hold the last reference to a cell, and so the user's captures
+        self.release_props();
         // a chain of `finally`: each step runs whatever the earlier ones threw, and the last thing thrown goes on, at the end,
         // to whoever called. Otherwise the parent could wait for a child that is gone, suspended for good
         let detached = catch_unwind(AssertUnwindSafe(|| self.detach_mailbox()));
@@ -2106,6 +2120,33 @@ mod logged_message_tests {
         assert_eq!(
             logged_message(&of("java.lang.Exception", "outer").with_cause(of(init, "cause"))),
             Some("outer".to_owned())
+        );
+    }
+}
+
+#[cfg(test)]
+mod terminated_props_tests {
+    use super::*;
+    use std::time::Duration;
+
+    /// `LocalActorRefProviderSpec.scala:109-129`: the props of a terminated cell are `terminatedProps`, whose factory throws.
+    #[test]
+    fn a_terminated_cell_has_props_that_make_no_actor() {
+        let system = crate::actor::system::ActorSystem::create("terminated-props").unwrap();
+        let cell = system.0.guardian.get().unwrap().clone();
+        system
+            .terminate()
+            .wait(Duration::from_secs(10))
+            .unwrap()
+            .ok();
+        let props = cell.props();
+        let thrown = catch_unwind(AssertUnwindSafe(|| props.new_actor(&cell)))
+            .map(drop)
+            .map_err(throwable_of)
+            .unwrap_err();
+        assert_eq!(
+            thrown.to_string(),
+            "org.apache.pekko.actor.IllegalActorStateException: This Actor has been terminated"
         );
     }
 }

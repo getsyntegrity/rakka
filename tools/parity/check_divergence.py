@@ -2674,7 +2674,7 @@ MUTANTS = {
     ),
     "class-name-is-asked-unguarded": (
         "src/actor/cell.rs",
-        "            catch_unwind(AssertUnwindSafe(|| actor.class_name())).unwrap_or_else(|thrown| {\n                drop_guarded(thrown);\n                self.props.actor_class()\n            });",
+        "            catch_unwind(AssertUnwindSafe(|| actor.class_name())).unwrap_or_else(|thrown| {\n                drop_guarded(thrown);\n                self.props().actor_class()\n            });",
         "            actor.class_name();",
         "a panic of the user's `class_name` cuts the creation or the restart short (killed by tests/classic_class_name_panic.rs, see UNIT_MUTANTS)",
     ),
@@ -3159,6 +3159,16 @@ MUTANTS = {
         'if callbacks.is_empty() {',
         'if true {',
         'the registered callbacks never run (sl-callbacks-order)'),
+    'system-actor-is-made-under-user': (
+        'src/actor/system.rs',
+        '.system_guardian\n            .get()\n            .expect("initialised")\n            .attach_child',
+        '.guardian\n            .get()\n            .expect("initialised")\n            .attach_child',
+        'systemActorOf makes the actor under /user (sl-system-actor-order)'),
+    'terminated-actor-keeps-its-props': (
+        'src/actor/cell.rs',
+        '        self.release_props();\n',
+        '',
+        'finishTerminate does not replace the props with terminatedProps (sl-props-released)'),
     'empty-behavior-handles-every-message': (
         'src/actor/behavior.rs',
         'pub fn empty_behavior<A: Actor>(_: &mut A, _: &mut ActorContext, _: &AnyMessage) -> bool {\n    false',

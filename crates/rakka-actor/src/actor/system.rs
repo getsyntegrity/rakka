@@ -747,6 +747,16 @@ impl ActorSystem {
             .attach_child(props, Some(name), true)
     }
 
+    /// `systemActorOf(props, name)`: an actor of a library or of the toolkit, under `/system`, which stops only once every
+    /// actor under `/user` did. It is made as [`actor_of_named`](Self::actor_of_named) makes one, deployment included.
+    pub fn system_actor_of(&self, props: Props, name: &str) -> Result<ActorRef, ActorError> {
+        self.0
+            .system_guardian
+            .get()
+            .expect("initialised")
+            .attach_child(props, Some(name), true)
+    }
+
     /// `system.stop(actor)`: top-level actors are stopped by their guardian, others directly.
     pub fn stop(&self, actor: &ActorRef) {
         let parent = actor.path().parent();
