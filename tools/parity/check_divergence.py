@@ -3089,6 +3089,11 @@ MUTANTS = {
         'callbacks.into_iter().rev()',
         'callbacks.into_iter()',
         'registerOnTermination callbacks run in insertion order instead of reverse (sl-callbacks-order)'),
+    'default-dispatcher-shut-before-the-callbacks': (
+        'src/actor/system.rs',
+        'if !callbacks.is_some_and(|c| c.shuts_down(d)) {',
+        'if callbacks.is_some() || callbacks.is_none() {',
+        'the termination callbacks find the default dispatcher shut down (actor::termination tests)'),
     'termination-callbacks-are-dropped': (
         'src/actor/termination.rs',
         'if callbacks.is_empty() {',

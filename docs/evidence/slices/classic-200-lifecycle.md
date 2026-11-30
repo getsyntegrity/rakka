@@ -12,16 +12,19 @@ Closures under Q-X-25. Independent review: pending (coordinator). Source paths a
 | on the default dispatcher | `ActorSystem.scala:1031` | `provider_terminated` | `callbacks_run_on_the_default_dispatcher` | `sl-callbacks-order` |
 | rejected once terminated, also from a callback | `ActorSystem.scala:1353` | `add` | `registering_after_termination_..`, `a_callback_cannot_register_another_one` | `sl-callbacks-rejected` |
 | during termination: runs once or is rejected | `ActorSystemSpec.scala:275-289` | `add` | `registering_while_terminating_..` | `sl-callbacks-during-terminate` |
-| a failing callback is reported, the rest run | `andThen`; `dispatch/AbstractDispatcher.scala:220-224` | `report_failure` | `a_callback_that_fails_..` | `sl-callbacks-failing` |
-| `stopScheduler` is the first registration, so the last to run | `ActorSystem.scala:1093` | `finish` | `the_scheduler_is_stopped_only_after_the_callbacks` | none |
+| a failing callback is reported, the rest run | `andThen`; `dispatch/AbstractDispatcher.scala:220-224` | `report_failure` | unit `termination::tests::a_failing_callback_is_reported_..` (observes the `ErrorEvent`) | `sl-callbacks-failing` (the rest run; Pekko printed the same error, not part of the case) |
+| scheduler and default dispatcher serve the callbacks; both stop after them (`stopScheduler` is the first registration) | `ActorSystem.scala:1093` | `finish`, `BubbleWalker::stop` | unit `termination::tests::a_message_scheduled_by_a_callback_is_delivered`; `a_termination_callback_can_run_tasks_on_the_dispatcher` | `sl-callbacks-dispatcher` (the task ran, the send fired; delivery is shown by the unit test) |
 
 RED: `cargo test -p rakka-actor --test classic_termination_callbacks` before the production code:
-`error[E0599]: no method named register_on_termination found for struct ActorSystem` (10 errors). GREEN: 7 passed.
+`error[E0599]: no method named register_on_termination found for struct ActorSystem` (10 errors). GREEN: 7 passed. Review fix: the default dispatcher was already shut down while callbacks were pending;
+RED `cargo test -p rakka-actor --lib actor::termination`: `never delivered, left: 0 right: 1`; GREEN: 2 passed. The report
+test passed at once (characterization: the behaviour existed, unverified).
 
 Public API, additive: `ActorSystem::register_on_termination`. Behaviour change: the scheduler now stops after the
-termination callbacks (before: when the root guardian stopped); `whenTerminated` still completes after it.
+termination callbacks (before: when the root guardian stopped), and so is the default dispatcher; `whenTerminated` still
+completes after both.
 
-Mutants registered, not run (Q-X-23): `termination-callbacks-run-in-registration-order`, `termination-callbacks-are-dropped`.
+Mutants registered, not run (Q-X-23): `termination-callbacks-run-in-registration-order`, `termination-callbacks-are-dropped`, `default-dispatcher-shut-before-the-callbacks`.
 
 ## Slice 2: AC-CELL-001 (closes), AC-CELL-018 (stays partial)
 
