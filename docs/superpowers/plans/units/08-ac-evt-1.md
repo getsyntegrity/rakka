@@ -1,10 +1,12 @@
 # Spec 08 — AC-EVT (1/1)
 
-**Estado:** pendiente de decisiones propuestas. **Filas:** 24. **Tareas:** 4 (máximo 5). **Ejecutar con:** `superpowers:test-driven-development` por comportamiento y `superpowers:verification-before-completion` al cerrar.
+**Estado:** pendiente de decisiones propuestas. **Filas:** 23. **Tareas:** 4 (máximo 5). **Ejecutar con:** `superpowers:test-driven-development` por comportamiento y `superpowers:verification-before-completion` al cerrar.
 
 ## Alcance y exclusiones
 
 Entra: las filas listadas en la tabla de trazabilidad (inventario `docs/inventory/actor-classic.tsv`). Exclusiones: ninguna fila se excluye; lo que no figura acá pertenece a otra spec (ver `docs/implementation-order.md`). Una exclusión sólo puede venir de una autorización explícita del Owner registrada en `docs/decisions.md`.
+
+Filas ya `done` en esta unidad (no se reabren): AC-EVT-013.1.
 
 ## Prerrequisitos
 
@@ -50,18 +52,18 @@ Filas: AC-EVT-007, AC-EVT-008, AC-EVT-009, AC-EVT-010, AC-EVT-011, AC-EVT-012. C
 3. **REFACTOR:** con los tests en verde; sin cambiar comportamiento.
 4. Cada archivo Rust que traduzca un archivo de Pekko lleva el encabezado de `docs/upstream.md`.
 
-### Tarea 3: LoggingAdapter: formato de plantillas "{}" (hasta 4 args o Array), "WARNING arguments… (+5 filas)
+### Tarea 3: BusLogging y NoLogging (publicación al bus y adaptador nulo) (+5 filas)
 
-Filas: AC-EVT-013.1, AC-EVT-013.2, AC-EVT-013.3, AC-EVT-014, AC-EVT-015, AC-EVT-016. Contratos y aserciones: `docs/inventory/contracts/classic-system.md` (bloque de cada fila; sección **Aserciones**).
+Filas: AC-EVT-013.2, AC-EVT-013.3, AC-EVT-014, AC-EVT-015, AC-EVT-016, AC-EVT-017. Contratos y aserciones: `docs/inventory/contracts/classic-system.md` (bloque de cada fila; sección **Aserciones**).
 
 1. **RED:** por cada aserción `A#` de las filas, escribir el test que la expresa con la interfaz pública y observar que falla por la razón correcta; guardar comando y salida del fallo en la descripción del PR.
 2. **GREEN:** el mínimo código de producción que lo hace pasar; guardar la salida verde.
 3. **REFACTOR:** con los tests en verde; sin cambiar comportamiento.
 4. Cada archivo Rust que traduzca un archivo de Pekko lleva el encabezado de `docs/upstream.md`.
 
-### Tarea 4: DefaultLogger / StdOutLogger / StandardOutLogger: formato de salida, timestamps, MDC,… (+5 filas)
+### Tarea 4: ActorLogging (log perezoso con logSource = path del actor) (+4 filas)
 
-Filas: AC-EVT-017, AC-EVT-018, AC-EVT-019, AC-EVT-020, AC-EVT-021, AC-EVT-022. Contratos y aserciones: `docs/inventory/contracts/classic-system.md` (bloque de cada fila; sección **Aserciones**).
+Filas: AC-EVT-018, AC-EVT-019, AC-EVT-020, AC-EVT-021, AC-EVT-022. Contratos y aserciones: `docs/inventory/contracts/classic-system.md` (bloque de cada fila; sección **Aserciones**).
 
 1. **RED:** por cada aserción `A#` de las filas, escribir el test que la expresa con la interfaz pública y observar que falla por la razón correcta; guardar comando y salida del fallo en la descripción del PR.
 2. **GREEN:** el mínimo código de producción que lo hace pasar; guardar la salida verde.
@@ -84,7 +86,6 @@ Filas: AC-EVT-017, AC-EVT-018, AC-EVT-019, AC-EVT-020, AC-EVT-021, AC-EVT-022. C
 | AC-EVT-010 | UnhandledMessage (publicación y log con debug.unhandled) | `struct UnhandledMessage` + forwarder interno | actor-tests/src/test/scala/org/apache/pekko/event/EventStreamSpec.scala:137-153 | Q-EVT-1 |
 | AC-EVT-011 | LoggingBus: niveles, setLogLevel, logger stdout de arranque,… | trait `Logger` + `LoggingBus`; Q-X-7 decide actor vs backend | actor-tests/src/test/scala/org/apache/pekko/event/EventStreamSpec.scala:155-170 ;… | Q-EVT-2, Q-X-2, Q-X-7 |
 | AC-EVT-012 | Familia LogEvent (Error/Warning/Info/Debug y variantes con MDC/marker:… | `enum LogEvent { Error(..), Warning(..), Info(..), Debug(..) }` con `LogLevel` | actor-tests/src/test/scala/org/apache/pekko/event/LoggerSpec.scala:241-281,348-357 | - |
-| AC-EVT-013.1 | LoggingAdapter: formato de plantillas "{}" (hasta 4 args o Array), "WARNING… | `LoggingAdapter::{error,warning,info,debug}(template, &[&dyn Display])` + macros | actor-tests/src/test/java/org/apache/pekko/event/LoggingAdapterTest.java:52-87 | Q-EVT-3 |
 | AC-EVT-013.2 | BusLogging y NoLogging (publicación al bus y adaptador nulo) | `BusLogging` y `NoLogging` | actor-tests/src/test/scala/org/apache/pekko/event/LoggerSpec.scala:185-188 | - |
 | AC-EVT-013.3 | LogSource y fábricas Logging.apply/getLogger/withMarker (obtención de… | trait `LogSource` + `Logging::new(system, &source)` | actor-tests/src/test/scala/org/apache/pekko/event/LoggingReceiveSpec.scala:75-95 ;… | Q-EVT-1, Q-EVT-6 |
 | AC-EVT-014 | DiagnosticLoggingAdapter (MDC) y DiagnosticActorLogging | campos estructurados de `tracing` o `HashMap` en el adaptador | actor-tests/src/test/scala/org/apache/pekko/event/LoggerSpec.scala:241-281 ;… | - |
