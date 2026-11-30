@@ -201,8 +201,8 @@ fn a_watcher_is_notified_once() {
     assert_eq!(other.notified.lock().unwrap().len(), 1);
 }
 
-/// `watching` and `watchedBy` are walked in the order of registration (Pekko's immutable `Map` and `Set` keep it up to four
-/// entries; beyond that it states no order).
+/// `watching` and `watchedBy` are walked in the order of registration (Pekko's immutable `Map` and `Set` keep it only while
+/// they never held more than four entries; beyond that it states no order).
 #[test]
 fn watchers_are_notified_and_watched_actors_unwatched_in_registration_order() {
     let system = system("dw-order");
@@ -232,4 +232,37 @@ fn watchers_are_notified_and_watched_actors_unwatched_in_registration_order() {
 
     assert_eq!(notified, names);
     assert_eq!(*order.lock().unwrap(), names);
+}
+
+/// Unwatching and watching again registers last (characterization).
+#[test]
+fn a_watch_made_again_goes_to_the_end_of_the_order() {
+    let system = system("dw-again");
+    let (_, parent_ref) = watcher("parent");
+    let order = Arc::new(Mutex::new(Vec::new()));
+    let root = ActorPath::root(Address::local("pekko", "dw"));
+    let cell = unstarted_cell(&system.0, parent_ref);
+    let others = ["a", "b", "c"].map(|name| {
+        ActorRef(Arc::new(Remote {
+            path: root.new_child(name, 1),
+            order: order.clone(),
+            local: true,
+        }))
+    });
+    for other in &others {
+        cell.add_watcher(cell.self_ref(), other.clone());
+        cell.watch(other, None);
+    }
+    cell.rem_watcher(cell.self_ref(), others[0].clone());
+    cell.add_watcher(cell.self_ref(), others[0].clone());
+    cell.unwatch(&others[0]);
+    cell.watch(&others[0], None);
+    order.lock().unwrap().clear();
+
+    cell.tell_watchers_we_died();
+    let notified = std::mem::take(&mut *order.lock().unwrap());
+    cell.unwatch_watched_actors();
+
+    assert_eq!(notified, ["b", "c", "a"]);
+    assert_eq!(*order.lock().unwrap(), ["b", "c", "a"]);
 }

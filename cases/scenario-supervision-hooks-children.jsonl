@@ -2,3 +2,4 @@
 {"name": "sup-hooks-similar-kid", "args": ["supervision"], "stdin": "hooks-similar-kid"}
 {"name": "sup-hooks-kid-during-restart", "args": ["supervision"], "stdin": "hooks-kid-during-restart"}
 {"name": "sup-hooks-restart-unsuspended", "args": ["supervision"], "stdin": "hooks-restart-unsuspended"}
+{"name": "sup-hooks-restart-unsuspended-resume", "args": ["supervision"], "stdin": "hooks-restart-unsuspended-resume"}

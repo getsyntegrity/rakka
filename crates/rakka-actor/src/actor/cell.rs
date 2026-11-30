@@ -1048,8 +1048,18 @@ impl ActorCell {
                 }));
             }
         }
-        // `receiveMessage`: `aroundReceive` with the top of the behavior stack, kept alive here while it runs
-        let receive = CurrentReceive(self.st.lock().unwrap().behaviors.current());
+        // `receiveMessage`: `aroundReceive` with the top of the behavior stack, kept alive here while it runs. An instance that
+        // is still there with its stack cleared (a restart that did not finish clearing it) has no `behaviorStack.head`.
+        let (receive, no_behavior) = {
+            let st = self.st.lock().unwrap();
+            let cleared = st.actor.is_some() && st.behaviors.is_empty();
+            (CurrentReceive(st.behaviors.current()), cleared)
+        };
+        if no_behavior {
+            let class = "java.util.NoSuchElementException";
+            return Err(Throwable::new(class, Some("head of empty list"))
+                .with_superclasses(["java.lang.RuntimeException"]));
+        }
         let ran = self.with_actor(|a, ctx| a.around_receive(ctx, &receive, &msg));
         drop_guarded(receive);
         ran
