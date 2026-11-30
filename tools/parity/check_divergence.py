@@ -1013,6 +1013,18 @@ MUTANTS = {
         "(inexact || kept & 1 <= 1)",
         "a hexadecimal tie rounds up instead of to the even double",
     ),
+    "unit-letters-are-ascii-only": (
+        "src/config/units.rs",
+        "c.is_ascii_alphabetic()\n        || NON_ASCII_LETTERS",
+        "c.is_ascii_alphabetic()\n        || false && NON_ASCII_LETTERS",
+        "a unit written with a non-ASCII letter is read as part of the number",
+    ),
+    "duration-reads-only-decimal-doubles": (
+        "src/config/units.rs",
+        "double_value(text).map(DurationNumber::Fractional)",
+        "java_double(text).map(DurationNumber::Fractional)",
+        "getDuration refuses the hexadecimal and padded numbers Double.valueOf reads",
+    ),
     "get-bytes-parses-a-bare-number-as-text": (
         "src/config/mod.rs",
         "match number_value(&v) {\n            Some(number) => units::non_negative_size",

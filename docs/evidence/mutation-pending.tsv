@@ -187,3 +187,4 @@ slice/classic-s100-slice7b-int-4	-	-	none (spec port and documentation)	none	not
 slice/classic-s100-slice7b-int-5	-	-	none (documentation only, AC-IO-012)	none	not run (Q-X-23)	PENDING
 slice/classic-s100-slice7b-int-6	-	-	scanning-bus-forgets-what-followed-a-removed-subscription (scanning-bus-chooses-the-next-after-delivery and scanning-bus-unsubscribes-only-the-first-pair re-anchored)	none	not run (Q-X-23); expected to be killed by eb-0018: expected, not executed	PENDING
 slice/classic-s100-slice7b-int-7	-	-	long-reads-only-ascii-digits,hex-double-rounds-every-tie-up	none	not run (Q-X-23); expected to be killed by co-0335 and co-0355: expected, not executed	PENDING
+slice/classic-s100-close-7b-8	-	-	unit-letters-are-ascii-only,duration-reads-only-decimal-doubles	none	not run (Q-X-23); expected to be killed by the co-0359..co-0378 cases: expected, not executed	PENDING

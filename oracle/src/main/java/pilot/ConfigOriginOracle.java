@@ -80,6 +80,12 @@ final class ConfigOriginOracle {
     {"double", "x = \"0x1.00000000000008000000000000000000000001p0\""}, {"double", "x = \"0x1.00000000000008p0\""},
     {"double", "x = \"0x1.00000000000018p0\""}, {"double", "x = \"0x1.fffffffffffff8p1023\""},
     {"long", "x = \"0x1.fffffffffffff7ffffffffffffffffffffp62\""}, {"double", "x = \"1e99999999999999999999\""},
+    // durations, units, exponents and doubles (AC-CFG-017.2 and .3, independent review)
+    {"dur", "x = \"-0x0p0\""}, {"dur", "x = 0x1p-1074"}, {"dur", "x = \"0x1p4 s\""}, {"dur", "x = \"\\u000112\""},
+    {"dur", "x = \"12\\u0001\""}, {"dur", "x = \"12 \\u0001s\""}, {"dur", "x = \"\\u000112 s\""}, {"dur", "x = \"\\u001c12\""},
+    {"dur", "x = \"\\u008512\""}, {"dur", "x = \"\\ufeff12\""}, {"bytes", "x = \"\\u001c12 B\""}, {"bytes", "x = \"\\u008512 B\""},
+    {"bytes", "x = \"\\ufeff12 B\""}, {"bytes", "x = \"5 \u00b5s\""}, {"dur", "x = \"5 \u00b5s\""}, {"bytes", "x = \"1 \u6f22\""},
+    {"bytes", "x = \"1 \u0345\""}, {"bytes", "x = \"1 \u2160\""}, {"bytes", "x = \"\uff4b\""}, {"dur", "x = \"5 \uff53\""},
   };
 
   private static String call(String getter, String hocon) {
