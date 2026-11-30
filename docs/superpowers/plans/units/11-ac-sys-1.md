@@ -15,7 +15,6 @@ Filas retiradas en Pekko 2.0.0 (`removed_upstream`; no se implementan ni cuentan
 - Spec 03 `AC-CFG-1` (`03-ac-cfg-1.md`), por las filas AC-CFG-001, AC-CFG-005, AC-CFG-007, AC-CFG-008, AC-CFG-015.
 - Spec 14 `AC-EXT-1` (`14-ac-ext-1.md`), por las filas AC-EXT-001.2, AC-EXT-003. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 08 `AC-EVT-1` (`08-ac-evt-1.md`), por las filas AC-EVT-006, AC-EVT-007, AC-EVT-009, AC-EVT-010, AC-EVT-011, AC-EVT-015.
-- Spec 10 `AC-CELL-1` (`10-ac-cell-1.md`), por las filas AC-CELL-004.
 - Spec 12 `AC-SUP-1` (`12-ac-sup-1.md`), por las filas AC-SUP-014. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 18 `AC-CS-1` (`18-ac-cs-1.md`), por las filas AC-CS-004.1, AC-CS-004.2, AC-CS-004.3, AC-CS-006.1, AC-CS-006.2, AC-CS-009. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 06 `AC-DSP-1` (`06-ac-dsp-1.md`), por las filas AC-DSP-001, AC-DSP-006, AC-DSP-007, AC-DSP-015.

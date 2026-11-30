@@ -3685,6 +3685,7 @@ bc-stack-and-discard	scenario-become	AC-CELL-005	cited
 bc-swap-and-revert	scenario-become	AC-CELL-005	cited
 bh-hooks-become	scenario-become	AC-CELL-022	cited
 bh-hooks-lifecycle	scenario-become	AC-CELL-022	cited
+uh-all-dead-letters	scenario-unhandled	AC-CELL-004,AC-EVT-010	cited
 sl-callbacks-order	scenario-lifecycle	AC-SYS-004,AC-SYS-005,AC-SYS-006	cited
 sl-callbacks-rejected	scenario-lifecycle	AC-SYS-006	cited
 sl-callbacks-failing	scenario-lifecycle	AC-SYS-005,AC-SYS-006	cited

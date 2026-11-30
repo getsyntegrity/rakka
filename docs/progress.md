@@ -7,9 +7,9 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 
 | Módulo | En alcance | done | partial | pending | removed_upstream | excluded | % done | % done + partial |
 |---|---|---|---|---|---|---|---|---|
-| Classic (`rakka-actor`) | 520 | 100 | 125 | 289 | 6 | 5 | 19.2 % | 43.3 % |
+| Classic (`rakka-actor`) | 520 | 101 | 125 | 288 | 6 | 5 | 19.4 % | 43.5 % |
 | Typed (`rakka-actor-typed`) | 260 | 0 | 0 | 260 | 0 | 0 | 0.0 % | 0.0 % |
-| **Total** | 780 | 100 | 125 | 549 | 6 | 5 | 12.8 % | 28.8 % |
+| **Total** | 780 | 101 | 125 | 548 | 6 | 5 | 12.9 % | 29.0 % |
 
 ## Por ola
 
@@ -17,8 +17,8 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 |---|---|---|---|---|---|---|---|---|
 | 0 - valores sin runtime | 57 | 40 | 16 | 1 | 0 | 4 | 70.2 % | 98.2 % |
 | 1 - configuracion, eventos y scheduler | 69 | 17 | 36 | 16 | 0 | 1 | 24.6 % | 76.8 % |
-| 2 - nucleo del runtime Classic | 134 | 35 | 47 | 52 | 0 | 0 | 26.1 % | 61.2 % |
-| 3 - sistema, proveedor, referencias y extensiones | 45 | 4 | 15 | 26 | 0 | 0 | 8.9 % | 42.2 % |
+| 2 - nucleo del runtime Classic | 134 | 36 | 46 | 52 | 0 | 0 | 26.9 % | 61.2 % |
+| 3 - sistema, proveedor, referencias y extensiones | 45 | 4 | 16 | 25 | 0 | 0 | 8.9 % | 44.4 % |
 | 4 - patrones, routers y logging | 81 | 0 | 0 | 80 | 1 | 0 | 0.0 % | 0.0 % |
 | 5 - apagado, serializacion e IO | 84 | 4 | 11 | 68 | 1 | 0 | 4.8 % | 17.9 % |
 | 6 - testkit Classic y superficie Java | 50 | 0 | 0 | 46 | 4 | 0 | 0.0 % | 0.0 % |
@@ -52,9 +52,9 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 | P20 SUP-ESTRATEGIAS | 2 | 10 | 3 | 5 | 2 | 0 | 0 | 30.0 % | 80.0 % | sí |
 | P21 SUP-FALLO | 2 | 11 | 7 | 3 | 1 | 0 | 0 | 63.6 % | 90.9 % | sí |
 | P22 CELL-REINICIO-PARADA | 2 | 21 | 9 | 12 | 0 | 0 | 0 | 42.9 % | 100.0 % | sí |
-| P23 DW-VIGILANCIA | 2 | 13 | 6 | 5 | 2 | 0 | 0 | 46.2 % | 84.6 % | parcial |
+| P23 DW-VIGILANCIA | 2 | 13 | 7 | 4 | 2 | 0 | 0 | 53.8 % | 84.6 % | parcial |
 | P24 MBX-STASH | 2 | 5 | 0 | 0 | 5 | 0 | 0 | 0.0 % | 0.0 % | sí |
-| P25 SYS-GUARDIANES | 3 | 12 | 2 | 2 | 8 | 0 | 0 | 16.7 % | 33.3 % | sí |
+| P25 SYS-GUARDIANES | 3 | 12 | 2 | 3 | 7 | 0 | 0 | 16.7 % | 41.7 % | sí |
 | P26 SYS-PROVEEDOR | 3 | 8 | 1 | 4 | 3 | 0 | 0 | 12.5 % | 62.5 % | sí |
 | P27 SCH-ACTORES | 3 | 4 | 0 | 1 | 3 | 0 | 0 | 0.0 % | 25.0 % | no |
 | P28 SELECCION-CREACION | 3 | 9 | 0 | 5 | 4 | 0 | 0 | 0.0 % | 55.6 % | sí |
@@ -123,7 +123,7 @@ Un área figura como comparada cuando se contrastaron las aserciones de cada una
 | Área | En alcance | done | partial | pending | removed_upstream | excluded | % done | % done + partial | Comparada |
 |---|---|---|---|---|---|---|---|---|---|
 | AC-ASK | 30 | 0 | 0 | 30 | 0 | 0 | 0.0 % | 0.0 % | no |
-| AC-CELL | 39 | 13 | 18 | 8 | 0 | 0 | 33.3 % | 79.5 % | sí |
+| AC-CELL | 39 | 14 | 17 | 8 | 0 | 0 | 35.9 % | 79.5 % | sí |
 | AC-CFG | 29 | 3 | 23 | 3 | 0 | 0 | 10.3 % | 89.7 % | no |
 | AC-CS | 15 | 0 | 0 | 15 | 0 | 0 | 0.0 % | 0.0 % | no |
 | AC-DSP | 25 | 0 | 3 | 22 | 0 | 0 | 0.0 % | 12.0 % | sí |
@@ -140,7 +140,7 @@ Un área figura como comparada cuando se contrastaron las aserciones de cada una
 | AC-SCH | 16 | 1 | 7 | 8 | 0 | 1 | 6.2 % | 50.0 % | no |
 | AC-SER | 23 | 2 | 9 | 12 | 0 | 0 | 8.7 % | 47.8 % | no |
 | AC-SUP | 22 | 9 | 10 | 3 | 0 | 0 | 40.9 % | 86.4 % | sí |
-| AC-SYS | 27 | 4 | 6 | 16 | 1 | 0 | 14.8 % | 37.0 % | sí |
+| AC-SYS | 27 | 4 | 7 | 15 | 1 | 0 | 14.8 % | 40.7 % | sí |
 | AC-TK | 27 | 0 | 0 | 27 | 0 | 0 | 0.0 % | 0.0 % | no |
 | AC-UTIL | 65 | 41 | 18 | 6 | 0 | 4 | 63.1 % | 90.8 % | sí |
 | AT-ADP | 13 | 0 | 0 | 13 | 0 | 0 | 0.0 % | 0.0 % | no |
@@ -181,12 +181,12 @@ Cada fila del inventario figura en exactamente una categoría; las excluidas est
 
 | Categoría | Classic | Typed | Total |
 |---|---|---|---|
-| Done con implementación propia (migradas) | 93 | 0 | 93 |
+| Done con implementación propia (migradas) | 94 | 0 | 94 |
 | Done sin implementación propia: eliminado en 2.0.0 | 4 | 0 | 4 |
 | Done sin implementación propia: equivalencia documentada | 3 | 0 | 3 |
 | Retiradas en upstream (no cuentan como done) | 6 | 0 | 6 |
 | Parciales | 125 | 0 | 125 |
-| Pendientes | 289 | 260 | 549 |
+| Pendientes | 288 | 260 | 548 |
 | Excluidas por el Owner (no aplicables) | 5 | 0 | 5 |
 
 ## Filas done sin implementación propia
@@ -200,8 +200,8 @@ Cerradas por decisión del Owner (la nota de la fila la cita). **Están incluida
 
 ## Filas con nota «revisar contra 2.0.0»
 
-539 filas (50 done, 83 partial, 400 pending, 6 removed_upstream): su texto citado cambió entre 1.7.1 y 2.0.0 (ver `docs/inventory/pekko-2.0.0-reanchor.md`). Se revisan cuando un slice toma su unidad; su estado no se tocó al reanclar.
+539 filas (51 done, 82 partial, 400 pending, 6 removed_upstream): su texto citado cambió entre 1.7.1 y 2.0.0 (ver `docs/inventory/pekko-2.0.0-reanchor.md`). Se revisan cuando un slice toma su unidad; su estado no se tocó al reanclar.
 
 ## Casos grabados y filas que cubren
 
-`cases/coverage.tsv` declara las filas que cubre cada uno de los 3775 casos (`tools/parity/apply_comparison.py`). Base `cited`: el caso lo cita una fila comparada; `same-group`: hereda las filas de su grupo de nombres; `none`: **251 casos sin fila asignada**, a mapear cuando un slice tome su unidad.
+`cases/coverage.tsv` declara las filas que cubre cada uno de los 3776 casos (`tools/parity/apply_comparison.py`). Base `cited`: el caso lo cita una fila comparada; `same-group`: hereda las filas de su grupo de nombres; `none`: **251 casos sin fila asignada**, a mapear cuando un slice tome su unidad.
