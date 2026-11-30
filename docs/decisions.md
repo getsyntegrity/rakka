@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 315 decisiones: 0 bloqueantes, 198 propuestas, 81 aceptadas, 33 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 316 decisiones: 0 bloqueantes, 199 propuestas, 81 aceptadas, 33 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -2196,6 +2196,16 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Alternativas:** (a) no aplicable: bytes entregados por propiedad, misma asignación y mutación que no compila (el constructor de tres argumentos equivale a from_bytes(bytes.slice(..)), con el recorte a cargo del llamador); (b) stream sobre memoria mutable compartida; (c) mantener partial
 - **Recomendación:** (a): clase @InternalApi cuyos consumidores no mutan el array; Q-REF-14 cubre sólo nombres, mensajes y colas, así que los null de bytes necesitan decisión propia. Bloquea el cierre de AC-UTIL-022.
 - **Filas afectadas:** AC-UTIL-022, AC-IO-012
+- **Unidades afectadas:** UTIL
+- **Origen:** classic-foundation
+
+### Q-UTIL-32 — Cadenas muy largas de causas enlazadas por tipos que no son PekkoException ni ConfigurationException
+
+- **Estado:** propuesta (sin decisión del Owner)
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/PekkoException.scala:17-22,38-43; docs/evidence/slices/classic-s100-divergent-2.md
+- **Alternativas:** (a) diferencia aceptada: soltar la causa es del tipo que la contiene / (b) desmontar también los envoltorios conocidos (Arc, Box, SettingsError) y aceptar como diferencia los tipos del usuario / (c) mantener las filas partial
+- **Recomendación:** (b): cubre lo que rakka construye; un tipo del usuario no puede desmontarse sin conocerlo
+- **Filas afectadas:** AC-UTIL-004.1, AC-UTIL-004.2
 - **Unidades afectadas:** UTIL
 - **Origen:** classic-foundation
 
