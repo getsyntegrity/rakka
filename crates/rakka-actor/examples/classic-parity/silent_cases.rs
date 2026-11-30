@@ -275,6 +275,109 @@ fn default_dispatcher_config(log: &Log) -> Result<(), String> {
     throughput(log, 3)
 }
 
+const BOUNDED_ONE: &str =
+    "mailbox-type = \"org.apache.pekko.dispatch.NonBlockingBoundedMailbox\", mailbox-capacity = 1";
+
+/// Records the text of every dead letter.
+struct DeadTexts(Log);
+
+impl Actor for DeadTexts {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+        let Some(dead) = msg.downcast_ref::<DeadLetter>() else {
+            return false;
+        };
+        let text = dead.message.downcast_ref::<String>().cloned();
+        self.0.line(text.unwrap_or_default());
+        true
+    }
+}
+
+fn dead_texts(system: &ActorSystem) -> Result<Log, String> {
+    let dead = Log::default();
+    let recorded = dead.clone();
+    let props = Props::new(move || DeadTexts(recorded.clone()));
+    let listener = system
+        .actor_of_named(props, "dead")
+        .map_err(|e| e.to_string())?;
+    system
+        .event_stream()
+        .subscribe(&listener, Channel::DeadLetter);
+    Ok(dead)
+}
+
+/// Holds the new actor on its first message, sends it `more` and returns what its mailbox did not take.
+fn overflow(
+    system: &ActorSystem,
+    dead: &Log,
+    name: &str,
+    props: impl Fn(Props) -> Props,
+    more: usize,
+) -> Result<String, String> {
+    dead.0.lock().unwrap().clear();
+    let held = Held::default();
+    let recorded = held.clone();
+    let plain = Props::new(move || Reporter(recorded.clone()));
+    let actor = system
+        .actor_of_named(props(plain), name)
+        .map_err(|e| e.to_string())?;
+    send(&actor, "hold");
+    held.taken.await_lines(1)?;
+    for i in 1..=more {
+        send(&actor, &i.to_string());
+    }
+    std::thread::sleep(Duration::from_millis(200));
+    held.release();
+    let dead = dead.0.lock().unwrap().join(" ");
+    Ok(dead)
+}
+
+fn refused(log: &Log, system: &ActorSystem, name: &str, mailbox: &str) {
+    let held = Held::default();
+    let props = Props::new(move || Reporter(held.clone())).with_mailbox_id(mailbox);
+    match system.actor_of_named(props, name) {
+        Ok(_) => log.line(format!("{name}: created")),
+        Err(e) => log.line(format!(
+            "{name}: ConfigurationException: {} cause={}",
+            e.message(),
+            e.cause().unwrap_or("null")
+        )),
+    }
+}
+
+fn configured_mailboxes(log: &Log) -> Result<(), String> {
+    let config = format!(
+        "small {{ {BOUNDED_ONE} }}\n\
+         unknown {{ mailbox-type = \"app.NoSuchMailbox\" }}\n\
+         empty {{ mailbox-type = \"\" }}\n\
+         pekko.actor.deployment.\"/deployed\".mailbox = small"
+    );
+    let system = configured("mbx", &config)?;
+    let dead = dead_texts(&system)?;
+    let taken = overflow(&system, &dead, "deployed", |props| props, 2)?;
+    log.line(format!("deployment mailbox: dead={taken}"));
+    let selected = |props: Props| props.with_mailbox_id("small");
+    let taken = overflow(&system, &dead, "selected", selected, 2)?;
+    log.line(format!("props mailbox: dead={taken}"));
+    refused(log, &system, "u", "unknown");
+    refused(log, &system, "e", "empty");
+    refused(log, &system, "m", "missing");
+    terminate(&system)?;
+
+    let unknown = "pekko.actor.default-mailbox.mailbox-type = \"app.NoSuchMailbox\"";
+    let config = Config::parse_string(unknown).map_err(|e| e.to_string())?;
+    match ActorSystem::create_from_config("mbx", config) {
+        Ok(created) => {
+            log.line("default mailbox: created");
+            terminate(&created)
+        }
+        Err(e) => {
+            let class = e.simple_class_name();
+            log.line(format!("default mailbox: {class}: {}", e.message()));
+            Ok(())
+        }
+    }
+}
+
 /// The scenarios that change the working directory: only a process of their own may run them.
 #[allow(dead_code)] // read by `recorded_pekko.rs`, not by the command line
 pub const NEEDS_OWN_PROCESS: &[&str] = &["create-loads-application-config"];
@@ -284,6 +387,7 @@ pub fn run(input: &str) -> Result<String, String> {
     match input.trim() {
         "watch-missed-selection" => watch_missed_selection(&log)?,
         "default-dispatcher-config" => default_dispatcher_config(&log)?,
+        "configured-mailboxes" => configured_mailboxes(&log)?,
         "create-loads-application-config" => create_loads_application_config(&log)?,
         other => return Err(format!("unknown scenario {other}")),
     }

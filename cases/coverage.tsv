@@ -3541,3 +3541,4 @@ sl-callbacks-dispatcher	scenario-lifecycle	AC-SYS-006	cited
 si-watch-missed	scenario-silent	AC-REF-015	cited
 si-create-loads	scenario-silent	AC-CFG-001,AC-SYS-001.2	cited
 si-default-dispatcher	scenario-silent	AC-DSP-003,AC-DSP-005,AC-DSP-009	cited
+si-config-mailboxes	scenario-silent	AC-MBX-004,AC-MBX-013,AC-MBX-014	cited

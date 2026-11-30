@@ -27,6 +27,7 @@ final class SilentOracle {
       case "watch-missed-selection" -> watchMissedSelection();
       case "create-loads-application-config" -> createLoadsApplicationConfig();
       case "default-dispatcher-config" -> defaultDispatcherConfig();
+      case "configured-mailboxes" -> configuredMailboxes();
       default -> throw new IllegalArgumentException("unknown scenario " + name);
     }
     StringBuilder out = new StringBuilder("{\"lines\":[");
@@ -159,6 +160,80 @@ final class SilentOracle {
         + DEFAULT_DISPATCHER + "thread-pool-executor.fixed-pool-size = 4");
     throughput(1);
     throughput(3);
+  }
+
+  private static final String BOUNDED_ONE =
+      "mailbox-type = \"org.apache.pekko.dispatch.NonBlockingBoundedMailbox\", mailbox-capacity = 1";
+
+  /** Sends "hold" and then two messages to the actor, and returns what its mailbox did not take. */
+  private static void overflow(ActorSystem system, String label, Props props, List<String> taken,
+      List<String> dead, java.util.concurrent.CountDownLatch released, String name) throws Exception {
+    taken.clear();
+    dead.clear();
+    ActorRef actor = system.actorOf(props, name);
+    actor.tell("hold", ActorRef.noSender());
+    await(taken, 1);
+    actor.tell("1", ActorRef.noSender());
+    actor.tell("2", ActorRef.noSender());
+    Thread.sleep(200);
+    LOG.add(label + ": dead=" + String.join(" ", dead));
+    released.countDown();
+  }
+
+  static final class DeadTexts extends AbstractActor {
+    private final List<String> dead;
+
+    DeadTexts(List<String> dead) {
+      this.dead = dead;
+    }
+
+    @Override
+    public Receive createReceive() {
+      return receiveBuilder().match(DeadLetter.class, d -> dead.add(d.message().toString())).build();
+    }
+  }
+
+  private static void refused(ActorSystem system, Props props, String name) {
+    try {
+      system.actorOf(props, name);
+      LOG.add(name + ": created");
+    } catch (Exception e) {
+      LOG.add(name + ": " + e.getClass().getSimpleName() + ": " + e.getMessage() + " cause=" + e.getCause());
+    }
+  }
+
+  private static ActorRef deadTexts(ActorSystem system, List<String> dead) {
+    ActorRef listener = system.actorOf(Props.create(DeadTexts.class, () -> new DeadTexts(dead)), "dead");
+    system.eventStream().subscribe(listener, DeadLetter.class);
+    return listener;
+  }
+
+  private static void configuredMailboxes() throws Exception {
+    ActorSystem system = system("mbx",
+        "small { " + BOUNDED_ONE + " }\n"
+            + "unknown { mailbox-type = \"app.NoSuchMailbox\" }\n"
+            + "empty { mailbox-type = \"\" }\n"
+            + "pekko.actor.deployment.\"/deployed\".mailbox = small");
+    List<String> taken = new CopyOnWriteArrayList<>();
+    List<String> dead = new CopyOnWriteArrayList<>();
+    deadTexts(system, dead);
+    java.util.concurrent.CountDownLatch released = new java.util.concurrent.CountDownLatch(1);
+    Props plain = Props.create(Reporter.class, () -> new Reporter(taken, released));
+    overflow(system, "deployment mailbox", plain, taken, dead, released, "deployed");
+    java.util.concurrent.CountDownLatch again = new java.util.concurrent.CountDownLatch(1);
+    Props selected = Props.create(Reporter.class, () -> new Reporter(taken, again)).withMailbox("small");
+    overflow(system, "props mailbox", selected, taken, dead, again, "selected");
+    refused(system, plain.withMailbox("unknown"), "u");
+    refused(system, plain.withMailbox("empty"), "e");
+    refused(system, plain.withMailbox("missing"), "m");
+    terminate(system);
+
+    try {
+      terminate(system("mbx", "pekko.actor.default-mailbox.mailbox-type = \"app.NoSuchMailbox\""));
+      LOG.add("default mailbox: created");
+    } catch (Exception e) {
+      LOG.add("default mailbox: " + e.getClass().getSimpleName() + ": " + e.getMessage());
+    }
   }
 
   private static ActorSystem system(String name, String config) {
