@@ -23,6 +23,7 @@ mod fronteras_cases;
 mod guardian_strategies;
 mod hooked;
 mod json;
+mod lifecycle_cases;
 mod mailbox_cases;
 mod path_address_cases;
 mod path_case;
@@ -122,6 +123,15 @@ fn main() -> ExitCode {
             }
         }
         "become" => match become_cases::run(&input) {
+            Ok(line) => {
+                writeln!(out, "{line}").ok();
+            }
+            Err(e) => {
+                eprintln!("{e}");
+                return ExitCode::from(2);
+            }
+        },
+        "lifecycle" => match lifecycle_cases::run(&input) {
             Ok(line) => {
                 writeln!(out, "{line}").ok();
             }
