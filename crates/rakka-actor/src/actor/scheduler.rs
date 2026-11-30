@@ -1,6 +1,6 @@
 // Derived from Apache Pekko 2.0.0 actor/src/main/scala/org/apache/pekko/actor/Scheduler.scala, actor/src/main/scala/org/apache/pekko/actor/LightArrayRevolverScheduler.scala and actor/src/main/scala/org/apache/pekko/actor/ActorSystem.scala (Apache-2.0).
-//! `system.scheduler`: scheduling of messages, once or with a fixed delay, on the revolving wheel driven by one thread per
-//! actor system. Not here yet: `scheduleAtFixedRate`, tasks that are not messages (`Runnable`, `SchedulerTask`, `TaskRunOnClose`), the
+//! `system.scheduler`: scheduling of messages, once, with a fixed delay or at a fixed rate, on the revolving wheel driven by
+//! one thread per actor system. Not here yet: tasks that are not messages (`Runnable`, `SchedulerTask`, `TaskRunOnClose`), the
 //! `pekko.scheduler.*` settings and `shutdown-timeout`, a pluggable implementation and the recovery of the timer thread.
 //!
 //! Q-SCH-1 (a): the timer thread takes its time from the system's `Clock` (`NanoClock` in production) and waits through a
@@ -9,6 +9,7 @@
 use std::any::Any;
 use std::fmt;
 use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
@@ -85,18 +86,51 @@ impl Delivery {
     }
 }
 
-/// The `AtomicCancellable` of a send with a fixed delay.
+/// When the send after the one just made is due.
+enum Pace {
+    /// `scheduleWithFixedDelay`: the same wait, in ticks, after every send.
+    FixedDelay { ticks: i32 },
+    /// `scheduleAtFixedRate`: one send every interval counted from when the first was due, making up for what was late.
+    FixedRate {
+        interval_nanos: i64,
+        /// The clock reading at which the latest send was due.
+        due: AtomicI64,
+        clock: Arc<dyn Clock>,
+    },
+}
+
+impl Pace {
+    /// The ticks to wait, asked once after each send.
+    fn ticks_to_next_send(&self) -> i32 {
+        match self {
+            Pace::FixedDelay { ticks } => *ticks,
+            Pace::FixedRate {
+                interval_nanos,
+                due,
+                clock,
+            } => {
+                // `clock() - getAndAdd(delay)`, wrapping like the `Long`s of Pekko
+                let was_due = due.fetch_add(*interval_nanos, Ordering::SeqCst);
+                let drift = clock.current_time().wrapping_sub(was_due);
+                // not rounded up to the tick: less than a tick is zero ticks, sent at the next turn of the timer
+                let wait = interval_nanos.wrapping_sub(drift).max(1);
+                i32::try_from(wait / TICK_NANOS).unwrap_or(i32::MAX)
+            }
+        }
+    }
+}
+
+/// The `AtomicCancellable` of a repeated send.
 struct Repetition {
     queue: Arc<Mutex<Queue>>,
-    /// `delay`, in ticks.
-    ticks: i32,
+    pace: Pace,
     /// `None` once cancelled. Otherwise the send that waits for its tick, if there is one: a weak reference, so that what
     /// the wheel discards when the scheduler closes is dropped even while a handle is alive.
     waiting: Mutex<Option<Weak<TimerTask<Delivery>>>>,
 }
 
 impl Repetition {
-    /// `swap(scheduleOnce(delay, this))`: unless it was cancelled or the scheduler closed, `delivery` waits another delay.
+    /// `swap(schedule(...))`: unless it was cancelled or the scheduler closed, `delivery` waits for the next send.
     fn schedule_next(&self, delivery: Delivery) {
         let task = TimerTask::new(delivery);
         let mut waiting = self.waiting.lock().unwrap();
@@ -108,7 +142,7 @@ impl Repetition {
         *waiting = Some(Arc::downgrade(&task));
         drop(waiting);
         let entry = Entry {
-            ticks: self.ticks,
+            ticks: self.pace.ticks_to_next_send(),
             task,
         };
         let mut queue = self.queue.lock().unwrap();
@@ -210,6 +244,7 @@ struct Queue {
 pub struct Scheduler {
     queue: Arc<Mutex<Queue>>,
     dispatcher: Arc<Dispatcher>,
+    clock: Arc<dyn Clock>,
     thread: Mutex<Option<JoinHandle<()>>>,
 }
 
@@ -221,6 +256,7 @@ impl Scheduler {
     ) -> Scheduler {
         let queue = Arc::new(Mutex::new(Queue::default()));
         let (timer_queue, timer_dispatcher) = (queue.clone(), dispatcher.clone());
+        let clock = hooks.clock.clone();
         let thread = thread::Builder::new()
             .name(format!("{system_name}-scheduler-1"))
             .spawn(move || run_timer(&timer_queue, &timer_dispatcher, &hooks))
@@ -228,6 +264,7 @@ impl Scheduler {
         Scheduler {
             queue,
             dispatcher,
+            clock,
             thread: Mutex::new(Some(thread)),
         }
     }
@@ -262,21 +299,47 @@ impl Scheduler {
         message: M,
         sender: Option<&ActorRef>,
     ) -> Result<Cancellable, ActorError> {
-        // `checkPeriod`, then `checkMaxDelay`
-        if delay.is_zero() {
-            return Err(ActorError::new(
-                ErrorClass::IllegalArgument,
-                "Task scheduled with [0] seconds delay, which means creating an infinite loop. The expected delay must be greater than 0.",
-            ));
-        }
-        let delay_nanos = rounded_nanos(delay);
-        let ticks = i32::try_from(delay_nanos / TICK_NANOS).map_err(|_| too_far(delay_nanos))?;
+        let ticks = period_ticks(delay)?;
+        let delivery = Delivery::new(target, message, sender, None);
+        self.repeat(Pace::FixedDelay { ticks }, initial_delay, delivery)
+    }
+
+    /// `scheduleAtFixedRate(initialDelay, interval, receiver, message)`: `target ! message` after `initial_delay`, then once
+    /// every `interval` counted from when the first send was due, so that sends that were late are made up for, one per turn
+    /// of the timer. It ends, and fails, as [`Scheduler::schedule_with_fixed_delay`] does.
+    pub fn schedule_at_fixed_rate<M: Any + Send + Sync>(
+        &self,
+        initial_delay: Duration,
+        interval: Duration,
+        target: &ActorRef,
+        message: M,
+        sender: Option<&ActorRef>,
+    ) -> Result<Cancellable, ActorError> {
+        period_ticks(interval)?;
+        // both fit: the interval has at most `Int.MaxValue` ticks, and an initial delay too far is refused below
+        let nanos = |delay: Duration| i64::try_from(delay.as_nanos()).unwrap_or(i64::MAX);
+        let first_due = self.clock.current_time().wrapping_add(nanos(initial_delay));
+        let pace = Pace::FixedRate {
+            interval_nanos: nanos(interval),
+            due: AtomicI64::new(first_due),
+            clock: self.clock.clone(),
+        };
+        let delivery = Delivery::new(target, message, sender, None);
+        self.repeat(pace, initial_delay, delivery)
+    }
+
+    fn repeat(
+        &self,
+        pace: Pace,
+        initial_delay: Duration,
+        mut delivery: Delivery,
+    ) -> Result<Cancellable, ActorError> {
         let repetition = Arc::new(Repetition {
             queue: self.queue.clone(),
-            ticks,
+            pace,
             waiting: Mutex::new(Some(Weak::new())),
         });
-        let delivery = Delivery::new(target, message, sender, Some(repetition.clone()));
+        delivery.repeat = Some(repetition.clone());
         self.enqueue(initial_delay, delivery)?;
         Ok(Cancellable(Handle::Repeated(repetition)))
     }
@@ -326,6 +389,18 @@ impl Scheduler {
             drop_guarded(thread.join());
         }
     }
+}
+
+/// `checkPeriod`, then `checkMaxDelay`: the ticks of a period rounded up.
+fn period_ticks(period: Duration) -> Result<i32, ActorError> {
+    if period.is_zero() {
+        return Err(ActorError::new(
+            ErrorClass::IllegalArgument,
+            "Task scheduled with [0] seconds delay, which means creating an infinite loop. The expected delay must be greater than 0.",
+        ));
+    }
+    let nanos = rounded_nanos(period);
+    i32::try_from(nanos / TICK_NANOS).map_err(|_| too_far(nanos))
 }
 
 /// `roundUp` of a delay, saturated to the `Long` nanoseconds of Pekko.

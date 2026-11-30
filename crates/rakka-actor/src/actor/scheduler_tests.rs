@@ -179,6 +179,23 @@ impl Fixture {
             .unwrap()
     }
 
+    fn at_rate(&self, initial_delay: Duration, interval: Duration) -> Cancellable {
+        let text = "tick".to_string();
+        self.scheduler
+            .schedule_at_fixed_rate(initial_delay, interval, &self.target, text, None)
+            .unwrap()
+    }
+
+    /// The sends of the next `ticks` ticks, one at a time.
+    fn sends_in(&self, ticks: usize) -> usize {
+        (0..ticks)
+            .map(|_| {
+                self.driver.wake_up_expecting(STEP, STEP);
+                self.received.try_iter().count()
+            })
+            .sum()
+    }
+
     /// One tick per entry: how many sends each of the next ticks makes.
     fn expect_ticks(&self, sends: &[usize]) {
         for (tick, &count) in sends.iter().enumerate() {
@@ -349,6 +366,61 @@ fn a_terminated_target_is_sent_to_once_and_ends_the_repetition() {
     assert!(!task.is_cancelled());
     assert_eq!((task.cancel(), task.is_cancelled()), (true, true));
     assert!(!task.cancel());
+}
+
+// `scheduleAtFixedRate` (`LightArrayRevolverScheduler.scala:134-170`). The first send is due after the initial delay and the
+// next ones every interval after that due time, whatever the time of the sends: with an initial delay of 3 ticks and an interval
+// of 2, the sends are due at ticks 3, 5, 7, 9, 11, 13, 15, 17 and 19.
+
+#[test]
+fn a_fixed_rate_message_is_sent_once_per_interval() {
+    let fixture = Fixture::new(0, 0, 32);
+    let task = fixture.at_rate(STEP * 3, STEP * 2);
+    assert_eq!(fixture.sends_in(3), 0);
+    // twenty ticks later: the sends due up to about tick 23, so ten of them (an eleventh may be within the last tick)
+    let sends = fixture.sends_in(20);
+    assert!((10..=11).contains(&sends), "{sends} sends");
+    assert!(!task.is_cancelled());
+}
+
+#[test]
+fn a_fixed_rate_makes_up_for_the_sends_missed_while_the_timer_overslept() {
+    let (rate, delay) = (Fixture::new(0, 0, 32), Fixture::new(0, 0, 32));
+    let _at_rate = rate.at_rate(STEP * 3, STEP * 2);
+    let _with_delay = delay.repeat(STEP * 3, STEP * 2);
+    let mut sends = Vec::new();
+    for fixture in [&rate, &delay] {
+        let before = fixture.sends_in(4);
+        // ten ticks pass at once: five intervals are over
+        fixture.driver.wake_up_expecting(STEP * 10, STEP);
+        let during = fixture.received.try_iter().count();
+        sends.push(before + during + fixture.sends_in(20));
+    }
+    // 34 ticks after the start, a send due every 2 ticks from tick 3: sixteen for the rate, not for the delay
+    assert!((15..=17).contains(&sends[0]), "fixed rate: {sends:?}");
+    assert!(sends[1] <= 12, "fixed delay: {sends:?}");
+}
+
+#[test]
+fn cancelling_a_fixed_rate_repetition_stops_it_and_only_the_first_cancel_succeeds() {
+    // `SchedulerSpec.scala:332-346`: cancelled after the initial delay and before the interval, one send
+    let fixture = Fixture::new(0, 0, 32);
+    let task = fixture.at_rate(STEP * 3, STEP * 10);
+    assert_eq!(fixture.sends_in(5), 1);
+    let copy = task.clone();
+    assert_eq!((task.cancel(), copy.is_cancelled()), (true, true));
+    assert_eq!((copy.cancel(), task.is_cancelled()), (false, true));
+    assert_eq!(fixture.sends_in(30), 0);
+}
+
+#[test]
+fn a_fixed_rate_repetition_cancelled_during_the_initial_delay_never_sends() {
+    // `SchedulerSpec.scala:316-330`
+    let fixture = Fixture::new(0, 0, 32);
+    let task = fixture.at_rate(STEP * 3, STEP);
+    assert_eq!(fixture.sends_in(1), 0);
+    assert!(task.cancel());
+    assert_eq!(fixture.sends_in(10), 0);
 }
 
 struct Forward(Mutex<Sender<&'static str>>);
