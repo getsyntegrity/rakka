@@ -1,6 +1,6 @@
 # AC-CELL-022: the `around*` hooks
 
-Closure under Q-X-25 and Q-X-27. Independent review: pending (coordinator). Source paths are under
+Closure under Q-X-25 and Q-X-27. Independent review: done; the row passes. Source paths are under
 `actor/src/main/scala/org/apache/pekko/actor/`.
 
 ## Traceability

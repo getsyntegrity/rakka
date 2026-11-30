@@ -1,112 +1,112 @@
 # Avance del port
 
 Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (columna `impl`), `docs/unit-rows.tsv` y `docs/unit-plan.md`. **No editar a mano.**
-`done` = todas las aserciones del contrato cubiertas por casos grabados de Pekko 2.0.0 que pasan y sin decisión abierta; `partial` = algunas cubiertas o una `Q:` abierta; `pending` = ninguna (o sin comparar); `excluded` = fila excluida por autorización del Owner: **no cuenta como done** y sale del denominador. Los porcentajes se calculan sobre las filas **en alcance** (total menos excluidas). Excepción: las filas cerradas **sin implementación propia** por decisión del Owner cuentan como `done` y en el denominador, pero no son funcionalidad implementada y por decisión del Owner no tienen casos grabados propios; se listan aparte (ver abajo).
+`done` = todas las aserciones del contrato cubiertas por casos grabados de Pekko 2.0.0 que pasan y sin decisión abierta; `partial` = algunas cubiertas o una `Q:` abierta; `pending` = ninguna (o sin comparar); `excluded` = fila excluida por autorización del Owner: **no cuenta como done** y sale del denominador. Los porcentajes se calculan sobre las filas **en alcance** (total menos excluidas). Excepción: las filas cerradas **sin implementación propia** por decisión del Owner cuentan como `done` y en el denominador, pero no son funcionalidad implementada y por decisión del Owner no tienen casos grabados propios; se listan aparte (ver abajo). `removed_upstream` = comportamiento verificado como retirado en Pekko 2.0.0 (instrucción del Owner 2026-11-29): sigue en el denominador, no es `done` ni trabajo pendiente.
 
 ## Resumen
 
-| Módulo | En alcance | done | partial | pending | excluded | % done | % done + partial |
-|---|---|---|---|---|---|---|---|
-| Classic (`rakka-actor`) | 520 | 105 | 104 | 311 | 5 | 20.2 % | 40.2 % |
-| Typed (`rakka-actor-typed`) | 260 | 0 | 0 | 260 | 0 | 0.0 % | 0.0 % |
-| **Total** | 780 | 105 | 104 | 571 | 5 | 13.5 % | 26.8 % |
+| Módulo | En alcance | done | partial | pending | removed_upstream | excluded | % done | % done + partial |
+|---|---|---|---|---|---|---|---|---|
+| Classic (`rakka-actor`) | 520 | 93 | 119 | 302 | 6 | 5 | 17.9 % | 40.8 % |
+| Typed (`rakka-actor-typed`) | 260 | 0 | 0 | 260 | 0 | 0 | 0.0 % | 0.0 % |
+| **Total** | 780 | 93 | 119 | 562 | 6 | 5 | 11.9 % | 27.2 % |
 
 ## Por ola
 
-| Ola | En alcance | done | partial | pending | excluded | % done | % done + partial |
-|---|---|---|---|---|---|---|---|
-| 0 - valores sin runtime | 57 | 45 | 11 | 1 | 4 | 78.9 % | 98.2 % |
-| 1 - configuracion, eventos y scheduler | 69 | 22 | 29 | 18 | 1 | 31.9 % | 73.9 % |
-| 2 - nucleo del runtime Classic | 134 | 32 | 48 | 54 | 0 | 23.9 % | 59.7 % |
-| 3 - sistema, proveedor, referencias y extensiones | 45 | 4 | 15 | 26 | 0 | 8.9 % | 42.2 % |
-| 4 - patrones, routers y logging | 81 | 0 | 0 | 81 | 0 | 0.0 % | 0.0 % |
-| 5 - apagado, serializacion e IO | 84 | 2 | 1 | 81 | 0 | 2.4 % | 3.6 % |
-| 6 - testkit Classic y superficie Java | 50 | 0 | 0 | 50 | 0 | 0.0 % | 0.0 % |
-| 7 - Typed: nucleo, adaptador y sistema | 105 | 0 | 0 | 105 | 0 | 0.0 % | 0.0 % |
-| 8 - Typed: contexto, supervision, receptionist y entrega fiable | 96 | 0 | 0 | 96 | 0 | 0.0 % | 0.0 % |
-| 9 - Typed: javadsl y testkits | 59 | 0 | 0 | 59 | 0 | 0.0 % | 0.0 % |
+| Ola | En alcance | done | partial | pending | removed_upstream | excluded | % done | % done + partial |
+|---|---|---|---|---|---|---|---|---|
+| 0 - valores sin runtime | 57 | 40 | 16 | 1 | 0 | 4 | 70.2 % | 98.2 % |
+| 1 - configuracion, eventos y scheduler | 69 | 17 | 36 | 16 | 0 | 1 | 24.6 % | 76.8 % |
+| 2 - nucleo del runtime Classic | 134 | 30 | 50 | 54 | 0 | 0 | 22.4 % | 59.7 % |
+| 3 - sistema, proveedor, referencias y extensiones | 45 | 4 | 15 | 26 | 0 | 0 | 8.9 % | 42.2 % |
+| 4 - patrones, routers y logging | 81 | 0 | 0 | 80 | 1 | 0 | 0.0 % | 0.0 % |
+| 5 - apagado, serializacion e IO | 84 | 2 | 2 | 79 | 1 | 0 | 2.4 % | 4.8 % |
+| 6 - testkit Classic y superficie Java | 50 | 0 | 0 | 46 | 4 | 0 | 0.0 % | 0.0 % |
+| 7 - Typed: nucleo, adaptador y sistema | 105 | 0 | 0 | 105 | 0 | 0 | 0.0 % | 0.0 % |
+| 8 - Typed: contexto, supervision, receptionist y entrega fiable | 96 | 0 | 0 | 96 | 0 | 0 | 0.0 % | 0.0 % |
+| 9 - Typed: javadsl y testkits | 59 | 0 | 0 | 59 | 0 | 0 | 0.0 % | 0.0 % |
 
 ## Por unidad del plan
 
-| Unidad | Ola | En alcance | done | partial | pending | excluded | % done | % done + partial | Áreas comparadas |
-|---|---|---|---|---|---|---|---|---|---|
-| P01 PATH | 1 | 16 | 13 | 3 | 0 | 0 | 81.2 % | 100.0 % | sí |
-| P02 UTIL-NUCLEO | 0 | 8 | 7 | 1 | 0 | 1 | 87.5 % | 100.0 % | sí |
-| P03 UTIL-ESTRUCTURAS | 0 | 16 | 15 | 1 | 0 | 0 | 93.8 % | 100.0 % | sí |
-| P04 UTIL-BYTES | 0 | 9 | 4 | 5 | 0 | 0 | 44.4 % | 100.0 % | sí |
-| P05 UTIL-GLOB | 0 | 1 | 1 | 0 | 0 | 0 | 100.0 % | 100.0 % | sí |
-| P06 UTIL-PLATAFORMA | 0 | 8 | 4 | 3 | 1 | 0 | 50.0 % | 87.5 % | sí |
-| P07 CFG-HOCON | 1 | 12 | 6 | 6 | 0 | 0 | 50.0 % | 100.0 % | parcial |
-| P08 CFG-AJUSTES | 1 | 10 | 1 | 9 | 0 | 0 | 10.0 % | 100.0 % | no |
-| P09 CFG-ENTORNO | 1 | 3 | 0 | 3 | 0 | 0 | 0.0 % | 100.0 % | no |
-| P10 CFG-DEPLOY | 1 | 3 | 1 | 2 | 0 | 0 | 33.3 % | 100.0 % | no |
-| P11 EVT-BUS | 1 | 11 | 0 | 0 | 11 | 0 | 0.0 % | 0.0 % | no |
-| P12 SCH-RUEDA | 1 | 12 | 1 | 6 | 5 | 1 | 8.3 % | 58.3 % | no |
-| P13 MBX-COLAS | 2 | 12 | 2 | 3 | 7 | 0 | 16.7 % | 41.7 % | sí |
-| P14 REF-BASE | 2 | 15 | 1 | 7 | 7 | 0 | 6.7 % | 53.3 % | sí |
-| P15 MBX-NUCLEO | 2 | 7 | 0 | 4 | 3 | 0 | 0.0 % | 57.1 % | sí |
-| P16 DSP-EJECUTORES | 2 | 19 | 0 | 0 | 19 | 0 | 0.0 % | 0.0 % | sí |
-| P17 REF-MUERTOS | 2 | 4 | 0 | 3 | 1 | 0 | 0.0 % | 75.0 % | sí |
-| P18 CELL-HIJOS | 2 | 6 | 3 | 2 | 1 | 0 | 50.0 % | 83.3 % | sí |
-| P19 CELL-EJECUCION | 2 | 11 | 4 | 3 | 4 | 0 | 36.4 % | 63.6 % | sí |
-| P20 SUP-ESTRATEGIAS | 2 | 10 | 2 | 6 | 2 | 0 | 20.0 % | 80.0 % | sí |
-| P21 SUP-FALLO | 2 | 11 | 6 | 4 | 1 | 0 | 54.5 % | 90.9 % | sí |
-| P22 CELL-REINICIO-PARADA | 2 | 21 | 8 | 12 | 1 | 0 | 38.1 % | 95.2 % | sí |
-| P23 DW-VIGILANCIA | 2 | 13 | 6 | 4 | 3 | 0 | 46.2 % | 76.9 % | parcial |
-| P24 MBX-STASH | 2 | 5 | 0 | 0 | 5 | 0 | 0.0 % | 0.0 % | sí |
-| P25 SYS-GUARDIANES | 3 | 12 | 2 | 2 | 8 | 0 | 16.7 % | 33.3 % | sí |
-| P26 SYS-PROVEEDOR | 3 | 8 | 1 | 4 | 3 | 0 | 12.5 % | 62.5 % | sí |
-| P27 SCH-ACTORES | 3 | 4 | 0 | 1 | 3 | 0 | 0.0 % | 25.0 % | no |
-| P28 SELECCION-CREACION | 3 | 9 | 0 | 5 | 4 | 0 | 0.0 % | 55.6 % | sí |
-| P29 REF-SELECCION | 3 | 6 | 1 | 3 | 2 | 0 | 16.7 % | 66.7 % | sí |
-| P30 EXT | 3 | 5 | 0 | 0 | 5 | 0 | 0.0 % | 0.0 % | no |
-| P31 ASK | 4 | 17 | 0 | 0 | 17 | 0 | 0.0 % | 0.0 % | parcial |
-| P32 CIRCUIT-BREAKER-BACKOFF | 4 | 15 | 0 | 0 | 15 | 0 | 0.0 % | 0.0 % | no |
-| P33 FSM | 4 | 11 | 0 | 0 | 11 | 0 | 0.0 % | 0.0 % | no |
-| P34 EVT-LOGGING | 4 | 11 | 0 | 0 | 11 | 0 | 0.0 % | 0.0 % | no |
-| P35 RT-NUCLEO | 4 | 9 | 0 | 0 | 9 | 0 | 0.0 % | 0.0 % | no |
-| P36 RT-ESTRATEGIAS | 4 | 9 | 0 | 0 | 9 | 0 | 0.0 % | 0.0 % | parcial |
-| P37 RT-CONFIG | 4 | 9 | 0 | 0 | 9 | 0 | 0.0 % | 0.0 % | no |
-| P38 CS-NUCLEO | 5 | 13 | 0 | 0 | 13 | 0 | 0.0 % | 0.0 % | no |
-| P39 TERMINACION | 5 | 10 | 2 | 1 | 7 | 0 | 20.0 % | 30.0 % | parcial |
-| P40 SER-NUCLEO | 5 | 18 | 0 | 0 | 18 | 0 | 0.0 % | 0.0 % | no |
-| P41 SER-SISTEMA | 5 | 8 | 0 | 0 | 8 | 0 | 0.0 % | 0.0 % | parcial |
-| P42 IO-TCP | 5 | 16 | 0 | 0 | 16 | 0 | 0.0 % | 0.0 % | no |
-| P43 IO-UDP-DNS | 5 | 19 | 0 | 0 | 19 | 0 | 0.0 % | 0.0 % | no |
-| P44 TK-DISPATCHER-REF | 6 | 5 | 0 | 0 | 5 | 0 | 0.0 % | 0.0 % | no |
-| P45 TK-API | 6 | 22 | 0 | 0 | 22 | 0 | 0.0 % | 0.0 % | no |
-| P46 JAPI-ACTORES | 6 | 16 | 0 | 0 | 16 | 0 | 0.0 % | 0.0 % | no |
-| P47 JAPI-EXTRA | 6 | 7 | 0 | 0 | 7 | 0 | 0.0 % | 0.0 % | no |
-| P48 T-COMPORTAMIENTO-NUCLEO | 7 | 21 | 0 | 0 | 21 | 0 | 0.0 % | 0.0 % | parcial |
-| P49 T-ADAPTADOR-CLASICO | 7 | 19 | 0 | 0 | 19 | 0 | 0.0 % | 0.0 % | parcial |
-| P50 T-SISTEMA-TIPADO | 7 | 25 | 0 | 0 | 25 | 0 | 0.0 % | 0.0 % | parcial |
-| P51 T-ASK-TIPADO | 7 | 5 | 0 | 0 | 5 | 0 | 0.0 % | 0.0 % | parcial |
-| P52 T-OBSERVABILIDAD | 7 | 14 | 0 | 0 | 14 | 0 | 0.0 % | 0.0 % | parcial |
-| P53 T-INTERCEPTORES-TIMERS-STASH | 7 | 21 | 0 | 0 | 21 | 0 | 0.0 % | 0.0 % | no |
-| P54 T-CONTEXTO-SENALES | 8 | 14 | 0 | 0 | 14 | 0 | 0.0 % | 0.0 % | parcial |
-| P55 T-SUPERVISION | 8 | 31 | 0 | 0 | 31 | 0 | 0.0 % | 0.0 % | parcial |
-| P56 T-RECEPCIONISTA-SERIALIZACION | 8 | 14 | 0 | 0 | 14 | 0 | 0.0 % | 0.0 % | parcial |
-| P57 T-ROUTERS-PUBSUB-SPAWN | 8 | 12 | 0 | 0 | 12 | 0 | 0.0 % | 0.0 % | no |
-| P58 T-ENTREGA-FIABLE-BASE | 8 | 13 | 0 | 0 | 13 | 0 | 0.0 % | 0.0 % | no |
-| P59 T-ENTREGA-FIABLE-DURABLE | 8 | 6 | 0 | 0 | 6 | 0 | 0.0 % | 0.0 % | no |
-| P60 T-ENTREGA-FIABLE-WORKPULLING | 8 | 6 | 0 | 0 | 6 | 0 | 0.0 % | 0.0 % | no |
-| P61 T-JAVADSL | 9 | 17 | 0 | 0 | 17 | 0 | 0.0 % | 0.0 % | no |
-| P62 T-TK-SONDA | 9 | 17 | 0 | 0 | 17 | 0 | 0.0 % | 0.0 % | no |
-| P63 T-TK-COMPORTAMIENTO | 9 | 19 | 0 | 0 | 19 | 0 | 0.0 % | 0.0 % | no |
-| P64 T-TK-LOGGING | 9 | 6 | 0 | 0 | 6 | 0 | 0.0 % | 0.0 % | no |
-| P65 UTIL-HASHCODE | 0 | 1 | 1 | 0 | 0 | 0 | 100.0 % | 100.0 % | sí |
-| P66 UTIL-PEKKOVERSION | 0 | 1 | 1 | 0 | 0 | 0 | 100.0 % | 100.0 % | sí |
-| P67 UTIL-VERSION | 0 | 1 | 1 | 0 | 0 | 0 | 100.0 % | 100.0 % | sí |
-| P68 UTIL-PRETTYDURATION | 0 | 1 | 1 | 0 | 0 | 0 | 100.0 % | 100.0 % | sí |
-| P69 UTIL-UUID-ORDEN | 0 | 1 | 1 | 0 | 0 | 0 | 100.0 % | 100.0 % | sí |
-| P70 UTIL-RELOJ | 0 | 1 | 1 | 0 | 0 | 0 | 100.0 % | 100.0 % | sí |
-| P71 UTIL-REGISTRO-FABRICAS | 0 | 0 | 0 | 0 | 0 | 2 | - | - | sí |
-| P72 UTIL-MANIFEST | 3 | 1 | 0 | 0 | 1 | 0 | 0.0 % | 0.0 % | sí |
-| P73 UTIL-JFR | 1 | 2 | 0 | 0 | 2 | 0 | 0.0 % | 0.0 % | sí |
-| P74 UTIL-TIPOS-DESERIALIZACION | 0 | 0 | 0 | 0 | 0 | 1 | - | - | sí |
-| P75 UTIL-ORIGEN-CLOSURES | 0 | 1 | 1 | 0 | 0 | 0 | 100.0 % | 100.0 % | sí |
-| P76 UTIL-EQUIVALENCIAS | 0 | 5 | 4 | 1 | 0 | 0 | 80.0 % | 100.0 % | sí |
-| P77 UTIL-FRONTERAS | 0 | 3 | 3 | 0 | 0 | 0 | 100.0 % | 100.0 % | sí |
+| Unidad | Ola | En alcance | done | partial | pending | removed_upstream | excluded | % done | % done + partial | Áreas comparadas |
+|---|---|---|---|---|---|---|---|---|---|---|
+| P01 PATH | 1 | 16 | 12 | 4 | 0 | 0 | 0 | 75.0 % | 100.0 % | sí |
+| P02 UTIL-NUCLEO | 0 | 8 | 5 | 3 | 0 | 0 | 1 | 62.5 % | 100.0 % | sí |
+| P03 UTIL-ESTRUCTURAS | 0 | 16 | 14 | 2 | 0 | 0 | 0 | 87.5 % | 100.0 % | sí |
+| P04 UTIL-BYTES | 0 | 9 | 2 | 7 | 0 | 0 | 0 | 22.2 % | 100.0 % | sí |
+| P05 UTIL-GLOB | 0 | 1 | 1 | 0 | 0 | 0 | 0 | 100.0 % | 100.0 % | sí |
+| P06 UTIL-PLATAFORMA | 0 | 8 | 4 | 3 | 1 | 0 | 0 | 50.0 % | 87.5 % | sí |
+| P07 CFG-HOCON | 1 | 12 | 1 | 11 | 0 | 0 | 0 | 8.3 % | 100.0 % | parcial |
+| P08 CFG-AJUSTES | 1 | 10 | 1 | 9 | 0 | 0 | 0 | 10.0 % | 100.0 % | no |
+| P09 CFG-ENTORNO | 1 | 3 | 0 | 3 | 0 | 0 | 0 | 0.0 % | 100.0 % | no |
+| P10 CFG-DEPLOY | 1 | 3 | 1 | 2 | 0 | 0 | 0 | 33.3 % | 100.0 % | no |
+| P11 EVT-BUS | 1 | 11 | 1 | 1 | 9 | 0 | 0 | 9.1 % | 18.2 % | no |
+| P12 SCH-RUEDA | 1 | 12 | 1 | 6 | 5 | 0 | 1 | 8.3 % | 58.3 % | no |
+| P13 MBX-COLAS | 2 | 12 | 2 | 3 | 7 | 0 | 0 | 16.7 % | 41.7 % | sí |
+| P14 REF-BASE | 2 | 15 | 0 | 8 | 7 | 0 | 0 | 0.0 % | 53.3 % | sí |
+| P15 MBX-NUCLEO | 2 | 7 | 0 | 4 | 3 | 0 | 0 | 0.0 % | 57.1 % | sí |
+| P16 DSP-EJECUTORES | 2 | 19 | 0 | 0 | 19 | 0 | 0 | 0.0 % | 0.0 % | sí |
+| P17 REF-MUERTOS | 2 | 4 | 0 | 3 | 1 | 0 | 0 | 0.0 % | 75.0 % | sí |
+| P18 CELL-HIJOS | 2 | 6 | 3 | 2 | 1 | 0 | 0 | 50.0 % | 83.3 % | sí |
+| P19 CELL-EJECUCION | 2 | 11 | 4 | 3 | 4 | 0 | 0 | 36.4 % | 63.6 % | sí |
+| P20 SUP-ESTRATEGIAS | 2 | 10 | 2 | 6 | 2 | 0 | 0 | 20.0 % | 80.0 % | sí |
+| P21 SUP-FALLO | 2 | 11 | 6 | 4 | 1 | 0 | 0 | 54.5 % | 90.9 % | sí |
+| P22 CELL-REINICIO-PARADA | 2 | 21 | 7 | 13 | 1 | 0 | 0 | 33.3 % | 95.2 % | sí |
+| P23 DW-VIGILANCIA | 2 | 13 | 6 | 4 | 3 | 0 | 0 | 46.2 % | 76.9 % | parcial |
+| P24 MBX-STASH | 2 | 5 | 0 | 0 | 5 | 0 | 0 | 0.0 % | 0.0 % | sí |
+| P25 SYS-GUARDIANES | 3 | 12 | 2 | 2 | 8 | 0 | 0 | 16.7 % | 33.3 % | sí |
+| P26 SYS-PROVEEDOR | 3 | 8 | 1 | 4 | 3 | 0 | 0 | 12.5 % | 62.5 % | sí |
+| P27 SCH-ACTORES | 3 | 4 | 0 | 1 | 3 | 0 | 0 | 0.0 % | 25.0 % | no |
+| P28 SELECCION-CREACION | 3 | 9 | 0 | 5 | 4 | 0 | 0 | 0.0 % | 55.6 % | sí |
+| P29 REF-SELECCION | 3 | 6 | 1 | 3 | 2 | 0 | 0 | 16.7 % | 66.7 % | sí |
+| P30 EXT | 3 | 5 | 0 | 0 | 5 | 0 | 0 | 0.0 % | 0.0 % | no |
+| P31 ASK | 4 | 17 | 0 | 0 | 17 | 0 | 0 | 0.0 % | 0.0 % | parcial |
+| P32 CIRCUIT-BREAKER-BACKOFF | 4 | 15 | 0 | 0 | 15 | 0 | 0 | 0.0 % | 0.0 % | no |
+| P33 FSM | 4 | 11 | 0 | 0 | 11 | 0 | 0 | 0.0 % | 0.0 % | no |
+| P34 EVT-LOGGING | 4 | 11 | 0 | 0 | 10 | 1 | 0 | 0.0 % | 0.0 % | no |
+| P35 RT-NUCLEO | 4 | 9 | 0 | 0 | 9 | 0 | 0 | 0.0 % | 0.0 % | no |
+| P36 RT-ESTRATEGIAS | 4 | 9 | 0 | 0 | 9 | 0 | 0 | 0.0 % | 0.0 % | parcial |
+| P37 RT-CONFIG | 4 | 9 | 0 | 0 | 9 | 0 | 0 | 0.0 % | 0.0 % | no |
+| P38 CS-NUCLEO | 5 | 13 | 0 | 0 | 13 | 0 | 0 | 0.0 % | 0.0 % | no |
+| P39 TERMINACION | 5 | 10 | 2 | 1 | 6 | 1 | 0 | 20.0 % | 30.0 % | parcial |
+| P40 SER-NUCLEO | 5 | 18 | 0 | 0 | 18 | 0 | 0 | 0.0 % | 0.0 % | no |
+| P41 SER-SISTEMA | 5 | 8 | 0 | 0 | 8 | 0 | 0 | 0.0 % | 0.0 % | parcial |
+| P42 IO-TCP | 5 | 16 | 0 | 1 | 15 | 0 | 0 | 0.0 % | 6.2 % | no |
+| P43 IO-UDP-DNS | 5 | 19 | 0 | 0 | 19 | 0 | 0 | 0.0 % | 0.0 % | no |
+| P44 TK-DISPATCHER-REF | 6 | 5 | 0 | 0 | 5 | 0 | 0 | 0.0 % | 0.0 % | no |
+| P45 TK-API | 6 | 22 | 0 | 0 | 22 | 0 | 0 | 0.0 % | 0.0 % | no |
+| P46 JAPI-ACTORES | 6 | 16 | 0 | 0 | 15 | 1 | 0 | 0.0 % | 0.0 % | no |
+| P47 JAPI-EXTRA | 6 | 7 | 0 | 0 | 4 | 3 | 0 | 0.0 % | 0.0 % | no |
+| P48 T-COMPORTAMIENTO-NUCLEO | 7 | 21 | 0 | 0 | 21 | 0 | 0 | 0.0 % | 0.0 % | parcial |
+| P49 T-ADAPTADOR-CLASICO | 7 | 19 | 0 | 0 | 19 | 0 | 0 | 0.0 % | 0.0 % | parcial |
+| P50 T-SISTEMA-TIPADO | 7 | 25 | 0 | 0 | 25 | 0 | 0 | 0.0 % | 0.0 % | parcial |
+| P51 T-ASK-TIPADO | 7 | 5 | 0 | 0 | 5 | 0 | 0 | 0.0 % | 0.0 % | parcial |
+| P52 T-OBSERVABILIDAD | 7 | 14 | 0 | 0 | 14 | 0 | 0 | 0.0 % | 0.0 % | parcial |
+| P53 T-INTERCEPTORES-TIMERS-STASH | 7 | 21 | 0 | 0 | 21 | 0 | 0 | 0.0 % | 0.0 % | no |
+| P54 T-CONTEXTO-SENALES | 8 | 14 | 0 | 0 | 14 | 0 | 0 | 0.0 % | 0.0 % | parcial |
+| P55 T-SUPERVISION | 8 | 31 | 0 | 0 | 31 | 0 | 0 | 0.0 % | 0.0 % | parcial |
+| P56 T-RECEPCIONISTA-SERIALIZACION | 8 | 14 | 0 | 0 | 14 | 0 | 0 | 0.0 % | 0.0 % | parcial |
+| P57 T-ROUTERS-PUBSUB-SPAWN | 8 | 12 | 0 | 0 | 12 | 0 | 0 | 0.0 % | 0.0 % | no |
+| P58 T-ENTREGA-FIABLE-BASE | 8 | 13 | 0 | 0 | 13 | 0 | 0 | 0.0 % | 0.0 % | no |
+| P59 T-ENTREGA-FIABLE-DURABLE | 8 | 6 | 0 | 0 | 6 | 0 | 0 | 0.0 % | 0.0 % | no |
+| P60 T-ENTREGA-FIABLE-WORKPULLING | 8 | 6 | 0 | 0 | 6 | 0 | 0 | 0.0 % | 0.0 % | no |
+| P61 T-JAVADSL | 9 | 17 | 0 | 0 | 17 | 0 | 0 | 0.0 % | 0.0 % | no |
+| P62 T-TK-SONDA | 9 | 17 | 0 | 0 | 17 | 0 | 0 | 0.0 % | 0.0 % | no |
+| P63 T-TK-COMPORTAMIENTO | 9 | 19 | 0 | 0 | 19 | 0 | 0 | 0.0 % | 0.0 % | no |
+| P64 T-TK-LOGGING | 9 | 6 | 0 | 0 | 6 | 0 | 0 | 0.0 % | 0.0 % | no |
+| P65 UTIL-HASHCODE | 0 | 1 | 1 | 0 | 0 | 0 | 0 | 100.0 % | 100.0 % | sí |
+| P66 UTIL-PEKKOVERSION | 0 | 1 | 1 | 0 | 0 | 0 | 0 | 100.0 % | 100.0 % | sí |
+| P67 UTIL-VERSION | 0 | 1 | 1 | 0 | 0 | 0 | 0 | 100.0 % | 100.0 % | sí |
+| P68 UTIL-PRETTYDURATION | 0 | 1 | 1 | 0 | 0 | 0 | 0 | 100.0 % | 100.0 % | sí |
+| P69 UTIL-UUID-ORDEN | 0 | 1 | 1 | 0 | 0 | 0 | 0 | 100.0 % | 100.0 % | sí |
+| P70 UTIL-RELOJ | 0 | 1 | 1 | 0 | 0 | 0 | 0 | 100.0 % | 100.0 % | sí |
+| P71 UTIL-REGISTRO-FABRICAS | 0 | 0 | 0 | 0 | 0 | 0 | 2 | - | - | sí |
+| P72 UTIL-MANIFEST | 3 | 1 | 0 | 0 | 1 | 0 | 0 | 0.0 % | 0.0 % | sí |
+| P73 UTIL-JFR | 1 | 2 | 0 | 0 | 2 | 0 | 0 | 0.0 % | 0.0 % | sí |
+| P74 UTIL-TIPOS-DESERIALIZACION | 0 | 0 | 0 | 0 | 0 | 0 | 1 | - | - | sí |
+| P75 UTIL-ORIGEN-CLOSURES | 0 | 1 | 1 | 0 | 0 | 0 | 0 | 100.0 % | 100.0 % | sí |
+| P76 UTIL-EQUIVALENCIAS | 0 | 5 | 4 | 1 | 0 | 0 | 0 | 80.0 % | 100.0 % | sí |
+| P77 UTIL-FRONTERAS | 0 | 3 | 3 | 0 | 0 | 0 | 0 | 100.0 % | 100.0 % | sí |
 
 ## Más avanzadas y más atrasadas
 
@@ -114,62 +114,80 @@ Orden por (done + ½·partial) / filas. Entre las atrasadas hay empates en 0 %: 
 
 **5 más avanzadas:** P77 UTIL-FRONTERAS (3 done, 0 partial de 3), P05 UTIL-GLOB (1 done, 0 partial de 1), P65 UTIL-HASHCODE (1 done, 0 partial de 1), P66 UTIL-PEKKOVERSION (1 done, 0 partial de 1), P67 UTIL-VERSION (1 done, 0 partial de 1)
 
-**5 más atrasadas:** P55 T-SUPERVISION (31 filas), P50 T-SISTEMA-TIPADO (25 filas), P45 TK-API (22 filas), P48 T-COMPORTAMIENTO-NUCLEO (21 filas), P53 T-INTERCEPTORES-TIMERS-STASH (21 filas). Unidades en 0 %: 39 de 75.
+**5 más atrasadas:** P55 T-SUPERVISION (31 filas), P50 T-SISTEMA-TIPADO (25 filas), P45 TK-API (22 filas), P48 T-COMPORTAMIENTO-NUCLEO (21 filas), P53 T-INTERCEPTORES-TIMERS-STASH (21 filas). Unidades en 0 %: 37 de 75.
 
 ## Por área del inventario y comparación aserción por aserción
 
 Un área figura como comparada cuando se contrastaron las aserciones de cada una de sus filas con los casos grabados (`docs/inventory/compared-areas.txt`). En las áreas **sin comparar** todas las filas siguen `pending` aunque algún caso grabado las roce: falta hacer la comparación al tomar su unidad.
 
-| Área | En alcance | done | partial | pending | excluded | % done | % done + partial | Comparada |
-|---|---|---|---|---|---|---|---|---|
-| AC-ASK | 30 | 0 | 0 | 30 | 0 | 0.0 % | 0.0 % | no |
-| AC-CELL | 39 | 10 | 20 | 9 | 0 | 25.6 % | 76.9 % | sí |
-| AC-CFG | 29 | 7 | 19 | 3 | 0 | 24.1 % | 89.7 % | no |
-| AC-CS | 15 | 0 | 0 | 15 | 0 | 0.0 % | 0.0 % | no |
-| AC-DSP | 25 | 0 | 3 | 22 | 0 | 0.0 % | 12.0 % | sí |
-| AC-DW | 13 | 8 | 3 | 2 | 0 | 61.5 % | 84.6 % | sí |
-| AC-EVT | 24 | 0 | 0 | 24 | 0 | 0.0 % | 0.0 % | no |
-| AC-EXT | 5 | 0 | 0 | 5 | 0 | 0.0 % | 0.0 % | no |
-| AC-FSM | 11 | 0 | 0 | 11 | 0 | 0.0 % | 0.0 % | no |
-| AC-IO | 35 | 0 | 0 | 35 | 0 | 0.0 % | 0.0 % | no |
-| AC-JAPI | 21 | 0 | 0 | 21 | 0 | 0.0 % | 0.0 % | no |
-| AC-MBX | 23 | 2 | 8 | 13 | 0 | 8.7 % | 43.5 % | sí |
-| AC-PATH | 16 | 13 | 3 | 0 | 0 | 81.2 % | 100.0 % | sí |
-| AC-REF | 32 | 5 | 12 | 15 | 0 | 15.6 % | 53.1 % | sí |
-| AC-RT | 22 | 0 | 0 | 22 | 0 | 0.0 % | 0.0 % | no |
-| AC-SCH | 16 | 1 | 7 | 8 | 1 | 6.2 % | 50.0 % | no |
-| AC-SER | 23 | 0 | 0 | 23 | 0 | 0.0 % | 0.0 % | no |
-| AC-SUP | 22 | 8 | 11 | 3 | 0 | 36.4 % | 86.4 % | sí |
-| AC-SYS | 27 | 4 | 6 | 17 | 0 | 14.8 % | 37.0 % | sí |
-| AC-TK | 27 | 0 | 0 | 27 | 0 | 0.0 % | 0.0 % | no |
-| AC-UTIL | 65 | 47 | 12 | 6 | 4 | 72.3 % | 90.8 % | sí |
-| AT-ADP | 13 | 0 | 0 | 13 | 0 | 0.0 % | 0.0 % | no |
-| AT-ASK | 4 | 0 | 0 | 4 | 0 | 0.0 % | 0.0 % | no |
-| AT-BEH | 26 | 0 | 0 | 26 | 0 | 0.0 % | 0.0 % | no |
-| AT-CS | 1 | 0 | 0 | 1 | 0 | 0.0 % | 0.0 % | no |
-| AT-CTX | 18 | 0 | 0 | 18 | 0 | 0.0 % | 0.0 % | no |
-| AT-DLV | 25 | 0 | 0 | 25 | 0 | 0.0 % | 0.0 % | no |
-| AT-DSP | 5 | 0 | 0 | 5 | 0 | 0.0 % | 0.0 % | no |
-| AT-EVT | 4 | 0 | 0 | 4 | 0 | 0.0 % | 0.0 % | no |
-| AT-EXT | 7 | 0 | 0 | 7 | 0 | 0.0 % | 0.0 % | no |
-| AT-JAPI | 16 | 0 | 0 | 16 | 0 | 0.0 % | 0.0 % | no |
-| AT-LOG | 5 | 0 | 0 | 5 | 0 | 0.0 % | 0.0 % | no |
-| AT-PS | 3 | 0 | 0 | 3 | 0 | 0.0 % | 0.0 % | no |
-| AT-RCP | 10 | 0 | 0 | 10 | 0 | 0.0 % | 0.0 % | no |
-| AT-REF | 7 | 0 | 0 | 7 | 0 | 0.0 % | 0.0 % | no |
-| AT-RT | 8 | 0 | 0 | 8 | 0 | 0.0 % | 0.0 % | no |
-| AT-SER | 3 | 0 | 0 | 3 | 0 | 0.0 % | 0.0 % | no |
-| AT-SIG | 8 | 0 | 0 | 8 | 0 | 0.0 % | 0.0 % | no |
-| AT-SPV | 1 | 0 | 0 | 1 | 0 | 0.0 % | 0.0 % | no |
-| AT-STASH | 6 | 0 | 0 | 6 | 0 | 0.0 % | 0.0 % | no |
-| AT-SUP | 24 | 0 | 0 | 24 | 0 | 0.0 % | 0.0 % | no |
-| AT-SYS | 15 | 0 | 0 | 15 | 0 | 0.0 % | 0.0 % | no |
-| AT-TK | 42 | 0 | 0 | 42 | 0 | 0.0 % | 0.0 % | no |
-| AT-TMR | 9 | 0 | 0 | 9 | 0 | 0.0 % | 0.0 % | no |
+| Área | En alcance | done | partial | pending | removed_upstream | excluded | % done | % done + partial | Comparada |
+|---|---|---|---|---|---|---|---|---|---|
+| AC-ASK | 30 | 0 | 0 | 30 | 0 | 0 | 0.0 % | 0.0 % | no |
+| AC-CELL | 39 | 10 | 20 | 9 | 0 | 0 | 25.6 % | 76.9 % | sí |
+| AC-CFG | 29 | 3 | 23 | 3 | 0 | 0 | 10.3 % | 89.7 % | no |
+| AC-CS | 15 | 0 | 0 | 15 | 0 | 0 | 0.0 % | 0.0 % | no |
+| AC-DSP | 25 | 0 | 3 | 22 | 0 | 0 | 0.0 % | 12.0 % | sí |
+| AC-DW | 13 | 8 | 3 | 2 | 0 | 0 | 61.5 % | 84.6 % | sí |
+| AC-EVT | 24 | 1 | 1 | 21 | 1 | 0 | 4.2 % | 8.3 % | no |
+| AC-EXT | 5 | 0 | 0 | 5 | 0 | 0 | 0.0 % | 0.0 % | no |
+| AC-FSM | 11 | 0 | 0 | 11 | 0 | 0 | 0.0 % | 0.0 % | no |
+| AC-IO | 35 | 0 | 1 | 34 | 0 | 0 | 0.0 % | 2.9 % | no |
+| AC-JAPI | 21 | 0 | 0 | 17 | 4 | 0 | 0.0 % | 0.0 % | no |
+| AC-MBX | 23 | 2 | 8 | 13 | 0 | 0 | 8.7 % | 43.5 % | sí |
+| AC-PATH | 16 | 12 | 4 | 0 | 0 | 0 | 75.0 % | 100.0 % | sí |
+| AC-REF | 32 | 4 | 13 | 15 | 0 | 0 | 12.5 % | 53.1 % | sí |
+| AC-RT | 22 | 0 | 0 | 22 | 0 | 0 | 0.0 % | 0.0 % | no |
+| AC-SCH | 16 | 1 | 7 | 8 | 0 | 1 | 6.2 % | 50.0 % | no |
+| AC-SER | 23 | 0 | 0 | 23 | 0 | 0 | 0.0 % | 0.0 % | no |
+| AC-SUP | 22 | 7 | 12 | 3 | 0 | 0 | 31.8 % | 86.4 % | sí |
+| AC-SYS | 27 | 4 | 6 | 16 | 1 | 0 | 14.8 % | 37.0 % | sí |
+| AC-TK | 27 | 0 | 0 | 27 | 0 | 0 | 0.0 % | 0.0 % | no |
+| AC-UTIL | 65 | 41 | 18 | 6 | 0 | 4 | 63.1 % | 90.8 % | sí |
+| AT-ADP | 13 | 0 | 0 | 13 | 0 | 0 | 0.0 % | 0.0 % | no |
+| AT-ASK | 4 | 0 | 0 | 4 | 0 | 0 | 0.0 % | 0.0 % | no |
+| AT-BEH | 26 | 0 | 0 | 26 | 0 | 0 | 0.0 % | 0.0 % | no |
+| AT-CS | 1 | 0 | 0 | 1 | 0 | 0 | 0.0 % | 0.0 % | no |
+| AT-CTX | 18 | 0 | 0 | 18 | 0 | 0 | 0.0 % | 0.0 % | no |
+| AT-DLV | 25 | 0 | 0 | 25 | 0 | 0 | 0.0 % | 0.0 % | no |
+| AT-DSP | 5 | 0 | 0 | 5 | 0 | 0 | 0.0 % | 0.0 % | no |
+| AT-EVT | 4 | 0 | 0 | 4 | 0 | 0 | 0.0 % | 0.0 % | no |
+| AT-EXT | 7 | 0 | 0 | 7 | 0 | 0 | 0.0 % | 0.0 % | no |
+| AT-JAPI | 16 | 0 | 0 | 16 | 0 | 0 | 0.0 % | 0.0 % | no |
+| AT-LOG | 5 | 0 | 0 | 5 | 0 | 0 | 0.0 % | 0.0 % | no |
+| AT-PS | 3 | 0 | 0 | 3 | 0 | 0 | 0.0 % | 0.0 % | no |
+| AT-RCP | 10 | 0 | 0 | 10 | 0 | 0 | 0.0 % | 0.0 % | no |
+| AT-REF | 7 | 0 | 0 | 7 | 0 | 0 | 0.0 % | 0.0 % | no |
+| AT-RT | 8 | 0 | 0 | 8 | 0 | 0 | 0.0 % | 0.0 % | no |
+| AT-SER | 3 | 0 | 0 | 3 | 0 | 0 | 0.0 % | 0.0 % | no |
+| AT-SIG | 8 | 0 | 0 | 8 | 0 | 0 | 0.0 % | 0.0 % | no |
+| AT-SPV | 1 | 0 | 0 | 1 | 0 | 0 | 0.0 % | 0.0 % | no |
+| AT-STASH | 6 | 0 | 0 | 6 | 0 | 0 | 0.0 % | 0.0 % | no |
+| AT-SUP | 24 | 0 | 0 | 24 | 0 | 0 | 0.0 % | 0.0 % | no |
+| AT-SYS | 15 | 0 | 0 | 15 | 0 | 0 | 0.0 % | 0.0 % | no |
+| AT-TK | 42 | 0 | 0 | 42 | 0 | 0 | 0.0 % | 0.0 % | no |
+| AT-TMR | 9 | 0 | 0 | 9 | 0 | 0 | 0.0 % | 0.0 % | no |
 
 ## Filas excluidas por el Owner
 
 5 fila(s) con exclusión autorizada (no cuentan como done ni en el alcance; la nota de la fila cita la decisión): AC-UTIL-004.3, AC-UTIL-016.7, AC-UTIL-016.12, AC-UTIL-016.13, AC-SCH-004
+
+## Filas retiradas en upstream (no cuentan como done)
+
+6 fila(s) `removed_upstream`: el código que describen no está en Pekko 2.0.0 (la nota de la fila cita `path:line`). Siguen en el denominador, no son `done`, no hay funcionalidad Rust y no se asignan a specs: AC-SYS-021, AC-EVT-021, AC-JAPI-005.4, AC-JAPI-009.1, AC-JAPI-009.2, AC-JAPI-009.3
+
+## Migradas, retiradas y no aplicables
+
+Cada fila del inventario figura en exactamente una categoría; las excluidas están fuera del denominador y las demás dentro.
+
+| Categoría | Classic | Typed | Total |
+|---|---|---|---|
+| Done con implementación propia (migradas) | 86 | 0 | 86 |
+| Done sin implementación propia: eliminado en 2.0.0 | 4 | 0 | 4 |
+| Done sin implementación propia: equivalencia documentada | 3 | 0 | 3 |
+| Retiradas en upstream (no cuentan como done) | 6 | 0 | 6 |
+| Parciales | 119 | 0 | 119 |
+| Pendientes | 302 | 260 | 562 |
+| Excluidas por el Owner (no aplicables) | 5 | 0 | 5 |
 
 ## Filas done sin implementación propia
 
@@ -182,8 +200,8 @@ Cerradas por decisión del Owner (la nota de la fila la cita). **Están incluida
 
 ## Filas con nota «revisar contra 2.0.0»
 
-539 filas (47 done, 73 partial, 419 pending): su texto citado cambió entre 1.7.1 y 2.0.0 (ver `docs/inventory/pekko-2.0.0-reanchor.md`). Se revisan cuando un slice toma su unidad; su estado no se tocó al reanclar.
+539 filas (44 done, 78 partial, 411 pending, 6 removed_upstream): su texto citado cambió entre 1.7.1 y 2.0.0 (ver `docs/inventory/pekko-2.0.0-reanchor.md`). Se revisan cuando un slice toma su unidad; su estado no se tocó al reanclar.
 
 ## Casos grabados y filas que cubren
 
-`cases/coverage.tsv` declara las filas que cubre cada uno de los 3546 casos (`tools/parity/apply_comparison.py`). Base `cited`: el caso lo cita una fila comparada; `same-group`: hereda las filas de su grupo de nombres; `none`: **251 casos sin fila asignada**, a mapear cuando un slice tome su unidad.
+`cases/coverage.tsv` declara las filas que cubre cada uno de los 3709 casos (`tools/parity/apply_comparison.py`). Base `cited`: el caso lo cita una fila comparada; `same-group`: hereda las filas de su grupo de nombres; `none`: **251 casos sin fila asignada**, a mapear cuando un slice tome su unidad.
