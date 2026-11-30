@@ -19,10 +19,14 @@ mod deploy_cases;
 mod deployer_cases;
 mod deployer_settings_cases;
 mod dynamic_access_cases;
+mod event_bus_cases;
 mod fronteras_cases;
 mod guardian_strategies;
 mod hooked;
 mod json;
+mod lifecycle_cases;
+mod lifecycle_context_cases;
+mod lifecycle_system_cases;
 mod mailbox_cases;
 mod path_address_cases;
 mod path_case;
@@ -32,6 +36,9 @@ mod scenario;
 mod scheduler_cases;
 mod serialization_cases;
 mod structures_cases;
+mod supervision_cases;
+mod supervision_hooks_cases;
+mod supervision_hooks_children_cases;
 mod text_escape;
 mod util_core_cases;
 mod wildcard_winners;
@@ -123,6 +130,24 @@ fn main() -> ExitCode {
             }
         }
         "become" => match become_cases::run(&input) {
+            Ok(line) => {
+                writeln!(out, "{line}").ok();
+            }
+            Err(e) => {
+                eprintln!("{e}");
+                return ExitCode::from(2);
+            }
+        },
+        "lifecycle" => match lifecycle_cases::run(&input) {
+            Ok(line) => {
+                writeln!(out, "{line}").ok();
+            }
+            Err(e) => {
+                eprintln!("{e}");
+                return ExitCode::from(2);
+            }
+        },
+        "supervision" => match supervision_cases::run(&input) {
             Ok(line) => {
                 writeln!(out, "{line}").ok();
             }
@@ -223,6 +248,8 @@ fn main() -> ExitCode {
             }
         }
         "deployer-case" => return oracle_case(&mut out, &input, deployer_cases::rust_lines()),
+        "event-bus-ids" => print_ids(&mut out, event_bus_cases::rust_lines()),
+        "event-bus-case" => return oracle_case(&mut out, &input, event_bus_cases::rust_lines()),
         "scheduler-ids" => print_ids(&mut out, scheduler_cases::rust_ids()),
         "scheduler-case" => {
             return oracle_case_for(&mut out, &input, |wanted| {

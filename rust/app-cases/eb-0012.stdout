@@ -1,0 +1,1 @@
+EB-12 sub a k; sub c k; on a sub b k; pub k; pub k -> true | true | () | [a<-k, c<-k] | [a<-k, b<-k, c<-k]

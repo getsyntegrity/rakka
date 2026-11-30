@@ -180,4 +180,44 @@ slice/classic-s100-s7a-int-7	-	533	already-cancelled-reports-not-cancelled	none	
 slice/classic-s100-s7a-int-8	-	534	fixed-rate-does-not-make-up-for-lateness	none	534 not run (Q-X-23); scheduler.rs and the corpus changed (sc-0015..sc-0019); the new one is expected to be killed by scheduler_tests only (named in UNIT_MUTANTS), the recordings do not make a send late: expected, not executed	PENDING
 slice/classic-s100-s7a-int-9	-	534	none	none	534 not run (Q-X-23); scheduler.rs (the timer drains its queue), scheduler_tests and the golden SCH-MC-01 changed	PENDING
 slice/classic-s100-s7a-int-10	-	534	none	none	534 not run (Q-X-23); documents and inventory only	PENDING
+slice/classic-s100-slice7b-int-1	-	-	get-bytes-parses-a-bare-number-as-text,get-bytes-accepts-a-negative-number (origin-int-list-overflow-reads-as-element-type and origin-null-bytes-expects-memory-size re-anchored)	none	not run (Q-X-23); expected to be killed by co-0295 and co-0300: expected, not executed	PENDING
+slice/classic-s100-slice7b-int-2	-	-	scanning-bus-holds-the-same-subscription-twice,scanning-bus-unsubscribes-only-the-first-pair	none	not run (Q-X-23); expected to be killed by event::bus::tests: expected, not executed	PENDING
+slice/classic-s100-slice7b-int-3	-	-	scanning-bus-chooses-the-next-after-delivery	none	not run (Q-X-23); expected to be killed by eb-0009: expected, not executed	PENDING
+slice/classic-s100-slice7b-int-4	-	-	none (spec port and documentation)	none	not run (Q-X-23)	PENDING
+slice/classic-s100-slice7b-int-5	-	-	none (documentation only, AC-IO-012)	none	not run (Q-X-23)	PENDING
+slice/classic-s100-slice7b-int-6	-	-	scanning-bus-forgets-what-followed-a-removed-subscription (scanning-bus-chooses-the-next-after-delivery and scanning-bus-unsubscribes-only-the-first-pair re-anchored)	none	not run (Q-X-23); expected to be killed by eb-0018: expected, not executed	PENDING
+slice/classic-s100-slice7b-int-7	-	-	long-reads-only-ascii-digits,hex-double-rounds-every-tie-up	none	not run (Q-X-23); expected to be killed by co-0335 and co-0355: expected, not executed	PENDING
+slice/classic-s100-close-7b-8	-	-	unit-letters-are-ascii-only,duration-reads-only-decimal-doubles	none	not run (Q-X-23); expected to be killed by the co-0359..co-0378 cases: expected, not executed	PENDING
+slice/classic-s100-close-7b-9	-	-	memory-size-beyond-a-long-is-a-bad-value,whole-number-token-stays-a-double (origin-null-bytes-expects-memory-size and three hocon-size mutants re-anchored)	none	not run (Q-X-23); expected to be killed by the co-0379..co-0396 recordings: expected, not executed	PENDING
+slice/classic-s100-close-controls-1	-	-	none (package tooling and documentation)	none	not run (Q-X-23)	PENDING
+slice/classic-s100-close-controls-4	-	-	none (package tooling, documentation and a doc comment)	none	not run (Q-X-23)	PENDING
+slice/classic-s100-close-followups	-	-	fixed-rate-takes-the-queue-only-once	none	not run (Q-X-23); expected to be killed by the SCH-MC-01 unit test: expected, not executed	PENDING
+slice/classic-s100-divergent-1	-	-	next-line-is-config-white-space,separator-controls-are-not-config-white-space,path-expressions-trim-rust-white-space	none	not run (Q-X-23); expected to be killed by co-0397..co-0418: expected, not executed	PENDING
+slice/classic-s100-divergent-2	-	-	cause-chain-is-dropped-by-recursion,cause-chain-debug-does-not-close-the-nesting	none	not run (Q-X-23); expected to be killed by uc-0573/uc-0574 and a unit test: expected, not executed	PENDING
+slice/classic-s100-divergent-3	-	-	negative-put-long-part-writes-nothing,corrupted-builder-accepts-writes,corrupted-builder-result-succeeds	none	not run (Q-X-23); expected to be killed by uc-0575..uc-0577 and a unit test: expected, not executed	PENDING
+slice/classic-s100-divergent-4	-	-	drop-to-tells-nothing,dropped-names-its-destination-as-recipient	none	not run (Q-X-23); expected to be killed by uc-0578/uc-0579: expected, not executed	PENDING
+slice/classic-s100-divergent-3-review	-	-	added-array-goes-to-the-temporary-array	none	not run (Q-X-23); expected to be killed by uc-0580: expected, not executed	PENDING
+slice/classic-s100-divergent-4-review	-	-	drop-to-sends-from-the-destination	none	not run (Q-X-23); expected to be killed by uc-0579: expected, not executed	PENDING
+slice/classic-s100-divergent-4-strict	-	-	none (documentation)	none	not run (Q-X-23); no code change	PENDING
+slice/classic-s100-divergent-4-multiline	-	-	none (documentation)	none	not run (Q-X-23); no code change	PENDING
+slice/classic-s100-divergent-4-literals	-	-	none (documentation)	none	not run (Q-X-23); no code change	PENDING
+slice/classic-200-lifecycle-1	-	537	termination-callbacks-run-in-registration-order; termination-callbacks-are-dropped; default-dispatcher-shut-before-the-callbacks	none	537 not run (Q-X-23); system.rs, cell.rs (visibility), new termination.rs and the corpus changed (sl-callbacks-*)	PENDING
+slice/classic-200-lifecycle-3	-	540	empty-behavior-handles-every-message; context-parent-is-the-actor-itself; a-failing-task-is-not-reported	none	540 not run (Q-X-23); behavior.rs, cell.rs, new execution_context.rs and the corpus changed (sl-behaviors-*, sl-context-*)	PENDING
+slice/classic-200-lifecycle-6	-	542	system-actor-is-made-under-user; terminated-actor-keeps-its-props	none	542 not run (Q-X-23); system.rs, cell.rs and props.rs changed	PENDING
+slice/classic-200-supervision-b-1	-	547	closed-window-refuses-the-restart; closed-window-is-never-reopened; window-without-a-limit-allows-none; window-is-not-capped; strategy-window-is-ignored	none	547 not run (Q-X-23); supervision.rs and cell.rs changed	PENDING
+slice/classic-200-supervision-b-2	-	547	none	none	547 not run (Q-X-23); tests and the oracle command only	PENDING
+slice/classic-200-supervision-b-3	-	547	none	none	547 not run (Q-X-23); harness and recordings (sup-window-*, sup-restart-stats); inventory	PENDING
+slice/classic-200-supervision-b-4	-	548	restart-child-never-suspends-first	none	548 not run (Q-X-23); new supervision/hooks.rs and cell.rs: processFailure moves into the strategies; six patterns moved	PENDING
+slice/classic-200-supervision-b-5	-	550	child-termination-hook-is-not-called; unhandled-failure-is-not-escalated	none	550 not run (Q-X-23); SupervisorStrategy::Custom: supervision.rs, supervision/hooks.rs, cell.rs; seven patterns moved	PENDING
+slice/classic-200-supervision-b-6	-	550	none	none	550 not run (Q-X-23); tests only (custom strategy: failure hooks)	PENDING
+slice/classic-200-supervision-b-7	-	550	none	none	550 not run (Q-X-23); tests only (custom strategy: children, restart, escalation, logging)	PENDING
+slice/classic-200-supervision-b-8	-	550	none	none	550 not run (Q-X-23); oracle scenarios only	PENDING
+slice/classic-200-supervision-b-9	-	550	none	none	550 not run (Q-X-23); harness and recordings (sup-hooks-sender, -order, -escalate-and-throw)	PENDING
+slice/classic-200-supervision-b-10	-	550	none	none	550 not run (Q-X-23); harness and recordings (sup-hooks-death-pact, -similar-kid, -kid-during-restart); inventory	PENDING
+slice/classic-200-supervision-b-11	-	551	remote-watchers-are-told-last	none	551 not run (Q-X-23); actor_ref.rs and cell.rs (isLocal and watch sets); two patterns moved	PENDING
+slice/classic-200-supervision-b-12	-	551	none	none	551 not run (Q-X-23); tests and inventory only (siblings under all for one, name reuse)	PENDING
+slice/classic-200-supervision-b-13	-	552	restart-of-an-unsuspended-actor-goes-on	none	552 not run (Q-X-23); cell.rs (faultRecreate asserts suspension), harness and the corpus (sup-hooks-restart-unsuspended)	PENDING
+slice/classic-200-supervision-b-14	-	553	death-watch-walks-newest-first	none	553 not run (Q-X-23); cell.rs and watching.rs (insertion order of watching and watchedBy); two patterns moved	PENDING
+slice/classic-200-supervision-b-15	-	553	none	none	553 not run (Q-X-23); documents, inventory and one unit test of children.rs	PENDING
+slice/classic-200-supervision-b-16	-	554	a-cleared-behavior-stack-runs-receive	none	554 not run (Q-X-23); cell.rs and behavior.rs (cleared behavior stack), tests, harness and the corpus (sup-hooks-restart-unsuspended-resume)	PENDING
 slice/classic-200-serialization-11	-	538	serializer-bindings-put-supertypes-first; serializer-long-array-is-big-endian; serializer-unused-manifest-is-resolved; deserialization-nesting-limit-off-by-one	none	538 not run (Q-X-23); new module and corpus (se-0001..se-0061)	PENDING

@@ -63,3 +63,5 @@ Pekko rejects a negative interval with `IllegalArgumentException` as it does zer
 ## Pending of AC-SCH-003
 
 Tasks that are not messages (`Runnable`, closures, `SchedulerTask`), the measured rates, and the negative interval above.
+
+Mutant registered after the review: `fixed-rate-takes-the-queue-only-once` (unit test of `SCH-MC-01`), not run (Q-X-23).
