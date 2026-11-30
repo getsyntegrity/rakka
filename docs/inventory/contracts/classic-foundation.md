@@ -3445,6 +3445,8 @@ Desviación deliberada de la correspondencia: ningún elemento interno cambia de
 
 **Actualización 2026-11-28 (unidad `m`).** `co-0057` a `co-0063` graban `m` y los nombres largos con `getDuration`; la fila pasa a `done` (Q-CFG-38, registrada en `owner-decisions.tsv`). La última revisión independiente (transmitida por el agente coordinador) concluyó que AC-CFG-017.2, .3, .4 y .5 pueden estar `done`.
 
+**Actualización 2026-11-29 (AC-CFG-017.2).** `getDuration` lee la parte no entera como `Double.valueOf` (hexadecimal y caracteres de control incluidos), tras el recorte de Typesafe Config.
+
 ## AC-CFG-017.3 — Tamaños en memoria: `128 KiB`, `K`, `kB`, `MB`, número sin unidad = bytes; `KB` falla
 
 *unidad CFG · visibilidad internal-required · analysis=extracted · impl=pending · validation=pending*
@@ -3484,6 +3486,8 @@ Desviación deliberada de la correspondencia: ningún elemento interno cambia de
 **Actualización 2026-11-28 (origen de entorno).** Pasa a `done` (Q-CFG-38, registrada en `owner-decisions.tsv`): tabla de cláusulas y dependencias en `docs/evidence/config-env-rows.md`. La última revisión independiente (transmitida por el agente coordinador) concluyó que AC-CFG-017.2, .3, .4 y .5 pueden estar `done`.
 
 **Actualización 2026-11-29 (divergencia de números).** Typesafe Config 1.4.9 lee en `getBytes`/`getMemorySize` un número, o una cadena que es un número, como `getLong` (truncado y saturado en un `long`) y rechaza el resultado negativo; «fuera de rango fallan» sólo vale para un número con unidad. Corregido, y con la misma lectura `getLong`, `getInt`, `getDouble` y `getIntList`, que rechazaban las cadenas numéricas fuera de un `long`. Casos `co-0294`..`co-0334`.
+
+**Actualización 2026-11-29 (revisión independiente).** Corregidos `getMemorySize` fuera de un `long` (IllegalArgumentException), los exponentes que `BigDecimal` rechaza, los dígitos, letras y espacios de cualquier escritura, y `getDouble` de `-0.0`. Pasa a `partial` por Q-CFG-42 (exponentes de cientos de millones).
 
 ## AC-CFG-017.4 — Booleanos `on/off/yes/no/true/false` con y sin comillas; `ON`, `1`, `maybe` fallan
 

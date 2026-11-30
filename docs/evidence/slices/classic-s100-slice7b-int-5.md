@@ -18,7 +18,7 @@ in `recorded_util_core_cases_match_pekko`.
 | `NullPointerException("data"/"dest")` | J:79, 127, 133 | none: a Rust reference is not null | none | **open, Q-UTIL-31 (proposed)** |
 | the array is not copied | S:165-171 | `from_bytes` shares; `new(&[u8])` and `with_range` copy | `a_stream_over_handed_over_bytes_...` (`from_bytes` only) | **open, Q-UTIL-31 (proposed)** |
 
-Q-UTIL-31 lists only AC-UTIL-022 as affected, but it asks about this class (null arguments, a change of the array after
+Q-UTIL-31 listed only AC-UTIL-022 as affected (AC-IO-012 is added in int-8): it asks about this class (null arguments, a change of the array after
 construction) and this row's conditions name the null checks. The row therefore waits for it.
 
 Not ported: the randomized differential of S:172 on (the seeded scripts uc-0569..uc-0572 cover the same operations).

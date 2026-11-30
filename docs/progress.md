@@ -7,16 +7,16 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 
 | Módulo | En alcance | done | partial | pending | excluded | % done | % done + partial |
 |---|---|---|---|---|---|---|---|
-| Classic (`rakka-actor`) | 520 | 96 | 110 | 314 | 5 | 18.5 % | 39.6 % |
+| Classic (`rakka-actor`) | 520 | 95 | 111 | 314 | 5 | 18.3 % | 39.6 % |
 | Typed (`rakka-actor-typed`) | 260 | 0 | 0 | 260 | 0 | 0.0 % | 0.0 % |
-| **Total** | 780 | 96 | 110 | 574 | 5 | 12.3 % | 26.4 % |
+| **Total** | 780 | 95 | 111 | 574 | 5 | 12.2 % | 26.4 % |
 
 ## Por ola
 
 | Ola | En alcance | done | partial | pending | excluded | % done | % done + partial |
 |---|---|---|---|---|---|---|---|
 | 0 - valores sin runtime | 57 | 43 | 13 | 1 | 4 | 75.4 % | 98.2 % |
-| 1 - configuracion, eventos y scheduler | 69 | 22 | 31 | 16 | 1 | 31.9 % | 76.8 % |
+| 1 - configuracion, eventos y scheduler | 69 | 21 | 32 | 16 | 1 | 30.4 % | 76.8 % |
 | 2 - nucleo del runtime Classic | 134 | 27 | 50 | 57 | 0 | 20.1 % | 57.5 % |
 | 3 - sistema, proveedor, referencias y extensiones | 45 | 4 | 14 | 27 | 0 | 8.9 % | 40.0 % |
 | 4 - patrones, routers y logging | 81 | 0 | 0 | 81 | 0 | 0.0 % | 0.0 % |
@@ -36,7 +36,7 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 | P04 UTIL-BYTES | 0 | 9 | 3 | 6 | 0 | 0 | 33.3 % | 100.0 % | sí |
 | P05 UTIL-GLOB | 0 | 1 | 1 | 0 | 0 | 0 | 100.0 % | 100.0 % | sí |
 | P06 UTIL-PLATAFORMA | 0 | 8 | 4 | 3 | 1 | 0 | 50.0 % | 87.5 % | sí |
-| P07 CFG-HOCON | 1 | 12 | 6 | 6 | 0 | 0 | 50.0 % | 100.0 % | parcial |
+| P07 CFG-HOCON | 1 | 12 | 5 | 7 | 0 | 0 | 41.7 % | 100.0 % | parcial |
 | P08 CFG-AJUSTES | 1 | 10 | 1 | 9 | 0 | 0 | 10.0 % | 100.0 % | no |
 | P09 CFG-ENTORNO | 1 | 3 | 0 | 3 | 0 | 0 | 0.0 % | 100.0 % | no |
 | P10 CFG-DEPLOY | 1 | 3 | 1 | 2 | 0 | 0 | 33.3 % | 100.0 % | no |
@@ -124,7 +124,7 @@ Un área figura como comparada cuando se contrastaron las aserciones de cada una
 |---|---|---|---|---|---|---|---|---|
 | AC-ASK | 30 | 0 | 0 | 30 | 0 | 0.0 % | 0.0 % | no |
 | AC-CELL | 39 | 8 | 20 | 11 | 0 | 20.5 % | 71.8 % | sí |
-| AC-CFG | 29 | 7 | 19 | 3 | 0 | 24.1 % | 89.7 % | no |
+| AC-CFG | 29 | 6 | 20 | 3 | 0 | 20.7 % | 89.7 % | no |
 | AC-CS | 15 | 0 | 0 | 15 | 0 | 0.0 % | 0.0 % | no |
 | AC-DSP | 25 | 0 | 3 | 22 | 0 | 0.0 % | 12.0 % | sí |
 | AC-DW | 13 | 8 | 3 | 2 | 0 | 61.5 % | 84.6 % | sí |
@@ -186,4 +186,4 @@ Cerradas por decisión del Owner (la nota de la fila la cita). **Están incluida
 
 ## Casos grabados y filas que cubren
 
-`cases/coverage.tsv` declara las filas que cubre cada uno de los 3638 casos (`tools/parity/apply_comparison.py`). Base `cited`: el caso lo cita una fila comparada; `same-group`: hereda las filas de su grupo de nombres; `none`: **251 casos sin fila asignada**, a mapear cuando un slice tome su unidad.
+`cases/coverage.tsv` declara las filas que cubre cada uno de los 3656 casos (`tools/parity/apply_comparison.py`). Base `cited`: el caso lo cita una fila comparada; `same-group`: hereda las filas de su grupo de nombres; `none`: **251 casos sin fila asignada**, a mapear cuando un slice tome su unidad.
