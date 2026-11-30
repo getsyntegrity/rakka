@@ -35,6 +35,8 @@ mod hooked;
 #[path = "../examples/classic-parity/json.rs"]
 #[allow(dead_code)]
 mod json;
+#[path = "../examples/classic-parity/lifecycle_cases.rs"]
+mod lifecycle_cases;
 #[path = "../examples/classic-parity/mailbox_cases.rs"]
 mod mailbox_cases;
 #[path = "../examples/classic-parity/path_address_cases.rs"]
@@ -178,6 +180,16 @@ fn recorded_become_cases_match_pekko() {
     for c in &all {
         let got = become_cases::run(&c.stdin).map(|line| line + "\n").unwrap();
         assert_eq!(got, c.stdout, "case {}", c.name);
+    }
+}
+
+#[test]
+fn recorded_lifecycle_cases_match_pekko() {
+    let all = cases(&["lifecycle"]);
+    assert!(all.len() >= 4, "recorded cases not found: {}", all.len());
+    for c in &all {
+        let got = lifecycle_cases::run(&c.stdin).map(|line| line + "\n");
+        assert_eq!(got.unwrap(), c.stdout, "case {}", c.name);
     }
 }
 

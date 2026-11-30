@@ -1,0 +1,4 @@
+{"name": "sl-callbacks-order", "args": ["lifecycle"], "stdin": "callbacks-order"}
+{"name": "sl-callbacks-rejected", "args": ["lifecycle"], "stdin": "callbacks-rejected"}
+{"name": "sl-callbacks-failing", "args": ["lifecycle"], "stdin": "callbacks-failing"}
+{"name": "sl-callbacks-during-terminate", "args": ["lifecycle"], "stdin": "callbacks-during-terminate"}

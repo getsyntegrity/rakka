@@ -1,12 +1,12 @@
 # Spec 12 — AC-SYS (1/1)
 
-**Estado:** pendiente de decisiones propuestas. **Filas:** 24. **Tareas:** 4 (máximo 5). **Ejecutar con:** `superpowers:test-driven-development` por comportamiento y `superpowers:verification-before-completion` al cerrar.
+**Estado:** pendiente de decisiones propuestas. **Filas:** 22. **Tareas:** 4 (máximo 5). **Ejecutar con:** `superpowers:test-driven-development` por comportamiento y `superpowers:verification-before-completion` al cerrar.
 
 ## Alcance y exclusiones
 
 Entra: las filas listadas en la tabla de trazabilidad (inventario `docs/inventory/actor-classic.tsv`). Exclusiones: ninguna fila se excluye; lo que no figura acá pertenece a otra spec (ver `docs/implementation-order.md`). Una exclusión sólo puede venir de una autorización explícita del Owner registrada en `docs/decisions.md`.
 
-Filas ya `done` en esta unidad (no se reabren): AC-SYS-001.1, AC-SYS-007.
+Filas ya `done` en esta unidad (no se reabren): AC-SYS-001.1, AC-SYS-005, AC-SYS-006, AC-SYS-007.
 
 Filas retiradas en Pekko 2.0.0 (`removed_upstream`; no se implementan ni cuentan como `done`): AC-SYS-021.
 
@@ -44,34 +44,34 @@ casos rust-anything contra Pekko 2.0.0 (JDK 17) con `oracle/` y `tools/parity/` 
 
 ### Tarea 1: Constructores de ActorSystem: apply/create y sus sobrecargas, nombre por defecto "default" (+5 filas)
 
-Filas: AC-SYS-001.2, AC-SYS-002, AC-SYS-003.1, AC-SYS-003.2, AC-SYS-004, AC-SYS-005. Contratos y aserciones: `docs/inventory/contracts/classic-system.md` (bloque de cada fila; sección **Aserciones**).
+Filas: AC-SYS-001.2, AC-SYS-002, AC-SYS-003.1, AC-SYS-003.2, AC-SYS-004, AC-SYS-008. Contratos y aserciones: `docs/inventory/contracts/classic-system.md` (bloque de cada fila; sección **Aserciones**).
 
 1. **RED:** por cada aserción `A#` de las filas, escribir el test que la expresa con la interfaz pública y observar que falla por la razón correcta; guardar comando y salida del fallo en la descripción del PR.
 2. **GREEN:** el mínimo código de producción que lo hace pasar; guardar la salida verde.
 3. **REFACTOR:** con los tests en verde; sin cambiar comportamiento.
 4. Cada archivo Rust que traduzca un archivo de Pekko lleva el encabezado de `docs/upstream.md`.
 
-### Tarea 2: registerOnTermination: callbacks en orden inverso al registro (encadenados); tras… (+5 filas)
+### Tarea 2: Guardián de usuario custom (guardianProps; lo usa actor-typed) (+5 filas)
 
-Filas: AC-SYS-006, AC-SYS-008, AC-SYS-009, AC-SYS-010, AC-SYS-011, AC-SYS-012. Contratos y aserciones: `docs/inventory/contracts/classic-system.md` (bloque de cada fila; sección **Aserciones**).
-
-1. **RED:** por cada aserción `A#` de las filas, escribir el test que la expresa con la interfaz pública y observar que falla por la razón correcta; guardar comando y salida del fallo en la descripción del PR.
-2. **GREEN:** el mínimo código de producción que lo hace pasar; guardar la salida verde.
-3. **REFACTOR:** con los tests en verde; sin cambiar comportamiento.
-4. Cada archivo Rust que traduzca un archivo de Pekko lleva el encabezado de `docs/upstream.md`.
-
-### Tarea 3: ExtendedActorSystem: provider, guardian, systemGuardian, systemActorOf, threadFactory,… (+5 filas)
-
-Filas: AC-SYS-013, AC-SYS-014, AC-SYS-015, AC-SYS-016, AC-SYS-017, AC-SYS-018. Contratos y aserciones: `docs/inventory/contracts/classic-system.md` (bloque de cada fila; sección **Aserciones**).
+Filas: AC-SYS-009, AC-SYS-010, AC-SYS-011, AC-SYS-012, AC-SYS-013, AC-SYS-014. Contratos y aserciones: `docs/inventory/contracts/classic-system.md` (bloque de cada fila; sección **Aserciones**).
 
 1. **RED:** por cada aserción `A#` de las filas, escribir el test que la expresa con la interfaz pública y observar que falla por la razón correcta; guardar comando y salida del fallo en la descripción del PR.
 2. **GREEN:** el mínimo código de producción que lo hace pasar; guardar la salida verde.
 3. **REFACTOR:** con los tests en verde; sin cambiar comportamiento.
 4. Cada archivo Rust que traduzca un archivo de Pekko lleva el encabezado de `docs/upstream.md`.
 
-### Tarea 4: terminationFuture del proveedor y 'bubble-walker' (theOneWhoWalksTheBubblesOfSpaceTime) (+5 filas)
+### Tarea 3: Errores fatales no capturados: jvm-exit-on-fatal-error → System.exit(-1); si no,… (+5 filas)
 
-Filas: AC-SYS-019, AC-SYS-020, AC-SYS-022, AC-SYS-023, AC-SYS-024, AC-SYS-025. Contratos y aserciones: `docs/inventory/contracts/classic-system.md` (bloque de cada fila; sección **Aserciones**).
+Filas: AC-SYS-015, AC-SYS-016, AC-SYS-017, AC-SYS-018, AC-SYS-019, AC-SYS-020. Contratos y aserciones: `docs/inventory/contracts/classic-system.md` (bloque de cada fila; sección **Aserciones**).
+
+1. **RED:** por cada aserción `A#` de las filas, escribir el test que la expresa con la interfaz pública y observar que falla por la razón correcta; guardar comando y salida del fallo en la descripción del PR.
+2. **GREEN:** el mínimo código de producción que lo hace pasar; guardar la salida verde.
+3. **REFACTOR:** con los tests en verde; sin cambiar comportamiento.
+4. Cada archivo Rust que traduzca un archivo de Pekko lleva el encabezado de `docs/upstream.md`.
+
+### Tarea 4: Settings.toString con redacción de datos sensibles (renderWithRedactions) (+3 filas)
+
+Filas: AC-SYS-022, AC-SYS-023, AC-SYS-024, AC-SYS-025. Contratos y aserciones: `docs/inventory/contracts/classic-system.md` (bloque de cada fila; sección **Aserciones**).
 
 1. **RED:** por cada aserción `A#` de las filas, escribir el test que la expresa con la interfaz pública y observar que falla por la razón correcta; guardar comando y salida del fallo en la descripción del PR.
 2. **GREEN:** el mínimo código de producción que lo hace pasar; guardar la salida verde.
@@ -87,8 +87,6 @@ Filas: AC-SYS-019, AC-SYS-020, AC-SYS-022, AC-SYS-023, AC-SYS-024, AC-SYS-025. C
 | AC-SYS-003.1 | Jerarquía de guardianes "/", "/user", "/system" y su comportamiento ante… | `RootGuardian`, `UserGuardian`, `SystemGuardian` como actores internos | actor-tests/src/test/scala/org/apache/pekko/actor/LocalActorRefProviderSpec.scala:68-106 | Q-X-3, Q-X-30 |
 | AC-SYS-003.2 | Protocolo de hooks de terminación del guardián de sistema… | `SystemGuardian` con `HashSet<ActorRef>` de hooks; mensajes internos… | derivada del código (ver bloque de contrato) | Q-SYS-4 |
 | AC-SYS-004 | terminate(): idempotente; corre CoordinatedShutdown si… | `async fn terminate(&self) -> Terminated` y `fn terminate_nowait(&self)` | actor-tests/src/test/scala/org/apache/pekko/actor/ActorSystemSpec.scala:215-289 ;… | Q-X-4 |
-| AC-SYS-005 | whenTerminated / getWhenTerminated | `system.when_terminated() -> impl Future<Output=Terminated> + Clone` (Shared) | actor-tests/src/test/scala/org/apache/pekko/actor/ActorSystemSpec.scala:237-264 | Q-X-4 |
-| AC-SYS-006 | registerOnTermination: callbacks en orden inverso al registro (encadenados);… | Pila de closures `Mutex<Option<Vec<Callback>>>` | actor-tests/src/test/scala/org/apache/pekko/actor/ActorSystemSpec.scala:215-235,266-289 | Q-X-4 |
 | AC-SYS-008 | Fallo o escalamiento de /user apaga el sistema; guardian-supervisor-strategy… | `GuardianSupervisorStrategy` cargado por nombre (Q-X-2) | actor-tests/src/test/scala/org/apache/pekko/actor/ActorSystemSpec.scala:331-392 | Q-CFG-31, Q-SYS-4, Q-X-2, Q-X-5 |
 | AC-SYS-009 | Guardián de usuario custom (guardianProps; lo usa actor-typed) | parámetro interno `guardian_props: Option<Props>` del builder | actor-tests/src/test/scala/org/apache/pekko/actor/ActorSystemSpec.scala:394-411 ;… | Q-X-5, Q-X-8 |
 | AC-SYS-010 | systemActorOf (actores bajo /system) | `system.system_actor_of(props, name) -> Result<ActorRef>` | actor-tests/src/test/scala/org/apache/pekko/routing/ConfiguredLocalRoutingSpec.scala:196-… | - |
