@@ -41,6 +41,8 @@ mod lifecycle_cases;
 mod lifecycle_context_cases;
 #[path = "../examples/classic-parity/lifecycle_system_cases.rs"]
 mod lifecycle_system_cases;
+#[path = "../examples/classic-parity/logging_adapter_cases.rs"]
+mod logging_adapter_cases;
 #[path = "../examples/classic-parity/mailbox_cases.rs"]
 mod mailbox_cases;
 #[path = "../examples/classic-parity/path_address_cases.rs"]
@@ -494,6 +496,16 @@ fn recorded_config_origin_cases_match_pekko() {
         "config-origin-case",
         "config-origin.txt",
         config_origin_cases::rust_lines(),
+        Vec::new(),
+    );
+}
+
+#[test]
+fn recorded_logging_adapter_cases_match_pekko() {
+    oracle_family_matches_pekko(
+        "logging-adapter-case",
+        "logging-adapter.txt",
+        logging_adapter_cases::rust_lines(),
         Vec::new(),
     );
 }
