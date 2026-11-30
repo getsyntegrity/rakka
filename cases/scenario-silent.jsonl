@@ -1,1 +1,2 @@
 {"name": "si-watch-missed", "args": ["silent"], "stdin": "watch-missed-selection"}
+{"name": "si-create-loads", "args": ["silent"], "stdin": "create-loads-application-config"}
