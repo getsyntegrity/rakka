@@ -144,13 +144,23 @@ fn make(
             SettingsError::Config(error) => config_problem(error),
             SettingsError::Configuration(error) => problem(error.message()),
         })?;
+    // the threads are named after the id, and a thread name with a NUL cannot be given to the operating system
+    if id.contains('\0') {
+        return Err(problem(format_args!(
+            "the id of dispatcher [{id}] cannot name its threads"
+        )));
+    }
     let mut number = 0;
     let pool = ThreadPool::start_spawning(system_name, read.parallelism, |thread, work| {
         number += 1;
         let name = format!("{system_name}-{id}-{number}");
         spawn_worker(thread.name(name), work)
     })
-    .expect("spawn dispatcher thread");
+    .map_err(|e| {
+        problem(format_args!(
+            "cannot create the threads of dispatcher [{id}]: {e}"
+        ))
+    })?;
     let turns = TurnPolicy::new(read.throughput, read.throughput_deadline_time);
     Ok(Configured {
         dispatcher: Dispatcher::with_executor(Arc::new(pool), turns, clock),
