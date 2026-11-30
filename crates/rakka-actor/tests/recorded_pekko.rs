@@ -24,6 +24,8 @@ mod deployer_cases;
 mod deployer_settings_cases;
 #[path = "../examples/classic-parity/dynamic_access_cases.rs"]
 mod dynamic_access_cases;
+#[path = "../examples/classic-parity/event_bus_cases.rs"]
+mod event_bus_cases;
 #[path = "../examples/classic-parity/fronteras_cases.rs"]
 mod fronteras_cases;
 #[path = "../examples/classic-parity/guardian_strategies.rs"]
@@ -468,6 +470,16 @@ fn recorded_provider_selection_cases_match_pekko() {
         "provider-selection-case",
         "provider-selection.txt",
         provider_selection_cases::rust_lines(),
+        Vec::new(),
+    );
+}
+
+#[test]
+fn recorded_event_bus_cases_match_pekko() {
+    oracle_family_matches_pekko(
+        "event-bus-case",
+        "event-bus.txt",
+        event_bus_cases::rust_lines(),
         Vec::new(),
     );
 }

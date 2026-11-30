@@ -1043,6 +1043,12 @@ MUTANTS = {
         'let v = self.get_val(path, "MEMORY SIZE")?;\n        match number_value(&v) {',
         "getBytes on a null value says a memory size was expected, where Typesafe Config says a string",
     ),
+    "scanning-bus-chooses-the-next-after-delivery": (
+        "src/event/bus.rs",
+        "next = self.after(&current);\n            let (classifier, subscriber) = &*current;\n            if self.classification.matches(classifier, event) {\n                self.classification.publish_to(event, subscriber);\n            }",
+        "let (classifier, subscriber) = &*current;\n            if self.classification.matches(classifier, event) {\n                self.classification.publish_to(event, subscriber);\n            }\n            next = self.after(&current);",
+        "a delivery that removes the following subscription spares it, which Pekko does not",
+    ),
     # --- refinement 01, A-BUG-03: an exception escaping the actor factory or the decider ---
     "factory-failure-not-reported": (
         "src/actor/cell.rs",
