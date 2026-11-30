@@ -54,6 +54,8 @@ mod scenario;
 #[path = "../examples/classic-parity/scheduler_cases.rs"]
 #[allow(dead_code)] // the CLI also lists the ids
 mod scheduler_cases;
+#[path = "../examples/classic-parity/silent_cases.rs"]
+mod silent_cases;
 #[path = "../examples/classic-parity/structures_cases.rs"]
 mod structures_cases;
 #[path = "../examples/classic-parity/text_escape.rs"]
@@ -191,6 +193,16 @@ fn recorded_lifecycle_cases_match_pekko() {
     assert!(all.len() >= 12, "recorded cases not found: {}", all.len());
     for c in &all {
         let got = lifecycle_cases::run(&c.stdin).map(|line| line + "\n");
+        assert_eq!(got.unwrap(), c.stdout, "case {}", c.name);
+    }
+}
+
+#[test]
+fn recorded_silent_cases_match_pekko() {
+    let all = cases(&["silent"]);
+    assert!(!all.is_empty(), "recorded cases not found");
+    for c in &all {
+        let got = silent_cases::run(&c.stdin).map(|line| line + "\n");
         assert_eq!(got.unwrap(), c.stdout, "case {}", c.name);
     }
 }

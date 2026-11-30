@@ -33,6 +33,7 @@ mod provider_selection_cases;
 mod refusing;
 mod scenario;
 mod scheduler_cases;
+mod silent_cases;
 mod structures_cases;
 mod text_escape;
 mod util_core_cases;
@@ -134,6 +135,15 @@ fn main() -> ExitCode {
             }
         },
         "lifecycle" => match lifecycle_cases::run(&input) {
+            Ok(line) => {
+                writeln!(out, "{line}").ok();
+            }
+            Err(e) => {
+                eprintln!("{e}");
+                return ExitCode::from(2);
+            }
+        },
+        "silent" => match silent_cases::run(&input) {
             Ok(line) => {
                 writeln!(out, "{line}").ok();
             }

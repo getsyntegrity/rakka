@@ -3094,6 +3094,11 @@ MUTANTS = {
         'if callbacks.is_empty() {',
         'if true {',
         'the registered callbacks never run (sl-callbacks-order)'),
+    'watch-of-a-missed-selection-is-ignored': (
+        'src/actor/selection.rs',
+        'if watchee == me && watcher != me {',
+        'if false {',
+        'a Watch of the recipient of a missed selection is never answered (si-watch-missed)'),
     'system-actor-is-made-under-user': (
         'src/actor/system.rs',
         '.system_guardian\n            .get()\n            .expect("initialised")\n            .attach_child',
