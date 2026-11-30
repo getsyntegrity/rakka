@@ -802,7 +802,7 @@ Orden **derivado** de las dependencias declaradas en las tablas de cada ola (esa
 - **Resultado verificable:** Serialization: resolucion, serializers por defecto y limites.
 - **Filas (18; impl: pending 18):** asignacion explicita en `docs/unit-rows.tsv`: AC-SER-001.1, AC-SER-001.2, AC-SER-001.3, AC-SER-002, AC-SER-003.1, AC-SER-003.2, AC-SER-003.3, AC-SER-003.4, AC-SER-003.5, AC-SER-004.1, AC-SER-004.2, AC-SER-005, AC-SER-006, AC-SER-009, AC-SER-010, AC-SER-011, AC-SER-012, AC-SER-013.
 - **Exclusiones/costuras:** Q-SER-1 (bloqueante): sin respuesta solo SER-002/003.1/003.4/010 pueden avanzar.
-- **Decisiones:** 11 distintas en sus filas; respondidas: 7 (ver detalle); propuestas sin respuesta: Q-SER-2, Q-SER-3, Q-SER-5, Q-SER-6. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P40). <!-- generated:unit-decisions -->
+- **Decisiones:** 14 distintas en sus filas; respondidas: 8 (ver detalle); propuestas sin respuesta: Q-SER-2, Q-SER-3, Q-SER-5, Q-SER-6, Q-SER-7, Q-SER-8. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P40). <!-- generated:unit-decisions -->
 - **Dependencias:** P04, P08, P09, P42, P74.
 - **Archivos previstos:** `crates/rakka-actor/src/serialization/*.rs` (nuevos; nombres orientativos).
 - **Tests/oraculo:** SerializeSpec 1:1.

@@ -201,6 +201,13 @@ Q-CFG-38, registrada en `owner-decisions.tsv` el 2026-11-28. La última revisió
 |---|---|---|---|---|
 | Q-EVT-9 — Cómo un mensaje del usuario declara `DeadLetterSuppression` | (a), implementada provisionalmente: registro por tipo y sistema, `EventStream::suppress_dead_letters_of::<M>()` (alternativas: (b) envoltorio; (c) trait con envío propio; (d) registro global) | Pekko marca la clase; aquí un sistema al que no se le declara el tipo publica `DeadLetter`. Declarar `SuppressedDeadLetter` no se rechaza (documentado). Mantiene `partial` AC-REF-016 y AC-MBX-021 | `ActorRef.scala:566-573,688-695`; `DeadLetterSupressionSpec.scala:33,89-93`; caso `sdl-user-marker` | La API pública habría que cambiarla |
 
+### Serialización (2026-11-30)
+
+| Decisión | Recomendada | Consecuencia observable | Evidencia contra Pekko 2.0.0 (⚠ si cambió) | Riesgo si resulta mal |
+|---|---|---|---|---|
+| Q-SER-7 — null en el SPI de serialización (proposed) | (a) | Alternativas: (a) no aplicable: None sólo en find_serializer_for y () como resultado de NullSerializer; toBinary(null)=null de ByteArraySerializer no se puede expresar, ni null en LongSerializer/IntSerializer, que en Pekko da 8/4 bytes a cero, también en la forma buffer (oráculo se: NULL-long, NULL-long-buffer, NULL-int, NULL-int-buffer); (b) Option en todo el SPI; (c) mantener partial | Serializer.scala:432-460; SerializeSpec.scala:245-250 | AC-SER-002 ; AC-SER-003.1 ; AC-SER-003.2 sigue partial |
+| Q-SER-8 — Texto de un objeto arbitrario en 'Non boolean flag: <o>' (proposed) | (a), implementada provisionalmente | Alternativas: (a) mostrar String/i32/i64 y 'an undeclared object' para el resto; (b) mostrar el nombre de clase declarado; (c) exigir Display en los mensajes | PrimitiveSerializers.scala:179-205; oráculo se: WRITE-bool-string | AC-SER-003.4 sigue partial |
+
 ## Decisiones del Owner del 2026-11-30 (criterio estricto)
 
 | Decisión | Recomendada | Consecuencia observable | Evidencia contra Pekko 2.0.0 (⚠ si cambió) | Riesgo si resulta mal |
