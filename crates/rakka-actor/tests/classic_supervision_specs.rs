@@ -164,6 +164,67 @@ fn call_kill_call(actors: &[ActorRef; 3], restarts: &Receiver<String>) {
     ping_all();
 }
 
+/// `SupervisorSpec.PingPongActor` as the single-actor specs observe it: what it is told and why it restarted go to one probe.
+struct ProbedPingPong(Sender<String>);
+
+impl Actor for ProbedPingPong {
+    fn post_restart(&mut self, _: &mut ActorContext, reason: &Throwable) {
+        let reason = reason.message().unwrap_or_default().to_string();
+        self.0.send(reason).unwrap();
+    }
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+        match msg.downcast_ref::<&str>() {
+            Some(&"ping") => self.0.send("ping".into()).unwrap(),
+            _ => throw(Throwable::new(
+                "java.lang.RuntimeException",
+                Some(EXCEPTION_MESSAGE),
+            )),
+        }
+        true
+    }
+}
+
+/// `SupervisorSpec.singleActorOneForOne`.
+fn single_actor_one_for_one(system: &RunningSystem) -> (ActorRef, Receiver<String>) {
+    let (probe, seen) = channel();
+    let (ignored, _restarts) = channel();
+    let supervisor = Keeper::props("supervisor", one_for_one(3, Directive::Restart), &ignored);
+    let supervisor = system.actor_of(supervisor).unwrap();
+    let child = child_of(
+        &supervisor,
+        Props::new(move || ProbedPingPong(probe.clone())),
+    );
+    (child, seen)
+}
+
+/// `SupervisorSpec` "call-kill-call single actor OneForOne" (AC-SUP-001).
+#[test]
+fn a_restarted_actor_answers_the_call_that_follows_its_kill() {
+    let system = RunningSystem::create("t-call-kill-call");
+    let (pingpong, seen) = single_actor_one_for_one(&system);
+
+    pingpong.tell("ping", None);
+    assert_eq!(next(&seen), "ping");
+    pingpong.tell("die", None);
+    assert_eq!(next(&seen), EXCEPTION_MESSAGE);
+    pingpong.tell("ping", None);
+    assert_eq!(next(&seen), "ping");
+}
+
+/// `SupervisorSpec` "one-way call-kill-call single actor OneForOne" (AC-SUP-001).
+#[test]
+fn messages_sent_around_a_failure_are_processed_in_the_order_sent() {
+    let system = RunningSystem::create("t-one-way-call-kill-call");
+    let (pingpong, seen) = single_actor_one_for_one(&system);
+
+    for message in ["ping", "die", "ping"] {
+        pingpong.tell(message, None);
+    }
+
+    let observed = [next(&seen), next(&seen), next(&seen)];
+    assert_eq!(observed, ["ping", EXCEPTION_MESSAGE, "ping"]);
+}
+
 /// `SupervisorSpec` "(call-kill-call) kill multiple actors AllForOne" (AC-SUP-007).
 #[test]
 fn all_for_one_restarts_all_three_children_when_one_fails() {

@@ -14,7 +14,6 @@ Entra: las filas listadas en la tabla de trazabilidad (inventario `docs/inventor
 - Spec 07 `AC-SCH-1` (`07-ac-sch-1.md`), por las filas AC-SCH-001.
 - Spec 03 `AC-CFG-1` (`03-ac-cfg-1.md`), por las filas AC-CFG-001.
 - Spec 15 `AC-EXT-1` (`15-ac-ext-1.md`), por las filas AC-EXT-001.1, AC-EXT-001.2.
-- Spec 13 `AC-SUP-1` (`13-ac-sup-1.md`), por las filas AC-SUP-001.
 
 Decisiones:
 

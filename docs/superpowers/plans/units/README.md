@@ -18,17 +18,17 @@ Orden de ejecución, dependencias resueltas y estado. Regenerar con `python3 -I 
 | 10 | [AC-CELL-1](10-ac-cell-1.md) | 30 | 5 | pendiente de decisiones | 13, 05, 08, 04, 07, 06, 03, 11, 20 |
 | 11 | [AC-CELL-2](11-ac-cell-2.md) | 3 | 1 | pendiente de decisiones | 20, 04, 05 |
 | 12 | [AC-SYS-1](12-ac-sys-1.md) | 25 | 5 | pendiente de decisiones | 03, 15, 08, 10, 13, 19, 06, 09, 14, 07, 05, 18, 01, 04, 16, 20, 02 |
-| 13 | [AC-SUP-1](13-ac-sup-1.md) | 16 | 3 | pendiente de decisiones | 10, 08, 05, 03, 12 |
+| 13 | [AC-SUP-1](13-ac-sup-1.md) | 15 | 3 | pendiente de decisiones | 08, 05, 03, 12 |
 | 14 | [AC-DW-1](14-ac-dw-1.md) | 6 | 1 | pendiente de decisiones | 04, 10, 15, 05 |
 | 15 | [AC-EXT-1](15-ac-ext-1.md) | 5 | 1 | pendiente de decisiones | 12, 03 |
-| 16 | [AC-ASK-1](16-ac-ask-1.md) | 30 | 5 | pendiente de decisiones | 02, 12, 04, 07, 03, 15, 13 |
+| 16 | [AC-ASK-1](16-ac-ask-1.md) | 30 | 5 | pendiente de decisiones | 02, 12, 04, 07, 03, 15 |
 | 17 | [AC-FSM-1](17-ac-fsm-1.md) | 11 | 2 | pendiente de decisiones | 10, 18, 07, 03 |
-| 18 | [AC-RT-1](18-ac-rt-1.md) | 22 | 4 | pendiente de decisiones | 04, 16, 13, 10, 03, 05, 20, 07, 06 |
+| 18 | [AC-RT-1](18-ac-rt-1.md) | 22 | 4 | pendiente de decisiones | 04, 16, 10, 03, 05, 20, 07, 06 |
 | 19 | [AC-CS-1](19-ac-cs-1.md) | 15 | 3 | pendiente de decisiones | 03, 07, 12 |
 | 20 | [AC-SER-1](20-ac-ser-1.md) | 23 | 4 | pendiente de decisiones | 03, 04, 12, 22, 15 |
 | 21 | [AC-IO-1](21-ac-io-1.md) | 30 | 5 | pendiente de decisiones | 12, 15, 22, 03, 06, 13 |
 | 22 | [AC-IO-2](22-ac-io-2.md) | 5 | 1 | pendiente de decisiones | 21, 06 |
-| 23 | [AC-JAPI-1](23-ac-japi-1.md) | 21 | 4 | pendiente de decisiones | 10, 17, 13, 04, 08, 12, 07, 16, 20, 21, 02 |
+| 23 | [AC-JAPI-1](23-ac-japi-1.md) | 21 | 4 | pendiente de decisiones | 10, 17, 04, 08, 12, 07, 16, 20, 21, 02 |
 | 24 | [AT-BEH-1](24-at-beh-1.md) | 26 | 5 | pendiente de decisiones | 25, 35, 33, 36, 31, 32, 26 |
 | 25 | [AT-SIG-1](25-at-sig-1.md) | 8 | 2 | pendiente de decisiones | 33, 29, 24 |
 | 26 | [AT-REF-1](26-at-ref-1.md) | 7 | 2 | pendiente de decisiones | 45, 24, 39, 38 |
