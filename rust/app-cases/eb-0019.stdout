@@ -1,0 +1,1 @@
+EB-19 sub a k; sub b k; sub x l; sub y l; on a pub l; on x unsub b k; on y sub c k; pub k -> true | true | true | true | () | () | () | [a<-k, x<-l, y<-l, b<-k]
