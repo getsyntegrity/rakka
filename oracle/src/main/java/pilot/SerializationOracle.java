@@ -155,6 +155,16 @@ final class SerializationOracle {
     run("BYTESTRING-abc", () -> written(ByteString.fromString("abc")));
     run("BYTES-abc", () -> written(new byte[] {97, 98, 99}));
     run("NULL", () -> "id=" + ser().findSerializerFor(null).identifier() + " bytes=" + hex(ser().findSerializerFor(null).toBinary(null)));
+    // A null message into the integer serializers (Q-SER-7; Rust has no such input).
+    for (Class<?> c : new Class<?>[] {Long.class, Integer.class}) {
+      String name = c == Long.class ? "long" : "int";
+      run("NULL-" + name, () -> hex(ser().serializerFor(c).toBinary(null)));
+      run("NULL-" + name + "-buffer", () -> {
+        ByteBuffer buffer = ByteBuffer.allocate(16);
+        ((ByteBufferSerializer) ser().serializerFor(c)).toBinary(null, buffer);
+        return hex(Arrays.copyOf(buffer.array(), buffer.position()));
+      });
+    }
     // Malformed UTF-8: what the JVM puts in place of it.
     for (String v : new String[] {"61ff", "c3", "e282", "e28261", "eda080", "f0808080", "c0af", "f4908080", "80bf"}) {
       run("UTF8-" + v, () -> hex(((String) ser().deserialize(unhex(v), 20, "").get()).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
