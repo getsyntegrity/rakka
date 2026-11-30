@@ -59,3 +59,10 @@ template returned unformatted); recorded cases `la-0001`..`la-0019` (`LoggingAda
 New public API (additive): `event::{LogLevel, LoggingAdapter, format_log_template}`, macros `log_error!`, `log_warning!`,
 `log_info!`, `log_debug!` (and the hidden `log_with!`). Not part of the row: `mdc` (AC-EVT-014), publication to the bus
 (AC-EVT-013.2), `levelFor`/`classFor` (AC-EVT-012).
+
+## AC-EVT-008: partial
+
+New: `event::Dropped { message, reason, sender: Option<ActorRef>, recipient }`, `Channel::Dropped`,
+`EventStream::publish_dropped` (`actor/ActorRef.scala:594-603`; `tests/classic_dropped.rs`, RED: unresolved import). Whoever
+discards a message (AC-UTIL-010) publishes it with `publish_dropped`; `Dropped::apply` without a sender is `sender: None`.
+Missing: `WrappedMessage.unwrap`, the user's `DeadLetterSuppression` (Q-EVT-9), selections (Q-REF-10), a recorded `Dropped`.

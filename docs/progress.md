@@ -7,16 +7,16 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 
 | Módulo | En alcance | done | partial | pending | excluded | % done | % done + partial |
 |---|---|---|---|---|---|---|---|
-| Classic (`rakka-actor`) | 520 | 97 | 108 | 315 | 5 | 18.7 % | 39.4 % |
+| Classic (`rakka-actor`) | 520 | 97 | 109 | 314 | 5 | 18.7 % | 39.6 % |
 | Typed (`rakka-actor-typed`) | 260 | 0 | 0 | 260 | 0 | 0.0 % | 0.0 % |
-| **Total** | 780 | 97 | 108 | 575 | 5 | 12.4 % | 26.3 % |
+| **Total** | 780 | 97 | 109 | 574 | 5 | 12.4 % | 26.4 % |
 
 ## Por ola
 
 | Ola | En alcance | done | partial | pending | excluded | % done | % done + partial |
 |---|---|---|---|---|---|---|---|
 | 0 - valores sin runtime | 57 | 43 | 13 | 1 | 4 | 75.4 % | 98.2 % |
-| 1 - configuracion, eventos y scheduler | 69 | 22 | 30 | 17 | 1 | 31.9 % | 75.4 % |
+| 1 - configuracion, eventos y scheduler | 69 | 22 | 31 | 16 | 1 | 31.9 % | 76.8 % |
 | 2 - nucleo del runtime Classic | 134 | 28 | 49 | 57 | 0 | 20.9 % | 57.5 % |
 | 3 - sistema, proveedor, referencias y extensiones | 45 | 4 | 15 | 26 | 0 | 8.9 % | 42.2 % |
 | 4 - patrones, routers y logging | 81 | 0 | 0 | 81 | 0 | 0.0 % | 0.0 % |
@@ -40,7 +40,7 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 | P08 CFG-AJUSTES | 1 | 10 | 1 | 9 | 0 | 0 | 10.0 % | 100.0 % | no |
 | P09 CFG-ENTORNO | 1 | 3 | 0 | 3 | 0 | 0 | 0.0 % | 100.0 % | no |
 | P10 CFG-DEPLOY | 1 | 3 | 1 | 2 | 0 | 0 | 33.3 % | 100.0 % | no |
-| P11 EVT-BUS | 1 | 11 | 1 | 0 | 10 | 0 | 9.1 % | 9.1 % | no |
+| P11 EVT-BUS | 1 | 11 | 1 | 1 | 9 | 0 | 9.1 % | 18.2 % | no |
 | P12 SCH-RUEDA | 1 | 12 | 1 | 6 | 5 | 1 | 8.3 % | 58.3 % | no |
 | P13 MBX-COLAS | 2 | 12 | 2 | 3 | 7 | 0 | 16.7 % | 41.7 % | sí |
 | P14 REF-BASE | 2 | 15 | 0 | 8 | 7 | 0 | 0.0 % | 53.3 % | sí |
@@ -128,7 +128,7 @@ Un área figura como comparada cuando se contrastaron las aserciones de cada una
 | AC-CS | 15 | 0 | 0 | 15 | 0 | 0.0 % | 0.0 % | no |
 | AC-DSP | 25 | 0 | 3 | 22 | 0 | 0.0 % | 12.0 % | sí |
 | AC-DW | 13 | 8 | 3 | 2 | 0 | 61.5 % | 84.6 % | sí |
-| AC-EVT | 24 | 1 | 0 | 23 | 0 | 4.2 % | 4.2 % | no |
+| AC-EVT | 24 | 1 | 1 | 22 | 0 | 4.2 % | 8.3 % | no |
 | AC-EXT | 5 | 0 | 0 | 5 | 0 | 0.0 % | 0.0 % | no |
 | AC-FSM | 11 | 0 | 0 | 11 | 0 | 0.0 % | 0.0 % | no |
 | AC-IO | 35 | 0 | 0 | 35 | 0 | 0.0 % | 0.0 % | no |
