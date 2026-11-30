@@ -7,9 +7,9 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 
 | Módulo | En alcance | done | partial | pending | removed_upstream | excluded | % done | % done + partial |
 |---|---|---|---|---|---|---|---|---|
-| Classic (`rakka-actor`) | 520 | 90 | 118 | 306 | 6 | 5 | 17.3 % | 40.0 % |
+| Classic (`rakka-actor`) | 520 | 91 | 118 | 305 | 6 | 5 | 17.5 % | 40.2 % |
 | Typed (`rakka-actor-typed`) | 260 | 0 | 0 | 260 | 0 | 0 | 0.0 % | 0.0 % |
-| **Total** | 780 | 90 | 118 | 566 | 6 | 5 | 11.5 % | 26.7 % |
+| **Total** | 780 | 91 | 118 | 565 | 6 | 5 | 11.7 % | 26.8 % |
 
 ## Por ola
 
@@ -17,7 +17,7 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 |---|---|---|---|---|---|---|---|---|
 | 0 - valores sin runtime | 57 | 40 | 16 | 1 | 0 | 4 | 70.2 % | 98.2 % |
 | 1 - configuracion, eventos y scheduler | 69 | 17 | 36 | 16 | 0 | 1 | 24.6 % | 76.8 % |
-| 2 - nucleo del runtime Classic | 134 | 27 | 50 | 57 | 0 | 0 | 20.1 % | 57.5 % |
+| 2 - nucleo del runtime Classic | 134 | 28 | 50 | 56 | 0 | 0 | 20.9 % | 58.2 % |
 | 3 - sistema, proveedor, referencias y extensiones | 45 | 4 | 14 | 27 | 0 | 0 | 8.9 % | 40.0 % |
 | 4 - patrones, routers y logging | 81 | 0 | 0 | 80 | 1 | 0 | 0.0 % | 0.0 % |
 | 5 - apagado, serializacion e IO | 84 | 2 | 2 | 79 | 1 | 0 | 2.4 % | 4.8 % |
@@ -48,7 +48,7 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 | P16 DSP-EJECUTORES | 2 | 19 | 0 | 0 | 19 | 0 | 0 | 0.0 % | 0.0 % | sí |
 | P17 REF-MUERTOS | 2 | 4 | 0 | 3 | 1 | 0 | 0 | 0.0 % | 75.0 % | sí |
 | P18 CELL-HIJOS | 2 | 6 | 3 | 2 | 1 | 0 | 0 | 50.0 % | 83.3 % | sí |
-| P19 CELL-EJECUCION | 2 | 11 | 3 | 3 | 5 | 0 | 0 | 27.3 % | 54.5 % | sí |
+| P19 CELL-EJECUCION | 2 | 11 | 4 | 3 | 4 | 0 | 0 | 36.4 % | 63.6 % | sí |
 | P20 SUP-ESTRATEGIAS | 2 | 10 | 1 | 6 | 3 | 0 | 0 | 10.0 % | 70.0 % | sí |
 | P21 SUP-FALLO | 2 | 11 | 6 | 4 | 1 | 0 | 0 | 54.5 % | 90.9 % | sí |
 | P22 CELL-REINICIO-PARADA | 2 | 21 | 6 | 13 | 2 | 0 | 0 | 28.6 % | 90.5 % | sí |
@@ -123,7 +123,7 @@ Un área figura como comparada cuando se contrastaron las aserciones de cada una
 | Área | En alcance | done | partial | pending | removed_upstream | excluded | % done | % done + partial | Comparada |
 |---|---|---|---|---|---|---|---|---|---|
 | AC-ASK | 30 | 0 | 0 | 30 | 0 | 0 | 0.0 % | 0.0 % | no |
-| AC-CELL | 39 | 8 | 20 | 11 | 0 | 0 | 20.5 % | 71.8 % | sí |
+| AC-CELL | 39 | 9 | 20 | 10 | 0 | 0 | 23.1 % | 74.4 % | sí |
 | AC-CFG | 29 | 3 | 23 | 3 | 0 | 0 | 10.3 % | 89.7 % | no |
 | AC-CS | 15 | 0 | 0 | 15 | 0 | 0 | 0.0 % | 0.0 % | no |
 | AC-DSP | 25 | 0 | 3 | 22 | 0 | 0 | 0.0 % | 12.0 % | sí |
@@ -181,12 +181,12 @@ Cada fila del inventario figura en exactamente una categoría; las excluidas est
 
 | Categoría | Classic | Typed | Total |
 |---|---|---|---|
-| Done con implementación propia (migradas) | 83 | 0 | 83 |
+| Done con implementación propia (migradas) | 84 | 0 | 84 |
 | Done sin implementación propia: eliminado en 2.0.0 | 4 | 0 | 4 |
 | Done sin implementación propia: equivalencia documentada | 3 | 0 | 3 |
 | Retiradas en upstream (no cuentan como done) | 6 | 0 | 6 |
 | Parciales | 118 | 0 | 118 |
-| Pendientes | 306 | 260 | 566 |
+| Pendientes | 305 | 260 | 565 |
 | Excluidas por el Owner (no aplicables) | 5 | 0 | 5 |
 
 ## Filas done sin implementación propia
@@ -204,4 +204,4 @@ Cerradas por decisión del Owner (la nota de la fila la cita). **Están incluida
 
 ## Casos grabados y filas que cubren
 
-`cases/coverage.tsv` declara las filas que cubre cada uno de los 3690 casos (`tools/parity/apply_comparison.py`). Base `cited`: el caso lo cita una fila comparada; `same-group`: hereda las filas de su grupo de nombres; `none`: **251 casos sin fila asignada**, a mapear cuando un slice tome su unidad.
+`cases/coverage.tsv` declara las filas que cubre cada uno de los 3695 casos (`tools/parity/apply_comparison.py`). Base `cited`: el caso lo cita una fila comparada; `same-group`: hereda las filas de su grupo de nombres; `none`: **251 casos sin fila asignada**, a mapear cuando un slice tome su unidad.

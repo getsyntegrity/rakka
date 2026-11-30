@@ -2,3 +2,8 @@
 {"name": "sl-callbacks-rejected", "args": ["lifecycle"], "stdin": "callbacks-rejected"}
 {"name": "sl-callbacks-failing", "args": ["lifecycle"], "stdin": "callbacks-failing"}
 {"name": "sl-callbacks-during-terminate", "args": ["lifecycle"], "stdin": "callbacks-during-terminate"}
+{"name": "sl-behaviors-handled", "args": ["lifecycle"], "stdin": "behaviors-handled"}
+{"name": "sl-behaviors-death-pact", "args": ["lifecycle"], "stdin": "behaviors-death-pact"}
+{"name": "sl-behaviors-post-stop", "args": ["lifecycle"], "stdin": "behaviors-post-stop"}
+{"name": "sl-context-accessors", "args": ["lifecycle"], "stdin": "context-accessors"}
+{"name": "sl-context-task-failure", "args": ["lifecycle"], "stdin": "context-task-failure"}

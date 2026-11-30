@@ -29,3 +29,25 @@ Mutants registered, not run (Q-X-23): `termination-callbacks-run-in-registration
 At integration (2026-11-30) the full replay gate rejected `sl-callbacks-failing`: the intended panic of the failing
 callback was written to standard error by the Rust runtime, and the in-process replay compares standard output only.
 The harness now keeps that one report off standard error; other panics are still reported.
+
+## Slice 2: AC-CELL-001 (closes), AC-CELL-018 (stays partial)
+
+| Clause | Pekko | Rakka | Tests (`tests/classic_actor_context.rs`) | Cases |
+|---|---|---|---|---|
+| `receive` is the initial behavior; `become` in the constructor replaces it (A1, A2) | `actor/Actor.scala:418` | `Actor::receive`, `BehaviorStack` | `classic_hot_swap.rs` | `bc-ctor-*` |
+| `emptyBehavior` handles nothing; `ignoringBehavior` everything (A4) | `actor/Actor.scala:397-410` | `empty_behavior`, `ignoring_behavior` | `the_empty_behavior_..`, `the_ignoring_behavior_..` | `sl-behaviors-handled` |
+| unhandled `Terminated` under them | `actor/Actor.scala:652-664` | `default_unhandled` | none | `sl-behaviors-death-pact` |
+| empty behavior, failing `postStop`, `PoisonPill` (A3) | `ActorLifeCycleSpec.scala:132-140` | `finish_terminate` | none | `sl-behaviors-post-stop` |
+| `self`, `parent`, `props`, `system`, `dispatcher`; children | `actor/ActorCell.scala:57-249` | `actor/execution_context.rs` | `the_context_exposes_..` | `sl-context-accessors` |
+| a task that fails is `Error(e, "TaskInvocation", ..)` | `dispatch/AbstractDispatcher.scala:55-64` | `ExecutionContext::execute` | `a_task_..` | `sl-context-task-failure` |
+
+RED: `cargo test -p rakka-actor --test classic_actor_context`: `unresolved imports empty_behavior, ignoring_behavior`,
+`no method named parent / system / props / dispatcher`. GREEN: 4 passed, 1 unit test for a refusing executor.
+
+Java getters `getSelf`/`getProps`/`getParent`/`getSystem`/`getDispatcher`/`getChildren`/`getChild`/`findChild` are
+`self_ref`/`props`/`parent`/`system`/`dispatcher`/`children`/`child`. The restart of a shut down dispatcher and its
+`inhabitants` are AC-DSP, not covered. Public API, additive: `actor::execution_context::ExecutionContext`,
+`ActorContext::{parent, props, system, dispatcher}`, `ActorSystem::dispatcher`, `props::{empty_behavior, ignoring_behavior}`.
+
+Mutants registered, not run: `empty-behavior-handles-every-message`, `context-parent-is-the-actor-itself`,
+`a-failing-task-is-not-reported`.

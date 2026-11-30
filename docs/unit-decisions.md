@@ -324,7 +324,7 @@
 
 ## P19 CELL-EJECUCION
 
-11 filas; 15 decisiones distintas en sus filas: 9 respondidas, 0 bloqueantes, 6 propuestas.
+11 filas; 16 decisiones distintas en sus filas: 9 respondidas, 0 bloqueantes, 7 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -337,11 +337,12 @@
 | Q-X-3 | accepted (2026-11-18): aceptar (A). | 1: AC-CELL-001 | — | — | `transversal` |
 | Q-X-4 | accepted_with_changes (2026-11-18): aceptar (A). virtualize y virtual-thread-start-number se aceptan y se ignoran con un warning. minimum-runnable sigue el default de 2.0.0 (-1). | 3: AC-CELL-003, AC-CELL-017, AC-CELL-018 | — | — | `transversal` |
 | Q-X-8 | accepted (2026-11-18): aceptar (a): Typed sobre Classic. | 1: AC-CELL-018 | — | — | `transversal` |
-| Q-CELL-12 | propuesta | 1: AC-CELL-017 | — | — | `classic-cell` |
+| Q-CELL-12 | propuesta | 2: AC-CELL-017, AC-CELL-018 | — | — | `classic-cell` |
 | Q-CELL-13 | propuesta | 1: AC-CELL-017 | — | — | `classic-cell` |
 | Q-CELL-3 | propuesta | 1: AC-CELL-019 | Bloquea: nada de la documentación; el cierre de `validation` de AC-CELL-019. | Puede avanzar: todo. | `classic-cell` |
 | Q-CELL-4 | propuesta | 1: AC-CELL-002.1 | Bloquea: `validation` de AC-CELL-023 (impl puede avanzar). | Puede avanzar: el resto de CELL. | `classic-cell` |
 | Q-MBX-11 | propuesta | 1: AC-CELL-003 | — | — | `classic-dispatch` |
+| Q-REF-4 | propuesta | 1: AC-CELL-001 | Bloquea: sólo el cierre de AC-REF-006. | Puede avanzar: todo. | `classic-cell` |
 | Q-REF-6 | propuesta | 1: AC-CELL-031 | Bloquea: la validación (no la `impl`) de AC-REF-001.x, AC-REF-019 y AC-CELL-031. | Puede avanzar: toda la implementación. | `classic-cell` |
 
 ## P20 SUP-ESTRATEGIAS
@@ -1198,4 +1199,4 @@ Una agrupación (estado `group`) no admite respuesta ni impide cerrar. Estas fil
 
 ## Totales
 
-Total de pares unidad–decisión: 641 (355 respondidas, 0 bloqueantes, 286 propuestas).
+Total de pares unidad–decisión: 642 (355 respondidas, 0 bloqueantes, 287 propuestas).
