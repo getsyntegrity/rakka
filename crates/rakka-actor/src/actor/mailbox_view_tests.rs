@@ -4,11 +4,14 @@
 
 use super::async_creation_tests::{Fixture, wait_until};
 use crate::actor::actor_ref::ActorRef;
+use crate::actor::fault::{Throwable, throw};
 use crate::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use crate::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use crate::actor::system::ActorSystem;
 use crate::dispatch::mailbox_view::MailboxView;
 use crate::dispatch::sysmsg::SystemMessage;
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -129,6 +132,59 @@ fn a_suspended_actor_keeps_its_messages_and_says_it_is_suspended() {
     scene.wait_for("the resumed turn", |view| {
         !view.has_messages && is_idle(view, false)
     });
+}
+
+/// Fails every message it gets.
+struct Failing;
+
+impl Actor for Failing {
+    fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> bool {
+        throw(Throwable::illegal_state("failing on purpose"))
+    }
+}
+
+/// Creates a `Failing` child and holds its decision about the child's failure until released, then resumes it.
+struct HoldingSupervisor {
+    decision: Arc<Hold>,
+    child: Sender<ActorRef>,
+}
+
+impl Actor for HoldingSupervisor {
+    fn supervisor_strategy(&self) -> SupervisorStrategy {
+        let decision = self.decision.clone();
+        OneForOneStrategy::new(-1, move |_: &Throwable| {
+            wait_until("the decision", || decision.released.load(SeqCst));
+            Directive::Resume
+        })
+        .into()
+    }
+
+    fn pre_start(&mut self, ctx: &mut ActorContext) {
+        let child = ctx
+            .actor_of_named(Props::new(|| Failing), "failing")
+            .unwrap();
+        self.child.send(child).unwrap();
+    }
+}
+
+/// `ActorCell.currentMessage` is kept when processing it fails: the suspended actor still shows it.
+#[test]
+fn an_actor_suspended_after_a_failure_still_shows_the_message_that_failed() {
+    let scene = Scene::new();
+    let (born, child) = channel();
+    let born = Mutex::new(born);
+    let decision = scene.hold.clone();
+    let supervisor = Props::new(move || HoldingSupervisor {
+        decision: decision.clone(),
+        child: born.lock().unwrap().clone(),
+    });
+    scene.system.actor_of_named(supervisor, "holding").unwrap();
+    let child = child.recv_timeout(Duration::from_secs(5)).expect("a child");
+    child.tell("boom", None);
+    let view = || child.view_mailbox().expect("an actor has a mailbox");
+    wait_until("the suspension", || is_idle(&view(), true));
+    let failed = Some("boom".to_owned());
+    assert_eq!(reads(view()), (false, 0, false, true, failed));
 }
 
 #[test]

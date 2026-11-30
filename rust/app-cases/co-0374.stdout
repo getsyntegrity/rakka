@@ -1,0 +1,1 @@
+bytes | x = "1 \u6F22" -> ERR BadValue [String: 1: Invalid value at 'x': Could not parse size-in-bytes unit '\u6F22' (try k, K, kB, KiB, kilobytes, kibibytes)]
