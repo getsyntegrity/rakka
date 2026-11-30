@@ -3264,6 +3264,12 @@ MUTANTS = {
         'recipient: Some(destination.clone()),',
         'the Dropped of a buffered message is addressed to the destination instead of nobody (uc-0578, uc-0579)',
     ),
+    'added-array-goes-to-the-temporary-array': (
+        'src/util/byte_string/builder.rs',
+        'self.add_segment(&bytes);',
+        'self.buffer.extend_from_slice(&bytes);',
+        'a negative putLongPart takes back bytes of an added array (uc-0580)',
+    ),
 }
 
 # Mutants of the Python tools (tools/parity): killed by the unit tests of the tool, no replay needed.

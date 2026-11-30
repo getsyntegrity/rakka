@@ -3,9 +3,10 @@
 //! written in the byte order asked for; `result()` copies what has been written so far and does not
 //! invalidate the builder.
 //!
-//! Pekko's `putLongPart` with a negative `n` adds `n` to the builder's lengths: it takes back bytes not yet handed over to
-//! a `result` or covered by an `append`, and beyond them leaves a builder that fails. The failures are those of the JVM,
-//! thrown as a [`Throwable`] panic.
+//! Pekko's `putLongPart` with a negative `n` adds `n` to the builder's lengths. It takes back the bytes written one by one,
+//! as primitives or with `put_bytes` since the last segment (`result`, `append` and `add_all` make one); beyond them the
+//! builder is corrupted. Its failures are those of the JVM, thrown as a [`Throwable`] panic; some differ from Pekko's
+//! (AC-UTIL-006.3 is `partial`).
 
 use std::io;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -216,19 +217,23 @@ impl ByteStringBuilder {
 
     /// `append(bs)` / `++=` of a byte string.
     pub fn append(&mut self, bytes: &ByteString) {
-        if bytes.as_slice().is_empty() {
+        self.add_segment(bytes.as_slice());
+    }
+
+    /// Bytes that Pekko keeps as a segment of their own, apart from its temporary array.
+    fn add_segment(&mut self, bytes: &[u8]) {
+        if bytes.is_empty() {
             return;
         }
         self.hand_over();
-        self.buffer.extend_from_slice(bytes.as_slice());
+        self.buffer.extend_from_slice(bytes);
         self.segments.add(self.buffer.len());
     }
 
-    /// `++=` / `addAll` of any bytes.
+    /// `++=` / `addAll` of any bytes, as Pekko adds an array-backed sequence: they make a segment.
     pub fn add_all(&mut self, bytes: impl IntoIterator<Item = u8>) {
-        for byte in bytes {
-            self.put_byte(byte);
-        }
+        let bytes: Vec<u8> = bytes.into_iter().collect();
+        self.add_segment(&bytes);
     }
 
     /// `length`. Pekko answers a negative number for some corrupted builders; this answers 0 for them.
