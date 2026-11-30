@@ -182,6 +182,7 @@ slice/classic-s100-s7a-int-9	-	534	none	none	534 not run (Q-X-23); scheduler.rs 
 slice/classic-s100-s7a-int-10	-	534	none	none	534 not run (Q-X-23); documents and inventory only	PENDING
 slice/classic-200-events-1	-	535	unhandled-messages-are-not-among-all-dead-letters	none	535 not run (Q-X-23); event/mod.rs, case uh-all-dead-letters	PENDING
 slice/classic-200-events-2	-	538	leftover-arguments-are-not-counted; warnings-are-formatted-when-disabled; an-unknown-level-is-notified-as-debug	none	538 not run (Q-X-23); event/logging.rs, cases la-*	PENDING
+slice/classic-200-events-5	-	539	dropped-messages-are-not-among-all-dead-letters	none	539 not run (Q-X-23); event/mod.rs; no recorded case reaches Dropped	PENDING
 slice/classic-s100-slice7b-int-1	-	-	get-bytes-parses-a-bare-number-as-text,get-bytes-accepts-a-negative-number (origin-int-list-overflow-reads-as-element-type and origin-null-bytes-expects-memory-size re-anchored)	none	not run (Q-X-23); expected to be killed by co-0295 and co-0300: expected, not executed	PENDING
 slice/classic-s100-slice7b-int-2	-	-	scanning-bus-holds-the-same-subscription-twice,scanning-bus-unsubscribes-only-the-first-pair	none	not run (Q-X-23); expected to be killed by event::bus::tests: expected, not executed	PENDING
 slice/classic-s100-slice7b-int-3	-	-	scanning-bus-chooses-the-next-after-delivery	none	not run (Q-X-23); expected to be killed by eb-0009: expected, not executed	PENDING
