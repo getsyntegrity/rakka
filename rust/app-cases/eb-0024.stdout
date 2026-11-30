@@ -1,0 +1,1 @@
+EB-24 sub a k; sub b k; sub c k; sub e k; on a unsub c k & unsub b k & sub d k; pub k; pub k -> true | true | true | true | () | [a<-k, b<-k, e<-k] | [a<-k, d<-k, e<-k]
