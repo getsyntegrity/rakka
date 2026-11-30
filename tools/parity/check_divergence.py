@@ -3099,6 +3099,16 @@ MUTANTS = {
         'if watchee == me && watcher != me {',
         'if false {',
         'a Watch of the recipient of a missed selection is never answered (si-watch-missed)'),
+    'create-by-name-reads-no-configuration': (
+        'src/actor/system_from_config.rs',
+        'let config = Config::load(None)',
+        'let config = Ok::<_, crate::config::ConfigError>(Config::empty())',
+        'ActorSystem::create ignores application.conf (si-create-loads)'),
+    'unreadable-application-conf-is-empty': (
+        'src/config/mod.rs',
+        'Err(e) if e.kind() == std::io::ErrorKind::NotFound => Config::empty(),',
+        'Err(e) if e.kind() != std::io::ErrorKind::NotFound => Config::empty(),',
+        'an application.conf that cannot be read is taken as empty (classic_system_loads_application_config)'),
     'system-actor-is-made-under-user': (
         'src/actor/system.rs',
         '.system_guardian\n            .get()\n            .expect("initialised")\n            .attach_child',

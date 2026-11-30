@@ -25,6 +25,7 @@ final class SilentOracle {
   static String run(String name) throws Exception {
     switch (name) {
       case "watch-missed-selection" -> watchMissedSelection();
+      case "create-loads-application-config" -> createLoadsApplicationConfig();
       default -> throw new IllegalArgumentException("unknown scenario " + name);
     }
     StringBuilder out = new StringBuilder("{\"lines\":[");
@@ -33,6 +34,46 @@ final class SilentOracle {
       out.append(Cli.Json.str(LOG.get(i)));
     }
     return out.append("]}").toString();
+  }
+
+  /** {@code ActorSystem.create(name)} with {@code application} as the application.conf of the class path. */
+  private static void createWith(String label, String name, String application) throws Exception {
+    java.nio.file.Path directory = java.nio.file.Files.createTempDirectory("silent");
+    java.nio.file.Path file = directory.resolve("application.conf");
+    ClassLoader before = Thread.currentThread().getContextClassLoader();
+    try {
+      if (application != null) java.nio.file.Files.writeString(file, application);
+      Thread.currentThread().setContextClassLoader(
+          new java.net.URLClassLoader(new java.net.URL[] {directory.toUri().toURL()}, before));
+      ConfigFactory.invalidateCaches();
+      ActorSystem system = ActorSystem.create(name);
+      LOG.add(label + ": greeting=" + (system.settings().config().hasPath("app.greeting")
+              ? system.settings().config().getString("app.greeting") : "-")
+          + " log-dead-letters=" + system.settings().LogDeadLetters()
+          + " creation-timeout=" + system.settings().CreationTimeout().duration().toMillis() + "ms");
+      terminate(system);
+    } catch (Exception e) {
+      LOG.add(label + ": rejected=" + e.getClass().getSimpleName());
+    } finally {
+      Thread.currentThread().setContextClassLoader(before);
+      java.nio.file.Files.deleteIfExists(file);
+      java.nio.file.Files.delete(directory);
+    }
+  }
+
+  private static void createLoadsApplicationConfig() throws Exception {
+    // system properties override every file: they only keep the loggers quiet
+    System.setProperty("pekko.loglevel", "OFF");
+    System.setProperty("pekko.stdout-loglevel", "OFF");
+    createWith("no application.conf", "app", null);
+    createWith("application.conf", "app",
+        "app.base = hel\napp.greeting = ${app.base}lo\npekko.log-dead-letters = off\n"
+            + "pekko.actor.creation-timeout = 7s\n");
+    createWith("another version", "app", "pekko.version = \"0.0.1\"\n");
+    createWith("a syntax error", "app", "app = [\n");
+    createWith("a syntax error and a bad name", "a b", "app = [\n");
+    createWith("a bad name", "a b", "app.greeting = hi\n");
+    createWith("a bad value", "app", "pekko.actor.creation-timeout = soon\n");
   }
 
   private static ActorSystem system(String name, String config) {

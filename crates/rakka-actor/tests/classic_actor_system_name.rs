@@ -4,13 +4,12 @@
 
 use std::time::Duration;
 
-use rakka_actor::actor::ErrorClass;
 use rakka_actor::actor::system::ActorSystem;
 
 fn assert_rejected(name: &str) {
     let error = ActorSystem::create(name).err();
-    let class = error.map(|e| e.class());
-    assert_eq!(class, Some(ErrorClass::IllegalArgument), "{name:?}");
+    let class = error.map(|e| e.simple_class_name());
+    assert_eq!(class, Some("IllegalArgumentException"), "{name:?}");
 }
 
 #[test]

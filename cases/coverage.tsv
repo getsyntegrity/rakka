@@ -3538,3 +3538,4 @@ sl-system-actor-of	scenario-lifecycle	AC-SYS-010	cited
 sl-system-actor-order	scenario-lifecycle	AC-SYS-010	cited
 sl-props-released	scenario-lifecycle	AC-CELL-024	cited
 si-watch-missed	scenario-silent	AC-REF-015	cited
+si-create-loads	scenario-silent	AC-CFG-001,AC-SYS-001.2	cited

@@ -184,3 +184,4 @@ slice/classic-200-lifecycle-1	-	536	termination-callbacks-run-in-registration-or
 slice/classic-200-lifecycle-3	-	539	empty-behavior-handles-every-message; context-parent-is-the-actor-itself; a-failing-task-is-not-reported	none	539 not run (Q-X-23); behavior.rs, cell.rs, new execution_context.rs and the corpus changed (sl-behaviors-*, sl-context-*)	PENDING
 slice/classic-200-lifecycle-6	-	541	system-actor-is-made-under-user; terminated-actor-keeps-its-props	none	541 not run (Q-X-23); system.rs, cell.rs and props.rs changed	PENDING
 slice/classic-200-silent-1	-	542	watch-of-a-missed-selection-is-ignored	none	542 not run (Q-X-23); selection.rs changed	PENDING
+slice/classic-200-silent-2	-	544	create-by-name-reads-no-configuration; unreadable-application-conf-is-empty	none	544 not run (Q-X-23); system.rs, system_from_config.rs, config/mod.rs changed	PENDING

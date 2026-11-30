@@ -479,12 +479,8 @@ impl Actor for SystemGuardian {
 }
 
 impl ActorSystem {
-    /// `ActorSystem.create(name)` with default settings.
-    pub fn create(name: &str) -> Result<ActorSystem, ActorError> {
-        Self::create_with_settings(name, Settings::default())
-    }
-
-    /// `ActorSystem.create(name, config)`, with the supported settings given directly.
+    /// A system with the runtime settings given directly: no configuration is read, unlike
+    /// [`create`](Self::create) and [`create_from_config`](Self::create_from_config).
     pub fn create_with_settings(name: &str, settings: Settings) -> Result<ActorSystem, ActorError> {
         Self::create_with_clock(name, settings, Arc::new(NanoClock))
     }
@@ -826,7 +822,7 @@ mod tests {
     fn invalid_system_names_are_rejected() {
         for bad in ["", "-a", "_a", "a b", "a.b", "é"] {
             let e = ActorSystem::create(bad).err().expect(bad);
-            assert_eq!(e.class(), ErrorClass::IllegalArgument);
+            assert_eq!(e.simple_class_name(), "IllegalArgumentException");
         }
         assert!(ActorSystem::create("Sys-1_x").is_ok());
     }
