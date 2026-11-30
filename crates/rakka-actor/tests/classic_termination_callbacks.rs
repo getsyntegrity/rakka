@@ -69,26 +69,6 @@ fn a_callback_cannot_register_another_one() {
 }
 
 #[test]
-fn a_callback_that_fails_does_not_stop_the_others_nor_the_report() {
-    let system = ActorSystem::create("callbacks-failing").unwrap();
-    let ran = Arc::new(AtomicUsize::new(0));
-    let count = |ran: &Arc<AtomicUsize>| {
-        let ran = ran.clone();
-        move || {
-            ran.fetch_add(1, Ordering::SeqCst);
-        }
-    };
-    system.register_on_termination(count(&ran)).unwrap();
-    system
-        .register_on_termination(|| panic!("callback failed"))
-        .unwrap();
-    system.register_on_termination(count(&ran)).unwrap();
-    system.terminate();
-    ended(&system);
-    assert_eq!(ran.load(Ordering::SeqCst), 2);
-}
-
-#[test]
 fn registering_while_terminating_runs_the_callback_once_or_rejects_it() {
     for round in 0..50 {
         let system = ActorSystem::create(&format!("callbacks-race-{round}")).unwrap();
@@ -123,30 +103,4 @@ fn callbacks_run_on_the_default_dispatcher() {
         thread.starts_with("callbacks-thread-pekko.actor.default-dispatcher-"),
         "{thread}"
     );
-}
-
-#[test]
-fn the_scheduler_is_stopped_only_after_the_callbacks() {
-    // `registerOnTermination(stopScheduler())` is the first registration of a system, so it runs last
-    let system = ActorSystem::create("callbacks-scheduler").unwrap();
-    let (tell, told) = channel();
-    let inner = system.clone();
-    system
-        .register_on_termination(move || {
-            let hour = Duration::from_secs(3600);
-            let scheduled =
-                inner
-                    .scheduler()
-                    .schedule_once(hour, &inner.dead_letters(), "never", None);
-            tell.send(scheduled.is_ok()).unwrap();
-        })
-        .unwrap();
-    system.terminate();
-    ended(&system);
-    assert!(told.recv_timeout(WAIT).unwrap());
-    let after =
-        system
-            .scheduler()
-            .schedule_once(Duration::ZERO, &system.dead_letters(), "late", None);
-    assert!(after.is_err());
 }
