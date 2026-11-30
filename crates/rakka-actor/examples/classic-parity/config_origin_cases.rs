@@ -25,7 +25,8 @@ fn call(getter: &str, document: &str) -> Result<String, ConfigError> {
         "bool" => config.get_boolean("x")?.to_string(),
         "int" => config.get_int("x")?.to_string(),
         "long" => config.get_long("x")?.to_string(),
-        "double" => config.get_double("x")?.to_string(),
+        // Java writes the exponent of a large double with a capital E
+        "double" => format!("{:?}", config.get_double("x")?).replace('e', "E"),
         "str" => config.get_string("x")?,
         "obj" => config.get_config("x")?.render_concise(),
         "slist" => format!("[{}]", config.get_string_list("x")?.join(", ")),

@@ -55,6 +55,21 @@ final class ConfigOriginOracle {
     {"deploy", "dispatcher = ${RAKKA_ENV_TEXT}\nmailbox = plain"},
     {"deploy", "dispatcher = d\nmailbox = p-${RAKKA_ENV_TEXT}\no { l = [v, [q${RAKKA_ENV_TEXT}]] }"},
     {"deploy", "dispatcher = d\nmailbox = m\no { l = [v] }"},
+    // getBytes and getMemorySize of numbers and of strings that hold one, at and beyond the limits of a long (AC-CFG-017.3)
+    {"bytes", "x = 9223372036854775807"}, {"bytes", "x = 9223372036854775808"}, {"bytes", "x = -9223372036854775809"},
+    {"bytes", "x = 100000000000000000000"}, {"bytes", "x = \"9223372036854775808\""}, {"bytes", "x = 1e19"},
+    {"bytes", "x = -1"}, {"bytes", "x = \"-1\""}, {"bytes", "x = -1.5"}, {"bytes", "x = 1.9"}, {"bytes", "x = \"1.9\""},
+    {"bytes", "x = \"1e3\""}, {"bytes", "x = \"NaN\""}, {"bytes", "x = \" 12 \""}, {"bytes", "x = \"0x1p4\""},
+    {"bytes", "x = \"12d\""}, {"bytes", "x = true"}, {"bytes", "x = [1]"}, {"bytes", "x = {a:1}"}, {"bytes", "x = \"\""},
+    {"bytes", "x = 9223372036854775808 B"}, {"bytes", "x = -9223372036854775809 B"},
+    {"memory", "x = 9223372036854775808"}, {"memory", "x = -1"}, {"memory", "x = \"-1\""}, {"memory", "x = -1.5"},
+    {"memory", "x = 1.9"}, {"memory", "x = -0.5"}, {"memory", "x = true"},
+    // the neighbouring number getters
+    {"long", "x = 9223372036854775808"}, {"long", "x = \"-9223372036854775809\""}, {"int", "x = 9223372036854775808"},
+    {"ilist", "x = [9223372036854775808]"}, {"double", "x = 9223372036854775808"},
+    {"dur", "x = 9223372036854775807"}, {"dur", "x = 9223372036854775808"}, {"dur", "x = \"9223372036854775808\""},
+    {"dur", "x = -9223372036854775809"}, {"dur", "x = 9223372036854775808 ms"}, {"dur", "x = 1e19"},
+    {"dur", "x = true"},
   };
 
   private static String call(String getter, String hocon) {

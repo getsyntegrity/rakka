@@ -2,6 +2,7 @@
 //! Durations (`5 s`, `10ms`) and memory sizes (`128 KiB`, `1 MB`).
 
 use super::exact_decimal;
+use super::model::NumRepr;
 use crate::util::TimeUnit;
 
 /// Splits `"<number> <unit>"`: the unit is the trailing run of ASCII letters.
@@ -113,6 +114,59 @@ fn java_double(text: &str) -> Option<f64> {
     text.parse().ok()
 }
 
+/// The number a getter reads from a string: `Long.parseLong`, else `Double.parseDouble`, whose grammar is the one of
+/// the Javadoc of `Double.valueOf(String)` (surrounding white space, a type suffix and hexadecimal included).
+pub(crate) fn number_from_text(text: &str) -> Option<NumRepr> {
+    if let Ok(whole) = text.parse::<i64>() {
+        return Some(NumRepr::Int(whole));
+    }
+    let trimmed = text.trim_matches(|c: char| c <= ' ');
+    let unsigned = trimmed.strip_prefix(['+', '-']).unwrap_or(trimmed);
+    if matches!(unsigned, "NaN" | "Infinity") {
+        return java_double(trimmed).map(NumRepr::Float);
+    }
+    let numeral = trimmed
+        .strip_suffix(['d', 'D', 'f', 'F'])
+        .unwrap_or(trimmed);
+    let value = match unsigned.get(..2) {
+        Some("0x" | "0X") => {
+            let sign = if trimmed.starts_with('-') { -1.0 } else { 1.0 };
+            // the digits follow the optional sign and the two characters of the prefix
+            let digits_from = trimmed.len() - unsigned.len() + 2;
+            sign * hexadecimal(numeral.get(digits_from..)?)?
+        }
+        // `NaN` and `Infinity` take no suffix
+        _ if numeral.ends_with(|c: char| c.is_ascii_digit() || c == '.') => java_double(numeral)?,
+        _ => return None,
+    };
+    Some(NumRepr::Float(value))
+}
+
+/// `digits[.digits]p[+-]digits` with hexadecimal digits before the binary exponent. A significand of more than 32
+/// digits, leading zeros aside, is not read.
+fn hexadecimal(text: &str) -> Option<f64> {
+    let (significand, exponent) = text.split_once(['p', 'P'])?;
+    let (whole, fraction) = significand.split_once('.').unwrap_or((significand, ""));
+    let digits = format!("{whole}{fraction}");
+    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    let significant = digits.trim_start_matches('0');
+    let value = u128::from_str_radix(
+        if significant.is_empty() {
+            "0"
+        } else {
+            significant
+        },
+        16,
+    );
+    let fraction_bits = i64::try_from(fraction.len()).ok()?.checked_mul(4)?;
+    let scale = exponent.parse::<i64>().ok()?.saturating_sub(fraction_bits);
+    let scale = i32::try_from(scale.clamp(-2000, 2000)).ok()?;
+    // in two steps, so that a large scale does not overflow before it meets a small significand
+    Some(value.ok()? as f64 * 2f64.powi(scale / 2) * 2f64.powi(scale - scale / 2))
+}
+
 fn clamp(v: i128) -> i64 {
     i64::try_from(v).unwrap_or(if v < 0 { i64::MIN } else { i64::MAX })
 }
@@ -179,7 +233,19 @@ fn size_multiplier(unit: &str) -> Option<u128> {
     })
 }
 
-/// `config.getBytes(path)` on the text of the value; `Err` is the message after `Invalid value at '<path>': `.
+/// A size given as a number: it cannot be negative.
+pub(crate) fn non_negative_size(bytes: i64) -> Result<i64, String> {
+    if bytes < 0 {
+        return Err(negative_size(&bytes.unsigned_abs().to_string()));
+    }
+    Ok(bytes)
+}
+
+fn negative_size(magnitude: &str) -> String {
+    format!("Attempt to construct memory size with negative number: -{magnitude}")
+}
+
+/// `config.getBytes(path)` on the text of a value that is not a number by itself; `Err` is the message after `Invalid value at '<path>': `.
 pub(crate) fn parse_size(input: &str) -> Result<i64, String> {
     let (num, unit_text) = split_unit(input);
     if num.is_empty() {
@@ -192,11 +258,30 @@ pub(crate) fn parse_size(input: &str) -> Result<i64, String> {
         .ok_or_else(|| format!("Could not parse size-in-bytes number '{num}'"))?;
     let exact = bytes.to_decimal_string();
     if negative && !bytes.is_zero() {
-        return Err(format!(
-            "Attempt to construct memory size with negative number: -{exact}"
-        ));
+        return Err(negative_size(&exact));
     }
     exact
         .parse::<i64>()
         .map_err(|_| format!("size-in-bytes value is out of range for a 64-bit long: '{exact}'"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The grammar of the Javadoc of `Double.valueOf(String)`, the branches the recorded cases do not reach.
+    #[test]
+    fn a_numeric_string_is_read_as_double_value_of_documents_it() {
+        let read = |text| match number_from_text(text) {
+            Some(NumRepr::Float(value)) => Some(value),
+            _ => None,
+        };
+        assert_eq!(read("-Infinity"), Some(f64::NEG_INFINITY));
+        assert_eq!(read("-0x1.8p1f"), Some(-3.0));
+        assert_eq!(read("0X00p4"), Some(0.0));
+        assert_eq!(read("2.f"), Some(2.0));
+        for refused in ["NaNd", "0x10", "0xp1", "0x1pz", "1_0", "d", "abc"] {
+            assert!(number_from_text(refused).is_none(), "{refused}");
+        }
+    }
 }

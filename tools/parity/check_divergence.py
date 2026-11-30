@@ -1001,9 +1001,21 @@ MUTANTS = {
         "Val::new(0, Kind::Str(v))",
         "an error on a value taken from an environment variable names `String: 0` instead of `env variables`",
     ),
+    "get-bytes-parses-a-bare-number-as-text": (
+        "src/config/mod.rs",
+        "match number_value(&v) {\n            Some(number) => units::non_negative_size",
+        "match None::<model::NumRepr> {\n            Some(number) => units::non_negative_size",
+        "getBytes of a number beyond a long fails instead of saturating, and a fraction is not truncated",
+    ),
+    "get-bytes-accepts-a-negative-number": (
+        "src/config/units.rs",
+        "if bytes < 0 {",
+        "if bytes == i64::MIN {",
+        "getBytes of a negative bare number returns it instead of failing",
+    ),
     "origin-int-list-overflow-reads-as-element-type": (
         "src/config/mod.rs",
-        "i32::try_from(long).map_err(|_| out_of_int_range(v, path, &n))",
+        "i32::try_from(long).map_err(|_| out_of_int_range(v, path, long))",
         'i32::try_from(long).map_err(|_| Config::list_error(v, path, "32-bit integer"))',
         "an element of an int list that does not fit an int is reported as a list of the wrong type instead of an out-of-range value",
     ),
@@ -1027,8 +1039,8 @@ MUTANTS = {
     ),
     "origin-null-bytes-expects-memory-size": (
         "src/config/mod.rs",
-        'let v = self.get_val(path, "STRING")?;\n        let text = scalar_text(&v).ok_or_else(|| wrong_type(&v, path, "STRING"))?;\n        units::parse_size',
-        'let v = self.get_val(path, "MEMORY SIZE")?;\n        let text = scalar_text(&v).ok_or_else(|| wrong_type(&v, path, "STRING"))?;\n        units::parse_size',
+        'let v = self.get_val(path, "STRING")?;\n        match number_value(&v) {',
+        'let v = self.get_val(path, "MEMORY SIZE")?;\n        match number_value(&v) {',
         "getBytes on a null value says a memory size was expected, where Typesafe Config says a string",
     ),
     # --- refinement 01, A-BUG-03: an exception escaping the actor factory or the decider ---
