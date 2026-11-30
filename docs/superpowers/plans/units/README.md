@@ -12,7 +12,7 @@ Orden de ejecución, dependencias resueltas y estado. Regenerar con `python3 -I 
 | 04 | [AC-REF-1](04-ac-ref-1.md) | 27 | 5 | pendiente de decisiones | 05, 10, 03, 16, 08, 12, 01, 20 |
 | 05 | [AC-MBX-1](05-ac-mbx-1.md) | 21 | 4 | pendiente de decisiones | 10, 06, 08, 03, 04 |
 | 06 | [AC-DSP-1](06-ac-dsp-1.md) | 25 | 5 | pendiente de decisiones | 05, 03, 18, 08, 10 |
-| 07 | [AC-SCH-1](07-ac-sch-1.md) | 16 | 3 | pendiente de decisiones | 06, 03, 10, 05 |
+| 07 | [AC-SCH-1](07-ac-sch-1.md) | 15 | 3 | pendiente de decisiones | 06, 03, 10, 05 |
 | 08 | [AC-EVT-1](08-ac-evt-1.md) | 24 | 4 | pendiente de decisiones | 02, 12, 14, 04, 03, 09, 10, 01, 17, 05, 23 |
 | 09 | [AC-TK-1](09-ac-tk-1.md) | 27 | 5 | pendiente de decisiones | 06, 12, 13, 03, 15, 08, 04, 10, 05, 17, 07, 23, 20, 21 |
 | 10 | [AC-CELL-1](10-ac-cell-1.md) | 30 | 5 | pendiente de decisiones | 13, 05, 08, 04, 07, 06, 03, 20 |
