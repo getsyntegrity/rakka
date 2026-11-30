@@ -190,3 +190,4 @@ slice/classic-s100-slice7b-int-7	-	-	long-reads-only-ascii-digits,hex-double-rou
 slice/classic-s100-close-7b-8	-	-	unit-letters-are-ascii-only,duration-reads-only-decimal-doubles	none	not run (Q-X-23); expected to be killed by the co-0359..co-0378 cases: expected, not executed	PENDING
 slice/classic-s100-close-7b-9	-	-	memory-size-beyond-a-long-is-a-bad-value,whole-number-token-stays-a-double (origin-null-bytes-expects-memory-size and three hocon-size mutants re-anchored)	none	not run (Q-X-23); expected to be killed by the co-0379..co-0396 recordings: expected, not executed	PENDING
 slice/classic-s100-close-controls-1	-	-	none (package tooling and documentation)	none	not run (Q-X-23)	PENDING
+slice/classic-s100-close-controls-4	-	-	none (package tooling, documentation and a doc comment)	none	not run (Q-X-23)	PENDING

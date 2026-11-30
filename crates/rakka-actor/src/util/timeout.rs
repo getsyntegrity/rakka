@@ -66,8 +66,8 @@ impl Timeout {
 /// assert!(Timeout::try_from(std::time::Duration::from_secs(-1)).is_ok());
 /// ```
 ///
-/// This says nothing about [`Timeout::new`] and [`Timeout::of`]: they take signed lengths and do not apply the
-/// rejections Pekko's `create` has for negative durations (Q-UTIL-30).
+/// This says nothing about [`Timeout::new`] and [`Timeout::of`]: they take signed lengths and do not apply every
+/// rejection Pekko's `create` has for negative durations (Q-UTIL-30).
 impl TryFrom<Duration> for Timeout {
     type Error = IllegalArgumentError;
 

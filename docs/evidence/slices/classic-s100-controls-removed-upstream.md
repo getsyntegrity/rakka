@@ -35,6 +35,10 @@ y no se hizo.
 
 Sin mutantes nuevos en `mutation-pending.tsv` (herramientas del paquete y documentación).
 
+La rama de integración avanzó después de reapilar (#589, Q-X-28: cinco filas `done` vuelven a `partial`). Al integrarlo, las cifras
+proyectadas son 95 `done` y 111 `partial`; las 6 retiradas y los 308 pendientes no cambian. Hay que regenerar y comprobarlas al
+fusionar.
+
 Decisión del Owner que registra `removed_upstream`: Q-X-29 (`owner-decisions.tsv`, 2026-11-30).
 
 Las preguntas propuestas que citan estas filas (entre ellas Q-SYS-3, Q-EVT-4, Q-JAPI-1 y Q-JAPI-3) siguen `proposed`: no se
@@ -77,3 +81,17 @@ las dos de evidencia no tienen RED propio más allá del `ImportError`. GREEN: `
 tools/package/tests` -> `Ran 74 tests ... OK`; `uv run tools/package/check.py` -> `failures=0`. La copia temporal de los tests no
 tiene `upstream/pekko`, así que la existencia de la evidencia sólo la comprueba `check.py` sobre el repositorio (y los tests de
 `removal_evidence_problem` con un árbol temporal).
+
+## Hallazgos de la revisión independiente (aplicados)
+
+| Hallazgo | Cambio | Prueba |
+|---|---|---|
+| `reconcile_matrix.py` trataba `removed_upstream` como si tuviera código | la fila retirada no tiene módulo Rust | `test_a_removed_row_has_no_rust_code` |
+| `check.py` admitía una retirada que además fuera exclusión | la rechaza | `test_check_rejects_a_removed_row_that_is_also_excluded` |
+| `test_applying_a_comparison_keeps_a_removed_row` no ejercitaba la rama `removed_upstream` | antes pone otra `validation` | caracterización: pasó al primer intento |
+| la frase de AC-UTIL-019 daba la revisión por condición del merge | dice que no se cumplió al mergear y que la satisface la revisión posterior | - |
+| `util/timeout.rs` decía que `new`/`of` no aplican los rechazos | «no aplican todos los rechazos» | - |
+
+RED (`uv run python -m unittest discover -s tools/package/tests -p test_removed_upstream.py`, 15 tests, 2 fallos):
+`('-', '-') != ('actor/system.rs', 'event/mod.rs')` y `'AC-SYS-021: a removed row cannot also be excluded' not found`.
+GREEN: `uv run python -m unittest discover -s tools/package/tests`, 76 tests, OK.
