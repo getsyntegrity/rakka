@@ -11,7 +11,7 @@ Filas ya `done` en esta unidad (no se reabren): AC-REF-009.1, AC-REF-009.2, AC-R
 ## Prerrequisitos
 
 - Spec 05 `AC-MBX-1` (`05-ac-mbx-1.md`), por las filas AC-MBX-001, AC-MBX-002, AC-MBX-003. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
-- Spec 10 `AC-CELL-1` (`10-ac-cell-1.md`), por las filas AC-CELL-002.1, AC-CELL-002.2, AC-CELL-003, AC-CELL-008.2, AC-CELL-013.1, AC-CELL-015.1, AC-CELL-016, AC-CELL-027. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
+- Spec 10 `AC-CELL-1` (`10-ac-cell-1.md`), por las filas AC-CELL-002.1, AC-CELL-002.2, AC-CELL-003, AC-CELL-008.2, AC-CELL-013.1, AC-CELL-016, AC-CELL-027. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 03 `AC-CFG-1` (`03-ac-cfg-1.md`), por las filas AC-CFG-013.
 - Spec 15 `AC-ASK-1` (`15-ac-ask-1.md`), por las filas AC-ASK-001.1, AC-ASK-001.2, AC-ASK-001.3, AC-ASK-002, AC-ASK-003. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 08 `AC-EVT-1` (`08-ac-evt-1.md`), por las filas AC-EVT-008. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
