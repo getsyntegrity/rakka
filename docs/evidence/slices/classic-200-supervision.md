@@ -29,7 +29,7 @@ with_max_nr_of_retries`, `SupervisorStrategy::within_time_range`, `supervision::
 Mutants registered, not run: `closed-window-refuses-the-restart`, `closed-window-is-never-reopened`,
 `window-without-a-limit-allows-none`, `window-is-not-capped`, `strategy-window-is-ignored`; the restart-limit patterns moved.
 
-## Slice 2: Q-SUP-11 (d); AC-SUP-013, AC-SUP-020, AC-CELL-007.2, AC-CELL-015.2 close
+## Slice 2: Q-SUP-11 (d); AC-SUP-020, AC-CELL-007.2, AC-CELL-015.2 close; AC-SUP-013 partial
 
 `SupervisorStrategy::Custom(Arc<dyn SupervisorHooks>)`. The built-in strategies implement the same trait, so the cell has
 one path for the three. Scala's `super` is a call to a held strategy or to `default_handle_failure` / `default_log_failure`.
@@ -103,3 +103,40 @@ Both are found by reference and walked in the order of registration (`watching.r
 where Pekko states none. RED: `watchers_are_notified_and_watched_actors_unwatched_in_registration_order` listed
 `["n1", "n7", "n2", ..]` for `["n0", "n1", "n2", ..]`. Mutant registered, not run: `death-watch-walks-newest-first`; two
 patterns moved.
+
+## Review: AC-SUP-013 stays partial; clause maps of AC-CELL-015.1 and 015.2
+
+AC-SUP-013 stays `partial` while Q-SUP-17 (proposed) is open: `restart_child` and `resume_child` need a cause. AC-SUP-020
+closes under Q-X-25: it needs the overridable `handleChildTerminated` only, not the missing clause. Q-SUP-18 (proposed): the
+accessors removed from the enum cannot come back without changing their return types, so they were not restored.
+
+### AC-CELL-015.1
+
+| Clause | Code | Test | Recorded case |
+|---|---|---|---|
+| states Empty, Normal (by name), Terminating (children to die, reason), Terminated | `children.rs` `Children`, `SuspendReason` | `children.rs` tests; `a_strategy_walks_the_children_in_name_order` | `o02-restart-both` |
+| a name is reserved until `initChild` or `unreserve` | `reserve`, `init_child`, `unreserve` | `init_child_registers_only_a_reserved_name`, `a_reserved_name_is_not_a_child` | `cn-reserved-name`, `mb-0034` |
+| it is freed only after the death notification of the child | `cell.rs` `handle_child_terminated` | the case, replayed by `recorded_pekko.rs` | `cn-terminated-unprocessed-keeps-name` |
+| the three refusals and their texts | `reserve` | `reserving_while_terminating_gives_the_texts_pekko_gives`, `a_terminated_container_refuses_names` | `cases/oracle-only/child-reservation.golden`, `cn-duplicate-in-one-message` |
+| the last child to die: Terminated for a termination, Normal otherwise | `Children::remove` | `the_reason_of_a_wait_comes_with_the_last_dying_child` | `h16-post-stop-spawn-no-children`, `h30-reuse-name-watch-barrier` |
+| normal only without a reason or for a user request | no `isNormal`: a `Recreate` or `Resume` is deferred while the cell waits (`sysmsg.rs` `is_deferred_in`), `is_terminating` covers termination | `deferred_system_message_tests` | `sv-mid-restart`, `rc-resume-mid-restart` |
+| A1 stop and create the same name at once is refused | `reserve` | the case, replayed by `recorded_pekko.rs` | `cn-stop-then-recreate-same-turn` |
+| A2 after `Terminated` the name makes a new instance | `remove` | `reused_name_has_equal_path_but_is_a_different_reference` | `h30-reuse-name-watch-barrier`, `h31-reuse-name-child-gone-barrier` |
+| A3 `handleChildTerminated` may create the same name | `handle_child_terminated` | `handle_child_terminated_can_create_..` | `sup-hooks-similar-kid` |
+| A4 a child with the name of a dead one is watched again | `Children` | `a_child_with_the_name_of_a_dead_one_..` (port of `DeathWatchSpec.scala:247-254`) | none |
+
+### AC-CELL-015.2
+
+| Clause | Code | Test | Recorded case |
+|---|---|---|---|
+| the reason is returned when the container stops waiting | `Children::remove` | `the_reason_of_a_wait_comes_with_the_last_dying_child` | `sup-hooks-kid-during-restart` |
+| none while another child is still dying | `Children::remove` | same | none: not observable alone |
+| `Recreation` goes to `finishRecreate` | `cell.rs` `handle_child_terminated` | `classic_supervision_specs.rs` | `r07-restart-stops-children`, `cc-restart-replaces` |
+| `Creation` goes to `finishCreate` | same | `classic_supervision_specs.rs` (6 creation attempts, A1) | `cc-spec-named` |
+| `Termination` goes to `finishTerminate` | same | the cases, replayed by `recorded_pekko.rs` | `h10-stop-parent-system-stop`, `h16-post-stop-spawn-no-children` |
+| `UserRequest` does nothing | same | the case, replayed by `recorded_pekko.rs` | `h13-stop-middle-keeps-siblings` |
+| A2 a child made in the hook while the parent stops is refused and logged | `handle_child_terminated` | `handle_child_terminated_can_create_..` | `sup-hooks-similar-kid` |
+
+AC-CELL-015.2 lists AC-CELL-008.1 (`partial`) as a dependency. It needs from it that a termination waits for the children and
+finishes with the last one, which is done; none of the missing items of 008.1 (the notification resent for non-local children
+on abort, its A1 through `ask`, its A3) takes part in any clause above (Q-X-25).

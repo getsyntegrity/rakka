@@ -337,7 +337,7 @@
 
 ## P20 SUP-ESTRATEGIAS
 
-10 filas; 16 decisiones distintas en sus filas: 10 respondidas, 0 bloqueantes, 6 propuestas.
+10 filas; 17 decisiones distintas en sus filas: 10 respondidas, 0 bloqueantes, 7 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -355,12 +355,13 @@
 | Q-SUP-10 | propuesta | 1: AC-SUP-017 | — | — | `classic-cell` |
 | Q-SUP-11 | propuesta | 1: AC-SUP-013 | — | — | `classic-cell` |
 | Q-SUP-17 | propuesta | 1: AC-SUP-013 | — | — | `classic-cell` |
+| Q-SUP-18 | propuesta | 2: AC-SUP-013, AC-SUP-021 | — | — | `classic-cell` |
 | Q-SUP-2 | propuesta | 4: AC-SUP-006.1, AC-SUP-006.2, AC-SUP-007, AC-SUP-021 | Bloquea: `impl` de AC-SUP-006.2 (borde de ventana enorme). | Puede avanzar: AC-SUP-006.1 y todo lo demás (la aritmética normal es idéntica). | `classic-cell` |
 | Q-SUP-5 | propuesta | 4: AC-SUP-004, AC-SUP-005, AC-SUP-012, AC-SUP-017 | — | — | `classic-cell` |
 
 ## P21 SUP-FALLO
 
-11 filas; 18 decisiones distintas en sus filas: 13 respondidas, 0 bloqueantes, 5 propuestas.
+11 filas; 19 decisiones distintas en sus filas: 13 respondidas, 0 bloqueantes, 6 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -373,7 +374,7 @@
 | Q-SUP-3 | accepted (2026-11-26): aceptar (a): Throwable lleva un campo `cause: Option<Box<Throwable>>`; se acepta que rompe la construcción por literal. logFailure publica el mensaje de la… | 1: AC-SUP-018 | — | — | `classic-cell` |
 | Q-SUP-6 | accepted_with_changes (2026-11-28): ACCEPTED WITH CHANGES, alternativa (a). Supervisar los fallos recuperables que puedan representarse y capturarse en Rust. Preservar la clasificación… | 1: AC-SUP-001 | — | — | `classic-cell` |
 | Q-SUP-9 | accepted (2026-11-28): ACCEPTED, alternativa (a). Corregir la descripción del contrato SUP-010 para que represente fielmente el comportamiento de Pekko. No modificar Rakka… | 1: AC-SUP-010 | — | — | `classic-cell` |
-| Q-X-25 | accepted (2026-11-29): Cierre por dependencias semánticas específicas, generalizado a todo el inventario Classic. «Generalizo este criterio a todo el inventario Classic. Un contrato… | 1: AC-SUP-001 | — | — | `classic-foundation` |
+| Q-X-25 | accepted (2026-11-29): Cierre por dependencias semánticas específicas, generalizado a todo el inventario Classic. «Generalizo este criterio a todo el inventario Classic. Un contrato… | 2: AC-SUP-001, AC-SUP-020 | — | — | `classic-foundation` |
 | Q-X-27 | accepted (2026-11-29): Ampliación de Q-X-25 a dependencias pending y partial. «Generalizo el criterio a contratos pending y partial de todo el inventario Classic. Una dependencia no… | 1: AC-SUP-001 | — | — | `classic-foundation` |
 | Q-X-4 | accepted_with_changes (2026-11-18): aceptar (A). virtualize y virtual-thread-start-number se aceptan y se ignoran con un warning. minimum-runnable sigue el default de 2.0.0 (-1). | 1: AC-SUP-010 | — | — | `transversal` |
 | Q-X-5 | accepted_with_changes (2026-11-18): aceptar (A). Documentar que con panic=abort no hay supervisión de panics. | 2: AC-SUP-001, AC-SUP-016 | — | — | `transversal` |
@@ -381,11 +382,12 @@
 | Q-MBX-17 | propuesta | 1: AC-SUP-001 | — | — | `classic-dispatch` |
 | Q-SUP-14 | propuesta | 2: AC-CELL-021, AC-SUP-016 | — | — | `classic-cell` |
 | Q-SUP-16 | propuesta | 1: AC-SUP-002 | — | — | `classic-cell` |
+| Q-SUP-17 | propuesta | 1: AC-SUP-020 | — | — | `classic-cell` |
 | Q-SUP-4 | propuesta | 1: AC-SUP-018 | — | — | `classic-cell` |
 
 ## P22 CELL-REINICIO-PARADA
 
-21 filas; 19 decisiones distintas en sus filas: 11 respondidas, 0 bloqueantes, 8 propuestas.
+21 filas; 20 decisiones distintas en sus filas: 12 respondidas, 0 bloqueantes, 8 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -398,6 +400,7 @@
 | Q-SUP-6 | accepted_with_changes (2026-11-28): ACCEPTED WITH CHANGES, alternativa (a). Supervisar los fallos recuperables que puedan representarse y capturarse en Rust. Preservar la clasificación… | 1: AC-CELL-009 | — | — | `classic-cell` |
 | Q-X-21 | accepted (2026-11-27): ACCEPTED, alternativa (c). La paridad observable estricta se establece como principio transversal de toda la migración de Apache Pekko a Rakka. Replicar la… | 1: AC-CELL-007.3 | Bloquea: el cierre de AC-CFG-013, AC-CFG-012.1, AC-CFG-012.2 y AC-UTIL-009 hasta que cada diferencia desaparezca o quede bloqueada por una dependencia. Reversible. | — | `classic-foundation` |
 | Q-X-23 | accepted (2026-11-26): DECISIÓN DEL OWNER, efecto inmediato. Suspendemos temporalmente el mutation testing obligatorio en el nivel PR (enmienda temporal a Q-X-14 y Q-X-22). La… | 2: AC-CELL-007.4, AC-CELL-011 | — | — | `classic-foundation` |
+| Q-X-25 | accepted (2026-11-29): Cierre por dependencias semánticas específicas, generalizado a todo el inventario Classic. «Generalizo este criterio a todo el inventario Classic. Un contrato… | 1: AC-CELL-015.2 | — | — | `classic-foundation` |
 | Q-X-26 | accepted_with_changes (2026-11-29): CMPA-17 y comportamientos exclusivamente remotos: identificar antes su contrato responsable; no se eliminan. «Autorizo trasladar las aserciones de Ask a su… | 2: AC-CELL-008.1, AC-DW-010 | — | — | `classic-foundation` |
 | Q-X-5 | accepted_with_changes (2026-11-18): aceptar (A). Documentar que con panic=abort no hay supervisión de panics. | 4: AC-CELL-002.2, AC-CELL-007.1, AC-CELL-007.4, AC-CELL-009 | — | — | `transversal` |
 | Q-CELL-4 | propuesta | 1: AC-CELL-023 | Bloquea: `validation` de AC-CELL-023 (impl puede avanzar). | Puede avanzar: el resto de CELL. | `classic-cell` |
@@ -1184,4 +1187,4 @@ Una agrupación (estado `group`) no admite respuesta ni impide cerrar. Estas fil
 
 ## Totales
 
-Total de pares unidad–decisión: 627 (332 respondidas, 0 bloqueantes, 295 propuestas).
+Total de pares unidad–decisión: 630 (333 respondidas, 0 bloqueantes, 297 propuestas).

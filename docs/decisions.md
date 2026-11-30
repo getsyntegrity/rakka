@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 315 decisiones: 0 bloqueantes, 198 propuestas, 81 aceptadas, 33 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 316 decisiones: 0 bloqueantes, 199 propuestas, 81 aceptadas, 33 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -1349,13 +1349,23 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Unidades afectadas:** SUP
 - **Origen:** classic-cell
 
-### Q-SUP-17 — restart_child sin causa (Pekko permite restartChild(child, null, ..) desde una estrategia propia)
+### Q-SUP-17 — restart_child y resume_child exigen causa (Pekko permite null en restartChild y resumeChild desde una estrategia propia)
 
 - **Estado:** propuesta (sin decisión del Owner)
-- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/FaultHandling.scala:447-453 ; actor/src/main/scala/org/apache/pekko/actor/Actor.scala:224-247 ; crates/rakka-actor/src/actor/supervision/hooks.rs `restart_child`
-- **Alternativas:** (a) la causa es obligatoria (`&Throwable`) / (b) causa opcional en `restart_child` y en `pre_restart`/`post_restart`
-- **Recomendación:** (a), conducta actual: (b) cambia la firma de los ganchos de `Actor` para un caso que ninguna estrategia de Pekko produce
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/FaultHandling.scala:434-453 ; actor/src/main/scala/org/apache/pekko/actor/dungeon/FaultHandling.scala:136-150 ; actor/src/main/scala/org/apache/pekko/actor/Actor.scala:224-247 ; crates/rakka-actor/src/actor/supervision/hooks.rs `restart_child`, `resume_child`
+- **Alternativas:** (a) la causa es obligatoria (`&Throwable`) / (b) causa opcional en `restart_child`, `resume_child`, `pre_restart` y `post_restart`
+- **Recomendación:** (a), conducta actual. Consecuencia: resumeChild(child, null) reanuda sin borrar el fallo (faultResume sólo llama clearFailed con causa) y no puede expresarse; (b) cambia la firma de los ganchos de `Actor`. Mientras no se responda AC-SUP-013 sigue partial
 - **Filas afectadas:** AC-SUP-013
+- **Unidades afectadas:** SUP
+- **Origen:** classic-cell
+
+### Q-SUP-18 — Accesores de SupervisorStrategy quitados al añadir Custom (max_nr_of_retries, decide, is_all_for_one, logging_enabled)
+
+- **Estado:** propuesta (sin decisión del Owner)
+- **Evidencia:** crates/rakka-actor/src/actor/supervision.rs ; actor/src/main/scala/org/apache/pekko/actor/FaultHandling.scala:315-465
+- **Alternativas:** (a) quedan sólo como campos de OneForOneStrategy y AllForOneStrategy / (b) restaurarlos en el enum devolviendo Option (None para Custom; decide necesitaría además un ActorContext), que cambia sus tipos de retorno y no es compatible
+- **Recomendación:** (a), conducta actual: Pekko no tiene esos accesores en SupervisorStrategy (maxNrOfRetries es de cada estrategia) y ninguno puede restaurarse sin romper la firma. Sin consumidores fuera de las pruebas del crate
+- **Filas afectadas:** AC-SUP-013 ; AC-SUP-021
 - **Unidades afectadas:** SUP
 - **Origen:** classic-cell
 
