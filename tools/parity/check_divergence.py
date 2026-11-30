@@ -3159,6 +3159,26 @@ MUTANTS = {
         'if !asked || deploy.is_none_or(',
         'if true || !asked || deploy.is_none_or(',
         'router-misconfiguration says nothing about a deployed router (si-deploy-dispatcher)'),
+    'dispatcher-without-threads-panics-the-creation': (
+        'src/actor/system.rs',
+        '.map_err(|e| no_threads(DEFAULT_DISPATCHER_ID, &e))?,',
+        '.expect("spawn dispatcher thread"),',
+        'a system that cannot get the threads of its dispatcher panics (system_from_config tests)'),
+    'requirement-table-is-not-checked': (
+        'src/actor/system_from_config.rs',
+        'check_requirement_table(settings.config())',
+        'Ok::<(), crate::ConfigurationException>(())',
+        'a requirement class that Pekko does not have is accepted (si-required-queue)'),
+    'dispatcher-id-with-a-nul-names-threads': (
+        'src/dispatch/dispatchers.rs',
+        "if id.contains('\\0') {",
+        'if false {',
+        'a deployed dispatcher whose id cannot name a thread panics the creation (actor::deployment tests)'),
+    'deployed-pool-outlives-the-system': (
+        'src/actor/deployment.rs',
+        'register_on_termination(move || pool.shutdown())',
+        'register_on_termination(move || drop(pool))',
+        'the pool of a deployed dispatcher is never shut down (actor::deployment tests)'),
     'system-actor-is-made-under-user': (
         'src/actor/system.rs',
         '.system_guardian\n            .get()\n            .expect("initialised")\n            .attach_child',

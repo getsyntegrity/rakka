@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 314 decisiones: 0 bloqueantes, 197 propuestas, 81 aceptadas, 33 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 315 decisiones: 0 bloqueantes, 198 propuestas, 81 aceptadas, 33 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -986,6 +986,16 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Alternativas:** (a) hacer pública la cola `BoundedNodeMessageQueue` con un constructor que rechace la capacidad negativa con "AbstractBoundedNodeQueue.capacity must be >= 0"; (b) mantener la cola privada y aceptar que sólo se observa el mensaje de `NonBlockingBoundedMailbox` (exclusión de ese mensaje en AC-MBX-008)
 - **Recomendación:** (a) propuesta, sin implementar. En Pekko la clase es pública y quien la construye directamente recibe ese mensaje; en Rakka no se puede construir. AC-MBX-008 sigue partial hasta la decisión
 - **Filas afectadas:** AC-MBX-008
+- **Unidades afectadas:** MBX
+- **Origen:** classic-dispatch
+
+### Q-MBX-20 — Una clase de pekko.actor.mailbox.requirements propia de la aplicacion no se puede comprobar
+
+- **Estado:** propuesta (sin decisión del Owner)
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/dispatch/Mailboxes.scala:76-98 ; crates/rakka-actor/src/dispatch/configured.rs (check_requirement_table)
+- **Alternativas:** (a) rechazar solo lo que se sabe que no existe (nombres org.apache.pekko. desconocidos y claves sin comillas) y aceptar los demas; (b) rechazar todo nombre desconocido; (c) registro de semanticas dado al crear el sistema
+- **Recomendación:** [Clasificacion: comportamiento observable] (a), implementada provisionalmente. Con (a) un nombre de aplicacion mal escrito arranca el sistema donde Pekko lanza ConfigurationException; (b) impide configurar semanticas propias. No cierra filas.
+- **Filas afectadas:** AC-MBX-014
 - **Unidades afectadas:** MBX
 - **Origen:** classic-dispatch
 
