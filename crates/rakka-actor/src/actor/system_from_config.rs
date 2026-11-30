@@ -9,7 +9,7 @@ use crate::actor::cell::DEFAULT_DISPATCHER_ID;
 use crate::actor::system::{self, ActorSystem, check_name};
 use crate::actor::{ActorError, DeployerError, ErrorClass};
 use crate::config::{Config, Settings, SettingsError, amend_slf4j_config};
-use crate::dispatch::configured::{available_processors, read_dispatcher};
+use crate::dispatch::configured::{available_processors, check_requirement_table, read_dispatcher};
 use crate::dispatch::mailboxes::{MailboxSelectionError, Mailboxes};
 
 /// Why [`ActorSystem::create_from_config`] did not create the system.
@@ -73,6 +73,8 @@ fn with_configured_mailboxes(
     runtime: system::Settings,
     settings: &Settings,
 ) -> Result<system::Settings, CreateError> {
+    check_requirement_table(settings.config())
+        .map_err(|error| CreateError::Settings(error.into()))?;
     let mailboxes = Mailboxes::from_config(settings.config().clone());
     if let Err(error) = mailboxes.select(Mailboxes::DEFAULT_MAILBOX_ID) {
         let class = match error {
