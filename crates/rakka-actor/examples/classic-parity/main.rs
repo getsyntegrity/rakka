@@ -34,6 +34,7 @@ mod refusing;
 mod scenario;
 mod scheduler_cases;
 mod structures_cases;
+mod supervision_cases;
 mod text_escape;
 mod util_core_cases;
 mod wildcard_winners;
@@ -134,6 +135,15 @@ fn main() -> ExitCode {
             }
         },
         "lifecycle" => match lifecycle_cases::run(&input) {
+            Ok(line) => {
+                writeln!(out, "{line}").ok();
+            }
+            Err(e) => {
+                eprintln!("{e}");
+                return ExitCode::from(2);
+            }
+        },
+        "supervision" => match supervision_cases::run(&input) {
             Ok(line) => {
                 writeln!(out, "{line}").ok();
             }
