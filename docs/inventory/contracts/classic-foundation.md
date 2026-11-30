@@ -1202,7 +1202,7 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 **Contrato observable.** `ReentrantGuard.withGuard(body)` ejecuta `body` bajo el lock reentrante y lo libera siempre.
 
 **Fuente.**
-- `actor/src/main/scala/org/apache/pekko/util/LockUtil.scala:16`
+- `actor/src/main/scala/org/apache/pekko/util/LockUtil.scala:16` (1.7.1; `ReentrantGuard` no existe en 2.0.0)
 
 **Condiciones.**
 - Libera el lock aunque `body` lance. Sin tests propios (SwitchSpec no la usa).

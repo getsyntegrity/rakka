@@ -848,6 +848,8 @@ Convención de `impl`/`validation`: todas las filas del grupo están `pending` (
 
 ## AC-SYS-021 — Main (arranca un sistema con un actor y termina al morir)
 
+**Estado en 2.0.0: retirada en upstream** (`impl=removed_upstream`; verificada, instrucción del Owner 2026-11-29; evidencia en la nota de la fila del inventario). El contrato de este bloque describe 1.7.1 y se conserva como historia; las menciones de `impl=pending` que contenga son anteriores.
+
 *Unidad SYS · visibilidad public · analysis `extracted`*
 
 **Contrato observable.** [contractual, deprecado desde Akka 2.6.0] `org.apache.pekko.Main.main(args)` exige exactamente un argumento (FQCN de la clase del actor "supervisor de aplicación"); con otro número imprime por stdout `you need to provide exactly one argument: the class of the application supervisor actor` y no hace nada más. Con un argumento: crea `ActorSystem("Main")`, carga la clase vía `dynamicAccess.getClassFor[Actor]`, crea el actor `app` y un `Terminator` (`app-terminator`) que vigila (`watch`) al actor; cuando `app` termina, el `Terminator` loguea `info("application supervisor has terminated, shutting down")` y llama `context.system.terminate()`. Si algo falla (`NonFatal`) al cargar/crear, termina el sistema y relanza la excepción.
@@ -1775,6 +1777,8 @@ Convención de `impl`/`validation`: todas las filas del grupo están `pending` (
 **Decisiones.** Q-X-7
 
 ## AC-EVT-021 — JavaLogger / JavaLoggingFilter (java.util.logging)
+
+**Estado en 2.0.0: retirada en upstream** (`impl=removed_upstream`; verificada, instrucción del Owner 2026-11-29; evidencia en la nota de la fila del inventario). El contrato de este bloque describe 1.7.1 y se conserva como historia; las menciones de `impl=pending` que contenga son anteriores.
 
 *Unidad EVT · visibilidad public · analysis `extracted`*
 

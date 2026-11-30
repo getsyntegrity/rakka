@@ -189,3 +189,4 @@ slice/classic-s100-slice7b-int-6	-	-	scanning-bus-forgets-what-followed-a-remove
 slice/classic-s100-slice7b-int-7	-	-	long-reads-only-ascii-digits,hex-double-rounds-every-tie-up	none	not run (Q-X-23); expected to be killed by co-0335 and co-0355: expected, not executed	PENDING
 slice/classic-s100-close-7b-8	-	-	unit-letters-are-ascii-only,duration-reads-only-decimal-doubles	none	not run (Q-X-23); expected to be killed by the co-0359..co-0378 cases: expected, not executed	PENDING
 slice/classic-s100-close-7b-9	-	-	memory-size-beyond-a-long-is-a-bad-value,whole-number-token-stays-a-double (origin-null-bytes-expects-memory-size and three hocon-size mutants re-anchored)	none	not run (Q-X-23); expected to be killed by the co-0379..co-0396 recordings: expected, not executed	PENDING
+slice/classic-s100-close-controls-1	-	-	none (package tooling and documentation)	none	not run (Q-X-23)	PENDING
