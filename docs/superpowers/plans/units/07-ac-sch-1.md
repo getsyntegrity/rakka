@@ -11,6 +11,7 @@ Filas ya `done` en esta unidad (no se reabren): AC-SCH-004, AC-SCH-005.
 ## Prerrequisitos
 
 - Spec 06 `AC-DSP-1` (`06-ac-dsp-1.md`), por las filas AC-DSP-001, AC-DSP-016.1, AC-DSP-016.2.
+- Spec 02 `AC-UTIL-1` (`02-ac-util-1.md`), por las filas AC-UTIL-002.4.
 - Spec 03 `AC-CFG-1` (`03-ac-cfg-1.md`), por las filas AC-CFG-001, AC-CFG-016.
 - Spec 10 `AC-CELL-1` (`10-ac-cell-1.md`), por las filas AC-CELL-017. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 05 `AC-MBX-1` (`05-ac-mbx-1.md`), por las filas AC-MBX-016.
