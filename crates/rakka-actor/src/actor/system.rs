@@ -24,7 +24,8 @@ use crate::dispatch::mailboxes::Mailboxes;
 use crate::dispatch::queue_semantics::MessageQueueSemantics;
 use crate::dispatch::sysmsg::{StopChild, SystemMessage, Terminated};
 use crate::dispatch::turn::TurnPolicy;
-use crate::event::{DeadLetter, ErrorEvent, EventStream, SuppressedDeadLetter};
+use crate::event::unhandled_forwarder::{UNHANDLED_FORWARDER_NAME, UnhandledForwarder};
+use crate::event::{Channel, DeadLetter, ErrorEvent, EventStream, SuppressedDeadLetter};
 use crate::util::clock::{Clock, NanoClock};
 
 /// A write-once value other threads can wait for (`Promise`/`Future`).
@@ -97,6 +98,9 @@ pub struct Settings {
     pub supervisor_strategies: SupervisorStrategies,
     /// `pekko.actor.debug.lifecycle`: actors publish a [`DebugEvent`](crate::event::DebugEvent) of what happens to them.
     pub debug_lifecycle: bool,
+    /// `pekko.actor.debug.unhandled`: every `UnhandledMessage` is also published as a
+    /// [`DebugEvent`](crate::event::DebugEvent).
+    pub debug_unhandled: bool,
 }
 
 impl Settings {
@@ -110,6 +114,7 @@ impl Settings {
             .map_or(Duration::ZERO, Duration::from_nanos);
         Ok(Settings {
             debug_lifecycle: config.debug_lifecycle,
+            debug_unhandled: config.debug_unhandled_message,
             guardian_supervisor_strategy: config.supervisor_strategy_class.clone(),
             unstarted_push_timeout,
             deployer: Arc::new(Deployer::from_settings(config)?),
@@ -131,6 +136,7 @@ impl Default for Settings {
             guardian_supervisor_strategy: SupervisorStrategies::DEFAULT.to_owned(),
             supervisor_strategies: SupervisorStrategies::default(),
             debug_lifecycle: false,
+            debug_unhandled: false,
         }
     }
 }
@@ -247,6 +253,10 @@ impl DeadLetters {
 }
 
 impl InternalActorRef for DeadLetters {
+    fn java_class(&self) -> &'static str {
+        "org.apache.pekko.actor.DeadLetterActorRef"
+    }
+
     fn path(&self) -> &ActorPath {
         &self.path
     }
@@ -396,6 +406,17 @@ impl InternalActorRef for BubbleWalker {
     }
     fn is_terminated(&self) -> bool {
         !self.is_walking()
+    }
+}
+
+/// `if (system.settings.DebugUnhandledMessage)` of `startDefaultLoggers`.
+fn forward_unhandled_as_debug(system_guardian: &Arc<ActorCell>, events: &Arc<EventStream>) {
+    let published = events.clone();
+    let props = Props::new(move || UnhandledForwarder(published.clone()));
+    // a new `/system` has no child of that name
+    if let Ok(forwarder) = system_guardian.attach_child(props, Some(UNHANDLED_FORWARDER_NAME), true)
+    {
+        events.subscribe(&forwarder, Channel::UnhandledMessage);
     }
 }
 
@@ -652,6 +673,9 @@ impl ActorSystem {
             watchee: sg,
             watcher: rg.clone(),
         });
+        if sys.settings.debug_unhandled {
+            forward_unhandled_as_debug(&system_guardian, &sys.events);
+        }
         Ok(ActorSystem(sys))
     }
 
