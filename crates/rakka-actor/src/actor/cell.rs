@@ -14,7 +14,7 @@ use crate::actor::behavior::{
     Behavior, BehaviorStack, CurrentReceive, Entry as StackedBehavior, NoActorYet,
 };
 use crate::actor::children::{Children, SuspendReason};
-use crate::actor::deployment::{dispatcher_id, select_dispatcher};
+use crate::actor::deployment::{dispatcher_id, select_dispatcher, warn_about_ignored_router};
 use crate::actor::fault::{NO_STACK_TRACE, Throwable, throw};
 use crate::actor::props::{
     Actor, ActorContext, ActorIdentity, AnyMessage, DeployedDispatcher, Identify, Kill, PoisonPill,
@@ -1757,6 +1757,7 @@ impl ActorCell {
         // reserved already
         let replaced_mailbox = props.mailbox_type();
         let deploy = self.system.settings.deployer.lookup_path(&path);
+        warn_about_ignored_router(&self.system, &path, deploy.as_ref());
         let dispatcher = dispatcher_id(deploy.as_ref(), props.dispatcher_id(), || {
             self.deployed_dispatcher_id()
         });

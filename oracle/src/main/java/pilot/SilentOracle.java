@@ -29,6 +29,7 @@ final class SilentOracle {
       case "default-dispatcher-config" -> defaultDispatcherConfig();
       case "configured-mailboxes" -> configuredMailboxes();
       case "provider-selection" -> providerSelection();
+      case "deployment-dispatcher" -> deploymentDispatcher();
       default -> throw new IllegalArgumentException("unknown scenario " + name);
     }
     StringBuilder out = new StringBuilder("{\"lines\":[");
@@ -258,6 +259,96 @@ final class SilentOracle {
     }
     provider("remote and a bad name", "a b", key + "remote");
     provider("remote and a bad deployment path", "prov", key + "remote" + badPath);
+  }
+
+  /** The name of the current thread without its number. */
+  private static String threads() {
+    return Thread.currentThread().getName().replaceAll("[0-9]+$", "");
+  }
+
+  /** Logs where it is on "where"; makes a child of itself on "child". */
+  static final class Located extends AbstractActor {
+    @Override
+    public Receive createReceive() {
+      return receiveBuilder()
+          .matchEquals("where", m -> LOG.add(path(getSelf()) + " on " + threads()))
+          .matchEquals("child", m -> getContext()
+              .actorOf(Props.create(Located.class, Located::new), "c").tell("where", getSelf()))
+          .build();
+    }
+  }
+
+  static final class Warnings extends AbstractActor {
+    @Override
+    public Receive createReceive() {
+      return receiveBuilder()
+          .match(org.apache.pekko.event.Logging.Warning.class, w -> {
+            if (String.valueOf(w.message()).contains("router"))
+              LOG.add("warning " + w.logClass().getSimpleName() + ": " + w.message());
+          })
+          .build();
+    }
+  }
+
+  private static ActorRef located(ActorSystem system, String name) {
+    return system.actorOf(Props.create(Located.class, Located::new), name);
+  }
+
+  private static void ask(ActorRef actor, String message) throws Exception {
+    int before = LOG.size();
+    actor.tell(message, ActorRef.noSender());
+    awaitLines(before + 1);
+  }
+
+  private static void deploymentDispatcher() throws Exception {
+    String deployment = "pekko.actor.deployment.";
+    String pool = "type = Dispatcher, executor = thread-pool-executor, thread-pool-executor.fixed-pool-size = 1";
+    String bounded = "org.apache.pekko.dispatch.BoundedMessageQueueSemantics";
+    ActorSystem system = system("disp",
+        "own { " + pool + " }\n"
+            + "boxed { " + pool + ", " + BOUNDED_ONE + " }\n"
+            + "unboxed { " + pool + ", mailbox-type = \"app.NoSuchMailbox\" }\n"
+            + "strict { " + pool + ", mailbox-requirement = \"" + bounded + "\" }\n"
+            + "fifo { mailbox-type = \"org.apache.pekko.dispatch.UnboundedMailbox\" }\n"
+            + "alias = own\nstrictAlias = strict\n"
+            + "loop = loop2\nloop2 = loop\n"
+            + "dangling = nowhere\nnumber = 1\n"
+            // a warning is only logged at this level; no logger prints it
+            + "pekko.loglevel = WARNING\npekko.loggers = []\n"
+            + "pekko.actor.debug.router-misconfiguration = on\n"
+            + deployment + "\"/a\".dispatcher = own\n"
+            + deployment + "\"/b\".dispatcher = alias\n"
+            + deployment + "\"/p\".dispatcher = own\n"
+            + deployment + "\"/p/c\".dispatcher = \"..\"\n"
+            + deployment + "\"/top\".dispatcher = \"..\"\n"
+            + deployment + "\"/missing\".dispatcher = nowhere\n"
+            + deployment + "\"/looped\".dispatcher = loop\n"
+            + deployment + "\"/dangling\".dispatcher = dangling\n"
+            + deployment + "\"/number\".dispatcher = number\n"
+            + deployment + "\"/unboxed\".dispatcher = unboxed\n"
+            + deployment + "\"/strict\" { dispatcher = strictAlias, mailbox = fifo }\n"
+            + deployment + "\"/boxed\".dispatcher = boxed\n"
+            + deployment + "\"/pool\" { router = round-robin-pool, nr-of-instances = 3 }");
+    ActorRef warnings = system.actorOf(Props.create(Warnings.class, Warnings::new), "warnings");
+    system.eventStream().subscribe(warnings, org.apache.pekko.event.Logging.Warning.class);
+    for (String name : new String[] {"a", "b", "top", "plain"}) ask(located(system, name), "where");
+    ActorRef parent = located(system, "p");
+    ask(parent, "child");
+    Props plain = Props.create(Located.class, Located::new);
+    for (String name : new String[] {"missing", "missing", "looped", "dangling", "number", "unboxed", "strict"}) {
+      refused(system, plain, name);
+    }
+    List<String> taken = new CopyOnWriteArrayList<>();
+    List<String> dead = new CopyOnWriteArrayList<>();
+    deadTexts(system, dead);
+    java.util.concurrent.CountDownLatch released = new java.util.concurrent.CountDownLatch(1);
+    Props held = Props.create(Reporter.class, () -> new Reporter(taken, released));
+    overflow(system, "the mailbox of a dispatcher", held, taken, dead, released, "boxed");
+    int before = LOG.size();
+    ActorRef routed = located(system, "pool");
+    awaitLines(before + 1);
+    for (int i = 0; i < 2; i++) ask(routed, "where");
+    terminate(system);
   }
 
   private static ActorSystem system(String name, String config) {

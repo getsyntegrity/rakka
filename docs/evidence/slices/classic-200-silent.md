@@ -131,3 +131,15 @@ shut down by a termination callback.
 
 Mutants registered, not run: `deployed-dispatcher-is-ignored`, `same-as-parent-is-the-default-dispatcher`,
 `dispatcher-mailbox-type-is-ignored`.
+
+## 16: a deployed router, and the recorded deployment case
+
+Case `si-deploy-dispatcher` records every row above. A `router` in a deployment does nothing to an actor whose props
+declare no router: Pekko 2.0.0 makes a plain actor too (`actor/ActorRefProvider.scala:672-680`), so the audit's
+reading of this as a divergence does not hold, and rakka's props cannot declare a router. What differed was the
+warning of `pekko.actor.debug.router-misconfiguration`, now published.
+
+RED: `cargo test -p rakka-actor --test recorded_pekko silent` with the harness and case before the warning: timed
+out waiting for it, every earlier line equal to Pekko's. GREEN: 1 passed.
+
+Mutant registered, not run: `ignored-router-is-not-warned-about`.

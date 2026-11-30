@@ -34,6 +34,7 @@ mod refusing;
 mod scenario;
 mod scheduler_cases;
 mod silent_cases;
+mod silent_deployment_cases;
 mod structures_cases;
 mod text_escape;
 mod util_core_cases;

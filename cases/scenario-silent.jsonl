@@ -3,3 +3,4 @@
 {"name": "si-default-dispatcher", "args": ["silent"], "stdin": "default-dispatcher-config"}
 {"name": "si-config-mailboxes", "args": ["silent"], "stdin": "configured-mailboxes"}
 {"name": "si-provider", "args": ["silent"], "stdin": "provider-selection"}
+{"name": "si-deploy-dispatcher", "args": ["silent"], "stdin": "deployment-dispatcher"}

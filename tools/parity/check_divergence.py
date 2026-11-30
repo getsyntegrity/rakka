@@ -3154,6 +3154,11 @@ MUTANTS = {
         'if selected.has_mailbox_type {',
         'if false {',
         'the mailbox-type of a dispatcher section is ignored (classic_deployed_dispatcher)'),
+    'ignored-router-is-not-warned-about': (
+        'src/actor/deployment.rs',
+        'if !asked || deploy.is_none_or(',
+        'if true || !asked || deploy.is_none_or(',
+        'router-misconfiguration says nothing about a deployed router (si-deploy-dispatcher)'),
     'system-actor-is-made-under-user': (
         'src/actor/system.rs',
         '.system_guardian\n            .get()\n            .expect("initialised")\n            .attach_child',
