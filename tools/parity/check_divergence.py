@@ -335,8 +335,8 @@ MUTANTS = {
         "a supervision `Error` is published under the recursion guard, so the dispatch failures raised while delivering it do not reach the subscribers (killed by a unit test, see UNIT_MUTANTS)",
     ),
     "supervisor-failure-is-not-logged": (
-        "src/actor/cell.rs",
-        "self.log_failure(&strategy, &child, &cause, decision);",
+        'src/actor/supervision/hooks.rs',
+        'strategy.log_failure(context, child, cause, decision);',
         "",
         "a supervisor applies a directive without publishing the failure",
     ),
@@ -383,9 +383,9 @@ MUTANTS = {
         "a strategy that panics on a child termination also suspends the child whose handled `Failed` is still current",
     ),
     "disabled-logging-still-logs": (
-        "src/actor/cell.rs",
-        "!strategy.logging_enabled() || ",
-        "",
+        'src/actor/supervision/hooks.rs',
+        'if strategy.logging_enabled() && ',
+        'if ',
         "`loggingEnabled = false` is ignored",
     ),
     "pill-not-suppressed-from-dead-letters": (
@@ -476,7 +476,7 @@ MUTANTS = {
         "a `preStart` failure is restarted instead of stopping the actor",
     ),
     "exception-stops-instead-of-restarting": (
-        'src/actor/cell.rs',
+        'src/actor/supervision/hooks.rs',
         'match decision {',
         'match { let _ = decision; Directive::Stop } {',
         "every failure stops the child (the old pre-supervision behaviour)",
@@ -501,9 +501,9 @@ MUTANTS = {
     ),
     # --- slice 3b, part 2: OneForOneStrategy, directives, restart limit ---
     "resume-confused-with-restart": (
-        "src/actor/cell.rs",
-        'Directive::Resume => resume_child(&child, &cause),',
-        'Directive::Resume => child.send_system(SystemMessage::Recreate { cause }),',
+        'src/actor/supervision/hooks.rs',
+        'Directive::Resume => resume_child(child, cause),',
+        'Directive::Resume => restart_child(child, cause, false),',
         "the `Resume` directive restarts the child (new instance, state lost) instead of keeping it",
     ),
     "restart-confused-with-resume": (
@@ -570,11 +570,17 @@ MUTANTS = {
     'restart-child-never-suspends-first': (
         'src/actor/supervision/hooks.rs', 'if suspend_first {',
         'if false {', 'a healthy child is restarted without being suspended'),
+    'child-termination-hook-is-not-called': (
+        'src/actor/cell.rs', 'hooks.handle_child_terminated(context, child, &children);',
+        '', '`handleChildTerminated` of a strategy is never called'),
+    'unhandled-failure-is-not-escalated': (
+        'src/actor/cell.rs', 'Ok(false) => self.escalate(child, cause),',
+        'Ok(false) => {}', 'a strategy that returns false from `handleFailure` leaves the child suspended for good'),
     # --- slice 3b-3: Escalate ---
     "escalate-resolved-locally": (
-        "src/actor/cell.rs",
-        "Directive::Escalate => self.escalate(child, cause),",
-        "Directive::Escalate => child.send_system(SystemMessage::Resume { cause: Some(cause) }),",
+        'src/actor/supervision/hooks.rs',
+        'Directive::Escalate => return false,',
+        'Directive::Escalate => resume_child(child, cause),',
         "the parent resolves locally (resumes the child) a failure its decider escalated: the grandparent never hears of it",
     ),
     "escalate-alters-cause": (
@@ -1080,14 +1086,14 @@ MUTANTS = {
     ),
     "decider-failure-ignored": (
         "src/actor/cell.rs",
-        "self.fail(thrown, Some(child), &[]);",
-        "drop((child, thrown));",
+        'Err(thrown) => self.fail(thrown, Some(child), &[]),',
+        'Err(thrown) => drop((child, thrown)),',
         "a decider that throws leaves the failed child suspended forever: its supervisor does not fail",
     ),
     "decider-failure-without-failed-message": (
         "src/actor/cell.rs",
-        "self.fail(thrown, Some(child), &[]);",
-        "self.set_current(None);\n                self.fail(thrown, None, &[]);",
+        'Err(thrown) => self.fail(thrown, Some(child), &[]),',
+        'Err(thrown) => {\n                self.set_current(None);\n                self.fail(thrown, None, &[]);\n            }',
         "a supervisor that failed while deciding forgets the Failed message (preRestart sees none) and suspends the child again",
     ),
     "restart-factory-failure-drops-old-instance": (

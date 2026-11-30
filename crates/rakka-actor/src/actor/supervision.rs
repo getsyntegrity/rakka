@@ -11,7 +11,10 @@ use crate::actor::actor_ref::ActorRef;
 use crate::actor::fault::Throwable;
 
 mod hooks;
-pub(crate) use hooks::{SupervisedChildren, resume_child};
+pub use hooks::{
+    SupervisedChildren, SupervisorHooks, default_handle_failure, default_log_failure,
+    restart_child, resume_child,
+};
 
 /// `SupervisorStrategy.Directive`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -151,50 +154,23 @@ impl AllForOneStrategy {
 pub enum SupervisorStrategy {
     OneForOne(OneForOneStrategy),
     AllForOne(AllForOneStrategy),
+    /// A strategy of one's own (Pekko: a subclass of `SupervisorStrategy`).
+    Custom(Arc<dyn SupervisorHooks>),
 }
 
 impl SupervisorStrategy {
-    pub fn max_nr_of_retries(&self) -> i32 {
-        match self {
-            SupervisorStrategy::OneForOne(s) => s.max_nr_of_retries,
-            SupervisorStrategy::AllForOne(s) => s.max_nr_of_retries,
-        }
+    /// The strategy that `hooks` makes.
+    pub fn custom(hooks: impl SupervisorHooks) -> Self {
+        SupervisorStrategy::Custom(Arc::new(hooks))
     }
 
-    /// The window of the restart limit; `None` is `Duration.Inf`.
-    pub fn within_time_range(&self) -> Option<Duration> {
+    /// The extension points of the strategy, whichever it is.
+    pub(crate) fn hooks(&self) -> &dyn SupervisorHooks {
         match self {
-            SupervisorStrategy::OneForOne(s) => s.within_time_range,
-            SupervisorStrategy::AllForOne(s) => s.within_time_range,
+            SupervisorStrategy::OneForOne(s) => s,
+            SupervisorStrategy::AllForOne(s) => s,
+            SupervisorStrategy::Custom(s) => s.as_ref(),
         }
-    }
-
-    pub fn decide(&self, cause: &Throwable) -> Directive {
-        match self {
-            SupervisorStrategy::OneForOne(s) => (s.decider)(cause),
-            SupervisorStrategy::AllForOne(s) => (s.decider)(cause),
-        }
-    }
-
-    /// `loggingEnabled` of the strategy.
-    pub fn logging_enabled(&self) -> bool {
-        match self {
-            SupervisorStrategy::OneForOne(s) => s.logging_enabled,
-            SupervisorStrategy::AllForOne(s) => s.logging_enabled,
-        }
-    }
-
-    /// `getClass.getName`: the `logClass` of what the strategy logs.
-    pub(crate) fn class_name(&self) -> &'static str {
-        match self {
-            SupervisorStrategy::OneForOne(_) => "org.apache.pekko.actor.OneForOneStrategy",
-            SupervisorStrategy::AllForOne(_) => "org.apache.pekko.actor.AllForOneStrategy",
-        }
-    }
-
-    /// `true` for [`AllForOneStrategy`]: a Restart or Stop affects every child.
-    pub fn is_all_for_one(&self) -> bool {
-        matches!(self, SupervisorStrategy::AllForOne(_))
     }
 }
 
@@ -410,12 +386,12 @@ mod tests {
         let all = AllForOneStrategy::new(-1, default_decider);
         let quiet_one = SupervisorStrategy::from(one.clone().with_logging_enabled(false));
         let quiet_all = SupervisorStrategy::from(all.clone().with_logging_enabled(false));
-        assert!(!quiet_one.logging_enabled() && !quiet_all.logging_enabled());
+        assert!(!quiet_one.hooks().logging_enabled() && !quiet_all.hooks().logging_enabled());
         for (strategy, class) in [(one.into(), "OneForOne"), (all.into(), "AllForOne")] {
             let strategy: SupervisorStrategy = strategy;
-            assert!(strategy.logging_enabled());
+            assert!(strategy.hooks().logging_enabled());
             let expected = format!("org.apache.pekko.actor.{class}Strategy");
-            assert_eq!(strategy.class_name(), expected);
+            assert_eq!(strategy.hooks().strategy_class_name(), expected);
         }
     }
 
@@ -478,10 +454,12 @@ mod tests {
             (SupervisorStrategies::DEFAULT, Directive::Restart),
             (SupervisorStrategies::STOPPING, Directive::Stop),
         ] {
-            let created = strategies.create(name).expect(name);
-            assert!(!created.is_all_for_one() && created.logging_enabled());
-            assert_eq!(created.max_nr_of_retries(), -1, "{name}");
-            assert_eq!(created.decide(&error), expected, "{name}");
+            let Some(SupervisorStrategy::OneForOne(created)) = strategies.create(name) else {
+                panic!("{name} creates a one for one strategy");
+            };
+            assert!(created.logging_enabled);
+            assert_eq!(created.max_nr_of_retries, -1, "{name}");
+            assert_eq!((created.decider)(&error), expected, "{name}");
         }
         assert!(strategies.create("no.SuchStrategy").is_none());
         assert_eq!(
@@ -597,10 +575,7 @@ mod tests {
         let all = AllForOneStrategy::new(-1, default_decider);
         assert_eq!(all.within_time_range, None);
         let all = all.with_within_time_range(Duration::from_secs(2));
-        assert_eq!(
-            SupervisorStrategy::from(all).within_time_range(),
-            Some(Duration::from_secs(2))
-        );
+        assert_eq!(all.within_time_range, Some(Duration::from_secs(2)));
     }
 
     /// `ChildRestartStats` is a public value of Pekko: clones are the same counter, as the references handed to a strategy are.
