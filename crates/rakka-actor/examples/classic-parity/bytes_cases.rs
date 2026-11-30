@@ -457,7 +457,7 @@ impl Interp for BuilderInterp {
             "bytes" => b.put_bytes(&hex(t[1])),
             "bytesr" => b.put_bytes_range(&hex(t[1]), parse(t[2]), parse(t[3]))?,
             "append" => b.append(&rope(t, 1)),
-            "addall" => b.add_all(hex(t[1])),
+            "addall" | "addarray" => b.add_all(hex(t[1])),
             "shorts" => b.put_shorts(&ints::<i16>(t, 2), order(t[1])),
             "ints" => b.put_ints(&ints::<i32>(t, 2), order(t[1])),
             "intsr" => {

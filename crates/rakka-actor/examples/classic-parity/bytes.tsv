@@ -89,3 +89,4 @@ ST-10 seeded script 17 over every operation of the unsynchronized stream	stream	
 BU-09 a negative putLongPart takes bytes back	builder	byte 1;byte 2;byte 3;longpart 7 -1 BE;len;result;len;byte 4;result;longpart 7 -1 LE;len;isempty;nonempty;result
 BU-10 taking back past what was written breaks result	builder	byte 1;longpart 7 -3 BE;isempty;nonempty;result;append x0909;isempty;result;clear;byte 2;len;result
 BU-11 bytes already handed to a result are not taken back	builder	append x0909;longpart 7 -1 BE;len;result;clear;byte 1;result;longpart 7 -1 LE;len;isempty;result
+BU-12 an array added in one go is its own segment	builder	addarray x0102;longpart 7 -1 BE;len;result;clear;longpart 7 -1 BE;addarray x0102;len;result;clear;byte 9;addarray x0102;longpart 7 -1 BE;len;result;clear;addarray x;longpart 7 -1 BE;isempty

@@ -1028,6 +1028,7 @@ uc-0574	util-core	EX-08 ConfigurationException chain of 200000 causes
 uc-0575	util-core	BU-09 a negative putLongPart takes bytes back
 uc-0576	util-core	BU-10 taking back past what was written breaks result
 uc-0577	util-core	BU-11 bytes already handed to a result are not taken back
+uc-0580	util-core	BU-12 an array added in one go is its own segment
 ch-0001	config-hocon	FB-01 receiver scalar wins over fallback scalar
 ch-0002	config-hocon	FB-02 objects merge key by key, receiver wins on conflict
 ch-0003	config-hocon	FB-03 scalar in receiver replaces object in fallback
