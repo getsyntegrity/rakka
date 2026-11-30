@@ -200,3 +200,4 @@ slice/classic-s100-divergent-3-review	-	-	added-array-goes-to-the-temporary-arra
 slice/classic-s100-divergent-4-review	-	-	drop-to-sends-from-the-destination	none	not run (Q-X-23); expected to be killed by uc-0579: expected, not executed	PENDING
 slice/classic-s100-divergent-4-strict	-	-	none (documentation)	none	not run (Q-X-23); no code change	PENDING
 slice/classic-s100-divergent-4-multiline	-	-	none (documentation)	none	not run (Q-X-23); no code change	PENDING
+slice/classic-s100-divergent-4-literals	-	-	none (documentation)	none	not run (Q-X-23); no code change	PENDING

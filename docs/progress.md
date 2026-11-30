@@ -7,16 +7,16 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 
 | Módulo | En alcance | done | partial | pending | removed_upstream | excluded | % done | % done + partial |
 |---|---|---|---|---|---|---|---|---|
-| Classic (`rakka-actor`) | 520 | 95 | 111 | 308 | 6 | 5 | 18.3 % | 39.6 % |
+| Classic (`rakka-actor`) | 520 | 93 | 113 | 308 | 6 | 5 | 17.9 % | 39.6 % |
 | Typed (`rakka-actor-typed`) | 260 | 0 | 0 | 260 | 0 | 0 | 0.0 % | 0.0 % |
-| **Total** | 780 | 95 | 111 | 568 | 6 | 5 | 12.2 % | 26.4 % |
+| **Total** | 780 | 93 | 113 | 568 | 6 | 5 | 11.9 % | 26.4 % |
 
 ## Por ola
 
 | Ola | En alcance | done | partial | pending | removed_upstream | excluded | % done | % done + partial |
 |---|---|---|---|---|---|---|---|---|
 | 0 - valores sin runtime | 57 | 42 | 14 | 1 | 0 | 4 | 73.7 % | 98.2 % |
-| 1 - configuracion, eventos y scheduler | 69 | 20 | 33 | 16 | 0 | 1 | 29.0 % | 76.8 % |
+| 1 - configuracion, eventos y scheduler | 69 | 18 | 35 | 16 | 0 | 1 | 26.1 % | 76.8 % |
 | 2 - nucleo del runtime Classic | 134 | 29 | 48 | 57 | 0 | 0 | 21.6 % | 57.5 % |
 | 3 - sistema, proveedor, referencias y extensiones | 45 | 4 | 14 | 27 | 0 | 0 | 8.9 % | 40.0 % |
 | 4 - patrones, routers y logging | 81 | 0 | 0 | 80 | 1 | 0 | 0.0 % | 0.0 % |
@@ -36,7 +36,7 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 | P04 UTIL-BYTES | 0 | 9 | 3 | 6 | 0 | 0 | 0 | 33.3 % | 100.0 % | sí |
 | P05 UTIL-GLOB | 0 | 1 | 1 | 0 | 0 | 0 | 0 | 100.0 % | 100.0 % | sí |
 | P06 UTIL-PLATAFORMA | 0 | 8 | 4 | 3 | 1 | 0 | 0 | 50.0 % | 87.5 % | sí |
-| P07 CFG-HOCON | 1 | 12 | 3 | 9 | 0 | 0 | 0 | 25.0 % | 100.0 % | parcial |
+| P07 CFG-HOCON | 1 | 12 | 1 | 11 | 0 | 0 | 0 | 8.3 % | 100.0 % | parcial |
 | P08 CFG-AJUSTES | 1 | 10 | 1 | 9 | 0 | 0 | 0 | 10.0 % | 100.0 % | no |
 | P09 CFG-ENTORNO | 1 | 3 | 0 | 3 | 0 | 0 | 0 | 0.0 % | 100.0 % | no |
 | P10 CFG-DEPLOY | 1 | 3 | 1 | 2 | 0 | 0 | 0 | 33.3 % | 100.0 % | no |
@@ -124,7 +124,7 @@ Un área figura como comparada cuando se contrastaron las aserciones de cada una
 |---|---|---|---|---|---|---|---|---|---|
 | AC-ASK | 30 | 0 | 0 | 30 | 0 | 0 | 0.0 % | 0.0 % | no |
 | AC-CELL | 39 | 8 | 20 | 11 | 0 | 0 | 20.5 % | 71.8 % | sí |
-| AC-CFG | 29 | 4 | 22 | 3 | 0 | 0 | 13.8 % | 89.7 % | no |
+| AC-CFG | 29 | 3 | 23 | 3 | 0 | 0 | 10.3 % | 89.7 % | no |
 | AC-CS | 15 | 0 | 0 | 15 | 0 | 0 | 0.0 % | 0.0 % | no |
 | AC-DSP | 25 | 0 | 3 | 22 | 0 | 0 | 0.0 % | 12.0 % | sí |
 | AC-DW | 13 | 8 | 3 | 2 | 0 | 0 | 61.5 % | 84.6 % | sí |
@@ -142,7 +142,7 @@ Un área figura como comparada cuando se contrastaron las aserciones de cada una
 | AC-SUP | 22 | 7 | 11 | 4 | 0 | 0 | 31.8 % | 81.8 % | sí |
 | AC-SYS | 27 | 2 | 5 | 19 | 1 | 0 | 7.4 % | 25.9 % | sí |
 | AC-TK | 27 | 0 | 0 | 27 | 0 | 0 | 0.0 % | 0.0 % | no |
-| AC-UTIL | 65 | 44 | 15 | 6 | 0 | 4 | 67.7 % | 90.8 % | sí |
+| AC-UTIL | 65 | 43 | 16 | 6 | 0 | 4 | 66.2 % | 90.8 % | sí |
 | AT-ADP | 13 | 0 | 0 | 13 | 0 | 0 | 0.0 % | 0.0 % | no |
 | AT-ASK | 4 | 0 | 0 | 4 | 0 | 0 | 0.0 % | 0.0 % | no |
 | AT-BEH | 26 | 0 | 0 | 26 | 0 | 0 | 0.0 % | 0.0 % | no |
@@ -181,11 +181,11 @@ Cada fila del inventario figura en exactamente una categoría; las excluidas est
 
 | Categoría | Classic | Typed | Total |
 |---|---|---|---|
-| Done con implementación propia (migradas) | 88 | 0 | 88 |
+| Done con implementación propia (migradas) | 86 | 0 | 86 |
 | Done sin implementación propia: eliminado en 2.0.0 | 4 | 0 | 4 |
 | Done sin implementación propia: equivalencia documentada | 3 | 0 | 3 |
 | Retiradas en upstream (no cuentan como done) | 6 | 0 | 6 |
-| Parciales | 111 | 0 | 111 |
+| Parciales | 113 | 0 | 113 |
 | Pendientes | 308 | 260 | 568 |
 | Excluidas por el Owner (no aplicables) | 5 | 0 | 5 |
 

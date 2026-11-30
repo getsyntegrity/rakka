@@ -6,7 +6,7 @@ Registrada en `owner-decisions.tsv` (2026-11-28): «Autorizo aplicar el criterio
 Resultados transmitidos por el agente coordinador (el agente que implementa no hizo ni leyó las revisiones): una primera revisión independiente concluyó que AC-CFG-017.3, .4 y .5 pueden pasar a `done`, y AC-CFG-017.2 sólo después de grabar la unidad `m`. La unidad `m` se grabó después (`co-0057` a `co-0063`). La última revisión independiente (transmitida por el agente coordinador) concluyó que AC-CFG-017.2, .3, .4 y .5 pueden estar `done`. Q-CFG-38 está registrada en `owner-decisions.tsv` (2026-11-28).
 
 Los casos `DUR-*`, `SIZE-*`, `BOOL-*`, `SPECIAL-*`, `REF-*` y `KEY` están en `tests/oracle/config-hocon.golden` y grabados como
-`ch-*`; los `co-*`, en `cases/oracle-config-origin.jsonl`. AC-UTIL-002.4, la otra dependencia, está `done`.
+`ch-*`; los `co-*`, en `cases/oracle-config-origin.jsonl`. AC-UTIL-002.4, la otra dependencia, estaba `done` al cerrar estas filas; es `partial` desde el 2026-11-30 (origen de varias líneas y ruta a través de un escalar, ver su nota).
 `co-0055` y `co-0056` coinciden sin cambiar producción: son evidencia, no un RED.
 
 ## AC-CFG-017.2: `partial` (2026-11-30; la tabla describe el cierre anterior)
@@ -70,9 +70,9 @@ Diferencias de origen de texto conocidas y sin caso grabado: una cadena de comil
 | Q-CFG-14, includes de classpath, `url`, `file` | ninguna cláusula de la fila usa `include` |
 | Q-CFG-16, sobrescritura por variables con prefijo | la fila usa `${VAR}` y `${?VAR}`, no la sobrescritura por prefijo |
 
-## AC-CFG-017.5: `done`
+## AC-CFG-017.5: `partial` (2026-11-30; la tabla describe el cierre anterior)
 
-Diferencias de origen de texto conocidas y sin caso grabado: una cadena de comillas triples de varias líneas lleva en Typesafe Config la línea donde termina (Rust, donde empieza); un objeto o lista unidos de varias líneas son `String: a-b` (Rust, una sola línea). Un error sobre un valor así las muestra. Esta fila sigue `done`: su contrato nombra los literales como texto y ninguna forma de varias líneas. Es una lectura de su contrato, no una exclusividad demostrada de AC-CFG-017.7: Q-CFG-15 (preservar el origen) alcanza a cualquier error.
+Diferencias de origen de texto conocidas y sin caso grabado: una cadena de comillas triples de varias líneas lleva en Typesafe Config la línea donde termina (Rust, donde empieza); un objeto o lista unidos de varias líneas son `String: a-b` (Rust, una sola línea). Un error sobre un valor así las muestra. **No pertenecen exclusivamente a AC-CFG-017.7**: un valor de varias líneas llega a los getters de estos literales (`x = """infinite` y salto de línea antes de `"""`: `String: 2` en Java, `String: 1` en Rakka), y las cubren la condición de esta fila sobre los mensajes de error y Q-CFG-15. Por eso es `partial` (medido con JDK 17, sin caso grabado).
 
 | Cláusula | Fuente | Aserción o caso |
 |---|---|---|

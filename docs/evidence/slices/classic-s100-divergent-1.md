@@ -1,4 +1,4 @@
-# Unicode white space in the configuration parser (rows still `done`: AC-CFG-017.2, .4, .5, AC-UTIL-002.4)
+# Unicode white space in the configuration parser (AC-CFG-017.2, .4, .5, AC-UTIL-002.4; all four `partial` since 2026-11-30 for the error origin, see their notes)
 
 Found by the audit of the `done` rows (2026-11-30). Typesafe Config 1.4.9 trims, around unquoted tokens, keys, substitution
 paths and getter paths, exactly: U+0009, U+000B..000D, U+001C..001F, U+0020, U+00A0, U+1680, U+2000..200A, U+2028, U+2029,
