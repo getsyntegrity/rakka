@@ -10,6 +10,9 @@ use std::time::{Duration, Instant};
 use crate::actor::actor_ref::ActorRef;
 use crate::actor::fault::Throwable;
 
+mod hooks;
+pub(crate) use hooks::{SupervisedChildren, resume_child};
+
 /// `SupervisorStrategy.Directive`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Directive {

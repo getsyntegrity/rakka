@@ -20,7 +20,9 @@ use crate::actor::props::{
 };
 use crate::actor::receive_timeout::{ReceiveTimeout, ReceiveTimer, influences_receive_timeout};
 use crate::actor::repointable::{PushPolicy, RepointableActorRef};
-use crate::actor::supervision::{ChildRestartStats, Directive, SupervisorStrategy};
+use crate::actor::supervision::{
+    ChildRestartStats, Directive, SupervisedChildren, SupervisorStrategy, resume_child,
+};
 use crate::actor::system::SystemInner;
 use crate::actor::validate_path_element;
 use crate::actor::watching::{CustomTermination, check_watching_same};
@@ -1239,7 +1241,7 @@ impl ActorCell {
         };
         self.log_failure(&strategy, &child, &cause, decision);
         match decision {
-            Directive::Resume => child.send_system(SystemMessage::Resume { cause: Some(cause) }),
+            Directive::Resume => resume_child(&child, &cause),
             Directive::Restart => self.process_failure(true, child, cause, &strategy),
             Directive::Stop => self.process_failure(false, child, cause, &strategy),
             Directive::Escalate => self.escalate(child, cause),
@@ -1288,8 +1290,7 @@ impl ActorCell {
             catch_unwind(AssertUnwindSafe(|| publish(&self.system.events))).map_err(drop_guarded);
     }
 
-    /// `processFailure`: a restart is only granted while every affected child is within its limit, otherwise they are stopped.
-    /// OneForOne affects the failed child; AllForOne affects all children, for Restart and for Stop alike.
+    /// `processFailure` of the strategy.
     fn process_failure(
         self: &Arc<Self>,
         restart: bool,
@@ -1297,36 +1298,32 @@ impl ActorCell {
         cause: Throwable,
         strategy: &SupervisorStrategy,
     ) {
-        let affected = if strategy.is_all_for_one() {
-            self.children.lock().unwrap().children()
-        } else {
-            vec![child.clone()]
-        };
-        let (max, within) = (strategy.max_nr_of_retries(), strategy.within_time_range());
-        // `children.forall(_.requestRestartPermission(...))` short-circuits at the first refusal
-        let granted = restart && {
-            let mut st = self.st.lock().unwrap();
-            affected.iter().all(|k| {
-                st.restart_stats
-                    .entry(k.clone())
-                    .or_insert_with(|| ChildRestartStats::new(k.clone()))
-                    .request_restart_permission(max, within)
-            })
-        };
-        if granted {
-            for k in &affected {
-                if *k != child {
-                    k.send_system(SystemMessage::Suspend); // `restartChild(suspendFirst = true)` for the healthy ones
-                }
-                k.send_system(SystemMessage::Recreate {
-                    cause: cause.clone(),
-                });
+        let stats = self.restart_stats_of(&child);
+        let children = self.supervised_children();
+        let context = &mut ActorContext { cell: self };
+        match strategy {
+            SupervisorStrategy::OneForOne(s) => {
+                s.process_failure(context, restart, &child, &cause, &stats, &children);
             }
-        } else {
-            for k in &affected {
-                self.stop_actor(k);
+            SupervisorStrategy::AllForOne(s) => {
+                s.process_failure(context, restart, &child, &cause, &stats, &children);
             }
         }
+    }
+
+    fn supervised_children(self: &Arc<Self>) -> SupervisedChildren {
+        SupervisedChildren { cell: self.clone() }
+    }
+
+    /// The restart statistics of a child of this actor.
+    pub(crate) fn restart_stats_of(&self, child: &ActorRef) -> ChildRestartStats {
+        self.st
+            .lock()
+            .unwrap()
+            .restart_stats
+            .entry(child.clone())
+            .or_insert_with(|| ChildRestartStats::new(child.clone()))
+            .clone()
     }
 
     /// `Escalate` (`handleFailure` returns false, so the supervisor rethrows the child's exception and `handleInvokeFailure` runs for it):

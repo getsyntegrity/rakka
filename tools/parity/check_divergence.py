@@ -502,14 +502,14 @@ MUTANTS = {
     # --- slice 3b, part 2: OneForOneStrategy, directives, restart limit ---
     "resume-confused-with-restart": (
         "src/actor/cell.rs",
-        "Directive::Resume => child.send_system(SystemMessage::Resume { cause: Some(cause) }),",
-        "Directive::Resume => child.send_system(SystemMessage::Recreate { cause }),",
+        'Directive::Resume => resume_child(&child, &cause),',
+        'Directive::Resume => child.send_system(SystemMessage::Recreate { cause }),',
         "the `Resume` directive restarts the child (new instance, state lost) instead of keeping it",
     ),
     "restart-confused-with-resume": (
-        'src/actor/cell.rs',
-        '                k.send_system(SystemMessage::Recreate {\n                    cause: cause.clone(),\n                });',
-        '                k.send_system(SystemMessage::Resume {\n                    cause: Some(cause.clone()),\n                });',
+        'src/actor/supervision/hooks.rs',
+        'child.send_system(SystemMessage::Recreate {\n        cause: cause.clone(),\n    });',
+        'child.send_system(SystemMessage::Resume {\n        cause: Some(cause.clone()),\n    });',
         "the `Restart` directive resumes the child (no restart hooks, state kept) instead of replacing it",
     ),
     "restart-limit-allows-one-more": (
@@ -532,8 +532,8 @@ MUTANTS = {
     ),
     "restart-counter-shared-by-siblings": (
         'src/actor/cell.rs',
-        '.entry(k.clone())\n                    .or_insert_with(|| ChildRestartStats::new(k.clone()))',
-        '.entry(self.self_ref())\n                    .or_insert_with(|| ChildRestartStats::new(k.clone()))',
+        '.entry(child.clone())\n            .or_insert_with(|| ChildRestartStats::new(child.clone()))',
+        '.entry(self.self_ref())\n            .or_insert_with(|| ChildRestartStats::new(child.clone()))',
         "all children share one restart counter instead of having one each",
     ),
     # --- withinTimeRange (AC-SUP-006.2) ---
@@ -562,11 +562,14 @@ MUTANTS = {
         "a window longer than `Int.MaxValue` milliseconds is not capped (killed by a unit test, see UNIT_MUTANTS)",
     ),
     "strategy-window-is-ignored": (
-        "src/actor/cell.rs",
-        ".request_restart_permission(max, within)",
-        ".request_restart_permission(max, None)",
+        'src/actor/supervision/hooks.rs',
+        '&& stats.request_restart_permission(self.max_nr_of_retries, self.within_time_range)',
+        '&& stats.request_restart_permission(self.max_nr_of_retries, None)',
         "the supervisor never applies `withinTimeRange`",
     ),
+    'restart-child-never-suspends-first': (
+        'src/actor/supervision/hooks.rs', 'if suspend_first {',
+        'if false {', 'a healthy child is restarted without being suspended'),
     # --- slice 3b-3: Escalate ---
     "escalate-resolved-locally": (
         "src/actor/cell.rs",
@@ -601,15 +604,15 @@ MUTANTS = {
     ),
     # --- slice 3b-5: AllForOneStrategy ---
     "all-for-one-degrades-to-one-for-one": (
-        "src/actor/cell.rs",
-        "let affected = if strategy.is_all_for_one() {",
-        "let affected = if false {",
+        'src/actor/supervision/hooks.rs',
+        'let affected = children.stats();',
+        'let affected: Vec<_> = children.stats().into_iter().filter(|s| s.child() == child).collect();',
         "AllForOne behaves like OneForOne: only the failed child is restarted or stopped",
     ),
     "all-for-one-stop-only-failed": (
-        "src/actor/cell.rs",
-        "            for k in &affected {\n                self.stop_actor(k);\n            }\n",
-        "            self.stop_actor(&child);\n",
+        'src/actor/supervision/hooks.rs',
+        '                context.stop(stats.child());\n',
+        '                if stats.child() == child {\n                    context.stop(stats.child());\n                }\n',
         "under AllForOne a Stop (or an exhausted restart limit) stops only the failed child, the healthy sibling survives",
     ),
     # --- consolidation: JDK 17 oracle and the &str input domain (decisions Q-X-16, Q-X-17) ---
