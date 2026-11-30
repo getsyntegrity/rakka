@@ -251,7 +251,8 @@ fn a_killed_root_guardian_is_logged_by_the_bubble_walker_and_the_system_never_re
 }
 
 /// `Guardian.preRestart` and `SystemGuardian.preRestart` are empty ("guardian MUST NOT lose its children during restart"). The root
-/// never restarts them, so the `Recreate` is sent directly.
+/// never restarts them, so the `Suspend` and `Recreate` of a restart are sent directly (without the `Suspend` the restart
+/// fails the assertion of `faultRecreate`).
 #[test]
 fn a_restarted_user_or_system_guardian_keeps_its_children() {
     let system = ActorSystem::create("keeps").unwrap();
@@ -264,6 +265,7 @@ fn a_restarted_user_or_system_guardian_keeps_its_children() {
         wait_until("the child to start", || {
             seen.started.load(Ordering::SeqCst) == 1
         });
+        guardian.self_ref().send_system(SystemMessage::Suspend);
         guardian.self_ref().send_system(SystemMessage::Recreate {
             cause: Throwable::illegal_state("restart"),
         });

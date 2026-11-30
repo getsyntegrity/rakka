@@ -1,0 +1,1 @@
+double | x = "0x1.fffffffffffff8p1023" -> ok Infinity

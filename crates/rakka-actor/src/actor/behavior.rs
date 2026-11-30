@@ -19,6 +19,16 @@ impl<T: Any> ActorAsAny for T {
     }
 }
 
+/// `Actor.emptyBehavior`: a behavior that handles no message, for [`ActorContext::become_behavior`].
+pub fn empty_behavior<A: Actor>(_: &mut A, _: &mut ActorContext, _: &AnyMessage) -> bool {
+    false
+}
+
+/// `Actor.ignoringBehavior`: a behavior that consumes every message and does nothing with it.
+pub fn ignoring_behavior<A: Actor>(_: &mut A, _: &mut ActorContext, _: &AnyMessage) -> bool {
+    true
+}
+
 /// The actor is not of the type the behavior was written for.
 struct WrongActorType(&'static str);
 
@@ -122,6 +132,11 @@ pub(crate) struct BehaviorStack {
 pub(crate) struct NoActorYet;
 
 impl BehaviorStack {
+    /// `emptyBehaviorStack`: no instance was made yet, or its fields were cleared.
+    pub(crate) fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
     /// The behavior to run; `None` for the actor's own `receive`.
     pub(crate) fn current(&self) -> Option<Behavior> {
         match self.entries.last() {
