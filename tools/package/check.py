@@ -47,6 +47,7 @@ for i, r in rows.items():
         check(removal is not None, f"{i}: impl=removed_upstream needs the removal marker")
         check(r["validation"] == "documented", f"{i}: impl=removed_upstream needs validation=documented")
         check(found is None, f"{i}: a removed row cannot carry a closure marker")
+        check("EXCLUIDA (autorizada" not in r["notes"], f"{i}: a removed row cannot also be excluded")
         if removal and not upstream_unusable:
             problem = removal_evidence_problem(r, "upstream/pekko")
             check(problem is None, f"{i}: {problem}")

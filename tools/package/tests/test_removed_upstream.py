@@ -108,15 +108,29 @@ class RemovedUpstream(PackageSandbox):
         self.set_row("AC-ASK-016", impl="removed_upstream", validation="documented", notes=MARKER)
         self.assertIn("AC-ASK-016: contract-map.tsv does not show it as removed upstream (regenerate it)", self.check_output())
 
+    def test_check_rejects_a_removed_row_that_is_also_excluded(self):
+        self.set_row("AC-SYS-021", notes=MARKER + " EXCLUIDA (autorizada por el Owner)")
+        self.assertIn("AC-SYS-021: a removed row cannot also be excluded", self.check_output())
+
     def test_applying_a_comparison_keeps_a_removed_row(self):
         os.makedirs(os.path.join(self.root, "cases"))
         compare = os.path.join(self.root, "compare")
         os.makedirs(compare)
         self.write("compare/sys.tsv", "row_id\tstatus\tcovered\tmissing\tcases\topen_q\tnote\nAC-SYS-021\tpending\t-\tall\t-\t-\t-\n")
+        self.set_row("AC-SYS-021", validation="oracle")  # so that only removed_upstream can keep the row
         before = self.fields(INVENTORY, "AC-SYS-021")
         subprocess.run([sys.executable, "-I", os.path.join(self.root, "tools/parity/apply_comparison.py"), compare, "--apply"],
                        check=True, capture_output=True, text=True)
         self.assertEqual(before, self.fields(INVENTORY, "AC-SYS-021"))
+
+
+class RemovedRowsInTheTraceabilityMatrix(unittest.TestCase):
+    def test_a_removed_row_has_no_rust_code(self):
+        tool = os.path.join(REPO, "tools/parity/reconcile_matrix.py")
+        matrix = subprocess.run([sys.executable, "-I", tool, "--before", os.path.join(REPO, INVENTORY)], check=True,
+                                capture_output=True, text=True).stdout
+        code = {line.split("\t")[0]: line.split("\t")[2] for line in matrix.splitlines()}
+        self.assertEqual(("-", "-"), (code["AC-SYS-021"], code["AC-EVT-021"]))
 
 
 class RemovalEvidence(unittest.TestCase):
