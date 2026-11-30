@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 320 decisiones: 0 bloqueantes, 194 propuestas, 82 aceptadas, 41 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 321 decisiones: 0 bloqueantes, 195 propuestas, 82 aceptadas, 41 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -1306,6 +1306,16 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Alternativas:** (a) mantener la estrategia por defecto / (b) reproducir el NullPointerException de Pekko como fallo del supervisor
 - **Recomendación:** (a), conducta actual. La diferencia sale de leer la fuente de Pekko (`actor.supervisorStrategy` con `actor` nulo, FaultHandling.scala:314): no hay caso del oráculo ni un camino reproducido que llegue ahí. Venía anotada sin número en AC-SUP-001; es de handleFailure (AC-SUP-002). Mientras no se responda, AC-SUP-002 no puede cerrar ese comportamiento
 - **Filas afectadas:** AC-SUP-002
+- **Unidades afectadas:** SUP
+- **Origen:** classic-cell
+
+### Q-SUP-17 — restart_child sin causa (Pekko permite restartChild(child, null, ..) desde una estrategia propia)
+
+- **Estado:** propuesta (sin decisión del Owner)
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/FaultHandling.scala:447-453 ; actor/src/main/scala/org/apache/pekko/actor/Actor.scala:224-247 ; crates/rakka-actor/src/actor/supervision/hooks.rs `restart_child`
+- **Alternativas:** (a) la causa es obligatoria (`&Throwable`) / (b) causa opcional en `restart_child` y en `pre_restart`/`post_restart`
+- **Recomendación:** (a), conducta actual: (b) cambia la firma de los ganchos de `Actor` para un caso que ninguna estrategia de Pekko produce
+- **Filas afectadas:** AC-SUP-013
 - **Unidades afectadas:** SUP
 - **Origen:** classic-cell
 

@@ -28,3 +28,36 @@ with_max_nr_of_retries`, `SupervisorStrategy::within_time_range`, `supervision::
 
 Mutants registered, not run: `closed-window-refuses-the-restart`, `closed-window-is-never-reopened`,
 `window-without-a-limit-allows-none`, `window-is-not-capped`, `strategy-window-is-ignored`; the restart-limit patterns moved.
+
+## Slice 2: Q-SUP-11 (d); AC-SUP-013, AC-SUP-020, AC-CELL-007.2, AC-CELL-015.2 close
+
+`SupervisorStrategy::Custom(Arc<dyn SupervisorHooks>)`. The built-in strategies implement the same trait, so the cell has
+one path for the three. Scala's `super` is a call to a held strategy or to `default_handle_failure` / `default_log_failure`.
+
+| Clause | Pekko | Rakka | Tests (`tests/classic_custom_strategy*.rs`) | Cases |
+|---|---|---|---|---|
+| `decider`, with the failed child as `sender()` (SUP-013 A2) | `FaultHandling.scala:331`, `dungeon/FaultHandling.scala:306` | `SupervisorHooks::decide` | `the_decider_sees_the_failed_child_as_sender` | `sup-hooks-sender` |
+| `handleFailure`, false escalates the very cause (A3) | `FaultHandling.scala:365-392` | `handle_failure`, `default_handle_failure` | `a_death_pact_reaches_..`, `restart_resume_escalate_..` | `sup-hooks-death-pact`, `sup-hooks-escalate-and-throw` |
+| `processFailure` with statistics and all children | `FaultHandling.scala:343,554-565,667-679` | `process_failure`, `ChildRestartStats`, `SupervisedChildren` | `every_failure_goes_through_..` | `sup-hooks-order` |
+| `logFailure`, `loggingEnabled` | `FaultHandling.scala:394-427` | `log_failure`, `logging_enabled` | `logging_enabled_decides_..`, same | `sup-hooks-order` |
+| `resumeChild`, `restartChild` are not overridable | `FaultHandling.scala:434-453` | `resume_child`, `restart_child` | `restart_resume_escalate_..` | `sup-hooks-escalate-and-throw` |
+| what a hook throws is the supervisor's failure | `dungeon/FaultHandling.scala:305-325` | `cell.rs` `handle_failure`, `run_hook` | `restart_resume_escalate_..` | `sup-hooks-escalate-and-throw` |
+| `handleChildTerminated` after the child left, may create one with the same name (SUP-013 A1, CELL-015.2) | `dungeon/FaultHandling.scala:327-345` | `handle_child_terminated` | `handle_child_terminated_can_create_..` | `sup-hooks-similar-kid` |
+| what it throws is `Error` "handleChildTerminated failed" (SUP-020 A1, CELL-015.2 A2) | `dungeon/FaultHandling.scala:334-340`, `SupervisorMiscSpec.scala:160-162` | `cell.rs` `handle_child_terminated` | same | `sup-hooks-similar-kid`; `st-*` (the pending action goes on) |
+| not called without an instance (the `Creation` wait) | `dungeon/FaultHandling.scala:335` | `current_strategy` returns `None` | `classic_supervision_specs.rs` (6 creation attempts, CELL-015.2 A1) | `cc-*` |
+| a restart that waits still takes new children, which survive it (CELL-007.2) | `dungeon/Children.scala:181-188`, `ChildrenContainer.scala:150-226` | `Children::Terminating` | none beyond the case | `sup-hooks-kid-during-restart` |
+
+RED: `cargo test -p rakka-actor --test classic_custom_strategy`: `E0432 unresolved imports SupervisedChildren,
+SupervisorHooks, restart_child, resume_child`, `E0425 default_handle_failure`. GREEN: 6 passed.
+
+Public API. **Breaking**: `SupervisorStrategy` has a third variant (exhaustive matches), and its methods
+`max_nr_of_retries`, `decide`, `logging_enabled`, `is_all_for_one` are gone: a `Custom` strategy cannot answer them; the
+fields of `OneForOneStrategy` / `AllForOneStrategy` carry the same values. No consumer outside the crate's own tests.
+Additive: `SupervisorStrategy::custom`, `supervision::{SupervisorHooks, SupervisedChildren, default_handle_failure,
+default_log_failure, restart_child, resume_child}`. A hook keeps state in interior mutability (the strategy is shared).
+
+Not ported: `restartChild(child, null, ..)` (the cause is `&Throwable`): proposed Q-SUP-17. The `logClass` of what a custom
+strategy logs is `strategy_class_name()` (default `org.apache.pekko.actor.SupervisorStrategy`), not a JVM subclass name.
+
+Mutants registered, not run: `child-termination-hook-is-not-called`, `unhandled-failure-is-not-escalated`,
+`restart-child-never-suspends-first`; twelve patterns moved from `cell.rs` to the hooks.

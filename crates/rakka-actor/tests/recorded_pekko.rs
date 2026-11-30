@@ -62,6 +62,8 @@ mod structures_cases;
 mod supervision_cases;
 #[path = "../examples/classic-parity/supervision_hooks_cases.rs"]
 mod supervision_hooks_cases;
+#[path = "../examples/classic-parity/supervision_hooks_children_cases.rs"]
+mod supervision_hooks_children_cases;
 #[path = "../examples/classic-parity/text_escape.rs"]
 mod text_escape;
 #[path = "../examples/classic-parity/util_core_cases.rs"]
@@ -204,7 +206,7 @@ fn recorded_lifecycle_cases_match_pekko() {
 #[test]
 fn recorded_supervision_cases_match_pekko() {
     let all = cases(&["supervision"]);
-    assert!(all.len() >= 10, "recorded cases not found: {}", all.len());
+    assert!(all.len() >= 13, "recorded cases not found: {}", all.len());
     for c in &all {
         let got = supervision_cases::run(&c.stdin).map(|line| line + "\n");
         assert_eq!(got.unwrap(), c.stdout, "case {}", c.name);
