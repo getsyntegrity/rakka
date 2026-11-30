@@ -3144,6 +3144,21 @@ MUTANTS = {
         'if !(LogLevel::ERROR..=LogLevel::DEBUG).contains(&level) {',
         'if false && !(LogLevel::ERROR..=LogLevel::DEBUG).contains(&level) {',
         'notifyLog of an unsupported level does not throw (la-* LF-NOTIFY-UNSUPPORTED)'),
+    'unhandled-debug-names-the-sender-as-source': (
+        'src/event/unhandled_forwarder.rs',
+        'log_source: recipient.path().to_string(),',
+        'log_source: sender.path().to_string(),',
+        'the Debug of an unhandled message has the sender as logSource (uf-*)'),
+    'unhandled-debug-flag-is-ignored': (
+        'src/actor/system.rs',
+        'if sys.settings.debug_unhandled {',
+        'if false {',
+        'pekko.actor.debug.unhandled starts no forwarder (uf-0001, uf-0006)'),
+    'top-level-actors-log-as-local-refs': (
+        'src/actor/repointable.rs',
+        '"org.apache.pekko.actor.RepointableActorRef"',
+        '"org.apache.pekko.actor.LocalActorRef"',
+        'the logClass of a top-level actor is LocalActorRef (uf-0002)'),
     'dropped-messages-are-not-among-all-dead-letters': (
         'src/event/mod.rs',
         'let channels = [Channel::Dropped, Channel::AllDeadLetters];',

@@ -66,3 +66,20 @@ New: `event::Dropped { message, reason, sender: Option<ActorRef>, recipient }`, 
 `EventStream::publish_dropped` (`actor/ActorRef.scala:594-603`; `tests/classic_dropped.rs`, RED: unresolved import). Whoever
 discards a message (AC-UTIL-010) publishes it with `publish_dropped`; `Dropped::apply` without a sender is `sender: None`.
 Missing: `WrappedMessage.unwrap`, the user's `DeadLetterSuppression` (Q-EVT-9), selections (Q-REF-10), a recorded `Dropped`.
+
+## AC-EVT-010: partial
+
+| Clause | Pekko | Rakka | Test / recorded case |
+|---|---|---|---|
+| `UnhandledMessage` published on the stream, one of `AllDeadLetters` | `actor/Actor.scala:297-302,661` | `publish_unhandled` | `uh-all-dead-letters`, `unh-*` |
+| `debug.unhandled` starts `/system/UnhandledMessageForwarder`, otherwise nothing | `event/Logging.scala:164-176` | `forward_unhandled_as_debug` | `uf-0005`..`uf-0007` |
+| `Debug(recipient path, recipient.getClass, "unhandled message from <sender>: <msg>")` | `:168-170` | `UnhandledForwarder`, `java_class` | `uf-0001`..`uf-0004`; `classic_unhandled_debug.rs` (RED: timeout) |
+| A3 Warning | `testkit/.../TestEventListener.scala:582-584` | none | AC-TK-005.3 A7 (Q-X-30) |
+
+Missing: `<msg>` of a message of any other type (Q-EVT-10, proposed); `WrappedMessage` (AC-EVT-008).
+API: `Settings` gained the public field `debug_unhandled` (**incompatible** for a struct literal naming every field);
+`EventStream::publish_unhandled` is now public.
+
+## AC-EVT-012: stays pending
+
+A1-A3 need loggers (AC-EVT-011) and per-actor MDC (AC-EVT-014); A4 needs serialization with `serialize-messages`.

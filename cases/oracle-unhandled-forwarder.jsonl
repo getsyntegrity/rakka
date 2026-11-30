@@ -1,0 +1,7 @@
+{"name": "uf-0001", "args": ["unhandled-forwarder-case"], "stdin": "UF-PUBLISHED"}
+{"name": "uf-0002", "args": ["unhandled-forwarder-case"], "stdin": "UF-TOP-LEVEL"}
+{"name": "uf-0003", "args": ["unhandled-forwarder-case"], "stdin": "UF-CHILD"}
+{"name": "uf-0004", "args": ["unhandled-forwarder-case"], "stdin": "UF-USER-GUARDIAN"}
+{"name": "uf-0005", "args": ["unhandled-forwarder-case"], "stdin": "UF-OFF"}
+{"name": "uf-0006", "args": ["unhandled-forwarder-case"], "stdin": "UF-FORWARDER-ON"}
+{"name": "uf-0007", "args": ["unhandled-forwarder-case"], "stdin": "UF-FORWARDER-OFF"}

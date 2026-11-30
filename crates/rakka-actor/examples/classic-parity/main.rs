@@ -33,6 +33,7 @@ mod scenario;
 mod scheduler_cases;
 mod structures_cases;
 mod text_escape;
+mod unhandled_forwarder_cases;
 mod util_core_cases;
 mod wildcard_winners;
 mod xorshift;
@@ -186,6 +187,11 @@ fn main() -> ExitCode {
         }
         "dynamic-access-case" => {
             return oracle_case(&mut out, &input, dynamic_access_cases::rust_lines());
+        }
+        "unhandled-forwarder-case" => {
+            return oracle_case_for(&mut out, &input, |id| {
+                unhandled_forwarder_cases::rust_lines_where(|case| case == id)
+            });
         }
         "logging-adapter-ids" => print_ids(&mut out, logging_adapter_cases::rust_lines()),
         "logging-adapter-case" => {

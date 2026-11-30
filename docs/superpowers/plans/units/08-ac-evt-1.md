@@ -25,7 +25,7 @@ Filas ya `done` en esta unidad (no se reabren): AC-EVT-013.1.
 Decisiones:
 
 - Bloqueantes: ninguna.
-- Propuestas aún sin decisión del Owner: `Q-EVT-2`, `Q-EVT-4`, `Q-EVT-5`, `Q-EVT-6`, `Q-EVT-7`, `Q-EVT-8`, `Q-EVT-9`, `Q-REF-10`, `Q-REF-12`.
+- Propuestas aún sin decisión del Owner: `Q-EVT-10`, `Q-EVT-2`, `Q-EVT-4`, `Q-EVT-5`, `Q-EVT-6`, `Q-EVT-7`, `Q-EVT-8`, `Q-EVT-9`, `Q-REF-10`, `Q-REF-12`.
 - Regla: una fila con decisión abierta se implementa hasta donde el contrato no depende de ella y queda `partial`; nunca se cierra sobre una recomendación no aceptada.
 
 ## Estrategia de oráculo y procedencia
@@ -82,8 +82,8 @@ Filas: AC-EVT-018, AC-EVT-019, AC-EVT-020, AC-EVT-021, AC-EVT-022. Contratos y a
 | AC-EVT-006 | EventStream: subscribe por clase, unsubscribe, publish; null →… | `EventStream` con suscripciones por `EventClass`/`TypeId` (Q-X-6) | actor-tests/src/test/scala/org/apache/pekko/event/EventStreamSpec.scala:108-135 | Q-EVT-1, Q-REF-12, Q-X-6 |
 | AC-EVT-007 | EventStreamUnsubscriber: quita suscriptores al terminar | actor interno `EventStreamUnsubscriber` | actor-tests/src/test/scala/org/apache/pekko/event/EventStreamSpec.scala:320-445 | Q-X-4 |
 | AC-EVT-008 | Tipos de dead letters: DeadLetter, SuppressedDeadLetter, Dropped,… | structs `DeadLetter`, `SuppressedDeadLetter`, `Dropped`; trait marker… | actor-tests/src/test/scala/org/apache/pekko/actor/DeadLetterSupressionSpec.scala:41-106 | Q-EVT-1, Q-EVT-9, Q-REF-10, Q-X-3 |
-| AC-EVT-009 | DeadLetterListener: log de dead letters con límite (log-dead-letters),… | actor de sistema `DeadLetterListener` | actor-tests/src/test/scala/org/apache/pekko/actor/DeadLetterSuspensionSpec.scala:70-103… | Q-EVT-1, Q-X-7 |
-| AC-EVT-010 | UnhandledMessage (publicación y log con debug.unhandled) | `struct UnhandledMessage` + forwarder interno | actor-tests/src/test/scala/org/apache/pekko/event/EventStreamSpec.scala:137-153 | Q-EVT-1 |
+| AC-EVT-009 | DeadLetterListener: log de dead letters con límite (log-dead-letters),… | actor de sistema `DeadLetterListener` | actor-tests/src/test/scala/org/apache/pekko/actor/DeadLetterSuspensionSpec.scala:70-103… | Q-EVT-1, Q-EVT-10, Q-X-7 |
+| AC-EVT-010 | UnhandledMessage (publicación y log con debug.unhandled) | `struct UnhandledMessage` + forwarder interno | actor-tests/src/test/scala/org/apache/pekko/event/EventStreamSpec.scala:137-153 | Q-EVT-1, Q-EVT-10 |
 | AC-EVT-011 | LoggingBus: niveles, setLogLevel, logger stdout de arranque,… | trait `Logger` + `LoggingBus`; Q-X-7 decide actor vs backend | actor-tests/src/test/scala/org/apache/pekko/event/EventStreamSpec.scala:155-170 ;… | Q-EVT-2, Q-X-2, Q-X-7 |
 | AC-EVT-012 | Familia LogEvent (Error/Warning/Info/Debug y variantes con MDC/marker:… | `enum LogEvent { Error(..), Warning(..), Info(..), Debug(..) }` con `LogLevel` | actor-tests/src/test/scala/org/apache/pekko/event/LoggerSpec.scala:241-281,348-357 | - |
 | AC-EVT-013.2 | BusLogging y NoLogging (publicación al bus y adaptador nulo) | `BusLogging` y `NoLogging` | actor-tests/src/test/scala/org/apache/pekko/event/LoggerSpec.scala:185-188 | - |

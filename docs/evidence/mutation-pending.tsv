@@ -183,3 +183,4 @@ slice/classic-s100-s7a-int-10	-	534	none	none	534 not run (Q-X-23); documents an
 slice/classic-200-events-1	-	535	unhandled-messages-are-not-among-all-dead-letters	none	535 not run (Q-X-23); event/mod.rs, case uh-all-dead-letters	PENDING
 slice/classic-200-events-2	-	538	leftover-arguments-are-not-counted; warnings-are-formatted-when-disabled; an-unknown-level-is-notified-as-debug	none	538 not run (Q-X-23); event/logging.rs, cases la-*	PENDING
 slice/classic-200-events-5	-	539	dropped-messages-are-not-among-all-dead-letters	none	539 not run (Q-X-23); event/mod.rs; no recorded case reaches Dropped	PENDING
+slice/classic-200-events-7	-	542	unhandled-debug-names-the-sender-as-source; unhandled-debug-flag-is-ignored; top-level-actors-log-as-local-refs	none	542 not run (Q-X-23); event/unhandled_forwarder.rs, system.rs, cases uf-*	PENDING
