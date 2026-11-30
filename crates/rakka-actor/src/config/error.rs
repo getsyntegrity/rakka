@@ -27,6 +27,8 @@ pub enum ConfigErrorKind {
     ValidationFailed,
     /// `ConfigException.BadPath`.
     BadPath,
+    /// `java.lang.IllegalArgumentException`: `getMemorySize` of a size beyond a `long`.
+    IllegalArgument,
 }
 
 impl ConfigErrorKind {
@@ -43,6 +45,7 @@ impl ConfigErrorKind {
             ConfigErrorKind::Io => "IO",
             ConfigErrorKind::ValidationFailed => "ValidationFailed",
             ConfigErrorKind::BadPath => "BadPath",
+            ConfigErrorKind::IllegalArgument => "IllegalArgumentException",
         }
     }
 }
