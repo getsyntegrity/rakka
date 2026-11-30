@@ -1,3 +1,4 @@
 {"name": "sup-hooks-death-pact", "args": ["supervision"], "stdin": "hooks-death-pact"}
 {"name": "sup-hooks-similar-kid", "args": ["supervision"], "stdin": "hooks-similar-kid"}
 {"name": "sup-hooks-kid-during-restart", "args": ["supervision"], "stdin": "hooks-kid-during-restart"}
+{"name": "sup-hooks-restart-unsuspended", "args": ["supervision"], "stdin": "hooks-restart-unsuspended"}

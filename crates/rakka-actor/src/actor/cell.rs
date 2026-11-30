@@ -1378,6 +1378,18 @@ impl ActorCell {
         drop(message); // so that the cell's own drop, which is guarded, is the last one
         self.set_current(None); // `clearActorFields`
         self.clear_behaviors();
+        // `assert(mailbox.isSuspended, ..)` (`dungeon/FaultHandling.scala:120`): a `restartChild` that did not suspend first.
+        // Going on would park the instance with the mailbox open, and what the actor is told would be lost.
+        if !self.status.is_suspended() {
+            let status = self.status.current_status();
+            let text = format!(
+                "assertion failed: mailbox must be suspended during restart, status={status}"
+            );
+            let refused = Throwable::new("java.lang.AssertionError", Some(&text))
+                .with_superclasses(["java.lang.Error"]);
+            self.handle_invoke_failure(refused);
+            return;
+        }
         {
             let mut st = self.st.lock().unwrap();
             st.replaced_actor = st.actor.take();

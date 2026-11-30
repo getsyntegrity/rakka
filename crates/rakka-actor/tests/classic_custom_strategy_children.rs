@@ -285,3 +285,53 @@ fn logging_enabled_decides_whether_the_default_log_failure_publishes() {
         assert_eq!(published.as_deref(), expected, "{system_name}");
     }
 }
+
+/// Restarts the child it is not asked about without suspending it first, and stops what fails after that.
+struct RestartsTheWrongChild(Events);
+
+impl SupervisorHooks for RestartsTheWrongChild {
+    fn decide(&self, _: &mut ActorContext, cause: &Throwable) -> Directive {
+        if cause.class() == "java.lang.IllegalStateException" {
+            return Directive::Restart;
+        }
+        let message = cause.message().unwrap_or("null");
+        let event = format!("decide {} {message}", cause.class());
+        self.0.send(event).unwrap();
+        Directive::Stop
+    }
+    fn process_failure(
+        &self,
+        context: &mut ActorContext,
+        restart: bool,
+        child: &ActorRef,
+        cause: &Throwable,
+        _: &ChildRestartStats,
+        _: &SupervisedChildren,
+    ) {
+        if restart {
+            restart_child(&context.child("b").unwrap(), cause, false);
+        } else {
+            context.stop(child);
+        }
+    }
+}
+
+/// `faultRecreate` asserts that the mailbox is suspended (`dungeon/FaultHandling.scala:120`): `suspend_first = false` for a
+/// child that did not fail makes that child fail, it does not leave it receiving into nothing (`sup-hooks-restart-unsuspended`).
+#[test]
+fn restarting_a_child_that_was_not_suspended_fails_it() {
+    let (events_in, events) = channel();
+    let hooks = RestartsTheWrongChild(events_in.clone());
+    let office = office(
+        "custom-unsuspended",
+        hooks,
+        &["a", "b"],
+        (events_in, events),
+    );
+    office.children[0].tell("boom", None);
+    assert_eq!(
+        next(&office.events),
+        "decide java.lang.AssertionError assertion failed: mailbox must be suspended during restart, status=2"
+    );
+    assert_eq!(next(&office.events), "b stopped");
+}

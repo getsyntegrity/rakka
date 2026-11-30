@@ -576,6 +576,9 @@ MUTANTS = {
     'unhandled-failure-is-not-escalated': (
         'src/actor/cell.rs', 'Ok(false) => self.escalate(child, cause),',
         'Ok(false) => {}', 'a strategy that returns false from `handleFailure` leaves the child suspended for good'),
+    'restart-of-an-unsuspended-actor-goes-on': (
+        'src/actor/cell.rs', 'if !self.status.is_suspended() {',
+        'if false {', 'a restart of an actor that was not suspended parks the instance with the mailbox open'),
     # --- slice 3b-3: Escalate ---
     "escalate-resolved-locally": (
         'src/actor/supervision/hooks.rs',
