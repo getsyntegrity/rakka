@@ -306,6 +306,26 @@ fn dead_texts(system: &ActorSystem) -> Result<Log, String> {
     Ok(dead)
 }
 
+/// Waits until the dead letters published so far reached the listener that records in `dead`: it hears a barrier sent
+/// to `deadLetters` after them.
+fn await_dead_letters(system: &ActorSystem, dead: &Log) -> Result<(), String> {
+    const BARRIER: &str = "barrier";
+    send(&system.dead_letters(), BARRIER);
+    let deadline = Instant::now() + WAIT;
+    loop {
+        let mut lines = dead.0.lock().unwrap();
+        if let Some(at) = lines.iter().position(|line| line == BARRIER) {
+            lines.remove(at);
+            return Ok(());
+        }
+        if Instant::now() > deadline {
+            return Err(format!("no barrier in {lines:?}"));
+        }
+        drop(lines);
+        std::thread::sleep(Duration::from_millis(2));
+    }
+}
+
 /// Holds the new actor on its first message, sends it `more` and returns what its mailbox did not take.
 fn overflow(
     system: &ActorSystem,
@@ -326,7 +346,7 @@ fn overflow(
     for i in 1..=more {
         send(&actor, &i.to_string());
     }
-    std::thread::sleep(Duration::from_millis(200));
+    await_dead_letters(system, dead)?;
     held.release();
     let dead = dead.0.lock().unwrap().join(" ");
     Ok(dead)
@@ -424,7 +444,7 @@ fn two_over(
     held.taken.await_lines(1)?;
     send(&actor, "1");
     send(&actor, "2");
-    std::thread::sleep(Duration::from_millis(200));
+    await_dead_letters(system, dead)?;
     held.release();
     let dead = dead.0.lock().unwrap().join(" ");
     Ok(dead)
