@@ -12,6 +12,8 @@ use std::time::Duration;
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
+use rakka_actor::event::{Channel, ErrorEvent, UnhandledMessage};
 
 /// An actor whose `receive` answers `receive:<message>`; what it is told (see `obey`) changes its behavior.
 struct Hot(Sender<String>);
@@ -89,6 +91,25 @@ fn spawned(
     (system.actor_of(props).unwrap(), seen)
 }
 
+/// Passes every message it gets on to the test.
+struct Probe(Sender<AnyMessage>);
+
+impl Actor for Probe {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+        self.0.send(msg.clone()).unwrap();
+        true
+    }
+}
+
+fn probe(system: &RunningSystem, events: Channel) -> (ActorRef, Receiver<AnyMessage>) {
+    let (out, seen) = channel();
+    let actor = system
+        .actor_of(Props::new(move || Probe(out.clone())))
+        .unwrap();
+    system.event_stream().subscribe(&actor, events);
+    (actor, seen)
+}
+
 /// "be able to become in its constructor" and "... multiple times in its constructor": the last replacement stands.
 #[test]
 fn a_constructor_that_becomes_replaces_receive() {
@@ -116,4 +137,196 @@ fn behaviors_stacked_in_the_constructor_are_popped_one_by_one() {
     let answers = told(&actor, &seen, &["unbecome"; 5]);
     let expected = ["4", "3", "2", "1", "receive"].map(|tag| format!("{tag}:unbecome"));
     assert_eq!(answers, expected);
+}
+
+/// "be able to hotswap its behavior with become(..)" and "... revert hotswap its behavior with unbecome".
+#[test]
+fn become_replaces_the_behavior_and_unbecome_reverts_it() {
+    let system = RunningSystem::create("t-become-unbecome");
+    let (actor, seen) = spawned(&system, &[]);
+    let sent = ["init", "set a", "swapped", "unbecome", "init"];
+    assert_eq!(
+        told(&actor, &seen, &sent),
+        [
+            "receive:init",
+            "receive:set a",
+            "a:swapped",
+            "a:unbecome",
+            "receive:init"
+        ]
+    );
+}
+
+#[test]
+fn a_stacked_behavior_keeps_the_one_below_and_a_replacement_does_not() {
+    let system = RunningSystem::create("t-become-discard");
+    let (actor, seen) = spawned(&system, &[]);
+    let sent = [
+        "push a", "push b", "set c", "unbecome", "unbecome", "unbecome", "x",
+    ];
+    assert_eq!(
+        told(&actor, &seen, &sent),
+        [
+            "receive:push a",
+            "a:push b",
+            "b:set c",
+            "c:unbecome",
+            "a:unbecome",
+            "receive:unbecome",
+            "receive:x"
+        ]
+    );
+}
+
+#[test]
+fn what_the_current_behavior_does_not_handle_is_unhandled_and_does_not_reach_receive() {
+    let system = RunningSystem::create("t-become-unhandled");
+    let (probe, dropped) = probe(&system, Channel::UnhandledMessage);
+    let (actor, seen) = spawned(&system, &["set a"]);
+    actor.tell("unknown", None);
+    assert_eq!(told(&actor, &seen, &["next"]), ["a:next"]);
+    let event = next(&dropped);
+    let event = event.downcast_ref::<UnhandledMessage>().unwrap();
+    assert_eq!(event.message.downcast_ref::<&str>(), Some(&"unknown"));
+    system.event_stream().unsubscribe(&probe);
+}
+
+struct Supervisor(Directive, Props, Sender<ActorRef>);
+
+impl Actor for Supervisor {
+    fn pre_start(&mut self, ctx: &mut ActorContext) {
+        self.2.send(ctx.actor_of(self.1.clone()).unwrap()).unwrap();
+    }
+    fn supervisor_strategy(&self) -> SupervisorStrategy {
+        let directive = self.0;
+        OneForOneStrategy::new(3, move |_: &Throwable| directive).into()
+    }
+}
+
+fn supervised(system: &RunningSystem, directive: Directive) -> (ActorRef, Receiver<String>) {
+    let (props, seen) = hot(&[]);
+    let (born, child) = channel();
+    let supervisor = Props::new(move || Supervisor(directive, props.clone(), born.clone()));
+    system.actor_of(supervisor).unwrap();
+    (next(&child), seen)
+}
+
+/// "revert to initial state on restart" and `ActorLifeCycleSpec` "clear the behavior stack upon restart".
+#[test]
+fn a_restart_returns_to_the_initial_behavior() {
+    let system = RunningSystem::create("t-become-restart");
+    let (actor, seen) = supervised(&system, Directive::Restart);
+    let sent = ["hello", "push a", "hello", "fail", "hello", "unbecome"];
+    assert_eq!(
+        told(&actor, &seen, &sent),
+        [
+            "receive:hello",
+            "receive:push a",
+            "a:hello",
+            "a:fail",
+            "receive:hello",
+            "receive:unbecome"
+        ]
+    );
+}
+
+#[test]
+fn a_resume_keeps_the_behavior_that_failed() {
+    let system = RunningSystem::create("t-become-resume");
+    let (actor, seen) = supervised(&system, Directive::Resume);
+    let answers = told(&actor, &seen, &["set a", "fail", "hello"]);
+    assert_eq!(answers, ["receive:set a", "a:fail", "a:hello"]);
+}
+
+#[test]
+fn a_behavior_keeps_the_state_it_captured_and_reaches_the_actor() {
+    struct Counter(Sender<String>, u32);
+    impl Actor for Counter {
+        fn receive(&mut self, ctx: &mut ActorContext, _: &AnyMessage) -> bool {
+            self.1 = 10;
+            let mut calls = 0;
+            ctx.become_behavior(move |actor: &mut Counter, _, _| {
+                calls += 1;
+                actor.1 += 1;
+                actor.0.send(format!("{calls}:{}", actor.1)).unwrap();
+                true
+            });
+            true
+        }
+    }
+    let system = RunningSystem::create("t-become-state");
+    let (out, seen) = channel();
+    let props = Props::new(move || Counter(out.clone(), 0));
+    let actor = system.actor_of(props).unwrap();
+    actor.tell("start", None);
+    assert_eq!(told(&actor, &seen, &["one", "two"]), ["1:11", "2:12"]);
+}
+
+/// A behavior written for another actor type cannot run on this one: the actor fails, as with a JVM `ClassCastException`.
+#[test]
+fn a_behavior_of_another_actor_type_fails_the_actor() {
+    struct Other(Sender<String>);
+    impl Actor for Other {
+        fn receive(&mut self, ctx: &mut ActorContext, _: &AnyMessage) -> bool {
+            ctx.become_behavior(|_: &mut Hot, _, _| true);
+            self.0.send("became".into()).unwrap();
+            true
+        }
+    }
+    let system = RunningSystem::create("t-become-wrong-type");
+    let (_probe, failures) = probe(&system, Channel::Error);
+    let (out, seen) = channel();
+    let actor = system
+        .actor_of(Props::new(move || Other(out.clone())))
+        .unwrap();
+    assert_eq!(told(&actor, &seen, &["swap"]), ["became"]);
+    actor.tell("use", None);
+    let failure = next(&failures);
+    let failure = failure
+        .downcast_ref::<ErrorEvent>()
+        .unwrap()
+        .message
+        .clone()
+        .unwrap();
+    assert!(failure.contains("classic_hot_swap::Hot"), "{failure}");
+}
+
+/// `unbecome` in a first constructor reads `actor.receive` with no actor yet (`ActorCell.scala:628-634`): the creation fails
+/// with the message of the JVM's `NullPointerException`, as Pekko 2.0.0 publishes it on JDK 17.
+#[test]
+fn a_first_constructor_that_unbecomes_fails_the_creation() {
+    let system = RunningSystem::create("t-unbecome-ctor");
+    let (_probe, errors) = probe(&system, Channel::Error);
+    let (_actor, _seen) = spawned(&system, &["unbecome"]);
+    let error = next(&errors);
+    let message = error.downcast_ref::<ErrorEvent>().unwrap().message.clone();
+    let message = message.unwrap();
+    let npe = "Cannot invoke \"org.apache.pekko.actor.Actor.receive()\" because the return value of \
+               \"org.apache.pekko.actor.ActorCell.actor()\" is null";
+    assert!(message.contains(npe), "{message}");
+}
+
+/// The same in a constructor that runs for a restart reads the `receive` of the instance being replaced.
+#[test]
+fn a_restarting_constructor_that_unbecomes_leaves_the_replaced_instances_receive() {
+    let system = RunningSystem::create("t-unbecome-restart");
+    // the first instance answers on `seen`, the second one, which unbecomes, on `by_the_new_instance`
+    let (first, seen) = channel();
+    let (second, by_the_new_instance) = channel();
+    let outs = std::sync::Mutex::new(vec![second, first]);
+    let props = Props::new_with_context(move |ctx| {
+        let mut outs = outs.lock().unwrap();
+        let out = outs.pop().expect("two instances");
+        if outs.is_empty() {
+            ctx.unbecome();
+        }
+        Hot(out)
+    });
+    let (born, child) = channel();
+    let supervisor =
+        Props::new(move || Supervisor(Directive::Restart, props.clone(), born.clone()));
+    system.actor_of(supervisor).unwrap();
+    let answers = told(&next(&child), &seen, &["fail", "ping"]);
+    assert_eq!(answers, ["receive:fail", "receive:ping"]);
+    assert!(by_the_new_instance.try_recv().is_err());
 }
