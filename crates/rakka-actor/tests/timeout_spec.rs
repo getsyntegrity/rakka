@@ -10,7 +10,41 @@ use std::collections::HashSet;
 use std::hash::{BuildHasher, RandomState};
 use std::time::Duration;
 
+use rakka_actor::actor::IllegalArgumentError;
 use rakka_actor::util::{TimeUnit, Timeout};
+
+// Q-UTIL-30, condition 1: the input of the conversion has no value below zero.
+#[test]
+fn std_duration_has_no_value_below_zero_for_try_from_to_receive() {
+    let _signature: fn(Duration) -> Result<Timeout, IllegalArgumentError> =
+        <Timeout as TryFrom<Duration>>::try_from;
+    let _unsigned_seconds: fn(&Duration) -> u64 = Duration::as_secs;
+    let _unsigned_nanos: fn(&Duration) -> u32 = Duration::subsec_nanos;
+    assert_eq!(Duration::ZERO.checked_sub(Duration::from_nanos(1)), None);
+}
+
+// Q-UTIL-30, conditions 2 and 3: what the signed paths do with the durations of the oracle's `TO-NEG-CREATE-*`
+// cases. The Pekko results quoted are those of `TimeoutLimitsOracle` (Pekko 2.0.0, JDK 17). 06 (seconds and nanos
+// together) has no single-call counterpart.
+#[test]
+fn signed_constructors_do_not_reproduce_every_rejection_of_pekko_create() {
+    // 01: Pekko raises "Java duration ... cannot be expressed as a Scala duration"; Rust accepts silently.
+    let accepted = Timeout::of(MIN_NANOS, TimeUnit::Nanoseconds).unwrap();
+    assert_eq!(accepted.as_nanos(), MIN_NANOS);
+    assert_eq!(Timeout::new(MIN_NANOS).unwrap(), accepted);
+    // 02: Pekko raises "cannot be expressed"; Rust rejects, with the range message instead.
+    assert_out_of_range(Timeout::of(i64::MIN, TimeUnit::Nanoseconds), "02");
+    // 03: `create` of a negative duration succeeds in Pekko, with this value.
+    assert_eq!(
+        Timeout::of(-9_223_372_036, TimeUnit::Seconds)
+            .unwrap()
+            .as_nanos(),
+        -9_223_372_036_000_000_000
+    );
+    // 04 and 05: the same rejection on both sides.
+    assert_out_of_range(Timeout::of(-9_223_372_037, TimeUnit::Seconds), "04");
+    assert_out_of_range(Timeout::of(i64::MIN, TimeUnit::Seconds), "05");
+}
 
 const LIMIT_MESSAGE: &str =
     "requirement failed: Duration is limited to +-(2^63-1)ns (ca. 292 years)";

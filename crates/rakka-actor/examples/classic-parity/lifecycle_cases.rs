@@ -1,8 +1,9 @@
 // Derived from Apache Pekko 2.0.0 actor/src/main/scala/org/apache/pekko/actor/ActorSystem.scala (Apache-2.0).
 //! The `lifecycle` command: drives Rakka as `LifecycleOracle.java` drives Pekko; stdin is the name of one scenario.
 
+use std::panic;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Once};
 use std::time::Duration;
 
 use rakka_actor::actor::system::ActorSystem;
@@ -94,14 +95,31 @@ fn callbacks_rejected(system: &ActorSystem, log: &Log) -> Result<(), String> {
     Ok(())
 }
 
+const FAILING_CALLBACK: &str = "callback failed";
+
+/// The failing callback is part of the case: the report the Rust runtime writes for its panic is not output of Pekko and
+/// stays off the standard error. Any other panic is still reported.
+fn keep_the_expected_panic_off_standard_error() {
+    static INSTALL: Once = Once::new();
+    INSTALL.call_once(|| {
+        let previous_hook = panic::take_hook();
+        panic::set_hook(Box::new(move |report| {
+            if report.payload().downcast_ref::<&str>() != Some(&FAILING_CALLBACK) {
+                previous_hook(report);
+            }
+        }));
+    });
+}
+
 fn callbacks_failing(system: &ActorSystem, log: &Log) -> Result<(), String> {
+    keep_the_expected_panic_off_standard_error();
     let say = |line: &'static str| {
         let log = log.clone();
         move || log.line(line)
     };
     system
         .register_on_termination(say("callback 1"))
-        .and_then(|()| system.register_on_termination(|| panic!("callback failed")))
+        .and_then(|()| system.register_on_termination(|| panic::panic_any(FAILING_CALLBACK)))
         .and_then(|()| system.register_on_termination(say("callback 3")))
         .map_err(|rejected| rejected.to_string())?;
     system.terminate();
