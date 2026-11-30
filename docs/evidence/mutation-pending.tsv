@@ -167,3 +167,4 @@ slice/classic-s100-slice5-1	-	506	none	none	506 not run (Q-X-23); test-only chan
 slice/classic-s100-slice5-2	-	506	none	none	506 not run (Q-X-23); src/actor/behavior.rs (new), cell.rs and props.rs changed; its mutants are registered on part 4	PENDING
 slice/classic-s100-slice5-2b	-	506	none	none	506 not run (Q-X-23); src/actor/cell.rs and props.rs changed (one drop guard per behavior)	PENDING
 slice/classic-s100-slice5-3	-	506	none	none	506 not run (Q-X-23); test-only change under tests/ and the become oracle	PENDING
+slice/classic-s100-slice5-4	-	508	unbecome-keeps-the-current-behavior,become-never-discards-the-old-behavior	none	508 not run (Q-X-23); behavior.rs (new), cell.rs and props.rs changed; both new ones expected to be killed by bc-ctor-stack-popped and bc-stack-and-discard: expected, not executed	PENDING

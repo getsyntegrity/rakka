@@ -3079,6 +3079,16 @@ MUTANTS = {
         '.contains(&(**message).type_id())',
         '.contains(&message.type_id())',
         'the type id of the Arc is looked up instead of the message type, so a declared type is a plain DeadLetter (sdl-user-marker)'),
+    'unbecome-keeps-the-current-behavior': (
+        'src/actor/behavior.rs',
+        'return Ok(self.entries.pop().into_iter().collect());',
+        'return Ok(Vec::new());',
+        'unbecome with a behavior below leaves the current one (bc-ctor-stack-popped)'),
+    'become-never-discards-the-old-behavior': (
+        'src/actor/behavior.rs',
+        'if discard_old {',
+        'if false && discard_old {',
+        'become stacks even with discardOld (bc-stack-and-discard)'),
 }
 
 # Mutants of the Python tools (tools/parity): killed by the unit tests of the tool, no replay needed.

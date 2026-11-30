@@ -4,6 +4,8 @@
 
 #[path = "../examples/classic-parity/actor_system_setup_cases.rs"]
 mod actor_system_setup_cases;
+#[path = "../examples/classic-parity/become_cases.rs"]
+mod become_cases;
 #[path = "../examples/classic-parity/bytes_cases.rs"]
 mod bytes_cases;
 #[path = "../examples/classic-parity/child_names.rs"]
@@ -163,6 +165,16 @@ fn recorded_scenario_cases_match_pekko() {
                 .map(|l| scenario::run(l).unwrap() + "\n")
                 .collect()
         };
+        assert_eq!(got, c.stdout, "case {}", c.name);
+    }
+}
+
+#[test]
+fn recorded_become_cases_match_pekko() {
+    let all = cases(&["become"]);
+    assert!(all.len() >= 12, "recorded cases not found: {}", all.len());
+    for c in &all {
+        let got = become_cases::run(&c.stdin).map(|line| line + "\n").unwrap();
         assert_eq!(got, c.stdout, "case {}", c.name);
     }
 }

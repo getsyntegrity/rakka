@@ -1,0 +1,226 @@
+// Derived from Apache Pekko 2.0.0 actor/src/main/scala/org/apache/pekko/actor/ActorCell.scala (Apache-2.0).
+//! The `become` command: drives Rakka as `BecomeOracle.java` drives Pekko; see there for the input.
+
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::mpsc::{Sender, channel};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use rakka_actor::actor::ActorRef;
+use rakka_actor::actor::fault::{Throwable, throw};
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
+use rakka_actor::actor::system::ActorSystem;
+use rakka_actor::dispatch::Terminated;
+use rakka_actor::event::{Channel, UnhandledMessage};
+
+const WAIT: Duration = Duration::from_secs(10);
+
+/// What one run records, and where it says that it is over.
+struct Run {
+    log: Mutex<Vec<String>>,
+    unhandled: Mutex<Vec<String>>,
+    instances: AtomicUsize,
+    ended: Mutex<Sender<()>>,
+}
+
+impl Run {
+    fn log(&self, line: String) {
+        self.log.lock().unwrap().push(line);
+    }
+    fn end(&self) {
+        let _ = self.ended.lock().unwrap().send(());
+    }
+}
+
+struct Hot(Arc<Run>, usize);
+
+fn answer(actor: &mut Hot, ctx: &mut ActorContext, tag: &str, message: &str) {
+    actor.0.log(format!("{tag}:{message}"));
+    if message == "done" {
+        actor.0.end();
+    }
+    obey(ctx, message);
+}
+
+fn tagged(
+    tag: &str,
+) -> impl FnMut(&mut Hot, &mut ActorContext, &AnyMessage) -> bool + Send + 'static {
+    let tag = tag.to_string();
+    move |actor: &mut Hot, ctx: &mut ActorContext, msg: &AnyMessage| match msg
+        .downcast_ref::<String>()
+    {
+        Some(message) if message != "unknown" => {
+            answer(actor, ctx, &tag, message);
+            true
+        }
+        _ => false,
+    }
+}
+
+fn obey(ctx: &mut ActorContext, command: &str) {
+    match command.split_once(' ') {
+        Some(("set", tag)) => ctx.become_behavior(tagged(tag)),
+        Some(("push", tag)) => ctx.become_stacked(tagged(tag)),
+        _ if command == "unbecome" => ctx.unbecome(),
+        _ if command == "fail" => throw(Throwable::illegal_state("buh")),
+        _ => {}
+    }
+}
+
+impl Actor for Hot {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+        let Some(message) = msg.downcast_ref::<String>() else {
+            return false;
+        };
+        let tag = format!("receive{}", self.1);
+        answer(self, ctx, &tag, message);
+        true
+    }
+}
+
+#[derive(Clone)]
+struct Parent {
+    run: Arc<Run>,
+    resume: bool,
+    constructor: Vec<String>,
+    messages: Vec<String>,
+}
+
+impl Actor for Parent {
+    fn pre_start(&mut self, ctx: &mut ActorContext) {
+        let (run, constructor) = (self.run.clone(), self.constructor.clone());
+        let props = Props::new_with_context(move |ctx| {
+            let instance = run.instances.fetch_add(1, Ordering::SeqCst) + 1;
+            for command in &constructor {
+                match command.strip_prefix("again ") {
+                    None => obey(ctx, command),
+                    Some(later) if instance > 1 => obey(ctx, later),
+                    Some(_) => {}
+                }
+            }
+            Hot(run.clone(), instance)
+        });
+        let child = ctx.actor_of_named(props, "hot").expect("a free name");
+        ctx.watch(&child);
+        let me = ctx.self_ref();
+        for message in self.messages.iter().map(String::as_str).chain(["done"]) {
+            child.tell(message.to_string(), Some(&me));
+        }
+    }
+
+    fn supervisor_strategy(&self) -> SupervisorStrategy {
+        let (run, resume) = (self.run.clone(), self.resume);
+        OneForOneStrategy::new(3, move |cause: &Throwable| {
+            let class = cause.class().rsplit('.').next().unwrap_or_default();
+            let root = cause
+                .cause()
+                .filter(|_| class == "ActorInitializationException");
+            let root = root.map_or_else(String::new, |root| {
+                format!(":{}", root.message().unwrap_or("null"))
+            });
+            run.log(format!("failed:{class}{root}"));
+            match class {
+                "ActorInitializationException" => Directive::Stop,
+                _ if resume => Directive::Resume,
+                _ => Directive::Restart,
+            }
+        })
+        .into()
+    }
+
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+        if msg.is::<Terminated>() {
+            self.run.end();
+        }
+        true
+    }
+}
+
+/// Records the unhandled messages and answers the `end` the harness tells it after the last of them was published.
+struct Unhandled(Arc<Run>, Sender<()>);
+
+impl Actor for Unhandled {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+        match msg.downcast_ref::<UnhandledMessage>() {
+            Some(event) => {
+                let text = event.message.downcast_ref::<String>().cloned();
+                self.0
+                    .unhandled
+                    .lock()
+                    .unwrap()
+                    .push(text.unwrap_or_default());
+            }
+            None => self.1.send(()).expect("the harness waits"),
+        }
+        true
+    }
+}
+
+fn list(field: &str) -> Vec<String> {
+    field
+        .split(',')
+        .filter(|e| !e.is_empty())
+        .map(str::to_string)
+        .collect()
+}
+
+fn array(items: &Mutex<Vec<String>>) -> String {
+    let quoted: Vec<String> = items
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|i| format!("{i:?}"))
+        .collect();
+    format!("[{}]", quoted.join(","))
+}
+
+/// One case: `<resume|restart>;<constructor commands>;<messages>`.
+pub fn run(input: &str) -> Result<String, String> {
+    let fields: Vec<&str> = input.trim().split(';').collect();
+    let [directive, constructor, messages] = fields[..] else {
+        return Err(format!("expected three fields, got {input:?}"));
+    };
+    let (ended, finished) = channel();
+    let run = Arc::new(Run {
+        log: Mutex::default(),
+        unhandled: Mutex::default(),
+        instances: AtomicUsize::new(0),
+        ended: Mutex::new(ended),
+    });
+    let system = ActorSystem::create("sys").map_err(|e| e.to_string())?;
+    let (drained, listened) = channel();
+    let record = run.clone();
+    let listener: ActorRef = system
+        .actor_of_named(
+            Props::new_with_context(move |_| Unhandled(record.clone(), drained.clone())),
+            "unhandled",
+        )
+        .map_err(|e| e.to_string())?;
+    system
+        .event_stream()
+        .subscribe(&listener, Channel::UnhandledMessage);
+    let parent = Parent {
+        run: run.clone(),
+        resume: directive == "resume",
+        constructor: list(constructor),
+        messages: list(messages),
+    };
+    system
+        .actor_of_named(Props::new(move || parent.clone()), "p")
+        .map_err(|e| e.to_string())?;
+    finished
+        .recv_timeout(WAIT)
+        .map_err(|_| "neither done nor terminated".to_string())?;
+    listener.tell((), None);
+    listened
+        .recv_timeout(WAIT)
+        .map_err(|_| "the listener did not end".to_string())?;
+    let line = format!(
+        "{{\"log\":{},\"unhandled\":{}}}",
+        array(&run.log),
+        array(&run.unhandled)
+    );
+    system.terminate();
+    Ok(line)
+}

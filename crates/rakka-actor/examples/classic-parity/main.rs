@@ -8,6 +8,7 @@
 //! ```
 
 mod actor_system_setup_cases;
+mod become_cases;
 mod bytes_cases;
 mod child_names;
 mod config_hocon_cases;
@@ -120,6 +121,15 @@ fn main() -> ExitCode {
                 }
             }
         }
+        "become" => match become_cases::run(&input) {
+            Ok(line) => {
+                writeln!(out, "{line}").ok();
+            }
+            Err(e) => {
+                eprintln!("{e}");
+                return ExitCode::from(2);
+            }
+        },
         "scenario" => match scenario::run(&input) {
             Ok(trace) => {
                 writeln!(out, "{trace}").ok();
