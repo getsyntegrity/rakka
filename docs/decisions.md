@@ -3330,7 +3330,7 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 
 - **Estado:** aceptada con cambios
 - **Evidencia:** docs/inventory/contracts/ (AC-CELL-004, AC-SYS-003.1, AC-TK-005.3)
-- **Alternativas:** (a) asignar a AC-TK-005.3 lo que produce sólo la infraestructura de pruebas, con verificación por fila y la obligación conservada / (b) exigirlo en la fila productiva
+- **Alternativas:** (a) separar lo que produce sólo la infraestructura de pruebas, con separación demostrable, verificación por fila y la obligación conservada en TestKit (el Warning de TestEventListener va a AC-TK-005.3) / (b) exigirlo en la fila productiva
 - **Recomendación:** Decidida por el Owner (2026-11-30, owner-decisions.tsv): (a).
 - **Filas afectadas:** AC-CELL-004 ; AC-SYS-003.1 ; AC-TK-005.3
 - **Unidades afectadas:** CELL ; SYS ; TK
