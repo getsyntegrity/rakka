@@ -558,6 +558,10 @@ ST-07 seeded script 7 over every operation of the unsynchronized stream
 ST-08 seeded script 11 over every operation of the unsynchronized stream
 ST-09 seeded script 13 over every operation of the unsynchronized stream
 ST-10 seeded script 17 over every operation of the unsynchronized stream
+BU-09 a negative putLongPart takes bytes back
+BU-10 taking back past what was written breaks result
+BU-11 bytes already handed to a result are not taken back
+BU-12 an array added in one go is its own segment
 BS-APPLY-1C apply out of range on a compact value
 IT-CAT ++ of iterators over different arrays
 BS-HEAD-EMPTY head of the empty ByteString
