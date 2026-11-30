@@ -14,6 +14,7 @@ Filas ya `done` en esta unidad (no se reabren): AC-MBX-005, AC-MBX-019.
 - Spec 06 `AC-DSP-1` (`06-ac-dsp-1.md`), por las filas AC-DSP-001, AC-DSP-002, AC-DSP-003, AC-DSP-004, AC-DSP-023. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 08 `AC-EVT-1` (`08-ac-evt-1.md`), por las filas AC-EVT-008. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 03 `AC-CFG-1` (`03-ac-cfg-1.md`), por las filas AC-CFG-001, AC-CFG-016.
+- Spec 02 `AC-UTIL-1` (`02-ac-util-1.md`), por las filas AC-UTIL-013.
 - Spec 04 `AC-REF-1` (`04-ac-ref-1.md`), por las filas AC-REF-015.
 
 Decisiones:
