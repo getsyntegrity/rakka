@@ -17,7 +17,12 @@ pub(crate) trait InternalActorRef: Send + Sync {
     fn path(&self) -> &ActorPath;
     /// `getClass.getName` of the reference Pekko would have here (`logClass` of what is logged about it).
     fn java_class(&self) -> &'static str {
-        "org.apache.pekko.actor.LocalActorRef"
+        // the root guardian's reference is an anonymous subclass of `LocalActorRef` made by the provider
+        if self.path().is_root() {
+            "org.apache.pekko.actor.LocalActorRefProvider$$anon$2"
+        } else {
+            "org.apache.pekko.actor.LocalActorRef"
+        }
     }
     fn tell(&self, msg: AnyMessage, sender: Option<ActorRef>);
     fn send_system(&self, msg: SystemMessage);

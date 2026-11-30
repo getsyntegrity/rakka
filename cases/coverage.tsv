@@ -3712,6 +3712,7 @@ uf-0004	oracle-unhandled-forwarder	AC-EVT-010	cited
 uf-0005	oracle-unhandled-forwarder	AC-EVT-010	cited
 uf-0006	oracle-unhandled-forwarder	AC-EVT-010	cited
 uf-0007	oracle-unhandled-forwarder	AC-EVT-010	cited
+uf-0008	oracle-unhandled-forwarder	AC-EVT-010	cited
 sl-callbacks-order	scenario-lifecycle	AC-SYS-004,AC-SYS-005,AC-SYS-006	cited
 sl-callbacks-rejected	scenario-lifecycle	AC-SYS-006	cited
 sl-callbacks-failing	scenario-lifecycle	AC-SYS-005,AC-SYS-006	cited
