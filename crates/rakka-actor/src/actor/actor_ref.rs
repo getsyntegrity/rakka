@@ -15,6 +15,10 @@ use crate::event::EventStream;
 /// `InternalActorRef`: what the runtime can do with any reference.
 pub(crate) trait InternalActorRef: Send + Sync {
     fn path(&self) -> &ActorPath;
+    /// `getClass.getName` of the reference Pekko would have here (`logClass` of what is logged about it).
+    fn java_class(&self) -> &'static str {
+        "org.apache.pekko.actor.LocalActorRef"
+    }
     fn tell(&self, msg: AnyMessage, sender: Option<ActorRef>);
     fn send_system(&self, msg: SystemMessage);
     /// `stop()`: asks the actor to terminate (a `Terminate` system message).

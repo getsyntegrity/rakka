@@ -286,6 +286,10 @@ struct EmptyLocalActorRef {
 }
 
 impl InternalActorRef for EmptyLocalActorRef {
+    fn java_class(&self) -> &'static str {
+        "org.apache.pekko.actor.EmptyLocalActorRef"
+    }
+
     fn path(&self) -> &ActorPath {
         &self.path
     }
