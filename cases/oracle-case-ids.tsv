@@ -2510,6 +2510,8 @@ mb-0041	mailbox	MBX-TQ-06 a subscriber whose enqueue throws on the uncaught-erro
 mb-0042	mailbox	MBX-TQ-07 an enqueue that throws InterruptedException does not reach the caller of tell: the Error names the interrupted send
 mb-0043	mailbox	MBX-TQ-08 an enqueue that throws a NoStackTrace: the Error repeats its message
 mb-0044	mailbox	MBX-TQ-09 an enqueue that throws a NoStackTrace without a message: the Error says null
+mb-0045	mailbox	MBX-MQ-04 default queue counts by one over 100 enqueues and dequeues
+mb-0046	mailbox	MBX-MQ-05 default queue neither loses nor repeats with twenty producers and four consumers
 sc-0001	scheduler	SCH-SO-01 the message arrives once, not before the delay, with the given sender; it cannot be cancelled afterwards
 sc-0002	scheduler	SCH-SO-02 a message cancelled before the delay is never sent; only the first cancel succeeds
 sc-0003	scheduler	SCH-SO-03 a delay of zero sends at once and gives a task that is not cancellable

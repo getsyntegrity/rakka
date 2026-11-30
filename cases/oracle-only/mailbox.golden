@@ -9,6 +9,9 @@ MBX-ST-08 canBeScheduledForExecution matrix -> open: FTTT withSystemMessage=true
 MBX-MQ-01 default queue is FIFO and counts -> new: n=0 has=false | enqueue n=1 has=true n=2 has=true n=3 has=true | dequeue [a, b, c] then null | after n=0 has=false
 MBX-MQ-02 default queue stays FIFO when enqueue and dequeue interleave -> first=a rest=[b, c]
 MBX-MQ-03 cleanUp moves everything to the dead-letters queue in order -> source n=0 has=false | target n=3 has=true order [a, b, c]
+MBX-MQ-04 default queue counts by one over 100 enqueues and dequeues -> unbounded=true multipleConsumer=true bounded=false | countsUp=true ordered=true countsDown=true then null
+MBX-MQ-05 default queue neither loses nor repeats with twenty producers and four consumers -> consumed=10000 distinct=10000 | n=0 has=false
+MBX-MQ-06 the default queue is not a BlockingQueue and has no remainingCapacity -> blockingQueue=false remainingCapacity=false
 MBX-SQ-01 system queue drains earliest first -> has=true drain=[Suspend, Resume, Terminate] | after has=false drain=[]
 MBX-SQ-02 sentinel NoMessage closes the system queue -> drain=[Suspend] | afterSentinel has=false drain=[] (actor==null: dropped, not forwarded)
 MBX-TK-01 Mailbox is a plain Runnable, not a ForkJoinTask -> forkJoinTask=false runnable=true

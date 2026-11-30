@@ -790,6 +790,46 @@ final class MailboxOracle {
       q.cleanUp(Nobody$.MODULE$, dead);
       return "source " + counts(q) + " | target " + counts(dead) + " order " + drain(dead);
     });
+    run("MBX-MQ-04 default queue counts by one over 100 enqueues and dequeues", () -> {
+      MessageQueue q = defaultQueue();
+      boolean up = true, down = true, ordered = true;
+      for (int i = 1; i <= 100; i++) { put(q, "m" + i); up &= q.numberOfMessages() == i && q.hasMessages(); }
+      for (int i = 1; i <= 100; i++) {
+        ordered &= ("m" + i).equals(q.dequeue().message());
+        down &= q.numberOfMessages() == 100 - i && q.hasMessages() == (i < 100);
+      }
+      return "unbounded=" + (q instanceof UnboundedMessageQueueSemantics) + " multipleConsumer=" + (q instanceof MultipleConsumerSemantics)
+          + " bounded=" + (q instanceof BoundedMessageQueueSemantics) + " | countsUp=" + up + " ordered=" + ordered + " countsDown=" + down
+          + " then " + (q.dequeue() == null ? "null" : "message");
+    });
+    run("MBX-MQ-05 default queue neither loses nor repeats with twenty producers and four consumers", () -> {
+      MessageQueue q = defaultQueue();
+      ExecutorService pool = Executors.newFixedThreadPool(24);
+      try {
+        List<Future<?>> producers = new ArrayList<>();
+        for (int from = 0; from < 10000; from += 500) {
+          int first = from;
+          producers.add(pool.submit(() -> { for (int i = first; i < first + 500; i++) put(q, "m" + i); }));
+        }
+        List<Future<List<Object>>> consumers = new ArrayList<>();
+        for (int c = 0; c < 4; c++) consumers.add(pool.submit(() -> {
+          List<Object> got = new ArrayList<>();
+          while (producers.stream().anyMatch(p -> !p.isDone()) || q.hasMessages()) {
+            Envelope e = q.dequeue();
+            if (e != null) got.add(e.message());
+          }
+          return got;
+        }));
+        List<Object> all = new ArrayList<>();
+        for (Future<List<Object>> c : consumers) all.addAll(c.get(10, TimeUnit.SECONDS));
+        return "consumed=" + all.size() + " distinct=" + new HashSet<>(all).size() + " | " + counts(q);
+      } finally { pool.shutdownNow(); }
+    });
+    run("MBX-MQ-06 the default queue is not a BlockingQueue and has no remainingCapacity", () -> {
+      MessageQueue q = defaultQueue();
+      return "blockingQueue=" + (q instanceof BlockingQueue) + " remainingCapacity="
+          + Arrays.stream(q.getClass().getMethods()).anyMatch(m -> m.getName().equals("remainingCapacity"));
+    });
     run("MBX-SQ-01 system queue drains earliest first", () -> {
       Probe m = new Probe();
       m.systemEnqueue(null, new Suspend()); m.systemEnqueue(null, new Resume(null)); m.systemEnqueue(null, new Terminate());

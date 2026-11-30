@@ -1,7 +1,8 @@
 // Derived from Apache Pekko 2.0.0 actor/src/main/scala/org/apache/pekko/dispatch/Mailbox.scala (Apache-2.0).
 //! `MessageQueue` and the default `UnboundedMailbox` queue (`Mailbox.scala:376-410,677-696`).
 //!
-//! A `MessageQueue` holds the user messages of one mailbox: any number of producers, one consumer. The mailbox state
+//! A `MessageQueue` holds the user messages of one mailbox: any number of producers, read by one turn of the actor at a time
+//! (the unbounded default queue is also safe with several consumers, `MultipleConsumerSemantics`). The mailbox state
 //! (`MailboxStatus`) and the system-message queue are separate pieces. Like Pekko's `enqueue(receiver, handle)` and
 //! `cleanUp(owner, deadLetters)`, the operations that can refuse a message receive the actor, so a bounded queue can dead-letter an
 //! overflow addressed to it without keeping a reference to its owner (PROP-7B-1, alternative A, approved by the Owner).
@@ -148,8 +149,10 @@ impl UnboundedMailbox {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::{Arc, Barrier};
     use std::thread;
+    use std::time::{Duration, Instant};
 
     #[test]
     fn the_unbounded_mailbox_promises_an_unbounded_queue_and_a_type_without_promise_a_plain_one() {
@@ -291,6 +294,73 @@ mod tests {
         let (queue, dead_letters) = (UnboundedMailbox.create(), UnboundedMailbox.create());
         queue.clean_up(&receiver(), &*dead_letters);
         assert!(!queue.has_messages() && !dead_letters.has_messages());
+    }
+
+    /// `ensureMailboxSize` (`MailboxConfigSpec.scala:99-105`) with an exact count.
+    fn ensure_size(queue: &dyn MessageQueue, expected: usize) {
+        assert_eq!(queue.number_of_messages(), expected);
+        assert_eq!(queue.has_messages(), expected != 0);
+    }
+
+    /// `MailboxConfigSpec.scala:48-50,107-125`: "UnboundedMailbox.numberOfMessages should be consistent with queue size".
+    #[test]
+    fn the_unbounded_count_is_consistent_with_the_queue_size_over_a_hundred_messages() {
+        let queue = UnboundedMailbox.create();
+        ensure_size(&*queue, 0);
+        assert!(queue.dequeue().is_none());
+        for count in 1..=100 {
+            assert!(queue.enqueue(&receiver(), envelope(&count.to_string())));
+            ensure_size(&*queue, count);
+        }
+        for left in (0..100).rev() {
+            let head = queue.dequeue().expect("a message");
+            assert_eq!(text(&head), (100 - left).to_string());
+            ensure_size(&*queue, left);
+        }
+        assert!(queue.dequeue().is_none());
+        ensure_size(&*queue, 0);
+    }
+
+    /// `MailboxConfigSpec.scala:77-79,142-192`: 10000 messages, a producer for every 500 of them and `maxConsumers` = 4 consumers.
+    #[test]
+    fn several_consumers_take_every_message_of_several_producers_exactly_once() {
+        let queue: Arc<dyn MessageQueue> = Arc::from(UnboundedMailbox.create());
+        let finished = Arc::new(AtomicUsize::new(0));
+        let producers: Vec<_> = (0..20)
+            .map(|producer| {
+                let (queue, finished) = (Arc::clone(&queue), Arc::clone(&finished));
+                thread::spawn(move || {
+                    for n in 0..500 {
+                        queue.enqueue(&receiver(), envelope(&(producer * 500 + n).to_string()));
+                    }
+                    finished.fetch_add(1, Ordering::SeqCst);
+                })
+            })
+            .collect();
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let consumers: Vec<_> = (0..4)
+            .map(|_| {
+                let (queue, finished) = (Arc::clone(&queue), Arc::clone(&finished));
+                thread::spawn(move || {
+                    let mut got: Vec<u32> = Vec::new();
+                    while finished.load(Ordering::SeqCst) < 20 || queue.has_messages() {
+                        assert!(Instant::now() < deadline, "the consumers did not finish");
+                        if let Some(envelope) = queue.dequeue() {
+                            got.push(text(&envelope).parse().unwrap());
+                        }
+                    }
+                    got
+                })
+            })
+            .collect();
+        producers.into_iter().for_each(|h| h.join().unwrap());
+        let mut consumed: Vec<u32> = consumers
+            .into_iter()
+            .flat_map(|h| h.join().unwrap())
+            .collect();
+        consumed.sort_unstable();
+        assert_eq!(consumed, (0..10_000).collect::<Vec<_>>());
+        ensure_size(&*queue, 0);
     }
 
     #[test]

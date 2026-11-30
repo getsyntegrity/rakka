@@ -140,13 +140,13 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko`, 9a54d129). Las citas `path:line` d
 
 ## AC-MBX-005 UnboundedMailbox
 
-- **Contrato observable**: FIFO sin límite, multi-consumidor (`ConcurrentLinkedQueue`), `remainingCapacity == Int.MaxValue`.
+- **Contrato observable**: FIFO sin límite, multi-consumidor (`ConcurrentLinkedQueue`, que no es una `BlockingQueue` y no tiene `remainingCapacity`); es el default-mailbox.
 - **Fuente**: `actor/src/main/scala/org/apache/pekko/dispatch/Mailbox.scala:557-562,677-689`; `reference.conf:635`.
 - **Condiciones**: `dequeue()` en vacía => null; `numberOfMessages` consistente con el tamaño (`queue.size`, O(n)).
 - **Orden**: FIFO por productor; con varios productores, orden de llegada.
 - **Dependencias**: AC-MBX-004.
-- **Equivalente Rust**: `UnboundedMailbox` sobre `crossbeam::queue::SegQueue`; "null" => `Option::None`.
-- **Aserciones**: A1 estado inicial 0/false y `remainingCapacity == Int.MaxValue` — `MailboxConfigSpec.scala:42-46,127-140`; A2 tras 100 enqueue el tamaño crece de a 1 (o `-1`) y se desencola en el mismo orden hasta null — `MailboxConfigSpec.scala:107-125` (`ensureSingleConsumerEnqueueDequeue`, usado en `:48-50`); A3 10000 mensajes con 4 productores (step 500) y 4 consumidores concurrentes: sin duplicados ni pérdidas — `MailboxConfigSpec.scala:142-192` (usado en `:77-79`).
+- **Equivalente Rust**: `UnboundedMailbox` sobre `Mutex<VecDeque>`; "null" => `Option::None`.
+- **Aserciones**: A1 estado inicial 0/false — `MailboxConfigSpec.scala:42-46,127-140` (su rama `remainingCapacity` sólo se ejecuta para una `BlockingQueue`, que esta cola no es); A2 tras 100 enqueue el tamaño crece de a 1 (o `-1`) y se desencola en el mismo orden hasta null — `MailboxConfigSpec.scala:107-125` (`ensureSingleConsumerEnqueueDequeue`, usado en `:48-50`); A3 10000 mensajes con un productor por cada 500 (20) y 4 consumidores concurrentes: sin duplicados ni pérdidas — `MailboxConfigSpec.scala:142-192` (usado en `:77-79`); A4 un actor sin selección recibe la cola no acotada — `ActorMailboxSpec.scala:255-257`.
 - **Oráculo**: no aplica.
 - **Decisiones**: ninguna.
 

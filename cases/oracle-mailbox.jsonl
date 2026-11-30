@@ -42,3 +42,5 @@
 {"name": "mb-0042", "args": ["mailbox-case"], "stdin": "MBX-TQ-07 an enqueue that throws InterruptedException does not reach the caller of tell: the Error names the interrupted send"}
 {"name": "mb-0043", "args": ["mailbox-case"], "stdin": "MBX-TQ-08 an enqueue that throws a NoStackTrace: the Error repeats its message"}
 {"name": "mb-0044", "args": ["mailbox-case"], "stdin": "MBX-TQ-09 an enqueue that throws a NoStackTrace without a message: the Error says null"}
+{"name": "mb-0045", "args": ["mailbox-case"], "stdin": "MBX-MQ-04 default queue counts by one over 100 enqueues and dequeues"}
+{"name": "mb-0046", "args": ["mailbox-case"], "stdin": "MBX-MQ-05 default queue neither loses nor repeats with twenty producers and four consumers"}
