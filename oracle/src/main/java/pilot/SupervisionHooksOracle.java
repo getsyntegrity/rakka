@@ -37,7 +37,8 @@ final class SupervisionHooksOracle {
       case "hooks-similar-kid" -> similarKid(system, log);
       case "hooks-kid-during-restart" -> kidDuringRestart(system, log);
       case "hooks-escalate-and-throw" -> escalateAndThrow(system, log);
-      case "hooks-restart-unsuspended" -> restartUnsuspended(system, log);
+      case "hooks-restart-unsuspended" -> restartUnsuspended(system, log, false);
+      case "hooks-restart-unsuspended-resume" -> restartUnsuspended(system, log, true);
       default -> throw new IllegalArgumentException("unknown scenario " + name);
     }
   }
@@ -253,10 +254,11 @@ final class SupervisionHooksOracle {
   }
 
   /** {@code restartChild(suspendFirst = false)} for a sibling that did not fail. */
-  private static void restartUnsuspended(ActorSystem system, Consumer<String> log) throws Exception {
+  private static void restartUnsuspended(ActorSystem system, Consumer<String> log, boolean resume) throws Exception {
     SupervisorStrategy strategy = new OneForOneStrategy(DeciderBuilder.matchAny(e -> {
       if (e instanceof IllegalStateException) return (SupervisorStrategy.Directive) SupervisorStrategy.restart();
       EVENTS.add("decide " + e.getClass().getName() + " " + e.getMessage());
+      if (resume && e instanceof AssertionError) return (SupervisorStrategy.Directive) SupervisorStrategy.resume();
       return (SupervisorStrategy.Directive) SupervisorStrategy.stop();
     }).build()) {
       @Override public void processFailure(ActorContext context, boolean restart, ActorRef child, Throwable cause,
@@ -267,8 +269,12 @@ final class SupervisionHooksOracle {
     };
     system.actorOf(boss(strategy, "a", "b"), "boss");
     ActorRef a = born();
-    born();
+    ActorRef b = born();
     a.tell("boom", ActorRef.noSender());
+    if (resume) {
+      take(log, 1);
+      b.tell("ping", ActorRef.noSender());
+    }
     take(log, 2);
   }
 

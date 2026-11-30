@@ -90,7 +90,7 @@ Mutants registered, not run: `remote-watchers-are-told-last`; two patterns moved
 
 RED: `cargo test -p rakka-actor --test classic_custom_strategy_children restarting_a_child`: left `"b restarted"`, right
 `"decide java.lang.AssertionError .."`. GREEN: 4 passed. As in Pekko the failed instance keeps its place with its behavior
-stack cleared; what a `Resume` of it then does has no case. `faultCreate` has the same assertion in Pekko and no public path
+stack cleared (see the next section). `faultCreate` has the same assertion in Pekko and no public path
 reaches it unsuspended here.
 One test changed: `a_restarted_user_or_system_guardian_keeps_its_children` sent a bare `Recreate`; it now sends the
 `Suspend` first, as a supervisor does.
@@ -141,3 +141,19 @@ accessors removed from the enum cannot come back without changing their return t
 AC-CELL-015.2 lists AC-CELL-008.1 (`partial`) as a dependency. It needs from it that a termination waits for the children and
 finishes with the last one, which is done; none of the missing items of 008.1 (the notification resent for non-local children
 on abort, its A1 through `ask`, its A3) takes part in any clause above (Q-X-25).
+
+## Re-review: a `Resume` after that failure
+
+Not independently reviewed: this section and its changes (`slice/classic-200-supervision-b-16`).
+
+| Clause | Pekko | Rakka | Tests | Cases |
+|---|---|---|---|---|
+| the stack stays cleared, and the next user message fails with `NoSuchElementException` "head of empty list" | `ActorCell.scala:609,737-740` | `cell.rs` `process_message`, `BehaviorStack::is_empty` | `a_resume_after_that_failure_leaves_the_actor_without_a_behavior` | `sup-hooks-restart-unsuspended-resume` |
+
+RED: left `"b pong"`, right `"decide java.util.NoSuchElementException head of empty list"`. GREEN: 5 passed.
+
+`watch_protocol_tests::up_to_mark` now marks twice: one mark could overtake the system messages still queued (a test race,
+reproduced by the reviewer). Pekko's order of `watching` / `watchedBy` holds only while the collection never held more than
+four entries; `a_watch_made_again_goes_to_the_end_of_the_order` (characterization) adds unwatch and watch again.
+
+Mutant registered, not run: `a-cleared-behavior-stack-runs-receive`.

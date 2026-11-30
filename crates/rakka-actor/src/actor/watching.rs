@@ -12,7 +12,7 @@ use crate::actor::fault::{Throwable, throw};
 use crate::actor::props::AnyMessage;
 
 /// `watching` and `watchedBy`: found by reference, walked in the order of registration. Pekko's immutable `Map` and `Set` keep
-/// that order up to four entries and state none beyond it.
+/// that order only while they never held more than four entries, and state none otherwise.
 #[derive(Clone)]
 pub(crate) struct InsertionOrdered<V> {
     entries: HashMap<ActorRef, (u64, V)>,
