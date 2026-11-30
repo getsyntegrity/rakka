@@ -138,12 +138,17 @@ impl Scene {
         self.published.recv_timeout(WAIT).expect("an event")
     }
 
-    /// What was published up to a mark the target sends after the system messages it already has.
+    /// What was published up to the second of two marks the target sends. The first one may overtake system messages that
+    /// are still queued (user and system queues are two, as in Pekko): the second is sent once the first came back.
     fn up_to_mark(&self) -> Vec<String> {
-        self.target.tell("mark", None);
-        std::iter::from_fn(|| Some(self.next()))
-            .take_while(|event| event != "mark")
-            .collect()
+        let mut events = Vec::new();
+        for _ in 0..2 {
+            self.target.tell("mark", None);
+            events.extend(
+                std::iter::from_fn(|| Some(self.next())).take_while(|event| event != "mark"),
+            );
+        }
+        events
     }
 
     fn watch(&self, to: &ActorRef, watchee: &ActorRef, watcher: &ActorRef) {

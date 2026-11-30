@@ -9,6 +9,7 @@ use std::io::{Read, Write};
 use bytes::{Bytes, BytesMut};
 
 use super::*;
+use crate::actor::fault::Throwable;
 use crate::util::swar::ByteOrder::{BigEndian, LittleEndian};
 use crate::util::test_random::XorshiftStar;
 
@@ -612,11 +613,44 @@ fn put_long_part_writes_the_low_bytes_and_wraps_its_shifts() {
     builder.put_long_part(0x01_0203_0405, 3, BigEndian);
     builder.put_long_part(0x01_0203_0405, 3, LittleEndian);
     builder.put_long_part(7, 0, BigEndian);
-    builder.put_long_part(7, -2, LittleEndian);
-    assert_eq!(builder.result().to_vec(), [3, 4, 5, 5, 4, 3]);
+    builder.put_long_part(7, -2, LittleEndian); // takes two bytes back
+    assert_eq!(builder.result().to_vec(), [3, 4, 5, 5]);
     let mut wide = ByteStringBuilder::new();
     wide.put_long_part(0x0102_0304_0506_0708, 9, BigEndian);
     assert_eq!(wide.result().to_vec(), [8, 1, 2, 3, 4, 5, 6, 7, 8]);
+}
+
+/// The class of the `Throwable` `action` throws.
+fn thrown_class<R>(action: impl FnOnce() -> R) -> String {
+    let unwound = std::panic::catch_unwind(std::panic::AssertUnwindSafe(action));
+    let payload = unwound.err().expect("an unwinding");
+    let thrown = payload.downcast::<Throwable>().expect("a Throwable");
+    thrown.class().to_owned()
+}
+
+#[test]
+fn taking_back_more_than_was_written_corrupts_the_builder_until_it_is_cleared() {
+    let mut builder = ByteStringBuilder::new();
+    builder.put_byte(1);
+    builder.put_long_part(7, -3, BigEndian);
+    assert_eq!(
+        (builder.len(), builder.is_empty(), builder.non_empty()),
+        (0, false, false)
+    );
+    assert_eq!(
+        thrown_class(|| builder.result()),
+        "java.lang.AssertionError"
+    );
+    let class = "java.lang.ArrayIndexOutOfBoundsException";
+    assert_eq!(thrown_class(|| builder.put_byte(2)), class);
+    assert_eq!(thrown_class(|| builder.put_int(2, BigEndian)), class);
+    assert_eq!(
+        thrown_class(|| builder.put_long_part(2, 1, BigEndian)),
+        class
+    );
+    builder.clear();
+    builder.put_byte(2);
+    assert_eq!(builder.result().to_vec(), [2]);
 }
 
 #[test]

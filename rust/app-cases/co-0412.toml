@@ -1,0 +1,10 @@
+bin.name = "classic-parity"
+args = ["config-origin-case"]
+env.add.RAKKA_ENV_BIG = "3000000000"
+env.add.RAKKA_ENV_EMPTY = ""
+env.add.RAKKA_ENV_INFINITE = "infinite"
+env.add.RAKKA_ENV_NEG = "-1"
+env.add.RAKKA_ENV_TEXT = "abc"
+env.add.RAKKA_ENV_UNLIMITED = "unlimited"
+status.code = 0
+fs.sandbox = true
