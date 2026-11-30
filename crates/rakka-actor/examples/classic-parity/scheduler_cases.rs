@@ -24,6 +24,10 @@ pub const PENDING: &[(&str, &str)] = &[
         "SCH-FD-05 a negative delay is rejected like zero",
         "Q-SCH-5 (proposed): std::time::Duration cannot express a negative delay",
     ),
+    (
+        "SCH-MC-01 manual clock: the sends of each tick of a fixed rate and a fixed delay around a timer that oversleeps",
+        "needs the injected clock and waiter, internal to the crate: compared by actor::scheduler_tests with this line of cases/oracle-only/scheduler.golden, printed by Pekko 2.0.0",
+    ),
 ];
 
 const WAIT: Duration = Duration::from_secs(10);

@@ -196,6 +196,17 @@ impl Fixture {
             .sum()
     }
 
+    /// The sends of each wake-up of the scenario of `SCH-MC-01`: four of one tick, one of ten, six of one tick.
+    fn sends_per_wake(&self) -> Vec<usize> {
+        [1, 1, 1, 1, 10, 1, 1, 1, 1, 1, 1]
+            .into_iter()
+            .map(|ticks| {
+                self.driver.wake_up_expecting(STEP * ticks, STEP);
+                self.received.try_iter().count()
+            })
+            .collect()
+    }
+
     /// One tick per entry: how many sends each of the next ticks makes.
     fn expect_ticks(&self, sends: &[usize]) {
         for (tick, &count) in sends.iter().enumerate() {
@@ -377,28 +388,31 @@ fn a_fixed_rate_message_is_sent_once_per_interval() {
     let fixture = Fixture::new(0, 0, 32);
     let task = fixture.at_rate(STEP * 3, STEP * 2);
     assert_eq!(fixture.sends_in(3), 0);
-    // twenty ticks later: the sends due up to about tick 23, so ten of them (an eleventh may be within the last tick)
-    let sends = fixture.sends_in(20);
-    assert!((10..=11).contains(&sends), "{sends} sends");
+    // twenty ticks later: the send of tick 4 (due at 3) and those due at ticks 5, 7, ... 23
+    assert_eq!(fixture.sends_in(20), 11);
     assert!(!task.is_cancelled());
 }
 
+/// The line of `cases/oracle-only/scheduler.golden` that the Pekko 2.0.0 JVM printed for `SCH-MC-01`, with the scheduler on a
+/// manual clock as `SchedulerSpec.withScheduler` makes it.
 #[test]
 fn a_fixed_rate_makes_up_for_the_sends_missed_while_the_timer_overslept() {
     let (rate, delay) = (Fixture::new(0, 0, 32), Fixture::new(0, 0, 32));
     let _at_rate = rate.at_rate(STEP * 3, STEP * 2);
     let _with_delay = delay.repeat(STEP * 3, STEP * 2);
-    let mut sends = Vec::new();
-    for fixture in [&rate, &delay] {
-        let before = fixture.sends_in(4);
-        // ten ticks pass at once: five intervals are over
-        fixture.driver.wake_up_expecting(STEP * 10, STEP);
-        let during = fixture.received.try_iter().count();
-        sends.push(before + during + fixture.sends_in(20));
-    }
-    // 34 ticks after the start, a send due every 2 ticks from tick 3: sixteen for the rate, not for the delay
-    assert!((15..=17).contains(&sends[0]), "fixed rate: {sends:?}");
-    assert!(sends[1] <= 12, "fixed delay: {sends:?}");
+    let observed = format!(
+        "fixed rate {:?} | fixed delay {:?}",
+        rate.sends_per_wake(),
+        delay.sends_per_wake()
+    );
+    let golden = include_str!("../../../../cases/oracle-only/scheduler.golden");
+    let recorded = golden
+        .lines()
+        .find(|line| line.starts_with("SCH-MC-01 "))
+        .and_then(|line| line.split_once(" -> "))
+        .expect("the golden has the case")
+        .1;
+    assert_eq!(observed, recorded);
 }
 
 #[test]
