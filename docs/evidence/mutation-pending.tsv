@@ -191,3 +191,4 @@ slice/classic-200-supervision-b-5	-	550	child-termination-hook-is-not-called; un
 slice/classic-200-supervision-b-6	-	550	none	none	550 not run (Q-X-23); tests only (custom strategy: failure hooks)	PENDING
 slice/classic-200-supervision-b-7	-	550	none	none	550 not run (Q-X-23); tests only (custom strategy: children, restart, escalation, logging)	PENDING
 slice/classic-200-supervision-b-8	-	550	none	none	550 not run (Q-X-23); oracle scenarios only	PENDING
+slice/classic-200-supervision-b-9	-	550	none	none	550 not run (Q-X-23); harness and recordings (sup-hooks-sender, -order, -escalate-and-throw)	PENDING
