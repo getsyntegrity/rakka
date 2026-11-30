@@ -58,6 +58,8 @@ mod scenario;
 mod scheduler_cases;
 #[path = "../examples/classic-parity/structures_cases.rs"]
 mod structures_cases;
+#[path = "../examples/classic-parity/supervision_cases.rs"]
+mod supervision_cases;
 #[path = "../examples/classic-parity/text_escape.rs"]
 mod text_escape;
 #[path = "../examples/classic-parity/util_core_cases.rs"]
@@ -193,6 +195,16 @@ fn recorded_lifecycle_cases_match_pekko() {
     assert!(all.len() >= 13, "recorded cases not found: {}", all.len());
     for c in &all {
         let got = lifecycle_cases::run(&c.stdin).map(|line| line + "\n");
+        assert_eq!(got.unwrap(), c.stdout, "case {}", c.name);
+    }
+}
+
+#[test]
+fn recorded_supervision_cases_match_pekko() {
+    let all = cases(&["supervision"]);
+    assert!(all.len() >= 7, "recorded cases not found: {}", all.len());
+    for c in &all {
+        let got = supervision_cases::run(&c.stdin).map(|line| line + "\n");
         assert_eq!(got.unwrap(), c.stdout, "case {}", c.name);
     }
 }

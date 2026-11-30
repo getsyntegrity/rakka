@@ -3698,3 +3698,10 @@ sl-system-actor-of	scenario-lifecycle	AC-SYS-010	cited
 sl-system-actor-order	scenario-lifecycle	AC-SYS-010	cited
 sl-props-released	scenario-lifecycle	AC-CELL-024	cited
 sl-callbacks-dispatcher	scenario-lifecycle	AC-SYS-006	cited
+sup-window-limit	scenario-supervision-window	AC-SUP-006.2	cited
+sup-window-reset	scenario-supervision-window	AC-SUP-006.2	cited
+sup-window-only	scenario-supervision-window	AC-SUP-006.2	cited
+sup-window-zero-retries	scenario-supervision-window	AC-SUP-006.2	cited
+sup-window-zero-length	scenario-supervision-window	AC-SUP-006.2	cited
+sup-window-all-for-one	scenario-supervision-window	AC-SUP-006.2,AC-SUP-007	cited
+sup-restart-stats	scenario-supervision-window	AC-SUP-006.1,AC-SUP-006.2	cited
