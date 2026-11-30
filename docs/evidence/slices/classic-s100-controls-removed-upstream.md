@@ -35,8 +35,7 @@ y no se hizo.
 
 Sin mutantes nuevos en `mutation-pending.tsv` (herramientas del paquete y documentación).
 
-Decisión del Owner que registra `removed_upstream`: PENDIENTE DE REGISTRO (el coordinador escribe aquí su identificador de
-`owner-decisions.tsv`).
+Decisión del Owner que registra `removed_upstream`: Q-X-29 (`owner-decisions.tsv`, 2026-11-30).
 
 Las preguntas propuestas que citan estas filas (entre ellas Q-SYS-3, Q-EVT-4, Q-JAPI-1 y Q-JAPI-3) siguen `proposed`: no se
 respondieron. Si alguna quedó sin objeto, lo decide el Owner.
