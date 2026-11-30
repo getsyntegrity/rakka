@@ -9,6 +9,7 @@ use std::time::Duration;
 use rakka_actor::actor::system::ActorSystem;
 
 use crate::lifecycle_context_cases as context;
+use crate::lifecycle_system_cases as systems;
 
 pub const WAIT: Duration = Duration::from_secs(10);
 
@@ -25,7 +26,7 @@ impl Log {
     }
 }
 
-fn await_end(system: &ActorSystem, log: &Log) -> Result<(), String> {
+pub fn await_end(system: &ActorSystem, log: &Log) -> Result<(), String> {
     let end = system
         .when_terminated()
         .wait(WAIT)
@@ -143,20 +144,49 @@ fn callbacks_during_terminate(system: &ActorSystem, log: &Log) -> Result<(), Str
     Ok(())
 }
 
+fn callbacks_dispatcher(system: &ActorSystem, log: &Log) -> Result<(), String> {
+    let (inner, lines) = (system.clone(), log.clone());
+    system
+        .register_on_termination(move || {
+            let (ran, done) = std::sync::mpsc::channel();
+            let accepted = inner.dispatcher().execute(move || {
+                let _ = ran.send(());
+            });
+            let ran = accepted.is_ok() && done.recv_timeout(Duration::from_secs(5)).is_ok();
+            lines.line(format!("task ran={ran}"));
+            let delay = Duration::from_millis(1);
+            let letters = inner.dead_letters();
+            let send = inner
+                .scheduler()
+                .schedule_once(delay, &letters, "late", None);
+            std::thread::sleep(Duration::from_millis(300));
+            let fired = send.is_ok_and(|send| !send.cancel());
+            lines.line(format!("scheduled send fired={fired}"));
+        })
+        .map_err(|rejected| rejected.to_string())?;
+    system.terminate();
+    await_end(system, log)
+}
+
 /// Runs one scenario and prints what it observed, as the oracle does.
 pub fn run(input: &str) -> Result<String, String> {
-    let system = ActorSystem::create("lc").map_err(|e| e.to_string())?;
+    let system =
+        ActorSystem::create_with_settings("lc", systems::settings()?).map_err(|e| e.to_string())?;
     let log = Log::default();
     match input.trim() {
         "callbacks-order" => callbacks_order(&system, &log)?,
         "callbacks-rejected" => callbacks_rejected(&system, &log)?,
         "callbacks-failing" => callbacks_failing(&system, &log)?,
         "callbacks-during-terminate" => callbacks_during_terminate(&system, &log)?,
+        "callbacks-dispatcher" => callbacks_dispatcher(&system, &log)?,
         "behaviors-handled" => context::behaviors_handled(&system, &log)?,
         "behaviors-death-pact" => context::behaviors_death_pact(&system, &log)?,
         "behaviors-post-stop" => context::behaviors_post_stop(&system, &log)?,
         "context-accessors" => context::context_accessors(&system, &log)?,
         "context-task-failure" => context::context_task_failure(&system, &log)?,
+        "system-actor-of" => systems::system_actor_of(&system, &log)?,
+        "system-actor-order" => systems::system_actor_order(&system, &log)?,
+        "props-released" => systems::props_released(&system, &log)?,
         other => return Err(format!("unknown scenario {other}")),
     }
     let lines: Vec<String> = log

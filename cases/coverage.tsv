@@ -3694,3 +3694,7 @@ sl-behaviors-death-pact	scenario-lifecycle	AC-CELL-001,AC-CELL-004	cited
 sl-behaviors-post-stop	scenario-lifecycle	AC-CELL-001,AC-CELL-009	cited
 sl-context-accessors	scenario-lifecycle	AC-CELL-018	cited
 sl-context-task-failure	scenario-lifecycle	AC-CELL-018	cited
+sl-system-actor-of	scenario-lifecycle	AC-SYS-010	cited
+sl-system-actor-order	scenario-lifecycle	AC-SYS-010	cited
+sl-props-released	scenario-lifecycle	AC-CELL-024	cited
+sl-callbacks-dispatcher	scenario-lifecycle	AC-SYS-006	cited

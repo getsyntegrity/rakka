@@ -13,7 +13,7 @@ Closures under Q-X-25. Independent review: PASS (2026-11-30). Source paths are u
 | rejected once terminated, also from a callback | `ActorSystem.scala:1353` | `add` | `registering_after_termination_..`, `a_callback_cannot_register_another_one` | `sl-callbacks-rejected` |
 | during termination: runs once or is rejected | `ActorSystemSpec.scala:275-289` | `add` | `registering_while_terminating_..` | `sl-callbacks-during-terminate` |
 | a failing callback is reported, the rest run | `andThen`; `dispatch/AbstractDispatcher.scala:220-224` | `report_failure` | unit `termination::tests::a_failing_callback_is_reported_..` (observes the `ErrorEvent`) | `sl-callbacks-failing` (the rest run; Pekko printed the same error, not part of the case) |
-| scheduler and default dispatcher serve the callbacks; both stop after them (`stopScheduler` is the first registration) | `ActorSystem.scala:1093` | `finish`, `BubbleWalker::stop` | unit `termination::tests::a_message_scheduled_by_a_callback_is_delivered` | slice 3 |
+| scheduler and default dispatcher serve the callbacks; both stop after them (`stopScheduler` is the first registration) | `ActorSystem.scala:1093` | `finish`, `BubbleWalker::stop` | unit `termination::tests::a_message_scheduled_by_a_callback_is_delivered`; `a_termination_callback_can_run_tasks_on_the_dispatcher` | `sl-callbacks-dispatcher` (the task ran, the send fired; delivery is shown by the unit test) |
 
 RED: `cargo test -p rakka-actor --test classic_termination_callbacks` before the production code:
 `error[E0599]: no method named register_on_termination found for struct ActorSystem` (10 errors). GREEN: 7 passed. Review fix: the default dispatcher was already shut down while callbacks were pending;
@@ -51,3 +51,19 @@ Java getters `getSelf`/`getProps`/`getParent`/`getSystem`/`getDispatcher`/`getCh
 
 Mutants registered, not run: `empty-behavior-handles-every-message`, `context-parent-is-the-actor-itself`,
 `a-failing-task-is-not-reported`.
+
+## Slice 3: AC-CELL-024 (closes), AC-SYS-010 (stays partial)
+
+| Clause | Pekko | Rakka | Tests | Cases |
+|---|---|---|---|---|
+| a terminated actor has `terminatedProps` and lets go of its own (A1) | `actor/ActorCell.scala:387,741-745`, `LocalActorRefProviderSpec.scala:109-129` | `cell.rs` `release_props`, `Props::terminated` | `terminated_props_tests`; `a_terminated_actor_does_not_retain_its_props` | `sl-props-released` |
+| it happens after the watchers were told | `dungeon/FaultHandling.scala:260-276` | `finish_terminate` | none | none |
+| instance, current message, behavior stack, deferred system messages cleared | `ActorCell.scala:735-745` | `remove_actor`, `finish_terminate` | `classic_hot_swap.rs`, `deferred_system_message_tests` | `bc-*` |
+| `systemActorOf`: `/system/<name>`, names refused, deployment applied | `actor/ActorSystem.scala:942`, `ActorRefProvider.scala:666-712` | `ActorSystem::system_actor_of` | `tests/classic_system_actors.rs` | `sl-system-actor-of` |
+| `/system` stops after `/user` (A5) | `ActorRefProvider.scala:338-381` | `SystemGuardian` | `system_actors_stop_after_the_user_actors` | `sl-system-actor-order` |
+
+RED: `cargo test -p rakka-actor --test classic_system_actors`: first `no method named system_actor_of`; with it added,
+`timed out waiting for the props are released`. GREEN: 3 passed. Public API, additive: `ActorSystem::system_actor_of`.
+
+Mutants registered, not run: `system-actor-is-made-under-user`, `terminated-actor-keeps-its-props`; the pattern of
+`class-name-is-asked-unguarded` moved with the code.

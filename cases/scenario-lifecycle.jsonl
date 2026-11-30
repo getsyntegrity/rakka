@@ -7,3 +7,7 @@
 {"name": "sl-behaviors-post-stop", "args": ["lifecycle"], "stdin": "behaviors-post-stop"}
 {"name": "sl-context-accessors", "args": ["lifecycle"], "stdin": "context-accessors"}
 {"name": "sl-context-task-failure", "args": ["lifecycle"], "stdin": "context-task-failure"}
+{"name": "sl-system-actor-of", "args": ["lifecycle"], "stdin": "system-actor-of"}
+{"name": "sl-system-actor-order", "args": ["lifecycle"], "stdin": "system-actor-order"}
+{"name": "sl-props-released", "args": ["lifecycle"], "stdin": "props-released"}
+{"name": "sl-callbacks-dispatcher", "args": ["lifecycle"], "stdin": "callbacks-dispatcher"}
