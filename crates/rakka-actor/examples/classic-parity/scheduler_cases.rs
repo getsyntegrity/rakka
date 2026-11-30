@@ -361,6 +361,11 @@ fn repetition_at_termination() -> String {
     )
 }
 
+fn already_cancelled() -> String {
+    let task = Cancellable::ALREADY_CANCELLED;
+    format!("isCancelled={} {}", task.is_cancelled(), state(&task))
+}
+
 type Case = (&'static str, fn() -> String);
 
 const CASES: &[Case] = &[
@@ -415,6 +420,10 @@ const CASES: &[Case] = &[
     (
         "SCH-FD-08 termination discards a pending repetition, and the scheduler then rejects new ones",
         repetition_at_termination,
+    ),
+    (
+        "SCH-CA-01 Cancellable.alreadyCancelled is cancelled, and cancelling it never succeeds",
+        already_cancelled,
     ),
 ];
 

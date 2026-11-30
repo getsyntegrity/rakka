@@ -13,3 +13,4 @@ SCH-FD-05 a negative delay is rejected like zero
 SCH-FD-06 a target that stops between two sends gets one more, a dead letter, and the repetition ends uncancelled
 SCH-FD-07 deadLetters counts as terminated: it gets the message once and the repetition ends
 SCH-FD-08 termination discards a pending repetition, and the scheduler then rejects new ones
+SCH-CA-01 Cancellable.alreadyCancelled is cancelled, and cancelling it never succeeds
