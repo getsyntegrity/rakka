@@ -43,6 +43,13 @@ fn parse_err(line: u32, msg: impl Into<String>) -> ConfigError {
 
 const FORBIDDEN: &str = "$\"{}[]:=,+#`^?!@*&\\";
 
+/// The white space of Typesafe Config 1.4.9, as measured through the library over the Basic Multilingual Plane: it
+/// separates unquoted tokens and is trimmed around values and path expressions. U+001C to U+001F and U+FEFF belong
+/// to it, U+0085 does not.
+pub(crate) fn is_config_space(c: char) -> bool {
+    (c.is_whitespace() && c != '\u{85}') || matches!(c, '\u{1c}'..='\u{1f}' | '\u{feff}')
+}
+
 fn lex(src: &str) -> Result<Vec<T>, ConfigError> {
     let chars: Vec<char> = src.chars().collect();
     let mut i = 0;
@@ -56,12 +63,9 @@ fn lex(src: &str) -> Result<Vec<T>, ConfigError> {
                 line += 1;
                 i += 1;
             }
-            c if c.is_whitespace() || c == '\u{feff}' => {
+            c if is_config_space(c) => {
                 let s = i;
-                while i < chars.len()
-                    && chars[i] != '\n'
-                    && (chars[i].is_whitespace() || chars[i] == '\u{feff}')
-                {
+                while i < chars.len() && chars[i] != '\n' && is_config_space(chars[i]) {
                     i += 1;
                 }
                 out.push(T {
@@ -195,7 +199,7 @@ fn lex(src: &str) -> Result<Vec<T>, ConfigError> {
             _ => {
                 let s = i;
                 while i < chars.len()
-                    && !chars[i].is_whitespace()
+                    && !is_config_space(chars[i])
                     && !FORBIDDEN.contains(chars[i])
                     && !(chars[i] == '/' && chars.get(i + 1) == Some(&'/'))
                 {
@@ -287,7 +291,7 @@ fn unescape(chars: &[char], i: &mut usize, line: u32) -> Result<char, ConfigErro
 
 /// Splits a path expression (`a.b."c.d"`) into its segments.
 pub(crate) fn parse_path(text: &str) -> Result<Vec<String>, String> {
-    let chars: Vec<char> = text.trim().chars().collect();
+    let chars: Vec<char> = text.trim_matches(is_config_space).chars().collect();
     let mut segments = Vec::new();
     let mut cur = String::new();
     let mut had_quoted = false;
