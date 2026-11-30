@@ -66,7 +66,7 @@ def main():
             re.search(r"comparado con casos 2\.0\.0:([^|;]*)", row["notes"]).group(1).strip()[:90],
             f"{len(replay_only)} caso(s) sólo en replay" if replay_only else "",
         ]))
-        has_code = row["impl"] != "pending"
+        has_code = row["impl"] not in ("pending", "removed_upstream")
         writer.writerow([
             row_id,
             row["evidence"].split(" ; ")[0].split(" (")[0],
