@@ -7,6 +7,7 @@ use crate::xorshift::XorshiftStar;
 use std::collections::HashMap;
 
 use bytes::{Buf, BytesMut};
+use rakka_actor::actor::fault::Throwable;
 use rakka_actor::util::byte_string::{
     ByteIterator, ByteIteratorInputStream, ByteString, ByteStringBuilder, ByteStringError, Charset,
     UnsynchronizedByteArrayInputStream,
@@ -90,12 +91,21 @@ trait Interp {
     fn epilogue(&self) -> Vec<Vec<String>>;
 }
 
+fn failure(class: &str, message: Option<&str>) -> String {
+    let class = class.rsplit('.').next().unwrap_or_default();
+    format!("!{class}[{}]", message.unwrap_or("null"))
+}
+
 fn step(interp: &mut dyn Interp, t: &[&str]) -> String {
-    match interp.op(t) {
-        Ok(text) => text,
-        Err(e) => {
-            let class = e.java_class().rsplit('.').next().unwrap_or_default();
-            format!("!{class}[{}]", e.message().unwrap_or("null"))
+    // a JVM error of the API (a corrupted builder) unwinds with its `Throwable`
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| interp.op(t))) {
+        Ok(Ok(text)) => text,
+        Ok(Err(e)) => failure(e.java_class(), e.message()),
+        Err(payload) => {
+            let Ok(thrown) = payload.downcast::<Throwable>() else {
+                panic!("the operation {t:?} panicked");
+            };
+            failure(thrown.class(), thrown.message())
         }
     }
 }

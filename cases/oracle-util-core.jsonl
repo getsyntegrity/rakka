@@ -572,3 +572,6 @@
 {"name": "uc-0572", "args": ["util-core-case"], "stdin": "ST-10 seeded script 17 over every operation of the unsynchronized stream"}
 {"name": "uc-0573", "args": ["util-core-case"], "stdin": "EX-07 PekkoException chain of 200000 causes"}
 {"name": "uc-0574", "args": ["util-core-case"], "stdin": "EX-08 ConfigurationException chain of 200000 causes"}
+{"name": "uc-0575", "args": ["util-core-case"], "stdin": "BU-09 a negative putLongPart takes bytes back"}
+{"name": "uc-0576", "args": ["util-core-case"], "stdin": "BU-10 taking back past what was written breaks result"}
+{"name": "uc-0577", "args": ["util-core-case"], "stdin": "BU-11 bytes already handed to a result are not taken back"}

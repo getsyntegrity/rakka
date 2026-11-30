@@ -3234,6 +3234,24 @@ MUTANTS = {
         '',
         'Debug of a nested chain leaves its parentheses open (unit test only)',
     ),
+    'negative-put-long-part-writes-nothing': (
+        'src/util/byte_string/builder.rs',
+        'return self.take_back(n.unsigned_abs() as usize);',
+        'return;',
+        'a negative putLongPart takes nothing back (uc-0575)',
+    ),
+    'corrupted-builder-accepts-writes': (
+        'src/util/byte_string/builder.rs',
+        'if self.below > 0 {',
+        'if false {',
+        'a write into a corrupted builder succeeds (unit test only)',
+    ),
+    'corrupted-builder-result-succeeds': (
+        'src/util/byte_string/builder.rs',
+        'if self.below == 0 {',
+        'if true {',
+        'result of a corrupted builder returns bytes instead of failing (uc-0575, uc-0576)',
+    ),
 }
 
 # Mutants of the Python tools (tools/parity): killed by the unit tests of the tool, no replay needed.
@@ -3354,6 +3372,7 @@ def classify_evaluation(ev):
 # Mutants that the replay cannot see because they need an interleaving of two threads: they are killed by a deterministic
 # unit test (no threads, no sleeps) that the harness runs instead of the replay.
 UNIT_MUTANTS = {
+    "corrupted-builder-accepts-writes": ("util::byte_string::tests", "taking_back_more_than_was_written_corrupts_the_builder_until_it_is_cleared"),
     "cause-chain-debug-does-not-close-the-nesting": ("pekko_exception::tests", "debug_names_each_exception_with_its_message_and_cause"),
     "fixed-rate-takes-the-queue-only-once": ("actor::scheduler_tests", "a_fixed_rate_makes_up_for_the_sends_missed_while_the_timer_overslept"),
     "fixed-rate-does-not-make-up-for-lateness": ("actor::scheduler_tests", "a_fixed_rate_makes_up_for_the_sends_missed_while_the_timer_overslept"),
