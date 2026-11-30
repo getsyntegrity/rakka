@@ -3705,3 +3705,6 @@ sup-window-zero-retries	scenario-supervision-window	AC-SUP-006.2	cited
 sup-window-zero-length	scenario-supervision-window	AC-SUP-006.2	cited
 sup-window-all-for-one	scenario-supervision-window	AC-SUP-006.2,AC-SUP-007	cited
 sup-restart-stats	scenario-supervision-window	AC-SUP-006.1,AC-SUP-006.2	cited
+sup-hooks-sender	scenario-supervision-hooks	AC-SUP-013	cited
+sup-hooks-order	scenario-supervision-hooks	AC-SUP-006.1,AC-SUP-013	cited
+sup-hooks-escalate-and-throw	scenario-supervision-hooks	AC-SUP-008,AC-SUP-013	cited

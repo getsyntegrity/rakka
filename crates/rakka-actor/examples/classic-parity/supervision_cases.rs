@@ -13,6 +13,7 @@ use rakka_actor::actor::supervision::{
 use rakka_actor::actor::system::{ActorSystem, Settings};
 
 use crate::json;
+use crate::supervision_hooks_cases as hooks;
 
 const WAIT: Duration = Duration::from_secs(10);
 
@@ -81,7 +82,7 @@ fn scenario(name: &str, system: &ActorSystem, log: &mut Vec<String>) -> Result<(
             restart_stats(system, log);
             Ok(())
         }
-        _ => Err(format!("unknown scenario {name}")),
+        _ => hooks::run(name, system, log),
     }
 }
 
