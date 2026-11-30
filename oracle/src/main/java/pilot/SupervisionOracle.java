@@ -44,7 +44,7 @@ final class SupervisionOracle {
         case "window-all-for-one" -> windowAllForOne(system);
         case "restart-stats" -> restartStats(system);
         case "retries-window" -> retriesWindow();
-        default -> throw new IllegalArgumentException("unknown scenario " + name);
+        default -> custom(name, system);
       }
     } finally {
       system.terminate();
@@ -152,6 +152,10 @@ final class SupervisionOracle {
       log(seen[0]);
       log(seen[1]);
     }
+  }
+
+  private static void custom(String name, ActorSystem system) throws Exception {
+    SupervisionHooksOracle.run(name, system, SupervisionOracle::log);
   }
 
   private static Tuple2<Option<Object>, Option<Object>> window(Integer retries, Integer millis) {
