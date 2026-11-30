@@ -11,6 +11,7 @@ pub(crate) mod children;
 mod deploy;
 mod deployer;
 mod errors;
+pub mod execution_context;
 pub mod fault;
 #[cfg(test)]
 pub(crate) mod guardian_failure_tests;
@@ -46,6 +47,7 @@ mod suspension_oracle_tests;
 mod suspension_spec_tests;
 pub mod system;
 mod system_from_config;
+mod termination;
 mod timer_wheel;
 #[cfg(test)]
 mod unstarted_push_timeout_tests;
