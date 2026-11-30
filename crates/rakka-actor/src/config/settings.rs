@@ -376,6 +376,7 @@ impl Settings {
 }
 
 /// Q-CFG-8 (b): `org.apache.pekko.serialization.SerializationExtension$` and `...SerializationExtension` are the same name.
+#[doc(hidden)]
 pub fn normalize_extension_name(name: &str) -> &str {
     name.strip_suffix('$').unwrap_or(name)
 }
