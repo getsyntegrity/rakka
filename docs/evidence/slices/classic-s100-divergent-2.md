@@ -18,5 +18,6 @@ through any other type still drops (and formats) one stack frame per link and st
 example when each cause is an `Arc<PekkoException>`, a `Box<PekkoException>` or a `SettingsError` that wraps the next
 exception, or a wrapper type of the user.
 
-**State: `partial`** (both rows). Their clauses are the constructors with a `cause: Throwable`, of any type, so no clause leaves these chains out. Q-UTIL-32 (`proposed`) asks what to do. `{:#?}` now writes the same single line as `{:?}` (a change of text, not of signature); the types now
-implement `Drop`. No consumer in the repository depends on either.
+**State: `partial`** (both rows). Their clauses are the constructors with a `cause: Throwable`, of any type, so no clause leaves these chains out. Q-UTIL-32 (`proposed`) asks what to do.
+
+`{:#?}` now writes the same single line as `{:?}` (a change of text, not of signature); the types now implement `Drop`. No consumer in the repository depends on either.

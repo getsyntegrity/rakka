@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 316 decisiones: 0 bloqueantes, 199 propuestas, 81 aceptadas, 33 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 319 decisiones: 0 bloqueantes, 194 propuestas, 81 aceptadas, 41 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -669,16 +669,6 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Unidades afectadas:** DW
 - **Origen:** classic-cell
 
-### Q-DW-2 — Hooks de remote en DeathWatch: AddressTerminated, AddressTerminatedTopic y orden remoto→local
-
-- **Estado:** propuesta (sin decisión del Owner)
-- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/dungeon/DeathWatch.scala:133-163,217-264 ; actor/src/main/scala/org/apache/pekko/event/AddressTerminatedTopic.scala:30-72 ; actor/src/main/scala/org/apache/pekko/actor/dungeon/DeathWatch.scala:35-79,241-263 ; actor-tests/src/test/scala/org/apache/pekko/event/AddressTerminatedTopicBenchSpec.scala:25-62
-- **Alternativas:** (a) conservar el hook is_local en el trait de ref y el topic sin uso local / (b) omitir el topic y el orden / (c) implementarlo completo con un provider simulado
-- **Recomendación:** (a) mínimo: el trait de ref expone is_local y la celda mantiene los conjuntos watching/watchedBy con la lógica de suscripción, aunque sin remote nunca se suscriba [2026-10-31 cierre documental] Clasificación: arquitectura / exclusión de alcance (remote). Resuelto leyendo: sin proveedor remoto `hasNonLocalAddress` es siempre falso, no hay suscripción y `AddressTerminated` no se publica; el hook mínimo (is_local + conjuntos watching/watchedBy + suscripción) permite un remote futuro sin cambiar la celda. Consecuencia: ningún test funcional upstream (sólo el benchmark). Bloquea: `impl` de AC-DW-012 y el orden remoto→local de AC-DW-010. Puede avanzar: el resto de DW (el orden local es el único observable sin remote).
-- **Filas afectadas:** AC-DW-010 ; AC-DW-012
-- **Unidades afectadas:** DW
-- **Origen:** classic-cell
-
 ### Q-EVT-2 — Fidelidad byte a byte de la salida stdout de los loggers por defecto
 
 - **Estado:** propuesta (sin decisión del Owner)
@@ -999,16 +989,6 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Unidades afectadas:** MBX
 - **Origen:** classic-dispatch
 
-### Q-PATH-8 — Superficie pública de ActorPathExtractor
-
-- **Estado:** propuesta (sin decisión del Owner)
-- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/Address.scala:222 (objeto público; la fila AC-PATH-006 es `public`); crates/rakka-actor/src/actor/path.rs (`actor_path_extractor` es privada del crate; no hay extractor público) ; docs/evidence/path-numeric-errors.md
-- **Alternativas:** (a) publicarla como API pública / (b) aceptar ActorPath::from_string como superficie pública, con la equivalencia demostrada y sus diferencias (devuelve ActorPath, MalformedURLException en lugar de None, descarta elementos vacíos, separa name#uid) / (c) mantener la fila partial
-- **Recomendación:** Sin recomendación más allá de la evidencia.
-- **Filas afectadas:** AC-PATH-006
-- **Unidades afectadas:** PATH
-- **Origen:** classic-foundation
-
 ### Q-REF-1 — Representación de "sin sender" y valor de sender() fuera de un mensaje
 
 - **Estado:** propuesta (sin decisión del Owner)
@@ -1096,16 +1076,6 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Alternativas:** (a) publicarlo como DeadLetter (conducta actual) / (b) descartarlo / (c) panic en el tell
 - **Recomendación:** (a). Consecuencia: tell no falla donde Pekko lanza NullPointerException. Bloquea el cierre de AC-REF-014 y AC-REF-013.
 - **Filas afectadas:** AC-REF-014
-- **Unidades afectadas:** REF
-- **Origen:** classic-cell
-
-### Q-REF-10 — Mensaje suprimido a una seleccion sin destino: SuppressedDeadLetter
-
-- **Estado:** propuesta (sin decisión del Owner)
-- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/ActorRef.scala:683-699 ; sonda 2.0.0: SuppressedDeadLetter
-- **Alternativas:** (a) no publicar nada (conducta actual) / (b) portar SuppressedDeadLetter
-- **Recomendación:** (a). Consecuencia: un evento que Pekko publica no existe aqui, tambien para PoisonPill y para un mensaje bajo /deadLetters (SuppressedDeadLetter ya existe en los demas caminos). Bloquea el cierre de AC-REF-014, AC-CELL-011 y AC-REF-016.
-- **Filas afectadas:** AC-REF-014;AC-CELL-011;AC-REF-016
 - **Unidades afectadas:** REF
 - **Origen:** classic-cell
 
@@ -1289,16 +1259,6 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Unidades afectadas:** SER
 - **Origen:** classic-io-ser
 
-### Q-SUP-2 — Aritmética de la ventana de reinicios (withinTimeRange.toMillis.toInt y System.nanoTime)
-
-- **Estado:** propuesta (sin decisión del Owner)
-- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/FaultHandling.scala:58-90,303-309,550 ; actor/src/main/scala/org/apache/pekko/actor/FaultHandling.scala:58-88,549-550,660-662 ; actor-tests/src/test/scala/org/apache/pekko/actor/RestartStrategySpec.scala:43-277 ; actor-tests/src/test/scala/org/apache/pekko/actor/SupervisorSpec.scala:572-612
-- **Alternativas:** (a) usar u64 de milisegundos con Instant monótono, saturando en lugar de truncar a Int / (b) replicar el truncamiento a i32 / (c) Duration nativa
-- **Recomendación:** (a): diferencia observable sólo para ventanas mayores a ~24.8 días (Int overflow); la ventana empieza en la primera solicitud, no se desliza, y la comparación es "<= window" [2026-10-31 cierre documental] Clasificación: representación con una divergencia funcional menor. Incertidumbre resuelta midiendo/leyendo: `withinTimeRange.toMillis.toInt` es un cast que ENVUELVE (no satura): 25 días = 2_160_000_000 ms → Int −2_134_967_296; con ventana negativa `(now − windowStart) <= toNanos(window)` es falso, así que la ventana nunca contiene el fallo (cuenta = 1 y reinicio siempre permitido: equivale a "sin límite"). Para ventanas ≤ 24,8 días el comportamiento es el normal. Opciones: (a) saturar a u64 (diferencia solo para > 24,8 días: la ventana funcionaría como ventana real), (b) replicar el cast i32 (paridad exacta, incluido el comportamiento anómalo). Bloquea: `impl` de AC-SUP-006.2 (borde de ventana enorme). Puede avanzar: AC-SUP-006.1 y todo lo demás (la aritmética normal es idéntica).
-- **Filas afectadas:** AC-SUP-006.1 ; AC-SUP-006.2 ; AC-SUP-021
-- **Unidades afectadas:** SUP
-- **Origen:** classic-cell
-
 ### Q-SUP-4 — Throwable con cadenas de causas largas: impl Drop impide mover sus campos por valor
 
 - **Estado:** propuesta (sin decisión del Owner)
@@ -1326,16 +1286,6 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Alternativas:** (a) no conservarlo / (b) `Throwable::message_option() -> Option<&AnyMessage>`, fuera de la igualdad y de Debug / (c) igual que (b) pero en la igualdad por identidad del Arc
 - **Recomendación:** (a), implementada provisionalmente y sin respaldo del Owner: es dato específico de la excepción según la redacción de Q-DW-5 y Rakka no lo representa. PreRestartException es una case class y messageOption entra en su igualdad (Actor.scala:225-229): dos que difieren sólo en un mensaje de la misma clase son iguales en Rakka y distintas en Pekko; además un suscriptor de Error no puede leer el mensaje. Motivo del aplazamiento: un AnyMessage no tiene igualdad ni Debug, y un fallo que lo retenga suelta un valor del usuario allí donde se suelte el fallo
 - **Filas afectadas:** AC-SUP-017 ; AC-CELL-007.1
-- **Unidades afectadas:** SUP
-- **Origen:** classic-cell
-
-### Q-SUP-11 — Forma pública de los puntos de extensión de SupervisorStrategy: decider (con sender()), handleChildTerminated, processFailure, handleFailure, logFailure y loggingEnabled sobrescribibles; resumeChild y restartChild finales, invocables
-
-- **Estado:** propuesta (sin decisión del Owner)
-- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/FaultHandling.scala:322-451,394,552-567,665-678 ; actor/src/main/scala/org/apache/pekko/actor/dungeon/FaultHandling.scala:305-351 ; actor-tests/src/test/scala/org/apache/pekko/actor/SupervisorMiscSpec.scala:143-179 ; actor-tests/src/test/scala/org/apache/pekko/actor/DeathWatchSpec.scala:215-245 ; crates/rakka-actor/src/actor/supervision.rs ; crates/rakka-actor/src/actor/props.rs
-- **Alternativas:** (a) métodos con valor por defecto en el trait `Actor` (`decide`, `handle_child_terminated`, `handle_failure`, .., con `&mut self` y `ActorContext`): sólo añade, pero los puntos de extensión pasan del objeto estrategia al actor / (b) builders en `OneForOneStrategy` y `AllForOneStrategy` que reciben cierres con `&mut ActorContext`: siguen en la estrategia, pero los campos nuevos rompen construir esos structs por literal y destructurarlos, hoy con todos sus campos públicos / (c) `SupervisorStrategy` pasa de enum a trait con métodos por defecto (lo que anota la columna de diseño del inventario): rompe los `match`, `.into()` y el tipo que devuelve `supervisor_strategy` / (d) variante nueva `SupervisorStrategy::Custom(Arc<dyn ..>)` sobre un trait cuyos métodos por defecto son la conducta de Pekko, con funciones públicas para llamar a esa conducta (el `super` de Scala): conserva las construcciones actuales y rompe un `match` exhaustivo ajeno; además `max_nr_of_retries()`, `decide()` e `is_all_for_one()`, públicos en el enum, quedan sin respuesta definida para `Custom`
-- **Recomendación:** (d), sin implementar: cubre los seis puntos sobrescribibles (decider, handleChildTerminated, processFailure, handleFailure, logFailure, loggingEnabled) con una sola forma, igual que una subclase de Pekko, sin cambiar cómo se construyen hoy las estrategias; queda por definir qué responden `max_nr_of_retries()`, `decide()` e `is_all_for_one()` para `Custom`. En (b), (c) y (d) los métodos no pueden mutar los campos del actor (una clase anónima de Scala sí); lo comparten por `Arc`. Además de la forma, `processFailure` y `handleFailure` exigen un `ChildRestartStats` público (hoy `RestartStats` es interno). Mientras no se responda quedan bloqueados AC-SUP-013 y la condición de hijos nuevos durante la espera de AC-CELL-007.2
-- **Filas afectadas:** AC-SUP-013 ; AC-CELL-007.2
 - **Unidades afectadas:** SUP
 - **Origen:** classic-cell
 
@@ -2498,6 +2448,17 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Origen:** classic-foundation
 - **Respuesta del Owner:** Redacción de secretos en Display de Deploy, diferencia semántica explícita respecto de Pekko por razones de seguridad. Instrucción: «Autorizo redactar los secretos en Display de Deploy como diferencia semántica explícita respecto de Pekko por razones de seguridad. Condiciones: Reutilizá el mecanismo de protección de secretos de Config, evitando duplicar lógica. Conservá la procedencia sensible de los valores, incluyendo interpolaciones parciales y anidadas. No ocultes indiscriminadamente valores no sensibles. No modifiques los getters ni los valores efectivos utilizados por los actores. Registrá la decisión en owner-decisions.tsv, con alcance, justificación y evidencia. Incorporá pruebas de regresión mediante TDD. El oráculo debe reconocer exclusivamente esta diferencia aprobada. Cualquier otra divergencia debe seguir fallando.» Alcance: Display de Deploy imprime <env variable> en su configuración y en dispatcher, mailbox y router leídos de la clave del mismo nombre. Justificación: seguridad. Evidencia: docs/evidence/config-env-redaction.md, cases/approved-differences.tsv, casos co-0064 a co-0066. Registrada en representación del Owner por autorización de la instrucción. (Owner (instrucción en la sesión), 2026-11-28)
 
+### Q-DW-2 — Hooks de remote en DeathWatch: AddressTerminated, AddressTerminatedTopic y orden remoto→local
+
+- **Estado:** aceptada con cambios
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/dungeon/DeathWatch.scala:133-163,217-264 ; actor/src/main/scala/org/apache/pekko/event/AddressTerminatedTopic.scala:30-72 ; actor/src/main/scala/org/apache/pekko/actor/dungeon/DeathWatch.scala:35-79,241-263 ; actor-tests/src/test/scala/org/apache/pekko/event/AddressTerminatedTopicBenchSpec.scala:25-62
+- **Alternativas:** (a) conservar el hook is_local en el trait de ref y el topic sin uso local / (b) omitir el topic y el orden / (c) implementarlo completo con un provider simulado
+- **Recomendación:** (a) mínimo: el trait de ref expone is_local y la celda mantiene los conjuntos watching/watchedBy con la lógica de suscripción, aunque sin remote nunca se suscriba [2026-10-31 cierre documental] Clasificación: arquitectura / exclusión de alcance (remote). Resuelto leyendo: sin proveedor remoto `hasNonLocalAddress` es siempre falso, no hay suscripción y `AddressTerminated` no se publica; el hook mínimo (is_local + conjuntos watching/watchedBy + suscripción) permite un remote futuro sin cambiar la celda. Consecuencia: ningún test funcional upstream (sólo el benchmark). Bloquea: `impl` de AC-DW-012 y el orden remoto→local de AC-DW-010. Puede avanzar: el resto de DW (el orden local es el único observable sin remote).
+- **Filas afectadas:** AC-DW-010 ; AC-DW-012
+- **Unidades afectadas:** DW
+- **Origen:** classic-cell
+- **Respuesta del Owner:** «Apruebo las cuatro recomendaciones.» Opción (a). «Autorizo la implementación mínima de is_local y los conjuntos de vigilancia. Preservá una arquitectura extensible para remoting, sin implementar infraestructura remota prematuramente ni introducir abstracciones innecesarias. No declares paridad remota ni cierres cláusulas que dependan de remoting todavía inexistente.» Registrada en representación del Owner por su instrucción: «Registrá las cuatro decisiones en owner-decisions.tsv». (Owner (instrucción en la sesión), 2026-11-30)
+
 ### Q-DW-3 — Igualdad de los mensajes custom de watchWith (con Box<dyn Any>)
 
 - **Estado:** aceptada
@@ -2762,6 +2723,28 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Origen:** classic-foundation
 - **Respuesta del Owner:** «Autorizo modificar la firma pública cuando sea necesario para distinguir los errores de formato numérico, utilizando tipos de error idiomáticos de Rust. Evaluá el impacto sobre consumidores y contratos dependientes, preservando la semántica observable de Pekko.» Registrada en representación del Owner por su instrucción: «Registrar las decisiones aprobadas en owner-decisions.tsv». Ampliación del alcance (2026-11-29, instrucción en la sesión): «Confirmo que Q-PATH-7 alcanza también a AC-PATH-005, AC-PATH-006 y actor_selection, bajo las siguientes condiciones: Preservar la distinción semántica entre errores de formato numérico y los demás errores de ActorPath. Utilizar tipos de error idiomáticos de Rust. Respetar el comportamiento específico de cada API en Pekko 2.0.0. No propagar automáticamente errores donde Pekko los captura, transforma o resuelve mediante otro comportamiento observable. No introducir cambios de API ajenos a esta decisión. Verificar los consumidores y contratos dependientes mediante TDD y oráculo. Registrar la ampliación de Q-PATH-7 en owner-decisions.tsv.» Ampliación registrada en representación del Owner por su instrucción. (Owner (instrucción en la sesión), 2026-11-29)
 
+### Q-PATH-8 — Superficie pública de ActorPathExtractor
+
+- **Estado:** aceptada con cambios
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/Address.scala:222 (objeto público; la fila AC-PATH-006 es `public`); crates/rakka-actor/src/actor/path.rs (`actor_path_extractor` es privada del crate; no hay extractor público) ; docs/evidence/path-numeric-errors.md
+- **Alternativas:** (a) publicarla como API pública / (b) aceptar ActorPath::from_string como superficie pública, con la equivalencia demostrada y sus diferencias (devuelve ActorPath, MalformedURLException en lugar de None, descarta elementos vacíos, separa name#uid) / (c) mantener la fila partial
+- **Recomendación:** Decidida por el Owner (2026-11-30, owner-decisions.tsv): superficie pública idiomática que preserve el comportamiento del extractor; AC-PATH-006 sólo se cierra con evidencia completa.
+- **Filas afectadas:** AC-PATH-006
+- **Unidades afectadas:** PATH
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Superficie pública del extractor. Decisión semántica (2026-11-29): «Autorizo una superficie pública idiomática en Rust que preserve el comportamiento observable del extractor de Pekko. Verificá primero si from_string satisface íntegramente ese contrato. Si lo satisface, reutilizalo y documentá la equivalencia. Si no, implementá mediante TDD la capacidad pública faltante. No agregues APIs redundantes ni cierres AC-PATH-006 sin evidencia suficiente.» Autorización del registro (2026-11-30): «Autorizo registrar Q-PATH-8 conforme a la decisión semántica previamente aprobada. AC-PATH-006 solo puede cerrarse con evidencia completa.» Registrada en representación del Owner por su instrucción. (Owner (instrucción en la sesión), 2026-11-30)
+
+### Q-REF-10 — Mensaje suprimido a una seleccion sin destino: SuppressedDeadLetter
+
+- **Estado:** aceptada con cambios
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/ActorRef.scala:683-699 ; sonda 2.0.0: SuppressedDeadLetter
+- **Alternativas:** (a) no publicar nada (conducta actual) / (b) portar SuppressedDeadLetter
+- **Recomendación:** (a). Consecuencia: un evento que Pekko publica no existe aqui, tambien para PoisonPill y para un mensaje bajo /deadLetters (SuppressedDeadLetter ya existe en los demas caminos). Bloquea el cierre de AC-REF-014, AC-CELL-011 y AC-REF-016.
+- **Filas afectadas:** AC-REF-014;AC-CELL-011;AC-REF-016
+- **Unidades afectadas:** REF
+- **Origen:** classic-cell
+- **Respuesta del Owner:** «Apruebo las cuatro recomendaciones.» Opción (b). «Publicar SuppressedDeadLetter cuando corresponda. Reutilizá el tipo existente y preservá las condiciones exactas de publicación de Pekko, evitando eventos duplicados.» Registrada en representación del Owner por su instrucción: «Registrá las cuatro decisiones en owner-decisions.tsv». (Owner (instrucción en la sesión), 2026-11-30)
+
 ### Q-REF-14 — actorOf con nombre null
 
 - **Estado:** aceptada con cambios
@@ -2850,6 +2833,17 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Origen:** classic-cell
 - **Respuesta del Owner:** ACCEPTED, alternativa (d), con condiciones. Mantener Throwable e incorporar clasificación y jerarquía suficiente para reproducir los deciders de Pekko. Exception como categoría predeterminada documentada para errores de usuario. Permitir declarar explícitamente categorías y jerarquías. ActorInitializationException, ActorKilledException y DeathPactException deben producir Stop, incluyendo sus subtipos cuando corresponda. Las demás Exception producen Restart. Los Throwable que no sean Exception producen Escalate. Los panic de Rust se rigen por Q-X-5. No construir una emulación general del sistema de excepciones de Java. No utilizar comparaciones de nombres exactos como sustituto de la semántica de subtipos. Verificar mediante TDD y oráculo las clases conocidas, desconocidas, derivadas y los deciders personalizados. No autoriza otras decisiones, exclusiones ni desviaciones. Registrada en representación del Owner por su autorización expresa. (Owner (instrucción en la sesión), 2026-11-27)
 
+### Q-SUP-2 — Aritmética de la ventana de reinicios (withinTimeRange.toMillis.toInt y System.nanoTime)
+
+- **Estado:** aceptada con cambios
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/FaultHandling.scala:58-90,303-309,550 ; actor/src/main/scala/org/apache/pekko/actor/FaultHandling.scala:58-88,549-550,660-662 ; actor-tests/src/test/scala/org/apache/pekko/actor/RestartStrategySpec.scala:43-277 ; actor-tests/src/test/scala/org/apache/pekko/actor/SupervisorSpec.scala:572-612 ; [2026-11-30 ficha actualizada] FaultHandling.scala:550,663 (2.0.0): la ventana se satura con math.min(Int.MaxValue, toMillis); el texto sobre un cast que envuelve estaba desactualizado
+- **Alternativas:** (a) usar u64 de milisegundos con Instant monótono, saturando en lugar de truncar a Int / (b) replicar el truncamiento a i32 / (c) Duration nativa
+- **Recomendación:** (a): diferencia observable sólo para ventanas mayores a ~24.8 días (Int overflow); la ventana empieza en la primera solicitud, no se desliza, y la comparación es "<= window" [2026-10-31 cierre documental] Clasificación: representación con una divergencia funcional menor. Incertidumbre resuelta midiendo/leyendo: `withinTimeRange.toMillis.toInt` es un cast que ENVUELVE (no satura): 25 días = 2_160_000_000 ms → Int −2_134_967_296; con ventana negativa `(now − windowStart) <= toNanos(window)` es falso, así que la ventana nunca contiene el fallo (cuenta = 1 y reinicio siempre permitido: equivale a "sin límite"). Para ventanas ≤ 24,8 días el comportamiento es el normal. Opciones: (a) saturar a u64 (diferencia solo para > 24,8 días: la ventana funcionaría como ventana real), (b) replicar el cast i32 (paridad exacta, incluido el comportamiento anómalo). Bloquea: `impl` de AC-SUP-006.2 (borde de ventana enorme). Puede avanzar: AC-SUP-006.1 y todo lo demás (la aritmética normal es idéntica).
+- **Filas afectadas:** AC-SUP-006.1 ; AC-SUP-006.2 ; AC-SUP-021
+- **Unidades afectadas:** SUP
+- **Origen:** classic-cell
+- **Respuesta del Owner:** «Apruebo las cuatro recomendaciones.» Opción (a). «Saturar el valor conforme al comportamiento de Pekko 2.0.0. Actualizá la ficha desactualizada y verificá mediante TDD y oráculo los límites, desbordamientos y comportamiento de withinTimeRange.» Registrada en representación del Owner por su instrucción: «Registrá las cuatro decisiones en owner-decisions.tsv». (Owner (instrucción en la sesión), 2026-11-30)
+
 ### Q-SUP-3 — Causa de una excepción en Throwable: logFailure publica el mensaje de la causa de ActorInitializationException
 
 - **Estado:** aceptada
@@ -2904,6 +2898,17 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Unidades afectadas:** SUP
 - **Origen:** classic-cell
 - **Respuesta del Owner:** ACCEPTED, alternativa (a). Corregir la descripción del contrato SUP-010 para que represente fielmente el comportamiento de Pekko. No modificar Rakka únicamente para satisfacer una descripción incorrecta. No reducir los criterios funcionales de aceptación. Registrada en representación del Owner por su autorización expresa. (Owner (instrucción en la sesión), 2026-11-28)
+
+### Q-SUP-11 — Forma pública de los puntos de extensión de SupervisorStrategy: decider (con sender()), handleChildTerminated, processFailure, handleFailure, logFailure y loggingEnabled sobrescribibles; resumeChild y restartChild finales, invocables
+
+- **Estado:** aceptada con cambios
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/FaultHandling.scala:322-451,394,552-567,665-678 ; actor/src/main/scala/org/apache/pekko/actor/dungeon/FaultHandling.scala:305-351 ; actor-tests/src/test/scala/org/apache/pekko/actor/SupervisorMiscSpec.scala:143-179 ; actor-tests/src/test/scala/org/apache/pekko/actor/DeathWatchSpec.scala:215-245 ; crates/rakka-actor/src/actor/supervision.rs ; crates/rakka-actor/src/actor/props.rs
+- **Alternativas:** (a) métodos con valor por defecto en el trait `Actor` (`decide`, `handle_child_terminated`, `handle_failure`, .., con `&mut self` y `ActorContext`): sólo añade, pero los puntos de extensión pasan del objeto estrategia al actor / (b) builders en `OneForOneStrategy` y `AllForOneStrategy` que reciben cierres con `&mut ActorContext`: siguen en la estrategia, pero los campos nuevos rompen construir esos structs por literal y destructurarlos, hoy con todos sus campos públicos / (c) `SupervisorStrategy` pasa de enum a trait con métodos por defecto (lo que anota la columna de diseño del inventario): rompe los `match`, `.into()` y el tipo que devuelve `supervisor_strategy` / (d) variante nueva `SupervisorStrategy::Custom(Arc<dyn ..>)` sobre un trait cuyos métodos por defecto son la conducta de Pekko, con funciones públicas para llamar a esa conducta (el `super` de Scala): conserva las construcciones actuales y rompe un `match` exhaustivo ajeno; además `max_nr_of_retries()`, `decide()` e `is_all_for_one()`, públicos en el enum, quedan sin respuesta definida para `Custom`
+- **Recomendación:** (d), sin implementar: cubre los seis puntos sobrescribibles (decider, handleChildTerminated, processFailure, handleFailure, logFailure, loggingEnabled) con una sola forma, igual que una subclase de Pekko, sin cambiar cómo se construyen hoy las estrategias; queda por definir qué responden `max_nr_of_retries()`, `decide()` e `is_all_for_one()` para `Custom`. En (b), (c) y (d) los métodos no pueden mutar los campos del actor (una clase anónima de Scala sí); lo comparten por `Arc`. Además de la forma, `processFailure` y `handleFailure` exigen un `ChildRestartStats` público (hoy `RestartStats` es interno). Mientras no se responda quedan bloqueados AC-SUP-013 y la condición de hijos nuevos durante la espera de AC-CELL-007.2
+- **Filas afectadas:** AC-SUP-013 ; AC-CELL-007.2
+- **Unidades afectadas:** SUP
+- **Origen:** classic-cell
+- **Respuesta del Owner:** «Apruebo las cuatro recomendaciones.» Opción (d). «Autorizo SupervisorStrategy::Custom. Debe cubrir los seis puntos de extensión de Pekko mediante una API idiomática de Rust, preservando: Las estrategias existentes y su comportamiento. Las garantías de concurrencia. La seguridad de tipos y ownership. La propagación de causas y fallos. La capacidad de personalización observable de Pekko. Evitá reproducir literalmente la jerarquía de clases de Scala.» Registrada en representación del Owner por su instrucción: «Registrá las cuatro decisiones en owner-decisions.tsv». (Owner (instrucción en la sesión), 2026-11-30)
 
 ### Q-SUP-12 — Prueba de estrés reducida de AC-SUP-010 como evidencia
 
@@ -3322,4 +3327,37 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Unidades afectadas:** todas
 - **Origen:** classic-foundation
 - **Respuesta del Owner:** Ampliación de Q-X-25 a dependencias pending y partial. «Generalizo el criterio a contratos pending y partial de todo el inventario Classic. Una dependencia no necesita estar completamente cerrada si todas las cláusulas requeridas están implementadas y verificadas. Exijo evidencia individual, trazabilidad y revisión independiente. Registrá esta ampliación en owner-decisions.tsv.» Respuesta previa del mismo día (13:40Z): «4. Dependencias pending: sí, el criterio de dependencias específicas también las alcanza.» Registrada en representación del Owner por su instrucción: «Registrá esta ampliación en owner-decisions.tsv». (Owner (instrucción en la sesión), 2026-11-29)
+
+### Q-X-28 — Resolución de las siete filas done con reserva (criterio estricto)
+
+- **Estado:** aceptada con cambios
+- **Evidencia:** docs/evidence/type-b-rows.md
+- **Alternativas:** (a) partial salvo demostración por fila / (b) mantener done con la reserva anotada
+- **Recomendación:** Decidida por el Owner (2026-11-30, owner-decisions.tsv): (a).
+- **Filas afectadas:** AC-UTIL-006.5 ; AC-UTIL-013 ; AC-CFG-020 ; AC-PATH-016 ; AC-REF-001.3 ; AC-CELL-005 ; AC-SUP-015
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Criterio estricto para las siete filas con reserva (auditoría 2026-11-30). «Confirmo el criterio estricto de aceptación, sin congelar ni ralentizar la migración funcional hacia los 200 contratos Classic. Sobre las siete filas de tipo B: AC-UTIL-006.5: mantené partial hasta demostrar que Q-UTIL-12 cubre específicamente la diferencia observable de lecturas cortas en streams fragmentados. AC-UTIL-013 y AC-CFG-020: aplicá el criterio de dependencias semánticas previamente autorizado. Si la aserción reasignada pertenece exclusivamente a otro contrato, documentá la evidencia y mantené done. Si es necesaria para satisfacer el contrato original, devolvelo a partial. AC-PATH-016: partial hasta resolver la divergencia de selección con #uid. Q-REF-8 permanece abierta. AC-REF-001.3: partial hasta verificar el alcance exacto de Q-REF-6. No amplíes implícitamente una decisión del Owner. AC-CELL-005: no exijo reproducir literalmente el texto de NullPointerException de la JVM si es un detalle específico de plataforma sin relevancia contractual. Exijo preservar el comportamiento observable. Para los dos bordes implementados antes de sus pruebas, demostrá la capacidad de detección de las pruebas mediante una regresión controlada. No declares retroactivamente que hubo TDD. AC-SUP-015: partial hasta demostrar que el camino del ejecutor está efectivamente cubierto o que no pertenece a este contrato. Registrá estas decisiones y corregí el inventario mediante un PR acotado.» Registrada en representación del Owner por su instrucción. (Owner (instrucción en la sesión), 2026-11-30)
+
+### Q-X-29 — Registro de contratos eliminados en Pekko 2.0.0
+
+- **Estado:** aceptada con cambios
+- **Evidencia:** docs/inventory/actor-classic.tsv (impl)
+- **Alternativas:** (a) registrarlos como removed_upstream, previa verificación individual y sin contar como migrados; el denominador no cambia sin decisión del Owner / (b) no distinguirlos
+- **Recomendación:** Decidida por el Owner (2026-11-30, owner-decisions.tsv): (a).
+- **Filas afectadas:** ninguna fila en particular (regla de registro)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Código eliminado en Pekko 2.0.0: se registra como removed_upstream. «Autorizo registrar el código eliminado de Pekko 2.0.0 como removed_upstream, previa verificación individual. No lo contabilices como funcionalidad migrada ni modifiques unilateralmente el denominador oficial.» Registrada en representación del Owner por su instrucción. (Owner (instrucción en la sesión), 2026-11-30)
+
+### Q-X-30 — Separación entre comportamiento productivo e infraestructura de pruebas (Warning de TestEventListener)
+
+- **Estado:** aceptada con cambios
+- **Evidencia:** docs/inventory/contracts/ (AC-CELL-004, AC-SYS-003.1, AC-TK-005.3)
+- **Alternativas:** (a) separar lo que produce sólo la infraestructura de pruebas, con separación demostrable, verificación por fila y la obligación conservada en TestKit (el Warning de TestEventListener va a AC-TK-005.3) / (b) exigirlo en la fila productiva
+- **Recomendación:** Decidida por el Owner (2026-11-30, owner-decisions.tsv): (a).
+- **Filas afectadas:** AC-CELL-004 ; AC-SYS-003.1 ; AC-TK-005.3
+- **Unidades afectadas:** CELL ; SYS ; TK
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Separación entre comportamiento productivo e infraestructura de pruebas (Warning de TestEventListener). «Autorizo la reasignación de la línea Warning generada específicamente por TestEventListener a AC-TK-005.3. Aplicá el criterio de separación de responsabilidades semánticas: Verificá contra el código Scala de Pekko 2.0.0 que el Warning es responsabilidad exclusiva de TestEventListener. Demostrá que AC-CELL-004 y AC-SYS-003.1 satisfacen todas sus restantes cláusulas aplicables. Conservá la evidencia original y la trazabilidad hacia AC-TK-005.3. No elimines la obligación de verificar ese comportamiento cuando migremos TestKit. No excluyas los Warning producidos por el runtime de Actor Classic. Registrá la decisión en owner-decisions.tsv. Si ambas filas satisfacen estos criterios, autorizo su cierre. Generalizo este criterio a otros casos equivalentes donde exista una separación demostrable entre el comportamiento productivo y la infraestructura de pruebas.» «No detengas el desarrollo ni esperes nuevas confirmaciones para casos equivalentes que cumplan estrictamente este criterio.» Registrada en representación del Owner por su instrucción. (Owner (instrucción en la sesión), 2026-11-30)
 
