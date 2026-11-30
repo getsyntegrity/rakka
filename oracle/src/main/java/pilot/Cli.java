@@ -21,6 +21,7 @@ import org.apache.pekko.actor.Address;
  *   become                   stdin = one case of AC-CELL-005 (see BecomeOracle) -> one JSON line
  *   scenario-lines           stdin = one scenario JSON per line -> one JSON trace per line
  *   lifecycle                stdin = one scenario name (see LifecycleOracle) -> one JSON line
+ *   supervision              stdin = one scenario name (see SupervisionOracle) -> one JSON line
  *   path-address-case        stdin = one case id of the AC-PATH oracle -> its line (converted from jshell)
  *   util-core-case           stdin = one case id of the AC-UTIL oracle -> its line (converted from jshell)
  *   path-address-ids, util-core-ids   list the case ids; path-address-all, util-core-all   print every line
@@ -62,6 +63,10 @@ public final class Cli {
       }
       case "lifecycle" -> {
         try { System.out.println(LifecycleOracle.run(oneLine())); } catch (Exception e) { throw new IllegalStateException(e); }
+        System.out.flush(); System.exit(0);
+      }
+      case "supervision" -> {
+        try { System.out.println(SupervisionOracle.run(oneLine())); } catch (Exception e) { throw new IllegalStateException(e); }
         System.out.flush(); System.exit(0);
       }
       case "child-reservation-all" -> { ChildReservationOracle.printAll(); System.out.flush(); System.exit(0); }
