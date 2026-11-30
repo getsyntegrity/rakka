@@ -15,7 +15,7 @@ const ORACLE_IDS: &str = include_str!(concat!(
 
 /// `Double.toString` for the values of these cases.
 fn java_double(value: f64) -> String {
-    if value.is_infinite() {
+    if !value.is_finite() {
         return format!("{value}").replace("inf", "Infinity");
     }
     if value == 0.0 || (1e-3..1e7).contains(&value.abs()) {
