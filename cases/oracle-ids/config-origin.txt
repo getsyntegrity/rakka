@@ -167,3 +167,25 @@ double | x = "-0.0"
 double | x = 5e18
 long | x = -0.0
 str | x = -0.0
+bool | x = on\u001C
+bool | x = true\u001F
+bool | x = \u001Con
+bool | x = on\u0085
+bool | x = \u0085on
+bool | x = off\uFEFF
+str | x = infinite\u001C
+str | x = infinite\u0085
+str | x = unlimited\u001F
+str | x = \u001Eoff
+dur | x = 12\u0085
+dur | x = 12\u001C
+dur | x = 5s\u001F
+dur | x = \u001D5 s
+dur | x = \u00855s
+int | y = 1\u000Ax = ${\u001Cy}
+int | y = 1\u000Ax = ${y\u001F}
+int | y = 1\u000Ax = ${y\u0085}
+str | x = a\uFEFF
+str | x = a\u001Cb
+int | x\u001C = 7
+str | x = "a"\u001C"b"

@@ -91,6 +91,14 @@ final class ConfigOriginOracle {
     {"bytes", "x = \"1e10001 B\""}, {"memory", "x = 46E"}, {"memory", "x = 8E"}, {"memory", "x = \"8 EiB\""}, {"memory", "x = \"-46E\""},
     {"memory", "x = 7E"}, {"double", "x = -0.0"}, {"double", "x = -0.0e0"}, {"double", "x = \"-0.0\""}, {"double", "x = 5e18"},
     {"long", "x = -0.0"}, {"str", "x = -0.0"},
+    // the raw white space around unquoted tokens and path expressions (AC-CFG-017.2, .4, .5 and AC-UTIL-002.4): U+001C to
+    // U+001F and U+FEFF are white space, U+0085 is not
+    {"bool", "x = on\u001c"}, {"bool", "x = true\u001f"}, {"bool", "x = \u001con"}, {"bool", "x = on\u0085"},
+    {"bool", "x = \u0085on"}, {"bool", "x = off﻿"}, {"str", "x = infinite\u001c"}, {"str", "x = infinite\u0085"},
+    {"str", "x = unlimited\u001f"}, {"str", "x = \u001eoff"}, {"dur", "x = 12\u0085"}, {"dur", "x = 12\u001c"},
+    {"dur", "x = 5s\u001f"}, {"dur", "x = \u001d5 s"}, {"dur", "x = \u00855s"}, {"int", "y = 1\nx = ${\u001cy}"},
+    {"int", "y = 1\nx = ${y\u001f}"}, {"int", "y = 1\nx = ${y\u0085}"}, {"str", "x = a﻿"}, {"str", "x = a\u001cb"},
+    {"int", "x\u001c = 7"}, {"str", "x = \"a\"\u001c\"b\""},
   };
 
   private static String call(String getter, String hocon) {

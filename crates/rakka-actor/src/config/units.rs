@@ -3,12 +3,13 @@
 
 use super::exact_decimal;
 use super::model::NumRepr;
+use super::parse::is_config_space;
 use crate::actor::jstring::decimal_digit_value;
 use crate::util::TimeUnit;
 
 /// Splits `"<number> <unit>"`: the unit is the trailing run of letters, and white space around both is dropped.
 fn split_unit(input: &str) -> (&str, &str) {
-    let trimmed = input.trim_matches(is_trimmed);
+    let trimmed = input.trim_matches(is_config_space);
     let unit_len: usize = trimmed
         .chars()
         .rev()
@@ -16,12 +17,7 @@ fn split_unit(input: &str) -> (&str, &str) {
         .map(char::len_utf8)
         .sum();
     let (num, unit) = trimmed.split_at(trimmed.len() - unit_len);
-    (num.trim_matches(is_trimmed), unit)
-}
-
-/// The white space Typesafe Config trims, as measured through the oracle over the Basic Multilingual Plane.
-fn is_trimmed(c: char) -> bool {
-    (c.is_whitespace() && c != '\u{85}') || matches!(c, '\u{1c}'..='\u{1f}' | '\u{feff}')
+    (num.trim_matches(is_config_space), unit)
 }
 
 fn is_letter(c: char) -> bool {
