@@ -30,6 +30,16 @@ final class SchedulerOracle {
 
   static String err(Throwable t) { return "ERR " + t.getClass().getSimpleName() + " [" + t.getMessage() + "]"; }
 
+  /** Whether {@code Env.repeat} schedules at a fixed rate: the SCH-FR cases run the fixed-delay scripts again, as the two adapters of SchedulerSpec do. */
+  static boolean atRate;
+
+  private static void runAtRate(String id, Callable<String> script) {
+    run(id, () -> {
+      atRate = true;
+      try { return script.call(); } finally { atRate = false; }
+    });
+  }
+
   /** One system with an actor {@code target} that queues what it receives, and an idle actor {@code asker}. */
   static final class Env implements AutoCloseable {
     final ActorSystem sys;
@@ -47,6 +57,8 @@ final class SchedulerOracle {
     }
 
     Cancellable repeat(long initialNanos, long nanos, ActorRef to, Object message, ActorRef sender) {
+      if (atRate)
+        return sys.scheduler().scheduleAtFixedRate(Duration.fromNanos(initialNanos), Duration.fromNanos(nanos), to, message, sys.dispatcher(), sender);
       return sys.scheduler().scheduleWithFixedDelay(Duration.fromNanos(initialNanos), Duration.fromNanos(nanos), to, message, sys.dispatcher(), sender);
     }
 
@@ -251,6 +263,22 @@ final class SchedulerOracle {
       }
     });
     registerFixedDelay();
+    runAtRate("SCH-FR-02 at a fixed rate: a repetition cancelled during the initial delay sends nothing",
+        CASES.get("SCH-FD-02 a repetition cancelled during the initial delay sends nothing"));
+    runAtRate("SCH-FR-03 at a fixed rate: an initial delay of zero sends at once, and the repetition can still be cancelled",
+        CASES.get("SCH-FD-03 an initial delay of zero sends at once, and the repetition can still be cancelled"));
+    runAtRate("SCH-FR-04 at a fixed rate: the interval is checked as the delay of a fixed-delay repetition",
+        CASES.get("SCH-FD-04 the delay must be positive and within the reach of the wheel, and is checked before the initial delay"));
+    runAtRate("SCH-FR-05 at a fixed rate: a repetition cancelled after the initial delay has sent once and sends no more", () -> {
+      try (Env e = new Env("sch")) {
+        Cancellable c = e.repeat(90 * MS, 1000 * MS, e.target, "tick", ActorRef.noSender());
+        String first = e.next(), state = state(c);
+        e.once(1500 * MS, e.target, "marker", ActorRef.noSender());
+        return first + " | " + state + " | next=" + e.next();
+      }
+    });
+    runAtRate("SCH-FR-06 at a fixed rate: a target that stops between two sends gets one more and the repetition ends uncancelled",
+        CASES.get("SCH-FD-06 a target that stops between two sends gets one more, a dead letter, and the repetition ends uncancelled"));
     run("SCH-CA-01 Cancellable.alreadyCancelled is cancelled, and cancelling it never succeeds", () -> {
       Cancellable c = Cancellable$.MODULE$.alreadyCancelled();
       return "isCancelled=" + c.isCancelled() + " " + state(c);

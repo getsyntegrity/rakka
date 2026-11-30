@@ -3215,6 +3215,11 @@ sc-0011	oracle-scheduler	AC-SCH-002,AC-SCH-007	cited
 sc-0012	oracle-scheduler	AC-SCH-007	cited
 sc-0013	oracle-scheduler	AC-SCH-002,AC-SCH-009	cited
 sc-0014	oracle-scheduler	AC-SCH-005	cited
+sc-0015	oracle-scheduler	AC-SCH-005,AC-SCH-003	cited
+sc-0016	oracle-scheduler	AC-SCH-005,AC-SCH-003	cited
+sc-0017	oracle-scheduler	AC-SCH-005,AC-SCH-003	cited
+sc-0018	oracle-scheduler	AC-SCH-005,AC-SCH-003	cited
+sc-0019	oracle-scheduler	AC-SCH-005,AC-SCH-003	cited
 cf-resume-into-create	scenario-close-parity	AC-SUP-011	cited
 cf-recreate-into-create	scenario-close-parity	AC-CELL-007.1,AC-SUP-011	cited
 kl-default-stop-logged	scenario-close-parity	AC-CELL-012	cited

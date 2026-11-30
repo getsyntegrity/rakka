@@ -1,0 +1,1 @@
+SCH-FR-05 at a fixed rate: a repetition cancelled after the initial delay has sent once and sends no more -> tick from deadLetters | cancel=true isCancelled=true cancel=false isCancelled=true | next=marker from deadLetters

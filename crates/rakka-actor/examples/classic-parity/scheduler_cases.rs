@@ -2,6 +2,7 @@
 //! Cases of the scheduler oracle (`SchedulerOracle.java`). Each script drives the Rust scheduler exactly as the oracle
 //! drives Pekko's; see there for why no observation depends on a race.
 
+use std::cell::Cell;
 use std::sync::Mutex;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant};
@@ -101,9 +102,11 @@ impl Env {
         message: &'static str,
         sender: Option<&ActorRef>,
     ) -> Result<Cancellable, ActorError> {
-        self.sys
-            .scheduler()
-            .schedule_with_fixed_delay(initial_delay, delay, to, message, sender)
+        let scheduler = self.sys.scheduler();
+        if AT_RATE.get() {
+            return scheduler.schedule_at_fixed_rate(initial_delay, delay, to, message, sender);
+        }
+        scheduler.schedule_with_fixed_delay(initial_delay, delay, to, message, sender)
     }
 
     fn next(&self) -> String {
@@ -366,6 +369,28 @@ fn already_cancelled() -> String {
     format!("isCancelled={} {}", task.is_cancelled(), state(&task))
 }
 
+thread_local! {
+    /// Whether `Env::repeat` schedules at a fixed rate, for the `SCH-FR` cases.
+    static AT_RATE: Cell<bool> = const { Cell::new(false) };
+}
+
+fn at_rate(script: fn() -> String) -> String {
+    AT_RATE.set(true);
+    let line = script();
+    AT_RATE.set(false);
+    line
+}
+
+fn rate_cancelled_after_the_initial_delay() -> String {
+    let env = Env::new("sch");
+    let task = env
+        .repeat(ms(90), ms(1000), &env.target, "tick", None)
+        .unwrap();
+    let (first, after) = (env.next(), state(&task));
+    env.once(ms(1500), &env.target, "marker", None).unwrap();
+    format!("{first} | {after} | next={}", env.next())
+}
+
 type Case = (&'static str, fn() -> String);
 
 const CASES: &[Case] = &[
@@ -420,6 +445,26 @@ const CASES: &[Case] = &[
     (
         "SCH-FD-08 termination discards a pending repetition, and the scheduler then rejects new ones",
         repetition_at_termination,
+    ),
+    (
+        "SCH-FR-02 at a fixed rate: a repetition cancelled during the initial delay sends nothing",
+        || at_rate(repetition_cancelled_before),
+    ),
+    (
+        "SCH-FR-03 at a fixed rate: an initial delay of zero sends at once, and the repetition can still be cancelled",
+        || at_rate(repetition_from_zero),
+    ),
+    (
+        "SCH-FR-04 at a fixed rate: the interval is checked as the delay of a fixed-delay repetition",
+        || at_rate(repetition_validation),
+    ),
+    (
+        "SCH-FR-05 at a fixed rate: a repetition cancelled after the initial delay has sent once and sends no more",
+        || at_rate(rate_cancelled_after_the_initial_delay),
+    ),
+    (
+        "SCH-FR-06 at a fixed rate: a target that stops between two sends gets one more and the repetition ends uncancelled",
+        || at_rate(repetition_to_a_target_that_stops),
     ),
     (
         "SCH-CA-01 Cancellable.alreadyCancelled is cancelled, and cancelling it never succeeds",
