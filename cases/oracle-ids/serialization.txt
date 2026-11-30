@@ -18,6 +18,10 @@ BOOL-false
 BYTESTRING-abc
 BYTES-abc
 NULL
+NULL-long
+NULL-long-buffer
+NULL-int
+NULL-int-buffer
 UTF8-61ff
 UTF8-c3
 UTF8-e282

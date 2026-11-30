@@ -543,11 +543,15 @@ fn recorded_actor_system_setup_cases_match_pekko() {
 
 #[test]
 fn recorded_serialization_cases_match_pekko() {
+    let unproduced = serialization_cases::PENDING
+        .iter()
+        .map(|(id, _)| *id)
+        .collect();
     oracle_family_matches_pekko(
         "serialization-case",
         "serialization.txt",
         serialization_cases::rust_lines(),
-        Vec::new(),
+        unproduced,
     );
 }
 
