@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use crate::actor::cell::DEFAULT_DISPATCHER_ID;
 use crate::config::{Config, ConfigError, SettingsError, ValueType};
 use crate::dispatch::configured::{available_processors, read_dispatcher};
-use crate::dispatch::dispatcher::{Dispatcher, ThreadPool};
+use crate::dispatch::dispatcher::{Dispatcher, ThreadPool, spawn_worker};
 use crate::dispatch::queue_semantics::MessageQueueSemantics;
 use crate::dispatch::turn::TurnPolicy;
 use crate::util::clock::Clock;
@@ -148,8 +148,9 @@ fn make(
     let pool = ThreadPool::start_spawning(system_name, read.parallelism, |thread, work| {
         number += 1;
         let name = format!("{system_name}-{id}-{number}");
-        thread.name(name).spawn(work).map(drop)
-    });
+        spawn_worker(thread.name(name), work)
+    })
+    .expect("spawn dispatcher thread");
     let turns = TurnPolicy::new(read.throughput, read.throughput_deadline_time);
     Ok(Configured {
         dispatcher: Dispatcher::with_executor(Arc::new(pool), turns, clock),

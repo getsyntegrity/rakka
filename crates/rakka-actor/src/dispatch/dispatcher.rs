@@ -143,26 +143,60 @@ impl Drop for Worker {
     }
 }
 
+/// Creates one worker thread.
+pub(crate) fn spawn_worker(thread: thread::Builder, work: Task) -> std::io::Result<()> {
+    #[cfg(test)]
+    if spawn_faults::refuses() {
+        return Err(std::io::Error::other("no more threads"));
+    }
+    thread.spawn(work).map(drop)
+}
+
+/// Makes [`spawn_worker`] fail on the calling thread, so that a test needs no thread limit of the process.
+#[cfg(test)]
+pub(crate) mod spawn_faults {
+    use std::cell::Cell;
+
+    thread_local! {
+        static ALLOWED: Cell<Option<usize>> = const { Cell::new(None) };
+    }
+
+    /// Only `allowed` more workers can be created by this thread; `None` is no limit.
+    pub(crate) fn allow(allowed: Option<usize>) {
+        ALLOWED.set(allowed);
+    }
+
+    pub(super) fn refuses() -> bool {
+        match ALLOWED.get() {
+            Some(0) => true,
+            Some(left) => {
+                ALLOWED.set(Some(left - 1));
+                false
+            }
+            None => false,
+        }
+    }
+}
+
 /// A fixed pool of threads fed by an unbounded queue. It rejects only once it has been shut down, like a Java pool does.
 pub(crate) struct ThreadPool {
     shared: Arc<SharedQueue>,
 }
 
 impl ThreadPool {
+    #[cfg(test)]
     pub(crate) fn start(system_name: &str, parallelism: usize) -> ThreadPool {
-        Self::start_spawning(system_name, parallelism, |thread, work| {
-            thread.spawn(work).map(drop)
-        })
+        Self::start_spawning(system_name, parallelism, spawn_worker).expect("worker threads")
     }
 
-    /// `start` with the creation of the threads injected, so that a test can make it fail part way.
+    /// A pool whose threads `spawn` creates. A thread that cannot be created is the error.
     pub(crate) fn start_spawning(
         system_name: &str,
         parallelism: usize,
         mut spawn: impl FnMut(thread::Builder, Task) -> std::io::Result<()>,
-    ) -> ThreadPool {
+    ) -> std::io::Result<ThreadPool> {
         let parallelism = parallelism.max(1);
-        // built before any thread: if a spawn fails, unwinding drops it and the started workers exit
+        // built before any thread: if a spawn fails, it is dropped and the started workers exit
         let pool = ThreadPool {
             shared: Arc::new(SharedQueue {
                 queue: Mutex::new(RunQueue::new(parallelism)),
@@ -183,9 +217,9 @@ impl ThreadPool {
                     }
                 }
             };
-            spawn(thread, Box::new(work)).expect("spawn dispatcher thread");
+            spawn(thread, Box::new(work))?;
         }
-        pool
+        Ok(pool)
     }
 
     #[cfg(test)]
@@ -246,12 +280,9 @@ impl Dispatcher {
         parallelism: usize,
         turn_policy: TurnPolicy,
         clock: Arc<dyn Clock>,
-    ) -> Arc<Dispatcher> {
-        Self::with_executor(
-            Arc::new(ThreadPool::start(system_name, parallelism)),
-            turn_policy,
-            clock,
-        )
+    ) -> std::io::Result<Arc<Dispatcher>> {
+        let pool = ThreadPool::start_spawning(system_name, parallelism, spawn_worker)?;
+        Ok(Self::with_executor(Arc::new(pool), turn_policy, clock))
     }
 
     pub fn with_executor(
@@ -313,7 +344,8 @@ mod tests {
             2,
             TurnPolicy::new(5, Duration::ZERO),
             Arc::new(NanoClock),
-        );
+        )
+        .expect("worker threads");
         d.shutdown();
         d.shutdown();
     }

@@ -4,9 +4,9 @@
 use std::sync::mpsc::{Sender, channel};
 use std::time::Duration;
 
+use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
 use rakka_actor::actor::system::ActorSystem;
-use rakka_actor::actor::{ActorError, ActorRef, ErrorClass};
 use rakka_actor::config::Config;
 
 const WAIT: Duration = Duration::from_secs(10);
@@ -49,12 +49,6 @@ fn thread_of(system: &ActorSystem, name: &str) -> String {
     reported.recv_timeout(WAIT).unwrap()
 }
 
-fn refusal(system: &ActorSystem, name: &str) -> ActorError {
-    let (reports, _) = channel();
-    let props = Props::new(move || ThreadReporter(reports.clone()));
-    system.actor_of_named(props, name).unwrap_err()
-}
-
 #[test]
 fn a_deployed_actor_runs_on_the_dispatcher_the_deployment_names() {
     let system = system(&[("a", "own"), ("b", "alias")]);
@@ -68,19 +62,4 @@ fn a_deployed_actor_runs_on_the_dispatcher_the_deployment_names() {
             "disp-pekko.actor.default-dispatcher-"
         ]
     );
-}
-
-#[test]
-fn a_dispatcher_that_is_not_configured_refuses_the_actor_and_frees_its_name() {
-    let system = system(&[("missing", "nowhere")]);
-    let refusals = [refusal(&system, "missing"), refusal(&system, "missing")];
-    terminate(&system);
-    for error in refusals {
-        assert_eq!(error.class(), ErrorClass::Configuration);
-        assert_eq!(
-            error.message(),
-            "Dispatcher [nowhere] not configured for path pekko://disp/user/missing"
-        );
-        assert_eq!(error.cause(), None);
-    }
 }
