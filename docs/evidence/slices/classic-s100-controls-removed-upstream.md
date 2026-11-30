@@ -39,8 +39,7 @@ La rama de integración avanzó después de reapilar (#589, Q-X-28: cinco filas 
 proyectadas son 95 `done` y 111 `partial`; las 6 retiradas y los 308 pendientes no cambian. Hay que regenerar y comprobarlas al
 fusionar.
 
-Decisión del Owner que registra `removed_upstream`: PENDIENTE DE REGISTRO (el coordinador escribe aquí su identificador de
-`owner-decisions.tsv`).
+Decisión del Owner que registra `removed_upstream`: Q-X-29 (`owner-decisions.tsv`, 2026-11-30).
 
 Las preguntas propuestas que citan estas filas (entre ellas Q-SYS-3, Q-EVT-4, Q-JAPI-1 y Q-JAPI-3) siguen `proposed`: no se
 respondieron. Si alguna quedó sin objeto, lo decide el Owner.
