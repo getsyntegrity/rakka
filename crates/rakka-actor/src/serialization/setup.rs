@@ -3,8 +3,8 @@
 
 use std::sync::Arc;
 
-use super::{MessageTypes, Serializer};
-use crate::config::{Config, Setup};
+use super::{Serializer, SerializerContext};
+use crate::config::Setup;
 
 /// One programmatic serializer: its alias, which configured bindings may name, and the classes it is bound to.
 pub struct SerializerDetails {
@@ -24,8 +24,7 @@ impl SerializerDetails {
     }
 }
 
-type CreateSerializers =
-    dyn Fn(&Config, &Arc<MessageTypes>) -> Vec<SerializerDetails> + Send + Sync;
+type CreateSerializers = dyn Fn(&SerializerContext<'_>) -> Vec<SerializerDetails> + Send + Sync;
 
 /// The [`Setup`] that adds serializers to those of the configuration; its serializers replace configured ones with
 /// the same alias and its bindings those of the same class.
@@ -34,9 +33,9 @@ pub struct SerializationSetup {
 }
 
 impl SerializationSetup {
-    /// `SerializationSetup(createSerializers)`: called once, with the configuration and the declared classes.
+    /// `SerializationSetup(createSerializers)`: called once, with what a configured serializer is built from.
     pub fn new(
-        create_serializers: impl Fn(&Config, &Arc<MessageTypes>) -> Vec<SerializerDetails>
+        create_serializers: impl Fn(&SerializerContext<'_>) -> Vec<SerializerDetails>
         + Send
         + Sync
         + 'static,
