@@ -15,6 +15,11 @@ MBX-MQ-05 default queue neither loses nor repeats with twenty producers and four
 MBX-MQ-06 the default queue is not a BlockingQueue and has no remainingCapacity	unit	AC-MBX-005	actor/src/main/scala/org/apache/pekko/dispatch/Mailbox.scala:376-410,677-696	default UnboundedMailbox queue (JVM class)
 MBX-NM-01 every built-in queue counts exactly what it holds	unit	AC-MBX-019	actor/src/main/scala/org/apache/pekko/dispatch/Mailbox.scala:388-406	built-in queues (no actor)
 MBX-NM-02 a queue that always counts zero still has all its messages delivered	integration	AC-MBX-019	actor/src/main/scala/org/apache/pekko/dispatch/Mailbox.scala:109-123,248-260	real actors + a queue that counts zero
+MBX-WA-01 the watched actor logs the watch and the unwatch	integration	AC-DW-011	actor/src/main/scala/org/apache/pekko/actor/dungeon/DeathWatch.scala:183-216	real actors (public watch/unwatch)
+MBX-WA-02 a repeated Watch and an Unwatch of no watcher are not logged	integration	AC-DW-011	actor/src/main/scala/org/apache/pekko/actor/dungeon/DeathWatch.scala:183-216	real actors (system Watch/Unwatch)
+MBX-WA-03 a Watch or Unwatch naming the actor twice or not at all is a BUG warning	integration	AC-DW-011	actor/src/main/scala/org/apache/pekko/actor/dungeon/DeathWatch.scala:183-216	real actors (system Watch/Unwatch)
+MBX-WA-04 a Watch or Unwatch naming the actor as the watcher makes it watch and unwatch	integration	AC-DW-011	actor/src/main/scala/org/apache/pekko/actor/dungeon/DeathWatch.scala:183-216	real actors (system Watch/Unwatch)
+MBX-WA-05 without debug lifecycle only the BUG warning is published	integration	AC-DW-011	actor/src/main/scala/org/apache/pekko/actor/dungeon/DeathWatch.scala:183-216	real actors (system Watch/Unwatch)
 MBX-SQ-01 system queue drains earliest first	unit	AC-MBX-002	actor/src/main/scala/org/apache/pekko/dispatch/Mailbox.scala:454-527	Probe (bare Mailbox)
 MBX-SQ-02 sentinel NoMessage closes the system queue	unit	AC-MBX-003	actor/src/main/scala/org/apache/pekko/dispatch/Mailbox.scala:500-527	Probe (bare Mailbox)
 MBX-TK-01 Mailbox is a plain Runnable, not a ForkJoinTask	unit	AC-MBX-002	actor/src/main/scala/org/apache/pekko/dispatch/Mailbox.scala:62-75; actor-tests/src/test/scala/org/apache/pekko/dispatch/MailboxTaskSubmissionSpec.scala:73-76	class check

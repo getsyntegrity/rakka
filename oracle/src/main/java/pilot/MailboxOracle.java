@@ -185,6 +185,63 @@ final class MailboxOracle {
     public MessageQueue create(scala.Option<ActorRef> owner, scala.Option<ActorSystem> system) { return new UncountedQueue(); }
   }
 
+  // ---- the system Watch/Unwatch protocol (MBX-WA, AC-DW-011) ---------------------------------------------------------------------
+  record WatchCommand(ActorRef subject, boolean on) {}
+
+  /** The watched actor: "mark" publishes a Debug "mark" after whatever it published before. */
+  public static final class Target extends AbstractActor {
+    @Override public Receive createReceive() {
+      return receiveBuilder().matchEquals("mark", m -> getContext().getSystem().eventStream()
+          .publish(new Logging.Debug(getSelf().path().toString(), Target.class, "mark"))).build();
+    }
+  }
+
+  public static final class Watching extends AbstractActor {
+    final Collection<String> log; Watching(Collection<String> log) { this.log = log; }
+    @Override public Receive createReceive() {
+      return receiveBuilder().match(WatchCommand.class, c -> { if (c.on()) getContext().watch(c.subject()); else getContext().unwatch(c.subject()); })
+          .match(Terminated.class, t -> log.add("terminated " + t.getActor().path().name())).build();
+    }
+  }
+
+  /** Records what {@code source} published about watching, without the uids. */
+  public static final class WatchEvents extends AbstractActor {
+    final Collection<String> log; final String source;
+    WatchEvents(Collection<String> log, String source) { this.log = log; this.source = source; }
+    @Override public Receive createReceive() {
+      return receiveBuilder().match(Logging.Debug.class, d -> add("debug", d.logSource(), d.logClass(), String.valueOf(d.message())))
+          .match(Logging.Warning.class, w -> add("warning", w.logSource(), w.logClass(), String.valueOf(w.message()))).build();
+    }
+    void add(String level, String from, Class<?> type, String message) {
+      if (from.equals(source) && (message.equals("mark") || message.contains("watched") || message.startsWith("BUG")))
+        log.add(message.equals("mark") ? "mark" : level + (type == Target.class ? "" : " of " + type.getSimpleName()) + ": " + message.replaceAll("#-?\\d+\\]", "]"));
+    }
+  }
+
+  static final class WatchEnv implements AutoCloseable {
+    final ActorSystem sys; final ConcurrentLinkedQueue<String> events = new ConcurrentLinkedQueue<>(), received = new ConcurrentLinkedQueue<>();
+    final ActorRef target, watcher, other;
+    WatchEnv(boolean debugLifecycle) {
+      sys = ActorSystem.create("mbx", ConfigFactory.parseString("pekko { loglevel = OFF\n stdout-loglevel = OFF\n actor.debug.lifecycle = "
+          + (debugLifecycle ? "on" : "off") + " }").withFallback(ConfigFactory.load()));
+      ActorRef listener = sys.actorOf(Props.create(WatchEvents.class, () -> new WatchEvents(events, "pekko://mbx/user/w")), "listener");
+      sys.eventStream().subscribe(listener, Logging.Debug.class);
+      sys.eventStream().subscribe(listener, Logging.Warning.class);
+      target = sys.actorOf(Props.create(Target.class, Target::new), "w");
+      watcher = sys.actorOf(Props.create(Watching.class, () -> new Watching(received)), "o");
+      other = sys.actorOf(Props.create(Watching.class, () -> new Watching(new ConcurrentLinkedQueue<>())), "x");
+    }
+    /** What was published up to a mark the target sends after the system messages it already has. */
+    List<String> upToMark() {
+      target.tell("mark", ActorRef.noSender());
+      awaitUntil(() -> events.contains("mark"));
+      List<String> out = new ArrayList<>(events);
+      out.remove("mark"); events.clear();
+      return out;
+    }
+    @Override public void close() { sys.terminate(); }
+  }
+
   /** The mailbox operation that throws in a {@link FaultyQueue} (the {@code MBX-TQ} cases): the public SPI is user code and may fail. */
   enum Fault { ENQUEUE, DEQUEUE, HAS_MESSAGES, ENQUEUE_OF_UNCAUGHT_REPORT, CLEAN_UP, EVERY_ENQUEUE, ENQUEUE_INTERRUPTED, ENQUEUE_KILLED, ENQUEUE_KILLED_SILENT }
   static volatile Fault nextFault;
@@ -872,6 +929,60 @@ final class MailboxOracle {
         block.release.countDown();
         awaitUntil(() -> e.log.size() >= 4);
         return "while held: count=" + counted + " has=" + has + " | processed " + e.log;
+      }
+    });
+    run("MBX-WA-01 the watched actor logs the watch and the unwatch", () -> {
+      try (WatchEnv e = new WatchEnv(true)) {
+        e.watcher.tell(new WatchCommand(e.target, true), ActorRef.noSender());
+        awaitUntil(() -> e.events.size() >= 1);
+        e.watcher.tell(new WatchCommand(e.target, false), ActorRef.noSender());
+        awaitUntil(() -> e.events.size() >= 2);
+        return String.valueOf(e.upToMark());
+      }
+    });
+    run("MBX-WA-02 a repeated Watch and an Unwatch of no watcher are not logged", () -> {
+      try (WatchEnv e = new WatchEnv(true)) {
+        InternalActorRef w = in(e.target), o = in(e.watcher);
+        w.sendSystemMessage(new Unwatch(w, o));
+        w.sendSystemMessage(new Watch(w, o));
+        w.sendSystemMessage(new Watch(w, o));
+        w.sendSystemMessage(new Unwatch(w, o));
+        w.sendSystemMessage(new Unwatch(w, o));
+        return String.valueOf(e.upToMark());
+      }
+    });
+    run("MBX-WA-03 a Watch or Unwatch naming the actor twice or not at all is a BUG warning", () -> {
+      try (WatchEnv e = new WatchEnv(true)) {
+        InternalActorRef w = in(e.target), o = in(e.watcher), x = in(e.other);
+        w.sendSystemMessage(new Watch(w, w));
+        w.sendSystemMessage(new Watch(o, x));
+        w.sendSystemMessage(new Unwatch(w, w));
+        w.sendSystemMessage(new Unwatch(o, x));
+        return String.valueOf(e.upToMark());
+      }
+    });
+    run("MBX-WA-04 a Watch or Unwatch naming the actor as the watcher makes it watch and unwatch", () -> {
+      try (WatchEnv e = new WatchEnv(true)) {
+        InternalActorRef w = in(e.target), o = in(e.watcher);
+        o.sendSystemMessage(new Watch(w, o));
+        awaitUntil(() -> e.events.size() >= 1);
+        o.sendSystemMessage(new Unwatch(w, o));
+        awaitUntil(() -> e.events.size() >= 2);
+        o.sendSystemMessage(new Watch(w, o));
+        awaitUntil(() -> e.events.size() >= 3);
+        List<String> published = e.upToMark();
+        e.sys.stop(e.target);
+        awaitUntil(() -> !e.received.isEmpty());
+        return published + " | watcher " + e.received;
+      }
+    });
+    run("MBX-WA-05 without debug lifecycle only the BUG warning is published", () -> {
+      try (WatchEnv e = new WatchEnv(false)) {
+        InternalActorRef w = in(e.target), o = in(e.watcher);
+        w.sendSystemMessage(new Watch(w, o));
+        w.sendSystemMessage(new Unwatch(w, o));
+        w.sendSystemMessage(new Watch(w, w));
+        return String.valueOf(e.upToMark());
       }
     });
     run("MBX-SQ-01 system queue drains earliest first", () -> {

@@ -30,6 +30,22 @@ use rakka_actor::event::{Channel, DeadLetter, ErrorEvent};
 #[allow(dead_code)] // read by tests/recorded_pekko.rs
 pub const PENDING: &[(&str, &str)] = &[
     (
+        "MBX-WA-02 a repeated Watch and an Unwatch of no watcher are not logged",
+        "sends the internal Watch/Unwatch system messages: compared in-crate with this line of cases/oracle-only/mailbox.golden, printed by Pekko 2.0.0 (AC-DW-011)",
+    ),
+    (
+        "MBX-WA-03 a Watch or Unwatch naming the actor twice or not at all is a BUG warning",
+        "sends the internal Watch/Unwatch system messages: compared in-crate with this line of cases/oracle-only/mailbox.golden, printed by Pekko 2.0.0 (AC-DW-011)",
+    ),
+    (
+        "MBX-WA-04 a Watch or Unwatch naming the actor as the watcher makes it watch and unwatch",
+        "sends the internal Watch/Unwatch system messages: compared in-crate with this line of cases/oracle-only/mailbox.golden, printed by Pekko 2.0.0 (AC-DW-011)",
+    ),
+    (
+        "MBX-WA-05 without debug lifecycle only the BUG warning is published",
+        "sends the internal Watch/Unwatch system messages: compared in-crate with this line of cases/oracle-only/mailbox.golden, printed by Pekko 2.0.0 (AC-DW-011)",
+    ),
+    (
         "MBX-MQ-06 the default queue is not a BlockingQueue and has no remainingCapacity",
         "JVM class property (UnboundedMailbox.MessageQueue is a ConcurrentLinkedQueue): no Rust counterpart",
     ),
