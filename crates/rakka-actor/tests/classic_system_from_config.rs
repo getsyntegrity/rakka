@@ -10,6 +10,7 @@ use rakka_actor::actor::system::ActorSystem;
 use rakka_actor::config::{
     Config, DEFAULT_LOGGER, DEFAULT_LOGGING_FILTER, SLF4J_LOGGER, SLF4J_LOGGING_FILTER,
 };
+use rakka_actor::dispatch::queue_semantics::MessageQueueSemantics;
 use rakka_actor::pekko_version;
 
 const WAIT: Duration = Duration::from_secs(10);
@@ -82,6 +83,23 @@ fn the_runtime_settings_and_the_deployments_come_from_the_config() {
     assert_eq!(runtime.unstarted_push_timeout, Duration::from_secs(3));
     let deploy = runtime.deployer.lookup(["svc"]).expect("deployed");
     assert_eq!(deploy.dispatcher(), "d1");
+}
+
+#[test]
+fn the_deadline_and_the_mailbox_requirement_of_the_default_dispatcher_reach_the_runtime() {
+    let system = create(
+        "sys",
+        "pekko.actor.default-dispatcher.throughput-deadline-time = 25ms\n\
+         pekko.actor.default-dispatcher.mailbox-requirement = \
+         \"org.apache.pekko.dispatch.UnboundedMessageQueueSemantics\"",
+    )
+    .expect("created");
+    let runtime = system.0.settings();
+    assert_eq!(runtime.throughput_deadline_time, Duration::from_millis(25));
+    assert_eq!(
+        runtime.mailbox_requirement,
+        Some(MessageQueueSemantics::UNBOUNDED)
+    );
 }
 
 // `amendSlf4jConfig` runs before the settings are read; rakka has no `Slf4jLogger`, so `use-slf4j` alone changes nothing.
