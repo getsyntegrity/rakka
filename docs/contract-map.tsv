@@ -237,7 +237,7 @@ AC-MBX-015	MBX	classic	AC-MBX-1	5	extracted	pending	actor-tests/src/test/scala/o
 AC-MBX-016	MBX	classic	AC-MBX-1	5	extracted	pending	actor-tests/src/test/scala/org/apache/pekko/actor/ActorWithStashSpec.scala:121-127,129-139,141-147,186-192 ;…	casos rust-anything contra Pekko 2.0.0 (	Q-MBX-1	docs/inventory/contracts/classic-dispatch.md
 AC-MBX-017	MBX	classic	AC-MBX-1	5	extracted	pending	actor-tests/src/test/scala/org/apache/pekko/actor/ActorWithStashSpec.scala:149-184 ;…	casos rust-anything contra Pekko 2.0.0 (		docs/inventory/contracts/classic-dispatch.md
 AC-MBX-018	MBX	classic	AC-MBX-1	5	extracted	pending	actor-tests/src/test/java/org/apache/pekko/actor/StashJavaAPI.java:40-53 ;…	casos rust-anything contra Pekko 2.0.0 (	Q-MBX-2	docs/inventory/contracts/classic-dispatch.md
-AC-MBX-019	MBX	classic	AC-MBX-1	5	extracted	partial	derivada del código	casos rust-anything contra Pekko 2.0.0 (	Q-RT-4,Q-X-25	docs/inventory/contracts/classic-dispatch.md
+AC-MBX-019	MBX	classic	(implementada)		extracted	done	derivada del código	existente	Q-RT-4,Q-X-25	docs/inventory/contracts/classic-dispatch.md
 AC-MBX-020	MBX	classic	AC-MBX-1	5	extracted	pending	derivada del código	casos rust-anything contra Pekko 2.0.0 (	Q-X-7	docs/inventory/contracts/classic-dispatch.md
 AC-MBX-021	MBX	classic	AC-MBX-1	5	extracted	partial	actor-tests/src/test/scala/org/apache/pekko/actor/ActorWithBoundedStashSpec.scala:122-149 ;…	casos rust-anything contra Pekko 2.0.0 (	Q-EVT-9,Q-MBX-5	docs/inventory/contracts/classic-dispatch.md
 AC-MBX-022	MBX	classic	AC-MBX-1	5	extracted	pending	derivada del código	casos rust-anything contra Pekko 2.0.0 (		docs/inventory/contracts/classic-dispatch.md

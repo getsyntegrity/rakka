@@ -11,6 +11,7 @@ mod executor_rejection_tests;
 pub(crate) mod mailbox_close;
 #[doc(hidden)]
 pub mod mailbox_status;
+pub(crate) mod mailbox_view;
 pub mod mailboxes;
 pub mod message_queue;
 pub mod queue_semantics;

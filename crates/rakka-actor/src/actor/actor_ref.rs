@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 use crate::actor::ActorPath;
 use crate::actor::props::AnyMessage;
+use crate::dispatch::mailbox_view::MailboxView;
 use crate::dispatch::sysmsg::SystemMessage;
 use crate::event::EventStream;
 
@@ -52,6 +53,11 @@ pub(crate) trait InternalActorRef: Send + Sync {
             crate::actor::ErrorClass::IllegalState,
             "no cell behind this reference",
         ))
+    }
+    /// The mailbox view of the actor behind this reference (`Q-RT-4`); `None` for a reference without a cell.
+    #[cfg_attr(not(test), allow(dead_code))]
+    fn view_mailbox(&self) -> Option<MailboxView> {
+        None
     }
     /// The mailbox state as a string, for tests of the dispatcher (empty for references that have no mailbox).
     #[cfg(test)]
@@ -101,6 +107,12 @@ impl ActorRef {
 
     pub(crate) fn stop(&self) {
         self.0.stop();
+    }
+
+    /// The internal, read-only view the routers take of a routee (`Q-RT-4`).
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(crate) fn view_mailbox(&self) -> Option<MailboxView> {
+        self.0.view_mailbox()
     }
 
     #[cfg(test)]

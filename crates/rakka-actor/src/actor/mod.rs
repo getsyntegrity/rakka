@@ -20,6 +20,8 @@ mod guardian_termination_tests;
 mod init_failure_tests;
 pub(crate) mod jstring;
 #[cfg(test)]
+mod mailbox_view_tests;
+#[cfg(test)]
 mod nonblocking_mailbox_tests;
 mod path;
 pub mod props;

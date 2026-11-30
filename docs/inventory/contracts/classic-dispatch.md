@@ -426,9 +426,9 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko`, 9a54d129). Las citas `path:line` d
 - **Orden**: n/a.
 - **Dependencias**: AC-RT-008.
 - **Equivalente Rust**: `fn number_of_messages(&self) -> usize` aproximado.
-- **Aserciones**: A1 `numberOfMessages` es -1 o exacto, y `hasMessages == (expected != 0)` — `MailboxConfigSpec.scala:99-105`.
+- **Aserciones**: A1 `numberOfMessages` es -1 o exacto, y `hasMessages == (expected != 0)` — `MailboxConfigSpec.scala:99-105`. A2 (Q-RT-4) vista interna de sólo lectura (`is_scheduled`, `has_messages`, `number_of_messages`, `is_suspended`, `current_message`) para SmallestMailbox y los resizers — `SmallestMailbox.scala:104-152`, `RepointableActorRef.scala:309-317`; *no afirmada por spec*.
 - **Oráculo**: no aplica.
-- **Decisiones**: ninguna.
+- **Decisiones**: Q-RT-4.
 
 ## AC-MBX-020 Requirement LoggerMessageQueueSemantics
 
