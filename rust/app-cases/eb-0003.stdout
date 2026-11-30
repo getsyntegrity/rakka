@@ -1,0 +1,1 @@
+EB-03 sub s3 k; sub s1 k; sub s2 k; sub other j; pub k; pub j -> true | true | true | true | [s1<-k, s2<-k, s3<-k] | [other<-j]

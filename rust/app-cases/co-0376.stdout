@@ -1,0 +1,1 @@
+bytes | x = "1 \u2160" -> ERR BadValue [String: 1: Invalid value at 'x': Could not parse size-in-bytes number '1 \u2160']
