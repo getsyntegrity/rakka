@@ -3542,5 +3542,6 @@ si-watch-missed	scenario-silent	AC-REF-015	cited
 si-create-loads	scenario-silent	AC-CFG-001,AC-SYS-001.2	cited
 si-default-dispatcher	scenario-silent	AC-DSP-003,AC-DSP-005,AC-DSP-009	cited
 si-config-mailboxes	scenario-silent	AC-MBX-004,AC-MBX-013,AC-MBX-014	cited
+si-required-queue	scenario-silent	AC-MBX-013,AC-MBX-014	cited
 si-provider	scenario-silent	AC-CFG-008,AC-CFG-016	cited
 si-deploy-dispatcher	scenario-silent	AC-DSP-004,AC-DSP-007,AC-SYS-016	cited

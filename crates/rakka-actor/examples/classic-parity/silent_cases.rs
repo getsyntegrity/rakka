@@ -9,6 +9,7 @@ use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
 use rakka_actor::actor::system::ActorSystem;
 use rakka_actor::config::Config;
 use rakka_actor::dispatch::Terminated;
+use rakka_actor::dispatch::queue_semantics::MessageQueueSemantics;
 use rakka_actor::event::{Channel, DeadLetter};
 
 const WAIT: Duration = Duration::from_secs(10);
@@ -398,6 +399,73 @@ fn provider(log: &Log, label: &str, name: &str, config: &str) -> Result<(), Stri
     }
 }
 
+/// A reporter that requires a bounded queue.
+struct BoundedReporter(Reporter);
+
+impl Actor for BoundedReporter {
+    fn required_message_queue() -> Option<MessageQueueSemantics> {
+        Some(MessageQueueSemantics::BOUNDED)
+    }
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+        self.0.receive(ctx, msg)
+    }
+}
+
+/// Holds the actor `props` makes on its first message, sends it two more and returns what its mailbox did not take.
+fn two_over(
+    system: &ActorSystem,
+    dead: &Log,
+    held: &Held,
+    name: &str,
+    props: Props,
+) -> Result<String, String> {
+    dead.0.lock().unwrap().clear();
+    held.taken.0.lock().unwrap().clear();
+    let actor = system
+        .actor_of_named(props, name)
+        .map_err(|e| e.to_string())?;
+    send(&actor, "hold");
+    held.taken.await_lines(1)?;
+    send(&actor, "1");
+    send(&actor, "2");
+    std::thread::sleep(Duration::from_millis(200));
+    held.release();
+    let dead = dead.0.lock().unwrap().join(" ");
+    Ok(dead)
+}
+
+fn required_queue(log: &Log) -> Result<(), String> {
+    let requirements = "pekko.actor.mailbox.requirements.\"org.apache.pekko.dispatch.";
+    let config =
+        format!("small {{ {BOUNDED_ONE} }}\n{requirements}BoundedMessageQueueSemantics\" = small");
+    let system = configured("req", &config)?;
+    let dead = dead_texts(&system)?;
+    let held = Held::default();
+    let kept = held.clone();
+    let bounded = Props::new(move || BoundedReporter(Reporter(kept.clone())));
+    let taken = two_over(&system, &dead, &held, "bounded", bounded)?;
+    log.line(format!("requires a bounded queue: dead={taken}"));
+    let held = Held::default();
+    let kept = held.clone();
+    let plain = Props::new(move || Reporter(kept.clone()));
+    let taken = two_over(&system, &dead, &held, "plain", plain)?;
+    log.line(format!("requires nothing: dead={taken}"));
+    terminate(&system)?;
+    let missing = format!("{requirements}NoSuchSemantics\" = some-mailbox");
+    let config = Config::parse_string(&missing).map_err(|e| e.to_string())?;
+    match ActorSystem::create_from_config("req", config) {
+        Ok(created) => {
+            log.line("a missing class: created");
+            terminate(&created)
+        }
+        Err(e) => {
+            let class = e.simple_class_name();
+            log.line(format!("a missing class: {class}: {}", e.message()));
+            Ok(())
+        }
+    }
+}
+
 fn provider_selection(log: &Log) -> Result<(), String> {
     let key = "pekko.actor.provider = ";
     let bad_path = "\npekko.actor.deployment.\"/a b\".dispatcher = x";
@@ -427,6 +495,7 @@ pub fn run(input: &str) -> Result<String, String> {
         "watch-missed-selection" => watch_missed_selection(&log)?,
         "default-dispatcher-config" => default_dispatcher_config(&log)?,
         "configured-mailboxes" => configured_mailboxes(&log)?,
+        "required-queue" => required_queue(&log)?,
         "provider-selection" => provider_selection(&log)?,
         "deployment-dispatcher" => crate::silent_deployment_cases::run(&log)?,
         "create-loads-application-config" => create_loads_application_config(&log)?,
