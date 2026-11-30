@@ -5,6 +5,7 @@ pub(crate) mod actor_ref;
 mod address;
 #[cfg(test)]
 mod async_creation_tests;
+mod behavior;
 pub(crate) mod cell;
 pub(crate) mod children;
 mod deploy;

@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex, PoisonError, Weak};
 
 use crate::actor::ActorPath;
 use crate::actor::actor_ref::{ActorRef, InternalActorRef};
+use crate::actor::behavior::{Behavior, BehaviorStack, NoActorYet};
 use crate::actor::children::{Children, SuspendReason};
 use crate::actor::fault::{NO_STACK_TRACE, Throwable, throw};
 use crate::actor::props::{
@@ -34,9 +35,17 @@ use crate::event::UnhandledMessage;
 use crate::event::{DebugEvent, ErrorEvent, EventStream, WarningEvent, report_dispatch_failure};
 use crate::util::helpers::base64_append;
 
+/// The instance a factory made and the one it replaces, or what the factory threw and the one it was to replace.
+type Made = Result<
+    (Box<dyn Actor>, Option<Box<dyn Actor>>),
+    (Box<dyn std::any::Any + Send>, Option<Box<dyn Actor>>),
+>;
+
 #[derive(Default)]
 struct CellState {
     actor: Option<Box<dyn Actor>>,
+    /// `behaviorStack`
+    behaviors: BehaviorStack,
     /// `clazz(actor)` of the current instance, kept while the instance is taken out to run a callback; `None` without an instance
     actor_class: Option<&'static str>,
     /// `watching`: the watched actors, with the message of a `watch_with` (`None`: a `Terminated` is delivered)
@@ -542,8 +551,50 @@ impl ActorCell {
         state.actor = Some(actor);
     }
 
+    /// Runs the factory, with the behavior stack of the instance it makes (`newActor`). `replaced` is the instance a restart
+    /// replaces; it is handed back unless the new one goes on running its `receive`. What the factory threw comes with it.
+    fn new_instance(self: &Arc<Self>, replaced: Option<Box<dyn Actor>>) -> Made {
+        let stale = (self.st.lock().unwrap().behaviors).start_construction(replaced.is_some());
+        drop_guarded(stale);
+        // AssertUnwindSafe: no lock of the cell is held and the cell has no instance; the half-built one is gone with the
+        // unwind. What the factory did through its context was done by complete calls, so it stays the actor's, as in Pekko.
+        // State the factory captures is the user's, as in the JVM.
+        match catch_unwind(AssertUnwindSafe(|| self.props.new_actor(self))) {
+            Ok(actor) => {
+                let replaced = (self.st.lock().unwrap().behaviors).finish_construction(replaced);
+                Ok((actor, replaced))
+            }
+            Err(payload) => {
+                self.clear_behaviors();
+                Err((payload, replaced))
+            }
+        }
+    }
+
+    /// `context.become(behavior, discardOld)`.
+    pub(crate) fn push_behavior(&self, behavior: Behavior, discard_old: bool) {
+        let replaced = (self.st.lock().unwrap().behaviors).push(behavior, discard_old);
+        drop_guarded(replaced);
+    }
+
+    /// `context.unbecome()`.
+    pub(crate) fn pop_behavior(&self) {
+        let removed = self.st.lock().unwrap().behaviors.pop();
+        match removed {
+            Ok(removed) => drop_guarded(removed),
+            Err(NoActorYet) => throw(Throwable::new("java.lang.NullPointerException", None)),
+        }
+    }
+
+    /// `behaviorStack = emptyBehaviorStack`. The captures are dropped outside the state lock.
+    fn clear_behaviors(&self) {
+        let cleared = self.st.lock().unwrap().behaviors.clear();
+        drop_guarded(cleared);
+    }
+
     /// The cell has no instance any more (`clearActorFields`).
     fn remove_actor(&self) {
+        self.clear_behaviors();
         self.set_current(None);
         let actor = {
             let mut state = self.st.lock().unwrap();
@@ -740,7 +791,7 @@ impl ActorCell {
     /// Runs `f` on the actor instance (taken out of the cell while the callback runs).
     fn with_actor(
         self: &Arc<Self>,
-        f: impl FnOnce(&mut dyn Actor, &mut ActorContext),
+        f: impl FnOnce(&mut (dyn Actor + 'static), &mut ActorContext),
     ) -> Result<(), Throwable> {
         let Some(mut actor) = self.st.lock().unwrap().actor.take() else {
             return Ok(());
@@ -922,7 +973,16 @@ impl ActorCell {
             }
         }
         let mut handled = true;
-        self.with_actor(|a, ctx| handled = a.receive(ctx, &msg))?;
+        // `receiveMessage`: the top of the behavior stack, kept alive here while it runs
+        let behavior = self.st.lock().unwrap().behaviors.current();
+        let ran = self.with_actor(|a, ctx| {
+            handled = match &behavior {
+                Some(behavior) => behavior.apply(a, ctx, &msg),
+                None => a.receive(ctx, &msg),
+            }
+        });
+        drop_guarded(behavior);
+        ran?;
         if handled {
             return Ok(());
         }
@@ -969,12 +1029,9 @@ impl ActorCell {
             return;
         }
         // `newActor()` runs the user's factory: a throw there is an `ActorInitializationException`, like one in `preStart`
-        // AssertUnwindSafe: no lock of the cell is held and the cell has no instance; the half-built one is gone with the unwind.
-        // What the factory did through its context (children, watches, receive timeout) was done by complete calls, so it stays
-        // the actor's, as in Pekko. State the factory captures is the user's, as in the JVM.
-        let actor = match catch_unwind(AssertUnwindSafe(|| self.props.new_actor(self))) {
-            Ok(actor) => actor,
-            Err(payload) => {
+        let actor = match self.new_instance(None) {
+            Ok((actor, _)) => actor,
+            Err((payload, _)) => {
                 let cause = self.creation_failure(throwable_of(payload));
                 self.handle_invoke_failure(cause);
                 return;
@@ -1294,6 +1351,7 @@ impl ActorCell {
         }
         drop(message); // so that the cell's own drop, which is guarded, is the last one
         self.set_current(None); // `clearActorFields`
+        self.clear_behaviors();
         {
             let mut st = self.st.lock().unwrap();
             st.replaced_actor = st.actor.take();
@@ -1397,12 +1455,11 @@ impl ActorCell {
         let survivors = self.children.lock().unwrap().children();
         self.resume_after_failure(true);
         let replaced = self.st.lock().unwrap().replaced_actor.take();
-        // AssertUnwindSafe: as in `create`, no lock is held and what the context did stays. `replaced` stays outside the closure
-        // and is put back below, to be post-stopped with the cell; it never receives again (`FailedFatally`).
-        let fresh = match catch_unwind(AssertUnwindSafe(|| self.props.new_actor(self))) {
-            Ok(fresh) => fresh,
-            Err(payload) => {
-                // the old instance stays in place, so it is stopped (and post-stopped) with the cell
+        let (fresh, replaced) = match self.new_instance(replaced) {
+            Ok(made) => made,
+            Err((payload, replaced)) => {
+                // the old instance stays in place, so it is stopped (and post-stopped) with the cell; it never receives
+                // again (`FailedFatally`)
                 self.st.lock().unwrap().actor = replaced;
                 self.fail_restart(throwable_of(payload), &cause, &survivors);
                 return;

@@ -5,6 +5,7 @@ use std::any::Any;
 use std::sync::Arc;
 
 use crate::actor::actor_ref::ActorRef;
+use crate::actor::behavior::Behavior;
 use crate::actor::cell::{ActorCell, DEFAULT_DISPATCHER_ID};
 use crate::actor::deploy::{Deploy, NO_MAILBOX_GIVEN};
 use crate::actor::errors::IllegalArgumentError;
@@ -46,7 +47,7 @@ pub struct ActorIdentity {
 
 /// `org.apache.pekko.actor.Actor`. Hooks default to no-ops; `receive` returns whether the message was
 /// handled (`false` is Pekko's `unhandled`, which publishes an `UnhandledMessage` on the event stream).
-pub trait Actor: Send + 'static {
+pub trait Actor: Any + Send {
     /// `getClass.getName` of the running instance, as the runtime reports it in `logClass`. A JVM class name has no Rust
     /// equivalent: the default is the type path of the implementor.
     ///
@@ -423,6 +424,33 @@ impl ActorContext<'_> {
     /// `context.stop(actor)`.
     pub fn stop(&mut self, actor: &ActorRef) {
         self.cell.stop_actor(actor);
+    }
+
+    /// `context.become(behavior)`: `behavior` replaces the current one from the next message on. It gets the actor, whose
+    /// type is `A`, and returns whether it handled the message, as [`Actor::receive`] does; run on an actor of another type
+    /// it fails that actor. A restart, like the actor's end, discards it.
+    pub fn become_behavior<A: Actor>(
+        &mut self,
+        behavior: impl FnMut(&mut A, &mut ActorContext, &AnyMessage) -> bool + Send + 'static,
+    ) {
+        self.cell.push_behavior(Behavior::of(behavior), true);
+    }
+
+    /// `context.become(behavior, discardOld = false)`: as [`become_behavior`](Self::become_behavior), keeping the current
+    /// behavior below, for [`unbecome`](Self::unbecome) to return to.
+    pub fn become_stacked<A: Actor>(
+        &mut self,
+        behavior: impl FnMut(&mut A, &mut ActorContext, &AnyMessage) -> bool + Send + 'static,
+    ) {
+        self.cell.push_behavior(Behavior::of(behavior), false);
+    }
+
+    /// `context.unbecome()`: back to the behavior below the current one; with none below, to [`Actor::receive`].
+    ///
+    /// As in Pekko, a constructor that does this with nothing below fails the creation, and one that runs for a restart
+    /// leaves the new instance running the `receive` of the instance it replaces.
+    pub fn unbecome(&mut self) {
+        self.cell.pop_behavior();
     }
 
     /// `target.forward(msg)`: sends keeping the original sender.
