@@ -126,6 +126,30 @@ fn callbacks_during_terminate(system: &ActorSystem, log: &Log) -> Result<(), Str
     Ok(())
 }
 
+fn callbacks_dispatcher(system: &ActorSystem, log: &Log) -> Result<(), String> {
+    let (inner, lines) = (system.clone(), log.clone());
+    system
+        .register_on_termination(move || {
+            let (ran, done) = std::sync::mpsc::channel();
+            let accepted = inner.dispatcher().execute(move || {
+                let _ = ran.send(());
+            });
+            let ran = accepted.is_ok() && done.recv_timeout(Duration::from_secs(5)).is_ok();
+            lines.line(format!("task ran={ran}"));
+            let delay = Duration::from_millis(1);
+            let letters = inner.dead_letters();
+            let send = inner
+                .scheduler()
+                .schedule_once(delay, &letters, "late", None);
+            std::thread::sleep(Duration::from_millis(300));
+            let fired = send.is_ok_and(|send| !send.cancel());
+            lines.line(format!("scheduled send fired={fired}"));
+        })
+        .map_err(|rejected| rejected.to_string())?;
+    system.terminate();
+    await_end(system, log)
+}
+
 /// Runs one scenario and prints what it observed, as the oracle does.
 pub fn run(input: &str) -> Result<String, String> {
     let system =
@@ -136,6 +160,7 @@ pub fn run(input: &str) -> Result<String, String> {
         "callbacks-rejected" => callbacks_rejected(&system, &log)?,
         "callbacks-failing" => callbacks_failing(&system, &log)?,
         "callbacks-during-terminate" => callbacks_during_terminate(&system, &log)?,
+        "callbacks-dispatcher" => callbacks_dispatcher(&system, &log)?,
         "behaviors-handled" => context::behaviors_handled(&system, &log)?,
         "behaviors-death-pact" => context::behaviors_death_pact(&system, &log)?,
         "behaviors-post-stop" => context::behaviors_post_stop(&system, &log)?,

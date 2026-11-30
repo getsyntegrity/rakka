@@ -3537,3 +3537,4 @@ sl-context-task-failure	scenario-lifecycle	AC-CELL-018	cited
 sl-system-actor-of	scenario-lifecycle	AC-SYS-010	cited
 sl-system-actor-order	scenario-lifecycle	AC-SYS-010	cited
 sl-props-released	scenario-lifecycle	AC-CELL-024	cited
+sl-callbacks-dispatcher	scenario-lifecycle	AC-SYS-006	cited

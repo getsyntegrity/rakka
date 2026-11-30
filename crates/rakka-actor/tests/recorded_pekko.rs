@@ -188,7 +188,7 @@ fn recorded_become_cases_match_pekko() {
 #[test]
 fn recorded_lifecycle_cases_match_pekko() {
     let all = cases(&["lifecycle"]);
-    assert!(all.len() >= 12, "recorded cases not found: {}", all.len());
+    assert!(all.len() >= 13, "recorded cases not found: {}", all.len());
     for c in &all {
         let got = lifecycle_cases::run(&c.stdin).map(|line| line + "\n");
         assert_eq!(got.unwrap(), c.stdout, "case {}", c.name);

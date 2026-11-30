@@ -45,6 +45,7 @@ final class LifecycleOracle {
       case "callbacks-rejected" -> callbacksRejected(system);
       case "callbacks-failing" -> callbacksFailing(system);
       case "callbacks-during-terminate" -> callbacksDuringTerminate(system);
+      case "callbacks-dispatcher" -> callbacksDispatcher(system);
       case "behaviors-handled" -> behaviorsHandled(system);
       case "behaviors-death-pact" -> behaviorsDeathPact(system);
       case "behaviors-post-stop" -> behaviorsPostStop(system);
@@ -107,6 +108,25 @@ final class LifecycleOracle {
     system.registerOnTermination(() -> log("callback 1"));
     system.registerOnTermination((Runnable) () -> { throw new IllegalStateException("callback failed"); });
     system.registerOnTermination(() -> log("callback 3"));
+    system.terminate();
+    awaitEnd(system);
+  }
+
+  private static void callbacksDispatcher(ActorSystem system) throws Exception {
+    system.registerOnTermination((Runnable) () -> {
+      try {
+        CountDownLatch ran = new CountDownLatch(1);
+        system.dispatcher().execute(ran::countDown);
+        log("task ran=" + ran.await(5, TimeUnit.SECONDS));
+        org.apache.pekko.actor.Cancellable send = system.scheduler().scheduleOnce(
+            Duration.create(1, TimeUnit.MILLISECONDS), system.deadLetters(), "late", system.dispatcher(),
+            ActorRef.noSender());
+        Thread.sleep(300);
+        log("scheduled send fired=" + !send.cancel());
+      } catch (InterruptedException e) {
+        throw new IllegalStateException(e);
+      }
+    });
     system.terminate();
     awaitEnd(system);
   }
