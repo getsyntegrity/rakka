@@ -28,6 +28,7 @@ final class SilentOracle {
       case "create-loads-application-config" -> createLoadsApplicationConfig();
       case "default-dispatcher-config" -> defaultDispatcherConfig();
       case "configured-mailboxes" -> configuredMailboxes();
+      case "required-queue" -> requiredQueue();
       default -> throw new IllegalArgumentException("unknown scenario " + name);
     }
     StringBuilder out = new StringBuilder("{\"lines\":[");
@@ -81,7 +82,7 @@ final class SilentOracle {
   private static final String DEFAULT_DISPATCHER = "pekko.actor.default-dispatcher.";
 
   /** Reports each message it takes; "hold" keeps its thread until the latch opens. */
-  static final class Reporter extends AbstractActor {
+  static class Reporter extends AbstractActor {
     private final List<String> taken;
     private final java.util.concurrent.CountDownLatch released;
 
@@ -233,6 +234,36 @@ final class SilentOracle {
       LOG.add("default mailbox: created");
     } catch (Exception e) {
       LOG.add("default mailbox: " + e.getClass().getSimpleName() + ": " + e.getMessage());
+    }
+  }
+
+  /** A reporter that requires a bounded queue. */
+  static final class BoundedReporter extends Reporter implements
+      org.apache.pekko.dispatch.RequiresMessageQueue<org.apache.pekko.dispatch.BoundedMessageQueueSemantics> {
+    BoundedReporter(List<String> taken, java.util.concurrent.CountDownLatch released) {
+      super(taken, released);
+    }
+  }
+
+  private static void requiredQueue() throws Exception {
+    String requirements = "pekko.actor.mailbox.requirements.\"org.apache.pekko.dispatch.";
+    ActorSystem system = system("req",
+        "small { " + BOUNDED_ONE + " }\n" + requirements + "BoundedMessageQueueSemantics\" = small");
+    List<String> taken = new CopyOnWriteArrayList<>();
+    List<String> dead = new CopyOnWriteArrayList<>();
+    deadTexts(system, dead);
+    java.util.concurrent.CountDownLatch released = new java.util.concurrent.CountDownLatch(1);
+    Props bounded = Props.create(BoundedReporter.class, () -> new BoundedReporter(taken, released));
+    overflow(system, "requires a bounded queue", bounded, taken, dead, released, "bounded");
+    java.util.concurrent.CountDownLatch again = new java.util.concurrent.CountDownLatch(1);
+    Props plain = Props.create(Reporter.class, () -> new Reporter(taken, again));
+    overflow(system, "requires nothing", plain, taken, dead, again, "plain");
+    terminate(system);
+    try {
+      terminate(system("req", requirements + "NoSuchSemantics\" = some-mailbox"));
+      LOG.add("a missing class: created");
+    } catch (Exception e) {
+      LOG.add("a missing class: " + e.getClass().getSimpleName() + ": " + e.getMessage());
     }
   }
 
