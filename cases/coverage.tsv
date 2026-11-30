@@ -3529,3 +3529,8 @@ sl-callbacks-order	scenario-lifecycle	AC-SYS-004,AC-SYS-005,AC-SYS-006	cited
 sl-callbacks-rejected	scenario-lifecycle	AC-SYS-006	cited
 sl-callbacks-failing	scenario-lifecycle	AC-SYS-005,AC-SYS-006	cited
 sl-callbacks-during-terminate	scenario-lifecycle	AC-SYS-004,AC-SYS-006	cited
+sl-behaviors-handled	scenario-lifecycle	AC-CELL-001	cited
+sl-behaviors-death-pact	scenario-lifecycle	AC-CELL-001,AC-CELL-004	cited
+sl-behaviors-post-stop	scenario-lifecycle	AC-CELL-001,AC-CELL-009	cited
+sl-context-accessors	scenario-lifecycle	AC-CELL-018	cited
+sl-context-task-failure	scenario-lifecycle	AC-CELL-018	cited

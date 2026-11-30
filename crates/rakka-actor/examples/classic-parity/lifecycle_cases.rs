@@ -7,15 +7,20 @@ use std::time::Duration;
 
 use rakka_actor::actor::system::ActorSystem;
 
-const WAIT: Duration = Duration::from_secs(10);
+use crate::lifecycle_context_cases as context;
+
+pub const WAIT: Duration = Duration::from_secs(10);
 
 /// The lines of one run.
 #[derive(Clone, Default)]
-struct Log(Arc<Mutex<Vec<String>>>);
+pub struct Log(Arc<Mutex<Vec<String>>>);
 
 impl Log {
-    fn line(&self, line: impl Into<String>) {
+    pub fn line(&self, line: impl Into<String>) {
         self.0.lock().unwrap().push(line.into());
+    }
+    pub fn sort(&self) {
+        self.0.lock().unwrap().sort();
     }
 }
 
@@ -129,6 +134,11 @@ pub fn run(input: &str) -> Result<String, String> {
         "callbacks-rejected" => callbacks_rejected(&system, &log)?,
         "callbacks-failing" => callbacks_failing(&system, &log)?,
         "callbacks-during-terminate" => callbacks_during_terminate(&system, &log)?,
+        "behaviors-handled" => context::behaviors_handled(&system, &log)?,
+        "behaviors-death-pact" => context::behaviors_death_pact(&system, &log)?,
+        "behaviors-post-stop" => context::behaviors_post_stop(&system, &log)?,
+        "context-accessors" => context::context_accessors(&system, &log)?,
+        "context-task-failure" => context::context_task_failure(&system, &log)?,
         other => return Err(format!("unknown scenario {other}")),
     }
     let lines: Vec<String> = log
