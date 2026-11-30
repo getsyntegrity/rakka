@@ -47,7 +47,7 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 
 **Oráculo.** Sí, con jars oficiales: jars oficiales Pekko 1.7.1 + JDK 11 (tools/oracle/util-core.jsh, golden crates/rakka-actor/tests/oracle/util-core.golden); NO es Pekko compilado de upstream/pekko. Los jars son el artefacto publicado de 1.7.1, no el commit fijado compilado; si discrepan gana la fuente (docs/upstream.md).
 
-**Decisiones.** Q-UTIL-1 (negativos/rango): resuelta por el Owner el 2026-10-31. Q-UTIL-2 (toString con unidad): aceptada (a) el 2026-11-18. Q-UTIL-29: aceptada el 2026-11-29. Límites negativos por unidad grabados (uc-0554..uc-0567). La fila sigue `partial` por `create` con duración negativa, sin entrada en Rust (`docs/evidence/slices/classic-util001-dw010-traceability.md`). Q-UTIL-30 (Owner 2026-11-29): sigue `partial` salvo que se demuestren las tres condiciones de null. Corrección: en 2.0.0 `create(ofNanos(Long.MIN_VALUE))` lanza «Java duration ... cannot be expressed as a Scala duration», no el mensaje del límite que dice «Condiciones» (medido en 1.7.1), y `create(ofNanos(-Long.MAX_VALUE))` también falla.
+**Decisiones.** Q-UTIL-1 (negativos/rango): resuelta por el Owner el 2026-10-31. Q-UTIL-2 (toString con unidad): aceptada (a) el 2026-11-18. Q-UTIL-29: aceptada el 2026-11-29. Límites negativos por unidad grabados (uc-0554..uc-0567). La fila sigue `partial` por `create` con duración negativa, sin entrada en Rust (`docs/evidence/slices/classic-util001-dw010-traceability.md`). Q-UTIL-30 (Owner 2026-11-29): sigue `partial` salvo que se demuestren las tres condiciones de null; sólo está demostrada la primera. Corrección: en 2.0.0 `create(ofNanos(Long.MIN_VALUE))` lanza «Java duration ... cannot be expressed as a Scala duration», no el mensaje del límite que dice «Condiciones» (medido en 1.7.1), y `create(ofNanos(-Long.MAX_VALUE))` también falla.
 
 
 ---
@@ -1202,7 +1202,7 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 **Contrato observable.** `ReentrantGuard.withGuard(body)` ejecuta `body` bajo el lock reentrante y lo libera siempre.
 
 **Fuente.**
-- `actor/src/main/scala/org/apache/pekko/util/LockUtil.scala:16`
+- `actor/src/main/scala/org/apache/pekko/util/LockUtil.scala:16` (1.7.1; `ReentrantGuard` no existe en 2.0.0)
 
 **Condiciones.**
 - Libera el lock aunque `body` lance. Sin tests propios (SwitchSpec no la usa).
@@ -2306,12 +2306,11 @@ La retención `CLASS` (A1: la lee MiMa, no el programa) corresponde a `cargo sem
 
 Falta para cerrar: (1) `util::frequency_sketch`, `util::recency_list` y `util::token_bucket` son módulos públicos sin `#[doc(hidden)]` aunque en Pekko son INTERNAL API (lista no exhaustiva: falta la revisión completa); (2) la revisión de la API pública (`cargo doc`) por el Owner; (3) `cargo semver-checks` en los gates.
 
-**2026-11-29: (1) cumplida; (2), la revisión con `cargo doc`, hecha por el implementador y una revisión independiente. La revisión por el Owner al cerrar cada crate sigue pendiente: es un paso del cierre del crate, posterior al de sus filas, y Q-UTIL-20 (a) acepta cerrar esta fila con la correspondencia documentada; la fila pasa a `done` (`documented`).** Revisión completa, casos límite y matriz de trazabilidad en `docs/evidence/api-markers-util-019.md`; `check.py` vigila las declaraciones marcadas. Los `@DoNotInherit` portados son structs o enums (cerrados sin trait sellado). (3) queda en AC-UTIL-021. La revisión independiente es condición del merge.
-
----
-
+**2026-11-29: (1) cumplida; (2), la revisión con `cargo doc`, hecha por el implementador y por una revisión independiente de la API pública sobre `a726e62e` (`docs/evidence/api-review-util-019.md`: sin hallazgos altos ni medios; posterior al merge de #541, cuando esta frase se escribió antes de que constara). La revisión por el Owner al cerrar cada crate sigue pendiente: es un paso del cierre del crate, posterior al de sus filas, y Q-UTIL-20 (a) acepta cerrar esta fila con la correspondencia documentada; la fila pasa a `done` (`documented`).** Revisión completa, casos límite y matriz de trazabilidad en `docs/evidence/api-markers-util-019.md`; `check.py` vigila las declaraciones marcadas. Los `@DoNotInherit` portados son structs o enums (cerrados sin trait sellado). (3) queda en AC-UTIL-021. La revisión independiente era condición del merge: no se cumplió al mergear #541 y la satisface la revisión posterior sobre `a726e62e`.
 
 Desviación deliberada de la correspondencia: ningún elemento interno cambia de visibilidad; todos quedan `#[doc(hidden)] pub`, para no romper a sus consumidores.
+
+---
 
 ## AC-UTIL-020 — Acceso Unsafe y offsets de campos (Unsafe.java y clases Abstract*)
 
@@ -3445,6 +3444,8 @@ Desviación deliberada de la correspondencia: ningún elemento interno cambia de
 
 **Actualización 2026-11-28 (unidad `m`).** `co-0057` a `co-0063` graban `m` y los nombres largos con `getDuration`; la fila pasa a `done` (Q-CFG-38, registrada en `owner-decisions.tsv`). La última revisión independiente (transmitida por el agente coordinador) concluyó que AC-CFG-017.2, .3, .4 y .5 pueden estar `done`.
 
+**Actualización 2026-11-29 (AC-CFG-017.2).** `getDuration` lee la parte no entera como `Double.valueOf` (hexadecimal y caracteres de control incluidos), tras el recorte de Typesafe Config.
+
 ## AC-CFG-017.3 — Tamaños en memoria: `128 KiB`, `K`, `kB`, `MB`, número sin unidad = bytes; `KB` falla
 
 *unidad CFG · visibilidad internal-required · analysis=extracted · impl=pending · validation=pending*
@@ -3482,6 +3483,10 @@ Desviación deliberada de la correspondencia: ningún elemento interno cambia de
 **Actualización 2026-11-28 (instrucción del Owner, citada en AC-CFG-001): «Autorizo que AC-CFG-001 sea responsable de la verificación del origen de archivos correspondiente a CFG-017...».** La verificación del origen de archivo pasa a **AC-CFG-001 A6.3**; esta fila ya no la exige. Sigue `partial` sólo por el origen de entorno (Q-CFG-15 (a)): el error de un getter sobre un valor de variable de entorno es `env variables: ...` en Typesafe Config 1.4.9 (sondeo puntual, no grabado) y `String: 0: ...` en Rust.
 
 **Actualización 2026-11-28 (origen de entorno).** Pasa a `done` (Q-CFG-38, registrada en `owner-decisions.tsv`): tabla de cláusulas y dependencias en `docs/evidence/config-env-rows.md`. La última revisión independiente (transmitida por el agente coordinador) concluyó que AC-CFG-017.2, .3, .4 y .5 pueden estar `done`.
+
+**Actualización 2026-11-29 (divergencia de números).** Typesafe Config 1.4.9 lee en `getBytes`/`getMemorySize` un número, o una cadena que es un número, como `getLong` (truncado y saturado en un `long`) y rechaza el resultado negativo; «fuera de rango fallan» sólo vale para un número con unidad. Corregido, y con la misma lectura `getLong`, `getInt`, `getDouble` y `getIntList`, que rechazaban las cadenas numéricas fuera de un `long`. Casos `co-0294`..`co-0334`.
+
+**Actualización 2026-11-29 (revisión independiente).** Corregidos `getMemorySize` fuera de un `long` (IllegalArgumentException), los exponentes que `BigDecimal` rechaza, los dígitos, letras y espacios de cualquier escritura, y `getDouble` de `-0.0`. Pasa a `partial` por Q-CFG-42 (exponentes de cientos de millones).
 
 ## AC-CFG-017.4 — Booleanos `on/off/yes/no/true/false` con y sin comillas; `ON`, `1`, `maybe` fallan
 

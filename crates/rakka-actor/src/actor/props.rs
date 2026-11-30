@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use crate::actor::actor_ref::ActorRef;
 use crate::actor::behavior::Behavior;
-pub use crate::actor::behavior::{ActorAsAny, CurrentReceive};
+pub use crate::actor::behavior::{ActorAsAny, CurrentReceive, empty_behavior, ignoring_behavior};
 use crate::actor::cell::{ActorCell, DEFAULT_DISPATCHER_ID};
 use crate::actor::deploy::{Deploy, NO_MAILBOX_GIVEN};
 use crate::actor::errors::IllegalArgumentError;
@@ -185,6 +185,11 @@ pub fn default_pre_restart<A: Actor + ?Sized>(
 /// The user's factory as the cell runs it: with the context of the cell that gets the instance.
 type ActorFactory = Arc<dyn Fn(&mut ActorContext) -> Box<dyn Actor> + Send + Sync>;
 
+/// The actor type of [`Props::terminated`], of which there is never an instance.
+struct Terminating;
+
+impl Actor for Terminating {}
+
 /// `org.apache.pekko.actor.Props`: how to create an actor instance.
 #[derive(Clone)]
 pub struct Props {
@@ -245,6 +250,17 @@ impl Props {
     pub(crate) fn with_resolved_mailbox(mut self, mailbox: Arc<dyn MailboxType>) -> Props {
         self.mailbox = Some(mailbox);
         self
+    }
+
+    /// `ActorCell.terminatedProps`: what a terminated actor has instead of the props it was made with. Making an actor
+    /// with them throws `IllegalActorStateException`.
+    pub(crate) fn terminated() -> Props {
+        Props::new_with_context(|_| -> Terminating {
+            throw(Throwable::new(
+                "org.apache.pekko.actor.IllegalActorStateException",
+                Some("This Actor has been terminated"),
+            ))
+        })
     }
 
     /// The type path of the actor these props make.

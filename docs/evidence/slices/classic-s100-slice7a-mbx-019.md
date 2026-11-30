@@ -1,7 +1,7 @@
 # AC-MBX-019: `numberOfMessages` may be approximate
 
-Closure under Q-X-25 and Q-RT-4. The first independent review asked for the view that Q-RT-4 assigns to this row; a new
-review is pending. The count clauses are characterization of behaviour that already existed (no RED claimed); the view is
+Closure under Q-X-25 and Q-RT-4. The first independent review asked for the view that Q-RT-4 assigns to this row; the new
+review passed. The count clauses are characterization of behaviour that already existed (no RED claimed); the view is
 new and was written test first.
 
 Pekko paths are under `actor/src/main/scala/org/apache/pekko/dispatch/` of 2.0.0. Rust paths are under
@@ -12,7 +12,7 @@ Pekko paths are under `actor/src/main/scala/org/apache/pekko/dispatch/` of 2.0.0
 | Clause | Pekko | Code | Tests and recorded cases |
 |---|---|---|---|
 | The count may be an estimate; a queue that cannot count may answer 0 | `Mailbox.scala:109-115,388-393` | `src/dispatch/message_queue.rs` `MessageQueue::number_of_messages` (documented) | `mb-0048` (MBX-NM-02): a queue that always answers 0 is accepted |
-| Presence is asked with `hasMessages`, never read from the count | `Mailbox.scala:111-115,248-260` | no production code calls `number_of_messages` (its only calls outside tests are delegations); the cell schedules with `has_messages` | `mb-0048`: throughput 1, count 0, the three queued messages are all processed (integration, real system) |
+| Presence is asked with `hasMessages`, never read from the count | `Mailbox.scala:111-115,248-260` | no scheduling decision reads `number_of_messages` (outside tests it is called only by delegating queues and by the internal view, `src/actor/cell.rs` `view_mailbox`); the cell schedules with `has_messages` | `mb-0048`: throughput 1, count 0, the three queued messages are all processed (integration, real system) |
 | The built-in queues' count | `Mailbox.scala:418-420,452-454,540-541` | each queue's `number_of_messages` | `mb-0047` (MBX-NM-01) |
 | A1: the count is -1 or exact, and `hasMessages == (expected != 0)` | `actor-tests/.../dispatch/MailboxConfigSpec.scala:99-105` | the four queues answer exactly | `every_built_in_queue_counts_what_it_holds_and_says_whether_it_has_messages`, `mb-0047` |
 
@@ -47,6 +47,10 @@ error[E0599]: no method named `view_mailbox` found for struct `actor_ref::ActorR
 ```
 
 GREEN: 6 passed.
+
+Added after the review (low finding): `current_message` of an actor suspended after a failure (`actor/ActorCell.scala:572-578`),
+`an_actor_suspended_after_a_failure_still_shows_the_message_that_failed`. **Characterization**: it passed on its first run
+(`cargo test -p rakka-actor --lib mailbox_view_tests`, 7 passed).
 
 ## A limit of `mb-0048`
 
