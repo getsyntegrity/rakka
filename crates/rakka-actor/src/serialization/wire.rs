@@ -7,12 +7,15 @@ use std::sync::Arc;
 
 use bytes::{Buf, Bytes};
 
+use super::serializer::message_of;
 use super::{ByteOrder, Serialization, SerializationError, Serializer};
 use crate::actor::props::AnyMessage;
 
 impl Serialization {
-    /// The bytes of `message`, from the serializer of its class.
+    /// The bytes of `message`, from the serializer of its class. An `AnyMessage`, as `deserialize` returns it, may be
+    /// passed as `&read`: it is the message it holds. A `Serializer` called directly needs `read.as_ref()`.
     pub fn serialize(&self, message: &dyn Any) -> Result<Bytes, SerializationError> {
+        let message = message_of(message);
         self.find_serializer_for(Some(message))?.to_binary(message)
     }
 
@@ -130,7 +133,7 @@ mod tests {
     use super::*;
     use crate::config::ActorSystemSetup;
     use crate::serialization::registry::tests::load;
-    use crate::serialization::{MessageTypes, SerializationSetup, SerializerDetails};
+    use crate::serialization::{MessageTypes, SerializationSetup, SerializerDetails, manifest_for};
 
     /// A payload that encloses another one: `n` levels are left after the first byte `n`.
     #[derive(Default)]
@@ -168,7 +171,7 @@ mod tests {
         types.register::<Levels>("Levels", &[]).unwrap();
         let handle = Arc::new(OnceLock::new());
         let enclosed = handle.clone();
-        let setup = ActorSystemSetup::empty().with_setup(SerializationSetup::new(move |_, _| {
+        let setup = ActorSystemSetup::empty().with_setup(SerializationSetup::new(move |_| {
             let serializer: Arc<dyn Serializer> = Arc::new(Envelope(enclosed.clone()));
             vec![SerializerDetails::new("envelope", serializer, &["Levels"])]
         }));
@@ -205,6 +208,21 @@ mod tests {
             .deserialize(text, 20, "ignored.Class")
             .unwrap();
         assert_eq!(read.downcast_ref::<String>().unwrap(), "é");
+    }
+
+    // What `deserialize` returns is an `AnyMessage`: borrowed as it is, it still stands for the message inside.
+    #[test]
+    fn a_deserialized_message_can_be_serialized_again() {
+        let serialization = system("");
+        let bytes = Bytes::from_static(b"again");
+        let read = serialization.deserialize(bytes.clone(), 20, "").unwrap();
+        for message in [&read as &dyn Any, read.as_ref()] {
+            assert_eq!(serialization.serialize(message).unwrap(), bytes);
+            let serializer = serialization.find_serializer_for(Some(message)).unwrap();
+            assert_eq!(serializer.identifier(), 20);
+            let manifest = manifest_for(&Envelope::default(), message, serialization.types());
+            assert_eq!(manifest.unwrap(), "java.lang.String");
+        }
     }
 
     // Serialization.scala:191-263
