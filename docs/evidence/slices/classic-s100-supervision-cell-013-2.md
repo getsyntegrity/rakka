@@ -31,7 +31,11 @@ crate against the source; what is observable between actors is also recorded fro
 `src/actor/deferred_system_message_tests.rs` creates a real system and cells but substitutes the executor (`RunsOnDemand`, so one
 turn drains a chosen batch) and sends `Failed` itself instead of letting children fail. By `docs/testing-policy.md` §1 these are
 integration tests (real system); they deviate from §4 by living under `src/`. The integration with real failing children is `tests/classic_deferred_failure.rs` and the `sf-*` cases.
-The first three were repeated 30 times without failures.
+The three tests that existed before the review added the `Resume` one
+(`deferred_failures_run_in_arrival_order_before_the_rest_of_the_batch`,
+`a_failure_deferred_while_waiting_stays_deferred_while_the_cell_is_still_suspended`,
+`the_state_is_waiting_only_for_a_recreation_or_a_creation`) were repeated 30 times without failures; that statement does not
+cover the test added later.
 
 ## Dependencies
 
