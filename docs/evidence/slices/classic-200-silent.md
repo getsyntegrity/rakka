@@ -3,6 +3,10 @@
 Source paths are under `actor/src/main/scala/org/apache/pekko/`. Expected values: Pekko 2.0.0 through
 `oracle/run.sh silent` (JDK 17). Independent review: pending. No row is closed by this work.
 
+Branches: `slice/classic-200-silent-7` to `-16`, in that order, replace `-1` to `-6` (merged forward onto
+`slice/classic-200-lifecycle-7` at 6b01cccf and split under 400 lines). `-5` was an unfinished attempt that does not
+compile. Section numbers below are the topics, not the branch numbers.
+
 ## 1: a watch on the recipient of a missed selection (AC-REF-015, `partial`)
 
 | Clause | Pekko | Rakka | Tests | Cases |
