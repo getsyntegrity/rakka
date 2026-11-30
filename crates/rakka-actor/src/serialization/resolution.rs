@@ -99,6 +99,7 @@ mod tests {
     use crate::config::ActorSystemSetup;
     use crate::serialization::registry::tests::load;
     use crate::serialization::{MessageTypes, SerializationSetup, SerializerDetails};
+    use crate::util::byte_string::ByteString;
 
     /// The classes of `SerializeSpec.SerializationTests`, plus two unrelated markers.
     fn types() -> MessageTypes {
@@ -175,6 +176,33 @@ mod tests {
         let first = serialization.serializer_for("E").unwrap();
         let again = serialization.serializer_for("E").unwrap();
         assert!(Arc::ptr_eq(&first, &again));
+    }
+
+    // Characterization. SerializeSpec.scala:376-388 and PrimitivesSerializationSpec.scala:157-178.
+    #[test]
+    fn the_classes_of_reference_conf_have_their_serializers() {
+        let serialization = serialization();
+        let byte_string = "org.apache.pekko.util.ByteString";
+        let expected = [
+            ("[B".to_owned(), 4),
+            ("java.lang.Long".to_owned(), 18),
+            ("java.lang.Integer".to_owned(), 19),
+            ("java.lang.String".to_owned(), 20),
+            (format!("{byte_string}$ByteString1C"), 21),
+            (format!("{byte_string}$ByteString1"), 21),
+            (format!("{byte_string}$ByteString2"), 21),
+            (format!("{byte_string}$ByteStrings"), 21),
+            ("java.lang.Boolean".to_owned(), 35),
+        ];
+        for (class, identifier) in expected {
+            let serializer = serialization.serializer_for(&class).unwrap();
+            assert_eq!(serializer.identifier(), identifier, "{class}");
+        }
+        let slice = ByteString::from_string("slice").drop(1).take(3);
+        let bytes = serialization.serialize(&slice).unwrap();
+        assert_eq!(bytes, "lic");
+        let read = serialization.deserialize(bytes, 21, "").unwrap();
+        assert_eq!(read.downcast_ref(), Some(&slice));
     }
 
     // SerializeSpec.scala:219-224; Serialization.scala:344-390

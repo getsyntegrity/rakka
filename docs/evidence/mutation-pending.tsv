@@ -180,3 +180,4 @@ slice/classic-s100-s7a-int-7	-	533	already-cancelled-reports-not-cancelled	none	
 slice/classic-s100-s7a-int-8	-	534	fixed-rate-does-not-make-up-for-lateness	none	534 not run (Q-X-23); scheduler.rs and the corpus changed (sc-0015..sc-0019); the new one is expected to be killed by scheduler_tests only (named in UNIT_MUTANTS), the recordings do not make a send late: expected, not executed	PENDING
 slice/classic-s100-s7a-int-9	-	534	none	none	534 not run (Q-X-23); scheduler.rs (the timer drains its queue), scheduler_tests and the golden SCH-MC-01 changed	PENDING
 slice/classic-s100-s7a-int-10	-	534	none	none	534 not run (Q-X-23); documents and inventory only	PENDING
+slice/classic-200-serialization-11	-	538	serializer-bindings-put-supertypes-first; serializer-long-array-is-big-endian; serializer-unused-manifest-is-resolved; deserialization-nesting-limit-off-by-one	none	538 not run (Q-X-23); new module and corpus (se-0001..se-0061)	PENDING

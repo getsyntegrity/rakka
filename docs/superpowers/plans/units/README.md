@@ -25,7 +25,7 @@ Orden de ejecución, dependencias resueltas y estado. Regenerar con `python3 -I 
 | 17 | [AC-FSM-1](17-ac-fsm-1.md) | 11 | 2 | pendiente de decisiones | 10, 18, 07, 03 |
 | 18 | [AC-RT-1](18-ac-rt-1.md) | 22 | 4 | pendiente de decisiones | 04, 16, 10, 03, 20, 07, 06 |
 | 19 | [AC-CS-1](19-ac-cs-1.md) | 15 | 3 | pendiente de decisiones | 03, 07, 12 |
-| 20 | [AC-SER-1](20-ac-ser-1.md) | 23 | 4 | pendiente de decisiones | 03, 04, 12, 22, 15 |
+| 20 | [AC-SER-1](20-ac-ser-1.md) | 20 | 4 | pendiente de decisiones | 03, 04, 12, 22, 15 |
 | 21 | [AC-IO-1](21-ac-io-1.md) | 30 | 5 | pendiente de decisiones | 12, 15, 22, 03, 06, 13 |
 | 22 | [AC-IO-2](22-ac-io-2.md) | 5 | 1 | pendiente de decisiones | 21, 06 |
 | 23 | [AC-JAPI-1](23-ac-japi-1.md) | 21 | 4 | pendiente de decisiones | 10, 17, 04, 08, 12, 07, 16, 20, 21, 02 |

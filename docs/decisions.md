@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 314 decisiones: 0 bloqueantes, 197 propuestas, 81 aceptadas, 33 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 316 decisiones: 0 bloqueantes, 199 propuestas, 81 aceptadas, 33 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -1276,6 +1276,26 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Alternativas:** (a) Portar toda la serialización local ahora (la necesitan serialize-messages y Persistence/Remote luego); (b) diferir SER hasta que exista un consumidor; (c) portar solo el SPI y los primitivos
 - **Recomendación:** (a) ordenada tras EXT; las claves protobuf se aceptan sin efecto; detectar ciclo de inicialización de extensión de inmediato (error con el mismo texto) en vez de esperar creation-timeout, anotando la diferencia de latencia | Clasificación (cierre documental 2026-10-31): exclusión de alcance temporal (secuencia de entrega).
 - **Filas afectadas:** AC-SER-010; AC-SER-012; AC-SER-014
+- **Unidades afectadas:** SER
+- **Origen:** classic-io-ser
+
+### Q-SER-7 — null en el SPI de serialización
+
+- **Estado:** propuesta (sin decisión del Owner)
+- **Evidencia:** Serializer.scala:432-460; SerializeSpec.scala:245-250
+- **Alternativas:** (a) no aplicable: None sólo en find_serializer_for y () como resultado de NullSerializer; toBinary(null)=null de ByteArraySerializer no se puede expresar; (b) Option en todo el SPI; (c) mantener partial
+- **Recomendación:** (a)
+- **Filas afectadas:** AC-SER-002 ; AC-SER-003.1
+- **Unidades afectadas:** SER
+- **Origen:** classic-io-ser
+
+### Q-SER-8 — Texto de un objeto arbitrario en 'Non boolean flag: <o>'
+
+- **Estado:** propuesta (sin decisión del Owner)
+- **Evidencia:** PrimitiveSerializers.scala:179-205; oráculo se: WRITE-bool-string
+- **Alternativas:** (a) mostrar String/i32/i64 y 'an undeclared object' para el resto; (b) mostrar el nombre de clase declarado; (c) exigir Display en los mensajes
+- **Recomendación:** (a), implementada provisionalmente
+- **Filas afectadas:** AC-SER-003.4
 - **Unidades afectadas:** SER
 - **Origen:** classic-io-ser
 
