@@ -70,6 +70,8 @@ public final class Cli {
         System.out.flush(); System.exit(0);
       }
       case "child-reservation-all" -> { ChildReservationOracle.printAll(); System.out.flush(); System.exit(0); }
+      case "unhandled-forwarder-all" -> { UnhandledForwarderOracle.ids().forEach(id -> System.out.println(UnhandledForwarderOracle.line(id))); System.out.flush(); System.exit(0); }
+      case "unhandled-forwarder-case" -> { System.out.println(UnhandledForwarderOracle.line(oneLine())); System.out.flush(); System.exit(0); }
       case "logging-adapter-ids" -> System.out.print(String.join("\n", LoggingAdapterOracle.ids()) + "\n");
       case "logging-adapter-all" -> LoggingAdapterOracle.ids().forEach(id -> System.out.println(LoggingAdapterOracle.line(id)));
       case "logging-adapter-case" -> System.out.println(LoggingAdapterOracle.line(oneLine()));
