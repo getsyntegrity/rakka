@@ -1,0 +1,1 @@
+dur | x = "5 \uFF53" -> ERR BadValue [String: 1: Invalid value at 'x': Could not parse time unit '\uFF53' (try ns, us, ms, s, m, h, d)]

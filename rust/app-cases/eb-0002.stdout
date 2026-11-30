@@ -1,0 +1,1 @@
+EB-02 pub k; sub s k; pub k; pub k; unsub s k; pub k -> [] | true | [s<-k] | [s<-k] | true | []
