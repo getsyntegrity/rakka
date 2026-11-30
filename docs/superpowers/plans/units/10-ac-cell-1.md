@@ -6,7 +6,7 @@
 
 Entra: las filas listadas en la tabla de trazabilidad (inventario `docs/inventory/actor-classic.tsv`). Exclusiones: ninguna fila se excluye; lo que no figura acá pertenece a otra spec (ver `docs/implementation-order.md`). Una exclusión sólo puede venir de una autorización explícita del Owner registrada en `docs/decisions.md`.
 
-Filas ya `done` en esta unidad (no se reabren): AC-CELL-005, AC-CELL-006, AC-CELL-012, AC-CELL-013.2, AC-CELL-013.3, AC-CELL-020, AC-CELL-021.
+Filas ya `done` en esta unidad (no se reabren): AC-CELL-005, AC-CELL-006, AC-CELL-012, AC-CELL-013.2, AC-CELL-013.3, AC-CELL-020, AC-CELL-021, AC-CELL-022.
 
 ## Prerrequisitos
 
@@ -17,13 +17,12 @@ Filas ya `done` en esta unidad (no se reabren): AC-CELL-005, AC-CELL-006, AC-CEL
 - Spec 07 `AC-SCH-1` (`07-ac-sch-1.md`), por las filas AC-SCH-001.
 - Spec 06 `AC-DSP-1` (`06-ac-dsp-1.md`), por las filas AC-DSP-016.1, AC-DSP-016.2.
 - Spec 03 `AC-CFG-1` (`03-ac-cfg-1.md`), por las filas AC-CFG-011.
-- Spec 11 `AC-CELL-2` (`11-ac-cell-2.md`), por las filas AC-CELL-030. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 20 `AC-SER-1` (`20-ac-ser-1.md`), por las filas AC-SER-001.1, AC-SER-001.2, AC-SER-001.3, AC-SER-008.1. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 
 Decisiones:
 
 - Bloqueantes: ninguna.
-- Propuestas aún sin decisión del Owner: `Q-CELL-12`, `Q-CELL-13`, `Q-CELL-14`, `Q-CELL-3`, `Q-CELL-4`, `Q-CELL-5`, `Q-DSP-8`, `Q-EVT-8`, `Q-MBX-11`, `Q-REF-10`, `Q-REF-2`, `Q-REF-5`, `Q-SUP-10`, `Q-SUP-11`.
+- Propuestas aún sin decisión del Owner: `Q-CELL-12`, `Q-CELL-13`, `Q-CELL-14`, `Q-CELL-3`, `Q-CELL-4`, `Q-CELL-5`, `Q-DSP-8`, `Q-EVT-8`, `Q-MBX-11`, `Q-MBX-17`, `Q-REF-10`, `Q-REF-2`, `Q-REF-5`, `Q-SUP-10`, `Q-SUP-11`.
 - Regla: una fila con decisión abierta se implementa hasta donde el contrato no depende de ella y queda `partial`; nunca se cierra sobre una recomendación no aceptada.
 
 ## Estrategia de oráculo y procedencia
@@ -61,16 +60,16 @@ Filas: AC-CELL-010, AC-CELL-011, AC-CELL-013.1, AC-CELL-014, AC-CELL-015.1, AC-C
 
 ### Tarea 4: Arranque de un hijo: reserva, uid nuevo, hereda suspensiones del padre, Supervise al… (+5 filas)
 
-Filas: AC-CELL-016, AC-CELL-017, AC-CELL-018, AC-CELL-019, AC-CELL-022, AC-CELL-023. Contratos y aserciones: `docs/inventory/contracts/classic-cell.md` (bloque de cada fila; sección **Aserciones**).
+Filas: AC-CELL-016, AC-CELL-017, AC-CELL-018, AC-CELL-019, AC-CELL-023, AC-CELL-024. Contratos y aserciones: `docs/inventory/contracts/classic-cell.md` (bloque de cada fila; sección **Aserciones**).
 
 1. **RED:** por cada aserción `A#` de las filas, escribir el test que la expresa con la interfaz pública y observar que falla por la razón correcta; guardar comando y salida del fallo en la descripción del PR.
 2. **GREEN:** el mínimo código de producción que lo hace pasar; guardar la salida verde.
 3. **REFACTOR:** con los tests en verde; sin cambiar comportamiento.
 4. Cada archivo Rust que traduzca un archivo de Pekko lleva el encabezado de `docs/upstream.md`.
 
-### Tarea 5: Limpieza de campos al terminar (props=terminatedProps, instancia nula, unstashAll) (+5 filas)
+### Tarea 5: pekko.actor.debug.unhandled: reenviador de UnhandledMessage a Debug (+5 filas)
 
-Filas: AC-CELL-024, AC-CELL-025, AC-CELL-026, AC-CELL-027, AC-CELL-028, AC-CELL-029. Contratos y aserciones: `docs/inventory/contracts/classic-cell.md` (bloque de cada fila; sección **Aserciones**).
+Filas: AC-CELL-025, AC-CELL-026, AC-CELL-027, AC-CELL-028, AC-CELL-029, AC-CELL-030. Contratos y aserciones: `docs/inventory/contracts/classic-cell.md` (bloque de cada fila; sección **Aserciones**).
 
 1. **RED:** por cada aserción `A#` de las filas, escribir el test que la expresa con la interfaz pública y observar que falla por la razón correcta; guardar comando y salida del fallo en la descripción del PR.
 2. **GREEN:** el mínimo código de producción que lo hace pasar; guardar la salida verde.
@@ -103,7 +102,6 @@ Filas: AC-CELL-024, AC-CELL-025, AC-CELL-026, AC-CELL-027, AC-CELL-028, AC-CELL-
 | AC-CELL-017 | ReceiveTimeout | timer por actor en la celda (tarea cancelable) con `ReceiveTimeoutDeadline` | actor-tests/src/test/scala/org/apache/pekko/actor/ReceiveTimeoutSpec.scala:90-350 | Q-CELL-12, Q-CELL-13, Q-X-4 |
 | AC-CELL-018 | API de ActorContext: self, props, system, dispatcher, parent, getters Java | `Context` con métodos equivalentes | actor-tests/src/test/scala/org/apache/pekko/actor/ActorRefSpec.scala:367-388 ;… | Q-X-4, Q-X-8 |
 | AC-CELL-019 | El contexto sólo es válido dentro del procesamiento del actor | `&mut Context` prestado sólo durante el handler | actor-tests/src/test/scala/org/apache/pekko/actor/ActorLifeCycleSpec.scala:193-230 ;… | Q-CELL-3 |
-| AC-CELL-022 | Hooks de instrumentación… | trait `Interceptor` o métodos `pub(crate)` con implementación por defecto | derivada del código (ver bloque de contrato) | - |
 | AC-CELL-023 | Eventos Debug de ciclo de vida y AutoReceive ("started", "restarting",… | publicar `LogEvent::Debug` con los mismos textos | actor-tests/src/test/scala/org/apache/pekko/event/LoggingReceiveSpec.scala:187-204,207-22… | Q-CELL-4 |
 | AC-CELL-024 | Limpieza de campos al terminar (props=terminatedProps, instancia nula,… | la celda libera la fábrica y la instancia al terminar | actor-tests/src/test/scala/org/apache/pekko/actor/LocalActorRefProviderSpec.scala:108-128 | - |
 | AC-CELL-025 | pekko.actor.debug.unhandled: reenviador de UnhandledMessage a Debug | suscriptor interno de `UnhandledMessage` que publica un Debug | actor-tests/src/test/scala/org/apache/pekko/event/EventStreamSpec.scala:137-153 | - |
@@ -111,6 +109,7 @@ Filas: AC-CELL-024, AC-CELL-025, AC-CELL-026, AC-CELL-027, AC-CELL-028, AC-CELL-
 | AC-CELL-027 | Fallo al crear la celda (initWithFailure) y punto de creación diferida | celda "fallida" que sólo entrega ActorInitializationError | actor-tests/src/test/scala/org/apache/pekko/actor/SupervisorSpec.scala:510-533 | Q-CELL-10, Q-CELL-9, Q-REF-5, Q-X-21 |
 | AC-CELL-028 | pekko.actor.serialize-messages: ida y vuelta de mensajes en modo test | hook de test que serializa y deserializa cada mensaje enviado (feature opcional) | actor-tests/src/test/scala/org/apache/pekko/actor/FunctionRefSpec.scala:108-120 ;… | Q-CELL-5 |
 | AC-CELL-029 | pekko.actor.serialize-creators: verificación de argumentos de Props al crear… | hook de test que serializa los argumentos de Props (feature opcional) | actor-tests/src/test/scala/org/apache/pekko/actor/PropsCreationSpec.scala:44-73 ;… | Q-CELL-5 |
+| AC-CELL-030 | Errores al enviar (suspend/resume/restart/stop/sendMessage/sendSystemMessage)… | `catch_unwind`/Result en el envío con log Error | actor-tests/src/test/scala/org/apache/pekko/actor/dungeon/DispatchSpec.scala:30-41 | Q-CELL-2, Q-MBX-17 |
 
 ## Gates y criterio de cierre
 

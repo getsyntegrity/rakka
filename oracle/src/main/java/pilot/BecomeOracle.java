@@ -18,7 +18,8 @@ import org.apache.pekko.japi.pf.DeciderBuilder;
  * `context.become` / `context.unbecome` (AC-CELL-005). stdin is `<resume|restart>;<constructor commands>;<messages>`, each list
  * separated by commas. A command is `set <tag>`, `push <tag>`, `unbecome` or `fail`; every behavior answers `<tag>:<message>`
  * and obeys the message, except `unknown`, which it leaves unhandled. `receive` is `receive<n>` for the n-th instance. A
- * constructor command prefixed `again ` is obeyed only from the second instance on.
+ * constructor command prefixed `again ` is obeyed only from the second instance on. The command `stop` stops the actor. A
+ * fourth field `hooks` (AC-CELL-022) also records every `around*` method, hook and `unhandled` call.
  */
 final class BecomeOracle {
   private BecomeOracle() {}
@@ -27,6 +28,7 @@ final class BecomeOracle {
   private static final List<String> UNHANDLED = new ArrayList<>();
 
   private static int instances = 0;
+  private static boolean hooks = false;
 
   private static synchronized void log(String line) { LOG.add(line); }
 
@@ -47,6 +49,7 @@ final class BecomeOracle {
         case "push" -> getContext().become(tagged(words[1]), false);
         case "unbecome" -> getContext().unbecome();
         case "fail" -> throw new IllegalStateException("buh");
+        case "stop" -> getContext().stop(getSelf());
         default -> {}
       }
     }
@@ -54,6 +57,27 @@ final class BecomeOracle {
     private scala.PartialFunction<Object, scala.runtime.BoxedUnit> tagged(String tag) {
       return receiveBuilder().match(String.class, m -> !m.equals("unknown"), m -> answer(tag, m)).build().onMessage();
     }
+
+    private void hook(String line) { if (hooks) log(line); }
+
+    @Override public void aroundReceive(scala.PartialFunction<Object, scala.runtime.BoxedUnit> receive, Object message) {
+      hook("before:" + message);
+      super.aroundReceive(receive, message);
+      hook("after:" + message);
+    }
+
+    @Override public void aroundPreStart() { hook("around-pre-start"); super.aroundPreStart(); }
+    @Override public void aroundPostStop() { hook("around-post-stop"); super.aroundPostStop(); }
+    @Override public void aroundPreRestart(Throwable reason, scala.Option<Object> message) {
+      hook("around-pre-restart:" + (message.isDefined() ? message.get() : "none"));
+      super.aroundPreRestart(reason, message);
+    }
+    @Override public void aroundPostRestart(Throwable reason) { hook("around-post-restart"); super.aroundPostRestart(reason); }
+    @Override public void preStart() { hook("pre-start"); }
+    @Override public void postStop() { hook("post-stop"); }
+    @Override public void preRestart(Throwable reason, java.util.Optional<Object> message) { hook("pre-restart"); }
+    @Override public void postRestart(Throwable reason) { hook("post-restart"); }
+    @Override public void unhandled(Object message) { hook("unhandled:" + message); super.unhandled(message); }
 
     private void answer(String tag, String message) {
       log(tag + ":" + message);
@@ -118,6 +142,7 @@ final class BecomeOracle {
 
   static String run(String input) throws Exception {
     String[] fields = input.strip().split(";", -1);
+    hooks = fields.length > 3 && fields[3].equals("hooks");
     ActorSystem system = ActorSystem.create("sys", com.typesafe.config.ConfigFactory.parseString("pekko.loglevel = OFF\npekko.stdout-loglevel = OFF"));
     try {
       CountDownLatch finished = new CountDownLatch(1), drained = new CountDownLatch(1);

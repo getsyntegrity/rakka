@@ -1,0 +1,1 @@
+{"log":["around-pre-start","pre-start","before:set a","receive1:set a","after:set a","before:unknown","unhandled:unknown","after:unknown","before:ping","a:ping","after:ping","before:fail","a:fail","failed:IllegalStateException","before:ping","a:ping","after:ping","before:stop","a:stop","after:stop","around-post-stop","post-stop"],"unhandled":["unknown"]}

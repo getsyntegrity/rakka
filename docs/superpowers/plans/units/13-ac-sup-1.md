@@ -18,7 +18,7 @@ Filas ya `done` en esta unidad (no se reabren): AC-SUP-001, AC-SUP-006.1, AC-SUP
 Decisiones:
 
 - Bloqueantes: ninguna.
-- Propuestas aún sin decisión del Owner: `Q-EVT-8`, `Q-SUP-10`, `Q-SUP-11`, `Q-SUP-14`, `Q-SUP-2`, `Q-SUP-4`, `Q-SUP-5`.
+- Propuestas aún sin decisión del Owner: `Q-EVT-8`, `Q-SUP-10`, `Q-SUP-11`, `Q-SUP-14`, `Q-SUP-16`, `Q-SUP-2`, `Q-SUP-4`, `Q-SUP-5`.
 - Regla: una fila con decisión abierta se implementa hasta donde el contrato no depende de ella y queda `partial`; nunca se cierra sobre una recomendación no aceptada.
 
 ## Estrategia de oráculo y procedencia
@@ -58,7 +58,7 @@ Filas: AC-SUP-018, AC-SUP-020, AC-SUP-021. Contratos y aserciones: `docs/invento
 
 | Fila | Comportamiento | Equivalente Rust propuesto | Validación (fuente) | Decisiones |
 |---|---|---|---|---|
-| AC-SUP-002 | El padre sólo actúa ante Failed de un hijo actual con uid coincidente | comparar uid en `ChildStats` | derivada del código (ver bloque de contrato) | - |
+| AC-SUP-002 | El padre sólo actúa ante Failed de un hijo actual con uid coincidente | comparar uid en `ChildStats` | derivada del código (ver bloque de contrato) | Q-SUP-16 |
 | AC-SUP-003 | Directivas Resume/Restart/Stop/Escalate y su nivel de log | `enum Directive { Resume(LogLevel), Restart(LogLevel), Stop(LogLevel), Escalate }` | actor-tests/src/test/scala/org/apache/pekko/actor/SupervisorHierarchySpec.scala:817-832 | - |
 | AC-SUP-004 | defaultDecider | función `default_decider(&Failure) -> Directive` | actor-tests/src/test/scala/org/apache/pekko/actor/DeathWatchSpec.scala:215-244 ;… | Q-SUP-1, Q-SUP-5, Q-SUP-6, Q-SUP-7, Q-SUP-8, Q-X-5 |
 | AC-SUP-005 | defaultStrategy y stoppingStrategy | constantes/constructores | actor-tests/src/test/scala/org/apache/pekko/actor/ActorSystemSpec.scala:353-374 | Q-SUP-5, Q-SUP-6, Q-X-2 |
