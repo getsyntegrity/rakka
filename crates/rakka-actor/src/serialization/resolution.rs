@@ -143,7 +143,7 @@ mod tests {
 
     #[test]
     fn a_setup_binding_of_an_undeclared_class_fails() {
-        let setup = ActorSystemSetup::empty().with_setup(SerializationSetup::new(|_, _| {
+        let setup = ActorSystemSetup::empty().with_setup(SerializationSetup::new(|_| {
             let serializer: Arc<dyn Serializer> = Arc::new(NullSerializer);
             vec![SerializerDetails::new("test", serializer, &["Nope"])]
         }));

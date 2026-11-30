@@ -41,7 +41,11 @@ impl Serialization {
         let max_nesting_depth = config.get_int("pekko.actor.serialization-max-nesting-depth")?;
         let types = Arc::new(types);
         let details = match setup.get::<SerializationSetup>() {
-            Some(setup) => (setup.create_serializers)(config, &types),
+            Some(setup) => (setup.create_serializers)(&SerializerContext {
+                config,
+                binding_name: "",
+                types: &types,
+            }),
             None => Vec::new(),
         };
 
@@ -345,7 +349,8 @@ pub(super) mod tests {
         let mut types = MessageTypes::new();
         types.declare("Programmatic", &[]).unwrap();
         types.declare("Configured", &[]).unwrap();
-        let setup = ActorSystemSetup::empty().with_setup(SerializationSetup::new(|_, _| {
+        let setup = ActorSystemSetup::empty().with_setup(SerializationSetup::new(|context| {
+            assert_eq!(context.binding_name, "");
             let serializer: Arc<dyn Serializer> = Arc::new(Named(200, "Code"));
             vec![SerializerDetails::new(
                 "test",

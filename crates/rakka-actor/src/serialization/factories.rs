@@ -10,11 +10,13 @@ use super::{
 };
 use crate::config::{Config, FactoryRegistry};
 
-/// What a serializer may be built from: the arguments of Pekko's constructors.
+/// What a serializer may be built from: the arguments of Pekko's constructors. Only this crate builds it, so that
+/// the actor system can be added later.
+#[non_exhaustive]
 pub struct SerializerContext<'a> {
     /// The configuration of the system.
     pub config: &'a Config,
-    /// The alias under which `pekko.actor.serializers` names the serializer.
+    /// The alias under which `pekko.actor.serializers` names the serializer; empty for a `SerializationSetup`.
     pub binding_name: &'a str,
     /// The declared message classes.
     pub types: &'a Arc<MessageTypes>,
