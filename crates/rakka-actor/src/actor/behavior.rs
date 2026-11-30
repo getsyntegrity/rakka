@@ -7,7 +7,23 @@ use std::sync::{Arc, Mutex, PoisonError};
 use crate::actor::fault::{Throwable, throw};
 use crate::actor::props::{Actor, ActorContext, AnyMessage};
 
-type Handler = dyn FnMut(&mut (dyn Actor + 'static), &mut ActorContext, &AnyMessage) -> bool + Send;
+/// The actor as `Any`, whatever the size of the type it is seen through; every type that can be an actor has it.
+#[doc(hidden)]
+pub trait ActorAsAny: Any {
+    fn as_any_mut(&mut self) -> &mut dyn Any;
+}
+
+impl<T: Any> ActorAsAny for T {
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
+    }
+}
+
+/// The actor is not of the type the behavior was written for.
+struct WrongActorType(&'static str);
+
+type Handler =
+    dyn FnMut(&mut dyn Any, &mut ActorContext, &AnyMessage) -> Result<bool, WrongActorType> + Send;
 
 /// A behavior given to `become`, its actor type erased. The cell holds a reference of its own while it runs, so one that
 /// replaces itself stays alive until it returns.
@@ -19,28 +35,23 @@ impl Behavior {
     pub(crate) fn of<A: Actor>(
         mut behavior: impl FnMut(&mut A, &mut ActorContext, &AnyMessage) -> bool + Send + 'static,
     ) -> Behavior {
-        Behavior::erased(move |actor, ctx, msg| {
-            let class = actor.class_name();
-            let actor: &mut dyn Any = actor;
-            let Some(actor) = actor.downcast_mut::<A>() else {
-                let wanted = std::any::type_name::<A>();
-                let message = format!("class {class} cannot be cast to class {wanted}");
-                throw(Throwable::new(
-                    "java.lang.ClassCastException",
-                    Some(&message),
-                ));
-            };
-            behavior(actor, ctx, msg)
+        Behavior::erased(move |actor, ctx, msg| match actor.downcast_mut::<A>() {
+            Some(actor) => Ok(behavior(actor, ctx, msg)),
+            None => Err(WrongActorType(std::any::type_name::<A>())),
         })
     }
 
     /// The `receive` of an instance that a restart replaced, which the new one still runs (see [`BehaviorStack`]).
     fn receive_of(mut replaced: Box<dyn Actor>) -> Behavior {
-        Behavior::erased(move |_, ctx, msg| replaced.receive(ctx, msg))
+        Behavior::erased(move |_, ctx, msg| Ok(replaced.receive(ctx, msg)))
     }
 
     fn erased(
-        handler: impl FnMut(&mut (dyn Actor + 'static), &mut ActorContext, &AnyMessage) -> bool
+        handler: impl FnMut(
+            &mut dyn Any,
+            &mut ActorContext,
+            &AnyMessage,
+        ) -> Result<bool, WrongActorType>
         + Send
         + 'static,
     ) -> Behavior {
@@ -48,14 +59,44 @@ impl Behavior {
     }
 
     /// Whether the message was handled. What a call before this one threw does not disable the behavior.
-    pub(crate) fn apply(
+    fn apply<A: Actor + ?Sized>(
         &self,
-        actor: &mut (dyn Actor + 'static),
+        actor: &mut A,
         ctx: &mut ActorContext,
         msg: &AnyMessage,
     ) -> bool {
         let mut handler = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        (*handler)(actor, ctx, msg)
+        let ran = (*handler)(ActorAsAny::as_any_mut(actor), ctx, msg);
+        drop(handler);
+        ran.unwrap_or_else(|WrongActorType(wanted)| {
+            let message = format!(
+                "class {} cannot be cast to class {wanted}",
+                actor.class_name()
+            );
+            throw(Throwable::new(
+                "java.lang.ClassCastException",
+                Some(&message),
+            ))
+        })
+    }
+}
+
+/// The `receive` parameter of [`Actor::around_receive`]: the current behavior of the actor, its own `receive` unless it
+/// became another.
+pub struct CurrentReceive(pub(crate) Option<Behavior>);
+
+impl CurrentReceive {
+    /// `receive.applyOrElse`: runs the behavior on `actor`; `false` if it does not handle the message.
+    pub fn apply<A: Actor + ?Sized>(
+        &self,
+        actor: &mut A,
+        ctx: &mut ActorContext,
+        msg: &AnyMessage,
+    ) -> bool {
+        match &self.0 {
+            Some(behavior) => behavior.apply(actor, ctx, msg),
+            None => actor.receive(ctx, msg),
+        }
     }
 }
 

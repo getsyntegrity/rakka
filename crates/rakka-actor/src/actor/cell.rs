@@ -10,7 +10,9 @@ use std::sync::{Arc, Mutex, PoisonError, Weak};
 
 use crate::actor::ActorPath;
 use crate::actor::actor_ref::{ActorRef, InternalActorRef};
-use crate::actor::behavior::{Behavior, BehaviorStack, Entry as StackedBehavior, NoActorYet};
+use crate::actor::behavior::{
+    Behavior, BehaviorStack, CurrentReceive, Entry as StackedBehavior, NoActorYet,
+};
 use crate::actor::children::{Children, SuspendReason};
 use crate::actor::fault::{NO_STACK_TRACE, Throwable, throw};
 use crate::actor::props::{
@@ -31,7 +33,6 @@ use crate::dispatch::message_queue::{Envelope, MessageQueue, UnboundedMailbox};
 use crate::dispatch::queue_semantics::MessageQueueSemantics;
 use crate::dispatch::sysmsg::{DeliveryState, Failed, SystemMessage, Terminated};
 use crate::dispatch::system_queue::SystemQueue;
-use crate::event::UnhandledMessage;
 use crate::event::{DebugEvent, ErrorEvent, EventStream, WarningEvent, report_dispatch_failure};
 use crate::util::helpers::base64_append;
 
@@ -984,33 +985,11 @@ impl ActorCell {
                 }));
             }
         }
-        let mut handled = true;
-        // `receiveMessage`: the top of the behavior stack, kept alive here while it runs
-        let behavior = self.st.lock().unwrap().behaviors.current();
-        let ran = self.with_actor(|a, ctx| {
-            handled = match &behavior {
-                Some(behavior) => behavior.apply(a, ctx, &msg),
-                None => a.receive(ctx, &msg),
-            }
-        });
-        drop_guarded(behavior);
-        ran?;
-        if handled {
-            return Ok(());
-        }
-        // `unhandled(Terminated)` throws `DeathPactException`
-        if let Some(t) = msg.downcast_ref::<Terminated>() {
-            return Err(Throwable::death_pact(t.actor.clone()));
-        }
-        let sender = env
-            .sender
-            .unwrap_or_else(|| self.system.dead_letters.clone());
-        self.system.events.publish_unhandled(UnhandledMessage {
-            message: msg,
-            sender,
-            recipient: self.self_ref(),
-        });
-        Ok(())
+        // `receiveMessage`: `aroundReceive` with the top of the behavior stack, kept alive here while it runs
+        let receive = CurrentReceive(self.st.lock().unwrap().behaviors.current());
+        let ran = self.with_actor(|a, ctx| a.around_receive(ctx, &receive, &msg));
+        drop_guarded(receive);
+        ran
     }
 
     // ---- system messages ----
@@ -1052,7 +1031,7 @@ impl ActorCell {
         self.install_actor(actor);
         // what `pre_start` set is scheduled in the same step: what the scheduler refuses fails the creation too
         let started = self
-            .with_actor(|a, ctx| a.pre_start(ctx))
+            .with_actor(|a, ctx| a.around_pre_start(ctx))
             .and_then(|()| self.check_receive_timeout(true));
         if let Err(thrown) = started {
             // the half-built actor is dropped (so `postStop` never runs) and the supervisor decides (default: stop)
@@ -1355,7 +1334,7 @@ impl ActorCell {
         };
         if !failed_fatally
             && let Err(thrown) =
-                self.with_actor(|a, ctx| a.pre_restart(ctx, &cause, message.as_ref()))
+                self.with_actor(|a, ctx| a.around_pre_restart(ctx, &cause, message.as_ref()))
         {
             let text = thrown.message.clone();
             let failure = self.pre_restart_failure(thrown, &cause, message.as_ref());
@@ -1480,7 +1459,7 @@ impl ActorCell {
         self.install_actor(fresh);
         drop_guarded(replaced);
         let restarted = self
-            .with_actor(|a, ctx| a.post_restart(ctx, &cause))
+            .with_actor(|a, ctx| a.around_post_restart(ctx, &cause))
             .and_then(|()| self.check_receive_timeout(true));
         if let Err(thrown) = restarted {
             // the new instance stays in place (Pekko keeps `_actor`): it gets its `postStop` when the actor stops
@@ -1554,7 +1533,7 @@ impl ActorCell {
                 state.actor = Some(replaced);
             }
         }
-        if let Err(thrown) = self.with_actor(|a, ctx| a.post_stop(ctx)) {
+        if let Err(thrown) = self.with_actor(|a, ctx| a.around_post_stop(ctx)) {
             let message = thrown.message.clone();
             self.publish_caused_error(thrown, message);
         }

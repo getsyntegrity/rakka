@@ -483,14 +483,14 @@ MUTANTS = {
     ),
     "post-restart-not-called": (
         "src/actor/cell.rs",
-        "a.post_restart(ctx, &cause)",
+        "a.around_post_restart(ctx, &cause)",
         "a.pre_start(ctx)",
         "the fresh instance skips `postRestart` and goes straight to `preStart`",
     ),
     "pre-restart-without-message": (
         "src/actor/cell.rs",
-        "a.pre_restart(ctx, &cause, message.as_ref())",
-        "a.pre_restart(ctx, &cause, None)",
+        "a.around_pre_restart(ctx, &cause, message.as_ref())",
+        "a.around_pre_restart(ctx, &cause, None)",
         "`preRestart` is not told the message that failed",
     ),
     "failure-does-not-suspend-mailbox": (
@@ -2741,9 +2741,9 @@ MUTANTS = {
         "`ActorPath::from_string` makes a child with an empty name of a doubled or trailing slash",
     ),
     "death-pact-names-the-watcher": (
-        "src/actor/cell.rs",
-        "Throwable::death_pact(t.actor.clone())",
-        "Throwable::death_pact(self.self_ref())",
+        "src/actor/props.rs",
+        "Throwable::death_pact(terminated.actor.clone())",
+        "Throwable::death_pact(ctx.self_ref())",
         "the `DeathPactException` names the actor that failed, not the one that died",
     ),
     "death-pact-carries-no-dead": (
@@ -3089,6 +3089,16 @@ MUTANTS = {
         'if discard_old {',
         'if false && discard_old {',
         'become stacks even with discardOld (bc-stack-and-discard)'),
+    'the-cell-calls-pre-start-past-its-around-method': (
+        'src/actor/cell.rs',
+        'a.around_pre_start(ctx))',
+        'a.pre_start(ctx))',
+        'aroundPreStart is not called by the cell (bh-hooks-lifecycle)'),
+    'an-unhandled-override-is-ignored': (
+        'src/actor/props.rs',
+        'actor.unhandled(ctx, msg);',
+        'default_unhandled(ctx, msg);',
+        'aroundReceive publishes past the overridden unhandled (bh-hooks-lifecycle)'),
 }
 
 # Mutants of the Python tools (tools/parity): killed by the unit tests of the tool, no replay needed.
