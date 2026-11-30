@@ -19,4 +19,5 @@ RED (`cargo test -p rakka-actor --test recorded_pekko recorded_config_origin`), 
 `case co-0397 (bool | x = on\u001C): expected "... -> ok true", got "... -> ERR WrongType [...]"`. GREEN: 1 passed.
 
 Not covered here: the origin of a multi-line or merged value in errors (`String: 3`, `String: 1-4`) and a newline before `=`,
-both assigned to AC-CFG-017.7 (`partial`).
+both noted in AC-CFG-017.7
+(`partial`). The multi-line origin is not exclusively that row's: it also keeps AC-CFG-017.2 and .4 `partial` (2026-11-30).

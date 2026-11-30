@@ -9,9 +9,9 @@ Los casos `DUR-*`, `SIZE-*`, `BOOL-*`, `SPECIAL-*`, `REF-*` y `KEY` están en `t
 `ch-*`; los `co-*`, en `cases/oracle-config-origin.jsonl`. AC-UTIL-002.4, la otra dependencia, está `done`.
 `co-0055` y `co-0056` coinciden sin cambiar producción: son evidencia, no un RED.
 
-## AC-CFG-017.2: `done`
+## AC-CFG-017.2: `partial` (2026-11-30; la tabla describe el cierre anterior)
 
-Diferencias de origen de texto conocidas y sin caso grabado, que pertenecen a AC-CFG-017.7 y no a esta fila: una cadena de comillas triples de varias líneas lleva en Typesafe Config la línea donde termina (Rust, donde empieza); un objeto o lista unidos de varias líneas son `String: a-b` (Rust, una sola línea). Un error de esta fila sobre un valor así las muestra.
+Diferencias de origen de texto conocidas y sin caso grabado: una cadena de comillas triples de varias líneas lleva en Typesafe Config la línea donde termina (Rust, donde empieza); un objeto o lista unidos de varias líneas son `String: a-b` (Rust, una sola línea). Un error sobre un valor así las muestra. **No pertenecen exclusivamente a AC-CFG-017.7** (corrige lo afirmado antes aquí): las cubren también los mensajes de error que exige esta fila y Q-CFG-15 (aceptada). Por eso es `partial`.
 
 | Cláusula | Fuente | Aserción o caso |
 |---|---|---|
@@ -31,9 +31,9 @@ Diferencias de origen de texto conocidas y sin caso grabado, que pertenecen a AC
 | Q-CFG-14, includes de classpath, `url`, `file` | ninguna cláusula de la fila usa `include` |
 | Q-CFG-16, sobrescritura por variables con prefijo | la fila usa `${VAR}` y `${?VAR}`, no la sobrescritura por prefijo |
 
-## AC-CFG-017.3: `done`
+## AC-CFG-017.3: `partial` (2026-11-30; la tabla describe el cierre anterior)
 
-Diferencias de origen de texto conocidas y sin caso grabado, que pertenecen a AC-CFG-017.7 y no a esta fila: una cadena de comillas triples de varias líneas lleva en Typesafe Config la línea donde termina (Rust, donde empieza); un objeto o lista unidos de varias líneas son `String: a-b` (Rust, una sola línea). Un error de esta fila sobre un valor así las muestra.
+Diferencias de origen de texto conocidas y sin caso grabado: una cadena de comillas triples de varias líneas lleva en Typesafe Config la línea donde termina (Rust, donde empieza); un objeto o lista unidos de varias líneas son `String: a-b` (Rust, una sola línea). Un error sobre un valor así las muestra. **No pertenecen exclusivamente a AC-CFG-017.7** (corrige lo afirmado antes aquí): las cubren también los mensajes de error que exige esta fila y Q-CFG-15 (aceptada). Por eso es `partial`.
 
 | Cláusula | Fuente | Aserción o caso |
 |---|---|---|
@@ -51,9 +51,9 @@ Diferencias de origen de texto conocidas y sin caso grabado, que pertenecen a AC
 | Q-CFG-14, includes de classpath, `url`, `file` | ninguna cláusula de la fila usa `include` |
 | Q-CFG-16, sobrescritura por variables con prefijo | la fila usa `${VAR}` y `${?VAR}`, no la sobrescritura por prefijo |
 
-## AC-CFG-017.4: `done`
+## AC-CFG-017.4: `partial` (2026-11-30; la tabla describe el cierre anterior)
 
-Diferencias de origen de texto conocidas y sin caso grabado, que pertenecen a AC-CFG-017.7 y no a esta fila: una cadena de comillas triples de varias líneas lleva en Typesafe Config la línea donde termina (Rust, donde empieza); un objeto o lista unidos de varias líneas son `String: a-b` (Rust, una sola línea). Un error de esta fila sobre un valor así las muestra.
+Diferencias de origen de texto conocidas y sin caso grabado: una cadena de comillas triples de varias líneas lleva en Typesafe Config la línea donde termina (Rust, donde empieza); un objeto o lista unidos de varias líneas son `String: a-b` (Rust, una sola línea). Un error sobre un valor así las muestra. **No pertenecen exclusivamente a AC-CFG-017.7** (corrige lo afirmado antes aquí): las cubren también los mensajes de error que exige esta fila y Q-CFG-15 (aceptada). Por eso es `partial`.
 
 | Cláusula | Fuente | Aserción o caso |
 |---|---|---|
@@ -72,7 +72,7 @@ Diferencias de origen de texto conocidas y sin caso grabado, que pertenecen a AC
 
 ## AC-CFG-017.5: `done`
 
-Diferencias de origen de texto conocidas y sin caso grabado, que pertenecen a AC-CFG-017.7 y no a esta fila: una cadena de comillas triples de varias líneas lleva en Typesafe Config la línea donde termina (Rust, donde empieza); un objeto o lista unidos de varias líneas son `String: a-b` (Rust, una sola línea). Un error de esta fila sobre un valor así las muestra.
+Diferencias de origen de texto conocidas y sin caso grabado: una cadena de comillas triples de varias líneas lleva en Typesafe Config la línea donde termina (Rust, donde empieza); un objeto o lista unidos de varias líneas son `String: a-b` (Rust, una sola línea). Un error sobre un valor así las muestra. Esta fila sigue `done`: su contrato nombra los literales como texto y ninguna forma de varias líneas. Es una lectura de su contrato, no una exclusividad demostrada de AC-CFG-017.7: Q-CFG-15 (preservar el origen) alcanza a cualquier error.
 
 | Cláusula | Fuente | Aserción o caso |
 |---|---|---|
