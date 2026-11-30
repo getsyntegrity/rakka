@@ -7,9 +7,9 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 
 | Módulo | En alcance | done | partial | pending | excluded | % done | % done + partial |
 |---|---|---|---|---|---|---|---|
-| Classic (`rakka-actor`) | 520 | 104 | 108 | 308 | 5 | 20.0 % | 40.8 % |
+| Classic (`rakka-actor`) | 520 | 104 | 110 | 306 | 5 | 20.0 % | 41.2 % |
 | Typed (`rakka-actor-typed`) | 260 | 0 | 0 | 260 | 0 | 0.0 % | 0.0 % |
-| **Total** | 780 | 104 | 108 | 568 | 5 | 13.3 % | 27.2 % |
+| **Total** | 780 | 104 | 110 | 566 | 5 | 13.3 % | 27.4 % |
 
 ## Por ola
 
@@ -17,8 +17,8 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 |---|---|---|---|---|---|---|---|
 | 0 - valores sin runtime | 57 | 45 | 11 | 1 | 4 | 78.9 % | 98.2 % |
 | 1 - configuracion, eventos y scheduler | 69 | 22 | 29 | 18 | 1 | 31.9 % | 73.9 % |
-| 2 - nucleo del runtime Classic | 134 | 31 | 52 | 51 | 0 | 23.1 % | 61.9 % |
-| 3 - sistema, proveedor, referencias y extensiones | 45 | 4 | 15 | 26 | 0 | 8.9 % | 42.2 % |
+| 2 - nucleo del runtime Classic | 134 | 31 | 53 | 50 | 0 | 23.1 % | 62.7 % |
+| 3 - sistema, proveedor, referencias y extensiones | 45 | 4 | 16 | 25 | 0 | 8.9 % | 44.4 % |
 | 4 - patrones, routers y logging | 81 | 0 | 0 | 81 | 0 | 0.0 % | 0.0 % |
 | 5 - apagado, serializacion e IO | 84 | 2 | 1 | 81 | 0 | 2.4 % | 3.6 % |
 | 6 - testkit Classic y superficie Java | 50 | 0 | 0 | 50 | 0 | 0.0 % | 0.0 % |
@@ -45,7 +45,7 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 | P13 MBX-COLAS | 2 | 12 | 2 | 4 | 6 | 0 | 16.7 % | 50.0 % | sí |
 | P14 REF-BASE | 2 | 15 | 1 | 7 | 7 | 0 | 6.7 % | 53.3 % | sí |
 | P15 MBX-NUCLEO | 2 | 7 | 0 | 4 | 3 | 0 | 0.0 % | 57.1 % | sí |
-| P16 DSP-EJECUTORES | 2 | 19 | 0 | 2 | 17 | 0 | 0.0 % | 10.5 % | sí |
+| P16 DSP-EJECUTORES | 2 | 19 | 0 | 3 | 16 | 0 | 0.0 % | 15.8 % | sí |
 | P17 REF-MUERTOS | 2 | 4 | 0 | 4 | 0 | 0 | 0.0 % | 100.0 % | sí |
 | P18 CELL-HIJOS | 2 | 6 | 3 | 2 | 1 | 0 | 50.0 % | 83.3 % | sí |
 | P19 CELL-EJECUCION | 2 | 11 | 4 | 3 | 4 | 0 | 36.4 % | 63.6 % | sí |
@@ -57,7 +57,7 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 | P25 SYS-GUARDIANES | 3 | 12 | 2 | 2 | 8 | 0 | 16.7 % | 33.3 % | sí |
 | P26 SYS-PROVEEDOR | 3 | 8 | 1 | 4 | 3 | 0 | 12.5 % | 62.5 % | sí |
 | P27 SCH-ACTORES | 3 | 4 | 0 | 1 | 3 | 0 | 0.0 % | 25.0 % | no |
-| P28 SELECCION-CREACION | 3 | 9 | 0 | 5 | 4 | 0 | 0.0 % | 55.6 % | sí |
+| P28 SELECCION-CREACION | 3 | 9 | 0 | 6 | 3 | 0 | 0.0 % | 66.7 % | sí |
 | P29 REF-SELECCION | 3 | 6 | 1 | 3 | 2 | 0 | 16.7 % | 66.7 % | sí |
 | P30 EXT | 3 | 5 | 0 | 0 | 5 | 0 | 0.0 % | 0.0 % | no |
 | P31 ASK | 4 | 17 | 0 | 0 | 17 | 0 | 0.0 % | 0.0 % | parcial |
@@ -126,7 +126,7 @@ Un área figura como comparada cuando se contrastaron las aserciones de cada una
 | AC-CELL | 39 | 10 | 20 | 9 | 0 | 25.6 % | 76.9 % | sí |
 | AC-CFG | 29 | 7 | 19 | 3 | 0 | 24.1 % | 89.7 % | no |
 | AC-CS | 15 | 0 | 0 | 15 | 0 | 0.0 % | 0.0 % | no |
-| AC-DSP | 25 | 0 | 5 | 20 | 0 | 0.0 % | 20.0 % | sí |
+| AC-DSP | 25 | 0 | 7 | 18 | 0 | 0.0 % | 28.0 % | sí |
 | AC-DW | 13 | 8 | 3 | 2 | 0 | 61.5 % | 84.6 % | sí |
 | AC-EVT | 24 | 0 | 0 | 24 | 0 | 0.0 % | 0.0 % | no |
 | AC-EXT | 5 | 0 | 0 | 5 | 0 | 0.0 % | 0.0 % | no |
@@ -182,7 +182,7 @@ Cerradas por decisión del Owner (la nota de la fila la cita). **Están incluida
 
 ## Filas con nota «revisar contra 2.0.0»
 
-539 filas (46 done, 75 partial, 418 pending): su texto citado cambió entre 1.7.1 y 2.0.0 (ver `docs/inventory/pekko-2.0.0-reanchor.md`). Se revisan cuando un slice toma su unidad; su estado no se tocó al reanclar.
+539 filas (46 done, 77 partial, 416 pending): su texto citado cambió entre 1.7.1 y 2.0.0 (ver `docs/inventory/pekko-2.0.0-reanchor.md`). Se revisan cuando un slice toma su unidad; su estado no se tocó al reanclar.
 
 ## Casos grabados y filas que cubren
 

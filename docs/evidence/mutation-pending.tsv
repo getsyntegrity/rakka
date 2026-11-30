@@ -188,3 +188,4 @@ slice/classic-200-silent-8	-	545	create-by-name-reads-no-configuration; unreadab
 slice/classic-200-silent-9	-	547	configured-parallelism-is-ignored; configured-throughput-is-ignored	none	547 not run (Q-X-23); system.rs (doc), system_from_config.rs, new dispatch/configured.rs	PENDING
 slice/classic-200-silent-11	-	549	configured-mailbox-id-is-not-read; configured-requirement-table-is-not-read	none	549 not run (Q-X-23); mailboxes.rs, props.rs, system_from_config.rs, dispatch/configured.rs changed	PENDING
 slice/classic-200-silent-13	-	550	any-provider-yields-a-local-system	none	550 not run (Q-X-23); system_from_config.rs, config/dynamic_access.rs changed	PENDING
+slice/classic-200-silent-14	-	551	deployed-dispatcher-is-ignored	none	551 not run (Q-X-23); cell.rs, props.rs, system.rs, dispatcher.rs, new deployment.rs and dispatchers.rs	PENDING

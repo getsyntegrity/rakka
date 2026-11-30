@@ -14,9 +14,11 @@ use crate::actor::behavior::{
     Behavior, BehaviorStack, CurrentReceive, Entry as StackedBehavior, NoActorYet,
 };
 use crate::actor::children::{Children, SuspendReason};
+use crate::actor::deployment::{dispatcher_id, select_dispatcher};
 use crate::actor::fault::{NO_STACK_TRACE, Throwable, throw};
 use crate::actor::props::{
-    Actor, ActorContext, ActorIdentity, AnyMessage, Identify, Kill, PoisonPill, Props,
+    Actor, ActorContext, ActorIdentity, AnyMessage, DeployedDispatcher, Identify, Kill, PoisonPill,
+    Props,
 };
 use crate::actor::receive_timeout::{ReceiveTimeout, ReceiveTimer, influences_receive_timeout};
 use crate::actor::repointable::{PushPolicy, RepointableActorRef};
@@ -27,6 +29,7 @@ use crate::actor::watching::{CustomTermination, check_watching_same};
 use crate::actor::{ActorError, ConfigurationError, ErrorClass};
 use crate::dispatch::dispatcher::Dispatcher;
 use crate::dispatch::dispatcher::Rejected;
+use crate::dispatch::dispatchers::DispatcherError;
 use crate::dispatch::mailbox_close::enqueue_unless_closed;
 use crate::dispatch::mailbox_status::MailboxStatus;
 use crate::dispatch::mailbox_view::{ActorCellView, MailboxView};
@@ -1702,7 +1705,7 @@ impl ActorCell {
     ) -> Result<Arc<ActorCell>, Throwable> {
         Self::new_repointed(
             system,
-            system.dispatcher.clone(),
+            props.dispatcher_or(&system.dispatcher),
             props,
             parent,
             path,
@@ -1745,26 +1748,45 @@ impl ActorCell {
         // a deployment may replace the user's mailbox type, which may be held only here: it is let go of guarded, the name being
         // reserved already
         let replaced_mailbox = props.mailbox_type();
-        let props = props.deployed_over(self.system.settings.deployer.lookup_path(&path).as_ref());
+        let deploy = self.system.settings.deployer.lookup_path(&path);
+        let dispatcher = dispatcher_id(deploy.as_ref(), props.dispatcher_id());
+        let props = props.deployed_over(deploy.as_ref());
         drop_guarded(replaced_mailbox);
+        let dispatcher_name = dispatcher.as_deref().unwrap_or(DEFAULT_DISPATCHER_ID);
         let mailbox_id = props.mailbox_id().to_owned();
         let configuration_failure = |cause: String| -> ActorError {
             self.children.lock().unwrap().unreserve(&name);
             ConfigurationError::caused_by(
                 format!(
-                    "configuration problem while creating [{path}] with dispatcher [{DEFAULT_DISPATCHER_ID}] and mailbox [{mailbox_id}]"
+                    "configuration problem while creating [{path}] with dispatcher [{dispatcher_name}] and mailbox [{mailbox_id}]"
                 ),
                 cause,
             )
             .into()
         };
+        // `hasDispatcher`, then the lookup, both before the mailbox (`ActorRefProvider.scala:710-720`)
+        let selected = match select_dispatcher(&self.system, dispatcher.as_deref()) {
+            Ok(selected) => selected,
+            Err(DispatcherError::Problem(cause)) => return Err(configuration_failure(cause)),
+            Err(DispatcherError::NotConfigured) => {
+                self.children.lock().unwrap().unreserve(&name);
+                return Err(ActorError::new(
+                    ErrorClass::Configuration,
+                    format!("Dispatcher [{dispatcher_name}] not configured for path {path}"),
+                ));
+            }
+        };
+        let props = props.with_dispatcher(dispatcher.clone().map(|id| DeployedDispatcher {
+            id,
+            dispatcher: selected.dispatcher.clone(),
+        }));
         // selecting asks the user's mailbox type what it produces, so it can throw as well as refuse
         // AssertUnwindSafe: `props` is moved in and gone if it throws; the registered mailboxes are only read, and the one thing
         // changed so far, the reservation of the name, is undone by `configuration_failure`. No lock is held.
         let props = catch_unwind(AssertUnwindSafe(|| {
             props.resolve_mailbox(
                 &self.system.settings.mailboxes,
-                self.system.settings.mailbox_requirement,
+                selected.mailbox_requirement,
             )
         }))
         .map_err(|payload| configuration_failure(throwable_of(payload).to_string()))?
@@ -1808,7 +1830,7 @@ impl ActorCell {
             // `async = false`: a `LocalActorRef` whose cell is attached to the dispatcher right now
             let child = ActorCell::new_local(
                 &self.system,
-                self.system.dispatcher.clone(),
+                selected.dispatcher,
                 props,
                 self.self_ref(),
                 path.clone(),
