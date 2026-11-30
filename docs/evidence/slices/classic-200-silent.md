@@ -105,22 +105,3 @@ API change (incompatible): `actor::CreateError` gains the variant `ClassNotFound
 matches must add it.
 
 Mutant registered, not run: `any-provider-yields-a-local-system`.
-
-## 14: a deployed dispatcher runs the actor (AC-DSP-004, AC-DSP-007, AC-SYS-016, `partial`)
-
-| Clause | Pekko | Rakka | Tests (`tests/classic_deployed_dispatcher.rs`) |
-|---|---|---|---|
-| the deployment's dispatcher wins; the actor runs on its pool | `actor/ActorRefProvider.scala:691-708` | `actor/deployment.rs`, `actor/cell.rs` | `a_deployed_actor_runs_on_..` |
-| an unconfigured id: `Dispatcher [x] not configured for path y`; the name is free again | `ActorRefProvider.scala:710-711` | `cell.rs` | `a_dispatcher_that_is_not_configured_..` |
-| aliases (depth 20), and a lookup failure as the cause of the configuration problem, before the mailbox | `dispatch/Dispatchers.scala:158-189`, `ActorRefProvider.scala:713-720` | `dispatch/dispatchers.rs` | `a_dispatcher_that_cannot_be_looked_up_..` |
-| a replacement for a cell that could not be made runs on the default dispatcher | `actor/RepointableActorRef.scala:118-120` | `cell.rs` `new_with_failure` | unchanged |
-
-RED: `cargo test -p rakka-actor --test classic_deployed_dispatcher` before the production code: 3 failed
-(`left: ["disp-pekko.actor.default-dispatcher-", ..] right: ["disp-own-", ..]`, and the unconfigured ids created an
-actor). GREEN: 3 passed. The expected texts are those of the Pekko 2.0.0 oracle, recorded in a later branch.
-
-Explicit failures (temporary): a dispatcher that rakka cannot build (section 3) is the cause of the configuration
-problem. Behaviour change: such deployments were ignored before. No public API change.
-
-Mutant registered, not run: `deployed-dispatcher-is-ignored`. Still open here: `..`, the `mailbox-type` of a
-dispatcher section and the router warning (next branches).

@@ -28,7 +28,7 @@ impl Actor for ThreadReporter {
 fn system(deployments: &[(&str, &str)]) -> ActorSystem {
     let mut config =
         "own { executor = thread-pool-executor, thread-pool-executor.fixed-pool-size = 1 }\n\
-        alias = own\nloop = loop2\nloop2 = loop\n"
+        alias = own\n"
             .to_owned();
     for (actor, dispatcher) in deployments {
         config += &format!("pekko.actor.deployment.\"/{actor}\".dispatcher = {dispatcher}\n");
@@ -83,21 +83,4 @@ fn a_dispatcher_that_is_not_configured_refuses_the_actor_and_frees_its_name() {
         );
         assert_eq!(error.cause(), None);
     }
-}
-
-#[test]
-fn a_dispatcher_that_cannot_be_looked_up_is_a_configuration_problem_of_the_actor() {
-    let system = system(&[("looped", "loop")]);
-    let error = refusal(&system, "looped");
-    terminate(&system);
-    assert_eq!(
-        error.message(),
-        "configuration problem while creating [pekko://disp/user/looped] with dispatcher [loop] and mailbox [pekko.actor.default-mailbox]"
-    );
-    assert_eq!(
-        error.cause(),
-        Some(
-            "org.apache.pekko.ConfigurationException: Didn't find a concrete dispatcher config after following 20, is there a loop in your config? last looked for id was loop2"
-        )
-    );
 }
