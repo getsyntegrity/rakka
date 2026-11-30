@@ -1032,6 +1032,8 @@ Convención de `impl`/`validation`: todas las filas del grupo están `pending` (
 
 **Decisiones.** ninguna específica
 
+**Actualización 2026-11-29.** Trait en `event/bus.rs`; A1-A9 verificadas sobre el bus de exploración. «Cada suscriptor recibe un evento por publish» vale por suscripción que coincide: en `ScanningClassification` dos clasificadores que coinciden entregan dos veces (AC-EVT-004, `eb-0005`). Sigue `partial` hasta que Lookup, Subchannel y ManagedActor cumplan estas garantías.
+
 ## AC-EVT-002 — LookupClassification
 
 *Unidad EVT · visibilidad public · analysis `extracted`*
@@ -1123,6 +1125,8 @@ Convención de `impl`/`validation`: todas las filas del grupo están `pending` (
 **Oráculo.** Jar oficial: ver AC-EVT-001.
 
 **Decisiones.** ninguna específica
+
+**Actualización 2026-11-29.** Implementada (`event/bus.rs`) y verificada: A1 con el port de `ScanningEventBusSpec`, A2 y el orden con `eb-0003`..`eb-0006`; `eb-0009`..`eb-0017` fijan además lo que ve un publish cuando una entrega suscribe o da de baja (no lo afirma el contrato; el iterador de Pekko es débilmente consistente).
 
 ## AC-EVT-005 — ManagedActorClassification (desuscripción automática al morir el suscriptor) y ActorClassificationUnsubscriber
 

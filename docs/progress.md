@@ -7,16 +7,16 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 
 | Módulo | En alcance | done | partial | pending | excluded | % done | % done + partial |
 |---|---|---|---|---|---|---|---|
-| Classic (`rakka-actor`) | 520 | 95 | 108 | 317 | 5 | 18.3 % | 39.0 % |
+| Classic (`rakka-actor`) | 520 | 96 | 109 | 315 | 5 | 18.5 % | 39.4 % |
 | Typed (`rakka-actor-typed`) | 260 | 0 | 0 | 260 | 0 | 0.0 % | 0.0 % |
-| **Total** | 780 | 95 | 108 | 577 | 5 | 12.2 % | 26.0 % |
+| **Total** | 780 | 96 | 109 | 575 | 5 | 12.3 % | 26.3 % |
 
 ## Por ola
 
 | Ola | En alcance | done | partial | pending | excluded | % done | % done + partial |
 |---|---|---|---|---|---|---|---|
 | 0 - valores sin runtime | 57 | 43 | 13 | 1 | 4 | 75.4 % | 98.2 % |
-| 1 - configuracion, eventos y scheduler | 69 | 21 | 30 | 18 | 1 | 30.4 % | 73.9 % |
+| 1 - configuracion, eventos y scheduler | 69 | 22 | 31 | 16 | 1 | 31.9 % | 76.8 % |
 | 2 - nucleo del runtime Classic | 134 | 27 | 50 | 57 | 0 | 20.1 % | 57.5 % |
 | 3 - sistema, proveedor, referencias y extensiones | 45 | 4 | 14 | 27 | 0 | 8.9 % | 40.0 % |
 | 4 - patrones, routers y logging | 81 | 0 | 0 | 81 | 0 | 0.0 % | 0.0 % |
@@ -40,7 +40,7 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 | P08 CFG-AJUSTES | 1 | 10 | 1 | 9 | 0 | 0 | 10.0 % | 100.0 % | no |
 | P09 CFG-ENTORNO | 1 | 3 | 0 | 3 | 0 | 0 | 0.0 % | 100.0 % | no |
 | P10 CFG-DEPLOY | 1 | 3 | 1 | 2 | 0 | 0 | 33.3 % | 100.0 % | no |
-| P11 EVT-BUS | 1 | 11 | 0 | 0 | 11 | 0 | 0.0 % | 0.0 % | no |
+| P11 EVT-BUS | 1 | 11 | 1 | 1 | 9 | 0 | 9.1 % | 18.2 % | no |
 | P12 SCH-RUEDA | 1 | 12 | 1 | 6 | 5 | 1 | 8.3 % | 58.3 % | no |
 | P13 MBX-COLAS | 2 | 12 | 2 | 3 | 7 | 0 | 16.7 % | 41.7 % | sí |
 | P14 REF-BASE | 2 | 15 | 0 | 8 | 7 | 0 | 0.0 % | 53.3 % | sí |
@@ -114,7 +114,7 @@ Orden por (done + ½·partial) / filas. Entre las atrasadas hay empates en 0 %: 
 
 **5 más avanzadas:** P77 UTIL-FRONTERAS (3 done, 0 partial de 3), P05 UTIL-GLOB (1 done, 0 partial de 1), P65 UTIL-HASHCODE (1 done, 0 partial de 1), P66 UTIL-PEKKOVERSION (1 done, 0 partial de 1), P67 UTIL-VERSION (1 done, 0 partial de 1)
 
-**5 más atrasadas:** P55 T-SUPERVISION (31 filas), P50 T-SISTEMA-TIPADO (25 filas), P45 TK-API (22 filas), P48 T-COMPORTAMIENTO-NUCLEO (21 filas), P53 T-INTERCEPTORES-TIMERS-STASH (21 filas). Unidades en 0 %: 39 de 75.
+**5 más atrasadas:** P55 T-SUPERVISION (31 filas), P50 T-SISTEMA-TIPADO (25 filas), P45 TK-API (22 filas), P48 T-COMPORTAMIENTO-NUCLEO (21 filas), P53 T-INTERCEPTORES-TIMERS-STASH (21 filas). Unidades en 0 %: 38 de 75.
 
 ## Por área del inventario y comparación aserción por aserción
 
@@ -128,7 +128,7 @@ Un área figura como comparada cuando se contrastaron las aserciones de cada una
 | AC-CS | 15 | 0 | 0 | 15 | 0 | 0.0 % | 0.0 % | no |
 | AC-DSP | 25 | 0 | 3 | 22 | 0 | 0.0 % | 12.0 % | sí |
 | AC-DW | 13 | 8 | 3 | 2 | 0 | 61.5 % | 84.6 % | sí |
-| AC-EVT | 24 | 0 | 0 | 24 | 0 | 0.0 % | 0.0 % | no |
+| AC-EVT | 24 | 1 | 1 | 22 | 0 | 4.2 % | 8.3 % | no |
 | AC-EXT | 5 | 0 | 0 | 5 | 0 | 0.0 % | 0.0 % | no |
 | AC-FSM | 11 | 0 | 0 | 11 | 0 | 0.0 % | 0.0 % | no |
 | AC-IO | 35 | 0 | 0 | 35 | 0 | 0.0 % | 0.0 % | no |
@@ -182,7 +182,7 @@ Cerradas por decisión del Owner (la nota de la fila la cita). **Están incluida
 
 ## Filas con nota «revisar contra 2.0.0»
 
-539 filas (42 done, 74 partial, 423 pending): su texto citado cambió entre 1.7.1 y 2.0.0 (ver `docs/inventory/pekko-2.0.0-reanchor.md`). Se revisan cuando un slice toma su unidad; su estado no se tocó al reanclar.
+539 filas (43 done, 74 partial, 422 pending): su texto citado cambió entre 1.7.1 y 2.0.0 (ver `docs/inventory/pekko-2.0.0-reanchor.md`). Se revisan cuando un slice toma su unidad; su estado no se tocó al reanclar.
 
 ## Casos grabados y filas que cubren
 
