@@ -26,7 +26,7 @@ AC-UTIL-009	UTIL	classic	(implementada)		extracted	done	actor-tests/src/test/sca
 AC-UTIL-010	UTIL	classic	(implementada)		extracted	done	actor-tests/src/test/scala/org/apache/pekko/util/MessageBufferSpec.scala:26-192	existente	Q-UTIL-10,Q-UTIL-15	docs/inventory/contracts/classic-foundation.md
 AC-UTIL-011	UTIL	classic	(implementada)		extracted	done	actor-tests/src/test/scala/org/apache/pekko/util/TokenBucketSpec.scala:27:26-263	existente	Q-UTIL-10	docs/inventory/contracts/classic-foundation.md
 AC-UTIL-012	UTIL	classic	(implementada)		extracted	done	actor-tests/src/test/scala/org/apache/pekko/util/BoundedBlockingQueueSpec.scala:49-685	existente	Q-UTIL-10,Q-UTIL-11,Q-X-4	docs/inventory/contracts/classic-foundation.md
-AC-UTIL-013	UTIL	classic	(implementada)		extracted	done	actor-tests/src/test/scala/org/apache/pekko/dispatch/StablePriorityDispatcherSpec.scala:27-106	existente	Q-UTIL-10,Q-X-28	docs/inventory/contracts/classic-foundation.md
+AC-UTIL-013	UTIL	classic	AC-UTIL-1	2	extracted	partial	actor-tests/src/test/scala/org/apache/pekko/dispatch/StablePriorityDispatcherSpec.scala:27-106	casos rust-anything contra Pekko 2.0.0 (	Q-UTIL-10,Q-X-28	docs/inventory/contracts/classic-foundation.md
 AC-UTIL-014	UTIL	classic	(implementada)		extracted	done	actor-tests/src/test/scala-2/org/apache/pekko/util/TypedMultiMapSpec.scala:22-77	existente	Q-UTIL-11	docs/inventory/contracts/classic-foundation.md
 AC-UTIL-015.1	UTIL	classic	(implementada)		extracted	done	actor-tests/src/test/scala/org/apache/pekko/util/SwitchSpec.scala:24-110	existente	Q-UTIL-10,Q-UTIL-11,Q-X-5	docs/inventory/contracts/classic-foundation.md
 AC-UTIL-015.2	UTIL	classic	(implementada)		extracted	done	derivada del código	existente	Q-UTIL-11	docs/inventory/contracts/classic-foundation.md

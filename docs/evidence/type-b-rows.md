@@ -1,14 +1,14 @@
 # Filas done con reserva: resolución (Owner, 2026-11-30, Q-X-28)
 
-Cuatro filas vuelven a `partial` (AC-UTIL-006.5, AC-PATH-016, AC-REF-001.3, AC-SUP-015); la nota de cada una dice lo que falta.
-Tres siguen `done`:
+Cinco filas vuelven a `partial` (AC-UTIL-006.5, AC-UTIL-013, AC-PATH-016, AC-REF-001.3, AC-SUP-015); la nota de cada una dice lo
+que falta. Dos siguen `done`:
 
-## AC-UTIL-013: la aserción reasignada pertenece sólo a AC-MBX-010
+## AC-UTIL-013: vuelve a `partial`
 
-El contrato de la fila es la cola (`StablePriorityQueue.scala:23-87`): FIFO entre elementos de igual prioridad. Se verifica
-directamente contra el jar (casos uc-0342..uc-0348) y en `stable_priority_queue.rs`. La única aserción del spec
-(`StablePriorityDispatcherSpec.scala:59-105`) arranca actores con `UnboundedStablePriorityMailbox` y es, literalmente, la A1 de
-AC-MBX-010 (`classic-dispatch.md`), que declara a AC-UTIL-013 como dependencia. No es necesaria para el contrato de la cola.
+La aserción a través del mailbox (`StablePriorityDispatcherSpec.scala:59-105`) es la A1 de AC-MBX-010, pero **también** la A1 del
+propio contrato de esta fila (`classic-foundation.md`, bloque AC-UTIL-013, cuyo plan de validación dice «con integración AC-MBX»);
+la fila se etiqueta «contractual vía mailbox estable» y su `depends_on` es AC-MBX-010. Nada en el contrato original la asigna fuera.
+Verificado: el orden estable sobre la cola (`stable_priority_queue.rs`, uc-0342..uc-0348). Falta: la integración con el mailbox.
 
 ## AC-CFG-020: A3 pertenece sólo a AC-CS-006
 
@@ -21,6 +21,8 @@ como su A2.
 
 Autorizada por el Owner el 2026-11-30. No es TDD (el código se escribió antes que las pruebas) ni certificación de mutantes. Se
 alteró `crates/rakka-actor/src/actor/behavior.rs` (`BehaviorStack::pop`) de a un borde, sobre la integración `d95a8f05`:
+
+Las dos fallas son la espera de 10 s de `next()` (línea 77) por un mensaje que no llega, no una aserción específica.
 
 | Regresión | Prueba (`tests/classic_hot_swap.rs`) | Resultado |
 |---|---|---|

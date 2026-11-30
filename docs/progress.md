@@ -7,15 +7,15 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 
 | Módulo | En alcance | done | partial | pending | excluded | % done | % done + partial |
 |---|---|---|---|---|---|---|---|
-| Classic (`rakka-actor`) | 520 | 96 | 107 | 317 | 5 | 18.5 % | 39.0 % |
+| Classic (`rakka-actor`) | 520 | 95 | 108 | 317 | 5 | 18.3 % | 39.0 % |
 | Typed (`rakka-actor-typed`) | 260 | 0 | 0 | 260 | 0 | 0.0 % | 0.0 % |
-| **Total** | 780 | 96 | 107 | 577 | 5 | 12.3 % | 26.0 % |
+| **Total** | 780 | 95 | 108 | 577 | 5 | 12.2 % | 26.0 % |
 
 ## Por ola
 
 | Ola | En alcance | done | partial | pending | excluded | % done | % done + partial |
 |---|---|---|---|---|---|---|---|
-| 0 - valores sin runtime | 57 | 44 | 12 | 1 | 4 | 77.2 % | 98.2 % |
+| 0 - valores sin runtime | 57 | 43 | 13 | 1 | 4 | 75.4 % | 98.2 % |
 | 1 - configuracion, eventos y scheduler | 69 | 21 | 30 | 18 | 1 | 30.4 % | 73.9 % |
 | 2 - nucleo del runtime Classic | 134 | 27 | 50 | 57 | 0 | 20.1 % | 57.5 % |
 | 3 - sistema, proveedor, referencias y extensiones | 45 | 4 | 14 | 27 | 0 | 8.9 % | 40.0 % |
@@ -32,7 +32,7 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 |---|---|---|---|---|---|---|---|---|---|
 | P01 PATH | 1 | 16 | 12 | 4 | 0 | 0 | 75.0 % | 100.0 % | sí |
 | P02 UTIL-NUCLEO | 0 | 8 | 7 | 1 | 0 | 1 | 87.5 % | 100.0 % | sí |
-| P03 UTIL-ESTRUCTURAS | 0 | 16 | 15 | 1 | 0 | 0 | 93.8 % | 100.0 % | sí |
+| P03 UTIL-ESTRUCTURAS | 0 | 16 | 14 | 2 | 0 | 0 | 87.5 % | 100.0 % | sí |
 | P04 UTIL-BYTES | 0 | 9 | 3 | 6 | 0 | 0 | 33.3 % | 100.0 % | sí |
 | P05 UTIL-GLOB | 0 | 1 | 1 | 0 | 0 | 0 | 100.0 % | 100.0 % | sí |
 | P06 UTIL-PLATAFORMA | 0 | 8 | 4 | 3 | 1 | 0 | 50.0 % | 87.5 % | sí |
@@ -142,7 +142,7 @@ Un área figura como comparada cuando se contrastaron las aserciones de cada una
 | AC-SUP | 22 | 6 | 12 | 4 | 0 | 27.3 % | 81.8 % | sí |
 | AC-SYS | 27 | 2 | 5 | 20 | 0 | 7.4 % | 25.9 % | sí |
 | AC-TK | 27 | 0 | 0 | 27 | 0 | 0.0 % | 0.0 % | no |
-| AC-UTIL | 65 | 46 | 13 | 6 | 4 | 70.8 % | 90.8 % | sí |
+| AC-UTIL | 65 | 45 | 14 | 6 | 4 | 69.2 % | 90.8 % | sí |
 | AT-ADP | 13 | 0 | 0 | 13 | 0 | 0.0 % | 0.0 % | no |
 | AT-ASK | 4 | 0 | 0 | 4 | 0 | 0.0 % | 0.0 % | no |
 | AT-BEH | 26 | 0 | 0 | 26 | 0 | 0.0 % | 0.0 % | no |
@@ -182,7 +182,7 @@ Cerradas por decisión del Owner (la nota de la fila la cita). **Están incluida
 
 ## Filas con nota «revisar contra 2.0.0»
 
-539 filas (43 done, 73 partial, 423 pending): su texto citado cambió entre 1.7.1 y 2.0.0 (ver `docs/inventory/pekko-2.0.0-reanchor.md`). Se revisan cuando un slice toma su unidad; su estado no se tocó al reanclar.
+539 filas (42 done, 74 partial, 423 pending): su texto citado cambió entre 1.7.1 y 2.0.0 (ver `docs/inventory/pekko-2.0.0-reanchor.md`). Se revisan cuando un slice toma su unidad; su estado no se tocó al reanclar.
 
 ## Casos grabados y filas que cubren
 

@@ -2737,7 +2737,7 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Estado:** aceptada con cambios
 - **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/Address.scala:222 (objeto público; la fila AC-PATH-006 es `public`); crates/rakka-actor/src/actor/path.rs (`actor_path_extractor` es privada del crate; no hay extractor público) ; docs/evidence/path-numeric-errors.md
 - **Alternativas:** (a) publicarla como API pública / (b) aceptar ActorPath::from_string como superficie pública, con la equivalencia demostrada y sus diferencias (devuelve ActorPath, MalformedURLException en lugar de None, descarta elementos vacíos, separa name#uid) / (c) mantener la fila partial
-- **Recomendación:** Sin recomendación más allá de la evidencia.
+- **Recomendación:** Decidida por el Owner (2026-11-30, owner-decisions.tsv): superficie pública idiomática que preserve el comportamiento del extractor; AC-PATH-006 sólo se cierra con evidencia completa.
 - **Filas afectadas:** AC-PATH-006
 - **Unidades afectadas:** PATH
 - **Origen:** classic-foundation
@@ -3304,13 +3304,13 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Origen:** classic-foundation
 - **Respuesta del Owner:** Ampliación de Q-X-25 a dependencias pending y partial. «Generalizo el criterio a contratos pending y partial de todo el inventario Classic. Una dependencia no necesita estar completamente cerrada si todas las cláusulas requeridas están implementadas y verificadas. Exijo evidencia individual, trazabilidad y revisión independiente. Registrá esta ampliación en owner-decisions.tsv.» Respuesta previa del mismo día (13:40Z): «4. Dependencias pending: sí, el criterio de dependencias específicas también las alcanza.» Registrada en representación del Owner por su instrucción: «Registrá esta ampliación en owner-decisions.tsv». (Owner (instrucción en la sesión), 2026-11-29)
 
-### Q-X-28 — Criterio de cierre para filas done con reserva abierta
+### Q-X-28 — Resolución de las siete filas done con reserva (criterio estricto)
 
 - **Estado:** aceptada con cambios
 - **Evidencia:** docs/evidence/type-b-rows.md
 - **Alternativas:** (a) partial salvo demostración por fila / (b) mantener done con la reserva anotada
 - **Recomendación:** Decidida por el Owner (2026-11-30, owner-decisions.tsv): (a).
-- **Filas afectadas:** AC-UTIL-006.5 ; AC-PATH-016 ; AC-REF-001.3 ; AC-SUP-015
+- **Filas afectadas:** AC-UTIL-006.5 ; AC-UTIL-013 ; AC-CFG-020 ; AC-PATH-016 ; AC-REF-001.3 ; AC-CELL-005 ; AC-SUP-015
 - **Unidades afectadas:** todas
 - **Origen:** classic-foundation
 - **Respuesta del Owner:** Criterio estricto para las siete filas con reserva (auditoría 2026-11-30). «Confirmo el criterio estricto de aceptación, sin congelar ni ralentizar la migración funcional hacia los 200 contratos Classic. Sobre las siete filas de tipo B: AC-UTIL-006.5: mantené partial hasta demostrar que Q-UTIL-12 cubre específicamente la diferencia observable de lecturas cortas en streams fragmentados. AC-UTIL-013 y AC-CFG-020: aplicá el criterio de dependencias semánticas previamente autorizado. Si la aserción reasignada pertenece exclusivamente a otro contrato, documentá la evidencia y mantené done. Si es necesaria para satisfacer el contrato original, devolvelo a partial. AC-PATH-016: partial hasta resolver la divergencia de selección con #uid. Q-REF-8 permanece abierta. AC-REF-001.3: partial hasta verificar el alcance exacto de Q-REF-6. No amplíes implícitamente una decisión del Owner. AC-CELL-005: no exijo reproducir literalmente el texto de NullPointerException de la JVM si es un detalle específico de plataforma sin relevancia contractual. Exijo preservar el comportamiento observable. Para los dos bordes implementados antes de sus pruebas, demostrá la capacidad de detección de las pruebas mediante una regresión controlada. No declares retroactivamente que hubo TDD. AC-SUP-015: partial hasta demostrar que el camino del ejecutor está efectivamente cubierto o que no pertenece a este contrato. Registrá estas decisiones y corregí el inventario mediante un PR acotado.» Registrada en representación del Owner por su instrucción. (Owner (instrucción en la sesión), 2026-11-30)
@@ -3319,7 +3319,7 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 
 - **Estado:** aceptada con cambios
 - **Evidencia:** docs/inventory/actor-classic.tsv (impl)
-- **Alternativas:** (a) estado removed_upstream dentro del denominador, sin contar como migrado / (b) excluirlos del denominador
+- **Alternativas:** (a) registrarlos como removed_upstream, previa verificación individual y sin contar como migrados; el denominador no cambia sin decisión del Owner / (b) no distinguirlos
 - **Recomendación:** Decidida por el Owner (2026-11-30, owner-decisions.tsv): (a).
 - **Filas afectadas:** ninguna fila en particular (regla de registro)
 - **Unidades afectadas:** todas
