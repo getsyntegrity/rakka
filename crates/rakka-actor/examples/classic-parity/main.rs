@@ -27,6 +27,7 @@ mod json;
 mod lifecycle_cases;
 mod lifecycle_context_cases;
 mod lifecycle_system_cases;
+mod logging_adapter_cases;
 mod mailbox_cases;
 mod path_address_cases;
 mod path_case;
@@ -215,6 +216,10 @@ fn main() -> ExitCode {
         }
         "dynamic-access-case" => {
             return oracle_case(&mut out, &input, dynamic_access_cases::rust_lines());
+        }
+        "logging-adapter-ids" => print_ids(&mut out, logging_adapter_cases::rust_lines()),
+        "logging-adapter-case" => {
+            return oracle_case(&mut out, &input, logging_adapter_cases::rust_lines());
         }
         "provider-selection-ids" => print_ids(&mut out, provider_selection_cases::rust_lines()),
         "provider-selection-all" => {
