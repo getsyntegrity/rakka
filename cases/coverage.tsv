@@ -3512,3 +3512,5 @@ bc-restart-unbecome	scenario-become	AC-CELL-005	cited
 bc-resume-keeps	scenario-become	AC-CELL-005	cited
 bc-stack-and-discard	scenario-become	AC-CELL-005	cited
 bc-swap-and-revert	scenario-become	AC-CELL-005	cited
+bh-hooks-become	scenario-become	AC-CELL-022	cited
+bh-hooks-lifecycle	scenario-become	AC-CELL-022	cited
