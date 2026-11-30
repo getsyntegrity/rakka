@@ -193,3 +193,4 @@ slice/classic-200-supervision-b-7	-	550	none	none	550 not run (Q-X-23); tests on
 slice/classic-200-supervision-b-8	-	550	none	none	550 not run (Q-X-23); oracle scenarios only	PENDING
 slice/classic-200-supervision-b-9	-	550	none	none	550 not run (Q-X-23); harness and recordings (sup-hooks-sender, -order, -escalate-and-throw)	PENDING
 slice/classic-200-supervision-b-10	-	550	none	none	550 not run (Q-X-23); harness and recordings (sup-hooks-death-pact, -similar-kid, -kid-during-restart); inventory	PENDING
+slice/classic-200-supervision-b-11	-	551	remote-watchers-are-told-last	none	551 not run (Q-X-23); actor_ref.rs and cell.rs (isLocal and watch sets); two patterns moved	PENDING

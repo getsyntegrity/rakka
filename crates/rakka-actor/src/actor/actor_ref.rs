@@ -26,6 +26,11 @@ pub(crate) trait InternalActorRef: Send + Sync {
     fn dead_letters_stream(&self) -> Option<&EventStream> {
         None
     }
+    /// `ActorRefScope.isLocal`: false only for a reference to an actor of another node. There is no remoting, so no reference
+    /// of the runtime answers false (Q-DW-2).
+    fn is_local(&self) -> bool {
+        true
+    }
     /// `getParent` of a reference with a cell (`ActorRefWithCell`); `None` for the others.
     fn parent(&self) -> Option<ActorRef> {
         None

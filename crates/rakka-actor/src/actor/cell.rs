@@ -3,7 +3,7 @@
 //! death watch and the termination sequence. Follows `ActorCell.scala` and `dungeon/*`.
 
 use std::collections::hash_map::Entry;
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, Weak};
@@ -53,8 +53,9 @@ struct CellState {
     /// `clazz(actor)` of the current instance, kept while the instance is taken out to run a callback; `None` without an instance
     actor_class: Option<&'static str>,
     /// `watching`: the watched actors, with the message of a `watch_with` (`None`: a `Terminated` is delivered)
-    watching: Vec<(ActorRef, Option<CustomTermination>)>,
-    watched_by: Vec<ActorRef>,
+    watching: HashMap<ActorRef, Option<CustomTermination>>,
+    /// `watchedBy`
+    watched_by: HashSet<ActorRef>,
     /// `terminatedQueued`: a `Terminated` that was put in our mailbox and not delivered yet, with what is delivered in its place;
     /// `unwatch` cancels it.
     terminated_queued: HashMap<ActorRef, Option<CustomTermination>>,
@@ -1888,14 +1889,7 @@ impl ActorCell {
         if *subject == me {
             return;
         }
-        let previous = self
-            .st
-            .lock()
-            .unwrap()
-            .watching
-            .iter()
-            .find(|(w, _)| w == subject)
-            .map(|(_, previous)| previous.clone());
+        let previous = self.st.lock().unwrap().watching.get(subject).cloned();
         if let Some(previous) = previous {
             // outside the lock: it runs the `PartialEq` of the user, and may throw
             check_watching_same(&me, subject, previous.as_ref(), custom.as_ref());
@@ -1905,7 +1899,7 @@ impl ActorCell {
             .lock()
             .unwrap()
             .watching
-            .push((subject.clone(), custom));
+            .insert(subject.clone(), custom);
         subject.send_system(SystemMessage::Watch {
             watchee: subject.clone(),
             watcher: me,
@@ -1914,9 +1908,7 @@ impl ActorCell {
 
     /// Removes `subject` from `watching`: `None` if it was not watched, otherwise its custom message, if any.
     fn stop_watching(&self, subject: &ActorRef) -> Option<Option<CustomTermination>> {
-        let mut st = self.st.lock().unwrap();
-        let index = st.watching.iter().position(|(w, _)| w == subject)?;
-        Some(st.watching.remove(index).1)
+        self.st.lock().unwrap().watching.remove(subject)
     }
 
     /// `context.unwatch(subject)`: also cancels a `Terminated` that is already queued.
@@ -1937,14 +1929,7 @@ impl ActorCell {
         let me = self.self_ref();
         let (watchee_self, watcher_self) = (watchee == me, watcher == me);
         if watchee_self && !watcher_self {
-            let added = {
-                let mut st = self.st.lock().unwrap();
-                let absent = !st.watched_by.contains(&watcher);
-                if absent {
-                    st.watched_by.push(watcher.clone());
-                }
-                absent
-            };
+            let added = self.st.lock().unwrap().watched_by.insert(watcher.clone());
             if added && self.system.settings.debug_lifecycle {
                 self.publish_lifecycle(&format!("now watched by {watcher:?}"));
             }
@@ -1960,12 +1945,7 @@ impl ActorCell {
         let me = self.self_ref();
         let (watchee_self, watcher_self) = (watchee == me, watcher == me);
         if watchee_self && !watcher_self {
-            let removed = {
-                let mut st = self.st.lock().unwrap();
-                let before = st.watched_by.len();
-                st.watched_by.retain(|w| w != &watcher);
-                st.watched_by.len() < before
-            };
+            let removed = self.st.lock().unwrap().watched_by.remove(&watcher);
             if removed && self.system.settings.debug_lifecycle {
                 self.publish_lifecycle(&format!("no longer watched by {watcher:?}"));
             }
@@ -2043,7 +2023,9 @@ impl ActorCell {
     fn tell_watchers_we_died(self: &Arc<Self>) {
         let watchers = std::mem::take(&mut self.st.lock().unwrap().watched_by);
         let me = self.self_ref();
-        for w in watchers {
+        // those of other nodes first, so that a remote daemon does not go before they were told (`DeathWatch.scala:144-158`)
+        let (local, remote): (Vec<_>, Vec<_>) = watchers.into_iter().partition(|w| w.0.is_local());
+        for w in remote.into_iter().chain(local) {
             // the parent receives a DeathWatchNotification by default
             if w != self.parent {
                 w.send_system(SystemMessage::DeathWatchNotification {
