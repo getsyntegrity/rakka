@@ -2641,6 +2641,30 @@ co-0331	config-origin	dur | x = -9223372036854775809
 co-0332	config-origin	dur | x = 9223372036854775808 ms
 co-0333	config-origin	dur | x = 1e19
 co-0334	config-origin	dur | x = true
+co-0335	config-origin	long | x = "\u0661\u0662"
+co-0336	config-origin	long | x = \u0661
+co-0337	config-origin	int | x = "\uFF19"
+co-0338	config-origin	long | x = "+\u096B"
+co-0339	config-origin	double | x = "\uFF19"
+co-0340	config-origin	double | x = "\uFF19.5"
+co-0341	config-origin	bytes | x = "\uFF19"
+co-0342	config-origin	bytes | x = "\uFF19 KiB"
+co-0343	config-origin	bytes | x = "1.\uFF19 KiB"
+co-0344	config-origin	bytes | x = "1e\uFF12 B"
+co-0345	config-origin	memory | x = "\uFF19"
+co-0346	config-origin	dur | x = "\uFF19 s"
+co-0347	config-origin	long | x = 0x1p9223372036854775808
+co-0348	config-origin	long | x = "-0x1p9223372036854775808"
+co-0349	config-origin	long | x = "0x1p-9223372036854775808"
+co-0350	config-origin	double | x = "0x0p99999999999999999999"
+co-0351	config-origin	double | x = "0xc5c484ddcee511p-1079"
+co-0352	config-origin	double | x = "0x100000000000000000000000000000000000000p-150"
+co-0353	config-origin	double | x = "0x1.00000000000008000000000000000000000001p0"
+co-0354	config-origin	double | x = "0x1.00000000000008p0"
+co-0355	config-origin	double | x = "0x1.00000000000018p0"
+co-0356	config-origin	double | x = "0x1.fffffffffffff8p1023"
+co-0357	config-origin	long | x = "0x1.fffffffffffff7ffffffffffffffffffffp62"
+co-0358	config-origin	double | x = "1e99999999999999999999"
 eb-0001	event-bus	EB-01 sub s k; unsub s k; unsub t k; sub s k; sub s k; unsub s k; sub s k; unsub s k; unsub s k
 eb-0002	event-bus	EB-02 pub k; sub s k; pub k; pub k; unsub s k; pub k
 eb-0003	event-bus	EB-03 sub s3 k; sub s1 k; sub s2 k; sub other j; pub k; pub j

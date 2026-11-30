@@ -3,6 +3,7 @@
 
 use super::exact_decimal;
 use super::model::NumRepr;
+use crate::actor::jstring::decimal_digit_value;
 use crate::util::TimeUnit;
 
 /// Splits `"<number> <unit>"`: the unit is the trailing run of ASCII letters.
@@ -114,57 +115,120 @@ fn java_double(text: &str) -> Option<f64> {
     text.parse().ok()
 }
 
-/// The number a getter reads from a string: `Long.parseLong`, else `Double.parseDouble`, whose grammar is the one of
-/// the Javadoc of `Double.valueOf(String)` (surrounding white space, a type suffix and hexadecimal included).
+/// The number a getter reads from a string: `Long.parseLong`, else `Double.valueOf`.
 pub(crate) fn number_from_text(text: &str) -> Option<NumRepr> {
-    if let Ok(whole) = text.parse::<i64>() {
+    if let Ok(whole) = with_ascii_digits(text).parse::<i64>() {
         return Some(NumRepr::Int(whole));
     }
+    double_value(text).map(NumRepr::Float)
+}
+
+/// Every decimal digit of the Basic Multilingual Plane as its ASCII digit: `Long.parseLong` and
+/// `new BigDecimal` read the digits of any script (`Character.digit`).
+fn with_ascii_digits(text: &str) -> String {
+    let ascii = |c: char| {
+        let unit = u16::try_from(u32::from(c)).ok()?;
+        let value = u32::try_from(decimal_digit_value(unit)?).ok()?;
+        char::from_digit(value, 10)
+    };
+    text.chars().map(|c| ascii(c).unwrap_or(c)).collect()
+}
+
+/// The grammar of the Javadoc of `Double.valueOf(String)`: surrounding white space, a type suffix and
+/// hexadecimal included; ASCII digits only.
+fn double_value(text: &str) -> Option<f64> {
     let trimmed = text.trim_matches(|c: char| c <= ' ');
     let unsigned = trimmed.strip_prefix(['+', '-']).unwrap_or(trimmed);
     if matches!(unsigned, "NaN" | "Infinity") {
-        return java_double(trimmed).map(NumRepr::Float);
+        return java_double(trimmed);
     }
     let numeral = trimmed
         .strip_suffix(['d', 'D', 'f', 'F'])
         .unwrap_or(trimmed);
-    let value = match unsigned.get(..2) {
+    match unsigned.get(..2) {
         Some("0x" | "0X") => {
             let sign = if trimmed.starts_with('-') { -1.0 } else { 1.0 };
             // the digits follow the optional sign and the two characters of the prefix
             let digits_from = trimmed.len() - unsigned.len() + 2;
-            sign * hexadecimal(numeral.get(digits_from..)?)?
+            Some(sign * hexadecimal(numeral.get(digits_from..)?)?)
         }
         // `NaN` and `Infinity` take no suffix
-        _ if numeral.ends_with(|c: char| c.is_ascii_digit() || c == '.') => java_double(numeral)?,
-        _ => return None,
-    };
-    Some(NumRepr::Float(value))
+        _ if numeral.ends_with(|c: char| c.is_ascii_digit() || c == '.') => java_double(numeral),
+        _ => None,
+    }
 }
 
-/// `digits[.digits]p[+-]digits` with hexadecimal digits before the binary exponent. A significand of more than 32
-/// digits, leading zeros aside, is not read.
-fn hexadecimal(text: &str) -> Option<f64> {
-    let (significand, exponent) = text.split_once(['p', 'P'])?;
-    let (whole, fraction) = significand.split_once('.').unwrap_or((significand, ""));
-    let digits = format!("{whole}{fraction}");
-    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_hexdigit()) {
+/// `[+-]?digits`, saturating at the limits of an `i64`.
+fn saturated_integer(text: &str) -> Option<i64> {
+    let digits = text.strip_prefix(['+', '-']).unwrap_or(text);
+    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
-    let significant = digits.trim_start_matches('0');
-    let value = u128::from_str_radix(
-        if significant.is_empty() {
-            "0"
+    let limit = if text.starts_with('-') {
+        i64::MIN
+    } else {
+        i64::MAX
+    };
+    Some(text.parse().unwrap_or(limit))
+}
+
+/// The magnitude of `digits[.digits]p[+-]digits`, hexadecimal before the binary exponent.
+fn hexadecimal(text: &str) -> Option<f64> {
+    let (significand, exponent) = text.split_once(['p', 'P'])?;
+    let mut scale = saturated_integer(exponent)?;
+    let (whole, fraction) = significand.split_once('.').unwrap_or((significand, ""));
+    if whole.is_empty() && fraction.is_empty() {
+        return None;
+    }
+    // the value is `bits * 2^scale`, plus less than one unit of `bits` when `inexact`
+    let (mut bits, mut inexact) = (0u64, false);
+    for (position, digit) in whole.chars().chain(fraction.chars()).enumerate() {
+        let digit = u64::from(digit.to_digit(16)?);
+        let after_point = position >= whole.len();
+        if bits >> 60 == 0 {
+            bits = bits * 16 + digit;
+            if after_point {
+                scale = scale.saturating_sub(4);
+            }
         } else {
-            significant
-        },
-        16,
-    );
-    let fraction_bits = i64::try_from(fraction.len()).ok()?.checked_mul(4)?;
-    let scale = exponent.parse::<i64>().ok()?.saturating_sub(fraction_bits);
-    let scale = i32::try_from(scale.clamp(-2000, 2000)).ok()?;
-    // in two steps, so that a large scale does not overflow before it meets a small significand
-    Some(value.ok()? as f64 * 2f64.powi(scale / 2) * 2f64.powi(scale - scale / 2))
+            inexact |= digit != 0;
+            if !after_point {
+                scale = scale.saturating_add(4);
+            }
+        }
+    }
+    Some(nearest_double(bits, scale, inexact))
+}
+
+/// The double nearest to `bits * 2^scale` (a little more when `inexact`), ties to even, rounded once.
+fn nearest_double(bits: u64, scale: i64, inexact: bool) -> f64 {
+    if bits == 0 {
+        return 0.0;
+    }
+    // the exponent of the leading bit
+    let top = scale.saturating_add(i64::from(63 - bits.leading_zeros()));
+    if top > 1023 {
+        return f64::INFINITY;
+    }
+    if top < -1075 {
+        return 0.0;
+    }
+    // a double keeps 53 bits, fewer below the normal range, where the last one is worth 2^-1074
+    let last = (top - 52).max(-1074);
+    let wide = u128::from(bits);
+    let kept = if last <= scale {
+        wide << (scale - last)
+    } else {
+        let dropped = last - scale;
+        let (kept, rest) = (wide >> dropped, wide & ((1 << dropped) - 1));
+        let half = 1 << (dropped - 1);
+        let up = rest > half || (rest == half && (inexact || kept & 1 == 1));
+        kept + u128::from(up)
+    };
+    // the layout of IEEE 754: adding the 53-bit significand to the exponent field below it also gives
+    // the subnormals, and the next exponent (or infinity) when rounding went up to 2^53
+    let field = u64::try_from(last + 1074).unwrap_or_default();
+    f64::from_bits((field << 52) + u64::try_from(kept).unwrap_or_default())
 }
 
 fn clamp(v: i128) -> i64 {
@@ -254,7 +318,7 @@ pub(crate) fn parse_size(input: &str) -> Result<i64, String> {
     let mult = size_multiplier(unit_text).ok_or_else(|| {
         format!("Could not parse size-in-bytes unit '{unit_text}' ({SIZE_UNITS_HINT})")
     })?;
-    let (negative, bytes) = exact_decimal::scaled_product(num, mult)
+    let (negative, bytes) = exact_decimal::scaled_product(&with_ascii_digits(num), mult)
         .ok_or_else(|| format!("Could not parse size-in-bytes number '{num}'"))?;
     let exact = bytes.to_decimal_string();
     if negative && !bytes.is_zero() {
@@ -280,7 +344,17 @@ mod tests {
         assert_eq!(read("-0x1.8p1f"), Some(-3.0));
         assert_eq!(read("0X00p4"), Some(0.0));
         assert_eq!(read("2.f"), Some(2.0));
-        for refused in ["NaNd", "0x10", "0xp1", "0x1pz", "1_0", "d", "abc"] {
+        assert_eq!(read("0x1p-99999999999999999999"), Some(0.0));
+        // one rounding, also below the normal range
+        assert_eq!(
+            read("0xc5c484ddcee511p-1079").map(f64::to_bits),
+            Some(0x0006_2e24_26ee_7729)
+        );
+        assert_eq!(read("0x1p-1074").map(f64::to_bits), Some(1));
+        assert_eq!(read("0x1p-1075"), Some(0.0));
+        assert_eq!(read("0x1.8p-1075").map(f64::to_bits), Some(1));
+        assert_eq!(read("0x0.fffffffffffff8p-1022"), Some(f64::MIN_POSITIVE));
+        for refused in ["NaNd", "0x10", "0xp1", "0x1pz", "0x1p+", "1_0", "d", "abc"] {
             assert!(number_from_text(refused).is_none(), "{refused}");
         }
     }

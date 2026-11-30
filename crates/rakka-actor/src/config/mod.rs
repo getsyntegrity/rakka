@@ -318,7 +318,6 @@ fn bad_value(v: &Val, path: &str, msg: &str) -> ConfigError {
     )
 }
 
-/// A number that does not fit the `int` of `getInt` and `getIntList`.
 /// The number a getter reads from `v`: a number of the document, or a string that holds one.
 fn number_value(v: &Val) -> Option<model::NumRepr> {
     match &v.kind {
@@ -336,6 +335,7 @@ fn long_value(number: model::NumRepr) -> i64 {
     }
 }
 
+/// A number that does not fit the `int` of `getInt` and `getIntList`.
 fn out_of_int_range(v: &Val, path: &str, number: i64) -> ConfigError {
     ConfigError::new(
         ConfigErrorKind::WrongType,

@@ -15,7 +15,7 @@ The numbering leaves `co-0067..co-0293` to the unintegrated configuration branch
 | other values: `BadValue` or `WrongType` | `Config::get_bytes` | co-0310..co-0315, co-0322 |
 | a number with a unit still fails outside a `long` | `units::parse_size` | co-0314, co-0315 |
 | `getLong`, `getInt`, `getIntList`, `getDouble` read the same numbers | `Config::number_of`, `get_int_list` | co-0323..co-0327 |
-| `getDuration` (already matched: characterization) | unchanged | co-0328..co-0334 |
+| `getDuration` on these values (characterization; it differed on others, see int-8) | unchanged | co-0328..co-0334 |
 
 RED, before the change (`cargo test -p rakka-actor --test recorded_pekko recorded_config_origin`):
 
@@ -26,8 +26,6 @@ got "... -> ERR BadValue [... size-in-bytes value is out of range for a 64-bit l
 
 GREEN: `cargo test -p rakka-actor`, all passed. The harness writes the exponent of `getDouble` with Java's capital `E`.
 
-Limit: a hexadecimal floating string with a significand of more than 32 digits, leading zeros aside, is not read as a
-number; no recorded case covers hexadecimal beyond `0x1p4`. The suffix and hexadecimal branches follow the Javadoc of
-`Double.valueOf(String)`.
+The independent review found more differences in this reading; they are fixed in `classic-s100-slice7b-int-7.md`.
 
 No public API change. Two mutants registered, not run (Q-X-23); two re-anchored.
