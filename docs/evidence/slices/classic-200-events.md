@@ -83,3 +83,9 @@ API: `Settings` gained the public field `debug_unhandled` (**incompatible** for 
 ## AC-EVT-012: stays pending
 
 A1-A3 need loggers (AC-EVT-011) and per-actor MDC (AC-EVT-014); A4 needs serialization with `serialize-messages`.
+
+## Review fixes
+
+Independent review: AC-CELL-004 and AC-EVT-013.1 pass. Behaviour change: subscribers of `AllDeadLetters` now also receive
+`UnhandledMessage` (and `Dropped`). The root guardian's `logClass` is `LocalActorRefProvider$$anon$2` (`uf-0008`; RED: the
+test printed `LocalActorRef`). `classic_dropped.rs` is registered in `UNIT_MUTANTS`.

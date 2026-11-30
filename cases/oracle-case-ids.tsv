@@ -2695,6 +2695,7 @@ uf-0004	unhandled-forwarder	UF-USER-GUARDIAN
 uf-0005	unhandled-forwarder	UF-OFF
 uf-0006	unhandled-forwarder	UF-FORWARDER-ON
 uf-0007	unhandled-forwarder	UF-FORWARDER-OFF
+uf-0008	unhandled-forwarder	UF-ROOT-GUARDIAN
 co-0294	config-origin	bytes | x = 9223372036854775807
 co-0295	config-origin	bytes | x = 9223372036854775808
 co-0296	config-origin	bytes | x = -9223372036854775809

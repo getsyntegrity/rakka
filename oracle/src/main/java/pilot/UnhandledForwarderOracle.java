@@ -108,6 +108,10 @@ final class UnhandledForwarderOracle {
     });
     define("UF-FORWARDER-ON", true, UnhandledForwarderOracle::identity);
     define("UF-FORWARDER-OFF", false, UnhandledForwarderOracle::identity);
+    define("UF-ROOT-GUARDIAN", true, run -> {
+      run.system.actorSelection("/").tell("ignored", ActorRef.noSender());
+      return run.debug();
+    });
   }
 
   static List<String> ids() {

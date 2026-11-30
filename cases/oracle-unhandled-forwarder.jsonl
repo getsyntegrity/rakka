@@ -5,3 +5,4 @@
 {"name": "uf-0005", "args": ["unhandled-forwarder-case"], "stdin": "UF-OFF"}
 {"name": "uf-0006", "args": ["unhandled-forwarder-case"], "stdin": "UF-FORWARDER-ON"}
 {"name": "uf-0007", "args": ["unhandled-forwarder-case"], "stdin": "UF-FORWARDER-OFF"}
+{"name": "uf-0008", "args": ["unhandled-forwarder-case"], "stdin": "UF-ROOT-GUARDIAN"}
