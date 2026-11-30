@@ -25,3 +25,7 @@ termination callbacks (before: when the root guardian stopped), and so is the de
 completes after both.
 
 Mutants registered, not run (Q-X-23): `termination-callbacks-run-in-registration-order`, `termination-callbacks-are-dropped`, `default-dispatcher-shut-before-the-callbacks`.
+
+At integration (2026-11-30) the full replay gate rejected `sl-callbacks-failing`: the intended panic of the failing
+callback was written to standard error by the Rust runtime, and the in-process replay compares standard output only.
+The harness now keeps that one report off standard error; other panics are still reported.
