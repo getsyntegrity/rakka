@@ -1,0 +1,1 @@
+EB-05 sub s a; sub s ab; pub abc; unsub s a; pub abc -> true | true | [s<-abc, s<-abc] | true | [s<-abc]

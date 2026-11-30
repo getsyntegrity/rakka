@@ -1,6 +1,6 @@
 # AC-MBX-005: `UnboundedMailbox`, the default mailbox
 
-Closure under Q-X-25. Independent review: pending (to be done by the coordinator). No production behaviour changed: every
+Closure under Q-X-25. Independent review: done; the row passes. No production behaviour changed: every
 test and recorded case below is a characterization of behaviour that already existed, and no RED is claimed.
 
 Pekko paths are under `actor/src/main/scala/org/apache/pekko/dispatch/` of 2.0.0; specs under

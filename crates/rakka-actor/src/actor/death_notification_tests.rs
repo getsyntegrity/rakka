@@ -106,17 +106,163 @@ fn every_watcher_but_the_parent_is_notified_and_watched_by_is_emptied() {
 fn watched_by_is_emptied_even_when_a_send_throws() {
     let system = system("dw-finally");
     let (_, parent_ref) = watcher("parent");
-    let (throwing, throwing_ref) = watcher("throwing");
-    let (later, later_ref) = watcher("later");
-    throwing.throws.store(true, Ordering::SeqCst);
+    let (first, first_ref) = watcher("first");
+    let (second, second_ref) = watcher("second");
+    // whichever of the two the set yields first throws
+    first.throws.store(true, Ordering::SeqCst);
+    second.throws.store(true, Ordering::SeqCst);
     let cell = unstarted_cell(&system.0, parent_ref);
-    cell.add_watcher(cell.self_ref(), throwing_ref);
-    cell.add_watcher(cell.self_ref(), later_ref);
+    cell.add_watcher(cell.self_ref(), first_ref);
+    cell.add_watcher(cell.self_ref(), second_ref);
 
     let told = catch_unwind(AssertUnwindSafe(|| cell.tell_watchers_we_died()));
 
     assert!(told.is_err(), "what the send threw goes on to the caller");
-    assert_eq!(throwing.notified.lock().unwrap().len(), 1);
-    assert!(later.notified.lock().unwrap().is_empty(), "no send follows");
+    let sent = first.notified.lock().unwrap().len() + second.notified.lock().unwrap().len();
+    assert_eq!(sent, 1, "no send follows");
     assert!(cell.st.lock().unwrap().watched_by.is_empty());
+}
+
+/// A reference that stands for one of another node: it only says so and records the order in which it was notified.
+struct Remote {
+    path: ActorPath,
+    order: Arc<Mutex<Vec<String>>>,
+    local: bool,
+}
+
+impl InternalActorRef for Remote {
+    fn path(&self) -> &ActorPath {
+        &self.path
+    }
+    fn tell(&self, _: AnyMessage, _: Option<ActorRef>) {}
+    fn send_system(&self, msg: SystemMessage) {
+        if matches!(
+            msg,
+            SystemMessage::DeathWatchNotification { .. } | SystemMessage::Unwatch { .. }
+        ) {
+            self.order.lock().unwrap().push(self.path.name().to_owned());
+        }
+    }
+    fn stop(&self) {}
+    fn is_terminated(&self) -> bool {
+        false
+    }
+    fn is_local(&self) -> bool {
+        self.local
+    }
+}
+
+/// `tellWatchersWeDied` (`DeathWatch.scala:144-158`): the watchers that are not local are told first (Q-DW-2: only the
+/// `isLocal` hook and the order; there is no remoting).
+#[test]
+fn watchers_that_are_not_local_are_notified_first() {
+    let system = system("dw-remote-first");
+    let (_, parent_ref) = watcher("parent");
+    let order = Arc::new(Mutex::new(Vec::new()));
+    let root = ActorPath::root(Address::local("pekko", "dw"));
+    let cell = unstarted_cell(&system.0, parent_ref);
+    for (name, local) in [
+        ("l1", true),
+        ("r1", false),
+        ("l2", true),
+        ("r2", false),
+        ("l3", true),
+    ] {
+        let one = ActorRef(Arc::new(Remote {
+            path: root.new_child(name, 1),
+            order: order.clone(),
+            local,
+        }));
+        cell.add_watcher(cell.self_ref(), one);
+    }
+
+    cell.tell_watchers_we_died();
+
+    let seen = order.lock().unwrap().clone();
+    assert_eq!(seen.len(), 5);
+    assert!(
+        seen[..2].iter().all(|name| name.starts_with('r')),
+        "{seen:?}"
+    );
+}
+
+/// A watcher registered twice is one watcher (`watchedBy` is a set).
+#[test]
+fn a_watcher_is_notified_once() {
+    let system = system("dw-set");
+    let (_, parent_ref) = watcher("parent");
+    let (other, other_ref) = watcher("other");
+    let cell = unstarted_cell(&system.0, parent_ref);
+    cell.add_watcher(cell.self_ref(), other_ref.clone());
+    cell.add_watcher(cell.self_ref(), other_ref);
+
+    cell.tell_watchers_we_died();
+
+    assert_eq!(other.notified.lock().unwrap().len(), 1);
+}
+
+/// `watching` and `watchedBy` are walked in the order of registration (Pekko's immutable `Map` and `Set` keep it only while
+/// they never held more than four entries; beyond that it states no order).
+#[test]
+fn watchers_are_notified_and_watched_actors_unwatched_in_registration_order() {
+    let system = system("dw-order");
+    let (_, parent_ref) = watcher("parent");
+    let order = Arc::new(Mutex::new(Vec::new()));
+    let root = ActorPath::root(Address::local("pekko", "dw"));
+    let cell = unstarted_cell(&system.0, parent_ref);
+    let names: Vec<String> = (0..12).map(|n| format!("n{n}")).collect();
+    let others: Vec<ActorRef> = names
+        .iter()
+        .map(|name| {
+            ActorRef(Arc::new(Remote {
+                path: root.new_child(name, 1),
+                order: order.clone(),
+                local: true,
+            }))
+        })
+        .collect();
+    for other in &others {
+        cell.add_watcher(cell.self_ref(), other.clone());
+        cell.watch(other, None);
+    }
+
+    cell.tell_watchers_we_died();
+    let notified = std::mem::take(&mut *order.lock().unwrap());
+    cell.unwatch_watched_actors();
+
+    assert_eq!(notified, names);
+    assert_eq!(*order.lock().unwrap(), names);
+}
+
+/// Unwatching and watching again registers last (characterization).
+#[test]
+fn a_watch_made_again_goes_to_the_end_of_the_order() {
+    let system = system("dw-again");
+    let (_, parent_ref) = watcher("parent");
+    let order = Arc::new(Mutex::new(Vec::new()));
+    let root = ActorPath::root(Address::local("pekko", "dw"));
+    let cell = unstarted_cell(&system.0, parent_ref);
+    let others = ["a", "b", "c"].map(|name| {
+        ActorRef(Arc::new(Remote {
+            path: root.new_child(name, 1),
+            order: order.clone(),
+            local: true,
+        }))
+    });
+    for other in &others {
+        cell.add_watcher(cell.self_ref(), other.clone());
+        cell.watch(other, None);
+    }
+    cell.rem_watcher(cell.self_ref(), others[0].clone());
+    cell.add_watcher(cell.self_ref(), others[0].clone());
+    cell.unwatch(&others[0]);
+    cell.watch(&others[0], None);
+    order.lock().unwrap().clear();
+
+    cell.tell_watchers_we_died();
+    let notified = std::mem::take(&mut *order.lock().unwrap());
+    cell.unwatch_watched_actors();
+
+    assert_eq!(notified, ["b", "c", "a"]);
+    assert_eq!(*order.lock().unwrap(), ["b", "c", "a"]);
 }
