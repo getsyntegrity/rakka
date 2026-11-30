@@ -1,12 +1,12 @@
 # Spec 10 — AC-CELL (1/1)
 
-**Estado:** pendiente de decisiones propuestas. **Filas:** 30. **Tareas:** 5 (máximo 5). **Ejecutar con:** `superpowers:test-driven-development` por comportamiento y `superpowers:verification-before-completion` al cerrar.
+**Estado:** pendiente de decisiones propuestas. **Filas:** 29. **Tareas:** 5 (máximo 5). **Ejecutar con:** `superpowers:test-driven-development` por comportamiento y `superpowers:verification-before-completion` al cerrar.
 
 ## Alcance y exclusiones
 
 Entra: las filas listadas en la tabla de trazabilidad (inventario `docs/inventory/actor-classic.tsv`). Exclusiones: ninguna fila se excluye; lo que no figura acá pertenece a otra spec (ver `docs/implementation-order.md`). Una exclusión sólo puede venir de una autorización explícita del Owner registrada en `docs/decisions.md`.
 
-Filas ya `done` en esta unidad (no se reabren): AC-CELL-001, AC-CELL-005, AC-CELL-006, AC-CELL-012, AC-CELL-013.2, AC-CELL-013.3, AC-CELL-020, AC-CELL-021, AC-CELL-022.
+Filas ya `done` en esta unidad (no se reabren): AC-CELL-001, AC-CELL-005, AC-CELL-006, AC-CELL-012, AC-CELL-013.2, AC-CELL-013.3, AC-CELL-020, AC-CELL-021, AC-CELL-022, AC-CELL-024.
 
 ## Prerrequisitos
 
@@ -60,16 +60,16 @@ Filas: AC-CELL-011, AC-CELL-013.1, AC-CELL-014, AC-CELL-015.1, AC-CELL-015.2, AC
 
 ### Tarea 4: ReceiveTimeout (+5 filas)
 
-Filas: AC-CELL-017, AC-CELL-018, AC-CELL-019, AC-CELL-023, AC-CELL-024, AC-CELL-025. Contratos y aserciones: `docs/inventory/contracts/classic-cell.md` (bloque de cada fila; sección **Aserciones**).
+Filas: AC-CELL-017, AC-CELL-018, AC-CELL-019, AC-CELL-023, AC-CELL-025, AC-CELL-026. Contratos y aserciones: `docs/inventory/contracts/classic-cell.md` (bloque de cada fila; sección **Aserciones**).
 
 1. **RED:** por cada aserción `A#` de las filas, escribir el test que la expresa con la interfaz pública y observar que falla por la razón correcta; guardar comando y salida del fallo en la descripción del PR.
 2. **GREEN:** el mínimo código de producción que lo hace pasar; guardar la salida verde.
 3. **REFACTOR:** con los tests en verde; sin cambiar comportamiento.
 4. Cada archivo Rust que traduzca un archivo de Pekko lleva el encabezado de `docs/upstream.md`.
 
-### Tarea 5: Validación del tipo de mailbox exigido por el actor en Create (+5 filas)
+### Tarea 5: Fallo al crear la celda (initWithFailure) y punto de creación diferida (+4 filas)
 
-Filas: AC-CELL-026, AC-CELL-027, AC-CELL-028, AC-CELL-029, AC-CELL-030, AC-CELL-031. Contratos y aserciones: `docs/inventory/contracts/classic-cell.md` (bloque de cada fila; sección **Aserciones**).
+Filas: AC-CELL-027, AC-CELL-028, AC-CELL-029, AC-CELL-030, AC-CELL-031. Contratos y aserciones: `docs/inventory/contracts/classic-cell.md` (bloque de cada fila; sección **Aserciones**).
 
 1. **RED:** por cada aserción `A#` de las filas, escribir el test que la expresa con la interfaz pública y observar que falla por la razón correcta; guardar comando y salida del fallo en la descripción del PR.
 2. **GREEN:** el mínimo código de producción que lo hace pasar; guardar la salida verde.
@@ -102,7 +102,6 @@ Filas: AC-CELL-026, AC-CELL-027, AC-CELL-028, AC-CELL-029, AC-CELL-030, AC-CELL-
 | AC-CELL-018 | API de ActorContext: self, props, system, dispatcher, parent, getters Java | `Context` con métodos equivalentes | actor-tests/src/test/scala/org/apache/pekko/actor/ActorRefSpec.scala:367-388 ;… | Q-CELL-12, Q-X-4, Q-X-8 |
 | AC-CELL-019 | El contexto sólo es válido dentro del procesamiento del actor | `&mut Context` prestado sólo durante el handler | actor-tests/src/test/scala/org/apache/pekko/actor/ActorLifeCycleSpec.scala:193-230 ;… | Q-CELL-3 |
 | AC-CELL-023 | Eventos Debug de ciclo de vida y AutoReceive ("started", "restarting",… | publicar `LogEvent::Debug` con los mismos textos | actor-tests/src/test/scala/org/apache/pekko/event/LoggingReceiveSpec.scala:187-204,207-22… | Q-CELL-4 |
-| AC-CELL-024 | Limpieza de campos al terminar (props=terminatedProps, instancia nula,… | la celda libera la fábrica y la instancia al terminar | actor-tests/src/test/scala/org/apache/pekko/actor/LocalActorRefProviderSpec.scala:108-128 | - |
 | AC-CELL-025 | pekko.actor.debug.unhandled: reenviador de UnhandledMessage a Debug | suscriptor interno de `UnhandledMessage` que publica un Debug | actor-tests/src/test/scala/org/apache/pekko/event/EventStreamSpec.scala:137-153 | - |
 | AC-CELL-026 | Validación del tipo de mailbox exigido por el actor en Create | comprobación de `RequiresMessageQueue` contra el tipo de cola del mailbox | derivada del código (ver bloque de contrato) | Q-CELL-15 |
 | AC-CELL-027 | Fallo al crear la celda (initWithFailure) y punto de creación diferida | celda "fallida" que sólo entrega ActorInitializationError | actor-tests/src/test/scala/org/apache/pekko/actor/SupervisorSpec.scala:510-533 | Q-CELL-10, Q-CELL-9, Q-REF-5, Q-X-21 |

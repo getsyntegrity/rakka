@@ -1605,7 +1605,6 @@ impl ActorCell {
         // so is the cause of a restart that never finished: it may name this actor, which would keep the cell alive
         let abandoned = self.st.lock().unwrap().recreate_cause.take();
         drop_guarded(abandoned); // it may hold the last reference to a cell, and so the user's captures
-        self.release_props();
         // a chain of `finally`: each step runs whatever the earlier ones threw, and the last thing thrown goes on, at the end,
         // to whoever called. Otherwise the parent could wait for a child that is gone, suspended for good
         let detached = catch_unwind(AssertUnwindSafe(|| self.detach_mailbox()));
@@ -1621,6 +1620,8 @@ impl ActorCell {
         let watchers_told = catch_unwind(AssertUnwindSafe(|| self.tell_watchers_we_died()));
         let unwatched = catch_unwind(AssertUnwindSafe(|| self.unwatch_watched_actors()));
         self.publish_lifecycle_of(stopped_class, "stopped");
+        // after the notifications: a watcher that was told may still find the props for a moment
+        self.release_props();
         // the repointable reference holds this cell: let go of it so the pair can be freed (Pekko relies on the GC)
         let released = self
             .outer

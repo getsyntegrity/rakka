@@ -10,6 +10,7 @@ import org.apache.pekko.actor.AbstractActor;
 import org.apache.pekko.actor.AbstractActor.Receive;
 import org.apache.pekko.actor.ActorRef;
 import org.apache.pekko.actor.ActorSystem;
+import org.apache.pekko.actor.ExtendedActorSystem;
 import org.apache.pekko.actor.Identify;
 import org.apache.pekko.actor.OneForOneStrategy;
 import org.apache.pekko.actor.PoisonPill;
@@ -37,7 +38,8 @@ final class LifecycleOracle {
   static String run(String name) throws Exception {
     // the stdout logger would print the reported failures between the lines of the case
     ActorSystem system = ActorSystem.create("lc",
-        ConfigFactory.parseString("pekko.stdout-loglevel = OFF\npekko.loglevel = OFF").withFallback(ConfigFactory.load()));
+        ConfigFactory.parseString("pekko.stdout-loglevel = OFF\npekko.loglevel = OFF\n"
+            + "pekko.actor.deployment.\"/deployed\".mailbox = missing-mailbox").withFallback(ConfigFactory.load()));
     switch (name) {
       case "callbacks-order" -> callbacksOrder(system);
       case "callbacks-rejected" -> callbacksRejected(system);
@@ -48,6 +50,9 @@ final class LifecycleOracle {
       case "behaviors-post-stop" -> behaviorsPostStop(system);
       case "context-accessors" -> contextAccessors(system);
       case "context-task-failure" -> contextTaskFailure(system);
+      case "system-actor-of" -> systemActorOf(system);
+      case "system-actor-order" -> systemActorOrder(system);
+      case "props-released" -> propsReleased(system);
       default -> throw new IllegalArgumentException("unknown scenario " + name);
     }
     StringBuilder out = new StringBuilder("{\"lines\":[");
@@ -288,5 +293,60 @@ final class LifecycleOracle {
     await(ran);
     log("still running tasks");
   }
-}
 
+  static final class Stops extends AbstractActor {
+    private final CountDownLatch stopped;
+    Stops(CountDownLatch stopped) { this.stopped = stopped; }
+    @Override public Receive createReceive() { return receiveBuilder().build(); }
+    @Override public void postStop() {
+      log("stopped " + getSelf().path().toStringWithoutAddress());
+      stopped.countDown();
+    }
+  }
+
+  private static Props stops(CountDownLatch stopped) {
+    return Props.create(Stops.class, () -> new Stops(stopped));
+  }
+
+  private static void make(ExtendedActorSystem system, String name) {
+    try {
+      ActorRef actor = system.systemActorOf(stops(new CountDownLatch(1)), name);
+      log("made " + actor.path().toStringWithoutAddress() + " under system guardian="
+          + actor.path().parent().equals(system.systemGuardian().path()));
+    } catch (Exception e) {
+      log("[" + name + "] " + e.getClass().getName() + ": " + e.getMessage().replaceAll("#-?[0-9]+", ""));
+    }
+  }
+
+  private static void systemActorOf(ActorSystem system) throws Exception {
+    ExtendedActorSystem extended = (ExtendedActorSystem) system;
+    for (String name : new String[] {"mine", "mine", "", "a/b", "deployed"}) make(extended, name);
+    system.terminate();
+    awaitEnd(system);
+    make(extended, "late");
+  }
+
+  private static void systemActorOrder(ActorSystem system) throws Exception {
+    CountDownLatch stopped = new CountDownLatch(1);
+    ExtendedActorSystem extended = (ExtendedActorSystem) system;
+    ActorRef first = extended.systemActorOf(stops(stopped), "alone");
+    system.stop(first);
+    await(stopped);
+    extended.systemActorOf(stops(new CountDownLatch(1)), "last");
+    system.actorOf(stops(new CountDownLatch(1)), "first");
+    system.terminate();
+    awaitEnd(system);
+  }
+
+  private static void propsReleased(ActorSystem system) throws Exception {
+    Props props = stops(new CountDownLatch(2));
+    ActorRef actor = system.actorOf(props, "holder");
+    Await.result(Patterns.ask(actor, new Identify(1), 10000), wait10());
+    org.apache.pekko.actor.ActorRefWithCell cell = (org.apache.pekko.actor.ActorRefWithCell) actor;
+    log("retained while running=" + (cell.underlying().props() == props));
+    log("stopped=" + Patterns.gracefulStop(actor, java.time.Duration.ofSeconds(10)).toCompletableFuture().get());
+    // the fields are cleared after the watchers were told (LocalActorRefProviderSpec.scala:121-127)
+    for (int i = 0; i < 1000 && cell.underlying().props() == props; i++) Thread.sleep(5);
+    log("released=" + (cell.underlying().props() != props));
+  }
+}

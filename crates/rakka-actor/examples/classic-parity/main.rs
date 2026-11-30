@@ -25,6 +25,7 @@ mod hooked;
 mod json;
 mod lifecycle_cases;
 mod lifecycle_context_cases;
+mod lifecycle_system_cases;
 mod mailbox_cases;
 mod path_address_cases;
 mod path_case;

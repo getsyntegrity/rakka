@@ -44,3 +44,19 @@ Java getters `getSelf`/`getProps`/`getParent`/`getSystem`/`getDispatcher`/`getCh
 
 Mutants registered, not run: `empty-behavior-handles-every-message`, `context-parent-is-the-actor-itself`,
 `a-failing-task-is-not-reported`.
+
+## Slice 3: AC-CELL-024 (closes), AC-SYS-010 (stays partial)
+
+| Clause | Pekko | Rakka | Tests | Cases |
+|---|---|---|---|---|
+| a terminated actor has `terminatedProps` and lets go of its own (A1) | `actor/ActorCell.scala:387,741-745`, `LocalActorRefProviderSpec.scala:109-129` | `cell.rs` `release_props`, `Props::terminated` | `terminated_props_tests`; `a_terminated_actor_does_not_retain_its_props` | `sl-props-released` |
+| it happens after the watchers were told | `dungeon/FaultHandling.scala:260-276` | `finish_terminate` | none | none |
+| instance, current message, behavior stack, deferred system messages cleared | `ActorCell.scala:735-745` | `remove_actor`, `finish_terminate` | `classic_hot_swap.rs`, `deferred_system_message_tests` | `bc-*` |
+| `systemActorOf`: `/system/<name>`, names refused, deployment applied | `actor/ActorSystem.scala:942`, `ActorRefProvider.scala:666-712` | `ActorSystem::system_actor_of` | `tests/classic_system_actors.rs` | `sl-system-actor-of` |
+| `/system` stops after `/user` (A5) | `ActorRefProvider.scala:338-381` | `SystemGuardian` | `system_actors_stop_after_the_user_actors` | `sl-system-actor-order` |
+
+RED: `cargo test -p rakka-actor --test classic_system_actors`: first `no method named system_actor_of`; with it added,
+`timed out waiting for the props are released`. GREEN: 3 passed. Public API, additive: `ActorSystem::system_actor_of`.
+
+Mutants registered, not run: `system-actor-is-made-under-user`, `terminated-actor-keeps-its-props`; the pattern of
+`class-name-is-asked-unguarded` moved with the code.
