@@ -1,0 +1,1 @@
+memory | x = -1 -> ERR BadValue [String: 1: Invalid value at 'x': Attempt to construct memory size with negative number: -1]
