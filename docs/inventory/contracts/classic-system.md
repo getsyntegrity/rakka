@@ -1434,7 +1434,7 @@ Convención de `impl`/`validation`: todas las filas del grupo están `pending` (
 
 **Equivalente Rust propuesto.** `LoggingAdapter::{error,warning,info,debug}(template, &[&dyn Display])` + macros
 
-**Diferencias observables.** Rust: sin varargs: slice de `&dyn Display`; el caso Array del único argumento se modela con un método explícito `info_all(template, args)`.
+**Diferencias observables.** Rust: sin varargs: slice de `&dyn Display`; el caso Array del único argumento es el propio slice (Q-EVT-3).
 
 **Aserciones.**
 - A1: `error("One arg message: {}", "the arg")` -> mensaje `One arg message: the arg` — LoggingAdapterTest.java:61-62.

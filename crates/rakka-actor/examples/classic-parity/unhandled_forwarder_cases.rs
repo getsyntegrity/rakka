@@ -145,6 +145,12 @@ fn off(run: &Run) -> String {
     format!("debug={debug}")
 }
 
+fn root_guardian(run: &Run) -> String {
+    let root = run.system.actor_selection("/").unwrap();
+    root.tell("ignored", None);
+    run.debug()
+}
+
 type Case = fn(&Run) -> String;
 
 const CASES: &[(&str, bool, Case)] = &[
@@ -155,6 +161,7 @@ const CASES: &[(&str, bool, Case)] = &[
     ("UF-OFF", false, off),
     ("UF-FORWARDER-ON", true, Run::forwarder),
     ("UF-FORWARDER-OFF", false, Run::forwarder),
+    ("UF-ROOT-GUARDIAN", true, root_guardian),
 ];
 
 fn run_case(debug_unhandled: bool, case: Case) -> String {

@@ -134,3 +134,18 @@ fn the_configuration_key_turns_the_debug_on() {
     );
     system.terminate().wait(Duration::from_secs(10));
 }
+
+/// The root guardian's reference is an anonymous subclass of `LocalActorRef` (`ActorRefProvider.scala:546-559`).
+#[test]
+fn the_debug_of_the_root_guardian_names_the_class_of_its_own_reference() {
+    let system = debugging("t-unhandled-root");
+    let (_, events) = listen(&system, &[Channel::Debug]);
+
+    system.actor_selection("/").unwrap().tell("ignored", None);
+
+    assert_eq!(
+        next(&events),
+        "debug pekko://t-unhandled-root/ org.apache.pekko.actor.LocalActorRefProvider$$anon$2 \
+         unhandled message from Actor[pekko://t-unhandled-root/deadLetters]: ignored"
+    );
+}
