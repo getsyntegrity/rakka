@@ -2703,6 +2703,28 @@ co-0393	config-origin	double | x = "-0.0"
 co-0394	config-origin	double | x = 5e18
 co-0395	config-origin	long | x = -0.0
 co-0396	config-origin	str | x = -0.0
+co-0397	config-origin	bool | x = on\u001C
+co-0398	config-origin	bool | x = true\u001F
+co-0399	config-origin	bool | x = \u001Con
+co-0400	config-origin	bool | x = on\u0085
+co-0401	config-origin	bool | x = \u0085on
+co-0402	config-origin	bool | x = off\uFEFF
+co-0403	config-origin	str | x = infinite\u001C
+co-0404	config-origin	str | x = infinite\u0085
+co-0405	config-origin	str | x = unlimited\u001F
+co-0406	config-origin	str | x = \u001Eoff
+co-0407	config-origin	dur | x = 12\u0085
+co-0408	config-origin	dur | x = 12\u001C
+co-0409	config-origin	dur | x = 5s\u001F
+co-0410	config-origin	dur | x = \u001D5 s
+co-0411	config-origin	dur | x = \u00855s
+co-0412	config-origin	int | y = 1\u000Ax = ${\u001Cy}
+co-0413	config-origin	int | y = 1\u000Ax = ${y\u001F}
+co-0414	config-origin	int | y = 1\u000Ax = ${y\u0085}
+co-0415	config-origin	str | x = a\uFEFF
+co-0416	config-origin	str | x = a\u001Cb
+co-0417	config-origin	int | x\u001C = 7
+co-0418	config-origin	str | x = "a"\u001C"b"
 eb-0001	event-bus	EB-01 sub s k; unsub s k; unsub t k; sub s k; sub s k; unsub s k; sub s k; unsub s k; unsub s k
 eb-0002	event-bus	EB-02 pub k; sub s k; pub k; pub k; unsub s k; pub k
 eb-0003	event-bus	EB-03 sub s3 k; sub s1 k; sub s2 k; sub other j; pub k; pub j

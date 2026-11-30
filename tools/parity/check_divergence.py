@@ -3204,6 +3204,24 @@ MUTANTS = {
         'removed.push(Self::remove_at(&mut subscriptions, at));',
         'removed.push(Self::remove_at(&mut subscriptions, at));\n                break;',
         'unsubscribing from everything stops at the first pair of the subscriber (killed by a unit test, see UNIT_MUTANTS)'),
+    'next-line-is-config-white-space': (
+        'src/config/parse.rs',
+        "(c.is_whitespace() && c != '\\u{85}')",
+        'c.is_whitespace()',
+        'U+0085 is trimmed around unquoted values and path expressions (co-0400)',
+    ),
+    'separator-controls-are-not-config-white-space': (
+        'src/config/parse.rs',
+        "matches!(c, '\\u{1c}'..='\\u{1f}' | '\\u{feff}')",
+        "matches!(c, '\\u{feff}')",
+        'U+001C to U+001F stay inside unquoted values (co-0397)',
+    ),
+    'path-expressions-trim-rust-white-space': (
+        'src/config/parse.rs',
+        'text.trim_matches(is_config_space).chars().collect()',
+        'text.trim().chars().collect()',
+        'a substitution path keeps U+001C and loses U+0085 (co-0412)',
+    ),
 }
 
 # Mutants of the Python tools (tools/parity): killed by the unit tests of the tool, no replay needed.
