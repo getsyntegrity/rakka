@@ -216,7 +216,7 @@ AC-DW-007	DW	classic	(implementada)		extracted	done	actor-tests/src/test/scala/o
 AC-DW-008	DW	classic	(implementada)		extracted	done	actor-tests/src/test/scala/org/apache/pekko/actor/DeathWatchSpec.scala:247-265	existente		docs/inventory/contracts/classic-cell.md
 AC-DW-009	DW	classic	(implementada)		extracted	done	derivada del código	existente		docs/inventory/contracts/classic-cell.md
 AC-DW-010	DW	classic	(implementada)		extracted	done	actor-tests/src/test/scala/org/apache/pekko/actor/DeathWatchSpec.scala:153-166	existente	Q-DW-2,Q-X-26	docs/inventory/contracts/classic-cell.md
-AC-DW-011	DW	classic	AC-DW-1	14	extracted	pending	actor-tests/src/test/scala/org/apache/pekko/event/LoggingReceiveSpec.scala:231-253	casos rust-anything contra Pekko 2.0.0 (		docs/inventory/contracts/classic-cell.md
+AC-DW-011	DW	classic	(implementada)		extracted	done	actor-tests/src/test/scala/org/apache/pekko/event/LoggingReceiveSpec.scala:231-253	existente	Q-X-25	docs/inventory/contracts/classic-cell.md
 AC-DW-012	DW	classic	AC-DW-1	14	extracted	pending	actor-tests/src/test/scala/org/apache/pekko/event/AddressTerminatedTopicBenchSpec.scala:25-62	casos rust-anything contra Pekko 2.0.0 (	Q-DW-2,Q-X-26	docs/inventory/contracts/classic-cell.md
 AC-DW-013	DW	classic	AC-DW-1	14	extracted	pending	actor-tests/src/test/scala/org/apache/pekko/actor/ActorWithStashSpec.scala:83-98,186-190 ;…	casos rust-anything contra Pekko 2.0.0 (		docs/inventory/contracts/classic-cell.md
 AC-MBX-001	MBX	classic	AC-MBX-1	5	extracted	pending	actor-tests/src/test/scala/org/apache/pekko/actor/dispatch/ActorModelSpec.scala:312-330 ;…	casos rust-anything contra Pekko 2.0.0 (	Q-MBX-10,Q-MBX-5,Q-MBX-9,Q-X-4	docs/inventory/contracts/classic-dispatch.md

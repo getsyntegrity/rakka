@@ -163,3 +163,53 @@ fn stopping_an_actor_with_a_child_is_reported_when_it_starts_to_wait_and_when_it
         }
     }
 }
+
+/// Watches or unwatches the actor it is given, as `supervisor.watch(actor)` does in the spec.
+struct Observer;
+
+impl Actor for Observer {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+        let Some((subject, on)) = msg.downcast_ref::<(ActorRef, bool)>() else {
+            return false;
+        };
+        if *on {
+            ctx.watch(subject);
+        } else {
+            ctx.unwatch(subject);
+        }
+        true
+    }
+}
+
+/// `LoggingReceiveSpec.scala:231-251`, "log DeathWatch events if requested": the watched actor reports both changes under its
+/// own path and class (AC-DW-011).
+#[test]
+fn death_watch_events_are_logged_by_the_watched_actor() {
+    let system = create("pekko.actor.debug.lifecycle = on");
+    let (to_test, received) = channel();
+    let subscriber = system
+        .0
+        .actor_of(Props::new(move || Subscriber(to_test.clone())))
+        .unwrap();
+    system
+        .0
+        .event_stream()
+        .subscribe(&subscriber, Channel::Debug);
+    let observer = system.0.actor_of(Props::new(|| Observer)).unwrap();
+    let actor = system
+        .0
+        .actor_of_named(Props::new(move || Fragile(subscriber.clone())), "fragile")
+        .unwrap();
+    for (on, expected) in [(true, "now watched by "), (false, "no longer watched by ")] {
+        observer.tell((actor.clone(), on), None);
+        let event = loop {
+            match received.recv_timeout(WAIT).expect("a debug event") {
+                Seen::Event(event) if event.message.contains("watched") => break event,
+                _ => {}
+            }
+        };
+        assert_eq!(event.message, format!("{expected}{observer:?}"));
+        assert_eq!(event.log_source, actor.path().to_string());
+        assert_eq!(event.log_class, std::any::type_name::<Fragile>());
+    }
+}
