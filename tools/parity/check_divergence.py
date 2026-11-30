@@ -3159,6 +3159,21 @@ MUTANTS = {
         'if callbacks.is_empty() {',
         'if true {',
         'the registered callbacks never run (sl-callbacks-order)'),
+    'empty-behavior-handles-every-message': (
+        'src/actor/behavior.rs',
+        'pub fn empty_behavior<A: Actor>(_: &mut A, _: &mut ActorContext, _: &AnyMessage) -> bool {\n    false',
+        'pub fn empty_behavior<A: Actor>(_: &mut A, _: &mut ActorContext, _: &AnyMessage) -> bool {\n    true',
+        'emptyBehavior consumes instead of leaving the message unhandled (sl-behaviors-handled)'),
+    'context-parent-is-the-actor-itself': (
+        'src/actor/execution_context.rs',
+        'self.cell.parent_ref()',
+        'self.cell.self_ref()',
+        'context.parent answers self (sl-context-accessors)'),
+    'a-failing-task-is-not-reported': (
+        'src/actor/execution_context.rs',
+        'report_failure(&events, throwable_of(payload), "TaskInvocation", class);',
+        'let _ = (&events, payload, class);',
+        'a panic of an executed task publishes no Error (sl-context-task-failure)'),
     'become-never-discards-the-old-behavior': (
         'src/actor/behavior.rs',
         'if discard_old {',

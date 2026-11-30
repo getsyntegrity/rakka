@@ -5,12 +5,13 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use crate::actor::cell::throwable_of;
+use crate::actor::execution_context::report_failure;
 use crate::actor::fault::Throwable;
 use crate::actor::scheduler::Scheduler;
 use crate::actor::system::{Promise, TerminationFuture};
 use crate::dispatch::Terminated;
 use crate::dispatch::dispatcher::Dispatcher;
-use crate::event::{ErrorEvent, EventStream};
+use crate::event::EventStream;
 
 type Callback = Box<dyn FnOnce() + Send>;
 
@@ -108,21 +109,12 @@ impl TerminationCallbacks {
         };
         for callback in callbacks.into_iter().rev() {
             if let Err(payload) = catch_unwind(AssertUnwindSafe(callback)) {
-                self.report_failure(throwable_of(payload));
+                // `andThen` hands it to `reportFailure` of the dispatcher
+                let class = "org.apache.pekko.dispatch.Dispatcher";
+                report_failure(&self.events, throwable_of(payload), class, class);
             }
         }
         self.finish(outcome);
-    }
-
-    /// `MessageDispatcher.reportFailure`.
-    fn report_failure(&self, cause: Throwable) {
-        let class = "org.apache.pekko.dispatch.Dispatcher";
-        self.events.publish_error(ErrorEvent {
-            message: cause.message().map(str::to_owned),
-            cause,
-            log_source: class.to_owned(),
-            log_class: class.to_owned(),
-        });
     }
 
     fn finish(&self, outcome: Outcome) {
@@ -138,6 +130,7 @@ mod tests {
     use crate::actor::actor_ref::ActorRef;
     use crate::actor::guardian_failure_tests::record_errors;
     use crate::actor::system::ActorSystem;
+    use crate::event::ErrorEvent;
     use std::time::{Duration, Instant};
 
     const WAIT: Duration = Duration::from_secs(10);
