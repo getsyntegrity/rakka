@@ -56,6 +56,8 @@ mod scenario;
 #[path = "../examples/classic-parity/scheduler_cases.rs"]
 #[allow(dead_code)] // the CLI also lists the ids
 mod scheduler_cases;
+#[path = "../examples/classic-parity/serialization_cases.rs"]
+mod serialization_cases;
 #[path = "../examples/classic-parity/structures_cases.rs"]
 mod structures_cases;
 #[path = "../examples/classic-parity/supervision_cases.rs"]
@@ -579,6 +581,20 @@ fn recorded_actor_system_setup_cases_match_pekko() {
         "actor-system-setup-case",
         "actor-system-setup.txt",
         actor_system_setup_cases::rust_lines(),
+        unproduced,
+    );
+}
+
+#[test]
+fn recorded_serialization_cases_match_pekko() {
+    let unproduced = serialization_cases::PENDING
+        .iter()
+        .map(|(id, _)| *id)
+        .collect();
+    oracle_family_matches_pekko(
+        "serialization-case",
+        "serialization.txt",
+        serialization_cases::rust_lines(),
         unproduced,
     );
 }

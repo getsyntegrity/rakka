@@ -1,0 +1,1 @@
+LOAD-unknown-serializer -> ERR ClassNotFoundException [john.is.not.here]
