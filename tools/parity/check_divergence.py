@@ -2429,7 +2429,7 @@ MUTANTS = {
     ),
     "walker-stop-does-not-complete-the-public-future": (
         "src/actor/system.rs",
-        "                self.termination.complete(outcome);",
+        "                self.termination.complete(outcome.clone());\n                if let Some(callbacks) = self.callbacks.get() {\n                    callbacks.provider_terminated(outcome);\n                }",
         "                let _ = outcome;",
         "stop() completes the walker's own promise but not the provider's terminationPromise that whenTerminated exposes",
     ),
@@ -2464,9 +2464,9 @@ MUTANTS = {
         "a scheduled message arrives as if nobody had sent it (killed by tests/classic_scheduler.rs, see UNIT_MUTANTS)",
     ),
     "terminated-system-keeps-its-scheduler": (
-        "src/actor/system.rs",
-        "scheduler.close();",
-        "let _ = scheduler;",
+        "src/actor/termination.rs",
+        "self.scheduler.close();",
+        "let _ = &self.scheduler;",
         "after termination the scheduler still accepts tasks and keeps sending (killed by tests/classic_scheduler.rs, see UNIT_MUTANTS)",
     ),
     "scheduled-delay-is-not-rounded-up": (
@@ -3084,6 +3084,16 @@ MUTANTS = {
         'return Ok(self.entries.pop().into_iter().collect());',
         'return Ok(Vec::new());',
         'unbecome with a behavior below leaves the current one (bc-ctor-stack-popped)'),
+    'termination-callbacks-run-in-registration-order': (
+        'src/actor/termination.rs',
+        'callbacks.into_iter().rev()',
+        'callbacks.into_iter()',
+        'registerOnTermination callbacks run in insertion order instead of reverse (sl-callbacks-order)'),
+    'termination-callbacks-are-dropped': (
+        'src/actor/termination.rs',
+        'if callbacks.is_empty() {',
+        'if true {',
+        'the registered callbacks never run (sl-callbacks-order)'),
     'become-never-discards-the-old-behavior': (
         'src/actor/behavior.rs',
         'if discard_old {',

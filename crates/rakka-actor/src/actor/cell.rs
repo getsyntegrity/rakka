@@ -106,7 +106,7 @@ impl FailedInfo {
 }
 
 /// What a callback threw: a [`Throwable`] payload, or an ordinary panic reported as a `RuntimeException`.
-fn throwable_of(payload: Box<dyn std::any::Any + Send>) -> Throwable {
+pub(crate) fn throwable_of(payload: Box<dyn std::any::Any + Send>) -> Throwable {
     match payload.downcast::<Throwable>() {
         Ok(t) => *t,
         Err(p) => {
