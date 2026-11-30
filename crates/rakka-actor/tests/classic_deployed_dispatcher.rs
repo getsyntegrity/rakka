@@ -134,21 +134,6 @@ fn refusal(system: &ActorSystem, name: &str) -> ActorError {
 }
 
 #[test]
-fn a_deployed_actor_runs_on_the_dispatcher_the_deployment_names() {
-    let system = system(&[("a", "own"), ("b", "alias")]);
-    let threads = ["a", "b", "plain"].map(|name| thread_of(&system, name));
-    terminate(&system);
-    assert_eq!(
-        threads,
-        [
-            "disp-own-",
-            "disp-own-",
-            "disp-pekko.actor.default-dispatcher-"
-        ]
-    );
-}
-
-#[test]
 fn a_dispatcher_that_is_not_configured_refuses_the_actor_and_frees_its_name() {
     let system = system(&[("missing", "nowhere")]);
     let refusals = [refusal(&system, "missing"), refusal(&system, "missing")];
@@ -161,4 +146,19 @@ fn a_dispatcher_that_is_not_configured_refuses_the_actor_and_frees_its_name() {
         );
         assert_eq!(error.cause(), None);
     }
+}
+
+#[test]
+fn a_deployed_actor_runs_on_the_dispatcher_the_deployment_names() {
+    let system = system(&[("a", "own"), ("b", "alias")]);
+    let threads = ["a", "b", "plain"].map(|name| thread_of(&system, name));
+    terminate(&system);
+    assert_eq!(
+        threads,
+        [
+            "disp-own-",
+            "disp-own-",
+            "disp-pekko.actor.default-dispatcher-"
+        ]
+    );
 }

@@ -180,6 +180,42 @@ pub(crate) fn configured_mailbox_type(
     })
 }
 
+/// The queue semantics of Pekko that a requirement of the table can name.
+const PEKKO_SEMANTICS: [&str; 11] = [
+    "org.apache.pekko.dispatch.MessageQueue",
+    "org.apache.pekko.dispatch.MultipleConsumerSemantics",
+    "org.apache.pekko.dispatch.UnboundedMessageQueueSemantics",
+    "org.apache.pekko.dispatch.BoundedMessageQueueSemantics",
+    "org.apache.pekko.dispatch.DequeBasedMessageQueueSemantics",
+    "org.apache.pekko.dispatch.UnboundedDequeBasedMessageQueueSemantics",
+    "org.apache.pekko.dispatch.BoundedDequeBasedMessageQueueSemantics",
+    "org.apache.pekko.dispatch.ControlAwareMessageQueueSemantics",
+    "org.apache.pekko.dispatch.UnboundedControlAwareMessageQueueSemantics",
+    "org.apache.pekko.dispatch.BoundedControlAwareMessageQueueSemantics",
+    "org.apache.pekko.event.LoggerMessageQueueSemantics",
+];
+
+/// `Mailboxes.mailboxBindings`: Pekko loads every class of `pekko.actor.mailbox.requirements` when the system starts.
+/// rakka has no class loader: it can tell that a class does not exist only for a name under `org.apache.pekko.` and for
+/// a key that holds an object (an unquoted name). A name of the application is accepted (Q-MBX-20, proposed).
+pub(crate) fn check_requirement_table(config: &Config) -> Result<(), ConfigurationException> {
+    let table = config
+        .get_config("pekko.actor.mailbox.requirements")
+        .map_err(|error| ConfigurationException::new(error.message()))?;
+    for name in table.root_keys() {
+        let mailbox = table.get_string(&format!("\"{name}\""));
+        let missing = name.starts_with("org.apache.pekko.") && !PEKKO_SEMANTICS.contains(&&*name);
+        if missing || mailbox.is_err() {
+            let mailbox = mailbox.unwrap_or_default();
+            return Err(ConfigurationException::new(format!(
+                "Type [{name}] specified as pekko.actor.mailbox.requirement [{mailbox}] in config can't be loaded due \
+                 to [{name}]"
+            )));
+        }
+    }
+    Ok(())
+}
+
 /// `Runtime.availableProcessors`.
 pub(crate) fn available_processors() -> usize {
     std::thread::available_parallelism().map_or(1, usize::from)
@@ -188,6 +224,9 @@ pub(crate) fn available_processors() -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::actor::ActorRef;
+    use crate::dispatch::message_queue::Envelope;
+    use crate::dispatch::test_support::recorder;
 
     /// The section of the default dispatcher of the reference configuration, under `overrides`.
     fn read(overrides: &str, processors: usize) -> Result<DispatcherConfig, SettingsError> {
@@ -228,6 +267,37 @@ mod tests {
         assert_eq!(
             read.mailbox_requirement,
             Some(MessageQueueSemantics::UNBOUNDED)
+        );
+    }
+
+    /// How many envelopes the queue of mailbox `id` takes, up to 100.
+    fn capacity_of(config: &str, id: &str) -> (String, usize) {
+        let config = Config::parse_string(config)
+            .unwrap()
+            .with_fallback(&Config::default_reference());
+        let mailbox = Mailboxes::from_config(config).lookup(id).unwrap();
+        let (_, dead_letters): (_, ActorRef) = recorder("pekko://sys/deadLetters");
+        let queue = mailbox.create(&dead_letters);
+        let envelope = || Envelope {
+            message: Arc::new(0),
+            sender: None,
+        };
+        let taken = (0..100)
+            .take_while(|_| queue.enqueue(&dead_letters, envelope()))
+            .count();
+        (mailbox.produced_queue().class_name().to_owned(), taken)
+    }
+
+    #[test]
+    fn mailbox_types_are_made_by_class_name_and_inherit_the_default_mailbox_settings() {
+        let bounded = "own { mailbox-type = \"org.apache.pekko.dispatch.NonBlockingBoundedMailbox\" }\n\
+            pekko.actor.default-mailbox.mailbox-capacity = 3";
+        assert_eq!(capacity_of(bounded, "own").1, 3);
+        let single = "own { mailbox-type = \"org.apache.pekko.dispatch.SingleConsumerOnlyUnboundedMailbox\" }";
+        let promised = SingleConsumerOnlyUnboundedMailbox.produced_queue();
+        assert_eq!(
+            capacity_of(single, "own"),
+            (promised.class_name().to_owned(), 100)
         );
     }
 

@@ -12,7 +12,7 @@ use crate::config::{
     ClassNotFoundError, Config, LOCAL_ACTOR_REF_PROVIDER, ProviderSelection, Settings,
     SettingsError, amend_slf4j_config,
 };
-use crate::dispatch::configured::{available_processors, read_dispatcher};
+use crate::dispatch::configured::{available_processors, check_requirement_table, read_dispatcher};
 use crate::dispatch::mailboxes::{MailboxSelectionError, Mailboxes};
 
 /// Why [`ActorSystem::create_from_config`] did not create the system.
@@ -90,6 +90,8 @@ fn with_configured_mailboxes(
     runtime: system::Settings,
     settings: &Settings,
 ) -> Result<system::Settings, CreateError> {
+    check_requirement_table(settings.config())
+        .map_err(|error| CreateError::Settings(error.into()))?;
     let mailboxes = Mailboxes::from_config(settings.config().clone());
     if let Err(error) = mailboxes.select(Mailboxes::DEFAULT_MAILBOX_ID) {
         let class = match error {
@@ -163,5 +165,47 @@ impl ActorSystem {
     /// for one created without a configuration.
     pub fn config_settings(&self) -> Option<&Settings> {
         self.0.config_settings.get().map(|settings| &**settings)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::dispatch::dispatcher::spawn_faults;
+
+    /// What `create` answers when only `allowed` worker threads can be created.
+    fn refusal_with_threads(allowed: usize, create: impl FnOnce() -> Option<String>) -> String {
+        spawn_faults::allow(Some(allowed));
+        let refusal = create();
+        spawn_faults::allow(None);
+        refusal.expect("refused")
+    }
+
+    #[test]
+    fn a_dispatcher_whose_threads_cannot_be_created_is_an_error_of_the_creation() {
+        let from_config = |allowed| {
+            refusal_with_threads(allowed, || {
+                let two = "pekko.actor.default-dispatcher.fork-join-executor { parallelism-min = 2, parallelism-max = 2 }";
+                let config = Config::parse_string(two).unwrap();
+                let created = ActorSystem::create_from_config("sys", config);
+                created.err().map(|error| error.to_string())
+            })
+        };
+        let cannot = |dispatcher: &str| {
+            format!(
+                "ConfigurationException: cannot create the threads of dispatcher [{dispatcher}]: no more threads"
+            )
+        };
+        assert_eq!(from_config(1), cannot("pekko.actor.default-dispatcher"));
+        // the default dispatcher has its two threads, the internal one cannot have its four
+        assert_eq!(from_config(3), cannot("pekko.actor.internal-dispatcher"));
+        let by_settings = refusal_with_threads(0, || {
+            let created = ActorSystem::create_with_settings("sys", system::Settings::default());
+            created.err().map(|error| error.message().to_owned())
+        });
+        assert_eq!(
+            by_settings,
+            "cannot create the threads of dispatcher [pekko.actor.default-dispatcher]: no more threads"
+        );
     }
 }
