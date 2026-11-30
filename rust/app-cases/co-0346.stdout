@@ -1,0 +1,1 @@
+dur | x = "\uFF19 s" -> ERR BadValue [String: 1: Invalid value at 'x': Could not parse duration number '\uFF19']

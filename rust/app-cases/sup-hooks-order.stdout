@@ -1,0 +1,1 @@
+{"lines":["handle a java.lang.IllegalStateException","log a Restart","process a restart=true of 2","counted 1","a restarted","handle a java.lang.IllegalStateException","log a Restart","process a restart=true of 2","counted 2","a stopped"]}
