@@ -10,7 +10,9 @@ mod error;
 mod factories;
 mod message_types;
 mod primitive;
+mod registry;
 mod serializer;
+mod setup;
 
 pub use boolean::BooleanSerializer;
 pub use builtin::{ByteArraySerializer, NullSerializer};
@@ -18,7 +20,9 @@ pub use error::SerializationError;
 pub use factories::{SerializerContext, SerializerFactory, serializer_factories};
 pub use message_types::MessageTypes;
 pub use primitive::{ByteStringSerializer, IntSerializer, LongSerializer, StringSerializer};
+pub use registry::Serialization;
 pub use serializer::{
     ByteBufferSerializer, ByteOrder, Serializer, SerializerWithStringManifest, StringManifest,
     identifier_from_config, manifest_for,
 };
+pub use setup::{SerializationSetup, SerializerDetails};
