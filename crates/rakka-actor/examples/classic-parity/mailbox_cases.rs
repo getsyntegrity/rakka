@@ -3,8 +3,9 @@
 //! the default queue MQ-01 to MQ-03 (`UnboundedMailbox`), and DL-01 (what `deadLetters` answers to a `Watch`, with a real system).
 //! Each script drives the Rust type exactly as the oracle drives Pekko's.
 
+use std::collections::VecDeque;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::mpsc::channel;
+use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -549,6 +550,155 @@ fn default_queue_with_many_producers_and_consumers() -> String {
         consumed.len(),
         counts(&*queue)
     )
+}
+
+fn every_built_in_queue_counts_exactly() -> String {
+    let system = ActorSystem::create("mbx").expect("system");
+    let dead_letters = system.dead_letters();
+    let types: [(&str, Box<dyn MailboxType>); 4] = [
+        ("UnboundedMailbox", Box::new(UnboundedMailbox)),
+        (
+            "SingleConsumerOnlyUnboundedMailbox",
+            Box::new(SingleConsumerOnlyUnboundedMailbox),
+        ),
+        (
+            "UnboundedDequeBasedMailbox",
+            Box::new(UnboundedDequeBasedMailbox),
+        ),
+        (
+            "NonBlockingBoundedMailbox",
+            Box::new(NonBlockingBoundedMailbox::new(8).expect("capacity")),
+        ),
+    ];
+    let line = types
+        .iter()
+        .map(|(name, mailbox_type)| {
+            let queue = mailbox_type.create(&dead_letters);
+            let mut line = format!("{name}: {}", counts(&*queue));
+            for text in ["a", "b", "c"] {
+                put(&*queue, text);
+            }
+            line.push_str(&format!(", {}", counts(&*queue)));
+            queue.dequeue();
+            line.push_str(&format!(", {}", counts(&*queue)));
+            drain(&*queue);
+            line.push_str(&format!(", {}", counts(&*queue)));
+            line
+        })
+        .collect::<Vec<_>>()
+        .join(" | ");
+    let _ = system.terminate().wait(Duration::from_secs(5));
+    line
+}
+
+/// A FIFO queue that answers 0 whatever it holds, as `MessageQueue.numberOfMessages` allows; `seen` keeps the queue it made.
+struct UncountedMailbox {
+    seen: Arc<Mutex<Option<HeldEnvelopes>>>,
+}
+
+type HeldEnvelopes = Arc<Mutex<VecDeque<Envelope>>>;
+
+struct UncountedQueue(HeldEnvelopes);
+
+impl MessageQueue for UncountedQueue {
+    fn enqueue(&self, _receiver: &ActorRef, envelope: Envelope) -> bool {
+        self.0.lock().unwrap().push_back(envelope);
+        true
+    }
+    fn dequeue(&self) -> Option<Envelope> {
+        self.0.lock().unwrap().pop_front()
+    }
+    fn number_of_messages(&self) -> usize {
+        0
+    }
+    fn has_messages(&self) -> bool {
+        !self.0.lock().unwrap().is_empty()
+    }
+    fn clean_up(&self, owner: &ActorRef, dead_letters: &dyn MessageQueue) {
+        while let Some(envelope) = self.dequeue() {
+            dead_letters.enqueue(owner, envelope);
+        }
+    }
+}
+
+impl MailboxType for UncountedMailbox {
+    fn create(&self, _dead_letters: &ActorRef) -> Box<dyn MessageQueue> {
+        let held = Arc::new(Mutex::new(VecDeque::new()));
+        *self.seen.lock().unwrap() = Some(held.clone());
+        Box::new(UncountedQueue(held))
+    }
+}
+
+/// Logs `r:<text>`; "block" is logged once the test lets its turn go on.
+struct HeldWorker {
+    entered: Sender<()>,
+    release: Arc<Mutex<Receiver<()>>>,
+    log: Arc<Mutex<Vec<String>>>,
+}
+
+impl Actor for HeldWorker {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+        let Some(text) = msg.downcast_ref::<&str>() else {
+            return false;
+        };
+        if *text == "block" {
+            let _ = self.entered.send(());
+            let _ = self
+                .release
+                .lock()
+                .unwrap()
+                .recv_timeout(Duration::from_secs(10));
+        }
+        self.log.lock().unwrap().push(format!("r:{text}"));
+        true
+    }
+}
+
+/// `MBX-NM-02`: one message per turn, so the actor is scheduled again only because the queue says it has messages.
+fn a_queue_that_counts_zero_still_delivers_everything() -> String {
+    let system = ActorSystem::create_with_settings(
+        "mbx",
+        Settings {
+            parallelism: 1,
+            throughput: 1,
+            ..Settings::default()
+        },
+    )
+    .expect("system");
+    let seen = Arc::new(Mutex::new(None));
+    let log = Arc::new(Mutex::new(Vec::new()));
+    let (entered, held) = channel();
+    let (release, released) = channel();
+    let released = Arc::new(Mutex::new(released));
+    let worker = system
+        .actor_of_named(
+            Props::new({
+                let log = log.clone();
+                move || HeldWorker {
+                    entered: entered.clone(),
+                    release: released.clone(),
+                    log: log.clone(),
+                }
+            })
+            .with_mailbox(UncountedMailbox { seen: seen.clone() }),
+            "w",
+        )
+        .expect("actor");
+    worker.tell("block", None);
+    held.recv_timeout(Duration::from_secs(5)).expect("held");
+    for text in ["a", "b", "c"] {
+        worker.tell(text, None);
+    }
+    let queue = UncountedQueue(seen.lock().unwrap().clone().expect("a queue"));
+    let (counted, has) = (queue.number_of_messages(), queue.has_messages());
+    release.send(()).expect("release");
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while log.lock().unwrap().len() < 4 && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    let _ = system.terminate().wait(Duration::from_secs(5));
+    let processed = log.lock().unwrap().join(", ");
+    format!("while held: count={counted} has={has} | processed [{processed}]")
 }
 
 fn default_queue_interleaved() -> String {
@@ -2743,6 +2893,14 @@ pub fn rust_lines() -> Vec<(String, String)> {
         (
             "MBX-MQ-05 default queue neither loses nor repeats with twenty producers and four consumers",
             default_queue_with_many_producers_and_consumers(),
+        ),
+        (
+            "MBX-NM-01 every built-in queue counts exactly what it holds",
+            every_built_in_queue_counts_exactly(),
+        ),
+        (
+            "MBX-NM-02 a queue that always counts zero still has all its messages delivered",
+            a_queue_that_counts_zero_still_delivers_everything(),
         ),
         (
             "MBX-UT-04 control: a parent stopped after its child started waits for it, and the child dies first",

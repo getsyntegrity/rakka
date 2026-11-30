@@ -86,7 +86,7 @@ Filas: AC-MBX-020, AC-MBX-021, AC-MBX-022, AC-MBX-023. Contratos y aserciones: `
 | AC-MBX-016 | Stash: stash(), unstash, unstashAll (orden original), capacidad,… | `Stash` en el contexto (Vec<Envelope>) + push_front | actor-tests/src/test/scala/org/apache/pekko/actor/ActorWithStashSpec.scala:121-127,129-13… | Q-MBX-1 |
 | AC-MBX-017 | Stash en restart y stop: preRestart y postStop hacen unstashAll | - | actor-tests/src/test/scala/org/apache/pekko/actor/ActorWithStashSpec.scala:149-184 ;… | - |
 | AC-MBX-018 | Variantes UnboundedStash / UnrestrictedStash, StashFactory, clearStash,… | - | actor-tests/src/test/java/org/apache/pekko/actor/StashJavaAPI.java:40-53 ;… | Q-MBX-2 |
-| AC-MBX-019 | numberOfMessages/hasMessages son aproximados | - | derivada del código (ver bloque de contrato) | - |
+| AC-MBX-019 | numberOfMessages/hasMessages son aproximados | - | derivada del código (ver bloque de contrato) | Q-RT-4, Q-X-25 |
 | AC-MBX-020 | Mapeo de requirement LoggerMessageQueueSemantics a mailbox logger-queue… | tipo de cola de logger drenable | derivada del código (ver bloque de contrato) | Q-X-7 |
 | AC-MBX-021 | deadLetterMailbox: mailbox cerrado compartido que reenvía a deadLetters | mailbox singleton cerrado con cola que publica DeadLetter | actor-tests/src/test/scala/org/apache/pekko/actor/ActorWithBoundedStashSpec.scala:122-149… | Q-EVT-9, Q-MBX-5 |
 | AC-MBX-022 | Validación y avisos de configuración de mailbox (capacidad negativa,… | validación en constructores de MailboxType | derivada del código (ver bloque de contrato) | - |

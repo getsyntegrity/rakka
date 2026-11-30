@@ -170,6 +170,21 @@ final class MailboxOracle {
     }
   }
 
+  /** A FIFO queue that cannot tell its size cheaply and answers 0, as {@code MessageQueue.numberOfMessages} allows. */
+  static final class UncountedQueue implements MessageQueue {
+    final ConcurrentLinkedQueue<Envelope> q = new ConcurrentLinkedQueue<>();
+    public void enqueue(ActorRef r, Envelope e) { q.add(e); }
+    public Envelope dequeue() { return q.poll(); }
+    public int numberOfMessages() { return 0; }
+    public boolean hasMessages() { return !q.isEmpty(); }
+    public void cleanUp(ActorRef owner, MessageQueue deadLetters) { for (Envelope e; (e = q.poll()) != null; ) deadLetters.enqueue(owner, e); }
+  }
+
+  public static final class UncountedType implements MailboxType {
+    public UncountedType(ActorSystem.Settings s, Config c) {}
+    public MessageQueue create(scala.Option<ActorRef> owner, scala.Option<ActorSystem> system) { return new UncountedQueue(); }
+  }
+
   /** The mailbox operation that throws in a {@link FaultyQueue} (the {@code MBX-TQ} cases): the public SPI is user code and may fail. */
   enum Fault { ENQUEUE, DEQUEUE, HAS_MESSAGES, ENQUEUE_OF_UNCAUGHT_REPORT, CLEAN_UP, EVERY_ENQUEUE, ENQUEUE_INTERRUPTED, ENQUEUE_KILLED, ENQUEUE_KILLED_SILENT }
   static volatile Fault nextFault;
@@ -448,6 +463,7 @@ final class MailboxOracle {
           + "t-disp { type = Dispatcher\n executor = thread-pool-executor\n thread-pool-executor.fixed-pool-size = 1\n throughput = " + throughput
           + "\n throughput-deadline-time = " + deadline + " }\n hook-mailbox.mailbox-type = \"pilot.MailboxOracle$HookType\"\n"
           + "failing-mailbox.mailbox-type = \"pilot.MailboxOracle$FailingType\"\n"
+          + "uncounted-mailbox.mailbox-type = \"pilot.MailboxOracle$UncountedType\"\n"
           + "faulty-mailbox.mailbox-type = \"pilot.MailboxOracle$FaultyType\"\n"
           + "rej-disp { type = Dispatcher\n executor = \"pilot.MailboxOracle$RejectingConfigurator\"\n throughput = " + throughput + " }\n"
           + extraConfig)
@@ -829,6 +845,34 @@ final class MailboxOracle {
       MessageQueue q = defaultQueue();
       return "blockingQueue=" + (q instanceof BlockingQueue) + " remainingCapacity="
           + Arrays.stream(q.getClass().getMethods()).anyMatch(m -> m.getName().equals("remainingCapacity"));
+    });
+    run("MBX-NM-01 every built-in queue counts exactly what it holds", () -> {
+      MailboxType[] types = { new UnboundedMailbox(), new SingleConsumerOnlyUnboundedMailbox(), new UnboundedDequeBasedMailbox(), new NonBlockingBoundedMailbox(8) };
+      List<String> lines = new ArrayList<>();
+      for (MailboxType type : types) {
+        MessageQueue q = type.create(scala.Option.empty(), scala.Option.empty());
+        StringBuilder sb = new StringBuilder(type.getClass().getSimpleName() + ": " + counts(q));
+        for (String m : new String[] {"a", "b", "c"}) put(q, m);
+        sb.append(", ").append(counts(q));
+        q.dequeue(); sb.append(", ").append(counts(q));
+        drain(q); sb.append(", ").append(counts(q));
+        lines.add(sb.toString());
+      }
+      return String.join(" | ", lines);
+    });
+    run("MBX-NM-02 a queue that always counts zero still has all its messages delivered", () -> {
+      try (Env e = new Env(1, "0ms")) {
+        ActorRef a = e.sys.actorOf(Props.create(Worker.class, e).withDispatcher("t-disp").withMailbox("uncounted-mailbox"), "w");
+        Block block = new Block();
+        a.tell(block, ActorRef.noSender());
+        block.entered.await();
+        sendAll(a, "a", "b", "c");
+        int counted = ((ActorRefWithCell) a).underlying().numberOfMessages();
+        boolean has = ((ActorRefWithCell) a).underlying().hasMessages();
+        block.release.countDown();
+        awaitUntil(() -> e.log.size() >= 4);
+        return "while held: count=" + counted + " has=" + has + " | processed " + e.log;
+      }
     });
     run("MBX-SQ-01 system queue drains earliest first", () -> {
       Probe m = new Probe();

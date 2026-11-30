@@ -12,6 +12,8 @@ MBX-MQ-03 cleanUp moves everything to the dead-letters queue in order -> source 
 MBX-MQ-04 default queue counts by one over 100 enqueues and dequeues -> unbounded=true multipleConsumer=true bounded=false | countsUp=true ordered=true countsDown=true then null
 MBX-MQ-05 default queue neither loses nor repeats with twenty producers and four consumers -> consumed=10000 distinct=10000 | n=0 has=false
 MBX-MQ-06 the default queue is not a BlockingQueue and has no remainingCapacity -> blockingQueue=false remainingCapacity=false
+MBX-NM-01 every built-in queue counts exactly what it holds -> UnboundedMailbox: n=0 has=false, n=3 has=true, n=2 has=true, n=0 has=false | SingleConsumerOnlyUnboundedMailbox: n=0 has=false, n=3 has=true, n=2 has=true, n=0 has=false | UnboundedDequeBasedMailbox: n=0 has=false, n=3 has=true, n=2 has=true, n=0 has=false | NonBlockingBoundedMailbox: n=0 has=false, n=3 has=true, n=2 has=true, n=0 has=false
+MBX-NM-02 a queue that always counts zero still has all its messages delivered -> while held: count=0 has=true | processed [r:block, r:a, r:b, r:c]
 MBX-SQ-01 system queue drains earliest first -> has=true drain=[Suspend, Resume, Terminate] | after has=false drain=[]
 MBX-SQ-02 sentinel NoMessage closes the system queue -> drain=[Suspend] | afterSentinel has=false drain=[] (actor==null: dropped, not forwarded)
 MBX-TK-01 Mailbox is a plain Runnable, not a ForkJoinTask -> forkJoinTask=false runnable=true

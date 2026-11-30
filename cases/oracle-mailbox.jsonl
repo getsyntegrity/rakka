@@ -44,3 +44,5 @@
 {"name": "mb-0044", "args": ["mailbox-case"], "stdin": "MBX-TQ-09 an enqueue that throws a NoStackTrace without a message: the Error says null"}
 {"name": "mb-0045", "args": ["mailbox-case"], "stdin": "MBX-MQ-04 default queue counts by one over 100 enqueues and dequeues"}
 {"name": "mb-0046", "args": ["mailbox-case"], "stdin": "MBX-MQ-05 default queue neither loses nor repeats with twenty producers and four consumers"}
+{"name": "mb-0047", "args": ["mailbox-case"], "stdin": "MBX-NM-01 every built-in queue counts exactly what it holds"}
+{"name": "mb-0048", "args": ["mailbox-case"], "stdin": "MBX-NM-02 a queue that always counts zero still has all its messages delivered"}
