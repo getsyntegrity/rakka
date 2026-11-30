@@ -2,3 +2,4 @@
 {"name": "si-create-loads", "args": ["silent"], "stdin": "create-loads-application-config"}
 {"name": "si-default-dispatcher", "args": ["silent"], "stdin": "default-dispatcher-config"}
 {"name": "si-config-mailboxes", "args": ["silent"], "stdin": "configured-mailboxes"}
+{"name": "si-provider", "args": ["silent"], "stdin": "provider-selection"}

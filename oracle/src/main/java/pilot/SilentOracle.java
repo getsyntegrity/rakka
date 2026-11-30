@@ -28,6 +28,7 @@ final class SilentOracle {
       case "create-loads-application-config" -> createLoadsApplicationConfig();
       case "default-dispatcher-config" -> defaultDispatcherConfig();
       case "configured-mailboxes" -> configuredMailboxes();
+      case "provider-selection" -> providerSelection();
       default -> throw new IllegalArgumentException("unknown scenario " + name);
     }
     StringBuilder out = new StringBuilder("{\"lines\":[");
@@ -234,6 +235,29 @@ final class SilentOracle {
     } catch (Exception e) {
       LOG.add("default mailbox: " + e.getClass().getSimpleName() + ": " + e.getMessage());
     }
+  }
+
+  private static void provider(String label, String name, String config) {
+    try {
+      ActorSystem system = system(name, config);
+      LOG.add(label + ": created " + ((org.apache.pekko.actor.ExtendedActorSystem) system).provider()
+          .getClass().getSimpleName());
+      terminate(system);
+    } catch (Exception e) {
+      LOG.add(label + ": " + e.getClass().getSimpleName() + ": " + e.getMessage());
+    }
+  }
+
+  /** The class path holds pekko-actor only, as rakka does. */
+  private static void providerSelection() {
+    String key = "pekko.actor.provider = ";
+    String badPath = "\npekko.actor.deployment.\"/a b\".dispatcher = x";
+    for (String value : new String[] {"local", "\"org.apache.pekko.actor.LocalActorRefProvider\"", "remote",
+        "cluster", "\"org.apache.pekko.remote.RemoteActorRefProvider\"", "\"app.NoSuchProvider\""}) {
+      provider(value.replace("\"", ""), "prov", key + value);
+    }
+    provider("remote and a bad name", "a b", key + "remote");
+    provider("remote and a bad deployment path", "prov", key + "remote" + badPath);
   }
 
   private static ActorSystem system(String name, String config) {

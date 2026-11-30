@@ -3134,6 +3134,11 @@ MUTANTS = {
         '.or_else(configured)',
         '.or_else(|| None::<String>)',
         'pekko.actor.mailbox.requirements is ignored (dispatch::configured tests)'),
+    'any-provider-yields-a-local-system': (
+        'src/actor/system_from_config.rs',
+        'check_provider(&settings.provider_selection)?;',
+        'let _ = check_provider(&settings.provider_selection);',
+        'a remote, cluster or unknown provider silently starts a local system (si-provider)'),
     'system-actor-is-made-under-user': (
         'src/actor/system.rs',
         '.system_guardian\n            .get()\n            .expect("initialised")\n            .attach_child',

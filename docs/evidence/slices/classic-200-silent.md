@@ -86,3 +86,22 @@ from it, and the deque requirements resolve. No API signature change.
 
 Mutants registered, not run: `configured-mailbox-id-is-not-read`, `configured-requirement-table-is-not-read`.
 The parity harness and the recorded case `si-config-mailboxes` follow in the next branch.
+
+## 6: `pekko.actor.provider` (AC-CFG-008, `partial`)
+
+| Clause | Pekko | Rakka | Tests | Cases |
+|---|---|---|---|---|
+| `local` and its class name make the local system | `actor/ActorSystem.scala:137-144` | `actor/system_from_config.rs` `check_provider` | `recorded_pekko.rs` | `si-provider` |
+| any other value without its class: `ClassNotFoundException` with the FQCN, after the name check and before the deployer | `ActorSystem.scala:996-1011` | same | same | `si-provider` |
+
+RED: `cargo test -p rakka-actor --test recorded_pekko silent` before the change: `remote: created
+LocalActorRefProvider` where Pekko 2.0.0 (`pekko-actor` only) has `remote: ClassNotFoundException:
+org.apache.pekko.remote.RemoteActorRefProvider`.
+
+Temporary explicit refusal (Q-CFG-31, proposed, not answered): with `pekko-remote` or `pekko-cluster` present Pekko
+would start those providers, and a custom provider class of the application would be loaded. rakka has neither.
+
+API change (incompatible): `actor::CreateError` gains the variant `ClassNotFound(ClassNotFoundError)`; exhaustive
+matches must add it.
+
+Mutant registered, not run: `any-provider-yields-a-local-system`.

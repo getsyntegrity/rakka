@@ -19,6 +19,10 @@ pub struct ClassNotFoundError {
 }
 
 impl ClassNotFoundError {
+    pub(crate) fn new(name: &str) -> ClassNotFoundError {
+        ClassNotFoundError { name: name.into() }
+    }
+
     /// The name that was looked up.
     pub fn name(&self) -> &str {
         &self.name
