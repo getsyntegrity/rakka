@@ -391,8 +391,12 @@ impl InternalActorRef for BubbleWalker {
                 }
             }
         }
+        // the default dispatcher runs the termination callbacks: they shut it down when they are done
+        let callbacks = self.callbacks.get();
         for d in &self.dispatchers {
-            d.shutdown();
+            if !callbacks.is_some_and(|c| c.shuts_down(d)) {
+                d.shutdown();
+            }
         }
     }
     fn is_terminated(&self) -> bool {

@@ -177,3 +177,20 @@ fn a_task_of_a_dispatcher_that_fails_does_not_take_the_thread_with_it() {
     dispatcher.execute(move || ran.send(()).unwrap()).unwrap();
     next(&done);
 }
+
+#[test]
+fn a_termination_callback_can_run_tasks_on_the_dispatcher() {
+    let system = ActorSystem::create("callback-tasks").unwrap();
+    let (tell, told) = channel();
+    let inner = system.clone();
+    system
+        .register_on_termination(move || {
+            let (ran, done) = channel();
+            let accepted = inner.dispatcher().execute(move || ran.send(()).unwrap());
+            let ran = done.recv_timeout(Duration::from_secs(5)).is_ok();
+            tell.send((accepted.is_ok(), ran)).unwrap();
+        })
+        .unwrap();
+    system.terminate();
+    assert_eq!(next(&told), (true, true));
+}
