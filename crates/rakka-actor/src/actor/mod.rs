@@ -11,6 +11,7 @@ pub(crate) mod children;
 mod deploy;
 mod deployer;
 mod errors;
+pub mod execution_context;
 pub mod fault;
 #[cfg(test)]
 pub(crate) mod guardian_failure_tests;

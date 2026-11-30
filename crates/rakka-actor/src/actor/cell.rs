@@ -469,6 +469,21 @@ impl ActorCell {
         self.register_for_execution(false, false).map(drop)
     }
 
+    /// `context.parent`.
+    pub(crate) fn parent_ref(&self) -> ActorRef {
+        self.parent.clone()
+    }
+
+    /// `context.props`.
+    pub(crate) fn props(&self) -> Props {
+        self.props.clone()
+    }
+
+    /// `context.dispatcher`.
+    pub(crate) fn dispatcher(&self) -> Arc<Dispatcher> {
+        self.dispatcher.clone()
+    }
+
     /// The class of the user queue, what `QueueReportingActor` of `ActorMailboxSpec` reports.
     #[cfg(test)]
     pub(crate) fn user_queue_class_name(&self) -> &'static str {

@@ -19,6 +19,16 @@ impl<T: Any> ActorAsAny for T {
     }
 }
 
+/// `Actor.emptyBehavior`: a behavior that handles no message, for [`ActorContext::become_behavior`].
+pub fn empty_behavior<A: Actor>(_: &mut A, _: &mut ActorContext, _: &AnyMessage) -> bool {
+    false
+}
+
+/// `Actor.ignoringBehavior`: a behavior that consumes every message and does nothing with it.
+pub fn ignoring_behavior<A: Actor>(_: &mut A, _: &mut ActorContext, _: &AnyMessage) -> bool {
+    true
+}
+
 /// The actor is not of the type the behavior was written for.
 struct WrongActorType(&'static str);
 
