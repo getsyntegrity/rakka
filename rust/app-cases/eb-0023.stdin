@@ -1,0 +1,1 @@
+EB-23 sub a k; sub b k; sub c k; sub e k; on a unsub b k & unsub c k & sub d k; pub k; pub k

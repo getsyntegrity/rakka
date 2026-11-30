@@ -1634,11 +1634,11 @@ Resumen (cierre documental 2026-10-31): 79 filas, todas `extracted` (las 15 `lis
 
 ### AC-IO-012 — UnsynchronizedByteArrayInputStream (java io): InputStream sobre byte[] sin sincronización, mark/reset/skip
 
-**Contrato observable.** Constructores (data) y (data, offset, length). available = max(eod-offset, 0). mark(readLimit) guarda el offset ignorando el límite; reset vuelve a ese offset; markSupported = true. read() devuelve el byte sin signo o -1 al final. read(dest) y read(dest, off, len) copian min(len, disponible) bytes, devuelven 0 si len==0 y -1 si no queda nada. skip(n): n<0 -> IllegalArgumentException; devuelve min(n, disponible) pero fija offset = offset + n (puede quedar más allá del fin; el siguiente read da -1). close hereda el no-op de InputStream.
+**Contrato observable.** Constructores (data) y (data, offset, length). available = max(eod-offset, 0). mark(readLimit) guarda el offset ignorando el límite; reset vuelve a ese offset; markSupported = true. read() devuelve el byte sin signo o -1 al final. read(dest) y read(dest, off, len) copian min(len, disponible) bytes, devuelven 0 si len==0 y -1 si no queda nada. skip(n): n<0 -> IllegalArgumentException; avanza y devuelve min(n, disponible). close hereda el no-op de InputStream.
 
 **Fuente.** actor/src/main/java/org/apache/pekko/io/UnsynchronizedByteArrayInputStream.java:49-54 (requireNonNegative) ; actor/src/main/java/org/apache/pekko/io/UnsynchronizedByteArrayInputStream.java:55 (checkFromIndexSize) ; actor/src/main/java/org/apache/pekko/io/UnsynchronizedByteArrayInputStream.java:78-102 (constructores) ; actor/src/main/java/org/apache/pekko/io/UnsynchronizedByteArrayInputStream.java:104-107 (available) ; actor/src/main/java/org/apache/pekko/io/UnsynchronizedByteArrayInputStream.java:109-118 (mark/markSupported) ; actor/src/main/java/org/apache/pekko/io/UnsynchronizedByteArrayInputStream.java:120-148 (read y readLocal) ; actor/src/main/java/org/apache/pekko/io/UnsynchronizedByteArrayInputStream.java:175-179 (reset) ; actor/src/main/java/org/apache/pekko/io/UnsynchronizedByteArrayInputStream.java:181-211 (skip)
 
-**Condiciones.** Errores: IllegalArgumentException("offset cannot be negative") / ("length cannot be negative") (:98-99 vía :46-51); NullPointerException("data"/"dest"/"byte array"); IndexOutOfBoundsException("Range [off, off + len) out of bounds for length n") en read por rango (:53-58, formato String.format con %s); IllegalArgumentException("Skipping backward is not supported") (:169); skip con n > Int.MaxValue -> ArithmeticException (Math.toIntExact, :177; derivado, no afirmado).
+**Condiciones.** Errores: IllegalArgumentException("offset cannot be negative") / ("length cannot be negative") (:98-99 vía :46-51); NullPointerException("data"/"dest"/"byte array"); IndexOutOfBoundsException("Range [off, off + len) out of bounds for length n") en read por rango (:53-58, formato String.format con %s); IllegalArgumentException("Skipping backward is not supported") (:169).
 
 **Orden / concurrencia / ciclo de vida.** No es thread-safe (por diseño).
 
@@ -1646,19 +1646,21 @@ Resumen (cierre documental 2026-10-31): 79 filas, todas `extracted` (las 15 `lis
 
 **Equivalente Rust propuesto.** `std::io::Cursor` cubre lectura y seek; mark/reset se emula guardando la posición; no hace falta tipo propio.
 
-**Diferencias observables.** En Rust no hay InputStream; el quirk de skip no se reproduce a menos que un test lo exija.
+**Diferencias observables.** En Rust no hay InputStream; la clase se reproduce como tipo propio (AC-UTIL-022).
 
 **Aserciones.**
-- A1. markSupported es true; read, mark(1), read, reset, read repite el segundo byte (el límite de mark se ignora) — UnsynchronizedByteArrayInputStreamSpec.scala:30-38
-- A2. skip(1) devuelve 1 y el siguiente read es el segundo byte ("b") — UnsynchronizedByteArrayInputStreamSpec.scala:40-44
-- A3. skip(50) sobre 3 bytes devuelve 3 y read -> -1 — UnsynchronizedByteArrayInputStreamSpec.scala:46-51
+- A1. markSupported es true; read, mark(1), read, reset, read repite el segundo byte (el límite de mark se ignora) — UnsynchronizedByteArrayInputStreamSpec.scala:41-50
+- A2. skip(1) devuelve 1 y el siguiente read es el segundo byte ("b") — UnsynchronizedByteArrayInputStreamSpec.scala:51-56
+- A3. skip(50) sobre 3 bytes devuelve 3 y read -> -1 — UnsynchronizedByteArrayInputStreamSpec.scala:57-65
 - A4. Textos de excepciones y offset tras skip — derivada del código UnsynchronizedByteArrayInputStream.java:46-58,166-179; no afirmada por spec
 
 **Oráculo.** No aplica.
 
 **Decisiones.** -
 
-**Estado.** analysis=extracted; impl=pending; validation=pending.
+**Estado.** analysis=extracted; impl=partial; validation=oracle+spec.
+
+**Actualización 2026-11-29.** Texto reanclado a 2.0.0. A1-A4 verificadas; sigue `partial` por Q-UTIL-31 (proposed): las comprobaciones de `null` y «no copia el array» de este tipo (fila afectada de Q-UTIL-31). Evidencia: `docs/evidence/slices/classic-s100-slice7b-int-5.md`.
 
 ### AC-IO-013 — ByteBufferCleaner (java io): liberación explícita de ByteBuffer directo (Java8Cleaner / Java9Cleaner) e isSupported
 
@@ -1987,6 +1989,8 @@ Resumen (cierre documental 2026-10-31): 79 filas, todas `extracted` (las 15 `lis
 
 ### AC-JAPI-005.4 — japi.JAPI (deprecado) y utilidades Java de colecciones/conversión
 
+**Estado en 2.0.0: retirada en upstream** (`impl=removed_upstream`; verificada, instrucción del Owner 2026-11-29; evidencia en la nota de la fila del inventario). El contrato de este bloque describe 1.7.1 y se conserva como historia; las menciones de `impl=pending` que contenga son anteriores.
+
 **Contrato observable.** Clase pública @Deprecated con el único método estático seq(T... ts) que devuelve scala.collection.Seq vía Util.immutableSeq.
 
 **Fuente.** actor/src/main/java/org/apache/pekko/japi/JAPI.java:21-30 (1.7.1)
@@ -2106,6 +2110,8 @@ Resumen (cierre documental 2026-10-31): 79 filas, todas `extracted` (las 15 `lis
 
 ### AC-JAPI-009.1 — TypedActor (clásico, deprecado): proxies JDK; semántica de invocación (void, Future, Option/JOption, valor)
 
+**Estado en 2.0.0: retirada en upstream** (`impl=removed_upstream`; verificada, instrucción del Owner 2026-11-29; evidencia en la nota de la fila del inventario). El contrato de este bloque describe 1.7.1 y se conserva como historia; las menciones de `impl=pending` que contenga son anteriores.
+
 **Contrato observable.** TypedActorInvocationHandler.invoke: toString/equals/hashCode se resuelven localmente contra el ActorRef; otros métodos: MethodCall(method,args): isOneWay (retorno void) -> actor ! m y null; returnsFuture -> ask(actor,m)(timeout).map(NullResponse -> null); returnsJOption/returnsOption -> Await.ready(ask, timeout) y, ante None/NullResponse/AskTimeoutException/TimeoutException, devuelve JOption.none/None; otro -> Await.result(ask,..) y NullResponse -> null. Las excepciones del método se propagan al llamante (reenvía Status.Failure) y el actor también falla (se aplica supervisión).
 
 **Fuente.** actor/src/main/scala/org/apache/pekko/actor/TypedActor.scala:148-167 (1.7.1) (MethodCall) ; actor/src/main/scala/org/apache/pekko/actor/TypedActor.scala:226-228 (1.7.1) (NullResponse) ; actor/src/main/scala/org/apache/pekko/actor/TypedActor.scala:344-372 (1.7.1) (receive del actor) ; actor/src/main/scala/org/apache/pekko/actor/TypedActor.scala:466-499 (1.7.1) (invoke)
@@ -2136,6 +2142,8 @@ Resumen (cierre documental 2026-10-31): 79 filas, todas `extracted` (las 15 `lis
 **Estado.** analysis=extracted; impl=pending; validation=pending.
 
 ### AC-JAPI-009.2 — TypedActor: self/context, hooks de ciclo de vida (PreStart, PostStop, PreRestart, PostRestart, Supervisor, Receiver), reinicio, stop/poisonPill, serialización de MethodCall
+
+**Estado en 2.0.0: retirada en upstream** (`impl=removed_upstream`; verificada, instrucción del Owner 2026-11-29; evidencia en la nota de la fila del inventario). El contrato de este bloque describe 1.7.1 y se conserva como historia; las menciones de `impl=pending` que contenga son anteriores.
 
 **Contrato observable.** TypedActor.self[T]: proxy del actor en curso (ThreadLocal) o IllegalStateException; context: ActorContext o IllegalStateException. El actor interno envuelve cada hook y cada método en withContext (fija self y context). Traits: Supervisor (supervisorStrategy()), PreStart, PostStop, PreRestart(reason, Option[message]), PostRestart(reason), Receiver (onReceive para mensajes no MethodCall). preRestart sin hook detiene a los hijos (no llama postStop). postStop apunta el proxy a deadLetters. stop(proxy)/poisonPill(proxy) devuelven false si no es proxy. MethodCall serializa vía SerializedMethodCall (parámetros con su serializador y manifest).
 
@@ -2168,9 +2176,11 @@ Resumen (cierre documental 2026-10-31): 79 filas, todas `extracted` (las 15 `lis
 
 ### AC-JAPI-009.3 — TypedProps, TypedActorExtension, TypedActorFactory y createActorRefProxy (creación de proxies, interfaces, timeout, dispatcher)
 
+**Estado en 2.0.0: retirada en upstream** (`impl=removed_upstream`; verificada, instrucción del Owner 2026-11-29; evidencia en la nota de la fila del inventario). El contrato de este bloque describe 1.7.1 y se conserva como historia; las menciones de `impl=pending` que contenga son anteriores.
+
 **Contrato observable.** (TypedActor clásico, deprecado desde Akka 2.6.0, `@deprecated("Use 'org.apache.pekko.actor.typed' API.")`.) `TypedProps[T]` es la configuración inmutable y compartible de un TypedActor: `interfaces`, `creator`, `dispatcher` (por defecto `Dispatchers.DefaultDispatcherId`), `deploy`, `timeout: Option[Timeout]` (por defecto `None`), `loader: Option[ClassLoader]`. Fábricas Scala (`apply[T](implementation: Class[T])`, `apply(interface, implementation)`, `apply(interface, creator: => T)`, `apply[T: ClassTag]()`) y constructores Java (clase; `Creator`; interfaz + clase). Modificadores `withDispatcher`, `withDeploy`, `withLoader` (Java con null -> `None`, y Scala con `Option`), `withTimeout` (Java con null -> `None`), `withInterface`, `withoutInterface`, `actorProps()`. `TypedProps.extractInterfaces(clazz)` = `[clazz]` si es interfaz, si no `clazz.getInterfaces`. `TypedActorFactory` (`typedActorOf(props)`, `typedActorOf(props, name)`, `typedActorOf(props, actorRef)`, `stop(proxy)`, `poisonPill(proxy)`, `isTypedActor`, `getActorRefFor`), `TypedActor(system)` extensión (`TypedActorExtension`: `DefaultReturnTimeout` desde `pekko.actor.typed.timeout`, `getActorRefFor`, `isTypedActor`, `createActorRefProxy`, `invocationHandlerFor`) y `TypedActor(context)` / `TypedActor.get(context)` -> `ContextualTypedActorFactory` (los typed actors creados son hijos del contexto).
 
-**Fuente.** actor/src/main/scala/org/apache/pekko/actor/TypedActor.scala:43-113 (1.7.1) (TypedActorFactory) ; actor/src/main/scala/org/apache/pekko/actor/TypedActor.scala:115-143 (1.7.1) (extensión y contexto) ; actor/src/main/scala/org/apache/pekko/actor/TypedActor.scala:526-689 (1.7.1) (TypedProps) ; actor/src/main/scala/org/apache/pekko/actor/TypedActor.scala:691-700 (1.7.1) (ContextualTypedActorFactory) ; actor/src/main/scala/org/apache/pekko/actor/TypedActor.scala:702-774 (1.7.1) (TypedActorExtension, createActorRefProxy 734-757, invocationHandlerFor 762-773) ; actor/src/main/resources/reference.conf:146 (`pekko.actor.typed.timeout = 5s`).
+**Fuente.** actor/src/main/scala/org/apache/pekko/actor/TypedActor.scala:43-113 (1.7.1) (TypedActorFactory) ; actor/src/main/scala/org/apache/pekko/actor/TypedActor.scala:115-143 (1.7.1) (extensión y contexto) ; actor/src/main/scala/org/apache/pekko/actor/TypedActor.scala:526-689 (1.7.1) (TypedProps) ; actor/src/main/scala/org/apache/pekko/actor/TypedActor.scala:691-700 (1.7.1) (ContextualTypedActorFactory) ; actor/src/main/scala/org/apache/pekko/actor/TypedActor.scala:702-774 (1.7.1) (TypedActorExtension, createActorRefProxy 734-757, invocationHandlerFor 762-773) ; actor/src/main/resources/reference.conf:146 (1.7.1) (`pekko.actor.typed.timeout = 5s`; la clave no existe en 2.0.0).
 
 **Precondiciones.** Al menos una interfaz en `props.interfaces` (el proxy JDK se crea con `Proxy.newProxyInstance(loader, interfaces)`; si el `loader` no está definido toma el del primer interfaz); `T <: R` y `R` debe ser una interfaz de las proxiadas. `typedActorOf(props, actorRef)` no crea actor.
 
@@ -2191,7 +2201,7 @@ Resumen (cierre documental 2026-10-31): 79 filas, todas `extracted` (las 15 `lis
 - A4. `typedActorOf(TypedProps[Bar]())` (sólo implementación; `extractInterfaces(Bar)`): `futurePigdog(200 ms)` y `futurePigdog(Zero)` no están completados al volver y producen el mismo resultado — TypedActorSpec.scala:465-473.
 - A5. `TypedProps[StackedImpl]()` con interfaces complejas: `stackable1`="foo", `stackable2`="bar" — TypedActorSpec.scala:475-480.
 - A6. `typedActorOf(TypedProps[Foo](), router)` (proxy sobre un `RoundRobinGroup` de typed actors): se pueden invocar `optionPigdog()` repetidamente; `getActorRefFor(t).path.toStringWithoutAddress` da las rutas de los routees; los cuatro `stop` devuelven true — TypedActorSpec.scala:606-636 (el test sólo escribe `info(..)` y no hace asserts sobre el valor de `optionPigdog`; las aserciones son `isTypedActor` de t1 y t2 y `mustStop`).
-- A7. `pekko.actor.typed.timeout = 5s` es el timeout por defecto — reference.conf:147-152; consumo en TypedActor.scala:715 (`DefaultReturnTimeout`) — *no afirmada por spec* en su valor. El valor 5 s queda confirmado por `DefaultReturnTimeout` (ver A8); el efecto sobre una llamada concreta sigue siendo caracterización propuesta (AC-JAPI-009.1).
+- A7. `pekko.actor.typed.timeout = 5s` es el timeout por defecto — reference.conf:147-152 (1.7.1; la clave no existe en 2.0.0); consumo en TypedActor.scala:715 (`DefaultReturnTimeout`) — *no afirmada por spec* en su valor. El valor 5 s queda confirmado por `DefaultReturnTimeout` (ver A8); el efecto sobre una llamada concreta sigue siendo caracterización propuesta (AC-JAPI-009.1).
 - A8. `props.dispatcher` se aplica al actor creado por `typedActorOf` — *no afirmada por spec* (hipótesis inicial de que no se aplicaba, REFUTADA). Verificada contra el jar publicado 1.7.1 (`ORACLE=jars tools/oracle/run.sh` con un script jshell local no versionado, 2026-10-31; es el cross-check de jars, no el build desde fuente): con `withDispatcher("my-disp")` el método del proxy corre en un hilo `O2-my-disp-5`; sin dispatcher en `O2-pekko.actor.default-dispatcher-4`; con `pekko.actor.internal-dispatcher` en `O2-pekko.actor.internal-dispatcher-2`. Además `isTypedActor(proxy)`=true, `stop(null)`=false y `DefaultReturnTimeout`=`Timeout(5000 milliseconds)` (confirma A7 y A2). El spec "be able to use balancing dispatcher" (TypedActorSpec.scala:482-491; `newFooBar("pooled-dispatcher", ..)` construye con `.withDispatcher`, :278-281) sólo comprueba que 120 llamadas devuelven "Pigdog"+i, no en qué dispatcher corren. No se declara como defecto: pendiente de verificación con oráculo (propuesta: crear typed actor con `withDispatcher("pooled-dispatcher")` y leer `getContext().getDispatcher()` desde dentro).
 - A9. `TypedProps.withTimeout(null)` -> `None`; `withLoader(null)` -> `None`; `withoutInterface` quita las interfaces extraídas — *no afirmada por spec*; derivada de TypedActor.scala:645,659,679-680.
 
