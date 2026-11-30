@@ -39,7 +39,7 @@ impl Serializer for NullSerializer {
         Ok(Arc::new(()))
     }
     fn class_name(&self) -> &str {
-        "org.apache.pekko.serialization.NullSerializer"
+        "org.apache.pekko.serialization.NullSerializer$"
     }
 }
 
