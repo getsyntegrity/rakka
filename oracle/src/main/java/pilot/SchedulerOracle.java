@@ -251,5 +251,9 @@ final class SchedulerOracle {
       }
     });
     registerFixedDelay();
+    run("SCH-CA-01 Cancellable.alreadyCancelled is cancelled, and cancelling it never succeeds", () -> {
+      Cancellable c = Cancellable$.MODULE$.alreadyCancelled();
+      return "isCancelled=" + c.isCancelled() + " " + state(c);
+    });
   }
 }

@@ -160,27 +160,33 @@ pub struct Cancellable(Handle);
 enum Handle {
     /// Sent at once: `NotCancellable`.
     Sent,
+    /// No task at all: [`Cancellable::ALREADY_CANCELLED`].
+    AlreadyCancelled,
     Once(Arc<TimerTask<Delivery>>),
     Repeated(Arc<Repetition>),
 }
 
 impl Cancellable {
+    /// `Cancellable.alreadyCancelled`: it stands for no task, is cancelled and its `cancel` never succeeds.
+    pub const ALREADY_CANCELLED: Cancellable = Cancellable(Handle::AlreadyCancelled);
+
     /// True only for the call that cancelled. For a message scheduled once: false once cancelled, once sent and for a delay
     /// of zero. For a repeated message: true for the first call, even when the repetition had already ended by itself or a
     /// send is under way (which still happens).
     pub fn cancel(&self) -> bool {
         match &self.0 {
-            Handle::Sent => false,
+            Handle::Sent | Handle::AlreadyCancelled => false,
             // the message is dropped here, with no lock held
             Handle::Once(task) => task.cancel().is_some(),
             Handle::Repeated(repetition) => repetition.cancel(),
         }
     }
 
-    /// True only after a successful [`Cancellable::cancel`].
+    /// True only after a successful [`Cancellable::cancel`], and for [`Cancellable::ALREADY_CANCELLED`].
     pub fn is_cancelled(&self) -> bool {
         match &self.0 {
             Handle::Sent => false,
+            Handle::AlreadyCancelled => true,
             Handle::Once(task) => task.is_cancelled(),
             Handle::Repeated(repetition) => repetition.waiting.lock().unwrap().is_none(),
         }

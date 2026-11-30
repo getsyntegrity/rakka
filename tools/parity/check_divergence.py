@@ -3119,6 +3119,11 @@ MUTANTS = {
         'let absent = !st.watched_by.contains(&watcher);',
         'let absent = true;',
         'a second Watch of the same watcher adds and logs it again (watch_protocol_tests, MBX-WA-02)'),
+    'already-cancelled-reports-not-cancelled': (
+        'src/actor/scheduler.rs',
+        'Handle::AlreadyCancelled => true,',
+        'Handle::AlreadyCancelled => false,',
+        '`Cancellable::ALREADY_CANCELLED` says it was not cancelled (sc-0014)'),
 }
 
 # Mutants of the Python tools (tools/parity): killed by the unit tests of the tool, no replay needed.

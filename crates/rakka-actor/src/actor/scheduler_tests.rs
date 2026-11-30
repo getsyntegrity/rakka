@@ -373,6 +373,18 @@ impl Drop for ManualSystem {
 }
 
 #[test]
+fn the_already_cancelled_task_is_cancelled_and_cancelling_it_never_succeeds() {
+    // the values of the recording sc-0014 (SCH-CA-01)
+    let task = Cancellable::ALREADY_CANCELLED;
+    assert!(task.is_cancelled());
+    assert!(!task.cancel());
+    assert!(task.is_cancelled());
+    let copy = task.clone();
+    assert!(!copy.cancel());
+    assert!(copy.is_cancelled());
+}
+
+#[test]
 fn the_scheduler_of_a_system_runs_on_the_clock_and_waiter_injected_into_it() {
     let (driver, time) = Driver::new(0);
     let system =
