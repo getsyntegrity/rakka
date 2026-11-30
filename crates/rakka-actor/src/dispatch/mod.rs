@@ -1,6 +1,7 @@
 //! Dispatch: the thread-pool dispatcher and the internal system messages.
 
 pub mod bounded_node_queue;
+pub(crate) mod configured;
 pub(crate) mod dead_letter_mailbox;
 #[cfg(test)]
 mod default_mailbox_tests;

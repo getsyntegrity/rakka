@@ -104,7 +104,7 @@ impl Settings {
     /// The runtime settings that the configuration decides: `pekko.actor.unstarted-push-timeout`,
     /// `pekko.actor.guardian-supervisor-strategy`, `pekko.actor.debug.lifecycle` and the deployments of
     /// `pekko.actor.deployment` (an invalid one is an error, as at the start of a Pekko system). The dispatcher's keys
-    /// (`parallelism`, `throughput`, `throughput-deadline-time`) are not read yet and keep their defaults (AC-DSP).
+    /// are not read here and keep their defaults: [`ActorSystem::create_from_config`] reads them.
     /// A negative timeout is zero, as the JVM's `tryLock` treats it.
     pub fn from_config(config: &crate::config::Settings) -> Result<Settings, DeployerError> {
         let unstarted_push_timeout = u64::try_from(config.unstarted_push_timeout.as_nanos())
