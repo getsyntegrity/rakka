@@ -19,6 +19,7 @@ mod deploy_cases;
 mod deployer_cases;
 mod deployer_settings_cases;
 mod dynamic_access_cases;
+mod event_bus_cases;
 mod fronteras_cases;
 mod guardian_strategies;
 mod hooked;
@@ -229,6 +230,8 @@ fn main() -> ExitCode {
             }
         }
         "deployer-case" => return oracle_case(&mut out, &input, deployer_cases::rust_lines()),
+        "event-bus-ids" => print_ids(&mut out, event_bus_cases::rust_lines()),
+        "event-bus-case" => return oracle_case(&mut out, &input, event_bus_cases::rust_lines()),
         "scheduler-ids" => print_ids(&mut out, scheduler_cases::rust_ids()),
         "scheduler-case" => {
             return oracle_case_for(&mut out, &input, |wanted| {

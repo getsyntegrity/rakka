@@ -91,6 +91,9 @@ public final class Cli {
       case "deployer-settings-ids" -> System.out.print(String.join("\n", DeployerSettingsOracle.ids()) + "\n");
       case "deployer-settings-all" -> DeployerSettingsOracle.ids().forEach(id -> System.out.println(DeployerSettingsOracle.line(id)));
       case "deployer-settings-case" -> System.out.println(DeployerSettingsOracle.line(oneLine()));
+      case "event-bus-ids" -> System.out.print(String.join("\n", EventBusOracle.ids()) + "\n");
+      case "event-bus-all" -> EventBusOracle.ids().forEach(id -> System.out.println(EventBusOracle.line(id)));
+      case "event-bus-case" -> System.out.println(EventBusOracle.line(oneLine()));
       case "scheduler-ids" -> System.out.print(String.join("\n", SchedulerOracle.ids()) + "\n");
       case "scheduler-all" -> { SchedulerOracle.ids().forEach(id -> System.out.println(SchedulerOracle.line(id))); System.out.flush(); System.exit(0); }
       case "scheduler-case" -> { System.out.println(SchedulerOracle.line(oneLine())); System.out.flush(); System.exit(0); }

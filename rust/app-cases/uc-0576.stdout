@@ -1,0 +1,1 @@
+BU-10 taking back past what was written breaks result -> ok ok ok f f !AssertionError[assertion failed: empty ByteStrings length must be 0, was -2] ok t <> len=0 ok ok 1 <02> len=1

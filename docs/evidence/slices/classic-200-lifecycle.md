@@ -1,6 +1,6 @@
 # Phase 200: system and actor life cycle
 
-Closures under Q-X-25. Independent review: pending (coordinator). Source paths are under
+Closures under Q-X-25. Independent review: PASS (2026-11-30). Source paths are under
 `actor/src/main/scala/org/apache/pekko/`. Expected values: Pekko 2.0.0 through `oracle/run.sh lifecycle` (JDK 17).
 
 ## Slice 1: AC-SYS-005, AC-SYS-006
