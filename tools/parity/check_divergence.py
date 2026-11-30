@@ -3252,6 +3252,18 @@ MUTANTS = {
         'if true {',
         'result of a corrupted builder returns bytes instead of failing (uc-0575, uc-0576)',
     ),
+    'drop-to-tells-nothing': (
+        'src/util/message_buffer.rs',
+        'destination.tell_any(Arc::new(message), None);',
+        'drop(message);',
+        'the dropped messages never reach the destination (uc-0578, uc-0579)',
+    ),
+    'dropped-names-its-destination-as-recipient': (
+        'src/util/message_buffer.rs',
+        'recipient: None,',
+        'recipient: Some(destination.clone()),',
+        'the Dropped of a buffered message is addressed to the destination instead of nobody (uc-0578, uc-0579)',
+    ),
 }
 
 # Mutants of the Python tools (tools/parity): killed by the unit tests of the tool, no replay needed.

@@ -4,8 +4,14 @@
 
 use crate::text_escape::escape_non_ascii_units;
 use crate::xorshift::{Xorshift64, xorshift64_star_next};
+use rakka_actor::actor::ActorRef;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::system::ActorSystem;
+use rakka_actor::event::{Channel, DeadLetter, Dropped};
+use rakka_actor::util::message_buffer::MessageBufferMap;
 use std::hash::{BuildHasher, RandomState};
-use std::sync::Mutex;
+use std::sync::mpsc::{Sender, channel};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use rakka_actor::actor::IllegalArgumentError;
@@ -171,6 +177,89 @@ fn value<T: std::fmt::Display>(r: Result<T, IllegalArgumentError>) -> String {
 fn exception(class: &str, message: &str, cause: Option<String>) -> String {
     let cause = cause.map_or_else(|| "none".to_owned(), |c| format!("[{c}]"));
     ok(format!("class=[{class}] msg=[{message}] cause={cause}"))
+}
+
+/// A value as the drop cases print it.
+fn shown(message: &AnyMessage) -> String {
+    let name = |actor: &Option<ActorRef>| {
+        let name = actor.as_ref().map(|actor| actor.path().name().to_owned());
+        name.unwrap_or_else(|| "noSender".to_owned())
+    };
+    if let Some(letter) = message.downcast_ref::<DeadLetter>() {
+        let (sender, recipient) = (letter.sender.clone(), letter.recipient.clone());
+        let (sender, recipient) = (name(&Some(sender)), name(&Some(recipient)));
+        format!(
+            "DeadLetter({},{sender},{recipient})",
+            shown(&letter.message)
+        )
+    } else if let Some(dropped) = message.downcast_ref::<Dropped>() {
+        let (sender, recipient) = (name(&dropped.sender), name(&dropped.recipient));
+        let message = shown(&dropped.message);
+        format!("Dropped({message},{},{sender},{recipient})", dropped.reason)
+    } else {
+        let text = message.downcast_ref::<&str>().expect("a text");
+        (*text).to_owned()
+    }
+}
+
+struct Records(Sender<String>);
+
+impl Actor for Records {
+    fn receive(&mut self, _: &mut ActorContext, message: &AnyMessage) -> bool {
+        // the receiver is gone once the case has what it prints
+        let _ = self.0.send(shown(message));
+        true
+    }
+}
+
+/// What `MessageBufferMap::drop_to` delivers: to `deadLetters`, as the subscribers of the event stream see it, or to an
+/// ordinary actor. Two messages are buffered, one without a sender.
+fn dropped_to(to_dead_letters: bool) -> String {
+    let system = ActorSystem::create("mb").expect("a system");
+    let mut listeners = Vec::new();
+    let listen = |name: &'static str| {
+        let (seen, lines) = channel();
+        let seen = Mutex::new(seen);
+        let props = Props::new(move || Records(seen.lock().unwrap().clone()));
+        let actor = system.actor_of_named(props, name).expect("a listener");
+        (name, actor, lines)
+    };
+    if to_dead_letters {
+        for (name, channel) in [
+            ("DeadLetter", Channel::DeadLetter),
+            ("AllDeadLetters", Channel::AllDeadLetters),
+        ] {
+            let listener = listen(name);
+            system.event_stream().subscribe(&listener.1, channel);
+            listeners.push(listener);
+        }
+    } else {
+        listeners.push(listen("target"));
+    }
+    let destination = if to_dead_letters {
+        system.dead_letters()
+    } else {
+        listeners[0].1.clone()
+    };
+    let mut map: MessageBufferMap<&str, AnyMessage, Option<ActorRef>> = MessageBufferMap::new();
+    map.append("id", Arc::new("m1"), None);
+    map.append("id", Arc::new("m2"), Some(system.dead_letters()));
+    let count = map.drop_to(&"id", "why", &destination);
+    let mut line = format!("dropped={count} ids={}", map.size());
+    destination.tell("last-message", None);
+    for (name, _, lines) in &listeners {
+        line.push_str(&format!("; {name}:"));
+        loop {
+            let seen = lines.recv_timeout(Duration::from_secs(10)).expect("a line");
+            line.push(' ');
+            line.push_str(&seen);
+            if seen.contains("last-message") {
+                break;
+            }
+        }
+    }
+    system.terminate().wait(Duration::from_secs(10));
+    ok(line)
 }
 
 /// Far more causes than a stack holds frames for.
@@ -445,6 +534,8 @@ pub fn rust_lines_for(only: Option<&str>) -> Vec<(String, String)> {
         "EX-08 ConfigurationException chain of 200000 causes".into(),
         long_chain(chain.java_class(), &chain),
     );
+    case("MB-DL-01 drop to deadLetters".into(), dropped_to(true));
+    case("MB-DL-02 drop to an actor".into(), dropped_to(false));
 
     // ---- Glob (AC-UTIL-016.6), slice P05
     let astral = "\u{1F600}";
