@@ -287,7 +287,7 @@ fn logging_enabled_decides_whether_the_default_log_failure_publishes() {
 }
 
 /// Restarts the child it is not asked about without suspending it first, and stops what fails after that.
-struct RestartsTheWrongChild(Events);
+struct RestartsTheWrongChild(Events, Directive);
 
 impl SupervisorHooks for RestartsTheWrongChild {
     fn decide(&self, _: &mut ActorContext, cause: &Throwable) -> Directive {
@@ -297,7 +297,11 @@ impl SupervisorHooks for RestartsTheWrongChild {
         let message = cause.message().unwrap_or("null");
         let event = format!("decide {} {message}", cause.class());
         self.0.send(event).unwrap();
-        Directive::Stop
+        if cause.class() == "java.lang.AssertionError" {
+            self.1
+        } else {
+            Directive::Stop
+        }
     }
     fn process_failure(
         &self,
@@ -321,7 +325,7 @@ impl SupervisorHooks for RestartsTheWrongChild {
 #[test]
 fn restarting_a_child_that_was_not_suspended_fails_it() {
     let (events_in, events) = channel();
-    let hooks = RestartsTheWrongChild(events_in.clone());
+    let hooks = RestartsTheWrongChild(events_in.clone(), Directive::Stop);
     let office = office(
         "custom-unsuspended",
         hooks,
@@ -332,6 +336,28 @@ fn restarting_a_child_that_was_not_suspended_fails_it() {
     assert_eq!(
         next(&office.events),
         "decide java.lang.AssertionError assertion failed: mailbox must be suspended during restart, status=2"
+    );
+    assert_eq!(next(&office.events), "b stopped");
+}
+
+/// The behavior stack stays cleared after that failure: resumed, the actor fails at its next message, where Pekko reads
+/// `behaviorStack.head` (`ActorCell.scala:609,737-740`; `sup-hooks-restart-unsuspended-resume`).
+#[test]
+fn a_resume_after_that_failure_leaves_the_actor_without_a_behavior() {
+    let (events_in, events) = channel();
+    let hooks = RestartsTheWrongChild(events_in.clone(), Directive::Resume);
+    let office = office(
+        "custom-no-behavior",
+        hooks,
+        &["a", "b"],
+        (events_in, events),
+    );
+    office.children[0].tell("boom", None);
+    assert!(next(&office.events).starts_with("decide java.lang.AssertionError"));
+    office.children[1].tell("ping", None);
+    assert_eq!(
+        next(&office.events),
+        "decide java.util.NoSuchElementException head of empty list"
     );
     assert_eq!(next(&office.events), "b stopped");
 }

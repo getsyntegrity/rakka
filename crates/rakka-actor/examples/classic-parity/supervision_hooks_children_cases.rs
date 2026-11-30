@@ -21,7 +21,8 @@ pub fn run(name: &str, run: &Run, log: &mut Vec<String>) -> Result<(), String> {
         "hooks-death-pact" => death_pact(run, log),
         "hooks-similar-kid" => similar_kid(run, log),
         "hooks-kid-during-restart" => kid_during_restart(run, log),
-        "hooks-restart-unsuspended" => restart_unsuspended(run, log),
+        "hooks-restart-unsuspended" => restart_unsuspended(run, log, "restart-unsuspended"),
+        "hooks-restart-unsuspended-resume" => restart_unsuspended(run, log, "restart-then-resume"),
         _ => Err(format!("unknown scenario {name}")),
     }
 }
@@ -49,11 +50,16 @@ impl Scenario {
 
 impl SupervisorHooks for Scenario {
     fn decide(&self, context: &mut ActorContext, cause: &Throwable) -> Directive {
-        if self.name == "restart-unsuspended" && cause.class() != "java.lang.IllegalStateException"
-        {
+        if self.name.starts_with("restart-") && cause.class() != "java.lang.IllegalStateException" {
             let message = cause.message().unwrap_or("null");
             self.event(format!("decide {} {message}", cause.class()));
-            return Directive::Stop;
+            let resumed =
+                self.name == "restart-then-resume" && cause.is_a("java.lang.AssertionError");
+            return if resumed {
+                Directive::Resume
+            } else {
+                Directive::Stop
+            };
         }
         self.inner.decide(context, cause)
     }
@@ -68,7 +74,7 @@ impl SupervisorHooks for Scenario {
         children: &SupervisedChildren,
     ) {
         match context.child("b") {
-            Some(sibling) if restart && self.name == "restart-unsuspended" => {
+            Some(sibling) if restart && self.name.starts_with("restart-") => {
                 restart_child(&sibling, cause, false);
             }
             _ => self
@@ -207,11 +213,15 @@ fn kid_during_restart(run: &Run, log: &mut Vec<String>) -> Result<(), String> {
 }
 
 /// `restartChild(suspendFirst = false)` for a sibling that did not fail.
-fn restart_unsuspended(run: &Run, log: &mut Vec<String>) -> Result<(), String> {
-    let strategy = Scenario::custom(run, "restart-unsuspended");
+fn restart_unsuspended(run: &Run, log: &mut Vec<String>, name: &'static str) -> Result<(), String> {
+    let strategy = Scenario::custom(run, name);
     run.actor("boss", run.boss(strategy, &["a", "b"]))?;
     let a = run.born()?;
-    run.born()?;
+    let b = run.born()?;
     a.tell("boom", None);
+    if name == "restart-then-resume" {
+        run.take(log, 1)?;
+        b.tell("ping", None);
+    }
     run.take(log, 2)
 }

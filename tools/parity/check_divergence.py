@@ -584,6 +584,9 @@ MUTANTS = {
         'entries.sort_unstable_by_key(|(_, (at, _))| *at);',
         'entries.sort_unstable_by_key(|(_, (at, _))| std::cmp::Reverse(*at));',
         'watchers are notified and watched actors unwatched newest first (unit test only, see UNIT_MUTANTS)'),
+    'a-cleared-behavior-stack-runs-receive': (
+        'src/actor/cell.rs', 'if no_behavior {',
+        'if false {', 'an instance whose behavior stack was cleared runs `receive` instead of failing'),
     # --- slice 3b-3: Escalate ---
     "escalate-resolved-locally": (
         'src/actor/supervision/hooks.rs',
