@@ -3184,6 +3184,11 @@ MUTANTS = {
         'Handle::AlreadyCancelled => true,',
         'Handle::AlreadyCancelled => false,',
         '`Cancellable::ALREADY_CANCELLED` says it was not cancelled (sc-0014)'),
+    'fixed-rate-takes-the-queue-only-once': (
+        'src/actor/scheduler.rs',
+        '            loop {\n                let new = std::mem::take(&mut queue.lock().unwrap().new);\n                if new.is_empty() {\n                    break;\n                }\n                execute(wheel.place(now, new));\n            }\n',
+        '            let new = std::mem::take(&mut queue.lock().unwrap().new);\n            execute(wheel.place(now, new));\n',
+        'a fixed rate that is behind sends one missed message per tick instead of all of them in one pass (SCH-MC-01; unit test only)'),
     'fixed-rate-does-not-make-up-for-lateness': (
         'src/actor/scheduler.rs',
         'let wait = interval_nanos.wrapping_sub(drift).max(1);',
@@ -3319,6 +3324,7 @@ def classify_evaluation(ev):
 # Mutants that the replay cannot see because they need an interleaving of two threads: they are killed by a deterministic
 # unit test (no threads, no sleeps) that the harness runs instead of the replay.
 UNIT_MUTANTS = {
+    "fixed-rate-takes-the-queue-only-once": ("actor::scheduler_tests", "a_fixed_rate_makes_up_for_the_sends_missed_while_the_timer_overslept"),
     "fixed-rate-does-not-make-up-for-lateness": ("actor::scheduler_tests", "a_fixed_rate_makes_up_for_the_sends_missed_while_the_timer_overslept"),
     "repeated-watch-is-logged-again": ("actor::watch_protocol_tests", "a_watcher_is_added_and_removed_once_and_only_that_change_is_logged"),
     "scanning-bus-holds-the-same-subscription-twice": ("event::bus::tests", "subscriptions_that_compare_equal_are_one_and_keep_the_first"),

@@ -191,3 +191,4 @@ slice/classic-s100-close-7b-8	-	-	unit-letters-are-ascii-only,duration-reads-onl
 slice/classic-s100-close-7b-9	-	-	memory-size-beyond-a-long-is-a-bad-value,whole-number-token-stays-a-double (origin-null-bytes-expects-memory-size and three hocon-size mutants re-anchored)	none	not run (Q-X-23); expected to be killed by the co-0379..co-0396 recordings: expected, not executed	PENDING
 slice/classic-s100-close-controls-1	-	-	none (package tooling and documentation)	none	not run (Q-X-23)	PENDING
 slice/classic-s100-close-controls-4	-	-	none (package tooling, documentation and a doc comment)	none	not run (Q-X-23)	PENDING
+slice/classic-s100-close-followups	-	-	fixed-rate-takes-the-queue-only-once	none	not run (Q-X-23); expected to be killed by the SCH-MC-01 unit test: expected, not executed	PENDING
