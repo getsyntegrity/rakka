@@ -3144,6 +3144,16 @@ MUTANTS = {
         'if !(LogLevel::ERROR..=LogLevel::DEBUG).contains(&level) {',
         'if false && !(LogLevel::ERROR..=LogLevel::DEBUG).contains(&level) {',
         'notifyLog of an unsupported level does not throw (la-* LF-NOTIFY-UNSUPPORTED)'),
+    'a-suppressed-message-to-a-missed-selection-is-a-plain-dead-letter': (
+        'src/actor/selection.rs',
+        'if system.events.suppresses(&msg) {',
+        'if false {',
+        'a PoisonPill that a selection cannot deliver is published as a DeadLetter (sdl-selection-*)'),
+    'a-wrapped-suppressed-message-is-dropped': (
+        'src/actor/selection.rs',
+        ' || system.events.suppresses(&dead.message)',
+        '',
+        'a DeadLetter of a suppressed message told to the recipient of a miss publishes nothing (tests/classic_selection_suppressed.rs)'),
     'unhandled-debug-names-the-sender-as-source': (
         'src/event/unhandled_forwarder.rs',
         'log_source: recipient.path().to_string(),',
@@ -3289,6 +3299,7 @@ def classify_evaluation(ev):
 # Mutants that the replay cannot see because they need an interleaving of two threads: they are killed by a deterministic
 # unit test (no threads, no sleeps) that the harness runs instead of the replay.
 UNIT_MUTANTS = {
+    "a-wrapped-suppressed-message-is-dropped": ("test:classic_selection_suppressed", "a_dead_letter_told_to_the_recipient_of_a_miss_publishes_only_a_suppressed_message"),
     "dropped-messages-are-not-among-all-dead-letters": ("test:classic_dropped", "a_dropped_message_reaches_its_own_channel_and_all_dead_letters"),
     "fixed-rate-does-not-make-up-for-lateness": ("actor::scheduler_tests", "a_fixed_rate_makes_up_for_the_sends_missed_while_the_timer_overslept"),
     "repeated-watch-is-logged-again": ("actor::watch_protocol_tests", "a_watcher_is_added_and_removed_once_and_only_that_change_is_logged"),

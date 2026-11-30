@@ -18,7 +18,7 @@ use crate::actor::{
     ActorPath, NumberFormatError, actor_path_extractor, relative_actor_path_elements,
 };
 use crate::dispatch::sysmsg::SystemMessage;
-use crate::event::DeadLetter;
+use crate::event::{DeadLetter, SuppressedDeadLetter};
 use crate::util::glob_matches;
 
 /// `SelectionPathElement`.
@@ -250,8 +250,8 @@ impl fmt::Debug for ActorSelection {
 }
 
 /// What `EmptyLocalActorRef` and `DeadLetterActorRef` do with a selection that ends at them: an `Identify` is answered with no
-/// actor and no sender (not at all once the selection fanned out); anything else is a dead letter addressed to `recipient`. For a suppressed message Pekko publishes a
-/// `SuppressedDeadLetter`; here nothing is published (Q-REF-10, open).
+/// actor and no sender (not at all once the selection fanned out); anything else is a dead letter addressed to `recipient`,
+/// published as a `SuppressedDeadLetter` instead of a `DeadLetter` if it is a `DeadLetterSuppression` (Q-REF-10).
 fn answer_not_found(
     system: &SystemInner,
     recipient: ActorRef,
@@ -268,13 +268,23 @@ fn answer_not_found(
             actor_ref: None,
         };
         asker.tell_any(Arc::new(identity), None);
-    } else if !system.events.suppresses(&msg) {
-        // (without a sender Pekko throws on an `Identify`; here it is published: Q-REF-9, open)
-        system.events.publish_dead_letter(DeadLetter {
-            message: msg,
-            sender: sender.unwrap_or_else(|| system.dead_letters.clone()),
-            recipient,
-        });
+    } else {
+        let sender = sender.unwrap_or_else(|| system.dead_letters.clone());
+        if system.events.suppresses(&msg) {
+            let suppressed = SuppressedDeadLetter {
+                message: msg,
+                sender,
+                recipient,
+            };
+            system.events.publish_suppressed_dead_letter(suppressed);
+        } else {
+            // (without a sender Pekko throws on an `Identify`; here it is published: Q-REF-9, open)
+            system.events.publish_dead_letter(DeadLetter {
+                message: msg,
+                sender,
+                recipient,
+            });
+        }
     }
 }
 
@@ -297,9 +307,12 @@ impl InternalActorRef for EmptyLocalActorRef {
         let (Some(system), Some(me)) = (self.system.upgrade(), self.me.upgrade()) else {
             return;
         };
-        // a `DeadLetter` is never published again (that would loop): only an `Identify` inside it is answered
+        // a `DeadLetter` is never published again (that would loop): of what is inside it, only an `Identify` is answered
+        // and a suppressed message published as such (`specialHandle(d.message, d.sender)`)
         let (msg, sender) = match msg.downcast_ref::<DeadLetter>() {
-            Some(dead) if dead.message.is::<Identify>() => {
+            Some(dead)
+                if dead.message.is::<Identify>() || system.events.suppresses(&dead.message) =>
+            {
                 (dead.message.clone(), Some(dead.sender.clone()))
             }
             Some(_) => return,

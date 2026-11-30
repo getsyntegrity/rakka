@@ -89,3 +89,16 @@ A1-A3 need loggers (AC-EVT-011) and per-actor MDC (AC-EVT-014); A4 needs seriali
 Independent review: AC-CELL-004 and AC-EVT-013.1 pass. Behaviour change: subscribers of `AllDeadLetters` now also receive
 `UnhandledMessage` (and `Dropped`). The root guardian's `logClass` is `LocalActorRefProvider$$anon$2` (`uf-0008`; RED: the
 test printed `LocalActorRef`). `classic_dropped.rs` is registered in `UNIT_MUTANTS`.
+
+## Q-REF-10 (b): suppressed messages a selection cannot deliver
+
+| Pekko `actor/ActorRef.scala` | Rakka `actor/selection.rs` | Test / recorded case |
+|---|---|---|
+| A selection that ends at an `EmptyLocalActorRef` or below `deadLetters`: `SuppressedDeadLetter`, no `DeadLetter` (`:675-686`) | `answer_not_found` | `sdl-selection-missing`, `sdl-selection-dead-letters` (RED: 3 of 3 diverged) |
+| Silent after a fan-out; a pattern that matches nothing is no fan-out (`ActorSelection.scala:243-262`) | the walk | `sdl-selection-wildcard` |
+| A `DeadLetter` told to that ref: only what `specialHandle` takes of its message (`:686-687`) | `EmptyLocalActorRef::tell` | `a_dead_letter_told_to_the_recipient_of_a_miss_..` (RED: a plain dead letter) |
+
+Not touched: system messages sent to an empty ref (`watch` of a missed selection), which another slice owns.
+
+AC-CELL-011: done (independent review pending); its other clauses are in `classic-s100-dead-letters.md`.
+AC-REF-016: partial (Q-EVT-9, Q-REF-7). AC-REF-014: partial (Q-REF-8, Q-REF-9, Q-REF-11; A11).
