@@ -18,7 +18,8 @@ oracle `oracle/src/main/java/pilot/SerializationOracle.java`, 61 cases `se-0001.
 | 009 | default 32 from `serialization-max-nesting-depth` | `reference.conf:827-832` | `registry.rs` | `nesting_beyond_*` |
 
 Not expressible: a non-`Long`/`String` message is a `ClassCastException` without the JVM's message; `null` into these
-serializers (`Long.unbox(null)`, NPE) has no input in Rust and no spec asserts it. A `String` holds no lone surrogate.
+serializers has no input in Rust and no spec asserts it (what Pekko does with it was not recorded; the reviewer may
+decide it belongs to Q-SER-7). A `String` holds no lone surrogate.
 
 ## Dependencies of those rows
 
