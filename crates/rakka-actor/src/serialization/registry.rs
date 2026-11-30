@@ -210,7 +210,7 @@ pub(super) mod tests {
 
     use super::*;
     use crate::actor::props::AnyMessage;
-    use crate::serialization::serializer_factories;
+    use crate::serialization::{SerializationSetup, SerializerDetails, serializer_factories};
 
     /// A serializer with a chosen identifier and name, standing for a user's.
     pub(in crate::serialization) struct Named(pub i32, pub &'static str);
@@ -338,5 +338,28 @@ pub(super) mod tests {
             "{message}"
         );
         assert!(message.contains("] is not unique. It is also used by ["));
+    }
+
+    // SerializationSetupSpec.scala:101-122; Serialization.scala:434-476
+    #[test]
+    fn a_setup_adds_serializers_that_the_configuration_may_name() {
+        let mut types = MessageTypes::new();
+        types.declare("Programmatic", &[]).unwrap();
+        types.declare("Configured", &[]).unwrap();
+        let setup = ActorSystemSetup::empty().with_setup(SerializationSetup::new(|context| {
+            assert_eq!(context.binding_name, "");
+            let serializer: Arc<dyn Serializer> = Arc::new(Named(200, "Code"));
+            vec![SerializerDetails::new(
+                "test",
+                serializer,
+                &["Programmatic", "java.lang.String"],
+            )]
+        }));
+        let overrides = "pekko.actor.serialization-bindings { Configured = test }";
+        let serialization = load(overrides, &setup, types, &[]).unwrap();
+        for class in ["Programmatic", "Configured", "java.lang.String"] {
+            assert_eq!(bound_to(&serialization, class), Some("Code"), "{class}");
+        }
+        assert!(serialization.serializer_by_identifier(200).is_some());
     }
 }
