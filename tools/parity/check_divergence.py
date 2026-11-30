@@ -3114,6 +3114,11 @@ MUTANTS = {
         'is_suspended: self.status.is_suspended(),',
         'is_suspended: false,',
         'the internal mailbox view says a suspended actor is not (mailbox_view_tests; unit test only)'),
+    'repeated-watch-is-logged-again': (
+        'src/actor/cell.rs',
+        'let absent = !st.watched_by.contains(&watcher);',
+        'let absent = true;',
+        'a second Watch of the same watcher adds and logs it again (watch_protocol_tests, MBX-WA-02)'),
 }
 
 # Mutants of the Python tools (tools/parity): killed by the unit tests of the tool, no replay needed.
@@ -3234,6 +3239,7 @@ def classify_evaluation(ev):
 # Mutants that the replay cannot see because they need an interleaving of two threads: they are killed by a deterministic
 # unit test (no threads, no sleeps) that the harness runs instead of the replay.
 UNIT_MUTANTS = {
+    "repeated-watch-is-logged-again": ("actor::watch_protocol_tests", "a_watcher_is_added_and_removed_once_and_only_that_change_is_logged"),
     "input-stream-copies-the-bytes-handed-over": ("util::byte_string::streams", "a_stream_over_handed_over_bytes_reads_the_same_allocation"),
     "mailbox-view-never-says-suspended": ("actor::mailbox_view_tests", "a_suspended_actor_keeps_its_messages_and_says_it_is_suspended"),
     "no-stack-trace-is-not-inherited": ("actor::fault::tests", "the_kill_and_the_death_pact_are_no_stack_traces_beside_their_superclasses"),
