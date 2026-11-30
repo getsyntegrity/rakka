@@ -10,7 +10,7 @@ Filas ya `done` en esta unidad (no se reabren): AC-CELL-001, AC-CELL-005, AC-CEL
 
 ## Prerrequisitos
 
-- Spec 12 `AC-SUP-1` (`12-ac-sup-1.md`), por las filas AC-SUP-004. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
+- Spec 12 `AC-SUP-1` (`12-ac-sup-1.md`), por las filas AC-SUP-004, AC-SUP-015. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 05 `AC-MBX-1` (`05-ac-mbx-1.md`), por las filas AC-MBX-001, AC-MBX-002, AC-MBX-003, AC-MBX-016.
 - Spec 08 `AC-EVT-1` (`08-ac-evt-1.md`), por las filas AC-EVT-010.
 - Spec 04 `AC-REF-1` (`04-ac-ref-1.md`), por las filas AC-REF-002, AC-REF-018, AC-REF-019, AC-REF-020.
@@ -22,7 +22,7 @@ Filas ya `done` en esta unidad (no se reabren): AC-CELL-001, AC-CELL-005, AC-CEL
 Decisiones:
 
 - Bloqueantes: ninguna.
-- Propuestas aún sin decisión del Owner: `Q-CELL-12`, `Q-CELL-13`, `Q-CELL-14`, `Q-CELL-3`, `Q-CELL-4`, `Q-CELL-5`, `Q-DSP-8`, `Q-EVT-8`, `Q-MBX-11`, `Q-MBX-17`, `Q-REF-10`, `Q-REF-2`, `Q-REF-5`, `Q-REF-6`, `Q-SUP-10`, `Q-SUP-11`.
+- Propuestas aún sin decisión del Owner: `Q-CELL-12`, `Q-CELL-13`, `Q-CELL-14`, `Q-CELL-3`, `Q-CELL-4`, `Q-CELL-5`, `Q-DSP-8`, `Q-EVT-8`, `Q-MBX-11`, `Q-MBX-17`, `Q-REF-2`, `Q-REF-5`, `Q-REF-6`, `Q-SUP-10`.
 - Regla: una fila con decisión abierta se implementa hasta donde el contrato no depende de ella y queda `partial`; nunca se cierra sobre una recomendación no aceptada.
 
 ## Estrategia de oráculo y procedencia
@@ -83,7 +83,7 @@ Filas: AC-CELL-029, AC-CELL-030, AC-CELL-031. Contratos y aserciones: `docs/inve
 | AC-CELL-002.1 | Creación: Create como primer mensaje de sistema, instanciación y preStart | fábrica de Props ejecutada en la tarea del actor durante Create; `pre_start` tras… | actor-tests/src/test/scala/org/apache/pekko/actor/ActorLifeCycleSpec.scala:49-82 ;… | Q-CELL-4, Q-CELL-8 |
 | AC-CELL-002.2 | Creación: fallos del constructor o de preStart → ActorInitializationException | panic/Err en la fábrica o en pre_start → `ActorInitializationError { actor, message,… | actor-tests/src/test/scala/org/apache/pekko/actor/SupervisorSpec.scala:548-572 ;… | Q-CELL-9, Q-REF-2, Q-SUP-3, Q-X-5 |
 | AC-CELL-003 | Procesamiento de mensajes uno a la vez; AutoReceivedMessage antes del receive… | tarea por actor que drena el mailbox; `&mut self` garantiza exclusión | actor-tests/src/test/scala/org/apache/pekko/actor/dispatch/ActorModelSpec.scala:312-345… | Q-MBX-11, Q-X-4 |
-| AC-CELL-004 | unhandled(): Terminated → DeathPactException; resto → UnhandledMessage en… | resultado `Unhandled` → la celda llama `actor.unhandled(msg)` | actor-tests/src/test/scala/org/apache/pekko/actor/DeathWatchSpec.scala:215-244 ;… | Q-CELL-11, Q-EVT-8 |
+| AC-CELL-004 | unhandled(): Terminated → DeathPactException; resto → UnhandledMessage en… | resultado `Unhandled` → la celda llama `actor.unhandled(msg)` | actor-tests/src/test/scala/org/apache/pekko/actor/DeathWatchSpec.scala:215-244 ;… | Q-CELL-11, Q-EVT-8, Q-X-30 |
 | AC-CELL-007.1 | Restart 1/4: Recreate, suspensión y preRestart de la instancia vieja | estado de celda `Restarting{cause}`; `fault_recreate(cause)` | actor-tests/src/test/scala/org/apache/pekko/actor/ActorLifeCycleSpec.scala:49-82 ;… | Q-CELL-6, Q-DW-5, Q-SUP-10, Q-SUP-3, Q-X-5 |
 | AC-CELL-007.3 | Restart 3/4: nueva instancia, postRestart y reinicio de hijos sobrevivientes | `finish_recreate(cause)` | actor-tests/src/test/scala/org/apache/pekko/actor/SupervisorTreeSpec.scala:27-45 ;… | Q-DSP-8, Q-X-21 |
 | AC-CELL-007.4 | Restart 4/4: fallo en postRestart o constructor → PostRestartException | `PostRestartError { actor, cause, original_cause }` | actor-tests/src/test/scala/org/apache/pekko/actor/SupervisorSpec.scala:421-460 | Q-DSP-8, Q-DW-5, Q-SUP-11, Q-SUP-3, Q-X-23, Q-X-5 |
