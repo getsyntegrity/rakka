@@ -1920,28 +1920,61 @@ impl ActorCell {
         let _cancelled = self.st.lock().unwrap().terminated_queued.remove(subject);
     }
 
+    /// `addWatcher` (`DeathWatch.scala:183-198`): the `Watch` system message. Exactly one of its two parties is this actor.
     fn add_watcher(self: &Arc<Self>, watchee: ActorRef, watcher: ActorRef) {
         let me = self.self_ref();
         let (watchee_self, watcher_self) = (watchee == me, watcher == me);
         if watchee_self && !watcher_self {
-            let mut st = self.st.lock().unwrap();
-            if !st.watched_by.contains(&watcher) {
-                st.watched_by.push(watcher);
+            let added = {
+                let mut st = self.st.lock().unwrap();
+                let absent = !st.watched_by.contains(&watcher);
+                if absent {
+                    st.watched_by.push(watcher.clone());
+                }
+                absent
+            };
+            if added && self.system.settings.debug_lifecycle {
+                self.publish_lifecycle(&format!("now watched by {watcher:?}"));
             }
         } else if !watchee_self && watcher_self {
             self.watch(&watchee, None);
+        } else {
+            self.publish_illegal_watch("Watch", &watchee, &watcher);
         }
-        // anything else is a bug in Pekko ("illegal Watch") and is ignored here
     }
 
+    /// `remWatcher` (`DeathWatch.scala:201-216`): the `Unwatch` system message.
     fn rem_watcher(self: &Arc<Self>, watchee: ActorRef, watcher: ActorRef) {
         let me = self.self_ref();
         let (watchee_self, watcher_self) = (watchee == me, watcher == me);
         if watchee_self && !watcher_self {
-            self.st.lock().unwrap().watched_by.retain(|w| w != &watcher);
+            let removed = {
+                let mut st = self.st.lock().unwrap();
+                let before = st.watched_by.len();
+                st.watched_by.retain(|w| w != &watcher);
+                st.watched_by.len() < before
+            };
+            if removed && self.system.settings.debug_lifecycle {
+                self.publish_lifecycle(&format!("no longer watched by {watcher:?}"));
+            }
         } else if !watchee_self && watcher_self {
             self.unwatch(&watchee);
+        } else {
+            self.publish_illegal_watch("Unwatch", &watchee, &watcher);
         }
+    }
+
+    /// The `Warning` for a `Watch`/`Unwatch` that names this actor in both places or in neither.
+    fn publish_illegal_watch(&self, kind: &str, watchee: &ActorRef, watcher: &ActorRef) {
+        let me = self.self_ref();
+        let warning = WarningEvent {
+            log_source: self.path.to_string(),
+            log_class: self.log_class(),
+            message: Some(format!(
+                "BUG: illegal {kind}({watchee:?},{watcher:?}) for {me:?}"
+            )),
+        };
+        self.publish_unguarded(|events| events.publish_warning(warning));
     }
 
     // ---- children lookup ----
