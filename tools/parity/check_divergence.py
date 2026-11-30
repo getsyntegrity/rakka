@@ -3270,6 +3270,12 @@ MUTANTS = {
         'self.buffer.extend_from_slice(&bytes);',
         'a negative putLongPart takes back bytes of an added array (uc-0580)',
     ),
+    'drop-to-sends-from-the-destination': (
+        'src/util/message_buffer.rs',
+        'destination.tell_any(Arc::new(message), None);',
+        'destination.tell_any(Arc::new(message), Some(destination.clone()));',
+        'drop_to names a sender where Pekko sends with none (uc-0579 prints the sender)',
+    ),
 }
 
 # Mutants of the Python tools (tools/parity): killed by the unit tests of the tool, no replay needed.

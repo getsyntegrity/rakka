@@ -24,4 +24,8 @@ New public API, additive: `event::Dropped { message, reason, sender: Option<Acto
 this row needs no channel. When both meet, keep `recipient: Option<ActorRef>` (this row needs `noSender`) and the channel
 and publisher of that branch.
 
+Review finding (applied): the cases did not assert that `drop_to` sends without a sender. Both now print the sender each
+listener sees (`from deadLetters`), recorded again from the JVM. Characterization: the replay passed without a code
+change.
+
 The other differences of the row are unchanged (`head()` is an `Option`; Q-UTIL-15 (b) for an absent id).

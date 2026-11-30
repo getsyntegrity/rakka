@@ -13,6 +13,8 @@ overflow). The JVM builds, walks and discards it.
 RED (`cargo test -p rakka-actor --lib pekko_exception`, then `--test recorded_pekko recorded_util_core`), before the
 change: `fatal runtime error: stack overflow, aborting`. GREEN: 4 passed and 1 passed.
 
-Limits: a chain that alternates these types with a wrapper type of the user, link by link, is still dropped one stack
-frame per wrapper. `{:#?}` now writes the same single line as `{:?}` (a change of text, not of signature); the types now
+Limits: only a cause that is itself a `PekkoException` or a `ConfigurationException` is taken apart. A chain linked
+through any other type still drops (and formats) one stack frame per link and still overflows at 1 000 000 links: for
+example when each cause is an `Arc<PekkoException>`, a `Box<PekkoException>` or a `SettingsError` that wraps the next
+exception, or a wrapper type of the user. `{:#?}` now writes the same single line as `{:?}` (a change of text, not of signature); the types now
 implement `Drop`. No consumer in the repository depends on either.

@@ -197,3 +197,4 @@ slice/classic-s100-divergent-2	-	-	cause-chain-is-dropped-by-recursion,cause-cha
 slice/classic-s100-divergent-3	-	-	negative-put-long-part-writes-nothing,corrupted-builder-accepts-writes,corrupted-builder-result-succeeds	none	not run (Q-X-23); expected to be killed by uc-0575..uc-0577 and a unit test: expected, not executed	PENDING
 slice/classic-s100-divergent-4	-	-	drop-to-tells-nothing,dropped-names-its-destination-as-recipient	none	not run (Q-X-23); expected to be killed by uc-0578/uc-0579: expected, not executed	PENDING
 slice/classic-s100-divergent-3-review	-	-	added-array-goes-to-the-temporary-array	none	not run (Q-X-23); expected to be killed by uc-0580: expected, not executed	PENDING
+slice/classic-s100-divergent-4-review	-	-	drop-to-sends-from-the-destination	none	not run (Q-X-23); expected to be killed by uc-0579: expected, not executed	PENDING

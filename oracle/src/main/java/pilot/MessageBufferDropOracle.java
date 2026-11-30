@@ -89,7 +89,10 @@ final class MessageBufferDropOracle {
 
     @Override
     public Receive createReceive() {
-      return receiveBuilder().matchAny(message -> seen.add(show(message, getContext().getSystem()))).build();
+      return receiveBuilder()
+          .matchAny(message -> seen.add(show(message, getContext().getSystem()) + " from "
+              + show(getSender(), getContext().getSystem())))
+          .build();
     }
   }
 }

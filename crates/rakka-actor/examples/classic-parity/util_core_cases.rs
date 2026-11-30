@@ -205,9 +205,11 @@ fn shown(message: &AnyMessage) -> String {
 struct Records(Sender<String>);
 
 impl Actor for Records {
-    fn receive(&mut self, _: &mut ActorContext, message: &AnyMessage) -> bool {
+    fn receive(&mut self, context: &mut ActorContext, message: &AnyMessage) -> bool {
+        let sender = context.sender();
         // the receiver is gone once the case has what it prints
-        let _ = self.0.send(shown(message));
+        let line = format!("{} from {}", shown(message), sender.path().name());
+        let _ = self.0.send(line);
         true
     }
 }
