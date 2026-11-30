@@ -55,6 +55,50 @@ final class ConfigOriginOracle {
     {"deploy", "dispatcher = ${RAKKA_ENV_TEXT}\nmailbox = plain"},
     {"deploy", "dispatcher = d\nmailbox = p-${RAKKA_ENV_TEXT}\no { l = [v, [q${RAKKA_ENV_TEXT}]] }"},
     {"deploy", "dispatcher = d\nmailbox = m\no { l = [v] }"},
+    // getBytes and getMemorySize of numbers and of strings that hold one, at and beyond the limits of a long (AC-CFG-017.3)
+    {"bytes", "x = 9223372036854775807"}, {"bytes", "x = 9223372036854775808"}, {"bytes", "x = -9223372036854775809"},
+    {"bytes", "x = 100000000000000000000"}, {"bytes", "x = \"9223372036854775808\""}, {"bytes", "x = 1e19"},
+    {"bytes", "x = -1"}, {"bytes", "x = \"-1\""}, {"bytes", "x = -1.5"}, {"bytes", "x = 1.9"}, {"bytes", "x = \"1.9\""},
+    {"bytes", "x = \"1e3\""}, {"bytes", "x = \"NaN\""}, {"bytes", "x = \" 12 \""}, {"bytes", "x = \"0x1p4\""},
+    {"bytes", "x = \"12d\""}, {"bytes", "x = true"}, {"bytes", "x = [1]"}, {"bytes", "x = {a:1}"}, {"bytes", "x = \"\""},
+    {"bytes", "x = 9223372036854775808 B"}, {"bytes", "x = -9223372036854775809 B"},
+    {"memory", "x = 9223372036854775808"}, {"memory", "x = -1"}, {"memory", "x = \"-1\""}, {"memory", "x = -1.5"},
+    {"memory", "x = 1.9"}, {"memory", "x = -0.5"}, {"memory", "x = true"},
+    // the neighbouring number getters
+    {"long", "x = 9223372036854775808"}, {"long", "x = \"-9223372036854775809\""}, {"int", "x = 9223372036854775808"},
+    {"ilist", "x = [9223372036854775808]"}, {"double", "x = 9223372036854775808"},
+    {"dur", "x = 9223372036854775807"}, {"dur", "x = 9223372036854775808"}, {"dur", "x = \"9223372036854775808\""},
+    {"dur", "x = -9223372036854775809"}, {"dur", "x = 9223372036854775808 ms"}, {"dur", "x = 1e19"},
+    {"dur", "x = true"},
+    // numbers as Java reads them from a string (AC-CFG-017.3, independent review)
+    {"long", "x = \"\u0661\u0662\""}, {"long", "x = \u0661"}, {"int", "x = \"\uff19\""}, {"long", "x = \"+\u096b\""},
+    {"double", "x = \"\uff19\""}, {"double", "x = \"\uff19.5\""}, {"bytes", "x = \"\uff19\""}, {"bytes", "x = \"\uff19 KiB\""},
+    {"bytes", "x = \"1.\uff19 KiB\""}, {"bytes", "x = \"1e\uff12 B\""}, {"memory", "x = \"\uff19\""}, {"dur", "x = \"\uff19 s\""},
+    {"long", "x = 0x1p9223372036854775808"}, {"long", "x = \"-0x1p9223372036854775808\""}, {"long", "x = \"0x1p-9223372036854775808\""},
+    {"double", "x = \"0x0p99999999999999999999\""}, {"double", "x = \"0xc5c484ddcee511p-1079\""},
+    {"double", "x = \"0x100000000000000000000000000000000000000p-150\""},
+    {"double", "x = \"0x1.00000000000008000000000000000000000001p0\""}, {"double", "x = \"0x1.00000000000008p0\""},
+    {"double", "x = \"0x1.00000000000018p0\""}, {"double", "x = \"0x1.fffffffffffff8p1023\""},
+    {"long", "x = \"0x1.fffffffffffff7ffffffffffffffffffffp62\""}, {"double", "x = \"1e99999999999999999999\""},
+    // durations, units, exponents and doubles (AC-CFG-017.2 and .3, independent review)
+    {"dur", "x = \"-0x0p0\""}, {"dur", "x = 0x1p-1074"}, {"dur", "x = \"0x1p4 s\""}, {"dur", "x = \"\\u000112\""},
+    {"dur", "x = \"12\\u0001\""}, {"dur", "x = \"12 \\u0001s\""}, {"dur", "x = \"\\u000112 s\""}, {"dur", "x = \"\\u001c12\""},
+    {"dur", "x = \"\\u008512\""}, {"dur", "x = \"\\ufeff12\""}, {"bytes", "x = \"\\u001c12 B\""}, {"bytes", "x = \"\\u008512 B\""},
+    {"bytes", "x = \"\\ufeff12 B\""}, {"bytes", "x = \"5 \u00b5s\""}, {"dur", "x = \"5 \u00b5s\""}, {"bytes", "x = \"1 \u6f22\""},
+    {"bytes", "x = \"1 \u0345\""}, {"bytes", "x = \"1 \u2160\""}, {"bytes", "x = \"\uff4b\""}, {"dur", "x = \"5 \uff53\""},
+    {"bytes", "x = \"189985e-1000000000000 B\""}, {"memory", "x = \"189985e-1000000000000 B\""}, {"bytes", "x = \"1e-2147483648 B\""},
+    {"bytes", "x = \"0.0e2147483648 B\""}, {"bytes", "x = \"1.5e-2147483647 B\""}, {"bytes", "x = \"0e-2147483647 B\""},
+    {"bytes", "x = \"1e10001 B\""}, {"memory", "x = 46E"}, {"memory", "x = 8E"}, {"memory", "x = \"8 EiB\""}, {"memory", "x = \"-46E\""},
+    {"memory", "x = 7E"}, {"double", "x = -0.0"}, {"double", "x = -0.0e0"}, {"double", "x = \"-0.0\""}, {"double", "x = 5e18"},
+    {"long", "x = -0.0"}, {"str", "x = -0.0"},
+    // the raw white space around unquoted tokens and path expressions (AC-CFG-017.2, .4, .5 and AC-UTIL-002.4): U+001C to
+    // U+001F and U+FEFF are white space, U+0085 is not
+    {"bool", "x = on\u001c"}, {"bool", "x = true\u001f"}, {"bool", "x = \u001con"}, {"bool", "x = on\u0085"},
+    {"bool", "x = \u0085on"}, {"bool", "x = off﻿"}, {"str", "x = infinite\u001c"}, {"str", "x = infinite\u0085"},
+    {"str", "x = unlimited\u001f"}, {"str", "x = \u001eoff"}, {"dur", "x = 12\u0085"}, {"dur", "x = 12\u001c"},
+    {"dur", "x = 5s\u001f"}, {"dur", "x = \u001d5 s"}, {"dur", "x = \u00855s"}, {"int", "y = 1\nx = ${\u001cy}"},
+    {"int", "y = 1\nx = ${y\u001f}"}, {"int", "y = 1\nx = ${y\u0085}"}, {"str", "x = a﻿"}, {"str", "x = a\u001cb"},
+    {"int", "x\u001c = 7"}, {"str", "x = \"a\"\u001c\"b\""},
   };
 
   private static String call(String getter, String hocon) {
@@ -87,7 +131,8 @@ final class ConfigOriginOracle {
 
   static List<String> ids() {
     List<String> ids = new ArrayList<>();
-    for (String[] c : CASES) ids.add(UtilCoreOracle.esc(c[0] + " | " + c[1]));
+    // the backslash of a HOCON escape is itself escaped, so that unesc gives the document back
+    for (String[] c : CASES) ids.add(UtilCoreOracle.esc((c[0] + " | " + c[1]).replace("\\u", "\\u005Cu")));
     return ids;
   }
 

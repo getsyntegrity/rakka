@@ -3,8 +3,8 @@
 //! actor to hold messages in, and a map from an id to such a buffer. Neither is thread safe (by
 //! contract in Pekko too).
 //!
-//! The sender is generic (`R`) until `ActorRef` is wired to the buffer; Pekko's `(null, null)` for the
-//! head of an empty buffer is `None`.
+//! The sender is generic (`R`); a map of actor messages and senders delivers to a reference with
+//! [`MessageBufferMap::drop_to`]. Pekko's `(null, null)` for the head of an empty buffer is `None`.
 //!
 //! Difference authorised by the Owner (Q-UTIL-15 (b)): `MessageBufferMap::drop` of an id that was
 //! never added returns 0 and sends nothing; Pekko 2.0.0 throws `NullPointerException` there (measured
@@ -12,6 +12,11 @@
 
 use std::collections::{HashMap, VecDeque};
 use std::hash::Hash;
+use std::sync::Arc;
+
+use crate::actor::actor_ref::ActorRef;
+use crate::actor::props::AnyMessage;
+use crate::event;
 
 /// What `MessageBufferMap::drop` publishes for every buffered message: `Dropped(message, reason,
 /// sender, noSender)`.
@@ -111,6 +116,23 @@ impl<I, M, R> Default for MessageBufferMap<I, M, R> {
             buffers: HashMap::new(),
             no_buffer: MessageBuffer::empty(),
         }
+    }
+}
+
+impl<I: Eq + Hash> MessageBufferMap<I, AnyMessage, Option<ActorRef>> {
+    /// `drop(id, reason, deadLetters)`: [`MessageBufferMap::drop`] telling `destination` an [`event::Dropped`], without
+    /// sender and addressed to nobody, for each buffered message. With `deadLetters` as the destination, the subscribers
+    /// of the event stream receive a dead letter that carries it.
+    pub fn drop_to(&mut self, id: &I, reason: &str, destination: &ActorRef) -> usize {
+        self.drop(id, reason, |dropped| {
+            let message = event::Dropped {
+                message: dropped.message,
+                reason: dropped.reason,
+                sender: dropped.sender,
+                recipient: None,
+            };
+            destination.tell_any(Arc::new(message), None);
+        })
     }
 }
 
