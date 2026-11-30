@@ -16,6 +16,7 @@ use crate::actor::selection::ActorSelection;
 use crate::actor::supervision::{
     Directive, OneForOneStrategy, SupervisorStrategies, SupervisorStrategy,
 };
+use crate::actor::termination::TerminationCallbacks;
 use crate::actor::{ActorError, ErrorClass};
 use crate::actor::{ActorPath, Address, Deployer, DeployerError};
 use crate::dispatch::dead_letter_mailbox::DeadLetterMailbox;
@@ -42,7 +43,7 @@ impl<T: Clone> Promise<T> {
     }
 
     /// `trySuccess`: idempotent.
-    fn complete(&self, v: T) {
+    pub(crate) fn complete(&self, v: T) {
         let mut g = self.value.lock().unwrap();
         if g.is_none() {
             *g = Some(v);
@@ -148,7 +149,7 @@ pub(crate) struct SystemInner {
     pub dead_letters: ActorRef,
     /// `Mailboxes.deadLetterMailbox`: where a closed mailbox sends its user and system messages.
     pub dead_letter_mailbox: DeadLetterMailbox,
-    termination: TerminationFuture,
+    termination: Arc<TerminationCallbacks>,
     terminating: AtomicBool,
     /// `settings` of a system created from a configuration.
     pub(crate) config_settings: OnceLock<Box<crate::config::Settings>>,
@@ -297,8 +298,8 @@ pub(crate) struct BubbleWalker {
     /// while it is pending the walker is walking (`isWalking`) and handles messages.
     pub(crate) cause_of_termination: Arc<Promise<Result<Terminated, Throwable>>>,
     dispatchers: Vec<Arc<Dispatcher>>,
-    /// Closed before `whenTerminated` completes (`registerOnTermination(stopScheduler())`).
-    scheduler: OnceLock<Arc<Scheduler>>,
+    /// What runs between `terminationPromise` and `whenTerminated` (a walker made alone, in tests, has none).
+    callbacks: OnceLock<Arc<TerminationCallbacks>>,
     /// Where the provider's `log.error` goes (a walker made alone, in tests, logs nowhere).
     events: OnceLock<Arc<EventStream>>,
     pub(crate) root: OnceLock<ActorRef>,
@@ -318,7 +319,7 @@ impl BubbleWalker {
             termination,
             cause_of_termination: Promise::new(),
             dispatchers,
-            scheduler: OnceLock::new(),
+            callbacks: OnceLock::new(),
             events: OnceLock::new(),
             root: OnceLock::new(),
             #[cfg(test)]
@@ -383,15 +384,19 @@ impl InternalActorRef for BubbleWalker {
                 existence_confirmed: true,
                 address_terminated: true,
             }));
-            if let Some(scheduler) = self.scheduler.get() {
-                scheduler.close();
-            }
             if let Some(outcome) = self.cause_of_termination.wait(Duration::ZERO) {
-                self.termination.complete(outcome);
+                self.termination.complete(outcome.clone());
+                if let Some(callbacks) = self.callbacks.get() {
+                    callbacks.provider_terminated(outcome);
+                }
             }
         }
+        // the default dispatcher runs the termination callbacks: they shut it down when they are done
+        let callbacks = self.callbacks.get();
         for d in &self.dispatchers {
-            d.shutdown();
+            if !callbacks.is_some_and(|c| c.shuts_down(d)) {
+                d.shutdown();
+            }
         }
     }
     fn is_terminated(&self) -> bool {
@@ -547,7 +552,8 @@ impl ActorSystem {
             dispatcher.clone(),
             TimerHooks::new(clock, waiter),
         ));
-        let termination = Promise::new();
+        let termination =
+            TerminationCallbacks::new(dispatcher.clone(), scheduler.clone(), events.clone());
         let dead_letters = ActorRef(Arc::new_cyclic(|me| DeadLetters {
             path: root_path.new_child("deadLetters", 0),
             events: events.clone(),
@@ -581,10 +587,10 @@ impl ActorSystem {
         // rootGuardian, supervised by the bubble walker
         let bubble = Arc::new(BubbleWalker::new(
             root_path.new_child("bubble-walker", 0),
-            termination,
+            Promise::new(),
             vec![dispatcher, internal_dispatcher.clone()],
         ));
-        bubble.scheduler.set(scheduler).ok();
+        bubble.callbacks.set(termination).ok();
         bubble.events.set(sys.events.clone()).ok();
         #[cfg(test)]
         sys.walker.set(bubble.clone()).ok();
@@ -768,9 +774,22 @@ impl ActorSystem {
         self.when_terminated()
     }
 
-    /// `system.whenTerminated`.
+    /// `system.whenTerminated`: completes once the system terminated and every callback of
+    /// [`register_on_termination`](Self::register_on_termination) ran.
     pub fn when_terminated(&self) -> TerminationFuture {
-        self.0.termination.clone()
+        self.0.termination.done()
+    }
+
+    /// `system.registerOnTermination`: `callback` runs, on the default dispatcher, once every actor stopped and before
+    /// [`when_terminated`](Self::when_terminated) completes. Callbacks run one at a time, the last registered first; one
+    /// that panics is reported and the rest still run.
+    ///
+    /// Once the system terminated, so also from a callback, this is `RejectedExecutionException`.
+    pub fn register_on_termination(
+        &self,
+        callback: impl FnOnce() + Send + 'static,
+    ) -> Result<(), Throwable> {
+        self.0.termination.add(Box::new(callback))
     }
 }
 

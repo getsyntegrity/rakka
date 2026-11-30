@@ -201,3 +201,4 @@ slice/classic-s100-divergent-4-review	-	-	drop-to-sends-from-the-destination	non
 slice/classic-s100-divergent-4-strict	-	-	none (documentation)	none	not run (Q-X-23); no code change	PENDING
 slice/classic-s100-divergent-4-multiline	-	-	none (documentation)	none	not run (Q-X-23); no code change	PENDING
 slice/classic-s100-divergent-4-literals	-	-	none (documentation)	none	not run (Q-X-23); no code change	PENDING
+slice/classic-200-lifecycle-1	-	537	termination-callbacks-run-in-registration-order; termination-callbacks-are-dropped; default-dispatcher-shut-before-the-callbacks	none	537 not run (Q-X-23); system.rs, cell.rs (visibility), new termination.rs and the corpus changed (sl-callbacks-*)	PENDING

@@ -46,6 +46,7 @@ mod suspension_oracle_tests;
 mod suspension_spec_tests;
 pub mod system;
 mod system_from_config;
+mod termination;
 mod timer_wheel;
 #[cfg(test)]
 mod unstarted_push_timeout_tests;
