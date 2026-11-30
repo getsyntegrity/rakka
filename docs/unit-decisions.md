@@ -110,7 +110,7 @@
 
 ## P07 CFG-HOCON
 
-12 filas; 17 decisiones distintas en sus filas: 12 respondidas, 0 bloqueantes, 5 propuestas.
+12 filas; 18 decisiones distintas en sus filas: 13 respondidas, 0 bloqueantes, 5 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -124,6 +124,7 @@
 | Q-CFG-5 | accepted_with_changes (2026-11-18): aceptar (a) con el valor "2.0.0" (la referencia pasó de 1.7.1 a 2.0.0, Q-X-11). | 1: AC-CFG-003 | Bloquea: AC-CFG-003, AC-UTIL-005.1; puede avanzar: el resto. | — | `classic-foundation` |
 | Q-CFG-6 | accepted (2026-11-18): aceptar tal cual la recomendación (lista ACEPTAR EN BLOQUE del lote 01). Criterio general del Owner: paridad con Pekko 2.0.0; donde 2.0.0 cambió respecto de… | 1: AC-CFG-001 | Bloquea: AC-CFG-001 (carga por defecto); puede avanzar: `ActorSystem::new(config)` con config explícita. | — | `classic-foundation` |
 | Q-SYS-7 | accepted (2026-11-28): ACCEPTED, alternativa (a). Se aceptan ActorSystem::create_from_config(nombre, config) y config_settings(). La limitación relativa a la estrategia… | 1: AC-CFG-003 | Bloquea: el cierre de las filas listadas; puede avanzar: todo el comportamiento. Reversible antes del primer release. | — | `classic-system` |
+| Q-SYS-8 | accepted (2026-11-30): ACCEPTED: ActorSystem::create(name) lee la configuración de la aplicación (application.conf) como ActorSystem(name) de Pekko y devuelve Result<ActorSystem,… | 1: AC-CFG-001 | — | — | `classic-system` |
 | Q-UTIL-1 | rejected (2026-10-31): rechazar: la recomendación (a) (std::time::Duration, sólo valores positivos) NO se adopta. ALTERNATIVA ELEGIDA Y VIGENTE: preservar el dominio de Pekko, es… | 1: AC-UTIL-002.4 | — | — | `classic-foundation` |
 | Q-X-1 | accepted_with_changes (2026-11-18): aceptar (A) (parser HOCON propio). Condición: antes de implementar P07, ampliar el golden con las claves del reference.conf de 2.0.0. | 9: AC-CFG-001, AC-CFG-017.1, AC-CFG-017.2, AC-CFG-017.3, AC-CFG-017.4, AC-CFG-017.5 … (+3) | — | — | `transversal` |
 | Q-CFG-14 | propuesta | 2: AC-CFG-001, AC-CFG-017.6 | Bloquea: nada; las filas quedan `partial` hasta medir los mensajes de file/url. | — | `classic-foundation` |
@@ -449,11 +450,12 @@
 
 ## P25 SYS-GUARDIANES
 
-12 filas; 14 decisiones distintas en sus filas: 9 respondidas, 0 bloqueantes, 5 propuestas.
+12 filas; 15 decisiones distintas en sus filas: 10 respondidas, 0 bloqueantes, 5 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
 | Q-SYS-7 | accepted (2026-11-28): ACCEPTED, alternativa (a). Se aceptan ActorSystem::create_from_config(nombre, config) y config_settings(). La limitación relativa a la estrategia… | 1: AC-SYS-001.2 | Bloquea: el cierre de las filas listadas; puede avanzar: todo el comportamiento. Reversible antes del primer release. | — | `classic-system` |
+| Q-SYS-8 | accepted (2026-11-30): ACCEPTED: ActorSystem::create(name) lee la configuración de la aplicación (application.conf) como ActorSystem(name) de Pekko y devuelve Result<ActorSystem,… | 1: AC-SYS-001.2 | — | — | `classic-system` |
 | Q-X-1 | accepted_with_changes (2026-11-18): aceptar (A) (parser HOCON propio). Condición: antes de implementar P07, ampliar el golden con las claves del reference.conf de 2.0.0. | 1: AC-SYS-001.2 | — | — | `transversal` |
 | Q-X-2 | accepted_with_changes (2026-11-18): aceptar (A). El error de nombre no registrado es ConfigurationException del crate, como en Pekko. | 3: AC-SUP-014, AC-SYS-002, AC-SYS-008 | — | — | `transversal` |
 | Q-X-3 | accepted (2026-11-18): aceptar (A). | 1: AC-SYS-003.1 | — | — | `transversal` |
@@ -1196,4 +1198,4 @@ Una agrupación (estado `group`) no admite respuesta ni impide cerrar. Estas fil
 
 ## Totales
 
-Total de pares unidad–decisión: 639 (353 respondidas, 0 bloqueantes, 286 propuestas).
+Total de pares unidad–decisión: 641 (355 respondidas, 0 bloqueantes, 286 propuestas).

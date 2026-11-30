@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 319 decisiones: 0 bloqueantes, 194 propuestas, 81 aceptadas, 41 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 320 decisiones: 0 bloqueantes, 194 propuestas, 82 aceptadas, 41 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -2953,6 +2953,17 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Unidades afectadas:** SYS, CFG
 - **Origen:** classic-system
 - **Respuesta del Owner:** ACCEPTED, alternativa (a). Se aceptan ActorSystem::create_from_config(nombre, config) y config_settings(). La limitación relativa a la estrategia personalizada del guardián (por esta vía no se puede suministrar un registro de estrategias del usuario) es deuda funcional pendiente, no una excepción permanente de paridad. AC-CFG-003 y AC-CFG-020 se cierran sólo si se verifican sus criterios. Registrada en representación del Owner por su autorización expresa. (Owner (instrucción en la sesión), 2026-11-28)
+
+### Q-SYS-8 — ActorSystem::create(name) lee la configuración de la aplicación y devuelve Result<ActorSystem, CreateError>
+
+- **Estado:** aceptada
+- **Evidencia:** ActorSystem.scala:201, :271, :277-283 (:280 `ConfigFactory.load`), :322-328, :837-840, :855-860 ; commit 0fa203c8 (rama slice/classic-200-silent-2)
+- **Alternativas:** (a) `create(name)` lee `application.conf` sobre la referencia y devuelve `Result<ActorSystem, CreateError>` (API incompatible) ; (b) mantener Q-SYS-7 (a): `create(name)` no lee configuración y devuelve `ActorError`
+- **Recomendación:** [Clasificación: arquitectura (API pública)] (a). Decidida por el Owner (2026-11-30, owner-decisions.tsv). Reemplaza sólo la parte de Q-SYS-7 (a) sobre `create(name)`.
+- **Filas afectadas:** AC-CFG-001 ; AC-SYS-001.2
+- **Unidades afectadas:** SYS, CFG
+- **Origen:** classic-system
+- **Respuesta del Owner:** ACCEPTED: ActorSystem::create(name) lee la configuración de la aplicación (application.conf) como ActorSystem(name) de Pekko y devuelve Result<ActorSystem, CreateError> (cambio de API incompatible). Texto del Owner (2026-11-30): «Autorizo las siguientes decisiones: ... 2. Q-SYS-8: sí, registrar la decisión en owner-decisions.tsv con su justificación, evidencia upstream y alcance.» y, antes en la sesión, «acepto Q-SYS-8». Lo que sigue lo redacta quien registra y no es texto del Owner. Justificación: ActorSystem(name) de Pekko 2.0.0 carga la configuración de la aplicación; con Q-SYS-7 (a) create(name) no leía ninguna, así que un application.conf se ignoraba en silencio y config_settings() era None. Evidencia upstream (actor/src/main/scala/org/apache/pekko/actor/ActorSystem.scala): :201 (create(name) de Java = apply(name)), :271 y :322-328 (apply(name) llega a apply(name, setup) sin Config), :277-283 (:280 appConfig = la Config dada o ConfigFactory.load(cl); :283 crea y arranca el sistema), :837-840 (el nombre se comprueba en el constructor, después de cargar), :855-860 (la Config sobre defaultReference, amendSlf4jConfig y new Settings). Alcance: autoriza sólo la nueva conducta y la nueva firma de create(name): application.conf sobre la referencia, y los errores de carga, de nombre, de Settings y de deployer como CreateError. No autoriza: cambiar create_with_settings (sigue sin leer configuración); las alternativas (b) o (c) de Q-SYS-7; aceptar como excepción de paridad lo que ConfigFactory.load hace y la implementación no cubre (application.json y application.properties, propiedades del sistema, CONFIG_FORCE_, búsqueda en el class path, include) ni responder Q-CFG-14 o Q-CFG-16; cerrar o cambiar el estado de ninguna fila. Relación con Q-SYS-7 (a): reemplaza únicamente la parte de esa alternativa según la cual create «no lee ninguna Config» (y, por la firma, el error que devolvía, ActorError); se mantienen create_from_config, config_settings(), CreateError, create_with_settings sin Config (config_settings() sigue None en un sistema así creado), la deuda del registro de estrategias del guardián y la condición de cierre de AC-CFG-003 y AC-CFG-020. El registro de Q-SYS-7 no se edita. Estado del código al registrar: implementada en el commit 0fa203c8 (rama slice/classic-200-silent-2, evidencia en docs/evidence/slices/classic-200-silent.md de esa rama), no integrada en la base 198eca1b de este registro. Registrada en representación del Owner por su instrucción. (Owner (instrucción en la sesión), 2026-11-30)
 
 ### Q-T-BEH-1 — Forma del tipo Behavior en Rust, setup re-ejecutable y reutilizacion del valor
 
