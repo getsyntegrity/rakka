@@ -14,6 +14,7 @@ mod registry;
 mod resolution;
 mod serializer;
 mod setup;
+mod wire;
 
 pub use boolean::BooleanSerializer;
 pub use builtin::{ByteArraySerializer, NullSerializer};

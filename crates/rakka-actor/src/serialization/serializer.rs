@@ -131,6 +131,7 @@ pub fn manifest_for(
     message: &dyn Any,
     types: &MessageTypes,
 ) -> Result<String, SerializationError> {
+    let message = message_of(message);
     match serializer.as_string_manifest() {
         Some(string_manifest) => string_manifest.manifest(message),
         None if serializer.include_manifest() => {
@@ -149,6 +150,15 @@ pub fn identifier_from_config(config: &Config, name: &str) -> Result<i32, Serial
         path_element(name)
     );
     Ok(config.get_int(&path)?)
+}
+
+/// The value `message` stands for. An [`AnyMessage`] borrowed as `&dyn Any` is the `Arc` itself, whose type is no
+/// message class, so it is replaced by what it holds.
+pub(super) fn message_of(mut message: &dyn Any) -> &dyn Any {
+    while let Some(shared) = message.downcast_ref::<AnyMessage>() {
+        message = shared.as_ref();
+    }
+    message
 }
 
 /// `name` as one quoted element of a config path: class names have dots and `$`.
