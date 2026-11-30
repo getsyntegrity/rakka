@@ -1634,11 +1634,11 @@ Resumen (cierre documental 2026-10-31): 79 filas, todas `extracted` (las 15 `lis
 
 ### AC-IO-012 — UnsynchronizedByteArrayInputStream (java io): InputStream sobre byte[] sin sincronización, mark/reset/skip
 
-**Contrato observable.** Constructores (data) y (data, offset, length). available = max(eod-offset, 0). mark(readLimit) guarda el offset ignorando el límite; reset vuelve a ese offset; markSupported = true. read() devuelve el byte sin signo o -1 al final. read(dest) y read(dest, off, len) copian min(len, disponible) bytes, devuelven 0 si len==0 y -1 si no queda nada. skip(n): n<0 -> IllegalArgumentException; devuelve min(n, disponible) pero fija offset = offset + n (puede quedar más allá del fin; el siguiente read da -1). close hereda el no-op de InputStream.
+**Contrato observable.** Constructores (data) y (data, offset, length). available = max(eod-offset, 0). mark(readLimit) guarda el offset ignorando el límite; reset vuelve a ese offset; markSupported = true. read() devuelve el byte sin signo o -1 al final. read(dest) y read(dest, off, len) copian min(len, disponible) bytes, devuelven 0 si len==0 y -1 si no queda nada. skip(n): n<0 -> IllegalArgumentException; avanza y devuelve min(n, disponible). close hereda el no-op de InputStream.
 
 **Fuente.** actor/src/main/java/org/apache/pekko/io/UnsynchronizedByteArrayInputStream.java:49-54 (requireNonNegative) ; actor/src/main/java/org/apache/pekko/io/UnsynchronizedByteArrayInputStream.java:55 (checkFromIndexSize) ; actor/src/main/java/org/apache/pekko/io/UnsynchronizedByteArrayInputStream.java:78-102 (constructores) ; actor/src/main/java/org/apache/pekko/io/UnsynchronizedByteArrayInputStream.java:104-107 (available) ; actor/src/main/java/org/apache/pekko/io/UnsynchronizedByteArrayInputStream.java:109-118 (mark/markSupported) ; actor/src/main/java/org/apache/pekko/io/UnsynchronizedByteArrayInputStream.java:120-148 (read y readLocal) ; actor/src/main/java/org/apache/pekko/io/UnsynchronizedByteArrayInputStream.java:175-179 (reset) ; actor/src/main/java/org/apache/pekko/io/UnsynchronizedByteArrayInputStream.java:181-211 (skip)
 
-**Condiciones.** Errores: IllegalArgumentException("offset cannot be negative") / ("length cannot be negative") (:98-99 vía :46-51); NullPointerException("data"/"dest"/"byte array"); IndexOutOfBoundsException("Range [off, off + len) out of bounds for length n") en read por rango (:53-58, formato String.format con %s); IllegalArgumentException("Skipping backward is not supported") (:169); skip con n > Int.MaxValue -> ArithmeticException (Math.toIntExact, :177; derivado, no afirmado).
+**Condiciones.** Errores: IllegalArgumentException("offset cannot be negative") / ("length cannot be negative") (:98-99 vía :46-51); NullPointerException("data"/"dest"/"byte array"); IndexOutOfBoundsException("Range [off, off + len) out of bounds for length n") en read por rango (:53-58, formato String.format con %s); IllegalArgumentException("Skipping backward is not supported") (:169).
 
 **Orden / concurrencia / ciclo de vida.** No es thread-safe (por diseño).
 
@@ -1646,19 +1646,21 @@ Resumen (cierre documental 2026-10-31): 79 filas, todas `extracted` (las 15 `lis
 
 **Equivalente Rust propuesto.** `std::io::Cursor` cubre lectura y seek; mark/reset se emula guardando la posición; no hace falta tipo propio.
 
-**Diferencias observables.** En Rust no hay InputStream; el quirk de skip no se reproduce a menos que un test lo exija.
+**Diferencias observables.** En Rust no hay InputStream; la clase se reproduce como tipo propio (AC-UTIL-022).
 
 **Aserciones.**
-- A1. markSupported es true; read, mark(1), read, reset, read repite el segundo byte (el límite de mark se ignora) — UnsynchronizedByteArrayInputStreamSpec.scala:30-38
-- A2. skip(1) devuelve 1 y el siguiente read es el segundo byte ("b") — UnsynchronizedByteArrayInputStreamSpec.scala:40-44
-- A3. skip(50) sobre 3 bytes devuelve 3 y read -> -1 — UnsynchronizedByteArrayInputStreamSpec.scala:46-51
+- A1. markSupported es true; read, mark(1), read, reset, read repite el segundo byte (el límite de mark se ignora) — UnsynchronizedByteArrayInputStreamSpec.scala:41-50
+- A2. skip(1) devuelve 1 y el siguiente read es el segundo byte ("b") — UnsynchronizedByteArrayInputStreamSpec.scala:51-56
+- A3. skip(50) sobre 3 bytes devuelve 3 y read -> -1 — UnsynchronizedByteArrayInputStreamSpec.scala:57-65
 - A4. Textos de excepciones y offset tras skip — derivada del código UnsynchronizedByteArrayInputStream.java:46-58,166-179; no afirmada por spec
 
 **Oráculo.** No aplica.
 
 **Decisiones.** -
 
-**Estado.** analysis=extracted; impl=pending; validation=pending.
+**Estado.** analysis=extracted; impl=partial; validation=oracle+spec.
+
+**Actualización 2026-11-29.** Texto reanclado a 2.0.0. A1-A4 verificadas; sigue `partial` por Q-UTIL-31 (proposed): las comprobaciones de `null` y «no copia el array» de este tipo. Evidencia: `docs/evidence/slices/classic-s100-slice7b-int-5.md`.
 
 ### AC-IO-013 — ByteBufferCleaner (java io): liberación explícita de ByteBuffer directo (Java8Cleaner / Java9Cleaner) e isSupported
 

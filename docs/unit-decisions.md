@@ -718,7 +718,7 @@
 
 ## P42 IO-TCP
 
-16 filas; 7 decisiones distintas en sus filas: 3 respondidas, 0 bloqueantes, 4 propuestas.
+16 filas; 8 decisiones distintas en sus filas: 3 respondidas, 0 bloqueantes, 5 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -729,6 +729,7 @@
 | Q-IO-2 | propuesta | 6: AC-IO-002.2, AC-IO-002.3, AC-IO-002.4, AC-IO-002.5, AC-IO-002.6, AC-IO-004.4 | — | — | `classic-io-ser` |
 | Q-IO-3 | propuesta | 7: AC-IO-002.1, AC-IO-002.3, AC-IO-002.5, AC-IO-002.6, AC-IO-003, AC-IO-010 … (+1) | — | — | `classic-io-ser` |
 | Q-IO-4 | propuesta | 1: AC-IO-002.3 | — | — | `classic-io-ser` |
+| Q-UTIL-31 | propuesta | 1: AC-IO-012 | Bloquea el cierre de AC-UTIL-022. | — | `classic-foundation` |
 
 ## P43 IO-UDP-DNS
 
@@ -1193,4 +1194,4 @@ Una agrupación (estado `group`) no admite respuesta ni impide cerrar. Estas fil
 
 ## Totales
 
-Total de pares unidad–decisión: 636 (353 respondidas, 0 bloqueantes, 283 propuestas).
+Total de pares unidad–decisión: 637 (353 respondidas, 0 bloqueantes, 284 propuestas).

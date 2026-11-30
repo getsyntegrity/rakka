@@ -7,9 +7,9 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 
 | Módulo | En alcance | done | partial | pending | excluded | % done | % done + partial |
 |---|---|---|---|---|---|---|---|
-| Classic (`rakka-actor`) | 520 | 96 | 109 | 315 | 5 | 18.5 % | 39.4 % |
+| Classic (`rakka-actor`) | 520 | 96 | 110 | 314 | 5 | 18.5 % | 39.6 % |
 | Typed (`rakka-actor-typed`) | 260 | 0 | 0 | 260 | 0 | 0.0 % | 0.0 % |
-| **Total** | 780 | 96 | 109 | 575 | 5 | 12.3 % | 26.3 % |
+| **Total** | 780 | 96 | 110 | 574 | 5 | 12.3 % | 26.4 % |
 
 ## Por ola
 
@@ -20,7 +20,7 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 | 2 - nucleo del runtime Classic | 134 | 27 | 50 | 57 | 0 | 20.1 % | 57.5 % |
 | 3 - sistema, proveedor, referencias y extensiones | 45 | 4 | 14 | 27 | 0 | 8.9 % | 40.0 % |
 | 4 - patrones, routers y logging | 81 | 0 | 0 | 81 | 0 | 0.0 % | 0.0 % |
-| 5 - apagado, serializacion e IO | 84 | 0 | 1 | 83 | 0 | 0.0 % | 1.2 % |
+| 5 - apagado, serializacion e IO | 84 | 0 | 2 | 82 | 0 | 0.0 % | 2.4 % |
 | 6 - testkit Classic y superficie Java | 50 | 0 | 0 | 50 | 0 | 0.0 % | 0.0 % |
 | 7 - Typed: nucleo, adaptador y sistema | 105 | 0 | 0 | 105 | 0 | 0.0 % | 0.0 % |
 | 8 - Typed: contexto, supervision, receptionist y entrega fiable | 96 | 0 | 0 | 96 | 0 | 0.0 % | 0.0 % |
@@ -71,7 +71,7 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 | P39 TERMINACION | 5 | 10 | 0 | 1 | 9 | 0 | 0.0 % | 10.0 % | parcial |
 | P40 SER-NUCLEO | 5 | 18 | 0 | 0 | 18 | 0 | 0.0 % | 0.0 % | no |
 | P41 SER-SISTEMA | 5 | 8 | 0 | 0 | 8 | 0 | 0.0 % | 0.0 % | parcial |
-| P42 IO-TCP | 5 | 16 | 0 | 0 | 16 | 0 | 0.0 % | 0.0 % | no |
+| P42 IO-TCP | 5 | 16 | 0 | 1 | 15 | 0 | 0.0 % | 6.2 % | no |
 | P43 IO-UDP-DNS | 5 | 19 | 0 | 0 | 19 | 0 | 0.0 % | 0.0 % | no |
 | P44 TK-DISPATCHER-REF | 6 | 5 | 0 | 0 | 5 | 0 | 0.0 % | 0.0 % | no |
 | P45 TK-API | 6 | 22 | 0 | 0 | 22 | 0 | 0.0 % | 0.0 % | no |
@@ -114,7 +114,7 @@ Orden por (done + ½·partial) / filas. Entre las atrasadas hay empates en 0 %: 
 
 **5 más avanzadas:** P77 UTIL-FRONTERAS (3 done, 0 partial de 3), P05 UTIL-GLOB (1 done, 0 partial de 1), P65 UTIL-HASHCODE (1 done, 0 partial de 1), P66 UTIL-PEKKOVERSION (1 done, 0 partial de 1), P67 UTIL-VERSION (1 done, 0 partial de 1)
 
-**5 más atrasadas:** P55 T-SUPERVISION (31 filas), P50 T-SISTEMA-TIPADO (25 filas), P45 TK-API (22 filas), P48 T-COMPORTAMIENTO-NUCLEO (21 filas), P53 T-INTERCEPTORES-TIMERS-STASH (21 filas). Unidades en 0 %: 38 de 75.
+**5 más atrasadas:** P55 T-SUPERVISION (31 filas), P50 T-SISTEMA-TIPADO (25 filas), P45 TK-API (22 filas), P48 T-COMPORTAMIENTO-NUCLEO (21 filas), P53 T-INTERCEPTORES-TIMERS-STASH (21 filas). Unidades en 0 %: 37 de 75.
 
 ## Por área del inventario y comparación aserción por aserción
 
@@ -131,7 +131,7 @@ Un área figura como comparada cuando se contrastaron las aserciones de cada una
 | AC-EVT | 24 | 1 | 1 | 22 | 0 | 4.2 % | 8.3 % | no |
 | AC-EXT | 5 | 0 | 0 | 5 | 0 | 0.0 % | 0.0 % | no |
 | AC-FSM | 11 | 0 | 0 | 11 | 0 | 0.0 % | 0.0 % | no |
-| AC-IO | 35 | 0 | 0 | 35 | 0 | 0.0 % | 0.0 % | no |
+| AC-IO | 35 | 0 | 1 | 34 | 0 | 0.0 % | 2.9 % | no |
 | AC-JAPI | 21 | 0 | 0 | 21 | 0 | 0.0 % | 0.0 % | no |
 | AC-MBX | 23 | 2 | 8 | 13 | 0 | 8.7 % | 43.5 % | sí |
 | AC-PATH | 16 | 12 | 4 | 0 | 0 | 75.0 % | 100.0 % | sí |
@@ -182,7 +182,7 @@ Cerradas por decisión del Owner (la nota de la fila la cita). **Están incluida
 
 ## Filas con nota «revisar contra 2.0.0»
 
-539 filas (43 done, 74 partial, 422 pending): su texto citado cambió entre 1.7.1 y 2.0.0 (ver `docs/inventory/pekko-2.0.0-reanchor.md`). Se revisan cuando un slice toma su unidad; su estado no se tocó al reanclar.
+539 filas (43 done, 75 partial, 421 pending): su texto citado cambió entre 1.7.1 y 2.0.0 (ver `docs/inventory/pekko-2.0.0-reanchor.md`). Se revisan cuando un slice toma su unidad; su estado no se tocó al reanclar.
 
 ## Casos grabados y filas que cubren
 
