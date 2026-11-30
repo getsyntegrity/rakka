@@ -216,3 +216,4 @@ slice/classic-200-supervision-b-9	-	550	none	none	550 not run (Q-X-23); harness 
 slice/classic-200-supervision-b-10	-	550	none	none	550 not run (Q-X-23); harness and recordings (sup-hooks-death-pact, -similar-kid, -kid-during-restart); inventory	PENDING
 slice/classic-200-supervision-b-11	-	551	remote-watchers-are-told-last	none	551 not run (Q-X-23); actor_ref.rs and cell.rs (isLocal and watch sets); two patterns moved	PENDING
 slice/classic-200-supervision-b-12	-	551	none	none	551 not run (Q-X-23); tests and inventory only (siblings under all for one, name reuse)	PENDING
+slice/classic-200-supervision-b-13	-	552	restart-of-an-unsuspended-actor-goes-on	none	552 not run (Q-X-23); cell.rs (faultRecreate asserts suspension), harness and the corpus (sup-hooks-restart-unsuspended)	PENDING

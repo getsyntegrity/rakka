@@ -80,3 +80,18 @@ AC-DW-012 stays `partial`: there is no remoting, so no `AddressTerminatedTopic`,
 `AddressTerminated` (A1, A2, A4). Nothing claims remote parity. Public API: none.
 
 Mutants registered, not run: `remote-watchers-are-told-last`; two patterns moved with the sets.
+
+## Review fix: `restartChild` on a child that was not suspended
+
+| Clause | Pekko | Rakka | Tests | Cases |
+|---|---|---|---|---|
+| after `preRestart`, a mailbox that is not suspended is an `AssertionError` and the failure of that actor | `dungeon/FaultHandling.scala:120` | `cell.rs` `fault_recreate` | `restarting_a_child_that_was_not_suspended_fails_it` | `sup-hooks-restart-unsuspended` |
+
+RED: `cargo test -p rakka-actor --test classic_custom_strategy_children restarting_a_child`: left `"b restarted"`, right
+`"decide java.lang.AssertionError .."`. GREEN: 4 passed. As in Pekko the failed instance keeps its place with its behavior
+stack cleared; what a `Resume` of it then does has no case. `faultCreate` has the same assertion in Pekko and no public path
+reaches it unsuspended here.
+One test changed: `a_restarted_user_or_system_guardian_keeps_its_children` sent a bare `Recreate`; it now sends the
+`Suspend` first, as a supervisor does.
+
+Mutant registered, not run: `restart-of-an-unsuspended-actor-goes-on`.

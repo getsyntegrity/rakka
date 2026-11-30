@@ -3711,3 +3711,4 @@ sup-hooks-escalate-and-throw	scenario-supervision-hooks	AC-SUP-008,AC-SUP-013	ci
 sup-hooks-death-pact	scenario-supervision-hooks-children	AC-DW-007,AC-SUP-013	cited
 sup-hooks-similar-kid	scenario-supervision-hooks-children	AC-CELL-015.2,AC-SUP-013,AC-SUP-020	cited
 sup-hooks-kid-during-restart	scenario-supervision-hooks-children	AC-CELL-007.2,AC-SUP-013,AC-SUP-015	cited
+sup-hooks-restart-unsuspended	scenario-supervision-hooks-children	AC-CELL-007.1,AC-SUP-013	cited
