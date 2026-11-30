@@ -4,8 +4,14 @@
 
 use crate::text_escape::escape_non_ascii_units;
 use crate::xorshift::{Xorshift64, xorshift64_star_next};
+use rakka_actor::actor::ActorRef;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::system::ActorSystem;
+use rakka_actor::event::{Channel, DeadLetter, Dropped};
+use rakka_actor::util::message_buffer::MessageBufferMap;
 use std::hash::{BuildHasher, RandomState};
-use std::sync::Mutex;
+use std::sync::mpsc::{Sender, channel};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use rakka_actor::actor::IllegalArgumentError;
@@ -44,30 +50,32 @@ pub const PENDING: &[(&str, &str)] = &[
     ("TO-STR-01 Timeout(100, MILLISECONDS)", "Q-UTIL-2"),
     ("TO-STR-02 Timeout.zero", "Q-UTIL-2"),
     ("TO-STR-03 Timeout(1000, MILLISECONDS)", "Q-UTIL-2"),
-    // `Timeout.create` of a negative duration: no Rust input type, the Owner has not decided.
+    // `Timeout.create` of a negative duration: no Rust input type, and `of`/`new` do not reproduce its rejections,
+    // so these are pending, not "not applicable" (Q-UTIL-30, accepted_with_changes: only the first of the three
+    // conditions is shown).
     (
         "TO-NEG-CREATE-01 create(ofNanos(-Long.MAX_VALUE))",
-        "Q-UTIL-30 (proposed)",
+        "Q-UTIL-30",
     ),
     (
         "TO-NEG-CREATE-02 create(ofNanos(Long.MIN_VALUE))",
-        "Q-UTIL-30 (proposed)",
+        "Q-UTIL-30",
     ),
     (
         "TO-NEG-CREATE-03 create(ofSeconds(-9223372036))",
-        "Q-UTIL-30 (proposed)",
+        "Q-UTIL-30",
     ),
     (
         "TO-NEG-CREATE-04 create(ofSeconds(-9223372037))",
-        "Q-UTIL-30 (proposed)",
+        "Q-UTIL-30",
     ),
     (
         "TO-NEG-CREATE-05 create(ofSeconds(Long.MIN_VALUE))",
-        "Q-UTIL-30 (proposed)",
+        "Q-UTIL-30",
     ),
     (
         "TO-NEG-CREATE-06 create(ofSeconds(Long.MIN_VALUE, 1))",
-        "Q-UTIL-30 (proposed)",
+        "Q-UTIL-30",
     ),
     ("RQ-NULL 1.requiring(false, null)", "Q-UTIL-3"),
     ("RQ-LAZY msg not evaluated when cond holds", "Q-UTIL-3"),
@@ -169,6 +177,103 @@ fn value<T: std::fmt::Display>(r: Result<T, IllegalArgumentError>) -> String {
 fn exception(class: &str, message: &str, cause: Option<String>) -> String {
     let cause = cause.map_or_else(|| "none".to_owned(), |c| format!("[{c}]"));
     ok(format!("class=[{class}] msg=[{message}] cause={cause}"))
+}
+
+/// A value as the drop cases print it.
+fn shown(message: &AnyMessage) -> String {
+    let name = |actor: &Option<ActorRef>| {
+        let name = actor.as_ref().map(|actor| actor.path().name().to_owned());
+        name.unwrap_or_else(|| "noSender".to_owned())
+    };
+    if let Some(letter) = message.downcast_ref::<DeadLetter>() {
+        let (sender, recipient) = (letter.sender.clone(), letter.recipient.clone());
+        let (sender, recipient) = (name(&Some(sender)), name(&Some(recipient)));
+        format!(
+            "DeadLetter({},{sender},{recipient})",
+            shown(&letter.message)
+        )
+    } else if let Some(dropped) = message.downcast_ref::<Dropped>() {
+        let (sender, recipient) = (name(&dropped.sender), name(&dropped.recipient));
+        let message = shown(&dropped.message);
+        format!("Dropped({message},{},{sender},{recipient})", dropped.reason)
+    } else {
+        let text = message.downcast_ref::<&str>().expect("a text");
+        (*text).to_owned()
+    }
+}
+
+struct Records(Sender<String>);
+
+impl Actor for Records {
+    fn receive(&mut self, context: &mut ActorContext, message: &AnyMessage) -> bool {
+        let sender = context.sender();
+        // the receiver is gone once the case has what it prints
+        let line = format!("{} from {}", shown(message), sender.path().name());
+        let _ = self.0.send(line);
+        true
+    }
+}
+
+/// What `MessageBufferMap::drop_to` delivers: to `deadLetters`, as the subscribers of the event stream see it, or to an
+/// ordinary actor. Two messages are buffered, one without a sender.
+fn dropped_to(to_dead_letters: bool) -> String {
+    let system = ActorSystem::create("mb").expect("a system");
+    let mut listeners = Vec::new();
+    let listen = |name: &'static str| {
+        let (seen, lines) = channel();
+        let seen = Mutex::new(seen);
+        let props = Props::new(move || Records(seen.lock().unwrap().clone()));
+        let actor = system.actor_of_named(props, name).expect("a listener");
+        (name, actor, lines)
+    };
+    if to_dead_letters {
+        for (name, channel) in [
+            ("DeadLetter", Channel::DeadLetter),
+            ("AllDeadLetters", Channel::AllDeadLetters),
+        ] {
+            let listener = listen(name);
+            system.event_stream().subscribe(&listener.1, channel);
+            listeners.push(listener);
+        }
+    } else {
+        listeners.push(listen("target"));
+    }
+    let destination = if to_dead_letters {
+        system.dead_letters()
+    } else {
+        listeners[0].1.clone()
+    };
+    let mut map: MessageBufferMap<&str, AnyMessage, Option<ActorRef>> = MessageBufferMap::new();
+    map.append("id", Arc::new("m1"), None);
+    map.append("id", Arc::new("m2"), Some(system.dead_letters()));
+    let count = map.drop_to(&"id", "why", &destination);
+    let mut line = format!("dropped={count} ids={}", map.size());
+    destination.tell("last-message", None);
+    for (name, _, lines) in &listeners {
+        line.push_str(&format!("; {name}:"));
+        loop {
+            let seen = lines.recv_timeout(Duration::from_secs(10)).expect("a line");
+            line.push(' ');
+            line.push_str(&seen);
+            if seen.contains("last-message") {
+                break;
+            }
+        }
+    }
+    system.terminate().wait(Duration::from_secs(10));
+    ok(line)
+}
+
+/// Far more causes than a stack holds frames for.
+const CHAIN_LINKS: usize = 200_000;
+
+/// The class of an exception, how many causes follow it and the message of the last.
+fn long_chain(class: &str, top: &(dyn std::error::Error + 'static)) -> String {
+    let (mut last, mut depth) = (top, 0);
+    while let Some(cause) = last.source() {
+        (last, depth) = (cause, depth + 1);
+    }
+    ok(format!("class=[{class}] depth={depth} root=[{last}]"))
 }
 
 pub fn rust_lines() -> Vec<(String, String)> {
@@ -415,6 +520,24 @@ pub fn rust_lines_for(only: Option<&str>) -> Vec<(String, String)> {
         "EX-06 PekkoException(msg, null)".into(),
         exception(e.java_class(), e.message(), None),
     );
+    let mut chain = PekkoException::with_cause("link", std::io::Error::other("root"));
+    for _ in 1..CHAIN_LINKS {
+        chain = PekkoException::with_cause("link", chain);
+    }
+    case(
+        "EX-07 PekkoException chain of 200000 causes".into(),
+        long_chain(chain.java_class(), &chain),
+    );
+    let mut chain = ConfigurationException::with_cause("link", std::io::Error::other("root"));
+    for _ in 1..CHAIN_LINKS {
+        chain = ConfigurationException::with_cause("link", chain);
+    }
+    case(
+        "EX-08 ConfigurationException chain of 200000 causes".into(),
+        long_chain(chain.java_class(), &chain),
+    );
+    case("MB-DL-01 drop to deadLetters".into(), dropped_to(true));
+    case("MB-DL-02 drop to an actor".into(), dropped_to(false));
 
     // ---- Glob (AC-UTIL-016.6), slice P05
     let astral = "\u{1F600}";

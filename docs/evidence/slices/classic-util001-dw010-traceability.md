@@ -49,7 +49,41 @@ Rust no puede expresar la entrada (`std::time::Duration` no tiene signo) y `of`/
 
 Dependencias parciales: ninguna (la fila no depende de otra), así que Q-X-25 no interviene.
 Q-UTIL-30 (Owner 2026-11-29, owner-decisions.tsv): la fila sigue `partial` salvo que se demuestren las tres condiciones de null.
-Para cerrar falta demostrar que no hay situación equivalente alcanzable y que no se pierde comportamiento observable, o que el Owner autorice la entrada (alternativa (b)).
+
+### Las tres condiciones de Q-UTIL-30
+
+Respuesta del Owner (2026-11-29), registrada en `owner-decisions.tsv` como `accepted_with_changes`: «de acuerdo. La fila queda
+partial salvo que demuestres las tres condiciones de null con evidencia (prueba o firma de la API), no con argumento. Si
+std::time::Duration ya descarta el negativo, mostralo.» La recomendación a la que respondía: los errores de `create` negativa son no
+aplicables sólo si (1) el sistema de tipos impide representar el estado, (2) no hay en Rust un estado semánticamente equivalente
+alcanzable y (3) no se pierde conducta observable necesaria.
+
+Vías públicas para construir un `Timeout` (`src/util/timeout.rs`; el campo es privado y no hay `From`, `Default` ni `FromStr`):
+`Timeout::ZERO`, `new(i64)`, `of(i64, TimeUnit)`, `TryFrom<std::time::Duration>` y, sobre `of`,
+`Config::get_millis_duration` / `get_nanos_duration`. `PekkoDuration::Finite` envuelve un `Timeout` ya construido.
+Pekko: `create(d) = new Timeout(d.toScala)` y `apply(length, unit) = new Timeout(Duration(length, unit))` (Timeout.scala).
+
+| Condición | Evidencia ejecutable | Veredicto |
+|---|---|---|
+| (1) la entrada de `create` no admite negativos | firma `TryFrom<std::time::Duration>`; doctest `compile_fail,E0600` sobre el `impl` (con su gemelo que compila); `std_duration_has_no_value_below_zero_for_try_from_to_receive` (`as_secs() -> u64`, `ZERO - 1 ns = None`) | **demostrada** para `std::time::Duration` como entrada |
+| (2) no hay estado equivalente alcanzable | `signed_constructors_do_not_reproduce_every_rejection_of_pekko_create`: `of(-i64::MAX, Nanoseconds)` y `new(-i64::MAX)` aceptan la duración que `create` rechaza (TO-NEG-CREATE-01); caso uc-0554 | **no demostrada**: la prueba muestra lo contrario |
+| (3) no se pierde conducta observable | el mismo test: 01 se acepta en silencio; 02 se rechaza con el mensaje del límite y no con «cannot be expressed»; 06 no tiene llamada equivalente | **no demostrada** |
+
+Además, no las seis son errores: en Pekko `create` acepta duraciones negativas (CREATE-03 devuelve un valor, y uc-0032
+con -250 ms); Rust sólo llega a esos valores por `of`/`new`, que es como los compara el arnés. 03, 04 y 05 coinciden por
+`of(segundos, Seconds)`. Por tanto los seis ids **no** pasan al mecanismo de no aplicables (siguen en `PENDING`) y la fila
+queda `partial`. A favor de la otra lectura, que no se decide aquí: `Timeout.apply(-max, NANOSECONDS)` de Pekko también
+acepta el valor de 01 (uc-0554); la diferencia existe sólo en la vía `create`.
+
+Los dos tests y los doctests son de caracterización y firma: se trajeron de `7ddf04b6`
+(`slice/classic-util001-q-util-30`), **no se observó RED** y no cambia el código de producción. No se volvió a ejecutar el
+oráculo: los resultados de Pekko son los de la tabla anterior.
+En el commit que añade esta sección: `cargo test -p rakka-actor --test timeout_spec` (14 pasan), `--doc timeout` (2),
+`--lib timeout` (20), `--test recorded_pekko util_core` (1), `cargo clippy --workspace --all-targets -- -D warnings`,
+`cargo fmt --all --check` y `tools/package/check.py` (`failures=0`). Sin gates, cobertura, replay completo ni mutantes.
+
+Para cerrar: o una entrada con signo que reproduzca `create` (alternativa (b), API pública nueva, requiere autorización), o
+una decisión del Owner que acepte la diferencia.
 
 ## AC-DW-010
 
