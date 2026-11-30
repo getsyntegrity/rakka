@@ -41,3 +41,21 @@ Verified: the three guardians, and a message none acts upon is an `UnhandledMess
 `/user` built from `guardianProps` (AC-SYS-009); the root's `temp` container and `extraNames`
 (`actor/ActorRefProvider.scala:553-558`); A4, `resolveActorRef` of a URL-encoded child name; a test that the root is its own
 parent.
+
+## AC-EVT-013.1: done (independent review pending)
+
+`event/logging.rs`; Pekko `event/Logging.scala`. Unit tests `src/event/logging/tests.rs` (RED: 4 of 6 failed with the
+template returned unformatted); recorded cases `la-0001`..`la-0019` (`LoggingAdapterOracle.java`).
+
+| Clause | Pekko | Cases |
+|---|---|---|
+| `{}` takes the next argument; no rescan of what was put in | `:1543-1570` | LF-ONE, LF-FOUR, LF-NOT-RESCANNED, LF-BRACES |
+| Arguments left over, or placeholders left over | `:1546-1560` | LF-LEFT*, LF-FEW, LF-NO-ARGS |
+| A single array is the argument list (a slice here, Q-EVT-3) | `:1533-1537` | LF-*-ARRAY |
+| Every overload, causes, warning with cause falling back to the message | `:1225-1226,1238-1475` | LF-CAUSE, LF-WARNING-CAUSE, LF-ENABLED |
+| Nothing is formatted for a disabled level | `:1238-1475` | LF-DISABLED, LF-NOTIFY-DISABLED |
+| `isEnabled`, `log(level, ..)`, `notifyLog` of an unsupported level | `:1477-1531` | LF-LEVELS, LF-NOTIFY-UNSUPPORTED |
+
+New public API (additive): `event::{LogLevel, LoggingAdapter, format_log_template}`, macros `log_error!`, `log_warning!`,
+`log_info!`, `log_debug!` (and the hidden `log_with!`). Not part of the row: `mdc` (AC-EVT-014), publication to the bus
+(AC-EVT-013.2), `levelFor`/`classFor` (AC-EVT-012).

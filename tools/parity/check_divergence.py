@@ -3129,6 +3129,21 @@ MUTANTS = {
         'let wait = interval_nanos.wrapping_sub(drift).max(1);',
         'let wait = (*interval_nanos).max(drift.min(1));',
         'a fixed rate waits a whole interval after a late send (the oversleeping-timer test of scheduler_tests; unit test only)'),
+    'leftover-arguments-are-not-counted': (
+        'src/event/logging.rs',
+        'let left = args.len() - taken;',
+        'let left = args.len();',
+        'the WARNING suffix counts every argument, also the ones a placeholder took (la-*)'),
+    'warnings-are-formatted-when-disabled': (
+        'src/event/logging.rs',
+        'if self.is_warning_enabled() {\n            self.notify_warning(&',
+        'if true {\n            self.notify_warning(&',
+        'a disabled warning is formatted and notified (la-* LF-DISABLED)'),
+    'an-unknown-level-is-notified-as-debug': (
+        'src/event/logging.rs',
+        'if !(LogLevel::ERROR..=LogLevel::DEBUG).contains(&level) {',
+        'if false && !(LogLevel::ERROR..=LogLevel::DEBUG).contains(&level) {',
+        'notifyLog of an unsupported level does not throw (la-* LF-NOTIFY-UNSUPPORTED)'),
     'unhandled-messages-are-not-among-all-dead-letters': (
         'src/event/mod.rs',
         'let channels = [Channel::UnhandledMessage, Channel::AllDeadLetters];',
