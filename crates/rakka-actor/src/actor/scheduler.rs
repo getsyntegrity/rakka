@@ -112,7 +112,7 @@ impl Pace {
                 // `clock() - getAndAdd(delay)`, wrapping like the `Long`s of Pekko
                 let was_due = due.fetch_add(*interval_nanos, Ordering::SeqCst);
                 let drift = clock.current_time().wrapping_sub(was_due);
-                // not rounded up to the tick: less than a tick is zero ticks, sent at the next turn of the timer
+                // not rounded up to the tick: less than a tick is zero ticks, sent when the timer next looks at its queue
                 let wait = interval_nanos.wrapping_sub(drift).max(1);
                 i32::try_from(wait / TICK_NANOS).unwrap_or(i32::MAX)
             }
@@ -305,8 +305,8 @@ impl Scheduler {
     }
 
     /// `scheduleAtFixedRate(initialDelay, interval, receiver, message)`: `target ! message` after `initial_delay`, then once
-    /// every `interval` counted from when the first send was due, so that sends that were late are made up for, one per turn
-    /// of the timer. It ends, and fails, as [`Scheduler::schedule_with_fixed_delay`] does.
+    /// every `interval` counted from when the first send was due, so that sends that were late are made up for, in a burst
+    /// when the timer overslept. It ends, and fails, as [`Scheduler::schedule_with_fixed_delay`] does.
     pub fn schedule_at_fixed_rate<M: Any + Send + Sync>(
         &self,
         initial_delay: Duration,
@@ -431,17 +431,26 @@ fn run_timer(queue: &Mutex<Queue>, dispatcher: &Dispatcher, hooks: &TimerHooks) 
         hooks.ticks_per_wheel,
         hooks.start_tick,
     );
+    let execute = |due: Vec<Arc<TimerTask<Delivery>>>| {
+        for delivery in due.iter().filter_map(|task| task.take_to_execute()) {
+            deliver(dispatcher, delivery);
+        }
+    };
     loop {
         let now = clock.current_time();
         let sleep = wheel.sleep_nanos(now);
-        let due = if sleep > 0 {
-            let new = std::mem::take(&mut queue.lock().unwrap().new);
-            wheel.place(now, new)
+        if sleep > 0 {
+            // `checkQueue`: until nothing is left, so what an execution adds is seen in the same pass (a fixed rate that is
+            // behind adds a task that is already due)
+            loop {
+                let new = std::mem::take(&mut queue.lock().unwrap().new);
+                if new.is_empty() {
+                    break;
+                }
+                execute(wheel.place(now, new));
+            }
         } else {
-            wheel.advance()
-        };
-        for delivery in due.iter().filter_map(|task| task.take_to_execute()) {
-            deliver(dispatcher, delivery);
+            execute(wheel.advance());
         }
         if queue.lock().unwrap().closed {
             break;
