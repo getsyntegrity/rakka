@@ -2,6 +2,10 @@
 //! The event stream (`EventStream`), reduced to the channels the Classic runtime publishes on: dead letters (suppressed or
 //! not), unhandled messages, errors, warnings and debug events.
 
+mod logging;
+
+pub use logging::{LogLevel, LoggingAdapter, format_log_template};
+
 use std::any::{Any, TypeId};
 use std::cell::Cell;
 use std::collections::HashSet;
