@@ -18,7 +18,7 @@ En Pekko, un actor tipado corre dentro de una celda clásica (`ActorAdapter`, `A
 
 ## Decisiones bloqueantes
 
-El registro único está en `docs/decisions.md` (315 decisiones: 0 bloqueantes, 198 propuestas, 81 aceptadas, 33 aceptadas con cambios, 3 rechazadas). Las transversales `Q-X-1` a `Q-X-10` (HOCON, registro de fábricas, mensajes dinámicos, runtime, fallos, EventStream, loggers, Typed sobre Classic, `Done`/`Timeout`, límites del módulo) condicionan a casi todas las specs.
+El registro único está en `docs/decisions.md` (321 decisiones: 0 bloqueantes, 195 propuestas, 82 aceptadas, 41 aceptadas con cambios, 3 rechazadas). Las transversales `Q-X-1` a `Q-X-10` (HOCON, registro de fábricas, mensajes dinámicos, runtime, fallos, EventStream, loggers, Typed sobre Classic, `Done`/`Timeout`, límites del módulo) condicionan a casi todas las specs.
 
 ## Orden de las specs
 
@@ -29,18 +29,18 @@ Fases: 1 valores sin concurrencia (PATH, UTIL, CFG); 2 runtime Classic (REF, MBX
 <!-- BEGIN GENERATED UNIT TABLE -->
 | Unidad | Filas pendientes | Specs (orden de ejecución) |
 |---|---|---|
-| AC-PATH | 3 | 01 |
-| AC-UTIL | 18 | 02 |
-| AC-CFG | 22 | 03 |
-| AC-REF | 27 | 04 |
+| AC-PATH | 4 | 01 |
+| AC-UTIL | 24 | 02 |
+| AC-CFG | 26 | 03 |
+| AC-REF | 28 | 04 |
 | AC-MBX | 21 | 05 |
 | AC-DSP | 25 | 06 |
 | AC-SCH | 15 | 07 |
-| AC-EVT | 24 | 08 |
+| AC-EVT | 22 | 08 |
 | AC-TK | 27 | 09 |
 | AC-CELL | 27 | 10 |
-| AC-SYS | 23 | 11 |
-| AC-SUP | 12 | 12 |
+| AC-SYS | 22 | 11 |
+| AC-SUP | 13 | 12 |
 | AC-DW | 5 | 13 |
 | AC-EXT | 5 | 14 |
 | AC-ASK | 30 | 15 |
@@ -49,7 +49,7 @@ Fases: 1 valores sin concurrencia (PATH, UTIL, CFG); 2 runtime Classic (REF, MBX
 | AC-CS | 15 | 18 |
 | AC-SER | 23 | 19 |
 | AC-IO | 35 | 20, 21 |
-| AC-JAPI | 21 | 22 |
+| AC-JAPI | 17 | 22 |
 | AT-BEH | 26 | 23 |
 | AT-SIG | 8 | 24 |
 | AT-REF | 7 | 25 |
