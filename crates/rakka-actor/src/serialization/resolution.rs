@@ -5,17 +5,19 @@ use std::any::Any;
 use std::sync::Arc;
 
 use super::registry::Binding;
+use super::serializer::message_of;
 use super::{NullSerializer, Serialization, SerializationError, Serializer};
 
 impl Serialization {
-    /// The serializer of `message`; `None` is `null`, which has the `NullSerializer`.
+    /// The serializer of `message`; `None` is `null`, which has the `NullSerializer`. An `AnyMessage` counts as the
+    /// message it holds.
     pub fn find_serializer_for(
         &self,
         message: Option<&dyn Any>,
     ) -> Result<Arc<dyn Serializer>, SerializationError> {
         match message {
             None => Ok(Arc::new(NullSerializer)),
-            Some(message) => match self.types().name_of(message) {
+            Some(message) => match self.types().name_of(message_of(message)) {
                 Some(class) => self.serializer_for(class),
                 None => Err(no_binding("an undeclared class")),
             },
@@ -144,7 +146,7 @@ mod tests {
 
     #[test]
     fn a_setup_binding_of_an_undeclared_class_fails() {
-        let setup = ActorSystemSetup::empty().with_setup(SerializationSetup::new(|_, _| {
+        let setup = ActorSystemSetup::empty().with_setup(SerializationSetup::new(|_| {
             let serializer: Arc<dyn Serializer> = Arc::new(NullSerializer);
             vec![SerializerDetails::new("test", serializer, &["Nope"])]
         }));

@@ -17,6 +17,15 @@ use crate::text_escape::escape_non_ascii_units;
 
 const P: &str = "pilot.SerializationOracle$";
 
+/// Cases Rust cannot produce, with the open question: a `null` message has no Rust input.
+#[allow(dead_code)] // the reason is for the reader
+pub const PENDING: &[(&str, &str)] = &[
+    ("NULL-long", "Q-SER-7"),
+    ("NULL-long-buffer", "Q-SER-7"),
+    ("NULL-int", "Q-SER-7"),
+    ("NULL-int-buffer", "Q-SER-7"),
+];
+
 /// `SerializationOracle.Fixed`: empty bytes; reading gives the manifest. `Nesting` first reads what it encloses.
 struct Fixed {
     identifier: i32,
