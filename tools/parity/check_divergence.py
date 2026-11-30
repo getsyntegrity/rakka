@@ -3222,6 +3222,18 @@ MUTANTS = {
         'text.trim().chars().collect()',
         'a substitution path keeps U+001C and loses U+0085 (co-0412)',
     ),
+    'cause-chain-is-dropped-by-recursion': (
+        'src/pekko_exception.rs',
+        'drop_chain(self.cause.take());',
+        '',
+        'dropping a very long chain overflows the stack and aborts the process (uc-0573, uc-0574)',
+    ),
+    'cause-chain-debug-does-not-close-the-nesting': (
+        'src/pekko_exception.rs',
+        'nested += 1;',
+        '',
+        'Debug of a nested chain leaves its parentheses open (unit test only)',
+    ),
 }
 
 # Mutants of the Python tools (tools/parity): killed by the unit tests of the tool, no replay needed.
@@ -3342,6 +3354,7 @@ def classify_evaluation(ev):
 # Mutants that the replay cannot see because they need an interleaving of two threads: they are killed by a deterministic
 # unit test (no threads, no sleeps) that the harness runs instead of the replay.
 UNIT_MUTANTS = {
+    "cause-chain-debug-does-not-close-the-nesting": ("pekko_exception::tests", "debug_names_each_exception_with_its_message_and_cause"),
     "fixed-rate-takes-the-queue-only-once": ("actor::scheduler_tests", "a_fixed_rate_makes_up_for_the_sends_missed_while_the_timer_overslept"),
     "fixed-rate-does-not-make-up-for-lateness": ("actor::scheduler_tests", "a_fixed_rate_makes_up_for_the_sends_missed_while_the_timer_overslept"),
     "repeated-watch-is-logged-again": ("actor::watch_protocol_tests", "a_watcher_is_added_and_removed_once_and_only_that_change_is_logged"),
