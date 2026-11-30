@@ -1,0 +1,1 @@
+MBX-NM-02 a queue that always counts zero still has all its messages delivered -> while held: count=0 has=true | processed [r:block, r:a, r:b, r:c]

@@ -3104,6 +3104,11 @@ MUTANTS = {
         '!self.queue.lock().unwrap().is_empty()',
         'self.queue.lock().unwrap().len() > 1',
         'the unbounded queue says it has nothing while one message is left (mb-0045, the hundred-message port of MailboxConfigSpec)'),
+    'deque-queue-counts-one-too-many': (
+        'src/dispatch/deque_mailbox.rs',
+        'self.envelopes().len()',
+        'self.envelopes().len() + 1',
+        'the deque queue reports one message more than it holds (mb-0047, the count test over every queue)'),
 }
 
 # Mutants of the Python tools (tools/parity): killed by the unit tests of the tool, no replay needed.

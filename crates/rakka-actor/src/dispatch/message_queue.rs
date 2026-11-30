@@ -29,7 +29,9 @@ pub trait MessageQueue: Send + Sync {
     fn enqueue(&self, receiver: &ActorRef, envelope: Envelope) -> bool;
     /// Removes the head, or `None` when empty.
     fn dequeue(&self) -> Option<Envelope>;
-    /// The number of queued envelopes (approximate for concurrent queues in Pekko; exact here).
+    /// The number of queued envelopes. It may be an estimate, and a queue that cannot count cheaply may answer 0
+    /// (`Mailbox.scala:109-115,388-393`): never decide from it whether anything is queued, ask [`has_messages`](Self::has_messages).
+    /// The queues of this crate answer exactly.
     fn number_of_messages(&self) -> usize;
     /// Whether anything is queued.
     fn has_messages(&self) -> bool;
@@ -149,6 +151,9 @@ impl UnboundedMailbox {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::dispatch::bounded_node_queue::NonBlockingBoundedMailbox;
+    use crate::dispatch::deque_mailbox::UnboundedDequeBasedMailbox;
+    use crate::dispatch::single_consumer_mailbox::SingleConsumerOnlyUnboundedMailbox;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::{Arc, Barrier};
     use std::thread;
@@ -361,6 +366,29 @@ mod tests {
         consumed.sort_unstable();
         assert_eq!(consumed, (0..10_000).collect::<Vec<_>>());
         ensure_size(&*queue, 0);
+    }
+
+    /// `MailboxConfigSpec.scala:99-105` (`ensureMailboxSize`) for every queue of the crate: each counts exactly.
+    #[test]
+    fn every_built_in_queue_counts_what_it_holds_and_says_whether_it_has_messages() {
+        let types: [Box<dyn MailboxType>; 4] = [
+            Box::new(UnboundedMailbox),
+            Box::new(SingleConsumerOnlyUnboundedMailbox),
+            Box::new(UnboundedDequeBasedMailbox),
+            Box::new(NonBlockingBoundedMailbox::new(8).unwrap()),
+        ];
+        for mailbox_type in types {
+            let queue = mailbox_type.create(&receiver());
+            ensure_size(&*queue, 0);
+            for count in 1..=3 {
+                queue.enqueue(&receiver(), envelope("m"));
+                ensure_size(&*queue, count);
+            }
+            for left in (0..3).rev() {
+                assert!(queue.dequeue().is_some(), "{}", queue.class_name());
+                ensure_size(&*queue, left);
+            }
+        }
     }
 
     #[test]
