@@ -21,7 +21,7 @@ use crate::actor::props::{
 use crate::actor::receive_timeout::{ReceiveTimeout, ReceiveTimer, influences_receive_timeout};
 use crate::actor::repointable::{PushPolicy, RepointableActorRef};
 use crate::actor::supervision::{
-    ChildRestartStats, Directive, SupervisedChildren, SupervisorStrategy, resume_child,
+    ChildRestartStats, Directive, SupervisedChildren, SupervisorStrategy,
 };
 use crate::actor::system::SystemInner;
 use crate::actor::validate_path_element;
@@ -1204,7 +1204,7 @@ impl ActorCell {
         sender.filter(|sender| *sender != self.self_ref())
     }
 
-    /// `handleFailure`: ask the strategy's decider what to do with the failed child and apply it to that child only.
+    /// `handleFailure`: hand the failure of a child to the strategy, and escalate what it does not handle.
     fn handle_failure(self: &Arc<Self>, child: ActorRef, cause: Throwable) {
         let failed = Failed {
             child: child.clone(),
@@ -1218,51 +1218,64 @@ impl ActorCell {
         if self.children.lock().unwrap().get_by_ref(&child).is_none() {
             return; // not (or no longer) our child: the failure is dropped
         }
-        // a strategy or a decider that throws is handled like `Escalate` (Pekko: the exception leaves `handleFailure`): this actor
-        // fails with it, and the child that failed, which has suspended itself already, is not suspended again
-        let answer = self
+        let stats = self.restart_stats_of(&child);
+        let children = self.supervised_children();
+        // a strategy that throws is handled like `Escalate` (Pekko: the exception leaves `handleFailure`): this actor fails
+        // with it, and the child that failed, which has suspended itself already, is not suspended again
+        let handled = self
             .current_strategy()
             .unwrap_or_else(|| Ok(SupervisorStrategy::default()))
             .and_then(|strategy| {
-                match catch_unwind(AssertUnwindSafe(|| strategy.decide(&cause))) {
-                    Ok(decision) => Ok((decision, strategy)),
-                    Err(payload) => {
-                        drop_guarded(strategy); // it holds the decider's captures
-                        Err(throwable_of(payload))
-                    }
-                }
+                let handled = self.run_hook(|context| {
+                    let hooks = strategy.hooks();
+                    hooks.handle_failure(context, &child, &cause, &stats, &children)
+                });
+                drop_guarded(strategy); // it holds the captures of the user
+                handled
             });
-        let (decision, strategy) = match answer {
-            Ok(answer) => answer,
-            Err(thrown) => {
-                self.fail(thrown, Some(child), &[]);
-                return;
-            }
-        };
-        self.log_failure(&strategy, &child, &cause, decision);
-        match decision {
-            Directive::Resume => resume_child(&child, &cause),
-            Directive::Restart => self.process_failure(true, child, cause, &strategy),
-            Directive::Stop => self.process_failure(false, child, cause, &strategy),
-            Directive::Escalate => self.escalate(child, cause),
+        match handled {
+            Ok(true) => {}
+            Ok(false) => self.escalate(child, cause),
+            Err(thrown) => self.fail(thrown, Some(child), &[]),
         }
-        drop_guarded(strategy);
     }
 
-    /// `SupervisorStrategy.logFailure`: before a directive is applied, `Resume` publishes a `Warning` and `Restart` and `Stop` an `Error`,
-    /// both with the failed child as source and the strategy as class. `Escalate` is left to a higher level.
-    fn log_failure(
+    /// Runs a hook of a strategy with the context of this actor. `Err` is what it threw.
+    fn run_hook<T>(
+        self: &Arc<Self>,
+        hook: impl FnOnce(&mut ActorContext) -> T,
+    ) -> Result<T, Throwable> {
+        // AssertUnwindSafe: no lock of the cell is held, and what the hook did through the context stays done, as in Pekko
+        catch_unwind(AssertUnwindSafe(|| hook(&mut ActorContext { cell: self })))
+            .map_err(throwable_of)
+    }
+
+    fn supervised_children(self: &Arc<Self>) -> SupervisedChildren {
+        SupervisedChildren { cell: self.clone() }
+    }
+
+    /// The restart statistics of a child of this actor.
+    pub(crate) fn restart_stats_of(&self, child: &ActorRef) -> ChildRestartStats {
+        self.st
+            .lock()
+            .unwrap()
+            .restart_stats
+            .entry(child.clone())
+            .or_insert_with(|| ChildRestartStats::new(child.clone()))
+            .clone()
+    }
+
+    /// What `logFailure` publishes: a `Warning` for `Resume` and an `Error` for `Restart` and `Stop`, both with the failed child
+    /// as source and the strategy as class.
+    pub(crate) fn log_failure(
         &self,
-        strategy: &SupervisorStrategy,
+        strategy_class: &str,
         child: &ActorRef,
         cause: &Throwable,
         decision: Directive,
     ) {
-        if !strategy.logging_enabled() || decision == Directive::Escalate {
-            return;
-        }
         let log_source = child.path().to_string();
-        let log_class = strategy.class_name().to_owned();
+        let log_class = strategy_class.to_owned();
         let message = logged_message(cause);
         self.publish_unguarded(|events| {
             if decision == Directive::Resume {
@@ -1288,42 +1301,6 @@ impl ActorCell {
     fn publish_unguarded(&self, publish: impl FnOnce(&EventStream)) {
         let _ =
             catch_unwind(AssertUnwindSafe(|| publish(&self.system.events))).map_err(drop_guarded);
-    }
-
-    /// `processFailure` of the strategy.
-    fn process_failure(
-        self: &Arc<Self>,
-        restart: bool,
-        child: ActorRef,
-        cause: Throwable,
-        strategy: &SupervisorStrategy,
-    ) {
-        let stats = self.restart_stats_of(&child);
-        let children = self.supervised_children();
-        let context = &mut ActorContext { cell: self };
-        match strategy {
-            SupervisorStrategy::OneForOne(s) => {
-                s.process_failure(context, restart, &child, &cause, &stats, &children);
-            }
-            SupervisorStrategy::AllForOne(s) => {
-                s.process_failure(context, restart, &child, &cause, &stats, &children);
-            }
-        }
-    }
-
-    fn supervised_children(self: &Arc<Self>) -> SupervisedChildren {
-        SupervisedChildren { cell: self.clone() }
-    }
-
-    /// The restart statistics of a child of this actor.
-    pub(crate) fn restart_stats_of(&self, child: &ActorRef) -> ChildRestartStats {
-        self.st
-            .lock()
-            .unwrap()
-            .restart_stats
-            .entry(child.clone())
-            .or_insert_with(|| ChildRestartStats::new(child.clone()))
-            .clone()
     }
 
     /// `Escalate` (`handleFailure` returns false, so the supervisor rethrows the child's exception and `handleInvokeFailure` runs for it):
@@ -1872,16 +1849,23 @@ impl ActorCell {
     fn handle_child_terminated(self: &Arc<Self>, child: &ActorRef) {
         self.st.lock().unwrap().restart_stats.remove(child);
         let change = self.children.lock().unwrap().remove(child);
-        // `strategy.handleChildTerminated` does nothing (it cannot be overridden yet), but asking for the strategy is user code;
-        // what it throws fails this actor and the pending stop, restart or creation goes on
-        match self.current_strategy() {
-            Some(Ok(strategy)) => drop_guarded(strategy),
-            Some(Err(thrown)) => {
-                let message = Some("handleChildTerminated failed".to_owned());
-                self.publish_caused_error(thrown.clone(), message);
-                self.fail(thrown, self.current_failed_child(), &[]);
-            }
-            None => {}
+        // `strategy.handleChildTerminated` is user code, and so is asking for the strategy; what either throws fails this
+        // actor and the pending stop, restart or creation goes on
+        let children = self.supervised_children();
+        let told = self.current_strategy().map(|strategy| {
+            strategy.and_then(|strategy| {
+                let told = self.run_hook(|context| {
+                    let hooks = strategy.hooks();
+                    hooks.handle_child_terminated(context, child, &children);
+                });
+                drop_guarded(strategy);
+                told
+            })
+        });
+        if let Some(Err(thrown)) = told {
+            let message = Some("handleChildTerminated failed".to_owned());
+            self.publish_caused_error(thrown.clone(), message);
+            self.fail(thrown, self.current_failed_child(), &[]);
         }
         match change {
             Some(SuspendReason::Termination) => self.finish_terminate(),

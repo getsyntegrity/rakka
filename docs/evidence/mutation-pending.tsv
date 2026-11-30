@@ -208,3 +208,4 @@ slice/classic-200-supervision-b-1	-	547	closed-window-refuses-the-restart; close
 slice/classic-200-supervision-b-2	-	547	none	none	547 not run (Q-X-23); tests and the oracle command only	PENDING
 slice/classic-200-supervision-b-3	-	547	none	none	547 not run (Q-X-23); harness and recordings (sup-window-*, sup-restart-stats); inventory	PENDING
 slice/classic-200-supervision-b-4	-	548	restart-child-never-suspends-first	none	548 not run (Q-X-23); new supervision/hooks.rs and cell.rs: processFailure moves into the strategies; six patterns moved	PENDING
+slice/classic-200-supervision-b-5	-	550	child-termination-hook-is-not-called; unhandled-failure-is-not-escalated	none	550 not run (Q-X-23); SupervisorStrategy::Custom: supervision.rs, supervision/hooks.rs, cell.rs; seven patterns moved	PENDING
