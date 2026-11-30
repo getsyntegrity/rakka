@@ -24,7 +24,7 @@ use rakka_actor::dispatch::message_queue::{Envelope, MailboxType, MessageQueue, 
 use rakka_actor::dispatch::queue_semantics::{MessageQueueSemantics, ProducedQueue};
 use rakka_actor::dispatch::single_consumer_mailbox::SingleConsumerOnlyUnboundedMailbox;
 use rakka_actor::dispatch::system_queue::SystemQueue;
-use rakka_actor::event::{Channel, DeadLetter, ErrorEvent};
+use rakka_actor::event::{Channel, DeadLetter, DebugEvent, ErrorEvent};
 
 /// Oracle cases Rust does not produce yet, with the reason: they need pieces of ADR-0001 that arrive in later steps.
 #[allow(dead_code)] // read by tests/recorded_pekko.rs
@@ -715,6 +715,84 @@ fn a_queue_that_counts_zero_still_delivers_everything() -> String {
     let _ = system.terminate().wait(Duration::from_secs(5));
     let processed = log.lock().unwrap().join(", ");
     format!("while held: count={counted} has={has} | processed [{processed}]")
+}
+
+/// Watches or unwatches what it is told to.
+struct WatchCommander;
+
+struct WatchCommand {
+    subject: ActorRef,
+    on: bool,
+}
+
+impl Actor for WatchCommander {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+        let Some(command) = msg.downcast_ref::<WatchCommand>() else {
+            return false;
+        };
+        if command.on {
+            ctx.watch(&command.subject);
+        } else {
+            ctx.unwatch(&command.subject);
+        }
+        true
+    }
+}
+
+/// Passes on what `/user/w` published about watching, without the uids.
+struct WatchEvents(Sender<String>);
+
+impl Actor for WatchEvents {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+        let Some(debug) = msg.downcast_ref::<DebugEvent>() else {
+            return false;
+        };
+        if debug.log_source == "pekko://mbx/user/w" && debug.message.contains("watched") {
+            let message = debug.message.split('#').next().unwrap_or_default();
+            let class = if debug.log_class == std::any::type_name::<Idle>() {
+                String::new()
+            } else {
+                format!(" of {}", debug.log_class)
+            };
+            let _ = self.0.send(format!("debug{class}: {message}]"));
+        }
+        true
+    }
+}
+
+/// `MBX-WA-01`: `context.watch` and `context.unwatch` of a running actor, with `debug.lifecycle` on.
+fn the_watched_actor_logs_the_watch_and_the_unwatch() -> String {
+    let system = ActorSystem::create_with_settings(
+        "mbx",
+        Settings {
+            debug_lifecycle: true,
+            ..Settings::default()
+        },
+    )
+    .expect("system");
+    let (to_case, published) = channel();
+    let listener = system
+        .actor_of_named(Props::new(move || WatchEvents(to_case.clone())), "listener")
+        .expect("listener");
+    system.event_stream().subscribe(&listener, Channel::Debug);
+    let target = system.actor_of_named(Props::new(|| Idle), "w").expect("w");
+    let watcher = system
+        .actor_of_named(Props::new(|| WatchCommander), "o")
+        .expect("o");
+    let mut events = Vec::new();
+    for on in [true, false] {
+        watcher.tell(
+            WatchCommand {
+                subject: target.clone(),
+                on,
+            },
+            None,
+        );
+        events.extend(published.recv_timeout(Duration::from_secs(5)).ok());
+    }
+    events.extend(published.recv_timeout(Duration::from_millis(100)).ok());
+    let _ = system.terminate().wait(Duration::from_secs(5));
+    format!("[{}]", events.join(", "))
 }
 
 fn default_queue_interleaved() -> String {
@@ -2917,6 +2995,10 @@ pub fn rust_lines() -> Vec<(String, String)> {
         (
             "MBX-NM-02 a queue that always counts zero still has all its messages delivered",
             a_queue_that_counts_zero_still_delivers_everything(),
+        ),
+        (
+            "MBX-WA-01 the watched actor logs the watch and the unwatch",
+            the_watched_actor_logs_the_watch_and_the_unwatch(),
         ),
         (
             "MBX-UT-04 control: a parent stopped after its child started waits for it, and the child dies first",

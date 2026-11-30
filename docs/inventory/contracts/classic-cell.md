@@ -1928,7 +1928,7 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko` @ 9a54d1294c3ac7821bbed3c940769c3d5
 - **Diferencias observables**: ninguna.
 - **Aserciones**:
   - A1: Debug "now watched by" y "no longer watched by" — LoggingReceiveSpec.scala:240-251.
-- **Oráculo**: no aplica.
+- **Oráculo**: casos MBX-WA-01 (mb-0049) y MBX-WA-02..05 (cases/oracle-only/mailbox.golden).
 - **Decisiones**: -
 - **Notas**: Contradicción corregida: el inventario decía que las combinaciones ilegales "se loguean BUG"; el nivel es Warning con textos "BUG: illegal Watch(<watchee>,<watcher>) for <self>" y "BUG: illegal Unwatch(<watchee>,<watcher>) for <self>". Faltaba el Debug "no longer watched by".
 

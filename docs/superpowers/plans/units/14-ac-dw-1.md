@@ -1,17 +1,17 @@
 # Spec 14 — AC-DW (1/1)
 
-**Estado:** pendiente de decisiones propuestas. **Filas:** 6. **Tareas:** 1 (máximo 5). **Ejecutar con:** `superpowers:test-driven-development` por comportamiento y `superpowers:verification-before-completion` al cerrar.
+**Estado:** pendiente de decisiones propuestas. **Filas:** 5. **Tareas:** 1 (máximo 5). **Ejecutar con:** `superpowers:test-driven-development` por comportamiento y `superpowers:verification-before-completion` al cerrar.
 
 ## Alcance y exclusiones
 
 Entra: las filas listadas en la tabla de trazabilidad (inventario `docs/inventory/actor-classic.tsv`). Exclusiones: ninguna fila se excluye; lo que no figura acá pertenece a otra spec (ver `docs/implementation-order.md`). Una exclusión sólo puede venir de una autorización explícita del Owner registrada en `docs/decisions.md`.
 
-Filas ya `done` en esta unidad (no se reabren): AC-DW-001, AC-DW-003, AC-DW-004, AC-DW-007, AC-DW-008, AC-DW-009, AC-DW-010.
+Filas ya `done` en esta unidad (no se reabren): AC-DW-001, AC-DW-003, AC-DW-004, AC-DW-007, AC-DW-008, AC-DW-009, AC-DW-010, AC-DW-011.
 
 ## Prerrequisitos
 
 - Spec 04 `AC-REF-1` (`04-ac-ref-1.md`), por las filas AC-REF-015.
-- Spec 10 `AC-CELL-1` (`10-ac-cell-1.md`), por las filas AC-CELL-013.1, AC-CELL-014.
+- Spec 10 `AC-CELL-1` (`10-ac-cell-1.md`), por las filas AC-CELL-013.1.
 - Spec 15 `AC-EXT-1` (`15-ac-ext-1.md`), por las filas AC-EXT-001.1, AC-EXT-001.2. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 05 `AC-MBX-1` (`05-ac-mbx-1.md`), por las filas AC-MBX-016.
 
@@ -27,9 +27,9 @@ casos rust-anything contra Pekko 2.0.0 (JDK 17) con `oracle/` y `tools/parity/` 
 
 ## Tareas
 
-### Tarea 1: watch sobre un actor ya muerto → Terminated inmediato (+5 filas)
+### Tarea 1: watch sobre un actor ya muerto → Terminated inmediato (+4 filas)
 
-Filas: AC-DW-002, AC-DW-005, AC-DW-006, AC-DW-011, AC-DW-012, AC-DW-013. Contratos y aserciones: `docs/inventory/contracts/classic-cell.md` (bloque de cada fila; sección **Aserciones**).
+Filas: AC-DW-002, AC-DW-005, AC-DW-006, AC-DW-012, AC-DW-013. Contratos y aserciones: `docs/inventory/contracts/classic-cell.md` (bloque de cada fila; sección **Aserciones**).
 
 1. **RED:** por cada aserción `A#` de las filas, escribir el test que la expresa con la interfaz pública y observar que falla por la razón correcta; guardar comando y salida del fallo en la descripción del PR.
 2. **GREEN:** el mínimo código de producción que lo hace pasar; guardar la salida verde.
@@ -43,7 +43,6 @@ Filas: AC-DW-002, AC-DW-005, AC-DW-006, AC-DW-011, AC-DW-012, AC-DW-013. Contrat
 | AC-DW-002 | watch sobre un actor ya muerto → Terminated inmediato | Watch a ref terminado responde DWN | actor-tests/src/test/scala/org/apache/pekko/actor/DeathWatchSpec.scala:144-151 | Q-DW-1 |
 | AC-DW-005 | watchWith(ref, msg) con mensaje custom | `ctx.watch_with(&ActorRef, msg)` | actor-tests/src/test/scala/org/apache/pekko/actor/DeathWatchSpec.scala:292-315 | Q-DW-3, Q-DW-4 |
 | AC-DW-006 | Mensaje Terminated (actor, existenceConfirmed, addressTerminated) | `struct Terminated { actor, existence_confirmed, address_terminated }` con `PartialEq`… | actor-tests/src/test/scala/org/apache/pekko/actor/DeathWatchSpec.scala:129-132 ;… | Q-DW-1 |
-| AC-DW-011 | Protocolo Watch/Unwatch de sistema (addWatcher/remWatcher) | - | actor-tests/src/test/scala/org/apache/pekko/event/LoggingReceiveSpec.scala:231-253 | - |
 | AC-DW-012 | AddressTerminated y AddressTerminatedTopic (watch de refs remotos) | hook en el trait de ref (`is_local`) + topic opcional | actor-tests/src/test/scala/org/apache/pekko/event/AddressTerminatedTopicBenchSpec.scala:2… | Q-DW-2, Q-X-26 |
 | AC-DW-013 | Interacción con Stash: Terminated desestachado vuelve a ser entregable | - | actor-tests/src/test/scala/org/apache/pekko/actor/ActorWithStashSpec.scala:83-98,186-190… | - |
 
