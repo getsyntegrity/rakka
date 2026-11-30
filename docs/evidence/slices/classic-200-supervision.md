@@ -61,3 +61,22 @@ strategy logs is `strategy_class_name()` (default `org.apache.pekko.actor.Superv
 
 Mutants registered, not run: `child-termination-hook-is-not-called`, `unhandled-failure-is-not-escalated`,
 `restart-child-never-suspends-first`; twelve patterns moved from `cell.rs` to the hooks.
+
+## Slice 3: AC-SUP-007 and AC-CELL-015.1 close; AC-DW-012 partial (Q-DW-2 (a))
+
+| Clause | Pekko | Rakka | Tests | Cases |
+|---|---|---|---|---|
+| siblings are restarted with `suspendFirst` (SUP-007) | `FaultHandling.scala:554-565` | `AllForOneStrategy::process_failure` | `classic_supervision_siblings.rs::a_healthy_sibling_is_suspended_..` | `o02`..`o08` |
+| the children are walked in name order | `ChildrenContainer.scala:25-226` | `Children` (`BTreeMap`) | `a_strategy_walks_the_children_in_name_order` | `o02-restart-both` |
+| the window of all-for-one | `FaultHandling.scala:549-550` | slice 1 | `all_for_one_applies_the_window_rule_..` | `sup-window-all-for-one` |
+| a child with the name of a dead one is made and watched (CELL-015.1 A4) | `DeathWatchSpec.scala:247-254` | `Children` | `a_child_with_the_name_of_a_dead_one_..` | `h30`, `sup-hooks-similar-kid` |
+| `isLocal`; watchers of other nodes are told first (DW-012) | `DeathWatch.scala:144-158` | `InternalActorRef::is_local`, `tell_watchers_we_died` | `death_notification_tests::watchers_that_are_not_local_..` | none: no remoting |
+| `watching` is a map and `watchedBy` a set | `DeathWatch.scala:34-35` | `cell.rs` `CellState` | `a_watcher_is_notified_once`, `watch_protocol_tests` | `ww-*` |
+
+The tests of slice 3 for SUP-007 and CELL-015.1 are characterization (the behaviour existed). RED for DW-012:
+`cargo test -p rakka-actor --lib death_notification`: `E0407 method is_local is not a member of trait InternalActorRef`.
+
+AC-DW-012 stays `partial`: there is no remoting, so no `AddressTerminatedTopic`, no subscription and no handling of
+`AddressTerminated` (A1, A2, A4). Nothing claims remote parity. Public API: none.
+
+Mutants registered, not run: `remote-watchers-are-told-last`; two patterns moved with the sets.

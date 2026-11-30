@@ -38,9 +38,9 @@ Fases: 1 valores sin concurrencia (PATH, UTIL, CFG); 2 runtime Classic (REF, MBX
 | AC-SCH | 15 | 07 |
 | AC-EVT | 24 | 08 |
 | AC-TK | 27 | 09 |
-| AC-CELL | 27 | 10 |
+| AC-CELL | 26 | 10 |
 | AC-SYS | 23 | 11 |
-| AC-SUP | 12 | 12 |
+| AC-SUP | 11 | 12 |
 | AC-DW | 5 | 13 |
 | AC-EXT | 5 | 14 |
 | AC-ASK | 30 | 15 |
