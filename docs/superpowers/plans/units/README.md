@@ -10,7 +10,7 @@ Orden de ejecución, dependencias resueltas y estado. Regenerar con `python3 -I 
 | 02 | [AC-UTIL-1](02-ac-util-1.md) | 18 | 3 | pendiente de decisiones | 03, 20, 08, 15, 07 |
 | 03 | [AC-CFG-1](03-ac-cfg-1.md) | 22 | 4 | pendiente de decisiones | 08, 15, 12, 19, 04, 13, 20, 18 |
 | 04 | [AC-REF-1](04-ac-ref-1.md) | 27 | 5 | pendiente de decisiones | 05, 10, 03, 16, 08, 12, 01, 20 |
-| 05 | [AC-MBX-1](05-ac-mbx-1.md) | 22 | 4 | pendiente de decisiones | 10, 06, 08, 03, 18, 04 |
+| 05 | [AC-MBX-1](05-ac-mbx-1.md) | 21 | 4 | pendiente de decisiones | 10, 06, 08, 03, 04 |
 | 06 | [AC-DSP-1](06-ac-dsp-1.md) | 25 | 5 | pendiente de decisiones | 05, 03, 18, 08, 10 |
 | 07 | [AC-SCH-1](07-ac-sch-1.md) | 16 | 3 | pendiente de decisiones | 06, 03, 10, 05 |
 | 08 | [AC-EVT-1](08-ac-evt-1.md) | 24 | 4 | pendiente de decisiones | 02, 12, 14, 04, 03, 09, 10, 01, 17, 05, 23 |
@@ -23,7 +23,7 @@ Orden de ejecución, dependencias resueltas y estado. Regenerar con `python3 -I 
 | 15 | [AC-EXT-1](15-ac-ext-1.md) | 5 | 1 | pendiente de decisiones | 12, 03 |
 | 16 | [AC-ASK-1](16-ac-ask-1.md) | 30 | 5 | pendiente de decisiones | 02, 12, 04, 07, 03, 15 |
 | 17 | [AC-FSM-1](17-ac-fsm-1.md) | 11 | 2 | pendiente de decisiones | 10, 18, 07, 03 |
-| 18 | [AC-RT-1](18-ac-rt-1.md) | 22 | 4 | pendiente de decisiones | 04, 16, 10, 03, 05, 20, 07, 06 |
+| 18 | [AC-RT-1](18-ac-rt-1.md) | 22 | 4 | pendiente de decisiones | 04, 16, 10, 03, 20, 07, 06 |
 | 19 | [AC-CS-1](19-ac-cs-1.md) | 15 | 3 | pendiente de decisiones | 03, 07, 12 |
 | 20 | [AC-SER-1](20-ac-ser-1.md) | 23 | 4 | pendiente de decisiones | 03, 04, 12, 22, 15 |
 | 21 | [AC-IO-1](21-ac-io-1.md) | 30 | 5 | pendiente de decisiones | 12, 15, 22, 03, 06, 13 |
@@ -56,7 +56,7 @@ Orden de ejecución, dependencias resueltas y estado. Regenerar con `python3 -I 
 
 ## Ciclos y dependencias hacia adelante
 
-El grafo `depends_on` del inventario es cíclico a nivel de fila (Classic: CELL, SYS, EVT, SCH, TK se necesitan entre sí), por eso el orden es por unidad. 106 dependencias de spec van hacia una spec posterior. Regla de costura para todas: la spec que consume define un trait con el contrato mínimo que necesita, lo prueba con un doble de prueba que cumple las aserciones del bloque de contrato de la fila, y cuando llega la spec que lo implementa el doble se reemplaza y se re-ejecutan los tests; nada de eso reduce el contrato de la fila posterior. Lista:
+El grafo `depends_on` del inventario es cíclico a nivel de fila (Classic: CELL, SYS, EVT, SCH, TK se necesitan entre sí), por eso el orden es por unidad. 105 dependencias de spec van hacia una spec posterior. Regla de costura para todas: la spec que consume define un trait con el contrato mínimo que necesita, lo prueba con un doble de prueba que cumple las aserciones del bloque de contrato de la fila, y cuando llega la spec que lo implementa el doble se reemplaza y se re-ejecutan los tests; nada de eso reduce el contrato de la fila posterior. Lista:
 
 - `AC-PATH-1` necesita `AC-UTIL-1`.
 - `AC-UTIL-1` necesita `AC-CFG-1`.
@@ -81,7 +81,6 @@ El grafo `depends_on` del inventario es cíclico a nivel de fila (Classic: CELL,
 - `AC-MBX-1` necesita `AC-CELL-1`.
 - `AC-MBX-1` necesita `AC-DSP-1`.
 - `AC-MBX-1` necesita `AC-EVT-1`.
-- `AC-MBX-1` necesita `AC-RT-1`.
 - `AC-DSP-1` necesita `AC-RT-1`.
 - `AC-DSP-1` necesita `AC-EVT-1`.
 - `AC-DSP-1` necesita `AC-CELL-1`.

@@ -29,6 +29,7 @@ use crate::dispatch::dispatcher::Dispatcher;
 use crate::dispatch::dispatcher::Rejected;
 use crate::dispatch::mailbox_close::enqueue_unless_closed;
 use crate::dispatch::mailbox_status::MailboxStatus;
+use crate::dispatch::mailbox_view::{ActorCellView, MailboxView};
 use crate::dispatch::message_queue::{Envelope, MessageQueue, UnboundedMailbox};
 use crate::dispatch::queue_semantics::MessageQueueSemantics;
 use crate::dispatch::sysmsg::{DeliveryState, Failed, SystemMessage, Terminated};
@@ -260,6 +261,9 @@ impl InternalActorRef for LocalActorRef {
     }
     fn parent(&self) -> Option<ActorRef> {
         Some(self.0.parent.clone())
+    }
+    fn view_mailbox(&self) -> Option<MailboxView> {
+        Some(self.0.view_mailbox())
     }
     fn single_child(&self, name: &str) -> Option<ActorRef> {
         self.0.child(name)
@@ -627,6 +631,27 @@ impl ActorCell {
     fn set_current(&self, current: Option<Envelope>) {
         let replaced = std::mem::replace(&mut self.st.lock().unwrap().current, current);
         drop_guarded(replaced);
+    }
+
+    /// The reads of the internal mailbox view (`Q-RT-4`). The queue, which may be the user's, is asked with no lock held.
+    #[cfg_attr(not(test), allow(dead_code))]
+    fn view_mailbox(&self) -> MailboxView {
+        let current_message = self
+            .st
+            .lock()
+            .unwrap()
+            .current
+            .as_ref()
+            .map(|envelope| envelope.message.clone());
+        MailboxView {
+            has_messages: self.queue.has_messages(),
+            number_of_messages: self.queue.number_of_messages(),
+            cell: Some(ActorCellView {
+                is_scheduled: self.status.is_scheduled(),
+                is_suspended: self.status.is_suspended(),
+                current_message,
+            }),
+        }
     }
 
     /// `clazz(actor)`. A call of its own, so the state lock is released before the event that carries it is published.

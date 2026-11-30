@@ -3109,6 +3109,11 @@ MUTANTS = {
         'self.envelopes().len()',
         'self.envelopes().len() + 1',
         'the deque queue reports one message more than it holds (mb-0047, the count test over every queue)'),
+    'mailbox-view-never-says-suspended': (
+        'src/actor/cell.rs',
+        'is_suspended: self.status.is_suspended(),',
+        'is_suspended: false,',
+        'the internal mailbox view says a suspended actor is not (mailbox_view_tests; unit test only)'),
 }
 
 # Mutants of the Python tools (tools/parity): killed by the unit tests of the tool, no replay needed.
@@ -3230,6 +3235,7 @@ def classify_evaluation(ev):
 # unit test (no threads, no sleeps) that the harness runs instead of the replay.
 UNIT_MUTANTS = {
     "input-stream-copies-the-bytes-handed-over": ("util::byte_string::streams", "a_stream_over_handed_over_bytes_reads_the_same_allocation"),
+    "mailbox-view-never-says-suspended": ("actor::mailbox_view_tests", "a_suspended_actor_keeps_its_messages_and_says_it_is_suspended"),
     "no-stack-trace-is-not-inherited": ("actor::fault::tests", "the_kill_and_the_death_pact_are_no_stack_traces_beside_their_superclasses"),
     "emergency-stop-keeps-the-restart-statistics": ("test:classic_emergency_stop", "the_emergency_stop_after_a_restart_of_a_child_leaves_no_reference_cycle"),
     "emergency-stop-keeps-the-perpetrator": ("test:classic_emergency_stop", "the_emergency_stop_of_an_escalation_leaves_no_reference_cycle"),

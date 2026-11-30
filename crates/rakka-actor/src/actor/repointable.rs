@@ -30,6 +30,7 @@ use crate::actor::cell::ActorCell;
 use crate::actor::fault::Throwable;
 use crate::actor::props::AnyMessage;
 use crate::dispatch::dispatcher::Rejected;
+use crate::dispatch::mailbox_view::MailboxView;
 use crate::dispatch::message_queue::Envelope;
 use crate::dispatch::sysmsg::SystemMessage;
 use crate::event::{DeadLetter, EventStream, WarningEvent};
@@ -369,6 +370,22 @@ impl InternalActorRef for RepointableActorRef {
 
     fn single_child(&self, name: &str) -> Option<ActorRef> {
         self.get_single_child(name)
+    }
+
+    /// `hasMessages`/`numberOfMessages` (`RepointableActorRef.scala:309-317`): the unstarted queue until the real cell is there.
+    fn view_mailbox(&self) -> Option<MailboxView> {
+        let started = match &*self.lock_settled() {
+            Underlying::Unstarted(unstarted) | Underlying::HandingOver { unstarted, .. } => {
+                return Some(MailboxView {
+                    has_messages: !unstarted.user_messages.is_empty(),
+                    number_of_messages: unstarted.user_messages.len(),
+                    cell: None,
+                });
+            }
+            Underlying::Started(cell) => cell.clone(),
+        };
+        // asked with the reference's lock released
+        started.view_mailbox()
     }
 
     fn children(&self) -> Vec<ActorRef> {

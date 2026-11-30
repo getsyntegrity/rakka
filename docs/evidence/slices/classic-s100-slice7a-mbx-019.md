@@ -1,7 +1,8 @@
 # AC-MBX-019: `numberOfMessages` may be approximate
 
-The count clauses (the row stays `partial` until the view of Q-RT-4 exists). No production behaviour changed (one
-doc comment): the tests and recorded cases characterize behaviour that already existed, and no RED is claimed.
+Closure under Q-X-25 and Q-RT-4. The first independent review asked for the view that Q-RT-4 assigns to this row; a new
+review is pending. The count clauses are characterization of behaviour that already existed (no RED claimed); the view is
+new and was written test first.
 
 Pekko paths are under `actor/src/main/scala/org/apache/pekko/dispatch/` of 2.0.0. Rust paths are under
 `crates/rakka-actor/`.
@@ -17,6 +18,41 @@ Pekko paths are under `actor/src/main/scala/org/apache/pekko/dispatch/` of 2.0.0
 
 `-1` cannot be expressed by the Rust `usize`. It is only a tolerance of the spec's helper for a queue that does not count;
 no 2.0.0 queue ported here answers it, and the documented answer of such a queue is 0.
+
+## The internal mailbox view (Q-RT-4)
+
+Q-RT-4 (`docs/decisions/owner-decisions.tsv`, accepted 2026-11-18): "aceptar (a), como vista interna (no API pública
+estable) en AC-MBX-019", where (a) is a read-only view with `is_scheduled`, `has_messages`, `number_of_messages`,
+`is_suspended` and `current_message`. It is `pub(crate)`: `ActorRef::view_mailbox` and `dispatch/mailbox_view.rs`. The
+tests are `src/actor/mailbox_view_tests.rs` (integration, real actors). `SM` is `routing/SmallestMailbox.scala`.
+
+| Read | Pekko | Code | Tests |
+|---|---|---|---|
+| `has_messages`, `number_of_messages` of a started actor | `SM:122-125,148-151`; `actor/dungeon/Dispatch.scala:67-69` | `actor/cell.rs` `view_mailbox` | `a_busy_actor_shows_its_current_message_and_what_waits_behind_it`, `a_suspended_actor_keeps_its_messages_and_says_it_is_suspended` |
+| The same before the real cell exists: the unstarted queue | `actor/RepointableActorRef.scala:309-317` | `actor/repointable.rs` `view_mailbox` | `a_child_that_has_not_started_shows_only_what_is_queued_for_it` |
+| `is_scheduled`, `is_suspended`: only an actor cell answers them | `SM:104-114,133-140` | `ActorCellView`; `cell: None` for an unstarted reference | the four tests of a started actor and the unstarted one |
+| `current_message`: set while a message is processed, forgotten after a successful one | `SM:109`; `actor/ActorCell.scala:572-578` | `ActorCellView::current_message` | `a_busy_actor_...`, `an_idle_actor_has_no_message_no_turn_and_no_current_message` |
+| A stopped actor: nothing queued, not suspended | closed mailbox | the same | `a_stopped_actor_has_no_message_is_not_suspended_and_has_no_current_message` |
+| A reference without a cell has no view | `SM:105,123,134,149` (`ActorRefWithCell`) | `InternalActorRef::view_mailbox` default | `a_reference_without_a_cell_has_no_view` |
+
+What a router makes of these reads (processing = scheduled and a current message; an unstarted routee counts as suspended;
+a reference without a cell counts as free) belongs to AC-RT-008 and is not ported. The view has no consumer yet, so it is
+marked `allow(dead_code)` outside tests.
+
+RED before the code (`cargo test -p rakka-actor --lib mailbox_view`):
+
+```
+error[E0432]: unresolved import `crate::dispatch::mailbox_view`
+error[E0599]: no method named `view_mailbox` found for struct `actor_ref::ActorRef` in the current scope
+```
+
+GREEN: 6 passed.
+
+## A limit of `mb-0048`
+
+The `count` and `has` printed "while held" come from the harness, which reads its own wrapper over the queue the mailbox
+type created (the Java case asks the actor's cell). The public API of the crate gives no way to ask the actor; what the
+case shows about the runtime is that all queued messages are processed.
 
 ## Dependency AC-RT-008 (`pending`)
 
