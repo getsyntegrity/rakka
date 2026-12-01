@@ -1,0 +1,1 @@
+MANIFEST-unknown -> ERR NotSerializableException [Cannot find manifest class [no.such.Class] for serializer with id [9003].]

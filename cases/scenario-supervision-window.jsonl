@@ -1,0 +1,7 @@
+{"name": "sup-window-limit", "args": ["supervision"], "stdin": "window-limit"}
+{"name": "sup-window-reset", "args": ["supervision"], "stdin": "window-reset"}
+{"name": "sup-window-only", "args": ["supervision"], "stdin": "window-only"}
+{"name": "sup-window-zero-retries", "args": ["supervision"], "stdin": "window-zero-retries"}
+{"name": "sup-window-zero-length", "args": ["supervision"], "stdin": "window-zero-length"}
+{"name": "sup-window-all-for-one", "args": ["supervision"], "stdin": "window-all-for-one"}
+{"name": "sup-restart-stats", "args": ["supervision"], "stdin": "restart-stats"}

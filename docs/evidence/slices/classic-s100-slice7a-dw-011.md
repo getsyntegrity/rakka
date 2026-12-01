@@ -1,6 +1,6 @@
 # AC-DW-011: the system `Watch`/`Unwatch` protocol (`addWatcher`/`remWatcher`)
 
-Closure under Q-X-25. Independent review: pending (to be done by the coordinator).
+Closure under Q-X-25. Independent review: done; the row passes.
 
 Pekko paths are under `actor/src/main/scala/org/apache/pekko/actor/` of 2.0.0. Rust paths are under `crates/rakka-actor/`.
 

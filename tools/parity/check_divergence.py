@@ -335,8 +335,8 @@ MUTANTS = {
         "a supervision `Error` is published under the recursion guard, so the dispatch failures raised while delivering it do not reach the subscribers (killed by a unit test, see UNIT_MUTANTS)",
     ),
     "supervisor-failure-is-not-logged": (
-        "src/actor/cell.rs",
-        "self.log_failure(&strategy, &child, &cause, decision);",
+        'src/actor/supervision/hooks.rs',
+        'strategy.log_failure(context, child, cause, decision);',
         "",
         "a supervisor applies a directive without publishing the failure",
     ),
@@ -383,9 +383,9 @@ MUTANTS = {
         "a strategy that panics on a child termination also suspends the child whose handled `Failed` is still current",
     ),
     "disabled-logging-still-logs": (
-        "src/actor/cell.rs",
-        "!strategy.logging_enabled() || ",
-        "",
+        'src/actor/supervision/hooks.rs',
+        'if strategy.logging_enabled() && ',
+        'if ',
         "`loggingEnabled = false` is ignored",
     ),
     "pill-not-suppressed-from-dead-letters": (
@@ -476,7 +476,7 @@ MUTANTS = {
         "a `preStart` failure is restarted instead of stopping the actor",
     ),
     "exception-stops-instead-of-restarting": (
-        'src/actor/cell.rs',
+        'src/actor/supervision/hooks.rs',
         'match decision {',
         'match { let _ = decision; Directive::Stop } {',
         "every failure stops the child (the old pre-supervision behaviour)",
@@ -501,46 +501,97 @@ MUTANTS = {
     ),
     # --- slice 3b, part 2: OneForOneStrategy, directives, restart limit ---
     "resume-confused-with-restart": (
-        "src/actor/cell.rs",
-        "Directive::Resume => child.send_system(SystemMessage::Resume { cause: Some(cause) }),",
-        "Directive::Resume => child.send_system(SystemMessage::Recreate { cause }),",
+        'src/actor/supervision/hooks.rs',
+        'Directive::Resume => resume_child(child, cause),',
+        'Directive::Resume => restart_child(child, cause, false),',
         "the `Resume` directive restarts the child (new instance, state lost) instead of keeping it",
     ),
     "restart-confused-with-resume": (
-        'src/actor/cell.rs',
-        '                k.send_system(SystemMessage::Recreate {\n                    cause: cause.clone(),\n                });',
-        '                k.send_system(SystemMessage::Resume {\n                    cause: Some(cause.clone()),\n                });',
+        'src/actor/supervision/hooks.rs',
+        'child.send_system(SystemMessage::Recreate {\n        cause: cause.clone(),\n    });',
+        'child.send_system(SystemMessage::Resume {\n        cause: Some(cause.clone()),\n    });',
         "the `Restart` directive resumes the child (no restart hooks, state kept) instead of replacing it",
     ),
     "restart-limit-allows-one-more": (
         "src/actor/supervision.rs",
-        "self.count <= max_nr_of_retries",
-        "self.count <= max_nr_of_retries + 1",
+        "self.count <= retries",
+        "self.count <= retries + 1",
         "the restart limit is shifted up by one: the first restart beyond `maxNrOfRetries` is still granted",
     ),
     "restart-limit-allows-one-fewer": (
         "src/actor/supervision.rs",
-        "self.count <= max_nr_of_retries",
-        "self.count < max_nr_of_retries",
+        "self.count <= retries",
+        "self.count < retries",
         "the restart limit is shifted down by one: the last allowed restart is refused",
     ),
     "minus-one-is-not-unlimited": (
         "src/actor/supervision.rs",
-        "if max_nr_of_retries < 0 {",
-        "if max_nr_of_retries < -1 {",
+        "let limit = (max >= 0).then_some(max);",
+        "let limit = (max >= -1).then_some(max);",
         "`maxNrOfRetries = -1` (unlimited) is treated as a zero limit",
     ),
     "restart-counter-shared-by-siblings": (
         'src/actor/cell.rs',
-        '.entry(k.clone())\n                    .or_default()\n                    .request_restart_permission(max)',
-        '.entry(self.self_ref())\n                    .or_default()\n                    .request_restart_permission(max)',
+        '.entry(child.clone())\n            .or_insert_with(|| ChildRestartStats::new(child.clone()))',
+        '.entry(self.self_ref())\n            .or_insert_with(|| ChildRestartStats::new(child.clone()))',
         "all children share one restart counter instead of having one each",
     ),
+    # --- withinTimeRange (AC-SUP-006.2) ---
+    "closed-window-refuses-the-restart": (
+        "src/actor/supervision.rs",
+        "self.window_start = Some(now);\n            true",
+        "self.window_start = Some(now);\n            false",
+        "the first restart after the window closed is refused",
+    ),
+    "closed-window-is-never-reopened": (
+        "src/actor/supervision.rs",
+        "self.window_start = Some(now);\n            true",
+        "true",
+        "the window that closed is not replaced, so no later restart is limited",
+    ),
+    "window-without-a-limit-allows-none": (
+        "src/actor/supervision.rs",
+        "retries.unwrap_or(1)",
+        "retries.unwrap_or(0)",
+        "a window with no limit refuses the first restart instead of allowing one",
+    ),
+    "window-is-not-capped": (
+        "src/actor/supervision.rs",
+        "within.as_millis().min(i32::MAX as u128) as u64",
+        "within.as_millis() as u64",
+        "a window longer than `Int.MaxValue` milliseconds is not capped (killed by a unit test, see UNIT_MUTANTS)",
+    ),
+    "strategy-window-is-ignored": (
+        'src/actor/supervision/hooks.rs',
+        '&& stats.request_restart_permission(self.max_nr_of_retries, self.within_time_range)',
+        '&& stats.request_restart_permission(self.max_nr_of_retries, None)',
+        "the supervisor never applies `withinTimeRange`",
+    ),
+    'restart-child-never-suspends-first': (
+        'src/actor/supervision/hooks.rs', 'if suspend_first {',
+        'if false {', 'a healthy child is restarted without being suspended'),
+    'child-termination-hook-is-not-called': (
+        'src/actor/cell.rs', 'hooks.handle_child_terminated(context, child, &children);',
+        '', '`handleChildTerminated` of a strategy is never called'),
+    'unhandled-failure-is-not-escalated': (
+        'src/actor/cell.rs', 'Ok(false) => self.escalate(child, cause),',
+        'Ok(false) => {}', 'a strategy that returns false from `handleFailure` leaves the child suspended for good'),
+    'restart-of-an-unsuspended-actor-goes-on': (
+        'src/actor/cell.rs', 'if !self.status.is_suspended() {',
+        'if false {', 'a restart of an actor that was not suspended parks the instance with the mailbox open'),
+    'death-watch-walks-newest-first': (
+        'src/actor/watching.rs',
+        'entries.sort_unstable_by_key(|(_, (at, _))| *at);',
+        'entries.sort_unstable_by_key(|(_, (at, _))| std::cmp::Reverse(*at));',
+        'watchers are notified and watched actors unwatched newest first (unit test only, see UNIT_MUTANTS)'),
+    'a-cleared-behavior-stack-runs-receive': (
+        'src/actor/cell.rs', 'if no_behavior {',
+        'if false {', 'an instance whose behavior stack was cleared runs `receive` instead of failing'),
     # --- slice 3b-3: Escalate ---
     "escalate-resolved-locally": (
-        "src/actor/cell.rs",
-        "Directive::Escalate => self.escalate(child, cause),",
-        "Directive::Escalate => child.send_system(SystemMessage::Resume { cause: Some(cause) }),",
+        'src/actor/supervision/hooks.rs',
+        'Directive::Escalate => return false,',
+        'Directive::Escalate => resume_child(child, cause),',
         "the parent resolves locally (resumes the child) a failure its decider escalated: the grandparent never hears of it",
     ),
     "escalate-alters-cause": (
@@ -570,15 +621,15 @@ MUTANTS = {
     ),
     # --- slice 3b-5: AllForOneStrategy ---
     "all-for-one-degrades-to-one-for-one": (
-        "src/actor/cell.rs",
-        "let affected = if strategy.is_all_for_one() {",
-        "let affected = if false {",
+        'src/actor/supervision/hooks.rs',
+        'let affected = children.stats();',
+        'let affected: Vec<_> = children.stats().into_iter().filter(|s| s.child() == child).collect();',
         "AllForOne behaves like OneForOne: only the failed child is restarted or stopped",
     ),
     "all-for-one-stop-only-failed": (
-        "src/actor/cell.rs",
-        "            for k in &affected {\n                self.stop_actor(k);\n            }\n",
-        "            self.stop_actor(&child);\n",
+        'src/actor/supervision/hooks.rs',
+        '                context.stop(stats.child());\n',
+        '                if stats.child() == child {\n                    context.stop(stats.child());\n                }\n',
         "under AllForOne a Stop (or an exhausted restart limit) stops only the failed child, the healthy sibling survives",
     ),
     # --- consolidation: JDK 17 oracle and the &str input domain (decisions Q-X-16, Q-X-17) ---
@@ -1001,9 +1052,57 @@ MUTANTS = {
         "Val::new(0, Kind::Str(v))",
         "an error on a value taken from an environment variable names `String: 0` instead of `env variables`",
     ),
+    "long-reads-only-ascii-digits": (
+        "src/config/units.rs",
+        "char::from_digit(value, 10)\n",
+        "char::from_digit(value, 10).filter(|_| unit < 0x80)\n",
+        "a string of non-ASCII decimal digits is not a number, which Long.parseLong reads",
+    ),
+    "hex-double-rounds-every-tie-up": (
+        "src/config/units.rs",
+        "(inexact || kept & 1 == 1)",
+        "(inexact || kept & 1 <= 1)",
+        "a hexadecimal tie rounds up instead of to the even double",
+    ),
+    "unit-letters-are-ascii-only": (
+        "src/config/units.rs",
+        "c.is_ascii_alphabetic()\n        || NON_ASCII_LETTERS",
+        "c.is_ascii_alphabetic()\n        || false && NON_ASCII_LETTERS",
+        "a unit written with a non-ASCII letter is read as part of the number",
+    ),
+    "duration-reads-only-decimal-doubles": (
+        "src/config/units.rs",
+        "double_value(text).map(DurationNumber::Fractional)",
+        "java_double(text).map(DurationNumber::Fractional)",
+        "getDuration refuses the hexadecimal and padded numbers Double.valueOf reads",
+    ),
+    "memory-size-beyond-a-long-is-a-bad-value": (
+        "src/config/mod.rs",
+        "ConfigError::new(ConfigErrorKind::IllegalArgument, message)",
+        "bad_value(&v, path, &message)",
+        "getMemorySize beyond a long reports BadValue instead of IllegalArgumentException",
+    ),
+    "whole-number-token-stays-a-double": (
+        "src/config/mod.rs",
+        "model::NumRepr::Float(f) if (f as i64) as f64 == f =>",
+        "model::NumRepr::Float(f) if f.is_nan() =>",
+        "getDouble of -0.0 keeps the sign Typesafe Config drops",
+    ),
+    "get-bytes-parses-a-bare-number-as-text": (
+        "src/config/mod.rs",
+        "match number_value(&v) {\n            Some(number) => units::non_negative_size",
+        "match None::<model::NumRepr> {\n            Some(number) => units::non_negative_size",
+        "getBytes of a number beyond a long fails instead of saturating, and a fraction is not truncated",
+    ),
+    "get-bytes-accepts-a-negative-number": (
+        "src/config/units.rs",
+        "if bytes < 0 {",
+        "if bytes == i64::MIN {",
+        "getBytes of a negative bare number returns it instead of failing",
+    ),
     "origin-int-list-overflow-reads-as-element-type": (
         "src/config/mod.rs",
-        "i32::try_from(long).map_err(|_| out_of_int_range(v, path, &n))",
+        "i32::try_from(long).map_err(|_| out_of_int_range(v, path, long))",
         'i32::try_from(long).map_err(|_| Config::list_error(v, path, "32-bit integer"))',
         "an element of an int list that does not fit an int is reported as a list of the wrong type instead of an out-of-range value",
     ),
@@ -1027,9 +1126,21 @@ MUTANTS = {
     ),
     "origin-null-bytes-expects-memory-size": (
         "src/config/mod.rs",
-        'let v = self.get_val(path, "STRING")?;\n        let text = scalar_text(&v).ok_or_else(|| wrong_type(&v, path, "STRING"))?;\n        units::parse_size',
-        'let v = self.get_val(path, "MEMORY SIZE")?;\n        let text = scalar_text(&v).ok_or_else(|| wrong_type(&v, path, "STRING"))?;\n        units::parse_size',
+        'let v = self.get_val(path, "STRING")?;\n        let size = match number_value(&v) {',
+        'let v = self.get_val(path, "MEMORY SIZE")?;\n        let size = match number_value(&v) {',
         "getBytes on a null value says a memory size was expected, where Typesafe Config says a string",
+    ),
+    "scanning-bus-forgets-what-followed-a-removed-subscription": (
+        "src/event/bus.rs",
+        "let _ = removed.successor_at_removal.set(successor);",
+        "let _ = successor;",
+        "a publish that had chosen a removed subscription visits one added behind it, which Pekko does not",
+    ),
+    "scanning-bus-chooses-the-next-after-delivery": (
+        "src/event/bus.rs",
+        "next = self.after(&current);\n            if self.classification.matches(&current.classifier, event) {\n                self.classification.publish_to(event, &current.subscriber);\n            }",
+        "if self.classification.matches(&current.classifier, event) {\n                self.classification.publish_to(event, &current.subscriber);\n            }\n            next = self.after(&current);",
+        "a delivery that removes the following subscription spares it, which Pekko does not",
     ),
     # --- refinement 01, A-BUG-03: an exception escaping the actor factory or the decider ---
     "factory-failure-not-reported": (
@@ -1046,14 +1157,14 @@ MUTANTS = {
     ),
     "decider-failure-ignored": (
         "src/actor/cell.rs",
-        "self.fail(thrown, Some(child), &[]);",
-        "drop((child, thrown));",
+        'Err(thrown) => self.fail(thrown, Some(child), &[]),',
+        'Err(thrown) => drop((child, thrown)),',
         "a decider that throws leaves the failed child suspended forever: its supervisor does not fail",
     ),
     "decider-failure-without-failed-message": (
         "src/actor/cell.rs",
-        "self.fail(thrown, Some(child), &[]);",
-        "self.set_current(None);\n                self.fail(thrown, None, &[]);",
+        'Err(thrown) => self.fail(thrown, Some(child), &[]),',
+        'Err(thrown) => {\n                self.set_current(None);\n                self.fail(thrown, None, &[]);\n            }',
         "a supervisor that failed while deciding forgets the Failed message (preRestart sees none) and suspends the child again",
     ),
     "restart-factory-failure-drops-old-instance": (
@@ -1124,7 +1235,7 @@ MUTANTS = {
     ),
     "hocon-size-negative-zero-is-an-error": (
         "src/config/units.rs",
-        "if negative && !bytes.is_zero() {",
+        "if negative && exact != \"0\" {",
         "if negative {",
         "-0.5 B (BigDecimal truncates to 0) is rejected as a negative memory size",
     ),
@@ -1136,14 +1247,14 @@ MUTANTS = {
     ),
     "hocon-size-fraction-rounds-instead-of-truncating": (
         "src/config/exact_decimal.rs",
-        "product.divide_by_ten();",
-        "product.times_ten();",
+        "exact.truncate(exact.len().saturating_sub(shift));",
+        "exact.extend(std::iter::repeat_n('0', shift));",
         "the decimal places of a size are not dropped by truncation (8.2 MB is 8200000, 0.9 B is 0)",
     ),
     "hocon-size-exponent-sign-flipped": (
         "src/config/exact_decimal.rs",
-        "let scale = i64::try_from(fraction.len()).ok()? - exponent;",
-        "let scale = i64::try_from(fraction.len()).ok()? + exponent;",
+        "i64::try_from(fraction.len()).ok()? - i64::from(exponent)",
+        "i64::try_from(fraction.len()).ok()? + i64::from(exponent)",
         "1e3 B and 1e-3 kB scale the wrong way",
     ),
     "hocon-render-small-double-in-decimal-form": (
@@ -2942,7 +3053,7 @@ MUTANTS = {
     'emergency-stop-keeps-the-restart-statistics': (
         'src/actor/cell.rs',
         '(std::mem::take(&mut st.restart_stats), perpetrator)',
-        '(std::collections::HashMap::<ActorRef, RestartStats>::new(), perpetrator)',
+        '(std::collections::HashMap::<ActorRef, ChildRestartStats>::new(), perpetrator)',
         'a restarted child and the actor the emergency stop ended keep each other alive (see UNIT_MUTANTS)'),
     'emergency-stop-keeps-the-perpetrator': (
         'src/actor/cell.rs',
@@ -3031,9 +3142,14 @@ MUTANTS = {
         'a parent that watches its child gets a second DeathWatchNotification (DeathWatch.scala:139; unit test only)'),
     'watched-by-is-kept-when-a-send-throws': (
         'src/actor/cell.rs',
-        'let watchers = std::mem::take(&mut self.st.lock().unwrap().watched_by);\n        let me = self.self_ref();\n        for w in watchers {',
-        'let watchers = self.st.lock().unwrap().watched_by.clone();\n        let empty_after = std::iter::from_fn(|| {\n            self.st.lock().unwrap().watched_by.clear();\n            None\n        });\n        let me = self.self_ref();\n        for w in watchers.into_iter().chain(empty_after) {',
+        'let watchers = std::mem::take(&mut self.st.lock().unwrap().watched_by);\n        let me = self.self_ref();\n        // those of other nodes first, so that a remote daemon does not go before they were told (`DeathWatch.scala:144-158`)\n        let (local, remote): (Vec<_>, Vec<_>) = watchers\n            .into_ordered()\n            .map(|(watcher, ())| watcher)\n            .partition(|watcher| watcher.0.is_local());\n        for w in remote.into_iter().chain(local) {',
+        'let watchers = self.st.lock().unwrap().watched_by.clone();\n        let empty_after = std::iter::from_fn(|| {\n            self.st.lock().unwrap().watched_by = InsertionOrdered::default();\n            None\n        });\n        let me = self.self_ref();\n        // those of other nodes first, so that a remote daemon does not go before they were told (`DeathWatch.scala:144-158`)\n        let (local, remote): (Vec<_>, Vec<_>) = watchers\n            .into_ordered()\n            .map(|(watcher, ())| watcher)\n            .partition(|watcher| watcher.0.is_local());\n        for w in remote.into_iter().chain(local).chain(empty_after) {',
         'watchedBy is emptied only when every send returns, not in a finally (DeathWatch.scala:159-163; unit test only)'),
+    'remote-watchers-are-told-last': (
+        'src/actor/cell.rs',
+        'for w in remote.into_iter().chain(local) {',
+        'for w in local.into_iter().chain(remote) {',
+        'the watchers of this node are told before those of other nodes (unit test only, see UNIT_MUTANTS)'),
     'restart-count-fails-at-the-largest-limit': (
         'src/actor/supervision.rs',
         'self.count = self.count.wrapping_add(1);',
@@ -3181,19 +3297,176 @@ MUTANTS = {
         'the internal mailbox view says a suspended actor is not (mailbox_view_tests; unit test only)'),
     'repeated-watch-is-logged-again': (
         'src/actor/cell.rs',
-        'let absent = !st.watched_by.contains(&watcher);',
-        'let absent = true;',
+        'st.watched_by.insert(watcher.clone(), ()).is_none()',
+        '{ st.watched_by.insert(watcher.clone(), ()); true }',
         'a second Watch of the same watcher adds and logs it again (watch_protocol_tests, MBX-WA-02)'),
     'already-cancelled-reports-not-cancelled': (
         'src/actor/scheduler.rs',
         'Handle::AlreadyCancelled => true,',
         'Handle::AlreadyCancelled => false,',
         '`Cancellable::ALREADY_CANCELLED` says it was not cancelled (sc-0014)'),
+    'fixed-rate-takes-the-queue-only-once': (
+        'src/actor/scheduler.rs',
+        '            loop {\n                let new = std::mem::take(&mut queue.lock().unwrap().new);\n                if new.is_empty() {\n                    break;\n                }\n                execute(wheel.place(now, new));\n            }\n',
+        '            let new = std::mem::take(&mut queue.lock().unwrap().new);\n            execute(wheel.place(now, new));\n',
+        'a fixed rate that is behind sends one missed message per tick instead of all of them in one pass (SCH-MC-01; unit test only)'),
     'fixed-rate-does-not-make-up-for-lateness': (
         'src/actor/scheduler.rs',
         'let wait = interval_nanos.wrapping_sub(drift).max(1);',
         'let wait = (*interval_nanos).max(drift.min(1));',
         'a fixed rate waits a whole interval after a late send (the oversleeping-timer test of scheduler_tests; unit test only)'),
+    'scanning-bus-holds-the-same-subscription-twice': (
+        'src/event/bus.rs',
+        'let Err(at) = self.position(&subscriptions, &to, &subscriber) else {\n            return false;\n        };',
+        'let at = self\n            .position(&subscriptions, &to, &subscriber)\n            .unwrap_or_else(|gap| gap);',
+        'a second subscription of the same pair is accepted (killed by a unit test, see UNIT_MUTANTS)'),
+    'scanning-bus-unsubscribes-only-the-first-pair': (
+        'src/event/bus.rs',
+        'removed.push(Self::remove_at(&mut subscriptions, at));',
+        'removed.push(Self::remove_at(&mut subscriptions, at));\n                break;',
+        'unsubscribing from everything stops at the first pair of the subscriber (killed by a unit test, see UNIT_MUTANTS)'),
+    'next-line-is-config-white-space': (
+        'src/config/parse.rs',
+        "(c.is_whitespace() && c != '\\u{85}')",
+        'c.is_whitespace()',
+        'U+0085 is trimmed around unquoted values and path expressions (co-0400)',
+    ),
+    'separator-controls-are-not-config-white-space': (
+        'src/config/parse.rs',
+        "matches!(c, '\\u{1c}'..='\\u{1f}' | '\\u{feff}')",
+        "matches!(c, '\\u{feff}')",
+        'U+001C to U+001F stay inside unquoted values (co-0397)',
+    ),
+    'path-expressions-trim-rust-white-space': (
+        'src/config/parse.rs',
+        'text.trim_matches(is_config_space).chars().collect()',
+        'text.trim().chars().collect()',
+        'a substitution path keeps U+001C and loses U+0085 (co-0412)',
+    ),
+    'cause-chain-is-dropped-by-recursion': (
+        'src/pekko_exception.rs',
+        'drop_chain(self.cause.take());',
+        '',
+        'dropping a very long chain overflows the stack and aborts the process (uc-0573, uc-0574)',
+    ),
+    'cause-chain-debug-does-not-close-the-nesting': (
+        'src/pekko_exception.rs',
+        'nested += 1;',
+        '',
+        'Debug of a nested chain leaves its parentheses open (unit test only)',
+    ),
+    'negative-put-long-part-writes-nothing': (
+        'src/util/byte_string/builder.rs',
+        'return self.take_back(n.unsigned_abs() as usize);',
+        'return;',
+        'a negative putLongPart takes nothing back (uc-0575)',
+    ),
+    'corrupted-builder-accepts-writes': (
+        'src/util/byte_string/builder.rs',
+        'if self.below > 0 {',
+        'if false {',
+        'a write into a corrupted builder succeeds (unit test only)',
+    ),
+    'corrupted-builder-result-succeeds': (
+        'src/util/byte_string/builder.rs',
+        'if self.below == 0 {',
+        'if true {',
+        'result of a corrupted builder returns bytes instead of failing (uc-0575, uc-0576)',
+    ),
+    'drop-to-tells-nothing': (
+        'src/util/message_buffer.rs',
+        'destination.tell_any(Arc::new(message), None);',
+        'drop(message);',
+        'the dropped messages never reach the destination (uc-0578, uc-0579)',
+    ),
+    'dropped-names-its-destination-as-recipient': (
+        'src/util/message_buffer.rs',
+        'recipient: None,',
+        'recipient: Some(destination.clone()),',
+        'the Dropped of a buffered message is addressed to the destination instead of nobody (uc-0578, uc-0579)',
+    ),
+    'added-array-goes-to-the-temporary-array': (
+        'src/util/byte_string/builder.rs',
+        'self.add_segment(&bytes);',
+        'self.buffer.extend_from_slice(&bytes);',
+        'a negative putLongPart takes back bytes of an added array (uc-0580)',
+    ),
+    'drop-to-sends-from-the-destination': (
+        'src/util/message_buffer.rs',
+        'destination.tell_any(Arc::new(message), None);',
+        'destination.tell_any(Arc::new(message), Some(destination.clone()));',
+        'drop_to names a sender where Pekko sends with none (uc-0579 prints the sender)',
+    ),
+    'serializer-bindings-put-supertypes-first': (
+        'src/serialization/registry.rs',
+        '.position(|(earlier, _)| types.is_assignable(earlier, &class))',
+        '.position(|(earlier, _)| types.is_assignable(&class, earlier))',
+        'a binding of a supertype is looked at before that of its subclass (se: RESOLVE-subclass)'),
+    'serializer-long-array-is-big-endian': (
+        'src/serialization/primitive.rs',
+        'Ok(Bytes::copy_from_slice(&self.to_le_bytes()))',
+        'Ok(Bytes::copy_from_slice(&self.to_be_bytes()))',
+        'the array form of the integers is big-endian (se: LONG-258, INT-258)'),
+    'serializer-unused-manifest-is-resolved': (
+        'src/serialization/wire.rs',
+        'if manifest.is_empty() || !serializer.include_manifest() {',
+        'if manifest.is_empty() {',
+        'a manifest nobody asked for is looked up and may fail (se: MANIFEST-unused)'),
+    'deserialization-nesting-limit-off-by-one': (
+        'src/serialization/wire.rs',
+        'if NESTING.get() > max {',
+        'if NESTING.get() >= max {',
+        'the last allowed level is rejected (se: NEST-at-limit)'),
+    'leftover-arguments-are-not-counted': (
+        'src/event/logging.rs',
+        'let left = args.len() - taken;',
+        'let left = args.len();',
+        'the WARNING suffix counts every argument, also the ones a placeholder took (la-*)'),
+    'warnings-are-formatted-when-disabled': (
+        'src/event/logging.rs',
+        'if self.is_warning_enabled() {\n            self.notify_warning(&',
+        'if true {\n            self.notify_warning(&',
+        'a disabled warning is formatted and notified (la-* LF-DISABLED)'),
+    'an-unknown-level-is-notified-as-debug': (
+        'src/event/logging.rs',
+        'if !(LogLevel::ERROR..=LogLevel::DEBUG).contains(&level) {',
+        'if false && !(LogLevel::ERROR..=LogLevel::DEBUG).contains(&level) {',
+        'notifyLog of an unsupported level does not throw (la-* LF-NOTIFY-UNSUPPORTED)'),
+    'a-suppressed-message-to-a-missed-selection-is-a-plain-dead-letter': (
+        'src/actor/selection.rs',
+        'if system.events.suppresses(&msg) {',
+        'if false {',
+        'a PoisonPill that a selection cannot deliver is published as a DeadLetter (sdl-selection-*)'),
+    'a-wrapped-suppressed-message-is-dropped': (
+        'src/actor/selection.rs',
+        ' || system.events.suppresses(&dead.message)',
+        '',
+        'a DeadLetter of a suppressed message told to the recipient of a miss publishes nothing (tests/classic_selection_suppressed.rs)'),
+    'unhandled-debug-names-the-sender-as-source': (
+        'src/event/unhandled_forwarder.rs',
+        'log_source: recipient.path().to_string(),',
+        'log_source: sender.path().to_string(),',
+        'the Debug of an unhandled message has the sender as logSource (uf-*)'),
+    'unhandled-debug-flag-is-ignored': (
+        'src/actor/system.rs',
+        'if sys.settings.debug_unhandled {',
+        'if false {',
+        'pekko.actor.debug.unhandled starts no forwarder (uf-0001, uf-0006)'),
+    'top-level-actors-log-as-local-refs': (
+        'src/actor/repointable.rs',
+        '"org.apache.pekko.actor.RepointableActorRef"',
+        '"org.apache.pekko.actor.LocalActorRef"',
+        'the logClass of a top-level actor is LocalActorRef (uf-0002)'),
+    'dropped-messages-are-not-among-all-dead-letters': (
+        'src/event/mod.rs',
+        'let channels = [Channel::Dropped, Channel::AllDeadLetters];',
+        'let channels = [Channel::Dropped];',
+        'a subscriber of AllDeadLetters is not told the dropped messages (killed by tests/classic_dropped.rs)'),
+    'unhandled-messages-are-not-among-all-dead-letters': (
+        'src/event/mod.rs',
+        'let channels = [Channel::UnhandledMessage, Channel::AllDeadLetters];',
+        'let channels = [Channel::UnhandledMessage];',
+        'a subscriber of AllDeadLetters is not told the unhandled messages (uh-all-dead-letters)'),
 }
 
 # Mutants of the Python tools (tools/parity): killed by the unit tests of the tool, no replay needed.
@@ -3314,8 +3587,18 @@ def classify_evaluation(ev):
 # Mutants that the replay cannot see because they need an interleaving of two threads: they are killed by a deterministic
 # unit test (no threads, no sleeps) that the harness runs instead of the replay.
 UNIT_MUTANTS = {
+    "corrupted-builder-accepts-writes": ("util::byte_string::tests", "taking_back_more_than_was_written_corrupts_the_builder_until_it_is_cleared"),
+    "cause-chain-debug-does-not-close-the-nesting": ("pekko_exception::tests", "debug_names_each_exception_with_its_message_and_cause"),
+    "fixed-rate-takes-the-queue-only-once": ("actor::scheduler_tests", "a_fixed_rate_makes_up_for_the_sends_missed_while_the_timer_overslept"),
+    "death-watch-walks-newest-first": ("actor::cell::death_notification_tests", "watchers_are_notified_and_watched_actors_unwatched_in_registration_order"),
+    "remote-watchers-are-told-last": ("actor::cell::death_notification_tests", "watchers_that_are_not_local_are_notified_first"),
+    "window-is-not-capped": ("actor::supervision::tests", "the_window_is_whole_milliseconds_capped_at_the_largest_jvm_int"),
+    "a-wrapped-suppressed-message-is-dropped": ("test:classic_selection_suppressed", "a_dead_letter_told_to_the_recipient_of_a_miss_publishes_only_a_suppressed_message"),
+    "dropped-messages-are-not-among-all-dead-letters": ("test:classic_dropped", "a_dropped_message_reaches_its_own_channel_and_all_dead_letters"),
     "fixed-rate-does-not-make-up-for-lateness": ("actor::scheduler_tests", "a_fixed_rate_makes_up_for_the_sends_missed_while_the_timer_overslept"),
     "repeated-watch-is-logged-again": ("actor::watch_protocol_tests", "a_watcher_is_added_and_removed_once_and_only_that_change_is_logged"),
+    "scanning-bus-holds-the-same-subscription-twice": ("event::bus::tests", "subscriptions_that_compare_equal_are_one_and_keep_the_first"),
+    "scanning-bus-unsubscribes-only-the-first-pair": ("event::bus::tests", "unsubscribing_from_everything_removes_every_pair_that_compares_equal"),
     "input-stream-copies-the-bytes-handed-over": ("util::byte_string::streams", "a_stream_over_handed_over_bytes_reads_the_same_allocation"),
     "mailbox-view-never-says-suspended": ("actor::mailbox_view_tests", "a_suspended_actor_keeps_its_messages_and_says_it_is_suspended"),
     "no-stack-trace-is-not-inherited": ("actor::fault::tests", "the_kill_and_the_death_pact_are_no_stack_traces_beside_their_superclasses"),
@@ -3798,7 +4081,7 @@ RETIRED_MUTANTS = {
 }
 
 SELFTEST = {"selftest-equivalent-whitespace": (
-    "src/actor/supervision.rs", "self.count <= max_nr_of_retries", "self.count <= max_nr_of_retries /* same */",
+    "src/actor/supervision.rs", "self.count <= retries", "self.count <= retries /* same */",
     "self-test of the launcher: an equivalent edit that must NOT be detected")}
 
 

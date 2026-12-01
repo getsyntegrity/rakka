@@ -173,6 +173,8 @@ Convención de `impl`/`validation`: todas las filas del grupo están `pending` (
 
 **Diferencias observables.** Rust: tres actores internos con mailbox sin límite (UnboundedMessageQueueSemantics, actor/src/main/scala/org/apache/pekko/actor/ActorRefProvider.scala:324,340). Diferencia: ninguna observable si el path y el warning se conservan.
 
+**Separación de pruebas (Q-X-30).** La línea Warning de A1-A3 la produce sólo TestEventListener y se verifica en AC-TK-005.3 A7; esta fila exige el `UnhandledMessage` que la origina (y que no sea `DeadLetter`).
+
 **Aserciones.**
 - A1: `rootGuardian ! "Hello, Mr. Root Guardian"` produce exactamente 1 warning `unhandled message from Actor[<path de deadLetters>]: Hello, Mr. Root Guardian` — actor-tests/src/test/scala/org/apache/pekko/actor/LocalActorRefProviderSpec.scala:69-80.
 - A2: ídem para /user — actor-tests/src/test/scala/org/apache/pekko/actor/LocalActorRefProviderSpec.scala:82-93.
@@ -848,6 +850,8 @@ Convención de `impl`/`validation`: todas las filas del grupo están `pending` (
 
 ## AC-SYS-021 — Main (arranca un sistema con un actor y termina al morir)
 
+**Estado en 2.0.0: retirada en upstream** (`impl=removed_upstream`; verificada, instrucción del Owner 2026-11-29; evidencia en la nota de la fila del inventario). El contrato de este bloque describe 1.7.1 y se conserva como historia; las menciones de `impl=pending` que contenga son anteriores.
+
 *Unidad SYS · visibilidad public · analysis `extracted`*
 
 **Contrato observable.** [contractual, deprecado desde Akka 2.6.0] `org.apache.pekko.Main.main(args)` exige exactamente un argumento (FQCN de la clase del actor "supervisor de aplicación"); con otro número imprime por stdout `you need to provide exactly one argument: the class of the application supervisor actor` y no hace nada más. Con un argumento: crea `ActorSystem("Main")`, carga la clase vía `dynamicAccess.getClassFor[Actor]`, crea el actor `app` y un `Terminator` (`app-terminator`) que vigila (`watch`) al actor; cuando `app` termina, el `Terminator` loguea `info("application supervisor has terminated, shutting down")` y llama `context.system.terminate()`. Si algo falla (`NonFatal`) al cargar/crear, termina el sistema y relanza la excepción.
@@ -1032,6 +1036,8 @@ Convención de `impl`/`validation`: todas las filas del grupo están `pending` (
 
 **Decisiones.** ninguna específica
 
+**Actualización 2026-11-29.** Trait en `event/bus.rs`; A1-A9 verificadas sobre el bus de exploración. «Cada suscriptor recibe un evento por publish» vale por suscripción que coincide: en `ScanningClassification` dos clasificadores que coinciden entregan dos veces (AC-EVT-004, `eb-0005`). Sigue `partial` hasta que Lookup, Subchannel y ManagedActor cumplan estas garantías.
+
 ## AC-EVT-002 — LookupClassification
 
 *Unidad EVT · visibilidad public · analysis `extracted`*
@@ -1123,6 +1129,8 @@ Convención de `impl`/`validation`: todas las filas del grupo están `pending` (
 **Oráculo.** Jar oficial: ver AC-EVT-001.
 
 **Decisiones.** ninguna específica
+
+**Actualización 2026-11-29.** Implementada (`event/bus.rs`) y verificada: A1 con el port de `ScanningEventBusSpec`, A2 y el orden con `eb-0003`..`eb-0006`; `eb-0009`..`eb-0017` fijan además lo que ve un publish cuando una entrega suscribe o da de baja (no lo afirma el contrato; el iterador de Pekko es débilmente consistente). `eb-0018`..`eb-0027`: si la suscripción ya elegida se da de baja, el publish sigue por la que la seguía en ese momento (y no visita una añadida después detrás de ella).
 
 ## AC-EVT-005 — ManagedActorClassification (desuscripción automática al morir el suscriptor) y ActorClassificationUnsubscriber
 
@@ -1432,7 +1440,7 @@ Convención de `impl`/`validation`: todas las filas del grupo están `pending` (
 
 **Equivalente Rust propuesto.** `LoggingAdapter::{error,warning,info,debug}(template, &[&dyn Display])` + macros
 
-**Diferencias observables.** Rust: sin varargs: slice de `&dyn Display`; el caso Array del único argumento se modela con un método explícito `info_all(template, args)`.
+**Diferencias observables.** Rust: sin varargs: slice de `&dyn Display`; el caso Array del único argumento es el propio slice (Q-EVT-3).
 
 **Aserciones.**
 - A1: `error("One arg message: {}", "the arg")` -> mensaje `One arg message: the arg` — LoggingAdapterTest.java:61-62.
@@ -1771,6 +1779,8 @@ Convención de `impl`/`validation`: todas las filas del grupo están `pending` (
 **Decisiones.** Q-X-7
 
 ## AC-EVT-021 — JavaLogger / JavaLoggingFilter (java.util.logging)
+
+**Estado en 2.0.0: retirada en upstream** (`impl=removed_upstream`; verificada, instrucción del Owner 2026-11-29; evidencia en la nota de la fila del inventario). El contrato de este bloque describe 1.7.1 y se conserva como historia; las menciones de `impl=pending` que contenga son anteriores.
 
 *Unidad EVT · visibilidad public · analysis `extracted`*
 
@@ -2288,6 +2298,7 @@ Convención de `impl`/`validation`: todas las filas del grupo están `pending` (
 - A4: DeadLettersFilter coincide con el Warning interno (prefijo no incluido) — testkit/src/main/scala/org/apache/pekko/testkit/TestEventListener.scala:536-540,572-573, *no afirmada por spec leída*.
 - A5: Dropped -> Warning `dropped message from <sender>. <reason>: <msg>` — derivada de testkit/src/main/scala/org/apache/pekko/testkit/TestEventListener.scala:585-588.
 - A6: Terminate se ignora — derivada de testkit/src/main/scala/org/apache/pekko/testkit/TestEventListener.scala:571.
+- A7 (Q-X-30, recibida de AC-CELL-004 A1 y AC-SYS-003.1 A1-A3): cada mensaje a `/`, `/user` y `/system` produce exactamente 1 Warning `unhandled message from Actor[<path de deadLetters>]: <msg>`, con logSource = path del destinatario y logClass = su clase — actor-tests/src/test/scala/org/apache/pekko/actor/LocalActorRefProviderSpec.scala:69-106 ; testkit/src/main/scala/org/apache/pekko/testkit/TestEventListener.scala:582-584.
 
 **Oráculo.** Jar oficial pekko-testkit: `tk-testeventlistener.jsh`.
 

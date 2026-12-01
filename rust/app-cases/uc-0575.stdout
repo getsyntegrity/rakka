@@ -1,0 +1,1 @@
+BU-09 a negative putLongPart takes bytes back -> ok ok ok ok ok 2 <0102> len=2 2 ok <010204> len=3 ok 2 f t !AssertionError[assertion failed: ByteString2 length 3 did not match 2]
