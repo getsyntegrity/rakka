@@ -2688,6 +2688,13 @@ la-0016	logging-adapter	LF-ENABLED
 la-0017	logging-adapter	LF-LEVELS
 la-0018	logging-adapter	LF-NOTIFY-UNSUPPORTED
 la-0019	logging-adapter	LF-NOTIFY-DISABLED
+uf-0001	unhandled-forwarder	UF-PUBLISHED
+uf-0002	unhandled-forwarder	UF-TOP-LEVEL
+uf-0003	unhandled-forwarder	UF-CHILD
+uf-0004	unhandled-forwarder	UF-USER-GUARDIAN
+uf-0005	unhandled-forwarder	UF-OFF
+uf-0006	unhandled-forwarder	UF-FORWARDER-ON
+uf-0007	unhandled-forwarder	UF-FORWARDER-OFF
 co-0294	config-origin	bytes | x = 9223372036854775807
 co-0295	config-origin	bytes | x = 9223372036854775808
 co-0296	config-origin	bytes | x = -9223372036854775809

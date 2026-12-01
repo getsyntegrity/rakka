@@ -70,6 +70,8 @@ mod supervision_hooks_cases;
 mod supervision_hooks_children_cases;
 #[path = "../examples/classic-parity/text_escape.rs"]
 mod text_escape;
+#[path = "../examples/classic-parity/unhandled_forwarder_cases.rs"]
+mod unhandled_forwarder_cases;
 #[path = "../examples/classic-parity/util_core_cases.rs"]
 mod util_core_cases;
 #[path = "../examples/classic-parity/xorshift.rs"]
@@ -496,6 +498,16 @@ fn recorded_config_origin_cases_match_pekko() {
         "config-origin-case",
         "config-origin.txt",
         config_origin_cases::rust_lines(),
+        Vec::new(),
+    );
+}
+
+#[test]
+fn recorded_unhandled_forwarder_cases_match_pekko() {
+    oracle_family_matches_pekko(
+        "unhandled-forwarder-case",
+        "unhandled-forwarder.txt",
+        unhandled_forwarder_cases::rust_lines_where(|_| true),
         Vec::new(),
     );
 }
