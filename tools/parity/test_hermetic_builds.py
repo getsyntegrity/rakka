@@ -53,6 +53,7 @@ class ScratchWorkspace(unittest.TestCase):
             manifest.write('[package]\nname = "rakka-actor"\n')
         with open(os.path.join(self.root, "crates", "rakka-actor", "src", "lib.rs"), "w") as source:
             source.write("pub fn one() -> u8 { 1 }\n")
+        os.makedirs(os.path.join(self.root, "cases"))
         self.lock_text = "# the authoritative lock\nversion = 4\n"
         with open(os.path.join(self.root, "Cargo.lock"), "w") as lock:
             lock.write(self.lock_text)
@@ -80,6 +81,13 @@ class ScratchWorkspace(unittest.TestCase):
         (outcome, _passed, _total, line), recorder = self.mutant(lambda command: finished())
         self.assertEqual(outcome, cd.HARNESS_ERROR)
         self.assertIn("Cargo.lock", line)
+        self.assertEqual(recorder.commands, [])
+
+    def test_without_the_cases_directory_no_mutant_is_built_and_it_is_an_infrastructure_error(self):
+        os.rmdir(os.path.join(self.root, "cases"))
+        (outcome, _passed, _total, line), recorder = self.mutant(lambda command: finished())
+        self.assertEqual(outcome, cd.HARNESS_ERROR)
+        self.assertIn("the cases directory is missing", line)
         self.assertEqual(recorder.commands, [])
 
     def test_the_build_is_locked_offline_and_reads_structured_diagnostics(self):
