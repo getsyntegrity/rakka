@@ -308,7 +308,7 @@
 | Q-MBX-5 | accepted (2026-11-20): aceptar (a) con `Mutex<Vec>` invertido al drenar: la cola de mensajes de sistema es FIFO observable (más antiguo primero), con centinela de cierre y sin… | 2: AC-MBX-003, AC-MBX-021 | — | — | `classic-dispatch` |
 | Q-MBX-8 | accepted (2026-11-20): aceptar (b)+(c): Rust implementa un protocolo de cierre que impide el mensaje varado de CC-05 (el mensaje siempre es dead letter); el oráculo JVM acepta los… | 1: AC-MBX-003 | — | — | `classic-dispatch` |
 | Q-MBX-9 | accepted (2026-11-20): aceptar (B): estado del mailbox separado de las colas de sistema y de usuario (ADR-0001). No aprueba Q-MBX-1, Q-MBX-2, Q-MBX-3, Q-MBX-5 ni Q-MBX-6. | 1: AC-MBX-003 | — | — | `classic-dispatch` |
-| Q-REF-10 | accepted_with_changes (2026-11-30): «Apruebo las cuatro recomendaciones.» Opción (b). «Publicar SuppressedDeadLetter cuando corresponda. Reutilizá el tipo existente y preservá las condiciones… | 1: AC-REF-016 | Bloquea el cierre de AC-REF-014, AC-CELL-011 y AC-REF-016. | — | `classic-cell` |
+| Q-REF-10 | accepted_with_changes (2026-11-30): «Apruebo las cuatro recomendaciones.» Opción (b). «Publicar SuppressedDeadLetter cuando corresponda. Reutilizá el tipo existente y preservá las condiciones… | 2: AC-REF-015, AC-REF-016 | Bloquea el cierre de AC-REF-014, AC-CELL-011 y AC-REF-016. | — | `classic-cell` |
 | Q-EVT-9 | propuesta | 2: AC-MBX-021, AC-REF-016 | Bloquea el cierre de AC-REF-016 y AC-MBX-021. | — | `classic-system` |
 | Q-REF-7 | propuesta | 1: AC-REF-016 | Bloquea el cierre de AC-REF-013. | — | `classic-cell` |
 

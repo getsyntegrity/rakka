@@ -2,8 +2,7 @@
 //! `ActorSelection`: a path into the actor tree, looked up each time a message is sent through it.
 //!
 //! An element with `*` or `?` is a pattern over the names of the children. In a string path `?` starts the URI query, which is
-//! dropped, so only `*` can be written there. Not ported yet: `resolveOne`, `actorSelection(ActorPath)`, `/temp`, and death
-//! watch on the recipient of a missed selection. A `#uid` that is no number throws in Pekko and matches nothing here
+//! dropped, so only `*` can be written there. Not ported yet: `resolveOne`, `actorSelection(ActorPath)` and `/temp`. A `#uid` that is no number throws in Pekko and matches nothing here
 //! (Q-REF-8, open).
 
 use std::fmt;
@@ -320,7 +319,21 @@ impl InternalActorRef for EmptyLocalActorRef {
         };
         answer_not_found(&system, ActorRef(me), msg, sender, false);
     }
-    fn send_system(&self, _msg: SystemMessage) {}
+    /// `sendSystemMessage` goes to `specialHandle`: a `Watch` of this reference is answered as already dead; an `Unwatch`
+    /// and the rest do nothing.
+    fn send_system(&self, msg: SystemMessage) {
+        let (SystemMessage::Watch { watchee, watcher }, Some(me)) = (msg, self.me.upgrade()) else {
+            return;
+        };
+        let me = ActorRef(me);
+        if watchee == me && watcher != me {
+            watcher.send_system(SystemMessage::DeathWatchNotification {
+                actor: watchee,
+                existence_confirmed: false,
+                address_terminated: false,
+            });
+        }
+    }
     fn stop(&self) {}
     fn is_terminated(&self) -> bool {
         true
