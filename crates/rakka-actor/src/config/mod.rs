@@ -435,8 +435,8 @@ impl Config {
     }
 
     /// `ConfigFactory.load()` with the sources of Q-CFG-6 (a): the application file (default `application.conf` in the
-    /// working directory; a missing default is an empty configuration, a missing explicit one is an error) over the
-    /// embedded reference configuration. There is no classpath scanning.
+    /// working directory; a missing default is an empty configuration; a missing explicit one, or a file that cannot be
+    /// read, is an error) over the embedded reference configuration. There is no classpath scanning.
     pub fn load(application: Option<&Path>) -> Result<Config, ConfigError> {
         let app = match application {
             Some(path) => {
@@ -447,7 +447,11 @@ impl Config {
             }
             None => match std::fs::read_to_string("application.conf") {
                 Ok(text) => Config::parse_string(&text)?,
-                Err(_) => Config::empty(),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Config::empty(),
+                Err(e) => {
+                    let message = format!("application.conf: {e}");
+                    return Err(ConfigError::new(ConfigErrorKind::Io, message));
+                }
             },
         };
         app.with_fallback(&Config::default_reference()).resolve()

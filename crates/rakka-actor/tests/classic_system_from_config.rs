@@ -135,7 +135,15 @@ fn an_unregistered_guardian_strategy_name_does_not_start_the_system() {
 }
 
 #[test]
-fn a_system_created_without_a_config_has_no_config_settings() {
+fn a_system_created_by_name_has_the_settings_of_the_loaded_configuration() {
     let system = Started(ActorSystem::create("sys").expect("created"));
+    let settings = system.0.config_settings().expect("settings");
+    assert_eq!(settings.log_dead_letters, 10);
+}
+
+#[test]
+fn a_system_created_with_runtime_settings_has_no_config_settings() {
+    let settings = rakka_actor::actor::system::Settings::default();
+    let system = Started(ActorSystem::create_with_settings("sys", settings).expect("created"));
     assert!(system.0.config_settings().is_none());
 }

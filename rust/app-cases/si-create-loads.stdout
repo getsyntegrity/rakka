@@ -1,0 +1,1 @@
+{"lines":["no application.conf: greeting=- log-dead-letters=10 creation-timeout=20000ms","application.conf: greeting=hello log-dead-letters=0 creation-timeout=7000ms","another version: rejected=ConfigurationException","a syntax error: rejected=Parse","a syntax error and a bad name: rejected=Parse","a bad name: rejected=IllegalArgumentException","a bad value: rejected=BadValue"]}

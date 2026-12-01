@@ -215,7 +215,9 @@ fn recorded_lifecycle_cases_match_pekko() {
 fn recorded_silent_cases_match_pekko() {
     let all = cases(&["silent"]);
     assert!(!all.is_empty(), "recorded cases not found");
-    for c in &all {
+    // the others change the working directory of the process: `classic_system_loads_application_config.rs` runs them
+    let here = |stdin: &str| !silent_cases::NEEDS_OWN_PROCESS.contains(&case_id(stdin));
+    for c in all.iter().filter(|c| here(&c.stdin)) {
         let got = silent_cases::run(&c.stdin).map(|line| line + "\n");
         assert_eq!(got.unwrap(), c.stdout, "case {}", c.name);
     }
