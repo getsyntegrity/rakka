@@ -4,10 +4,12 @@
 //! JVM classes are replaced by logical class names with declared supertypes ([`MessageTypes`], Q-SER-1 (a)+(c));
 //! a message is any [`std::any::Any`] value (Q-X-3 (A)) and a manifest is a logical class name.
 
+mod builtin;
 mod error;
 mod message_types;
 mod serializer;
 
+pub use builtin::{ByteArraySerializer, NullSerializer};
 pub use error::SerializationError;
 pub use message_types::MessageTypes;
 pub use serializer::{
