@@ -49,6 +49,20 @@ impl fmt::Display for CreateError {
 impl Error for CreateError {}
 
 impl ActorSystem {
+    /// `ActorSystem(name)`: [`create_from_config`](Self::create_from_config) over what [`Config::load`] reads, that is
+    /// `application.conf` of the working directory (none is an empty one) over the embedded reference configuration. A
+    /// file that cannot be read or parsed, or that the settings reject, is an error, reported before the name is checked.
+    ///
+    /// Not covered, where `ConfigFactory.load` does more: `application.json` and `application.properties`; system
+    /// properties (`-D`, `config.file`, `config.resource`, `config.url`) and `CONFIG_FORCE_` environment overrides
+    /// (Q-CFG-16); the class path (the file is looked up in the working directory only, and the only reference is the one
+    /// of `pekko-actor`: no `reference.conf` of the application or of other modules, no `reference-overrides`); and
+    /// `include` statements, which find nothing (a plain one is ignored, a `required` one is an error, Q-CFG-14).
+    pub fn create(name: &str) -> Result<ActorSystem, CreateError> {
+        let config = Config::load(None).map_err(|e| CreateError::Settings(e.into()))?;
+        Self::create_from_config(name, config)
+    }
+
     /// `ActorSystem(name, config)`: `config` over the reference configuration, amended by `amendSlf4jConfig`, read by
     /// `ActorSystem.Settings` and then by the runtime settings and the deployer. The first error stops the creation.
     ///
@@ -74,8 +88,8 @@ impl ActorSystem {
         Ok(system)
     }
 
-    /// `system.settings` of a system created with [`ActorSystem::create_from_config`]; `None` for one created without a
-    /// configuration.
+    /// `system.settings` of a system created with [`ActorSystem::create`] or [`ActorSystem::create_from_config`]; `None`
+    /// for one created without a configuration.
     pub fn config_settings(&self) -> Option<&Settings> {
         self.0.config_settings.get().map(|settings| &**settings)
     }

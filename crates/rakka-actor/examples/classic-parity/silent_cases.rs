@@ -93,10 +93,74 @@ fn watch_missed_selection(log: &Log) -> Result<(), String> {
     terminate(&system)
 }
 
+/// `ActorSystem::create(name)` with `application` as the `application.conf` of the working directory, which is changed
+/// for the whole process while it runs.
+fn create_with(
+    log: &Log,
+    label: &str,
+    name: &str,
+    application: Option<&str>,
+) -> Result<(), String> {
+    let io = |e: std::io::Error| e.to_string();
+    let directory = std::env::temp_dir().join(format!("rakka-silent-{}", std::process::id()));
+    std::fs::create_dir_all(&directory).map_err(io)?;
+    if let Some(text) = application {
+        std::fs::write(directory.join("application.conf"), text).map_err(io)?;
+    }
+    let before = std::env::current_dir().map_err(io)?;
+    std::env::set_current_dir(&directory).map_err(io)?;
+    let created = ActorSystem::create(name);
+    std::env::set_current_dir(before).map_err(io)?;
+    std::fs::remove_dir_all(&directory).map_err(io)?;
+    let system = match created {
+        Ok(system) => system,
+        Err(e) => {
+            log.line(format!("{label}: rejected={}", e.simple_class_name()));
+            return Ok(());
+        }
+    };
+    let settings = system.config_settings().ok_or("no settings")?;
+    let greeting = match settings.config().has_path("app.greeting") {
+        Ok(true) => settings.config().get_string("app.greeting"),
+        _ => Ok("-".to_owned()),
+    };
+    log.line(format!(
+        "{label}: greeting={} log-dead-letters={} creation-timeout={}ms",
+        greeting.map_err(|e| e.to_string())?,
+        settings.log_dead_letters,
+        settings.creation_timeout.as_nanos() / 1_000_000
+    ));
+    terminate(&system)
+}
+
+fn create_loads_application_config(log: &Log) -> Result<(), String> {
+    create_with(log, "no application.conf", "app", None)?;
+    let application = "app.base = hel\napp.greeting = ${app.base}lo\npekko.log-dead-letters = off\n\
+        pekko.actor.creation-timeout = 7s\n";
+    create_with(log, "application.conf", "app", Some(application))?;
+    let version = "pekko.version = \"0.0.1\"\n";
+    create_with(log, "another version", "app", Some(version))?;
+    create_with(log, "a syntax error", "app", Some("app = [\n"))?;
+    create_with(
+        log,
+        "a syntax error and a bad name",
+        "a b",
+        Some("app = [\n"),
+    )?;
+    create_with(log, "a bad name", "a b", Some("app.greeting = hi\n"))?;
+    let soon = "pekko.actor.creation-timeout = soon\n";
+    create_with(log, "a bad value", "app", Some(soon))
+}
+
+/// The scenarios that change the working directory: only a process of their own may run them.
+#[allow(dead_code)] // read by `recorded_pekko.rs`, not by the command line
+pub const NEEDS_OWN_PROCESS: &[&str] = &["create-loads-application-config"];
+
 pub fn run(input: &str) -> Result<String, String> {
     let log = Log::default();
     match input.trim() {
         "watch-missed-selection" => watch_missed_selection(&log)?,
+        "create-loads-application-config" => create_loads_application_config(&log)?,
         other => return Err(format!("unknown scenario {other}")),
     }
     let lines = log.0.lock().unwrap();
