@@ -1,28 +1,28 @@
 # Spec 10 — AC-CELL (1/1)
 
-**Estado:** pendiente de decisiones propuestas. **Filas:** 26. **Tareas:** 5 (máximo 5). **Ejecutar con:** `superpowers:test-driven-development` por comportamiento y `superpowers:verification-before-completion` al cerrar.
+**Estado:** pendiente de decisiones propuestas. **Filas:** 25. **Tareas:** 5 (máximo 5). **Ejecutar con:** `superpowers:test-driven-development` por comportamiento y `superpowers:verification-before-completion` al cerrar.
 
 ## Alcance y exclusiones
 
 Entra: las filas listadas en la tabla de trazabilidad (inventario `docs/inventory/actor-classic.tsv`). Exclusiones: ninguna fila se excluye; lo que no figura acá pertenece a otra spec (ver `docs/implementation-order.md`). Una exclusión sólo puede venir de una autorización explícita del Owner registrada en `docs/decisions.md`.
 
-Filas ya `done` en esta unidad (no se reabren): AC-CELL-001, AC-CELL-005, AC-CELL-006, AC-CELL-007.2, AC-CELL-012, AC-CELL-013.2, AC-CELL-013.3, AC-CELL-015.1, AC-CELL-015.2, AC-CELL-020, AC-CELL-021, AC-CELL-022, AC-CELL-024.
+Filas ya `done` en esta unidad (no se reabren): AC-CELL-001, AC-CELL-004, AC-CELL-005, AC-CELL-006, AC-CELL-007.2, AC-CELL-012, AC-CELL-013.2, AC-CELL-013.3, AC-CELL-015.1, AC-CELL-015.2, AC-CELL-020, AC-CELL-021, AC-CELL-022, AC-CELL-024.
 
 ## Prerrequisitos
 
 - Spec 12 `AC-SUP-1` (`12-ac-sup-1.md`), por las filas AC-SUP-004, AC-SUP-015. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 05 `AC-MBX-1` (`05-ac-mbx-1.md`), por las filas AC-MBX-001, AC-MBX-002, AC-MBX-003, AC-MBX-016.
-- Spec 08 `AC-EVT-1` (`08-ac-evt-1.md`), por las filas AC-EVT-010.
 - Spec 04 `AC-REF-1` (`04-ac-ref-1.md`), por las filas AC-REF-002, AC-REF-018, AC-REF-019, AC-REF-020.
 - Spec 07 `AC-SCH-1` (`07-ac-sch-1.md`), por las filas AC-SCH-001.
 - Spec 06 `AC-DSP-1` (`06-ac-dsp-1.md`), por las filas AC-DSP-016.1, AC-DSP-016.2.
 - Spec 03 `AC-CFG-1` (`03-ac-cfg-1.md`), por las filas AC-CFG-011.
+- Spec 08 `AC-EVT-1` (`08-ac-evt-1.md`), por las filas AC-EVT-010.
 - Spec 19 `AC-SER-1` (`19-ac-ser-1.md`), por las filas AC-SER-001.1, AC-SER-001.2, AC-SER-001.3, AC-SER-008.1. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 
 Decisiones:
 
 - Bloqueantes: ninguna.
-- Propuestas aún sin decisión del Owner: `Q-CELL-12`, `Q-CELL-13`, `Q-CELL-14`, `Q-CELL-3`, `Q-CELL-4`, `Q-CELL-5`, `Q-DSP-8`, `Q-EVT-8`, `Q-MBX-11`, `Q-MBX-17`, `Q-REF-2`, `Q-REF-5`, `Q-REF-6`, `Q-SUP-10`.
+- Propuestas aún sin decisión del Owner: `Q-CELL-12`, `Q-CELL-13`, `Q-CELL-14`, `Q-CELL-3`, `Q-CELL-4`, `Q-CELL-5`, `Q-DSP-8`, `Q-MBX-11`, `Q-MBX-17`, `Q-REF-2`, `Q-REF-5`, `Q-REF-6`, `Q-SUP-10`.
 - Regla: una fila con decisión abierta se implementa hasta donde el contrato no depende de ella y queda `partial`; nunca se cierra sobre una recomendación no aceptada.
 
 ## Estrategia de oráculo y procedencia
@@ -33,43 +33,43 @@ casos rust-anything contra Pekko 2.0.0 (JDK 17) con `oracle/` y `tools/parity/` 
 
 ### Tarea 1: Creación: Create como primer mensaje de sistema, instanciación y preStart (+5 filas)
 
-Filas: AC-CELL-002.1, AC-CELL-002.2, AC-CELL-003, AC-CELL-004, AC-CELL-007.1, AC-CELL-007.3. Contratos y aserciones: `docs/inventory/contracts/classic-cell.md` (bloque de cada fila; sección **Aserciones**).
+Filas: AC-CELL-002.1, AC-CELL-002.2, AC-CELL-003, AC-CELL-007.1, AC-CELL-007.3, AC-CELL-007.4. Contratos y aserciones: `docs/inventory/contracts/classic-cell.md` (bloque de cada fila; sección **Aserciones**).
 
 1. **RED:** por cada aserción `A#` de las filas, escribir el test que la expresa con la interfaz pública y observar que falla por la razón correcta; guardar comando y salida del fallo en la descripción del PR.
 2. **GREEN:** el mínimo código de producción que lo hace pasar; guardar la salida verde.
 3. **REFACTOR:** con los tests en verde; sin cambiar comportamiento.
 4. Cada archivo Rust que traduzca un archivo de Pekko lleva el encabezado de `docs/upstream.md`.
 
-### Tarea 2: Restart 4/4: fallo en postRestart o constructor → PostRestartException (+5 filas)
+### Tarea 2: Stop 1/2: terminate() — cancelación, unwatch y parada de hijos (+5 filas)
 
-Filas: AC-CELL-007.4, AC-CELL-008.1, AC-CELL-008.2, AC-CELL-009, AC-CELL-010, AC-CELL-011. Contratos y aserciones: `docs/inventory/contracts/classic-cell.md` (bloque de cada fila; sección **Aserciones**).
-
-1. **RED:** por cada aserción `A#` de las filas, escribir el test que la expresa con la interfaz pública y observar que falla por la razón correcta; guardar comando y salida del fallo en la descripción del PR.
-2. **GREEN:** el mínimo código de producción que lo hace pasar; guardar la salida verde.
-3. **REFACTOR:** con los tests en verde; sin cambiar comportamiento.
-4. Cada archivo Rust que traduzca un archivo de Pekko lleva el encabezado de `docs/upstream.md`.
-
-### Tarea 3: Prioridad de mensajes de sistema sobre los de usuario (bucle del mailbox) (+5 filas)
-
-Filas: AC-CELL-013.1, AC-CELL-014, AC-CELL-016, AC-CELL-017, AC-CELL-018, AC-CELL-019. Contratos y aserciones: `docs/inventory/contracts/classic-cell.md` (bloque de cada fila; sección **Aserciones**).
+Filas: AC-CELL-008.1, AC-CELL-008.2, AC-CELL-009, AC-CELL-010, AC-CELL-011, AC-CELL-013.1. Contratos y aserciones: `docs/inventory/contracts/classic-cell.md` (bloque de cada fila; sección **Aserciones**).
 
 1. **RED:** por cada aserción `A#` de las filas, escribir el test que la expresa con la interfaz pública y observar que falla por la razón correcta; guardar comando y salida del fallo en la descripción del PR.
 2. **GREEN:** el mínimo código de producción que lo hace pasar; guardar la salida verde.
 3. **REFACTOR:** con los tests en verde; sin cambiar comportamiento.
 4. Cada archivo Rust que traduzca un archivo de Pekko lleva el encabezado de `docs/upstream.md`.
 
-### Tarea 4: Eventos Debug de ciclo de vida y AutoReceive ("started", "restarting", "restarted",… (+5 filas)
+### Tarea 3: Familia SystemMessage (Create, Recreate, Suspend, Resume, Terminate, Supervise, Watch,… (+5 filas)
 
-Filas: AC-CELL-023, AC-CELL-025, AC-CELL-026, AC-CELL-027, AC-CELL-028, AC-CELL-029. Contratos y aserciones: `docs/inventory/contracts/classic-cell.md` (bloque de cada fila; sección **Aserciones**).
+Filas: AC-CELL-014, AC-CELL-016, AC-CELL-017, AC-CELL-018, AC-CELL-019, AC-CELL-023. Contratos y aserciones: `docs/inventory/contracts/classic-cell.md` (bloque de cada fila; sección **Aserciones**).
 
 1. **RED:** por cada aserción `A#` de las filas, escribir el test que la expresa con la interfaz pública y observar que falla por la razón correcta; guardar comando y salida del fallo en la descripción del PR.
 2. **GREEN:** el mínimo código de producción que lo hace pasar; guardar la salida verde.
 3. **REFACTOR:** con los tests en verde; sin cambiar comportamiento.
 4. Cada archivo Rust que traduzca un archivo de Pekko lleva el encabezado de `docs/upstream.md`.
 
-### Tarea 5: Errores al enviar (suspend/resume/restart/stop/sendMessage/sendSystemMessage) se tragan… (+1 filas)
+### Tarea 4: pekko.actor.debug.unhandled: reenviador de UnhandledMessage a Debug (+5 filas)
 
-Filas: AC-CELL-030, AC-CELL-031. Contratos y aserciones: `docs/inventory/contracts/classic-cell.md` (bloque de cada fila; sección **Aserciones**).
+Filas: AC-CELL-025, AC-CELL-026, AC-CELL-027, AC-CELL-028, AC-CELL-029, AC-CELL-030. Contratos y aserciones: `docs/inventory/contracts/classic-cell.md` (bloque de cada fila; sección **Aserciones**).
+
+1. **RED:** por cada aserción `A#` de las filas, escribir el test que la expresa con la interfaz pública y observar que falla por la razón correcta; guardar comando y salida del fallo en la descripción del PR.
+2. **GREEN:** el mínimo código de producción que lo hace pasar; guardar la salida verde.
+3. **REFACTOR:** con los tests en verde; sin cambiar comportamiento.
+4. Cada archivo Rust que traduzca un archivo de Pekko lleva el encabezado de `docs/upstream.md`.
+
+### Tarea 5: Cell / ActorRefWithCell: interfaz interna de la celda (underlying, children,…
+
+Filas: AC-CELL-031. Contratos y aserciones: `docs/inventory/contracts/classic-cell.md` (bloque de cada fila; sección **Aserciones**).
 
 1. **RED:** por cada aserción `A#` de las filas, escribir el test que la expresa con la interfaz pública y observar que falla por la razón correcta; guardar comando y salida del fallo en la descripción del PR.
 2. **GREEN:** el mínimo código de producción que lo hace pasar; guardar la salida verde.
@@ -83,7 +83,6 @@ Filas: AC-CELL-030, AC-CELL-031. Contratos y aserciones: `docs/inventory/contrac
 | AC-CELL-002.1 | Creación: Create como primer mensaje de sistema, instanciación y preStart | fábrica de Props ejecutada en la tarea del actor durante Create; `pre_start` tras… | actor-tests/src/test/scala/org/apache/pekko/actor/ActorLifeCycleSpec.scala:49-82 ;… | Q-CELL-4, Q-CELL-8 |
 | AC-CELL-002.2 | Creación: fallos del constructor o de preStart → ActorInitializationException | panic/Err en la fábrica o en pre_start → `ActorInitializationError { actor, message,… | actor-tests/src/test/scala/org/apache/pekko/actor/SupervisorSpec.scala:548-572 ;… | Q-CELL-9, Q-REF-2, Q-SUP-3, Q-X-5 |
 | AC-CELL-003 | Procesamiento de mensajes uno a la vez; AutoReceivedMessage antes del receive… | tarea por actor que drena el mailbox; `&mut self` garantiza exclusión | actor-tests/src/test/scala/org/apache/pekko/actor/dispatch/ActorModelSpec.scala:312-345… | Q-MBX-11, Q-X-4 |
-| AC-CELL-004 | unhandled(): Terminated → DeathPactException; resto → UnhandledMessage en… | resultado `Unhandled` → la celda llama `actor.unhandled(msg)` | actor-tests/src/test/scala/org/apache/pekko/actor/DeathWatchSpec.scala:215-244 ;… | Q-CELL-11, Q-EVT-8, Q-X-30 |
 | AC-CELL-007.1 | Restart 1/4: Recreate, suspensión y preRestart de la instancia vieja | estado de celda `Restarting{cause}`; `fault_recreate(cause)` | actor-tests/src/test/scala/org/apache/pekko/actor/ActorLifeCycleSpec.scala:49-82 ;… | Q-CELL-6, Q-DW-5, Q-SUP-10, Q-SUP-3, Q-X-5 |
 | AC-CELL-007.3 | Restart 3/4: nueva instancia, postRestart y reinicio de hijos sobrevivientes | `finish_recreate(cause)` | actor-tests/src/test/scala/org/apache/pekko/actor/SupervisorTreeSpec.scala:27-45 ;… | Q-DSP-8, Q-X-21 |
 | AC-CELL-007.4 | Restart 4/4: fallo en postRestart o constructor → PostRestartException | `PostRestartError { actor, cause, original_cause }` | actor-tests/src/test/scala/org/apache/pekko/actor/SupervisorSpec.scala:421-460 | Q-DSP-8, Q-DW-5, Q-SUP-11, Q-SUP-3, Q-X-23, Q-X-5 |
