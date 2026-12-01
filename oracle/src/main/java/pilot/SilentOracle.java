@@ -26,6 +26,7 @@ final class SilentOracle {
     switch (name) {
       case "watch-missed-selection" -> watchMissedSelection();
       case "create-loads-application-config" -> createLoadsApplicationConfig();
+      case "default-dispatcher-config" -> defaultDispatcherConfig();
       default -> throw new IllegalArgumentException("unknown scenario " + name);
     }
     StringBuilder out = new StringBuilder("{\"lines\":[");
@@ -74,6 +75,90 @@ final class SilentOracle {
     createWith("a syntax error and a bad name", "a b", "app = [\n");
     createWith("a bad name", "a b", "app.greeting = hi\n");
     createWith("a bad value", "app", "pekko.actor.creation-timeout = soon\n");
+  }
+
+  private static final String DEFAULT_DISPATCHER = "pekko.actor.default-dispatcher.";
+
+  /** Reports each message it takes; "hold" keeps its thread until the latch opens. */
+  static final class Reporter extends AbstractActor {
+    private final List<String> taken;
+    private final java.util.concurrent.CountDownLatch released;
+
+    Reporter(List<String> taken, java.util.concurrent.CountDownLatch released) {
+      this.taken = taken;
+      this.released = released;
+    }
+
+    @Override
+    public Receive createReceive() {
+      return receiveBuilder().matchAny(message -> {
+        taken.add(getSelf().path().name() + message.toString().replace("hold", ""));
+        if (message.equals("hold")) released.await(10, TimeUnit.SECONDS);
+      }).build();
+    }
+  }
+
+  private static ActorRef reporter(ActorSystem system, List<String> taken,
+      java.util.concurrent.CountDownLatch released, String name) {
+    return system.actorOf(Props.create(Reporter.class, () -> new Reporter(taken, released)), name);
+  }
+
+  private static void await(List<String> taken, int count) throws InterruptedException {
+    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+    while (taken.size() < count) {
+      if (System.nanoTime() > deadline) throw new IllegalStateException("timed out after " + taken);
+      Thread.sleep(2);
+    }
+  }
+
+  /** How many actors of six that never give their thread back get to run. */
+  private static void parallelism(String label, String config) throws Exception {
+    ActorSystem system = system("par", config);
+    List<String> taken = new CopyOnWriteArrayList<>();
+    java.util.concurrent.CountDownLatch released = new java.util.concurrent.CountDownLatch(1);
+    for (int i = 0; i < 6; i++) reporter(system, taken, released, "a" + i).tell("hold", ActorRef.noSender());
+    Thread.sleep(600);
+    LOG.add(label + ": running=" + taken.size());
+    released.countDown();
+    await(taken, 6);
+    terminate(system);
+  }
+
+  /** The order in which one thread takes four messages of each of two actors. */
+  private static void throughput(int throughput) throws Exception {
+    ActorSystem system = system("thr", DEFAULT_DISPATCHER + "executor = thread-pool-executor\n"
+        + DEFAULT_DISPATCHER + "thread-pool-executor.fixed-pool-size = 1\n"
+        + DEFAULT_DISPATCHER + "throughput = " + throughput);
+    List<String> taken = new CopyOnWriteArrayList<>();
+    java.util.concurrent.CountDownLatch released = new java.util.concurrent.CountDownLatch(1);
+    ActorRef gate = reporter(system, taken, released, "g");
+    ActorRef a = reporter(system, taken, released, "a");
+    ActorRef b = reporter(system, taken, released, "b");
+    a.tell("0", ActorRef.noSender());
+    b.tell("0", ActorRef.noSender());
+    await(taken, 2);
+    Thread.sleep(100);
+    taken.clear();
+    gate.tell("hold", ActorRef.noSender());
+    await(taken, 1);
+    for (int i = 1; i <= 4; i++) a.tell("" + i, ActorRef.noSender());
+    for (int i = 1; i <= 4; i++) b.tell("" + i, ActorRef.noSender());
+    released.countDown();
+    await(taken, 9);
+    LOG.add("throughput " + throughput + ": " + String.join(" ", taken.subList(1, 9)));
+    terminate(system);
+  }
+
+  private static void defaultDispatcherConfig() throws Exception {
+    String forkJoin = DEFAULT_DISPATCHER + "fork-join-executor.";
+    parallelism("fork-join 2", forkJoin + "parallelism-min = 2\n" + forkJoin + "parallelism-max = 2");
+    parallelism("fork-join factor",
+        forkJoin + "parallelism-min = 1\n" + forkJoin + "parallelism-factor = 100.0\n"
+            + forkJoin + "parallelism-max = 3");
+    parallelism("thread pool 4", DEFAULT_DISPATCHER + "executor = thread-pool-executor\n"
+        + DEFAULT_DISPATCHER + "thread-pool-executor.fixed-pool-size = 4");
+    throughput(1);
+    throughput(3);
   }
 
   private static ActorSystem system(String name, String config) {
