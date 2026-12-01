@@ -62,6 +62,8 @@ mod scheduler_cases;
 mod serialization_cases;
 #[path = "../examples/classic-parity/silent_cases.rs"]
 mod silent_cases;
+#[path = "../examples/classic-parity/silent_deployment_cases.rs"]
+mod silent_deployment_cases;
 #[path = "../examples/classic-parity/structures_cases.rs"]
 mod structures_cases;
 #[path = "../examples/classic-parity/supervision_cases.rs"]

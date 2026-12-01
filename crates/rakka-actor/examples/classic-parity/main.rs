@@ -37,6 +37,7 @@ mod scenario;
 mod scheduler_cases;
 mod serialization_cases;
 mod silent_cases;
+mod silent_deployment_cases;
 mod structures_cases;
 mod supervision_cases;
 mod supervision_hooks_cases;

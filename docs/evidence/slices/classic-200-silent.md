@@ -3,6 +3,11 @@
 Source paths are under `actor/src/main/scala/org/apache/pekko/`. Expected values: Pekko 2.0.0 through
 `oracle/run.sh silent` (JDK 17). Independent review: pending. No row is closed by this work.
 
+Branches, in integration order, `slice/classic-200-silent-` 7, 8, 9, 17, 10, 11, 12, 13, 14, 18, 15, 16 (`-17` and
+`-18` and the later commits of `-9`, `-11` and `-14` answer the review). They replace `-1` to `-6` (merged forward onto
+`slice/classic-200-lifecycle-7` at 6b01cccf and split under 400 lines). `-5` was an unfinished attempt that does not
+compile. Section numbers below are the topics, not the branch numbers.
+
 ## 1: a watch on the recipient of a missed selection (AC-REF-015, `partial`)
 
 | Clause | Pekko | Rakka | Tests | Cases |
@@ -11,7 +16,8 @@ Source paths are under `actor/src/main/scala/org/apache/pekko/`. Expected values
 
 RED: `cargo test -p rakka-actor --test classic_watch_missed_selection`: `timed out waiting for the first Terminated`.
 GREEN: 1 passed. No API change. Behaviour change: the watcher now receives `Terminated` (before: nothing, forever).
-Missing for the row: `SuppressedDeadLetter` of a suppressed message (Q-REF-10, proposed).
+Missing for the row: `SuppressedDeadLetter` of a suppressed message (Q-REF-10, accepted by the Owner; its
+registration comes in a separate PR).
 
 Mutant registered, not run (Q-X-23): `watch-of-a-missed-selection-is-ignored`.
 
@@ -32,7 +38,8 @@ the application or of other modules, no `reference-overrides`); `include`, which
 silently ignored, as when the resource does not exist: Q-CFG-14). Error messages carry the origin `String`, not the
 file name.
 
-API change (incompatible, Q-SYS-8 proposed): `ActorSystem::create` returns `Result<ActorSystem, CreateError>`
+API change (incompatible, Q-SYS-8 accepted by the Owner; its registration comes in a separate PR):
+`ActorSystem::create` returns `Result<ActorSystem, CreateError>`
 (before `ActorError`); `.class()` becomes `.simple_class_name()`, and `?` into an `ActorError` result no longer
 compiles. Consumers in the repository: three tests, updated. Behaviour changes: every system made by name has
 `config_settings()`; a file `application.conf` in the working directory now applies. `create_with_settings` still
@@ -82,10 +89,41 @@ now fail with that text (before: `Mailbox Mapping .. not configured`). Not read:
 `stash-capacity`.
 
 Behaviour change: in a system made from a configuration, `Mailboxes::lookup` reads unregistered ids and requirements
-from it, and the deque requirements resolve. No API signature change.
+from it, and the lookup of a deque requirement resolves (an actor that requires a deque semantics is still rejected:
+the deque mailbox leaves those semantics out until Q-MBX-2 is decided). No API signature change.
 
 Mutants registered, not run: `configured-mailbox-id-is-not-read`, `configured-requirement-table-is-not-read`.
 The parity harness and the recorded case `si-config-mailboxes` follow in the next branch.
+
+## Review fixes
+
+| Finding | Pekko | Rakka | Tests |
+|---|---|---|---|
+| threads that cannot be created, at system creation | JVM `OutOfMemoryError` (not observable by the oracle) | `ConfigurationException: cannot create the threads of dispatcher [id]: ..` (`system.rs`) | `system_from_config::tests`, injected spawn failure |
+| the same for a deployed dispatcher, or a NUL in its id | as above; a JVM thread name may hold a NUL | the configuration problem of the actor; the name is free again | `actor::deployment::tests` |
+| a class of the requirements table that does not exist | `dispatch/Mailboxes.scala:76-98` | `configured.rs` `check_requirement_table` | `classic_system_from_config.rs`, `si-required-queue` |
+| a pool of a deployment is shut down; an alias shares it | `Dispatchers.scala:150-200` | `deployment.rs`, `dispatchers.rs` | `actor::deployment::tests` (characterization) |
+
+RED: the spawn failure panicked (`spawn dispatcher thread: .. no more threads`) at system creation and for a deployed
+dispatcher; the NUL panicked (`thread name may not contain interior null bytes`); the unknown requirement class created
+the system. Characterization, no RED: the dispatcher deadline and requirement in `system::Settings`,
+`SingleConsumerOnlyUnboundedMailbox` by class name, the inherited `mailbox-capacity`, pool shutdown and alias.
+
+Known differences, not fixed:
+- A requirement class of the application cannot be checked (Q-MBX-20, proposed): a mistyped one is accepted. A Pekko
+  class other than the queue semantics under `org.apache.pekko.` is refused, where Pekko would load it.
+- `create_with_settings` has no configuration: a deployment added to its deployer finds only the dispatchers of the
+  reference configuration.
+- A deployment on `pekko.actor.internal-dispatcher` makes a second pool from that section; the guardians keep their
+  own four threads, where Pekko runs both on one dispatcher.
+- A dispatcher id that is not a path (`a..b`): Pekko lets `ConfigException$BadPath` out of `hasDispatcher`
+  (`dispatch/CachingConfig.scala:104-109`); rakka says `Dispatcher [a..b] not configured for path ..`.
+- rakka starts the threads of a pool at once, so an enormous pool size fails at creation where Pekko's
+  thread-pool executor would start them one by one.
+- A NUL in a dispatcher id is refused, where Pekko can name a thread with it.
+
+Mutants registered, not run: `dispatcher-without-threads-panics-the-creation`, `requirement-table-is-not-checked`,
+`dispatcher-id-with-a-nul-names-threads`, `deployed-pool-outlives-the-system`.
 
 ## 6: `pekko.actor.provider` (AC-CFG-008, `partial`)
 
@@ -131,3 +169,15 @@ shut down by a termination callback.
 
 Mutants registered, not run: `deployed-dispatcher-is-ignored`, `same-as-parent-is-the-default-dispatcher`,
 `dispatcher-mailbox-type-is-ignored`.
+
+## 16: a deployed router, and the recorded deployment case
+
+Case `si-deploy-dispatcher` records every row above. A `router` in a deployment does nothing to an actor whose props
+declare no router: Pekko 2.0.0 makes a plain actor too (`actor/ActorRefProvider.scala:672-680`), so the audit's
+reading of this as a divergence does not hold, and rakka's props cannot declare a router. What differed was the
+warning of `pekko.actor.debug.router-misconfiguration`, now published.
+
+RED: `cargo test -p rakka-actor --test recorded_pekko silent` with the harness and case before the warning: timed
+out waiting for it, every earlier line equal to Pekko's. GREEN: 1 passed.
+
+Mutant registered, not run: `ignored-router-is-not-warned-about`.

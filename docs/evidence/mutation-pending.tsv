@@ -233,3 +233,5 @@ slice/classic-200-silent-11	-	549	configured-mailbox-id-is-not-read; configured-
 slice/classic-200-silent-13	-	550	any-provider-yields-a-local-system	none	550 not run (Q-X-23); system_from_config.rs, config/dynamic_access.rs changed	PENDING
 slice/classic-200-silent-14	-	551	deployed-dispatcher-is-ignored	none	551 not run (Q-X-23); cell.rs, props.rs, system.rs, dispatcher.rs, new deployment.rs and dispatchers.rs	PENDING
 slice/classic-200-silent-15	-	553	same-as-parent-is-the-default-dispatcher; dispatcher-mailbox-type-is-ignored	none	553 not run (Q-X-23); cell.rs, props.rs, deployment.rs, dispatchers.rs changed	PENDING
+slice/classic-200-silent-16	-	554	ignored-router-is-not-warned-about	none	554 not run (Q-X-23); cell.rs, deployment.rs and the corpus changed (si-deploy-dispatcher)	PENDING
+slice/classic-200-silent-16	-	558	dispatcher-without-threads-panics-the-creation; requirement-table-is-not-checked; dispatcher-id-with-a-nul-names-threads; deployed-pool-outlives-the-system	none	558 not run (Q-X-23); review fixes in silent-17, silent-11 and silent-18: dispatcher.rs, system.rs, configured.rs, dispatchers.rs	PENDING
