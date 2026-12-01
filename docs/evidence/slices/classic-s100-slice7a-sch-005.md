@@ -1,6 +1,6 @@
 # AC-SCH-005: `Cancellable`
 
-Closure under Q-X-25. Independent review: pending (to be done by the coordinator). It replaces the conclusion of
+Closure under Q-X-25. Independent review: done; the row passes. It replaces the conclusion of
 `sch-005-already-cancelled.md`, which left the row `partial` for the missing fixed rate; that is now
 `classic-s100-slice7a-fixed-rate.md`.
 

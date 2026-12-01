@@ -1,0 +1,1 @@
+bytes | x = {a:1} -> ERR WrongType [String: 1: x has type OBJECT rather than STRING]

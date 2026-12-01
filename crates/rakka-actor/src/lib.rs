@@ -11,6 +11,7 @@ pub mod event;
 mod not_used;
 mod pekko_exception;
 pub mod pekko_version;
+pub mod serialization;
 pub mod util;
 
 pub use done::Done;
