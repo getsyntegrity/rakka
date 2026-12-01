@@ -1,0 +1,1 @@
+BU-12 an array added in one go is its own segment -> ok ok ok 1 <0102> len=2 ok ok ok 1 <0102> len=2 ok ok ok ok 2 !AssertionError[assertion failed: ByteString2 length 3 did not match 2] ok ok ok f

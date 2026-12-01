@@ -15,6 +15,15 @@ use crate::event::EventStream;
 /// `InternalActorRef`: what the runtime can do with any reference.
 pub(crate) trait InternalActorRef: Send + Sync {
     fn path(&self) -> &ActorPath;
+    /// `getClass.getName` of the reference Pekko would have here (`logClass` of what is logged about it).
+    fn java_class(&self) -> &'static str {
+        // the root guardian's reference is an anonymous subclass of `LocalActorRef` made by the provider
+        if self.path().is_root() {
+            "org.apache.pekko.actor.LocalActorRefProvider$$anon$2"
+        } else {
+            "org.apache.pekko.actor.LocalActorRef"
+        }
+    }
     fn tell(&self, msg: AnyMessage, sender: Option<ActorRef>);
     fn send_system(&self, msg: SystemMessage);
     /// `stop()`: asks the actor to terminate (a `Terminate` system message).
@@ -25,6 +34,11 @@ pub(crate) trait InternalActorRef: Send + Sync {
     /// never answers a `Watch` for itself, so the event stream cannot learn of its death and keeps it subscribed.
     fn dead_letters_stream(&self) -> Option<&EventStream> {
         None
+    }
+    /// `ActorRefScope.isLocal`: false only for a reference to an actor of another node. There is no remoting, so no reference
+    /// of the runtime answers false (Q-DW-2).
+    fn is_local(&self) -> bool {
+        true
     }
     /// `getParent` of a reference with a cell (`ActorRefWithCell`); `None` for the others.
     fn parent(&self) -> Option<ActorRef> {
