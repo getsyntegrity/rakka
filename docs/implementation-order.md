@@ -18,7 +18,7 @@ En Pekko, un actor tipado corre dentro de una celda clásica (`ActorAdapter`, `A
 
 ## Decisiones bloqueantes
 
-El registro único está en `docs/decisions.md` (322 decisiones: 0 bloqueantes, 196 propuestas, 82 aceptadas, 41 aceptadas con cambios, 3 rechazadas). Las transversales `Q-X-1` a `Q-X-10` (HOCON, registro de fábricas, mensajes dinámicos, runtime, fallos, EventStream, loggers, Typed sobre Classic, `Done`/`Timeout`, límites del módulo) condicionan a casi todas las specs.
+El registro único está en `docs/decisions.md` (324 decisiones: 0 bloqueantes, 198 propuestas, 82 aceptadas, 41 aceptadas con cambios, 3 rechazadas). Las transversales `Q-X-1` a `Q-X-10` (HOCON, registro de fábricas, mensajes dinámicos, runtime, fallos, EventStream, loggers, Typed sobre Classic, `Done`/`Timeout`, límites del módulo) condicionan a casi todas las specs.
 
 ## Orden de las specs
 
@@ -47,7 +47,7 @@ Fases: 1 valores sin concurrencia (PATH, UTIL, CFG); 2 runtime Classic (REF, MBX
 | AC-FSM | 11 | 16 |
 | AC-RT | 22 | 17 |
 | AC-CS | 15 | 18 |
-| AC-SER | 23 | 19 |
+| AC-SER | 21 | 19 |
 | AC-IO | 35 | 20, 21 |
 | AC-JAPI | 17 | 22 |
 | AT-BEH | 26 | 23 |

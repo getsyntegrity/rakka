@@ -3372,6 +3372,26 @@ MUTANTS = {
         'destination.tell_any(Arc::new(message), Some(destination.clone()));',
         'drop_to names a sender where Pekko sends with none (uc-0579 prints the sender)',
     ),
+    'serializer-bindings-put-supertypes-first': (
+        'src/serialization/registry.rs',
+        '.position(|(earlier, _)| types.is_assignable(earlier, &class))',
+        '.position(|(earlier, _)| types.is_assignable(&class, earlier))',
+        'a binding of a supertype is looked at before that of its subclass (se: RESOLVE-subclass)'),
+    'serializer-long-array-is-big-endian': (
+        'src/serialization/primitive.rs',
+        'Ok(Bytes::copy_from_slice(&self.to_le_bytes()))',
+        'Ok(Bytes::copy_from_slice(&self.to_be_bytes()))',
+        'the array form of the integers is big-endian (se: LONG-258, INT-258)'),
+    'serializer-unused-manifest-is-resolved': (
+        'src/serialization/wire.rs',
+        'if manifest.is_empty() || !serializer.include_manifest() {',
+        'if manifest.is_empty() {',
+        'a manifest nobody asked for is looked up and may fail (se: MANIFEST-unused)'),
+    'deserialization-nesting-limit-off-by-one': (
+        'src/serialization/wire.rs',
+        'if NESTING.get() > max {',
+        'if NESTING.get() >= max {',
+        'the last allowed level is rejected (se: NEST-at-limit)'),
 }
 
 # Mutants of the Python tools (tools/parity): killed by the unit tests of the tool, no replay needed.
