@@ -305,6 +305,11 @@ impl Dispatcher {
         &*self.clock
     }
 
+    /// The clock itself, for another dispatcher of the same system.
+    pub(crate) fn shared_clock(&self) -> Arc<dyn Clock> {
+        self.clock.clone()
+    }
+
     /// `executorService.execute(mbox)`.
     pub fn execute(&self, cell: Arc<ActorCell>) -> Result<(), Rejected> {
         self.executor.execute(cell)

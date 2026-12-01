@@ -21,6 +21,7 @@ use crate::actor::{ActorError, ErrorClass};
 use crate::actor::{ActorPath, Address, Deployer, DeployerError};
 use crate::dispatch::dead_letter_mailbox::DeadLetterMailbox;
 use crate::dispatch::dispatcher::{Dispatcher, Executor};
+use crate::dispatch::dispatchers::Dispatchers;
 use crate::dispatch::mailboxes::Mailboxes;
 use crate::dispatch::queue_semantics::MessageQueueSemantics;
 use crate::dispatch::sysmsg::{StopChild, SystemMessage, Terminated};
@@ -159,6 +160,8 @@ pub(crate) struct SystemInner {
     terminating: AtomicBool,
     /// `settings` of a system created from a configuration.
     pub(crate) config_settings: OnceLock<Box<crate::config::Settings>>,
+    /// The dispatchers other than the default one.
+    pub(crate) dispatchers: Dispatchers,
     /// The bubble walker, for the tests that look at its state.
     #[cfg(test)]
     pub(crate) walker: OnceLock<Arc<BubbleWalker>>,
@@ -601,6 +604,7 @@ impl ActorSystem {
             termination: termination.clone(),
             terminating: AtomicBool::new(false),
             config_settings: OnceLock::new(),
+            dispatchers: Dispatchers::default(),
             #[cfg(test)]
             walker: OnceLock::new(),
         });
