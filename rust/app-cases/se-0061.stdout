@@ -1,0 +1,1 @@
+LOAD-identifier-zero -> ERR IllegalArgumentException [Serializer identifier [0] of [org.apache.pekko.serialization.LongSerializer] is not unique. It is also used by [org.apache.pekko.serialization.NullSerializer$].]

@@ -24,6 +24,8 @@ mod deployer_cases;
 mod deployer_settings_cases;
 #[path = "../examples/classic-parity/dynamic_access_cases.rs"]
 mod dynamic_access_cases;
+#[path = "../examples/classic-parity/event_bus_cases.rs"]
+mod event_bus_cases;
 #[path = "../examples/classic-parity/fronteras_cases.rs"]
 mod fronteras_cases;
 #[path = "../examples/classic-parity/guardian_strategies.rs"]
@@ -39,6 +41,8 @@ mod lifecycle_cases;
 mod lifecycle_context_cases;
 #[path = "../examples/classic-parity/lifecycle_system_cases.rs"]
 mod lifecycle_system_cases;
+#[path = "../examples/classic-parity/logging_adapter_cases.rs"]
+mod logging_adapter_cases;
 #[path = "../examples/classic-parity/mailbox_cases.rs"]
 mod mailbox_cases;
 #[path = "../examples/classic-parity/path_address_cases.rs"]
@@ -54,12 +58,22 @@ mod scenario;
 #[path = "../examples/classic-parity/scheduler_cases.rs"]
 #[allow(dead_code)] // the CLI also lists the ids
 mod scheduler_cases;
+#[path = "../examples/classic-parity/serialization_cases.rs"]
+mod serialization_cases;
 #[path = "../examples/classic-parity/silent_cases.rs"]
 mod silent_cases;
 #[path = "../examples/classic-parity/structures_cases.rs"]
 mod structures_cases;
+#[path = "../examples/classic-parity/supervision_cases.rs"]
+mod supervision_cases;
+#[path = "../examples/classic-parity/supervision_hooks_cases.rs"]
+mod supervision_hooks_cases;
+#[path = "../examples/classic-parity/supervision_hooks_children_cases.rs"]
+mod supervision_hooks_children_cases;
 #[path = "../examples/classic-parity/text_escape.rs"]
 mod text_escape;
+#[path = "../examples/classic-parity/unhandled_forwarder_cases.rs"]
+mod unhandled_forwarder_cases;
 #[path = "../examples/classic-parity/util_core_cases.rs"]
 mod util_core_cases;
 #[path = "../examples/classic-parity/xorshift.rs"]
@@ -203,6 +217,16 @@ fn recorded_silent_cases_match_pekko() {
     assert!(!all.is_empty(), "recorded cases not found");
     for c in &all {
         let got = silent_cases::run(&c.stdin).map(|line| line + "\n");
+        assert_eq!(got.unwrap(), c.stdout, "case {}", c.name);
+    }
+}
+
+#[test]
+fn recorded_supervision_cases_match_pekko() {
+    let all = cases(&["supervision"]);
+    assert!(all.len() >= 15, "recorded cases not found: {}", all.len());
+    for c in &all {
+        let got = supervision_cases::run(&c.stdin).map(|line| line + "\n");
         assert_eq!(got.unwrap(), c.stdout, "case {}", c.name);
     }
 }
@@ -491,11 +515,41 @@ fn recorded_config_origin_cases_match_pekko() {
 }
 
 #[test]
+fn recorded_unhandled_forwarder_cases_match_pekko() {
+    oracle_family_matches_pekko(
+        "unhandled-forwarder-case",
+        "unhandled-forwarder.txt",
+        unhandled_forwarder_cases::rust_lines_where(|_| true),
+        Vec::new(),
+    );
+}
+
+#[test]
+fn recorded_logging_adapter_cases_match_pekko() {
+    oracle_family_matches_pekko(
+        "logging-adapter-case",
+        "logging-adapter.txt",
+        logging_adapter_cases::rust_lines(),
+        Vec::new(),
+    );
+}
+
+#[test]
 fn recorded_provider_selection_cases_match_pekko() {
     oracle_family_matches_pekko(
         "provider-selection-case",
         "provider-selection.txt",
         provider_selection_cases::rust_lines(),
+        Vec::new(),
+    );
+}
+
+#[test]
+fn recorded_event_bus_cases_match_pekko() {
+    oracle_family_matches_pekko(
+        "event-bus-case",
+        "event-bus.txt",
+        event_bus_cases::rust_lines(),
         Vec::new(),
     );
 }
@@ -563,6 +617,20 @@ fn recorded_actor_system_setup_cases_match_pekko() {
         "actor-system-setup-case",
         "actor-system-setup.txt",
         actor_system_setup_cases::rust_lines(),
+        unproduced,
+    );
+}
+
+#[test]
+fn recorded_serialization_cases_match_pekko() {
+    let unproduced = serialization_cases::PENDING
+        .iter()
+        .map(|(id, _)| *id)
+        .collect();
+    oracle_family_matches_pekko(
+        "serialization-case",
+        "serialization.txt",
+        serialization_cases::rust_lines(),
         unproduced,
     );
 }
@@ -678,7 +746,7 @@ mod lazy_single_case {
         let mut unique = ids.clone();
         unique.sort_unstable();
         unique.dedup();
-        assert_eq!((ids.len(), unique.len()), (572, 572));
+        assert_eq!((ids.len(), unique.len()), (580, 580));
     }
 
     /// Every concurrent case, the expensive script and a sample of the others (each single-case evaluation re-runs the cheap cases, which is slow in a debug build): each checked

@@ -1,0 +1,1 @@
+LOAD-unknown-class -> ERR ClassNotFoundException [com.acme.Nope]
