@@ -9,6 +9,7 @@ use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
 use rakka_actor::actor::system::ActorSystem;
 use rakka_actor::config::Config;
 use rakka_actor::dispatch::Terminated;
+use rakka_actor::dispatch::queue_semantics::MessageQueueSemantics;
 use rakka_actor::event::{Channel, DeadLetter};
 
 const WAIT: Duration = Duration::from_secs(10);
@@ -275,6 +276,196 @@ fn default_dispatcher_config(log: &Log) -> Result<(), String> {
     throughput(log, 3)
 }
 
+const BOUNDED_ONE: &str =
+    "mailbox-type = \"org.apache.pekko.dispatch.NonBlockingBoundedMailbox\", mailbox-capacity = 1";
+
+/// Records the text of every dead letter.
+struct DeadTexts(Log);
+
+impl Actor for DeadTexts {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+        let Some(dead) = msg.downcast_ref::<DeadLetter>() else {
+            return false;
+        };
+        let text = dead.message.downcast_ref::<String>().cloned();
+        self.0.line(text.unwrap_or_default());
+        true
+    }
+}
+
+fn dead_texts(system: &ActorSystem) -> Result<Log, String> {
+    let dead = Log::default();
+    let recorded = dead.clone();
+    let props = Props::new(move || DeadTexts(recorded.clone()));
+    let listener = system
+        .actor_of_named(props, "dead")
+        .map_err(|e| e.to_string())?;
+    system
+        .event_stream()
+        .subscribe(&listener, Channel::DeadLetter);
+    Ok(dead)
+}
+
+/// Waits until the dead letters published so far reached the listener that records in `dead`: it hears a barrier sent
+/// to `deadLetters` after them.
+fn await_dead_letters(system: &ActorSystem, dead: &Log) -> Result<(), String> {
+    const BARRIER: &str = "barrier";
+    send(&system.dead_letters(), BARRIER);
+    let deadline = Instant::now() + WAIT;
+    loop {
+        let mut lines = dead.0.lock().unwrap();
+        if let Some(at) = lines.iter().position(|line| line == BARRIER) {
+            lines.remove(at);
+            return Ok(());
+        }
+        if Instant::now() > deadline {
+            return Err(format!("no barrier in {lines:?}"));
+        }
+        drop(lines);
+        std::thread::sleep(Duration::from_millis(2));
+    }
+}
+
+/// Holds the new actor on its first message, sends it `more` and returns what its mailbox did not take.
+fn overflow(
+    system: &ActorSystem,
+    dead: &Log,
+    name: &str,
+    props: impl Fn(Props) -> Props,
+    more: usize,
+) -> Result<String, String> {
+    dead.0.lock().unwrap().clear();
+    let held = Held::default();
+    let recorded = held.clone();
+    let plain = Props::new(move || Reporter(recorded.clone()));
+    let actor = system
+        .actor_of_named(props(plain), name)
+        .map_err(|e| e.to_string())?;
+    send(&actor, "hold");
+    held.taken.await_lines(1)?;
+    for i in 1..=more {
+        send(&actor, &i.to_string());
+    }
+    await_dead_letters(system, dead)?;
+    held.release();
+    let dead = dead.0.lock().unwrap().join(" ");
+    Ok(dead)
+}
+
+fn refused(log: &Log, system: &ActorSystem, name: &str, mailbox: &str) {
+    let held = Held::default();
+    let props = Props::new(move || Reporter(held.clone())).with_mailbox_id(mailbox);
+    match system.actor_of_named(props, name) {
+        Ok(_) => log.line(format!("{name}: created")),
+        Err(e) => log.line(format!(
+            "{name}: ConfigurationException: {} cause={}",
+            e.message(),
+            e.cause().unwrap_or("null")
+        )),
+    }
+}
+
+fn configured_mailboxes(log: &Log) -> Result<(), String> {
+    let config = format!(
+        "small {{ {BOUNDED_ONE} }}\n\
+         unknown {{ mailbox-type = \"app.NoSuchMailbox\" }}\n\
+         empty {{ mailbox-type = \"\" }}\n\
+         pekko.actor.deployment.\"/deployed\".mailbox = small"
+    );
+    let system = configured("mbx", &config)?;
+    let dead = dead_texts(&system)?;
+    let taken = overflow(&system, &dead, "deployed", |props| props, 2)?;
+    log.line(format!("deployment mailbox: dead={taken}"));
+    let selected = |props: Props| props.with_mailbox_id("small");
+    let taken = overflow(&system, &dead, "selected", selected, 2)?;
+    log.line(format!("props mailbox: dead={taken}"));
+    refused(log, &system, "u", "unknown");
+    refused(log, &system, "e", "empty");
+    refused(log, &system, "m", "missing");
+    terminate(&system)?;
+
+    let unknown = "pekko.actor.default-mailbox.mailbox-type = \"app.NoSuchMailbox\"";
+    let config = Config::parse_string(unknown).map_err(|e| e.to_string())?;
+    match ActorSystem::create_from_config("mbx", config) {
+        Ok(created) => {
+            log.line("default mailbox: created");
+            terminate(&created)
+        }
+        Err(e) => {
+            let class = e.simple_class_name();
+            log.line(format!("default mailbox: {class}: {}", e.message()));
+            Ok(())
+        }
+    }
+}
+
+/// A reporter that requires a bounded queue.
+struct BoundedReporter(Reporter);
+
+impl Actor for BoundedReporter {
+    fn required_message_queue() -> Option<MessageQueueSemantics> {
+        Some(MessageQueueSemantics::BOUNDED)
+    }
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+        self.0.receive(ctx, msg)
+    }
+}
+
+/// Holds the actor `props` makes on its first message, sends it two more and returns what its mailbox did not take.
+fn two_over(
+    system: &ActorSystem,
+    dead: &Log,
+    held: &Held,
+    name: &str,
+    props: Props,
+) -> Result<String, String> {
+    dead.0.lock().unwrap().clear();
+    held.taken.0.lock().unwrap().clear();
+    let actor = system
+        .actor_of_named(props, name)
+        .map_err(|e| e.to_string())?;
+    send(&actor, "hold");
+    held.taken.await_lines(1)?;
+    send(&actor, "1");
+    send(&actor, "2");
+    await_dead_letters(system, dead)?;
+    held.release();
+    let dead = dead.0.lock().unwrap().join(" ");
+    Ok(dead)
+}
+
+fn required_queue(log: &Log) -> Result<(), String> {
+    let requirements = "pekko.actor.mailbox.requirements.\"org.apache.pekko.dispatch.";
+    let config =
+        format!("small {{ {BOUNDED_ONE} }}\n{requirements}BoundedMessageQueueSemantics\" = small");
+    let system = configured("req", &config)?;
+    let dead = dead_texts(&system)?;
+    let held = Held::default();
+    let kept = held.clone();
+    let bounded = Props::new(move || BoundedReporter(Reporter(kept.clone())));
+    let taken = two_over(&system, &dead, &held, "bounded", bounded)?;
+    log.line(format!("requires a bounded queue: dead={taken}"));
+    let held = Held::default();
+    let kept = held.clone();
+    let plain = Props::new(move || Reporter(kept.clone()));
+    let taken = two_over(&system, &dead, &held, "plain", plain)?;
+    log.line(format!("requires nothing: dead={taken}"));
+    terminate(&system)?;
+    let missing = format!("{requirements}NoSuchSemantics\" = some-mailbox");
+    let config = Config::parse_string(&missing).map_err(|e| e.to_string())?;
+    match ActorSystem::create_from_config("req", config) {
+        Ok(created) => {
+            log.line("a missing class: created");
+            terminate(&created)
+        }
+        Err(e) => {
+            let class = e.simple_class_name();
+            log.line(format!("a missing class: {class}: {}", e.message()));
+            Ok(())
+        }
+    }
+}
+
 /// The scenarios that change the working directory: only a process of their own may run them.
 #[allow(dead_code)] // read by `recorded_pekko.rs`, not by the command line
 pub const NEEDS_OWN_PROCESS: &[&str] = &["create-loads-application-config"];
@@ -284,6 +475,8 @@ pub fn run(input: &str) -> Result<String, String> {
     match input.trim() {
         "watch-missed-selection" => watch_missed_selection(&log)?,
         "default-dispatcher-config" => default_dispatcher_config(&log)?,
+        "configured-mailboxes" => configured_mailboxes(&log)?,
+        "required-queue" => required_queue(&log)?,
         "create-loads-application-config" => create_loads_application_config(&log)?,
         other => return Err(format!("unknown scenario {other}")),
     }
