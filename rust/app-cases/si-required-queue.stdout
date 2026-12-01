@@ -1,0 +1,1 @@
+{"lines":["requires a bounded queue: dead=2","requires nothing: dead=","a missing class: ConfigurationException: Type [org.apache.pekko.dispatch.NoSuchSemantics] specified as pekko.actor.mailbox.requirement [some-mailbox] in config can't be loaded due to [org.apache.pekko.dispatch.NoSuchSemantics]"]}

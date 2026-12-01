@@ -1,13 +1,69 @@
 // Derived from Apache Pekko 2.0.0 actor/src/main/scala/org/apache/pekko/actor/dungeon/DeathWatch.scala (Apache-2.0).
-//! The termination message of a `watchWith` (the `Some(msg)` of `watching: Map[ActorRef, Option[Any]]`).
+//! `watching` and `watchedBy`, and the termination message of a `watchWith` (the `Some(msg)` of
+//! `watching: Map[ActorRef, Option[Any]]`).
 
 use std::any::Any;
+use std::collections::HashMap;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 
 use crate::actor::ActorRef;
 use crate::actor::fault::{Throwable, throw};
 use crate::actor::props::AnyMessage;
+
+/// `watching` and `watchedBy`: found by reference, walked in the order of registration. Pekko's immutable `Map` and `Set` keep
+/// that order only while they never held more than four entries, and state none otherwise.
+#[derive(Clone)]
+pub(crate) struct InsertionOrdered<V> {
+    entries: HashMap<ActorRef, (u64, V)>,
+    inserted: u64,
+}
+
+impl<V> Default for InsertionOrdered<V> {
+    fn default() -> Self {
+        InsertionOrdered {
+            entries: HashMap::new(),
+            inserted: 0,
+        }
+    }
+}
+
+impl<V> InsertionOrdered<V> {
+    pub(crate) fn get(&self, key: &ActorRef) -> Option<&V> {
+        self.entries.get(key).map(|(_, value)| value)
+    }
+
+    /// Adds `key` unless it is there, which keeps what it had: `value` is handed back, for the caller to drop unlocked.
+    pub(crate) fn insert(&mut self, key: ActorRef, value: V) -> Option<V> {
+        if self.entries.contains_key(&key) {
+            return Some(value);
+        }
+        self.entries.insert(key, (self.inserted, value));
+        self.inserted += 1;
+        None
+    }
+
+    pub(crate) fn remove(&mut self, key: &ActorRef) -> Option<V> {
+        self.entries.remove(key).map(|(_, value)| value)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
+    /// The entries, the oldest first.
+    pub(crate) fn into_ordered(self) -> impl Iterator<Item = (ActorRef, V)> {
+        let mut entries: Vec<_> = self.entries.into_iter().collect();
+        entries.sort_unstable_by_key(|(_, (at, _))| *at);
+        entries.into_iter().map(|(key, (_, value))| (key, value))
+    }
+}
 
 /// The message of a `watch_with`, with the equality of its concrete type (Q-DW-3 (a)).
 #[derive(Clone)]
@@ -66,13 +122,10 @@ pub(crate) fn check_watching_same(
     if same_registration(previous, new) {
         return;
     }
-    let reference = |r: &ActorRef| format!("Actor[{}]", r.path().to_serialization_format());
     let option = |c: Option<&CustomTermination>| c.map_or("None".to_owned(), |c| c.rendered());
     throw(Throwable::illegal_state(&format!(
-        "Watch({}, {}) termination message was not overwritten from [{}] to [{}]. \
+        "Watch({watcher:?}, {subject:?}) termination message was not overwritten from [{}] to [{}]. \
          If this was intended, unwatch first before using `watch` / `watchWith` with another message.",
-        reference(watcher),
-        reference(subject),
         option(previous),
         option(new),
     )));

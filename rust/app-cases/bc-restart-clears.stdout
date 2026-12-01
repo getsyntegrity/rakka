@@ -1,0 +1,1 @@
+{"log":["receive1:push a","a:ping","a:fail","failed:IllegalStateException","receive2:ping","receive2:unbecome","receive2:done"],"unhandled":[]}

@@ -140,13 +140,13 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko`, 9a54d129). Las citas `path:line` d
 
 ## AC-MBX-005 UnboundedMailbox
 
-- **Contrato observable**: FIFO sin límite, multi-consumidor (`ConcurrentLinkedQueue`), `remainingCapacity == Int.MaxValue`.
+- **Contrato observable**: FIFO sin límite, multi-consumidor (`ConcurrentLinkedQueue`, que no es una `BlockingQueue` y no tiene `remainingCapacity`); es el default-mailbox.
 - **Fuente**: `actor/src/main/scala/org/apache/pekko/dispatch/Mailbox.scala:557-562,677-689`; `reference.conf:635`.
 - **Condiciones**: `dequeue()` en vacía => null; `numberOfMessages` consistente con el tamaño (`queue.size`, O(n)).
 - **Orden**: FIFO por productor; con varios productores, orden de llegada.
 - **Dependencias**: AC-MBX-004.
-- **Equivalente Rust**: `UnboundedMailbox` sobre `crossbeam::queue::SegQueue`; "null" => `Option::None`.
-- **Aserciones**: A1 estado inicial 0/false y `remainingCapacity == Int.MaxValue` — `MailboxConfigSpec.scala:42-46,127-140`; A2 tras 100 enqueue el tamaño crece de a 1 (o `-1`) y se desencola en el mismo orden hasta null — `MailboxConfigSpec.scala:107-125` (`ensureSingleConsumerEnqueueDequeue`, usado en `:48-50`); A3 10000 mensajes con 4 productores (step 500) y 4 consumidores concurrentes: sin duplicados ni pérdidas — `MailboxConfigSpec.scala:142-192` (usado en `:77-79`).
+- **Equivalente Rust**: `UnboundedMailbox` sobre `Mutex<VecDeque>`; "null" => `Option::None`.
+- **Aserciones**: A1 estado inicial 0/false — `MailboxConfigSpec.scala:42-46,127-140` (su rama `remainingCapacity` sólo se ejecuta para una `BlockingQueue`, que esta cola no es); A2 tras 100 enqueue el tamaño crece de a 1 (o `-1`) y se desencola en el mismo orden hasta null — `MailboxConfigSpec.scala:107-125` (`ensureSingleConsumerEnqueueDequeue`, usado en `:48-50`); A3 10000 mensajes con un productor por cada 500 (20) y 4 consumidores concurrentes: sin duplicados ni pérdidas — `MailboxConfigSpec.scala:142-192` (usado en `:77-79`); A4 un actor sin selección recibe la cola no acotada — `ActorMailboxSpec.scala:255-257`.
 - **Oráculo**: no aplica.
 - **Decisiones**: ninguna.
 
@@ -160,7 +160,7 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko`, 9a54d129). Las citas `path:line` d
 - **Equivalente Rust**: canal MPSC (`crossbeam::channel` o cola intrusiva); `number_of_messages` puede ser exacto o estimado (permitido por AC-MBX-019). Licencia BSD (docs/upstream.md) si se porta el nodo.
 - **Aserciones**: A1 las mismas pruebas de cola con 1 consumidor (`maxConsumers = 1`) — `MailboxConfigSpec.scala:269-277`; A2 ping-pong patológico de 2.000.000 mensajes (throughput 1) termina en 30 s, no acotado y acotado — `MailboxConfigSpec.scala:279-329`.
 - **Oráculo**: no aplica (rendimiento).
-- **Decisiones**: Q-MBX-6; Q-MBX-16 (proposed: si los 30 s de A2 son gate; hoy se miden en tests `#[ignore]` y el test por defecto no tiene cota superior de duración).
+- **Decisiones**: Q-MBX-6.
 
 ## AC-MBX-007 BoundedMailbox
 
@@ -426,9 +426,9 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko`, 9a54d129). Las citas `path:line` d
 - **Orden**: n/a.
 - **Dependencias**: AC-RT-008.
 - **Equivalente Rust**: `fn number_of_messages(&self) -> usize` aproximado.
-- **Aserciones**: A1 `numberOfMessages` es -1 o exacto, y `hasMessages == (expected != 0)` — `MailboxConfigSpec.scala:99-105`.
+- **Aserciones**: A1 `numberOfMessages` es -1 o exacto, y `hasMessages == (expected != 0)` — `MailboxConfigSpec.scala:99-105`. A2 (Q-RT-4) vista interna de sólo lectura (`is_scheduled`, `has_messages`, `number_of_messages`, `is_suspended`, `current_message`) para SmallestMailbox y los resizers — `SmallestMailbox.scala:104-152`, `RepointableActorRef.scala:309-317`; *no afirmada por spec*.
 - **Oráculo**: no aplica.
-- **Decisiones**: ninguna.
+- **Decisiones**: Q-RT-4.
 
 ## AC-MBX-020 Requirement LoggerMessageQueueSemantics
 

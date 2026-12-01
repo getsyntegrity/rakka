@@ -1,0 +1,1 @@
+{"system": "sys", "steps": [{"op": "spawn", "name": "a", "as": "a", "behavior": {"kind": "log"}}, {"op": "await-events", "target": "a", "count": 1}, {"op": "tell", "ref": "a", "msg": "hello"}, {"op": "await-events", "target": "a", "count": 2}, {"op": "await-quiet", "target": "a", "count": 2, "ms": 600}]}

@@ -1,17 +1,29 @@
 // Derived from Apache Pekko 2.0.0 actor/src/main/scala/org/apache/pekko/actor/ActorRef.scala (Apache-2.0).
 //! `ActorRef` and the internal reference kinds of a local system.
 
+use std::cmp::Ordering;
+use std::fmt;
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
 use crate::actor::ActorPath;
 use crate::actor::props::AnyMessage;
+use crate::dispatch::mailbox_view::MailboxView;
 use crate::dispatch::sysmsg::SystemMessage;
 use crate::event::EventStream;
 
 /// `InternalActorRef`: what the runtime can do with any reference.
 pub(crate) trait InternalActorRef: Send + Sync {
     fn path(&self) -> &ActorPath;
+    /// `getClass.getName` of the reference Pekko would have here (`logClass` of what is logged about it).
+    fn java_class(&self) -> &'static str {
+        // the root guardian's reference is an anonymous subclass of `LocalActorRef` made by the provider
+        if self.path().is_root() {
+            "org.apache.pekko.actor.LocalActorRefProvider$$anon$2"
+        } else {
+            "org.apache.pekko.actor.LocalActorRef"
+        }
+    }
     fn tell(&self, msg: AnyMessage, sender: Option<ActorRef>);
     fn send_system(&self, msg: SystemMessage);
     /// `stop()`: asks the actor to terminate (a `Terminate` system message).
@@ -22,6 +34,11 @@ pub(crate) trait InternalActorRef: Send + Sync {
     /// never answers a `Watch` for itself, so the event stream cannot learn of its death and keeps it subscribed.
     fn dead_letters_stream(&self) -> Option<&EventStream> {
         None
+    }
+    /// `ActorRefScope.isLocal`: false only for a reference to an actor of another node. There is no remoting, so no reference
+    /// of the runtime answers false (Q-DW-2).
+    fn is_local(&self) -> bool {
+        true
     }
     /// `getParent` of a reference with a cell (`ActorRefWithCell`); `None` for the others.
     fn parent(&self) -> Option<ActorRef> {
@@ -51,6 +68,11 @@ pub(crate) trait InternalActorRef: Send + Sync {
             "no cell behind this reference",
         ))
     }
+    /// The mailbox view of the actor behind this reference (`Q-RT-4`); `None` for a reference without a cell.
+    #[cfg_attr(not(test), allow(dead_code))]
+    fn view_mailbox(&self) -> Option<MailboxView> {
+        None
+    }
     /// The mailbox state as a string, for tests of the dispatcher (empty for references that have no mailbox).
     #[cfg(test)]
     fn mailbox_view(&self) -> String {
@@ -78,6 +100,7 @@ impl ActorRef {
     }
 
     /// `ActorRef.isTerminated` (internal API in Pekko, deprecated for users).
+    #[doc(hidden)]
     pub fn is_terminated(&self) -> bool {
         self.0.is_terminated()
     }
@@ -98,6 +121,12 @@ impl ActorRef {
 
     pub(crate) fn stop(&self) {
         self.0.stop();
+    }
+
+    /// The internal, read-only view the routers take of a routee (`Q-RT-4`).
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(crate) fn view_mailbox(&self) -> Option<MailboxView> {
+        self.0.view_mailbox()
     }
 
     #[cfg(test)]
@@ -141,8 +170,36 @@ impl Hash for ActorRef {
     }
 }
 
-impl std::fmt::Debug for ActorRef {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "Actor[{}]", self.path())
+/// `ActorRef.compareTo` (`ActorRef.scala:123-131`): by path (`ActorPath.compareTo`), then by the signed uid.
+///
+/// [`ActorPath`] itself is not `Ord` because two roots with different addresses can have the same text; references are made
+/// only by local systems, whose names are validated, so here `Equal` and `==` agree.
+impl Ord for ActorRef {
+    fn cmp(&self, other: &Self) -> Ordering {
+        let (a, b) = (self.path(), other.path());
+        a.pekko_compare(b).then_with(|| a.uid().cmp(&b.uid()))
     }
 }
+
+impl PartialOrd for ActorRef {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+/// `ActorRef.toString`: `Actor[path#uid]`, without the `#uid` when the uid is undefined (`ActorRef.scala:186-188`).
+impl fmt::Display for ActorRef {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "Actor[{}]", self.path().to_serialization_format())
+    }
+}
+
+/// The same text as `Display`.
+impl fmt::Debug for ActorRef {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(self, f)
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -1,0 +1,14 @@
+{"name": "bc-swap-and-revert", "args": ["become"], "stdin": "restart;;ping,set a,ping,unbecome,ping"}
+{"name": "bc-stack-and-discard", "args": ["become"], "stdin": "restart;;push a,push b,set c,unbecome,unbecome,unbecome,x"}
+{"name": "bc-ctor-replaces", "args": ["become"], "stdin": "restart;set a,set b;pigdog"}
+{"name": "bc-ctor-stack-popped", "args": ["become"], "stdin": "restart;push 1,push 2,push 3,push 4;unbecome,unbecome,unbecome,unbecome,unbecome"}
+{"name": "bc-ctor-unbecome", "args": ["become"], "stdin": "restart;unbecome;ping"}
+{"name": "bc-ctor-push-unbecome", "args": ["become"], "stdin": "restart;push a,unbecome;ping"}
+{"name": "bc-ctor-pop-keeps-one", "args": ["become"], "stdin": "restart;push a,push b,unbecome;ping"}
+{"name": "bc-restart-clears", "args": ["become"], "stdin": "restart;;push a,ping,fail,ping,unbecome"}
+{"name": "bc-restart-ctor-again", "args": ["become"], "stdin": "restart;push a;ping,fail,ping"}
+{"name": "bc-resume-keeps", "args": ["become"], "stdin": "resume;;set a,unknown,fail,ping"}
+{"name": "bc-restart-unbecome", "args": ["become"], "stdin": "restart;again unbecome;fail,ping"}
+{"name": "bc-restart-push-pop", "args": ["become"], "stdin": "restart;again push a,again push b,again unbecome;fail,ping"}
+{"name": "bh-hooks-lifecycle", "args": ["become"], "stdin": "restart;;ping,unknown,fail,ping,stop;hooks"}
+{"name": "bh-hooks-become", "args": ["become"], "stdin": "resume;;set a,unknown,ping,fail,ping,stop;hooks"}

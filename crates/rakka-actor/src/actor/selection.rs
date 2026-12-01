@@ -2,23 +2,26 @@
 //! `ActorSelection`: a path into the actor tree, looked up each time a message is sent through it.
 //!
 //! An element with `*` or `?` is a pattern over the names of the children. In a string path `?` starts the URI query, which is
-//! dropped, so only `*` can be written there. Not ported yet: `resolveOne`, equality and the string forms,
-//! `actorSelection(ActorPath)`, `/temp`, and death watch on the recipient of a missed selection. A `#uid` that is no number
-//! throws in Pekko and matches nothing here (Q-REF-8, open).
+//! dropped, so only `*` can be written there. Not ported yet: `resolveOne`, `actorSelection(ActorPath)` and `/temp`. A `#uid` that is no number throws in Pekko and matches nothing here
+//! (Q-REF-8, open).
 
+use std::fmt;
+use std::hash::{Hash, Hasher};
 use std::sync::{Arc, Weak};
 
 use crate::actor::actor_ref::{ActorRef, InternalActorRef};
-use crate::actor::path::{actor_path_extractor, split_name_and_uid};
+use crate::actor::path::split_name_and_uid;
 use crate::actor::props::{ActorContext, ActorIdentity, AnyMessage, Identify};
-use crate::actor::system::{SystemInner, is_dead_letter_suppressed};
-use crate::actor::{ActorPath, relative_actor_path_elements};
+use crate::actor::system::SystemInner;
+use crate::actor::{
+    ActorPath, NumberFormatError, actor_path_extractor, relative_actor_path_elements,
+};
 use crate::dispatch::sysmsg::SystemMessage;
-use crate::event::DeadLetter;
+use crate::event::{DeadLetter, SuppressedDeadLetter};
 use crate::util::glob_matches;
 
 /// `SelectionPathElement`.
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Eq, Hash)]
 enum Element {
     /// `SelectChildName`
     Name(String),
@@ -26,6 +29,16 @@ enum Element {
     Pattern(String),
     /// `SelectParent`
     Parent,
+}
+
+impl Element {
+    /// `toString`: the name or the pattern as written, `..` for the parent.
+    fn text(&self) -> &str {
+        match self {
+            Element::Name(name) | Element::Pattern(name) => name,
+            Element::Parent => "..",
+        }
+    }
 }
 
 /// `org.apache.pekko.actor.ActorSelection`, made by `actor_selection` of an [`ActorSystem`](crate::actor::system::ActorSystem) or
@@ -44,20 +57,25 @@ pub struct ActorSelection {
 impl ActorSelection {
     /// `ActorRefFactory.actorSelection(path)`: a relative path starts at `lookup_root`, one that begins with `/` or is a URI of
     /// this system at the root guardian; a URI of another system, or text that is no path, selects under `deadLetters`.
-    pub(crate) fn new(system: &Arc<SystemInner>, lookup_root: &ActorRef, path: &str) -> Self {
+    /// An out-of-range IPv4 octet embedded in an IPv6 literal is a `NumberFormatException`, and no selection.
+    pub(crate) fn new(
+        system: &Arc<SystemInner>,
+        lookup_root: &ActorRef,
+        path: &str,
+    ) -> Result<Self, NumberFormatError> {
         let root = system.root_guardian();
         let dead_letters = system.dead_letters.clone();
-        let (anchor, names) = if let Some(names) = relative_actor_path_elements(path) {
+        let (anchor, names) = if let Some(names) = relative_actor_path_elements(path)? {
             let absolute = names.first().is_some_and(String::is_empty);
             let anchor = if absolute { root } else { lookup_root.clone() };
             (anchor, names)
-        } else if let Some((address, names)) = actor_path_extractor(path) {
+        } else if let Some((address, names)) = actor_path_extractor(path)? {
             let ours = address == *root.path().address();
             (if ours { root } else { dead_letters }, names)
         } else {
             (dead_letters, Vec::new())
         };
-        Self::from_elements(system, anchor, names)
+        Ok(Self::from_elements(system, anchor, names))
     }
 
     /// `ActorSelection(anchorRef, elements)`: empty elements are dropped.
@@ -78,6 +96,35 @@ impl ActorSelection {
                 })
                 .collect(),
         }
+    }
+
+    /// `anchorPath`: the path of the actor the elements are walked from, with its uid.
+    pub fn anchor_path(&self) -> &ActorPath {
+        self.anchor.path()
+    }
+
+    /// `pathString`: the elements, each after a `/`; `/` when there is none.
+    pub fn path_string(&self) -> String {
+        format!("/{}", self.joined_elements())
+    }
+
+    /// `toSerializationFormat`: the anchor's path with its address and without uid, followed by the elements. A local anchor
+    /// already prints the address of its system, which is all Pekko adds for an anchor with a cell.
+    pub fn to_serialization_format(&self) -> String {
+        let mut text = self.anchor.path().to_string();
+        if !self.elements.is_empty() {
+            // the text of a root ends in `/`
+            if !text.ends_with('/') {
+                text.push('/');
+            }
+            text.push_str(&self.joined_elements());
+        }
+        text
+    }
+
+    fn joined_elements(&self) -> String {
+        let texts: Vec<&str> = self.elements.iter().map(Element::text).collect();
+        texts.join("/")
     }
 
     /// `selection.tell(msg, sender)`; without a sender the receiver sees `deadLetters`.
@@ -157,10 +204,7 @@ impl ActorSelection {
         let path = elements
             .iter()
             .fold(anchor.path().clone(), |path, element| {
-                let name = match element {
-                    Element::Name(name) | Element::Pattern(name) => name,
-                    Element::Parent => "..",
-                };
+                let name = element.text();
                 // `path / name` reads a `#uid`
                 path.child(name).unwrap_or_else(|_| path.new_child(name, 0))
             });
@@ -172,9 +216,41 @@ impl ActorSelection {
     }
 }
 
+/// `equals`: the same anchor (path and uid) and the same elements; the system is not compared.
+impl PartialEq for ActorSelection {
+    fn eq(&self, other: &Self) -> bool {
+        self.anchor == other.anchor && self.elements == other.elements
+    }
+}
+
+impl Eq for ActorSelection {}
+
+impl Hash for ActorSelection {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.anchor.hash(state);
+        self.elements.hash(state);
+    }
+}
+
+/// `toString`: `ActorSelection[Anchor(path#uid), Path(/elements)]`, without `#uid` when the anchor has none.
+impl fmt::Display for ActorSelection {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let anchor = self.anchor.path().to_serialization_format();
+        let path = self.path_string();
+        write!(f, "ActorSelection[Anchor({anchor}), Path({path})]")
+    }
+}
+
+/// The same text as `Display`.
+impl fmt::Debug for ActorSelection {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(self, f)
+    }
+}
+
 /// What `EmptyLocalActorRef` and `DeadLetterActorRef` do with a selection that ends at them: an `Identify` is answered with no
-/// actor and no sender (not at all once the selection fanned out); anything else is a dead letter addressed to `recipient`. For a suppressed message Pekko publishes a
-/// `SuppressedDeadLetter`, which is not ported: nothing is published (Q-REF-10, open).
+/// actor and no sender (not at all once the selection fanned out); anything else is a dead letter addressed to `recipient`,
+/// published as a `SuppressedDeadLetter` instead of a `DeadLetter` if it is a `DeadLetterSuppression` (Q-REF-10).
 fn answer_not_found(
     system: &SystemInner,
     recipient: ActorRef,
@@ -191,13 +267,23 @@ fn answer_not_found(
             actor_ref: None,
         };
         asker.tell_any(Arc::new(identity), None);
-    } else if !is_dead_letter_suppressed(&msg) {
-        // (without a sender Pekko throws on an `Identify`; here it is published: Q-REF-9, open)
-        system.events.publish_dead_letter(DeadLetter {
-            message: msg,
-            sender: sender.unwrap_or_else(|| system.dead_letters.clone()),
-            recipient,
-        });
+    } else {
+        let sender = sender.unwrap_or_else(|| system.dead_letters.clone());
+        if system.events.suppresses(&msg) {
+            let suppressed = SuppressedDeadLetter {
+                message: msg,
+                sender,
+                recipient,
+            };
+            system.events.publish_suppressed_dead_letter(suppressed);
+        } else {
+            // (without a sender Pekko throws on an `Identify`; here it is published: Q-REF-9, open)
+            system.events.publish_dead_letter(DeadLetter {
+                message: msg,
+                sender,
+                recipient,
+            });
+        }
     }
 }
 
@@ -209,6 +295,10 @@ struct EmptyLocalActorRef {
 }
 
 impl InternalActorRef for EmptyLocalActorRef {
+    fn java_class(&self) -> &'static str {
+        "org.apache.pekko.actor.EmptyLocalActorRef"
+    }
+
     fn path(&self) -> &ActorPath {
         &self.path
     }
@@ -216,9 +306,12 @@ impl InternalActorRef for EmptyLocalActorRef {
         let (Some(system), Some(me)) = (self.system.upgrade(), self.me.upgrade()) else {
             return;
         };
-        // a `DeadLetter` is never published again (that would loop): only an `Identify` inside it is answered
+        // a `DeadLetter` is never published again (that would loop): of what is inside it, only an `Identify` is answered
+        // and a suppressed message published as such (`specialHandle(d.message, d.sender)`)
         let (msg, sender) = match msg.downcast_ref::<DeadLetter>() {
-            Some(dead) if dead.message.is::<Identify>() => {
+            Some(dead)
+                if dead.message.is::<Identify>() || system.events.suppresses(&dead.message) =>
+            {
                 (dead.message.clone(), Some(dead.sender.clone()))
             }
             Some(_) => return,
@@ -226,12 +319,29 @@ impl InternalActorRef for EmptyLocalActorRef {
         };
         answer_not_found(&system, ActorRef(me), msg, sender, false);
     }
-    fn send_system(&self, _msg: SystemMessage) {}
+    /// `sendSystemMessage` goes to `specialHandle`: a `Watch` of this reference is answered as already dead; an `Unwatch`
+    /// and the rest do nothing.
+    fn send_system(&self, msg: SystemMessage) {
+        let (SystemMessage::Watch { watchee, watcher }, Some(me)) = (msg, self.me.upgrade()) else {
+            return;
+        };
+        let me = ActorRef(me);
+        if watchee == me && watcher != me {
+            watcher.send_system(SystemMessage::DeathWatchNotification {
+                actor: watchee,
+                existence_confirmed: false,
+                address_terminated: false,
+            });
+        }
+    }
     fn stop(&self) {}
     fn is_terminated(&self) -> bool {
         true
     }
 }
+
+#[cfg(test)]
+mod identity_tests;
 
 #[cfg(test)]
 mod tests {
@@ -303,7 +413,7 @@ mod tests {
         // the parent is parked, so it cannot process the `Supervise` that would start this child
         parent.attach_child_for_tests(props, "lazy").unwrap();
 
-        let select = |path| system.actor_selection(path);
+        let select = |path| system.actor_selection(path).unwrap();
         select("/user/p/lazy/..").tell("to-parent", None);
         select("/user/p/lazy").tell("to-child", None);
         open.send(()).unwrap();

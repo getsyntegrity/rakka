@@ -112,18 +112,19 @@ def classify(binary, staged_root, names, passed, total, failures):
     not_applicable = {case for case in lib.load_not_applicable() if case in names}
     unexplained = [case for case in failures if case not in not_applicable]
     q_cfg_30 = [case for case in unexplained if na_q_cfg_30.is_q_cfg_30(*recorded_and_produced(binary, staged_root, case)[:2])]
-    applicable_failing = [case for case in unexplained if case not in q_cfg_30]
-    problems = []
+    marks = {case: mark for case, mark in lib.load_approved_differences().items() if case in names}
+    approved, problems = lib.judge_approved_differences(binary, marks, failures, os.path.join(staged_root, "rust", "app-cases"))
+    applicable_failing = [case for case in unexplained if case not in q_cfg_30 and case not in approved]
     for case in sorted(not_applicable):
         if case not in failures:
             problems.append(f"{case}: listed as NOT_APPLICABLE but the replay matches it (stale list)")
         produced = recorded_and_produced(binary, staged_root, case)[2]
         if not (produced.returncode == 2 and produced.stdout == b"" and lib.REJECTION.encode() in produced.stderr):
             problems.append(f"{case}: the harness did not reject the out-of-domain input explicitly")
-    applicable_total = total - len(not_applicable) - len(q_cfg_30)
+    applicable_total = total - len(not_applicable) - len(q_cfg_30) - len(approved)
     return dict(ok=not applicable_failing and not problems, applicable_total=applicable_total,
                 applicable_passed=applicable_total - len(applicable_failing), q_cfg_30=q_cfg_30,
-                not_applicable=len(not_applicable), failing=applicable_failing, problems=problems)
+                not_applicable=len(not_applicable), failing=applicable_failing, problems=problems, approved=approved)
 
 
 def parse_arguments(arguments):
@@ -177,6 +178,8 @@ def main(arguments):
           f"{verdict['not_applicable']} not applicable (diverge {len(verdict['failing'])}) -- SUBSET of {len(names)} cases, not gate evidence")
     for case in verdict["q_cfg_30"]:
         print("NA:Q-CFG-30:", case)
+    for case in verdict["approved"]:
+        print("APPROVED DIFFERENCE:", case)
     for case in verdict["failing"]:
         print("DIVERGES:", case)
     for problem in verdict["problems"]:

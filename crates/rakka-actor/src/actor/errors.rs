@@ -3,8 +3,6 @@
 
 use std::fmt;
 
-use crate::dispatch::mailboxes::MailboxSelectionError;
-
 macro_rules! java_error {
     ($(#[$doc:meta])* $name:ident, $class:literal) => {
         $(#[$doc])*
@@ -58,7 +56,8 @@ java_error!(
     "MalformedURLException"
 );
 java_error!(
-    /// `java.lang.NumberFormatException`, from `Integer.valueOf` on an uid.
+    /// `java.lang.NumberFormatException`: from `Integer.valueOf` on an uid, or from `new URI` on an out-of-range IPv4 octet
+    /// embedded in an IPv6 literal.
     NumberFormatError,
     "NumberFormatException"
 );
@@ -125,6 +124,13 @@ macro_rules! java_error_enum {
 }
 
 java_error_enum!(
+    /// Errors of `Address::parse`.
+    AddressParseError {
+        MalformedUrl(MalformedUrlError),
+        NumberFormat(NumberFormatError)
+    }
+);
+java_error_enum!(
     /// Errors of `ActorPath::from_string`.
     FromStringError {
         MalformedUrl(MalformedUrlError),
@@ -146,10 +152,11 @@ pub struct ConfigurationError {
 }
 
 impl ConfigurationError {
-    pub(crate) fn caused_by(message: String, cause: &MailboxSelectionError) -> Self {
+    /// `cause` is the `Throwable.toString` of what made the configuration unusable.
+    pub(crate) fn caused_by(message: String, cause: String) -> Self {
         Self {
             message,
-            cause: Some(cause.to_string_like_throwable()),
+            cause: Some(cause),
         }
     }
 
@@ -296,6 +303,7 @@ impl ActorError {
 mod configuration_error_tests {
     use super::*;
     use crate::ConfigurationException;
+    use crate::dispatch::mailboxes::MailboxSelectionError;
 
     #[test]
     fn a_configuration_error_without_cause_renders_like_throwable_to_string() {
@@ -317,7 +325,9 @@ mod configuration_error_tests {
         let cause = MailboxSelectionError::from(ConfigurationException::new(
             "Mailbox Type [x] not configured",
         ));
-        let error: ActorError = ConfigurationError::caused_by("outer".to_owned(), &cause).into();
+        let error: ActorError =
+            ConfigurationError::caused_by("outer".to_owned(), cause.to_string_like_throwable())
+                .into();
         assert_eq!(error.message(), "outer");
         assert_eq!(
             error.cause(),

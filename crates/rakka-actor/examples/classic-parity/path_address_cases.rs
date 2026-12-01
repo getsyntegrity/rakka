@@ -6,8 +6,9 @@ use crate::text_escape::escape_non_ascii_units;
 use std::hash::{BuildHasher, RandomState};
 
 use rakka_actor::actor::{
-    ActorPath, Address, ChildError, FromStringError, IllegalArgumentError, IllegalStateError,
-    InvalidActorNameError, MalformedUrlError, is_valid_path_element, relative_actor_path_elements,
+    ActorPath, Address, AddressParseError, ChildError, FromStringError, IllegalArgumentError,
+    IllegalStateError, InvalidActorNameError, MalformedUrlError, NumberFormatError,
+    actor_path_extractor, is_valid_path_element, relative_actor_path_elements,
     validate_path_element,
 };
 
@@ -22,23 +23,11 @@ pub const PENDING: &[(&str, &str)] = &[
         "CMPA-17 sort [pekko://a, akka://a@h:2, akka://a@h:1, pekko://a@:0, pekko://a:3]",
         "Q-PATH-1",
     ),
-    // Pekko lets the NumberFormatException of an out-of-range embedded IPv4 octet escape from
-    // AddressFromURIString.apply; `Address::parse` reports MalformedURLException. Fixing it changes
-    // the public signature of `Address::parse`.
-    (
-        "AD-NFE-01 [pekko://sys@[::1.2.3.99999999999]:1]",
-        "Q-PATH-7",
-    ),
-    (
-        "AD-NFE-02 [pekko://sys@[1:2:3:4:5:6:1.2.3.2147483648]:1]",
-        "Q-PATH-7",
-    ),
 ];
 
-/// Golden cases that observe reference identity (Java `eq`), which the public
-/// Rust API does not expose: checked by the unit test
-/// `actor::path::tests::identity_cases_match_pekko_oracle`. Each must exist in
-/// the golden and must not be produced below.
+/// Golden cases that observe what the public Rust API does not expose, reference
+/// identity (Java `eq`), checked by `identity_cases_match_pekko_oracle` in
+/// `actor::path::tests`. Each must exist in the golden and must not be produced below.
 #[allow(dead_code)]
 pub const UNIT_TESTED: &[&str] = &[
     "UID-01 root.withUid(0)",
@@ -63,6 +52,8 @@ java_err!(
     IllegalArgumentError,
     IllegalStateError,
     InvalidActorNameError,
+    AddressParseError,
+    NumberFormatError,
     FromStringError,
     ChildError
 );
@@ -157,11 +148,19 @@ fn pair_p(a: &ActorPath, b: &ActorPath) -> String {
     s
 }
 
-fn rel(s: &str) -> String {
-    match relative_actor_path_elements(s) {
+fn rel(s: &str) -> R {
+    Ok(match relative_actor_path_elements(s)? {
         Some(e) => format!("some {}", list(&e)),
         None => "none".to_owned(),
-    }
+    })
+}
+
+/// `ActorPathExtractor.unapply`.
+fn extracted(s: &str) -> R {
+    Ok(match actor_path_extractor(s)? {
+        Some((address, elements)) => format!("some {} elems={}", addr(&address), list(&elements)),
+        None => "none".to_owned(),
+    })
 }
 
 fn val(e: &str, full: Option<&str>) -> R {
@@ -335,7 +334,7 @@ fn spec_cases(c: &mut Cases, mysys: &Address) {
         ),
         ("SPEC-RAP-39", "foo/bar/baz#1234"),
     ] {
-        c.run(id, || Ok(rel(s)));
+        c.run(id, || rel(s));
     }
 
     let larp = [
@@ -485,6 +484,17 @@ fn parser_cases(c: &mut Cases) {
             Ok(addr(&Address::parse(s)?))
         });
     }
+    for (i, s) in [
+        "pekko://sys@[::1.2.3.99999999999]:1",
+        "pekko://sys@[1:2:3:4:5:6:1.2.3.2147483648]:1",
+    ]
+    .iter()
+    .enumerate()
+    {
+        c.run(format!("AD-NFE-{:02} [{s}]", i + 1), || {
+            Ok(addr(&Address::parse(s)?))
+        });
+    }
     for s in ["pekko://sys@h:1", "pekko://sys:1"] {
         c.run(format!("AD-PARSE [{s}]"), || Ok(addr(&Address::parse(s)?)));
     }
@@ -574,7 +584,7 @@ fn parser_cases(c: &mut Cases) {
         "foo#1#2",
     ];
     for (i, s) in rp_in.iter().enumerate() {
-        c.run(format!("RP-{:02} [{s}]", i + 1), || Ok(rel(s)));
+        c.run(format!("RP-{:02} [{s}]", i + 1), || rel(s));
     }
 }
 
@@ -840,6 +850,38 @@ fn path_cases(c: &mut Cases, mysys: &Address) -> Result<(), JavaErr> {
     c.run("NAV-04 root named elements", || {
         Ok(path(&ActorPath::root_named(mysys.clone(), "/x")?))
     });
+    c.run("UID-08 root.withUid(0) value", || {
+        let w = root(mysys).with_uid(0)?;
+        Ok(format!("equal={} {}", w == root(mysys), path(&w)))
+    });
+    c.run("UID-09 child#3.withUid(3) value", || {
+        let child = at(mysys, &["a#3"])?;
+        let w = child.with_uid(3)?;
+        Ok(format!("equal={} {}", w == child, path(&w)))
+    });
+    c.run("NAV-05 parent and root of the root", || {
+        let r = root(mysys);
+        Ok(format!(
+            "parent {} | root {}",
+            path(&r.parent()),
+            path(&r.root_path())
+        ))
+    });
+    c.run("NAV-06 parent and root of a child", || {
+        let child = at(mysys, &["a#7", "b#4"])?;
+        Ok(format!(
+            "parent {} | grandparent {} | root {}",
+            path(&child.parent()),
+            path(&child.parent().parent()),
+            path(&child.root_path())
+        ))
+    });
+    // CC: the ChildActorPath constructor itself: no `#uid` split
+    for n in ["a#b", "a#1", "#", "a#", "a/b", "a#/b", "/#", "", "a b?$..%"] {
+        c.run(format!("CC [{n}]"), || {
+            Ok(path(&root(mysys).child_with_uid(n, 7)?))
+        });
+    }
 
     let c7 = at(mysys, &["user", "foo#7"])?;
     let other = a("pekko", "other");
@@ -1026,6 +1068,102 @@ fn validation_cases(c: &mut Cases) {
     c.run("VAL-JAPI-03 ActorPaths.isValidPathElement(a)", || {
         Ok(format!("valid={}", is_valid_path_element("a")))
     });
+    // the ActorPathSpec:85-134 inputs that no VAL case above has; the two long ones are named, not spelled out
+    let spec_in = [
+        "a\0b",
+        "a\u{7f}b",
+        "\u{4e2d}\u{6587}",
+        "actor-\u{4e2d}",
+        "caf\u{e9}",
+        "na\u{ef}ve-actor",
+        "%ff%FF%0a",
+        "a%2g",
+        "a%g2",
+    ];
+    for (i, e) in spec_in.iter().enumerate() {
+        c.val(format!("VAL-{} [{e}]", 33 + i), e, None);
+    }
+    c.val("VAL-LONG-01 [x*10000]", &"x".repeat(10000), None);
+    c.val(
+        "VAL-LONG-02 [x*100 U+00E9]",
+        &format!("{}\u{e9}", "x".repeat(100)),
+        None,
+    );
+    // the remaining ActorPathSpec:85-134 inputs, and the :136-160 predicate as one line of accepted ranges
+    let more_in = [
+        "a",
+        "actor-1",
+        "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789",
+        "%20",
+        "a%20b",
+        "$a",
+        "actor-\u{1f600}",
+    ];
+    for (i, e) in more_in.iter().enumerate() {
+        c.val(format!("VAL-{} [{e}]", 42 + i), e, None);
+    }
+    c.run("VAL-A8 accepted chars", || {
+        Ok(format!(
+            "c={} a+c={} %+c+0={} %0+c={}",
+            accepted("", ""),
+            accepted("a", ""),
+            accepted("%", "0"),
+            accepted("%0", "")
+        ))
+    });
+    for (i, s) in [
+        "//[::1.2.3.99999999999]/a",
+        "pekko://sys@[::1.2.3.99999999999]:1/user",
+    ]
+    .iter()
+    .enumerate()
+    {
+        c.run(format!("RP-NFE-{:02} [{s}]", i + 1), || rel(s));
+    }
+    c.run("RP-OCT-01 [//[::1.2.3.256]/a]", || rel("//[::1.2.3.256]/a"));
+    // the extractor itself; `AP-NFE-01` is the overflowing embedded octet
+    for (id, s) in [
+        ("AP-01", "pekko://sys/user/a#7"),
+        ("AP-02", "pekko://sys@in_valid:1/user"),
+        ("AP-03", "pekko://sys/a b"),
+        ("AP-NFE-01", "pekko://sys@[::1.2.3.99999999999]:1/user/a"),
+        ("AP-04", "pekko://my_sys@host:1234/some/ref"),
+        ("AP-05", "akka://my_sys@host:1234/some/ref"),
+        ("AP-06", "pekko://sys"),
+        ("AP-07", "pekko://sys/"),
+        ("AP-08", "/user"),
+        ("AP-09", "pekko:sys"),
+        ("AP-10", "pekko://sys/user/a#x"),
+        ("AP-11", "pekko://sys/user//a/"),
+        ("AP-12", "pekko://sys/user/a?q=1"),
+        ("AP-13", "pekko://sys/user/a%20b"),
+        ("AP-14", "pekko://sys/#12"),
+        ("AP-15", "pekko://sys#12"),
+        ("AP-16", "pekko://sys@[::1.2.3.256]:1/user"),
+    ] {
+        c.run(format!("{id} [{s}]"), || extracted(s));
+    }
+}
+
+/// The chars c for which `before + c + after` is a valid path element, as hex ranges. A surrogate is not a `char`, so no `&str`
+/// holds it alone (Q-X-17): it counts as not accepted here, and the oracle, which does try all 65,536, must agree.
+fn accepted(before: &str, after: &str) -> String {
+    let mut ranges = String::new();
+    let mut first = None;
+    for code in 0..=0x10000_u32 {
+        let valid = code <= 0xffff
+            && char::from_u32(code)
+                .is_some_and(|c| is_valid_path_element(&format!("{before}{c}{after}")));
+        match first {
+            None if valid => first = Some(code),
+            Some(start) if !valid => {
+                ranges.push_str(&format!("[{start:04X}-{:04X}]", code - 1));
+                first = None;
+            }
+            _ => {}
+        }
+    }
+    ranges
 }
 
 pub fn rust_lines() -> Vec<(String, String)> {

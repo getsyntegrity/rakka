@@ -1,0 +1,4 @@
+bin.name = "classic-parity"
+args = ["become"]
+status.code = 0
+fs.sandbox = true

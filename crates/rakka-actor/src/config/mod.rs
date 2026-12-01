@@ -7,6 +7,7 @@ mod dynamic_access;
 mod error;
 mod exact_decimal;
 mod model;
+mod origin;
 mod parse;
 mod provider_selection;
 mod reference;
@@ -103,14 +104,24 @@ impl ConfigValue {
 }
 
 pub(crate) fn render_concise(v: &Val) -> String {
+    render_compact(v, false)
+}
+
+/// What a redacting render prints instead of a text that holds an environment variable (Q-CFG-37, Q-CFG-39).
+pub(crate) const HIDDEN_ENV: &str = "<env variable>";
+
+/// The compact render; with `hide_env` every text that holds an environment variable is [`HIDDEN_ENV`].
+fn render_compact(v: &Val, hide_env: bool) -> String {
+    let render_item = |item: &Val| render_compact(item, hide_env);
     match &v.kind {
         Kind::Null => "null".to_owned(),
         Kind::Bool(b) => b.to_string(),
         Kind::Num(n) => n.render(),
+        Kind::Str(_) if hide_env && v.holds_env => quote(HIDDEN_ENV),
         Kind::Str(s) => quote(s),
         Kind::List(l) => format!(
             "[{}]",
-            l.iter().map(render_concise).collect::<Vec<_>>().join(",")
+            l.iter().map(render_item).collect::<Vec<_>>().join(",")
         ),
         Kind::Obj(m) => {
             // an unresolved key keeps every layer of its stack, the lowest priority first
@@ -121,7 +132,7 @@ pub(crate) fn render_concise(v: &Val) -> String {
             entries.sort_by(|a, b| compare_render_keys(a.0, b.0));
             let fields: Vec<String> = entries
                 .into_iter()
-                .map(|(k, x)| format!("{}:{}", quote(k), render_concise(x)))
+                .map(|(k, x)| format!("{}:{}", quote(k), render_item(x)))
                 .collect();
             format!("{{{}}}", fields.join(","))
         }
@@ -213,7 +224,7 @@ fn render_concatenation(pieces: &[Piece]) -> String {
                     fused = merge_obj(next, &fused);
                     position += 1;
                 }
-                out.push_str(&render_concise(&Val::new(0, Kind::Obj(fused))));
+                out.push_str(&render_concise(&Val::new(1, Kind::Obj(fused))));
             }
             Piece::V(
                 value @ Val {
@@ -283,8 +294,8 @@ fn wrong_type(v: &Val, path: &str, expected: &str) -> ConfigError {
     ConfigError::new(
         ConfigErrorKind::WrongType,
         format!(
-            "String: {}: {path} has type {} rather than {expected}",
-            v.line,
+            "{}: {path} has type {} rather than {expected}",
+            v.origin,
             type_of(v)
         ),
     )
@@ -294,8 +305,8 @@ fn null_error(v: &Val, path: &str, expected: &str) -> ConfigError {
     ConfigError::new(
         ConfigErrorKind::Null,
         format!(
-            "String: {}: Configuration key '{path}' is set to null but expected {expected}",
-            v.line
+            "{}: Configuration key '{path}' is set to null but expected {expected}",
+            v.origin
         ),
     )
 }
@@ -303,7 +314,39 @@ fn null_error(v: &Val, path: &str, expected: &str) -> ConfigError {
 fn bad_value(v: &Val, path: &str, msg: &str) -> ConfigError {
     ConfigError::new(
         ConfigErrorKind::BadValue,
-        format!("String: {}: Invalid value at '{path}': {msg}", v.line),
+        format!("{}: Invalid value at '{path}': {msg}", v.origin),
+    )
+}
+
+/// The number a getter reads from `v`: a number of the document, or a string that holds one.
+fn number_value(v: &Val) -> Option<model::NumRepr> {
+    match &v.kind {
+        // a whole number written with a fraction or an exponent is a `long` (`-0.0` is `0`)
+        Kind::Num(n) => Some(match n.repr {
+            model::NumRepr::Float(f) if (f as i64) as f64 == f => model::NumRepr::Int(f as i64),
+            repr => repr,
+        }),
+        Kind::Str(s) => units::number_from_text(s),
+        _ => None,
+    }
+}
+
+/// `longValue`: a double is truncated and saturates, and NaN is 0.
+fn long_value(number: model::NumRepr) -> i64 {
+    match number {
+        model::NumRepr::Int(i) => i,
+        model::NumRepr::Float(f) => f as i64,
+    }
+}
+
+/// A number that does not fit the `int` of `getInt` and `getIntList`.
+fn out_of_int_range(v: &Val, path: &str, number: i64) -> ConfigError {
+    ConfigError::new(
+        ConfigErrorKind::WrongType,
+        format!(
+            "{}: {path} has type out-of-range value {} rather than 32-bit integer",
+            v.origin, number
+        ),
     )
 }
 
@@ -345,10 +388,7 @@ impl Config {
     /// `root.render(ConfigRenderOptions.concise())`: the whole configuration as compact JSON-like text. A value that is
     /// not resolved yet (a substitution) is shown as `"<unresolved>"`, where Pekko shows the substitution (`${y}`).
     pub fn render_concise(&self) -> String {
-        render_concise(&Val {
-            line: 0,
-            kind: Kind::Obj(self.root.clone()),
-        })
+        render_concise(&Val::new(1, Kind::Obj(self.root.clone())))
     }
 
     /// `equals`: the two configurations hold the same values, whatever text they were read from (the origin of a value is
@@ -395,8 +435,8 @@ impl Config {
     }
 
     /// `ConfigFactory.load()` with the sources of Q-CFG-6 (a): the application file (default `application.conf` in the
-    /// working directory; a missing default is an empty configuration, a missing explicit one is an error) over the
-    /// embedded reference configuration. There is no classpath scanning.
+    /// working directory; a missing default is an empty configuration; a missing explicit one, or a file that cannot be
+    /// read, is an error) over the embedded reference configuration. There is no classpath scanning.
     pub fn load(application: Option<&Path>) -> Result<Config, ConfigError> {
         let app = match application {
             Some(path) => {
@@ -407,7 +447,11 @@ impl Config {
             }
             None => match std::fs::read_to_string("application.conf") {
                 Ok(text) => Config::parse_string(&text)?,
-                Err(_) => Config::empty(),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Config::empty(),
+                Err(e) => {
+                    let message = format!("application.conf: {e}");
+                    return Err(ConfigError::new(ConfigErrorKind::Io, message));
+                }
             },
         };
         app.with_fallback(&Config::default_reference()).resolve()
@@ -503,13 +547,14 @@ impl Config {
             .iter()
             .filter_map(|(key, stack)| match stack.first() {
                 Some(Val {
-                    line,
+                    origin,
                     kind: Kind::Obj(entries),
+                    ..
                 }) => Some((
                     key.clone(),
                     Config {
                         root: entries.clone(),
-                        origin: format!("String: {line}"),
+                        origin: origin.to_string(),
                     },
                 )),
                 _ => None,
@@ -555,45 +600,27 @@ impl Config {
     /// `getInt`.
     pub fn get_int(&self, path: &str) -> Result<i32, ConfigError> {
         let v = self.get_val(path, "NUMBER")?;
-        let n = self.number_of(&v, path)?;
-        let long = match n.repr {
-            model::NumRepr::Int(i) => i,
-            model::NumRepr::Float(f) => f as i64,
-        };
-        i32::try_from(long).map_err(|_| {
-            ConfigError::new(
-                ConfigErrorKind::WrongType,
-                format!(
-                    "String: {}: {path} has type out-of-range value {} rather than 32-bit integer",
-                    v.line,
-                    n.text()
-                ),
-            )
-        })
+        let long = long_value(self.number_of(&v, path)?);
+        i32::try_from(long).map_err(|_| out_of_int_range(&v, path, long))
     }
 
     /// `getLong`.
     pub fn get_long(&self, path: &str) -> Result<i64, ConfigError> {
         let v = self.get_val(path, "NUMBER")?;
-        let n = self.number_of(&v, path)?;
-        Ok(match n.repr {
-            model::NumRepr::Int(i) => i,
-            model::NumRepr::Float(f) => f as i64,
-        })
+        Ok(long_value(self.number_of(&v, path)?))
     }
 
     /// `getDouble`.
     pub fn get_double(&self, path: &str) -> Result<f64, ConfigError> {
         let v = self.get_val(path, "NUMBER")?;
-        Ok(self.number_of(&v, path)?.as_f64())
+        Ok(match self.number_of(&v, path)? {
+            model::NumRepr::Int(i) => i as f64,
+            model::NumRepr::Float(f) => f,
+        })
     }
 
-    fn number_of(&self, v: &Val, path: &str) -> Result<Number, ConfigError> {
-        match &v.kind {
-            Kind::Num(n) => Ok(n.clone()),
-            Kind::Str(s) => Number::parse(s.trim()).ok_or_else(|| wrong_type(v, path, "NUMBER")),
-            _ => Err(wrong_type(v, path, "NUMBER")),
-        }
+    fn number_of(&self, v: &Val, path: &str) -> Result<model::NumRepr, ConfigError> {
+        number_value(v).ok_or_else(|| wrong_type(v, path, "NUMBER"))
     }
 
     /// `getBoolean`: `true`/`yes`/`on` and `false`/`no`/`off`, quoted or not.
@@ -609,21 +636,40 @@ impl Config {
 
     /// `getDuration(path, unit)`, truncating toward zero; a number without unit is milliseconds.
     pub fn get_duration(&self, path: &str, unit: TimeUnit) -> Result<i64, ConfigError> {
-        let v = self.get_val(path, "DURATION")?;
+        let v = self.get_val(path, "STRING")?;
         let text = scalar_text(&v).ok_or_else(|| wrong_type(&v, path, "STRING"))?;
         units::parse_duration(&text, unit).map_err(|m| bad_value(&v, path, &m))
     }
 
-    /// `getBytes`.
+    /// `getBytes`: a number, or a string that holds one, is read like `getLong` reads it (truncated and saturated at the
+    /// limits of a `long`); any other string is a number with a unit, which must fit a `long` exactly.
     pub fn get_bytes(&self, path: &str) -> Result<i64, ConfigError> {
-        let v = self.get_val(path, "MEMORY SIZE")?;
-        let text = scalar_text(&v).ok_or_else(|| wrong_type(&v, path, "STRING"))?;
-        units::parse_size(&text).map_err(|m| bad_value(&v, path, &m))
+        let (v, size) = self.size_of(path)?;
+        size.map_err(|e| bad_value(&v, path, &e.into_message()))
     }
 
-    /// `getMemorySize(path).toBytes`.
+    /// `getMemorySize(path).toBytes`: `get_bytes`, except that a size beyond a `long` is an
+    /// `IllegalArgumentException` without the origin and the path.
     pub fn get_memory_size(&self, path: &str) -> Result<i64, ConfigError> {
-        self.get_bytes(path)
+        let (v, size) = self.size_of(path)?;
+        size.map_err(|e| match e {
+            units::SizeError::BeyondLong(message) => {
+                ConfigError::new(ConfigErrorKind::IllegalArgument, message)
+            }
+            other => bad_value(&v, path, &other.into_message()),
+        })
+    }
+
+    fn size_of(&self, path: &str) -> Result<(Val, Result<i64, units::SizeError>), ConfigError> {
+        let v = self.get_val(path, "STRING")?;
+        let size = match number_value(&v) {
+            Some(number) => units::non_negative_size(long_value(number)),
+            None => {
+                let text = scalar_text(&v).ok_or_else(|| wrong_type(&v, path, "STRING"))?;
+                units::parse_size(&text)
+            }
+        };
+        Ok((v, size))
     }
 
     /// `ConfigOps.getMillisDuration` (AC-UTIL-002.4): whole milliseconds as a duration.
@@ -665,8 +711,8 @@ impl Config {
         ConfigError::new(
             ConfigErrorKind::WrongType,
             format!(
-                "String: {}: {path} has type list of {} rather than list of {expected}",
-                v.line,
+                "{}: {path} has type list of {} rather than list of {expected}",
+                v.origin,
                 type_of(v)
             ),
         )
@@ -689,17 +735,10 @@ impl Config {
         self.list_vals(path)?
             .iter()
             .map(|v| {
-                let n = match &v.kind {
-                    Kind::Num(n) => Some(n.clone()),
-                    Kind::Str(s) => Number::parse(s.trim()),
-                    _ => None,
-                }
-                .ok_or_else(|| Config::list_error(v, path, "NUMBER"))?;
-                let long = match n.repr {
-                    model::NumRepr::Int(i) => i,
-                    model::NumRepr::Float(f) => f as i64,
-                };
-                i32::try_from(long).map_err(|_| Config::list_error(v, path, "32-bit integer"))
+                let number =
+                    number_value(v).ok_or_else(|| Config::list_error(v, path, "NUMBER"))?;
+                let long = long_value(number);
+                i32::try_from(long).map_err(|_| out_of_int_range(v, path, long))
             })
             .collect()
     }
@@ -710,7 +749,7 @@ impl Config {
         match v.kind {
             Kind::Obj(root) => Ok(Config {
                 root,
-                origin: format!("String: {}", v.line),
+                origin: v.origin.to_string(),
             }),
             _ => Err(wrong_type(&v, path, "OBJECT")),
         }
@@ -723,7 +762,7 @@ impl Config {
             .map(|v| match v.kind {
                 Kind::Obj(root) => Ok(Config {
                     root,
-                    origin: format!("String: {}", v.line),
+                    origin: v.origin.to_string(),
                 }),
                 _ => Err(Config::list_error(&v, path, "OBJECT")),
             })
@@ -770,6 +809,47 @@ impl Config {
         })
     }
 
+    /// Appends `items` to the list written at `path`; does nothing when there is no list there.
+    fn append_to_list(&mut self, path: &[&str], items: Vec<Val>) {
+        let mut fields = &mut self.root;
+        let Some((last, parents)) = path.split_last() else {
+            return;
+        };
+        for key in parents {
+            match fields
+                .get_mut(*key)
+                .and_then(|stack| stack.first_mut())
+                .map(|value| &mut value.kind)
+            {
+                Some(Kind::Obj(inner)) => fields = inner,
+                _ => return,
+            }
+        }
+        if let Some(Kind::List(list)) = fields
+            .get_mut(*last)
+            .and_then(|stack| stack.first_mut())
+            .map(|value| &mut value.kind)
+        {
+            list.extend(items);
+        }
+    }
+
+    /// [`Config::render_concise`] with environment values hidden, for `Display` of `Deploy` (Q-CFG-39).
+    pub(crate) fn render_concise_with_redactions(&self) -> String {
+        render_compact(&Val::new(1, Kind::Obj(self.root.clone())), true)
+    }
+
+    /// True when `text` is the value at `path` and that value holds an environment variable.
+    pub(crate) fn is_env_text(&self, path: &str, text: &str) -> bool {
+        self.get_val(path, "STRING")
+            .is_ok_and(|v| v.holds_env && v.kind == Kind::Str(text.to_owned()))
+    }
+
+    /// True when some value of this configuration holds an environment variable.
+    pub(crate) fn holds_env(&self) -> bool {
+        self.root.values().flatten().any(Val::reaches_env)
+    }
+
     pub(crate) fn root_obj(&self) -> &Obj {
         &self.root
     }
@@ -796,6 +876,7 @@ fn scalar_text(v: &Val) -> Option<String> {
 }
 
 /// `ConfigOps`-style check of `pekko.version` against the version this crate reports (AC-CFG-003, Q-CFG-5 (a)).
+#[doc(hidden)]
 pub fn check_pekko_version(config: &Config) -> Result<(), ConfigurationException> {
     let config_version = config
         .get_string("pekko.version")

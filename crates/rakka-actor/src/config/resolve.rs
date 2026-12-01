@@ -5,6 +5,7 @@ use std::collections::HashMap;
 
 use super::error::{ConfigError, ConfigErrorKind};
 use super::model::{Kind, Obj, Piece, Subst, Val, join_path, merge_obj};
+use super::origin::{JoinedOrigin, Origin};
 
 fn text_of(v: &Val) -> Option<String> {
     match &v.kind {
@@ -53,7 +54,7 @@ pub(crate) fn fold_pieces(pieces: &[Piece], line: u32) -> Result<Option<Val>, Co
                 acc = merge_obj(m, &acc);
             }
         }
-        return Ok(Some(Val::new(first.line, Kind::Obj(acc))));
+        return Ok(Some(Val::with_origin(first.origin.clone(), Kind::Obj(acc))));
     }
     if lists == vals.len() {
         let mut acc = Vec::new();
@@ -62,7 +63,10 @@ pub(crate) fn fold_pieces(pieces: &[Piece], line: u32) -> Result<Option<Val>, Co
                 acc.extend(l.iter().cloned());
             }
         }
-        return Ok(Some(Val::new(first.line, Kind::List(acc))));
+        return Ok(Some(Val::with_origin(
+            first.origin.clone(),
+            Kind::List(acc),
+        )));
     }
     if objs + lists > 0 {
         return Err(bad_concat(line));
@@ -74,7 +78,10 @@ pub(crate) fn fold_pieces(pieces: &[Piece], line: u32) -> Result<Option<Val>, Co
             Piece::V(v) => s.push_str(&text_of(v).ok_or_else(|| bad_concat(line))?),
         }
     }
-    Ok(Some(Val::new(first.line, Kind::Str(s))))
+    // a resolved concatenation replaces the origin with the merged origin of its pieces
+    let mut joined = Val::new(line, Kind::Str(s));
+    joined.holds_env = vals.iter().any(|v| v.holds_env);
+    Ok(Some(joined))
 }
 
 /// A parsed concatenation: kept unresolved when it holds a substitution, folded otherwise.
@@ -178,7 +185,7 @@ impl Resolver<'_> {
                         out.push(v);
                     }
                 }
-                Ok(Some(Val::new(item.line, Kind::List(out))))
+                Ok(Some(Val::with_origin(item.origin.clone(), Kind::List(out))))
             }
             Kind::Obj(map) => {
                 let base_map = match &acc {
@@ -199,21 +206,30 @@ impl Resolver<'_> {
                         out.insert(k.clone(), vec![v]);
                     }
                 }
-                Ok(Some(Val::new(item.line, Kind::Obj(out))))
+                Ok(Some(Val::with_origin(item.origin.clone(), Kind::Obj(out))))
             }
-            Kind::Subst(s) => match self.eval_subst(s, item.line, path, &acc)? {
+            Kind::Subst(s) => match self.eval_subst(s, item.origin.first_line(), path, &acc)? {
                 Some(v) => Ok(Some(place(acc, v))),
                 None => Ok(acc),
             },
             Kind::Concat(pieces) => {
                 let mut resolved: Vec<Piece> = Vec::with_capacity(pieces.len());
+                let mut origins = JoinedOrigin::default();
                 for p in pieces {
                     match p {
-                        Piece::Ws(w) => resolved.push(Piece::Ws(w.clone())),
+                        Piece::Ws(w) => {
+                            origins.written(&item.origin);
+                            resolved.push(Piece::Ws(w.clone()));
+                        }
                         Piece::V(v) => {
-                            let val = match &v.kind {
-                                Kind::Subst(s) => self.eval_subst(s, v.line, path, &acc)?,
-                                _ => self.resolve_item(v, path, None)?,
+                            let val = if let Kind::Subst(s) = &v.kind {
+                                let line = v.origin.first_line();
+                                let found = self.eval_subst(s, line, path, &acc)?;
+                                origins.substituted(found.as_ref().map(|x| &x.origin));
+                                found
+                            } else {
+                                origins.written(&v.origin);
+                                self.resolve_item(v, path, None)?
                             };
                             if let Some(x) = val {
                                 resolved.push(Piece::V(x));
@@ -221,8 +237,15 @@ impl Resolver<'_> {
                         }
                     }
                 }
-                match fold_pieces(&resolved, item.line)? {
-                    Some(v) => Ok(Some(place(acc, v))),
+                // a single value that is left keeps its own origin
+                let joined = resolved.len() > 1;
+                match fold_pieces(&resolved, item.origin.first_line())? {
+                    Some(mut v) => {
+                        if joined && matches!(v.kind, Kind::Str(_)) {
+                            v.origin = origins.finish().unwrap_or(v.origin);
+                        }
+                        Ok(Some(place(acc, v)))
+                    }
                     None => Ok(acc),
                 }
             }
@@ -277,7 +300,7 @@ impl Resolver<'_> {
             Ok(Found::Value(v)) => Ok(Some(v)),
             Ok(Found::Nothing) => Ok(std::env::var(s.path.join("."))
                 .ok()
-                .map(|v| Val::new(0, Kind::Str(v)))),
+                .map(|v| Val::with_origin(Origin::Env, Kind::Str(v)))),
             Err(e) => Err(e),
         };
         self.chain.pop();
@@ -345,7 +368,7 @@ fn place(acc: Option<Val>, v: Val) -> Val {
                 ..
             }),
             Kind::Obj(hi),
-        ) => Val::new(v.line, Kind::Obj(merge_obj(hi, lo))),
+        ) => Val::with_origin(v.origin.clone(), Kind::Obj(merge_obj(hi, lo))),
         _ => v,
     }
 }

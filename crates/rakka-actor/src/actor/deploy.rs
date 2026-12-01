@@ -2,7 +2,7 @@
 //! `Deploy` and `Scope`: the final, combinable description of how an actor is deployed
 //! (`Deployer.scala:28-164` and `:173-220`), and the router slot it carries.
 
-use crate::config::Config;
+use crate::config::{Config, HIDDEN_ENV};
 use crate::util::scala_hash_order::iteration_order;
 
 /// `Deploy.NoDispatcherGiven`.
@@ -61,7 +61,7 @@ impl RouterConfig {
 }
 
 /// `Deploy`: path, configuration, router, scope, dispatcher, mailbox and tags of one deployment.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct Deploy {
     path: String,
     config: Config,
@@ -71,6 +71,16 @@ pub struct Deploy {
     mailbox: String,
     /// The tags in the order they were given, each once (a Scala `Set` of up to four keeps that order).
     tags: Vec<String>,
+    /// Which of the plain strings were read from an environment value; only `Display` and `Debug` look at it.
+    from_env: FromEnv,
+}
+
+/// The mark of the strings of a [`Deploy`] that hold an environment variable (Q-CFG-39).
+#[derive(Clone, Copy, Debug, Default)]
+struct FromEnv {
+    router: bool,
+    dispatcher: bool,
+    mailbox: bool,
 }
 
 impl Default for Deploy {
@@ -84,7 +94,31 @@ impl Default for Deploy {
             dispatcher: NO_DISPATCHER_GIVEN.to_owned(),
             mailbox: NO_MAILBOX_GIVEN.to_owned(),
             tags: Vec::new(),
+            from_env: FromEnv::default(),
         }
+    }
+}
+
+/// `{:?}` hides environment values (Q-CFG-37). The router, dispatcher and mailbox are plain strings that may have
+/// been read from the configuration, so they are not printed when the configuration holds an environment value.
+/// `Display` (`Deploy.toString`) hides them too (Q-CFG-39).
+impl std::fmt::Debug for Deploy {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut deploy = f.debug_struct("Deploy");
+        deploy
+            .field("path", &self.path)
+            .field("config", &self.config)
+            .field("scope", &self.scope)
+            .field("tags", &self.tags);
+        let from_env = self.from_env;
+        if self.config.holds_env() || from_env.router || from_env.dispatcher || from_env.mailbox {
+            return deploy.finish_non_exhaustive();
+        }
+        deploy
+            .field("router_config", &self.router_config)
+            .field("dispatcher", &self.dispatcher)
+            .field("mailbox", &self.mailbox)
+            .finish()
     }
 }
 
@@ -127,21 +161,22 @@ impl std::fmt::Display for Scope {
 }
 
 /// `Deploy.toString` (Deployer.scala:163). The router prints as its class name until the routing module (P37) gives each
-/// router its own text.
+/// router its own text. Environment values are shown as `<env variable>`, an approved security difference (Q-CFG-39).
 impl std::fmt::Display for Deploy {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let shown = |hidden: bool, text: &str| if hidden { HIDDEN_ENV } else { text }.to_owned();
         let router = match &self.router_config {
             RouterConfig::NoRouter => "NoRouter".to_owned(),
-            RouterConfig::Opaque(class_name) => class_name.clone(),
+            RouterConfig::Opaque(class_name) => shown(self.from_env.router, class_name),
         };
         write!(
             f,
             "Deploy({}, Config(SimpleConfigObject({})), {router}, {}, {}, {}, {})",
             self.path,
-            self.config.render_concise(),
+            self.config.render_concise_with_redactions(),
             self.scope,
-            self.dispatcher,
-            self.mailbox,
+            shown(self.from_env.dispatcher, &self.dispatcher),
+            shown(self.from_env.mailbox, &self.mailbox),
             render_tags(&self.tags)
         )
     }
@@ -157,7 +192,13 @@ impl Deploy {
         dispatcher: &str,
         mailbox: &str,
     ) -> Self {
+        let from_env = FromEnv {
+            router: matches!(&router_config, RouterConfig::Opaque(name) if config.is_env_text("router", name)),
+            dispatcher: config.is_env_text("dispatcher", dispatcher),
+            mailbox: config.is_env_text("mailbox", mailbox),
+        };
         Deploy {
+            from_env,
             path: path.to_owned(),
             config,
             router_config,
@@ -227,7 +268,14 @@ impl Deploy {
 
     /// `withFallback`: the values of `self` win.
     pub fn with_fallback(&self, other: &Deploy) -> Deploy {
+        // each mark goes with the side the string is taken from
+        let side = |from_other: bool| if from_other { other } else { self }.from_env;
         Deploy {
+            from_env: FromEnv {
+                router: side(self.router_config == RouterConfig::NoRouter).router,
+                dispatcher: side(self.dispatcher == NO_DISPATCHER_GIVEN).dispatcher,
+                mailbox: side(self.mailbox == NO_MAILBOX_GIVEN).mailbox,
+            },
             path: self.path.clone(),
             config: self.config.with_fallback(&other.config),
             router_config: self.router_config.with_fallback(&other.router_config),

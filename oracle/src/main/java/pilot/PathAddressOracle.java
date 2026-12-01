@@ -454,6 +454,60 @@ final class PathAddressOracle {
     run("VAL-JAPI-01 ActorPaths.validatePathElement($x)", () -> { ActorPaths.validatePathElement("$x"); return "ok"; });
     run("VAL-JAPI-02 ActorPaths.validatePathElement(x, /p)", () -> { ActorPaths.validatePathElement("x y", "/p"); return "ok"; });
     run("VAL-JAPI-03 ActorPaths.isValidPathElement(a)", () -> "valid=" + ActorPaths.isValidPathElement("a"));
-    
+    // UID-01, UID-06, NAV-01 and NAV-02 by value only (no `eq`), for the public API; appended so no recorded case is renumbered
+    run("UID-08 root.withUid(0) value", () -> { ActorPath w = root(mysys).withUid(0); return "equal=" + w.equals(root(mysys)) + " " + path(w); });
+    run("UID-09 child#3.withUid(3) value", () -> { ActorPath c = root(mysys).$div("a#3"); ActorPath w = c.withUid(3); return "equal=" + w.equals(c) + " " + path(w); });
+    run("NAV-05 parent and root of the root", () -> { ActorPath r = root(mysys); return "parent " + path(r.parent()) + " | root " + path(r.root()); });
+    run("NAV-06 parent and root of a child", () -> { ActorPath c = root(mysys).$div("a#7").$div("b#4"); return "parent " + path(c.parent()) + " | grandparent " + path(c.parent().parent()) + " | root " + path(c.root()); });
+    // CC: the ChildActorPath constructor itself (private[pekko] in Scala, public in bytecode): no `#uid` split
+    for (String n : new String[] {"a#b", "a#1", "#", "a#", "a/b", "a#/b", "/#", "", "a b?$..%"})
+      run("CC [" + n + "]", () -> path(new ChildActorPath(root(mysys), n, 7)));
+    // the ActorPathSpec:85-134 inputs that no VAL case above has; the two long ones are named, not spelled out
+    String[] specIn = {"a\u0000b", "a\u007fb", "中文", "actor-中", "café", "naïve-actor", "%ff%FF%0a", "a%2g", "a%g2"};
+    for (int i = 0; i < specIn.length; i++) val("VAL-" + (33 + i) + " [" + specIn[i] + "]", specIn[i], null);
+    val("VAL-LONG-01 [x*10000]", "x".repeat(10000), null);
+    val("VAL-LONG-02 [x*100 U+00E9]", "x".repeat(100) + "é", null);
+    // the remaining ActorPathSpec:85-134 inputs, and the :136-160 predicate over every char as one line of accepted ranges
+    String[] moreIn = {"a", "actor-1", "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", "%20", "a%20b", "$a", "actor-😀"};
+    for (int i = 0; i < moreIn.length; i++) val("VAL-" + (42 + i) + " [" + moreIn[i] + "]", moreIn[i], null);
+    run("VAL-A8 accepted chars", () -> "c=" + accepted("", "") + " a+c=" + accepted("a", "") + " %+c+0=" + accepted("%", "0") + " %0+c=" + accepted("%0", ""));
+    // ---------------------------------------------------------------- NFE: both extractors let the NumberFormatException of an
+    // out-of-range embedded IPv4 octet escape (Address.scala:172-179, 223-232 catch only URISyntaxException)
+    run("RP-NFE-01 [//[::1.2.3.99999999999]/a]", () -> rel("//[::1.2.3.99999999999]/a"));
+    run("RP-NFE-02 [pekko://sys@[::1.2.3.99999999999]:1/user]", () -> rel("pekko://sys@[::1.2.3.99999999999]:1/user"));
+    run("AP-01 [pekko://sys/user/a#7]", () -> extracted("pekko://sys/user/a#7"));
+    run("AP-02 [pekko://sys@in_valid:1/user]", () -> extracted("pekko://sys@in_valid:1/user"));
+    run("AP-03 [pekko://sys/a b]", () -> extracted("pekko://sys/a b"));
+    run("AP-NFE-01 [pekko://sys@[::1.2.3.99999999999]:1/user/a]", () -> extracted("pekko://sys@[::1.2.3.99999999999]:1/user/a"));
+    // an octet that is out of range but still an int is no NumberFormatException
+    run("RP-OCT-01 [//[::1.2.3.256]/a]", () -> rel("//[::1.2.3.256]/a"));
+    // the extractor itself on the spec's addresses, empty paths, a relative and an opaque URI
+    String[] extractorIn = {"pekko://my_sys@host:1234/some/ref", "akka://my_sys@host:1234/some/ref", "pekko://sys", "pekko://sys/",
+        "/user", "pekko:sys"};
+    for (int i = 0; i < extractorIn.length; i++) { String s = extractorIn[i]; run("AP-0" + (4 + i) + " [" + s + "]", () -> extracted(s)); }
+    // the elements as written (a uid that is no number, empty ones, query, escapes, fragment) and an absolute URI with a 256 octet
+    String[] rawIn = {"pekko://sys/user/a#x", "pekko://sys/user//a/", "pekko://sys/user/a?q=1", "pekko://sys/user/a%20b", "pekko://sys/#12",
+        "pekko://sys#12", "pekko://sys@[::1.2.3.256]:1/user"};
+    for (int i = 0; i < rawIn.length; i++) { String s = rawIn[i]; run("AP-" + (10 + i) + " [" + s + "]", () -> extracted(s)); }
+  }
+
+  static String extracted(String s) {
+    scala.Option<scala.Tuple2<Address, scala.collection.immutable.Iterable<String>>> o = ActorPathExtractor$.MODULE$.unapply(s);
+    return o.isDefined() ? "some " + addr(o.get()._1()) + " elems=" + list(scala.jdk.javaapi.CollectionConverters.asJava(o.get()._2())) : "none";
+  }
+
+  /** The chars c, of all 65,536, for which {@code before + c + after} is a valid path element, as hex ranges. */
+  static String accepted(String before, String after) {
+    StringBuilder ranges = new StringBuilder();
+    int first = -1;
+    for (int c = 0; c <= 0x10000; c++) {
+      boolean valid = c <= 0xffff && ActorPath$.MODULE$.isValidPathElement(before + (char) c + after);
+      if (valid && first < 0) first = c;
+      if (!valid && first >= 0) {
+        ranges.append(String.format("[%04X-%04X]", first, c - 1));
+        first = -1;
+      }
+    }
+    return ranges.toString();
   }
 }

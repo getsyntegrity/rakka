@@ -782,3 +782,224 @@ fn render_concise_prints_substitution_path_elements_bare_unless_they_hold_other_
         "{\"a\":${\"q k\"}\" \"${\"\"}\" \"${1}\" \"${a-b}\" \"${\"\u{1F600}\"}}"
     );
 }
+
+/// Q-CFG-37: `cargo test` always sets `CARGO_PKG_NAME`, which stands for a secret (no test changes the environment).
+const SECRET: &str = "rakka-actor";
+
+fn redacted(document: &str) -> String {
+    let document = document.replace("SECRET", "CARGO_PKG_NAME");
+    p(&document).resolve().unwrap().render_with_redactions()
+}
+
+#[test]
+fn no_value_holding_an_environment_variable_is_rendered() {
+    let shapes = [
+        "x = ${SECRET}",
+        "x = ${SECRET}\"-suffix\"",
+        "x = prefix-${SECRET}",
+        "x = prefix-${SECRET}-suffix",
+        "x = ${SECRET}/${SECRET}",
+        "x = prefix ${SECRET} ${SECRET}",
+        "y = text\nx = ${y}-${SECRET}",
+        "y = ${SECRET}\nx = prefix-${y}",
+        "y = prefix-${SECRET}\nx = ${y}",
+        "y = prefix-${SECRET}\nx = again-${y}",
+        "x = ${SECRET}\nx = prefix-${x}",
+        "x = prefix-${?SECRET}",
+        "x = ${?RAKKA_ENV_UNSET}-${?SECRET}",
+        "a { b = [plain, prefix-${SECRET}], c { d = prefix-${SECRET} } }",
+        "x = [prefix-${SECRET}] [plain]",
+        "x = { a = prefix-${SECRET} } { b = 1 }",
+    ];
+    let shown: Vec<&str> = shapes
+        .into_iter()
+        .filter(|shape| {
+            let text = redacted(shape);
+            text.contains(SECRET) || !text.contains("\"<env variable>\"")
+        })
+        .collect();
+    assert_eq!(shown, Vec::<&str>::new());
+}
+
+#[test]
+fn a_value_holding_an_environment_variable_stays_hidden_in_other_configurations() {
+    let holder = p("a { b = prefix-${CARGO_PKG_NAME} }").resolve().unwrap();
+    let sub = holder.get_config("a").unwrap();
+    let merged = p("c = 1").with_fallback(&holder);
+    for text in [
+        sub.render_with_redactions(),
+        merged.render_with_redactions(),
+    ] {
+        assert!(!text.contains(SECRET), "{text}");
+    }
+    // only the rendering hides it: the getters give the value
+    assert_eq!(holder.get_string("a.b").unwrap(), "prefix-rakka-actor");
+}
+
+#[test]
+fn a_concatenation_without_environment_variables_is_rendered() {
+    for document in [
+        "y = plain\nx = prefix-${y}",
+        "x = prefix-${?RAKKA_ENV_UNSET}",
+    ] {
+        let text = redacted(document);
+        assert!(text.contains("\"x\" : \"prefix-"), "{text}");
+        assert!(!text.contains("<env variable>"), "{text}");
+    }
+}
+
+/// Q-CFG-37: `{:?}` of whatever holds an environment value hides it.
+fn assert_debug_hides(value: &dyn std::fmt::Debug) {
+    for text in [format!("{value:?}"), format!("{value:#?}")] {
+        assert!(!text.contains(SECRET), "{text}");
+    }
+}
+
+#[test]
+fn debug_of_a_config_and_its_values_hides_environment_values() {
+    let config = p(
+        "a { alone = ${CARGO_PKG_NAME}, partial = prefix-${CARGO_PKG_NAME}-suffix
+             list = [plain, prefix-${CARGO_PKG_NAME}], object { inner = ${CARGO_PKG_NAME} } }",
+    )
+    .resolve()
+    .unwrap();
+    assert_debug_hides(&config);
+    for path in ["a", "a.alone", "a.partial", "a.list", "a.object"] {
+        assert_debug_hides(&config.get_value(path).unwrap());
+    }
+    assert!(format!("{config:?}").contains("<env variable>"));
+    // what holds no variable stays visible, and the getters still give the values
+    assert!(format!("{config:?}").contains("plain"));
+    assert_eq!(config.get_string("a.alone").unwrap(), SECRET);
+}
+
+#[test]
+fn debug_of_settings_hides_environment_values_read_into_its_fields() {
+    let config =
+        p("pekko.loglevel = prefix-${CARGO_PKG_NAME}\npekko.loggers = [${CARGO_PKG_NAME}]")
+            .with_fallback(&Config::default_reference())
+            .resolve()
+            .unwrap();
+    let settings = crate::config::Settings::new("system", config).unwrap();
+    assert_eq!(settings.log_level, "prefix-rakka-actor");
+    assert_debug_hides(&settings);
+}
+
+#[test]
+fn debug_of_a_deploy_hides_environment_values_read_from_its_config() {
+    use crate::actor::{Deploy, RouterConfig, Scope};
+    let config = p("dispatcher = prefix-${CARGO_PKG_NAME}\nmailbox = ${CARGO_PKG_NAME}")
+        .resolve()
+        .unwrap();
+    let dispatcher = config.get_string("dispatcher").unwrap();
+    let mailbox = config.get_string("mailbox").unwrap();
+    let router = RouterConfig::opaque(mailbox.clone());
+    let deploy = Deploy::new("/a", config, router, Scope::Local, &dispatcher, &mailbox);
+    assert_debug_hides(&deploy);
+    let plain = Deploy::new(
+        "/a",
+        Config::empty(),
+        RouterConfig::NoRouter,
+        Scope::Local,
+        "my-dispatcher",
+        "my-mailbox",
+    );
+    assert!(format!("{plain:?}").contains("my-dispatcher"));
+}
+
+#[test]
+fn adding_the_slf4j_logger_keeps_environment_loggers_hidden() {
+    use crate::config::{SLF4J_LOGGER, amend_slf4j_config};
+    let config = p("pekko { use-slf4j = on, loggers = [prefix-${CARGO_PKG_NAME}] }")
+        .with_fallback(&Config::default_reference())
+        .resolve()
+        .unwrap();
+    let amended = amend_slf4j_config(&config, |_| true).unwrap();
+    assert_eq!(
+        amended.get_string_list("pekko.loggers").unwrap(),
+        [SLF4J_LOGGER, "prefix-rakka-actor"]
+    );
+    let rendered = amended.render_with_redactions();
+    assert!(!rendered.contains(SECRET), "{rendered}");
+}
+
+/// Q-CFG-39: a deployment whose dispatcher, mailbox and router are read from `document`, like the deployer does.
+fn deployed(document: &str) -> crate::actor::Deploy {
+    use crate::actor::{Deploy, RouterConfig, Scope};
+    let config = p(&document.replace("SECRET", "CARGO_PKG_NAME"))
+        .resolve()
+        .unwrap();
+    let read = |key| config.get_string(key).unwrap();
+    let (router, dispatcher, mailbox) = (read("router"), read("dispatcher"), read("mailbox"));
+    let router = RouterConfig::opaque(router);
+    Deploy::new("/a", config, router, Scope::Local, &dispatcher, &mailbox)
+}
+
+#[test]
+fn display_of_a_deploy_hides_environment_values_alone_partial_and_nested() {
+    for (document, hidden) in [
+        ("router = r, dispatcher = ${SECRET}, mailbox = m", 2),
+        (
+            "router = r, dispatcher = d, mailbox = prefix-${SECRET}-suffix",
+            2,
+        ),
+        ("router = ${SECRET}, dispatcher = d, mailbox = m", 2),
+        (
+            "router = r, dispatcher = d, mailbox = m\ny = a-${SECRET}\nx = [${y}${y}]",
+            2,
+        ),
+        (
+            "router = r, dispatcher = d, mailbox = m\no { l = [v, [q${SECRET}]], n { n = ${SECRET} } }",
+            2,
+        ),
+        (
+            "router = r, dispatcher = d, mailbox = m\no = { a = ${SECRET} } { b = [x] [${SECRET}] }",
+            2,
+        ),
+    ] {
+        let text = deployed(document).to_string();
+        assert!(!text.contains(SECRET), "{text}");
+        assert_eq!(text.matches("<env variable>").count(), hidden, "{text}");
+    }
+}
+
+#[test]
+fn display_of_a_deploy_shows_what_holds_no_environment_value() {
+    let deploy = deployed("router = r, dispatcher = ${SECRET}, mailbox = m\no { l = [v] }");
+    assert_eq!(
+        deploy.to_string(),
+        "Deploy(/a, Config(SimpleConfigObject({\"dispatcher\":\"<env variable>\",\"mailbox\":\"m\",\
+         \"o\":{\"l\":[\"v\"]},\"router\":\"r\"})), r, LocalScope, <env variable>, m, Set())"
+    );
+    // getters, effective values and the concise render are unchanged
+    assert_eq!(deploy.dispatcher(), SECRET);
+    assert_eq!(deploy.config().get_string("dispatcher").unwrap(), SECRET);
+    assert!(deploy.config().render_concise().contains(SECRET));
+}
+
+#[test]
+fn a_deploy_keeps_the_environment_mark_of_the_values_it_takes_from_its_fallback() {
+    use crate::actor::{Deploy, RouterConfig, Scope};
+    let fallback = deployed("router = ${SECRET}, dispatcher = ${SECRET}, mailbox = ${SECRET}");
+    // the winner has the same keys in its config, so the merged config no longer holds the environment values
+    let winner = Deploy::new(
+        "/a",
+        p("router = a, dispatcher = b, mailbox = c"),
+        RouterConfig::NoRouter,
+        Scope::Local,
+        "",
+        "",
+    );
+    let merged = winner.with_fallback(&fallback);
+    for text in [merged.to_string(), format!("{merged:?}")] {
+        assert!(!text.contains(SECRET), "{text}");
+    }
+    let kept = fallback.with_tags(["t".to_owned()]).to_string();
+    assert!(!kept.contains(SECRET), "{kept}");
+    // the winner's own values are not hidden by the marks of the fallback
+    let own = deployed("router = r, dispatcher = d, mailbox = m").with_fallback(&fallback);
+    assert!(
+        own.to_string().ends_with(", r, LocalScope, d, m, Set())"),
+        "{own}"
+    );
+}

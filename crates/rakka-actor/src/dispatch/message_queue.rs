@@ -1,7 +1,8 @@
 // Derived from Apache Pekko 2.0.0 actor/src/main/scala/org/apache/pekko/dispatch/Mailbox.scala (Apache-2.0).
 //! `MessageQueue` and the default `UnboundedMailbox` queue (`Mailbox.scala:376-410,677-696`).
 //!
-//! A `MessageQueue` holds the user messages of one mailbox: any number of producers, one consumer. The mailbox state
+//! A `MessageQueue` holds the user messages of one mailbox: any number of producers, read by one turn of the actor at a time
+//! (the unbounded default queue is also safe with several consumers, `MultipleConsumerSemantics`). The mailbox state
 //! (`MailboxStatus`) and the system-message queue are separate pieces. Like Pekko's `enqueue(receiver, handle)` and
 //! `cleanUp(owner, deadLetters)`, the operations that can refuse a message receive the actor, so a bounded queue can dead-letter an
 //! overflow addressed to it without keeping a reference to its owner (PROP-7B-1, alternative A, approved by the Owner).
@@ -28,7 +29,9 @@ pub trait MessageQueue: Send + Sync {
     fn enqueue(&self, receiver: &ActorRef, envelope: Envelope) -> bool;
     /// Removes the head, or `None` when empty.
     fn dequeue(&self) -> Option<Envelope>;
-    /// The number of queued envelopes (approximate for concurrent queues in Pekko; exact here).
+    /// The number of queued envelopes. It may be an estimate, and a queue that cannot count cheaply may answer 0
+    /// (`Mailbox.scala:109-115,388-393`): never decide from it whether anything is queued, ask [`has_messages`](Self::has_messages).
+    /// The queues of this crate answer exactly.
     fn number_of_messages(&self) -> usize;
     /// Whether anything is queued.
     fn has_messages(&self) -> bool;
@@ -61,6 +64,8 @@ pub trait MessageQueue: Send + Sync {
 ///
 /// Pekko passes `(owner, system)`; here the type receives the system's `deadLetters`, which is all a queue needs to dead-letter a refusal
 /// without holding its owner (PROP-7B-1, alternative A). What the type promises about its queue is `produced_queue` (`ProducesMessageQueue`).
+///
+/// A panic while the type or its new queue is asked fails that actor's creation. With `panic = "abort"` nothing is caught (Q-X-5).
 pub trait MailboxType: Send + Sync + 'static {
     /// A new, empty queue for one mailbox.
     fn create(&self, dead_letters: &ActorRef) -> Box<dyn MessageQueue>;
@@ -146,8 +151,13 @@ impl UnboundedMailbox {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::dispatch::bounded_node_queue::NonBlockingBoundedMailbox;
+    use crate::dispatch::deque_mailbox::UnboundedDequeBasedMailbox;
+    use crate::dispatch::single_consumer_mailbox::SingleConsumerOnlyUnboundedMailbox;
+    use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::{Arc, Barrier};
     use std::thread;
+    use std::time::{Duration, Instant};
 
     #[test]
     fn the_unbounded_mailbox_promises_an_unbounded_queue_and_a_type_without_promise_a_plain_one() {
@@ -289,6 +299,96 @@ mod tests {
         let (queue, dead_letters) = (UnboundedMailbox.create(), UnboundedMailbox.create());
         queue.clean_up(&receiver(), &*dead_letters);
         assert!(!queue.has_messages() && !dead_letters.has_messages());
+    }
+
+    /// `ensureMailboxSize` (`MailboxConfigSpec.scala:99-105`) with an exact count.
+    fn ensure_size(queue: &dyn MessageQueue, expected: usize) {
+        assert_eq!(queue.number_of_messages(), expected);
+        assert_eq!(queue.has_messages(), expected != 0);
+    }
+
+    /// `MailboxConfigSpec.scala:48-50,107-125`: "UnboundedMailbox.numberOfMessages should be consistent with queue size".
+    #[test]
+    fn the_unbounded_count_is_consistent_with_the_queue_size_over_a_hundred_messages() {
+        let queue = UnboundedMailbox.create();
+        ensure_size(&*queue, 0);
+        assert!(queue.dequeue().is_none());
+        for count in 1..=100 {
+            assert!(queue.enqueue(&receiver(), envelope(&count.to_string())));
+            ensure_size(&*queue, count);
+        }
+        for left in (0..100).rev() {
+            let head = queue.dequeue().expect("a message");
+            assert_eq!(text(&head), (100 - left).to_string());
+            ensure_size(&*queue, left);
+        }
+        assert!(queue.dequeue().is_none());
+        ensure_size(&*queue, 0);
+    }
+
+    /// `MailboxConfigSpec.scala:77-79,142-192`: 10000 messages, a producer for every 500 of them and `maxConsumers` = 4 consumers.
+    #[test]
+    fn several_consumers_take_every_message_of_several_producers_exactly_once() {
+        let queue: Arc<dyn MessageQueue> = Arc::from(UnboundedMailbox.create());
+        let finished = Arc::new(AtomicUsize::new(0));
+        let producers: Vec<_> = (0..20)
+            .map(|producer| {
+                let (queue, finished) = (Arc::clone(&queue), Arc::clone(&finished));
+                thread::spawn(move || {
+                    for n in 0..500 {
+                        queue.enqueue(&receiver(), envelope(&(producer * 500 + n).to_string()));
+                    }
+                    finished.fetch_add(1, Ordering::SeqCst);
+                })
+            })
+            .collect();
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let consumers: Vec<_> = (0..4)
+            .map(|_| {
+                let (queue, finished) = (Arc::clone(&queue), Arc::clone(&finished));
+                thread::spawn(move || {
+                    let mut got: Vec<u32> = Vec::new();
+                    while finished.load(Ordering::SeqCst) < 20 || queue.has_messages() {
+                        assert!(Instant::now() < deadline, "the consumers did not finish");
+                        if let Some(envelope) = queue.dequeue() {
+                            got.push(text(&envelope).parse().unwrap());
+                        }
+                    }
+                    got
+                })
+            })
+            .collect();
+        producers.into_iter().for_each(|h| h.join().unwrap());
+        let mut consumed: Vec<u32> = consumers
+            .into_iter()
+            .flat_map(|h| h.join().unwrap())
+            .collect();
+        consumed.sort_unstable();
+        assert_eq!(consumed, (0..10_000).collect::<Vec<_>>());
+        ensure_size(&*queue, 0);
+    }
+
+    /// `MailboxConfigSpec.scala:99-105` (`ensureMailboxSize`) for every queue of the crate: each counts exactly.
+    #[test]
+    fn every_built_in_queue_counts_what_it_holds_and_says_whether_it_has_messages() {
+        let types: [Box<dyn MailboxType>; 4] = [
+            Box::new(UnboundedMailbox),
+            Box::new(SingleConsumerOnlyUnboundedMailbox),
+            Box::new(UnboundedDequeBasedMailbox),
+            Box::new(NonBlockingBoundedMailbox::new(8).unwrap()),
+        ];
+        for mailbox_type in types {
+            let queue = mailbox_type.create(&receiver());
+            ensure_size(&*queue, 0);
+            for count in 1..=3 {
+                queue.enqueue(&receiver(), envelope("m"));
+                ensure_size(&*queue, count);
+            }
+            for left in (0..3).rev() {
+                assert!(queue.dequeue().is_some(), "{}", queue.class_name());
+                ensure_size(&*queue, left);
+            }
+        }
     }
 
     #[test]

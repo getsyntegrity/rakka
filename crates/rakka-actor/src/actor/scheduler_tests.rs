@@ -179,6 +179,34 @@ impl Fixture {
             .unwrap()
     }
 
+    fn at_rate(&self, initial_delay: Duration, interval: Duration) -> Cancellable {
+        let text = "tick".to_string();
+        self.scheduler
+            .schedule_at_fixed_rate(initial_delay, interval, &self.target, text, None)
+            .unwrap()
+    }
+
+    /// The sends of the next `ticks` ticks, one at a time.
+    fn sends_in(&self, ticks: usize) -> usize {
+        (0..ticks)
+            .map(|_| {
+                self.driver.wake_up_expecting(STEP, STEP);
+                self.received.try_iter().count()
+            })
+            .sum()
+    }
+
+    /// The sends of each wake-up of the scenario of `SCH-MC-01`: four of one tick, one of ten, six of one tick.
+    fn sends_per_wake(&self) -> Vec<usize> {
+        [1, 1, 1, 1, 10, 1, 1, 1, 1, 1, 1]
+            .into_iter()
+            .map(|ticks| {
+                self.driver.wake_up_expecting(STEP * ticks, STEP);
+                self.received.try_iter().count()
+            })
+            .collect()
+    }
+
     /// One tick per entry: how many sends each of the next ticks makes.
     fn expect_ticks(&self, sends: &[usize]) {
         for (tick, &count) in sends.iter().enumerate() {
@@ -351,6 +379,64 @@ fn a_terminated_target_is_sent_to_once_and_ends_the_repetition() {
     assert!(!task.cancel());
 }
 
+// `scheduleAtFixedRate` (`LightArrayRevolverScheduler.scala:134-170`). The first send is due after the initial delay and the
+// next ones every interval after that due time, whatever the time of the sends: with an initial delay of 3 ticks and an interval
+// of 2, the sends are due at ticks 3, 5, 7, 9, 11, 13, 15, 17 and 19.
+
+#[test]
+fn a_fixed_rate_message_is_sent_once_per_interval() {
+    let fixture = Fixture::new(0, 0, 32);
+    let task = fixture.at_rate(STEP * 3, STEP * 2);
+    assert_eq!(fixture.sends_in(3), 0);
+    // twenty ticks later: the send of tick 4 (due at 3) and those due at ticks 5, 7, ... 23
+    assert_eq!(fixture.sends_in(20), 11);
+    assert!(!task.is_cancelled());
+}
+
+/// The line of `cases/oracle-only/scheduler.golden` that the Pekko 2.0.0 JVM printed for `SCH-MC-01`, with the scheduler on a
+/// manual clock as `SchedulerSpec.withScheduler` makes it.
+#[test]
+fn a_fixed_rate_makes_up_for_the_sends_missed_while_the_timer_overslept() {
+    let (rate, delay) = (Fixture::new(0, 0, 32), Fixture::new(0, 0, 32));
+    let _at_rate = rate.at_rate(STEP * 3, STEP * 2);
+    let _with_delay = delay.repeat(STEP * 3, STEP * 2);
+    let observed = format!(
+        "fixed rate {:?} | fixed delay {:?}",
+        rate.sends_per_wake(),
+        delay.sends_per_wake()
+    );
+    let golden = include_str!("../../../../cases/oracle-only/scheduler.golden");
+    let recorded = golden
+        .lines()
+        .find(|line| line.starts_with("SCH-MC-01 "))
+        .and_then(|line| line.split_once(" -> "))
+        .expect("the golden has the case")
+        .1;
+    assert_eq!(observed, recorded);
+}
+
+#[test]
+fn cancelling_a_fixed_rate_repetition_stops_it_and_only_the_first_cancel_succeeds() {
+    // `SchedulerSpec.scala:332-346`: cancelled after the initial delay and before the interval, one send
+    let fixture = Fixture::new(0, 0, 32);
+    let task = fixture.at_rate(STEP * 3, STEP * 10);
+    assert_eq!(fixture.sends_in(5), 1);
+    let copy = task.clone();
+    assert_eq!((task.cancel(), copy.is_cancelled()), (true, true));
+    assert_eq!((copy.cancel(), task.is_cancelled()), (false, true));
+    assert_eq!(fixture.sends_in(30), 0);
+}
+
+#[test]
+fn a_fixed_rate_repetition_cancelled_during_the_initial_delay_never_sends() {
+    // `SchedulerSpec.scala:316-330`
+    let fixture = Fixture::new(0, 0, 32);
+    let task = fixture.at_rate(STEP * 3, STEP);
+    assert_eq!(fixture.sends_in(1), 0);
+    assert!(task.cancel());
+    assert_eq!(fixture.sends_in(10), 0);
+}
+
 struct Forward(Mutex<Sender<&'static str>>);
 
 impl Actor for Forward {
@@ -370,6 +456,18 @@ impl Drop for ManualSystem {
         self.1.close();
         self.0.terminate().wait(WAIT);
     }
+}
+
+#[test]
+fn the_already_cancelled_task_is_cancelled_and_cancelling_it_never_succeeds() {
+    // the values of the recording sc-0014 (SCH-CA-01)
+    let task = Cancellable::ALREADY_CANCELLED;
+    assert!(task.is_cancelled());
+    assert!(!task.cancel());
+    assert!(task.is_cancelled());
+    let copy = task.clone();
+    assert!(!copy.cancel());
+    assert!(copy.is_cancelled());
 }
 
 #[test]

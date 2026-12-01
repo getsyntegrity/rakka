@@ -17,6 +17,8 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 
 **Contrato observable.** `Timeout` envuelve un `FiniteDuration` (case class, igualdad por valor). `Timeout.zero` = `Timeout(Duration.Zero)`; `Timeout(length, unit)` = `Timeout(Duration(length, unit))`; `Timeout.create(java.time.Duration)` convierte con `JavaDurationConverters.asScala`; la conversión implícita `FiniteDuration => Timeout` permite pasar una duración donde se pide un `Timeout` (ask, resolveOne). Un `Timeout` demasiado corto hace fallar `ask` con `AskTimeoutException`.
 
+*2026-11-29 (Q-UTIL-29): la última frase y el paso implícito a `ask` se verifican en AC-ASK-001.3 (A6, A7); `resolveOne(timeout)` es de AC-REF-012.*
+
 **Fuente.**
 - `actor/src/main/scala/org/apache/pekko/util/Timeout.scala:22-29 (case class + constructor (Long, TimeUnit))`
 - `actor/src/main/scala/org/apache/pekko/util/Timeout.scala:34-55 (zero, apply, create, durationToTimeout)`
@@ -34,18 +36,18 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 
 **Dependencias.** Ninguna fila. Externas: `scala.concurrent.duration.{Duration, FiniteDuration}`, `java.util.concurrent.TimeUnit`. Consumidores: AC-ASK-001, AC-CFG-002 (CreationTimeout, UnstartedPushTimeout, LoggerStartTimeout).
 
-**Equivalente Rust propuesto y diferencias observables.** `pub struct Timeout(i64)` (`Copy`, `PartialEq`, `Eq`, `Hash`; campo privado; invariante único |nanos| <= 2^63-1) con `Timeout::ZERO`, `Timeout::new(nanos: i64) -> Result<Timeout, IllegalArgumentError>`, `Timeout::of(length: i64, TimeUnit) -> Result<Timeout, IllegalArgumentError>`, `impl TryFrom<std::time::Duration> for Timeout` (`Error = ArithmeticError`) y `as_nanos() -> i64`. Implementado en crates/rakka-actor/src/util/timeout.rs (decisión Q-UTIL-1 del Owner, 2026-10-31). Diferencias observables que quedan: `Debug` no conserva la unidad (Q-UTIL-2, abierta); `std::time::Duration` no puede ser negativa, así que los negativos se construyen con `new`/`of`, no con `try_from`.
+**Equivalente Rust propuesto y diferencias observables.** `pub struct Timeout(i64)` (`Copy`, `PartialEq`, `Eq`, `Hash`; campo privado; invariante único |nanos| <= 2^63-1) con `Timeout::ZERO`, `Timeout::new(nanos: i64) -> Result<Timeout, IllegalArgumentError>`, `Timeout::of(length: i64, TimeUnit) -> Result<Timeout, IllegalArgumentError>`, `impl TryFrom<std::time::Duration> for Timeout` (`Error = ArithmeticError`) y `as_nanos() -> i64`. Implementado en crates/rakka-actor/src/util/timeout.rs (decisión Q-UTIL-1 del Owner, 2026-10-31). Diferencias observables que quedan: `Debug` no conserva la unidad (Q-UTIL-2, aceptada el 2026-11-18); `std::time::Duration` no puede ser negativa, así que los negativos se construyen con `new`/`of`, no con `try_from`.
 
 **Aserciones.**
-- A1 `Timeout(testTimeout)` implícito en `echo ? "hallo"` a un actor que no responde falla con `AskTimeoutException` dentro de testTimeout+leeway: ActorTimeoutSpec.scala:34-39 (la aserción es de ask, AC-ASK-001).
-- A2 el mismo resultado con timeout explícito `echo.?("hallo")(testTimeout)`: ActorTimeoutSpec.scala:41-45.
+- A1 *(trasladada a AC-ASK-001.3 A6, Q-UTIL-29, 2026-11-29)* `Timeout(testTimeout)` implícito en `echo ? "hallo"` a un actor que no responde falla con `AskTimeoutException` dentro de testTimeout+leeway: ActorTimeoutSpec.scala:34-39 (la aserción es de ask, AC-ASK-001).
+- A2 *(trasladada a AC-ASK-001.3 A7, Q-UTIL-29, 2026-11-29)* el mismo resultado con timeout explícito `echo.?("hallo")(testTimeout)`: ActorTimeoutSpec.scala:41-45.
 - A3 `Timeout.zero.duration == Duration.Zero`: derivada del código Timeout.scala:39; oráculo TO-* (*no afirmada por spec*).
 - A4 `Timeout(length, unit)` fuera de rango lanza IllegalArgumentException con el mensaje exacto de arriba: oráculo TO-* (*no afirmada por spec*).
 - A5 `Timeout(1000.millis) == Timeout(1.second)` (también para negativos: `Timeout(-1000.millis) == Timeout(-1.second)` y mismo hash, medido en los jars), `Timeout(-5.millis)` válido, `toString` con unidad: oráculo TO-*, TO-NEG-*, TO-STR-* (*no afirmadas por spec*). Activos en Rust: TO-* y TO-NEG-01..05; TO-STR-* siguen pendientes (Q-UTIL-2).
 
 **Oráculo.** Sí, con jars oficiales: jars oficiales Pekko 1.7.1 + JDK 11 (tools/oracle/util-core.jsh, golden crates/rakka-actor/tests/oracle/util-core.golden); NO es Pekko compilado de upstream/pekko. Los jars son el artefacto publicado de 1.7.1, no el commit fijado compilado; si discrepan gana la fuente (docs/upstream.md).
 
-**Decisiones.** Q-UTIL-1 (negativos/rango): resuelta por el Owner el 2026-10-31. Q-UTIL-2 (toString con unidad): abierta; la fila sigue `partial`.
+**Decisiones.** Q-UTIL-1 (negativos/rango): resuelta por el Owner el 2026-10-31. Q-UTIL-2 (toString con unidad): aceptada (a) el 2026-11-18. Q-UTIL-29: aceptada el 2026-11-29. Límites negativos por unidad grabados (uc-0554..uc-0567). La fila sigue `partial` por `create` con duración negativa, sin entrada en Rust (`docs/evidence/slices/classic-util001-dw010-traceability.md`). Q-UTIL-30 (Owner 2026-11-29): sigue `partial` salvo que se demuestren las tres condiciones de null; sólo está demostrada la primera. Corrección: en 2.0.0 `create(ofNanos(Long.MIN_VALUE))` lanza «Java duration ... cannot be expressed as a Scala duration», no el mensaje del límite que dice «Condiciones» (medido en 1.7.1), y `create(ofNanos(-Long.MAX_VALUE))` también falla.
 
 
 ---
@@ -218,7 +220,13 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 
 ---
 
-**Actualización P07 (2026-11-18, Pekko 2.0.0).** Rust: `Config::render_with_redactions`; casos grabados RW-01..06 (formato con `# String: N`, `# env variables`, `<env variable>`, `<username>`). Queda `partial`: depende de Q-CFG-15 (propuesta): descripción de origen en los mensajes de error y en el render; la ruta de archivo no está medida (RW-01..06 cubren el texto y el entorno).
+**Actualización P07 (2026-11-18, Pekko 2.0.0).** Rust: `Config::render_with_redactions`; casos grabados RW-01..06 (formato con `# String: N`, `# env variables`, `<env variable>`, `<username>`). Queda `partial`: depende de Q-CFG-15 (aceptada con cambios 2026-11-28, antes propuesta; origen de entorno y de archivo pendiente): descripción de origen en los mensajes de error y en el render; la ruta de archivo no está medida (RW-01..06 cubren el texto y el entorno).
+
+**Actualización 2026-11-28 (Q-CFG-15 (a), aceptada con cambios): reparto de la verificación de archivos entre esta fila y AC-CFG-001, sin eliminar criterios.** Esta fila es dueña del **render** por origen; la asignación del origen al cargar y los textos de error son de AC-CFG-001 (A6).
+- A2 el render antepone el origen de cada valor de texto (`# String: <línea>`) y de variable de entorno (`# env variables`, valor oculto): RW-01..06 (cubierta; A1 sigue vigente).
+- A3 el render de un valor leído de un archivo antepone `# <ruta>: <línea>`, con el texto que dé Typesafe Config 1.4.9 para un archivo: **pendiente** (sin implementar ni medir). Depende de AC-CFG-001 A6.
+- **DEFECTO ABIERTO: fuga de redacción (A1 incumplida).** Visto por lectura, sin ejecutar: `fold_pieces` (`crates/rakka-actor/src/config/resolve.rs`) crea la concatenación con el origen de su primera pieza; en `"prefijo-"${?SECRETO}` la primera pieza es texto, el valor pierde el origen de entorno (línea 0) y `render_with_redactions` lo imprime en claro bajo `# String: N`. RW-02 sólo cubre el valor de entorno suelto. Pendiente: test que lo reproduzca (RED), medir con el oráculo el texto de Typesafe y corregir. La fila sigue `partial`.
+- **Corregido el 2026-11-28 (Q-CFG-37).** A1 vale en cualquier orden: se oculta todo valor que sale de una variable de entorno o la contiene (RED observado; `docs/evidence/config-env-redaction.md`). Typesafe Config lo mostraría: diferencia sólo por seguridad. La fila sigue `partial`.
 
 ## AC-UTIL-003.1 — Done (singleton de finalización sin valor)
 
@@ -915,10 +923,10 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 **Decisiones.** Q-UTIL-8.
 
 
-**Actualización P03 (2026-11-18, Pekko 2.0.0).** `WildcardIndex.scala` re-leído contra 2.0.0. Hallazgos medidos (WI-15, WI-16): `isEmpty` ignora los hijos `prefix*` y reinsertar `prefix*` reemplaza el subárbol; la elección entre `prefix*` solapados (A7) depende del orden de un HashMap de Scala: Q-UTIL-21 (propuesta).
+**Actualización P03 (2026-11-18, Pekko 2.0.0).** `WildcardIndex.scala` re-leído contra 2.0.0. Hallazgos medidos (WI-15, WI-16): `isEmpty` ignora los hijos `prefix*` y reinsertar `prefix*` reemplaza el subárbol; la elección entre `prefix*` solapados (A7) depende del orden de un HashMap de Scala: Q-UTIL-21 (propuesta entonces; aceptada (c) el 2026-11-27).
 
 
-**Actualización P10 PR-B (2026-11-20, instrucción de paridad estricta del Owner, propuesta en #279).** A7 (elegir entre `prefix*` solapados) deja de ser una divergencia: `WildcardTree` mantiene los hijos `prefix*` en el orden de iteración de un `immutable.HashMap` de Scala 2.13 (`util/scala_hash_order.rs`: `String.hashCode` UTF-16, `improve`, trie de cinco bits por nivel con las entradas solas antes que los nodos hijo, y colisiones completas en orden de inserción). Medido contra el oráculo (DL-60..DL-135, `dr-0059..dr-0136`; fuzz `tools/parity/fuzz_wildcard_order.py`: 3 x 20 000 conjuntos sin diferencias; DL-132/133: con dos prefijos de igual `hashCode` gana el primero insertado). La fila sigue `partial` hasta que el Owner responda Q-UTIL-21 y la propuesta de #279 (`proposed`).
+**Actualización P10 PR-B (2026-11-20, instrucción de paridad estricta del Owner, propuesta en #279).** A7 (elegir entre `prefix*` solapados) deja de ser una divergencia: `WildcardTree` mantiene los hijos `prefix*` en el orden de iteración de un `immutable.HashMap` de Scala 2.13 (`util/scala_hash_order.rs`: `String.hashCode` UTF-16, `improve`, trie de cinco bits por nivel con las entradas solas antes que los nodos hijo, y colisiones completas en orden de inserción). Medido contra el oráculo (DL-60..DL-135, `dr-0059..dr-0136`; fuzz `tools/parity/fuzz_wildcard_order.py`, resultado histórico del 2026-11-20, no repetido: 3 x 20 000 conjuntos sin diferencias; DL-132/133: con dos prefijos de igual `hashCode` gana el primero insertado). La fila siguió `partial` a la espera de Q-UTIL-21 y de la propuesta de #279; ambas aceptadas (Q-UTIL-21 el 2026-11-27).
 
 ---
 
@@ -1194,7 +1202,7 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 **Contrato observable.** `ReentrantGuard.withGuard(body)` ejecuta `body` bajo el lock reentrante y lo libera siempre.
 
 **Fuente.**
-- `actor/src/main/scala/org/apache/pekko/util/LockUtil.scala:16`
+- `actor/src/main/scala/org/apache/pekko/util/LockUtil.scala:16` (1.7.1; `ReentrantGuard` no existe en 2.0.0)
 
 **Condiciones.**
 - Libera el lock aunque `body` lance. Sin tests propios (SwitchSpec no la usa).
@@ -1219,7 +1227,7 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 
 ## AC-UTIL-016.1 — OptionVal (Option sin asignación)
 
-*unidad UTIL · visibilidad internal-required · analysis=extracted · impl=pending · validation=pending*
+*unidad UTIL · visibilidad internal-required · analysis=extracted · impl=done · validation=documented*
 
 **Contrato observable.** `OptionVal[+A]` es un *value class* (`extends AnyVal`) sobre `x: A` con `null` como ausencia, usado en todo el código interno (~cientos de usos, incluyendo Typed) para evitar la asignación de un `Some`. API: `apply`, `OptionVal.Some(x)` (extractor por nombre), `none`/`OptionVal.None`, `isEmpty`, `isDefined`, `getOrElse`, `toOption`, `contains`, `orNull`, `get`, `toString`. Efecto observable a preservar: la semántica de `Option` con `null` como `None`, `toString` y los errores de `get`.
 
@@ -1248,11 +1256,25 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 
 **Actualización P76 (2026-11-18, Pekko 2.0.0).** `OptionVal.scala` no cambió (`get` lanza `NoSuchElementException("OptionVal.None.get")`, `toString` `None`/`Some(x)`). Equivalente aceptado por Q-UTIL-11 (a): `Option<T>`; sin caso grabado (A1 no afirmada). Cierre pendiente de Q-UTIL-20.
 
+**Cierre 2026-11-28 (Q-UTIL-20 (a), aceptada): sin implementación propia, equivalencia documentada.** Sin tipo en Rust. Correspondencia (A1, caracterización leída de `:23-94`):
+
+| Pekko | Rust | Diferencia |
+|---|---|---|
+| `OptionVal(x)`, `OptionVal.Some(x)`, patrón `OptionVal.Some` | `Some(x)`, patrón `Some(x)` | `OptionVal(null)` es `None`; Rust no tiene `null`: la ausencia se escribe `None` |
+| `OptionVal.None`, `none` | `None` | - |
+| `isEmpty`, `isDefined` | `is_none()`, `is_some()` | - |
+| `getOrElse(d)` | `unwrap_or(d)` | - |
+| `toOption` | el propio valor | - |
+| `contains(x)` (falso si vacío) | `opt.as_ref() == Some(&x)` | - |
+| `orNull` | el propio `Option` | no hay `null` |
+| `get` (`NoSuchElementException("OptionVal.None.get")`) | `expect`/`unwrap` | panic en vez de excepción; el texto no se reproduce |
+| `toString` (`None`, `Some(x)`) | `{:?}` | `Debug` entrecomilla las cadenas |
+
 ---
 
 ## AC-UTIL-016.2 — ConstantFun (funciones constantes/identidad Scala y Java)
 
-*unidad UTIL · visibilidad internal-required · analysis=extracted · impl=pending · validation=pending*
+*unidad UTIL · visibilidad internal-required · analysis=extracted · impl=done · validation=documented*
 
 **Contrato observable.** Objeto interno con funciones reutilizables para evitar allocaciones: identidad Java/Scala, constantes (`zeroLong`, `oneLong`, `oneInt`, `anyToTrue`, `anyToFalse`, `unitToUnit`, `nullFun`), `any -> None`, `any -> unit`, `(a,b) -> None/unit/true`, `(a,b,c) -> unit/false/third`, `scalaAnyTwoEquals`, `javaAnyTwoEquals`, `javaCreatePairFunction`. Observable: el resultado de cada función y que `javaIdentityFunction` devuelve la **misma instancia** para cualquier `T`.
 
@@ -1284,11 +1306,27 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 
 **Actualización P76 (2026-11-18, Pekko 2.0.0).** `ConstantFun.scala` y `ConstantFunJavaTest` sin cambios de comportamiento. Equivalente aceptado por Q-UTIL-11 (a): `std::convert::identity` y closures; A1/A2 inobservables en Rust. Cierre pendiente de Q-UTIL-20.
 
+**Cierre 2026-11-28 (Q-UTIL-20 (a), aceptada): sin implementación propia, equivalencia documentada.** Sin módulo en Rust; cada uso se escribe en su sitio. Correspondencia (A3, leída de `:26-91`):
+
+| Pekko | Rust |
+|---|---|
+| `javaIdentityFunction`, `scalaIdentityFunction` | `std::convert::identity` (A1: sobre una referencia devuelve la misma referencia) |
+| `JavaPairFunction`, `javaCreatePairFunction` | closure `\|a, b\| (a, b)` |
+| `scalaAnyToNone`, `javaAnyToNone`, `scalaAnyTwoToNone` | closure que devuelve `None` |
+| `scalaAnyToUnit`, `scalaAnyTwoToUnit`, `scalaAnyThreeToUnit`, `unitToUnit` | closure que devuelve `()` |
+| `scalaAnyTwoToTrue`, `anyToTrue`, `anyToFalse`, `scalaAnyThreeToFalse` | closure que devuelve `true`/`false` |
+| `scalaAnyThreeToThird` | closure `\|_, _, c\| c` |
+| `scalaAnyTwoEquals`, `javaAnyTwoEquals` | `PartialEq::eq` |
+| `zeroLong`, `oneLong`, `oneInt` | closure que devuelve `0_i64`, `1_i64`, `1_i32` |
+| `nullFun` | closure que devuelve `None` (no hay `null`) |
+
+A1 (`fun.apply(value) == value` por referencia, ConstantFunJavaTest) **es observable** en Rust: `std::ptr::eq(std::convert::identity(&value), &value)`. Portada en `crates/rakka-actor/tests/constant_fun_spec.rs` (`identity_returns_the_very_value_it_was_given`): unitaria y de caracterización, no RED (la función es de la biblioteca estándar, así que pasa al escribirse; `cargo test -p rakka-actor --test constant_fun_spec`, 1 passed, 2026-11-28). A2 (la misma instancia de función para cualquier `T`) es identidad de objeto en la JVM y no tiene correspondencia: no se reproduce.
+
 ---
 
 ## AC-UTIL-016.3 — Collections (EmptyImmutableSeq, PartialImmutableValuesIterable)
 
-*unidad UTIL · visibilidad internal-required · analysis=extracted · impl=pending · validation=pending*
+*unidad UTIL · visibilidad internal-required · analysis=extracted · impl=partial · validation=oracle*
 
 **Contrato observable.** (1) `EmptyImmutableSeq` es una `immutable.Seq[Nothing]` vacía cuyo `apply(idx)` lanza `IndexOutOfBoundsException(idx.toString)` y cuyo `iterator.next()` lanza `NoSuchElementException("next on empty iterator")`. (2) `PartialImmutableValuesIterable[From, To]` es una vista inmutable que, dado un `valuesIterator: Iterator[From]`, una función parcial `isDefinedAt`/`apply`, itera sólo los valores para los que la función está definida; `size` y `foreach` se derivan del iterador.
 
@@ -1319,6 +1357,19 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 **Actualización P76 (2026-11-18, Pekko 2.0.0).** `EmptyImmutableSeq.iterator` es ahora `Iterator.empty` (`next on empty iterator` lo produce la biblioteca de Scala, no Pekko) y `apply(idx)` sigue lanzando `IndexOutOfBoundsException(idx.toString)`; `PartialImmutableValuesIterable` sigue igual (`NoSuchElementException("next")`); nuevo `Collections.IterableOps.collectToImmutableSeq` (`java.lang.Iterable` + función parcial -> `Seq`, equivalente `filter_map`; sin consumidores en main). Cierre pendiente de Q-UTIL-20 y de P04 (ByteIterator).
 
 **Actualización P04 (2026-11-18, Pekko 2.0.0).** El mensaje `next on empty iterator` que `ByteIterator` hereda de `Collections.EmptyImmutableSeq.iterator` (el `Iterator.empty` de Scala) queda medido y comparado: IT-01 (uc-0506), IT-09 (uc-0514), IT-11 (uc-0516), IT-R* (uc-0523..uc-0528). Rust lo da con `ByteIterator::next_byte`/`get_*` (`ByteStringError::NoSuchElement`). La fila sigue `partial` hasta que el Owner responda Q-UTIL-20.
+
+**2026-11-28 (Q-UTIL-20 (a), aceptada): equivalencia documentada; la fila sigue `partial`.** Falta: (1) la ficha pide cerrar `Collections` junto con ByteIterator (P04) y AC-UTIL-006.4 sigue `partial`; (2) los tests unitarios propios previstos arriba. Correspondencia (A1, caracterización):
+
+| Pekko | Rust | Diferencia |
+|---|---|---|
+| `EmptyImmutableSeq` (longitud 0) | slice vacío, `Vec::new()`, `std::iter::empty()` | - |
+| `EmptyImmutableSeq.apply(idx)` (`IndexOutOfBoundsException(idx)`) | `get(idx)` da `None` (indexar entra en panic) | sin excepción ni su texto |
+| `EmptyImmutableSeq.iterator.next()` | `Iterator::next` da `None` | donde llega a un usuario (`ByteIterator`) se reproduce con `ByteStringError::NoSuchElement`, texto `next on empty iterator` (uc-0506, uc-0514, uc-0516, uc-0523..uc-0528) |
+| `PartialImmutableValuesIterable.iterator` (perezoso, un cursor por llamada) | `filter_map` sobre un iterador nuevo de los valores | `next` agotado da `None` en vez de `NoSuchElementException("next")` |
+| `size` (calculado una vez), `foreach` | `count()`, `for_each` | `count()` no memoriza; sin efecto sobre una vista inmutable |
+| `collectToImmutableSeq(pf)` | `filter_map(..).collect::<Vec<_>>()` | - |
+
+AC-UTIL-006.4 sigue `partial` por Q-UTIL-24 (`++` entre iteradores).
 
 ---
 
@@ -1801,12 +1852,13 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 
 **Decisiones.** Ninguna.
 
+**Actualización 2026-11-29 (Pekko 2.0.0).** El consumidor que escribe el texto es `RemoteActorRefProvider.scala:491`, no `LocalActorRefProvider`; el adaptador Typed lo reconoce por prefijo (`ActorRefFactoryAdapter.scala:53,67`). Rust: `util::error_messages::REMOTE_DEPLOYMENT_CONFIG_ERROR_PREFIX`; caso uc-0568.
 
 ---
 
 ## AC-UTIL-016.18 — Unused (marcador `@unused` para parámetros no usados)
 
-*unidad UTIL · visibilidad internal-required · analysis=extracted · impl=pending · validation=pending*
+*unidad UTIL · visibilidad internal-required · analysis=extracted · impl=done · validation=documented*
 
 **Contrato observable.** `private[pekko] class unused extends deprecated("unused", "")` (con `@nowarn("msg=deprecated")`): anotación interna que suprime el aviso de parámetro no usado cuando el parámetro es necesario por compatibilidad binaria u otro motivo (`-Ywarn-unused`) y avisa si se **usa** un parámetro marcado. No tiene efecto en tiempo de ejecución.
 
@@ -1829,6 +1881,8 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 
 
 **Actualización P76 (2026-11-18, Pekko 2.0.0).** `Unused.scala` está eliminado en 2.0.0: eliminado en 2.0.0 (no es exclusión). El efecto lo cubre `_nombre` y `cargo clippy -- -D warnings`. Cierre pendiente de Q-UTIL-20.
+
+**Cierre 2026-11-28 (Q-UTIL-20 (a), aceptada): ELIMINADO EN 2.0.0, sin implementación propia.** `@unused` sobre un parámetro corresponde al prefijo `_` (o `#[allow(unused_variables)]`): no hay aviso por no usarlo y no hay efecto en ejecución. Diferencia: la anotación de Pekko, al extender `deprecated`, avisa si el parámetro marcado se usa; Rust no avisa por defecto al usar un `_nombre`.
 
 ---
 
@@ -2031,7 +2085,7 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 
 ## AC-UTIL-018.1 — FutureConverters (CompletionStage <-> Future)
 
-*unidad UTIL · visibilidad internal-required · analysis=extracted · impl=pending · validation=pending*
+*unidad UTIL · visibilidad internal-required · analysis=extracted · impl=done · validation=documented*
 
 **Contrato observable.** `FutureConverters.asJava(Future[T]): CompletionStage[T]` y `asScala(CompletionStage[T]): Future[T]` (más extensiones `FutureOps.asJava` y `CompletionStageOps.asScala`). En Scala 2.13/3 delegan en `scala.jdk.javaapi.FutureConverters`; en 2.12 existe una implementación propia (`scala-2.12/.../FutureConverters.scala`, no relevante para el árbol 2.13). Son la frontera Java/Scala de `ask`, `Patterns` y `CoordinatedShutdown` (Java API).
 
@@ -2061,12 +2115,14 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 
 **Actualización P77 (2026-11-18, Pekko 2.0.0).** `util/FutureConverters.scala` y `JavaConverterScala3InlineTest.java` están eliminados en 2.0.0 (MiMa `future-converters.excludes`: se usa `scala.jdk.javaapi.FutureConverters`): eliminado en 2.0.0, no es exclusión. Equivalente aceptado por Q-UTIL-11 y Q-X-4 (A): un único `Future` de Rust; sin tipo ni caso grabado (A1 es una prueba de compilación, A2 delega en la biblioteca). Cierre pendiente de Q-UTIL-27.
 
+**Cierre 2026-11-28 (Q-UTIL-27 (a), aceptada): ELIMINADO EN 2.0.0, no implementado.** `asJava`/`asScala` no tienen contraparte: una API que en Pekko devuelve `CompletionStage` o `Future` devuelve en rakka el único `Future` de Rust.
+
 
 ---
 
 ## AC-UTIL-018.2 — OptionConverters / FunctionConverters / JavaDurationConverters
 
-*unidad UTIL · visibilidad internal-required · analysis=extracted · impl=partial · validation=oracle*
+*unidad UTIL · visibilidad internal-required · analysis=extracted · impl=done · validation=oracle*
 
 **Contrato observable.** (a) `OptionConverters`: `toScala(Optional|OptionalDouble|OptionalInt|OptionalLong)` y `toJava(Option)`, más `RichOptional/RichOption/RichOptionalDouble/Int/Long` (`toScala`, `toJava`, `toJavaPrimitive`, `toJavaGeneric`); en 2.13+ delegan en `scala.jdk`. (b) `FunctionConverters` hereda de `Priority0FunctionExtensions` (2.13+). (c) `JavaDurationConverters`: `asFiniteDuration(JDuration)`, `JDuration.asScala = Duration.fromNanos(self.toNanos)` y `Duration.asJava = JDuration.ofNanos(self.toNanos)`; es lo que usa `Timeout.create` (AC-UTIL-001).
 
@@ -2097,12 +2153,14 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 
 **Actualización P77 (2026-11-18, Pekko 2.0.0).** `OptionConverters`, `FunctionConverters` y `JavaDurationConverters` están eliminados en 2.0.0 (MiMa `javaapi-option`, `function-converters`, `java-duration-converters`); `Timeout.create(java.time.Duration)` usa `scala.jdk.DurationConverters.toScala` (`FiniteDuration(seconds, SECONDS)` si no hay nanos; `seconds*1e9+nanos` si caben en un `Long`, si no `IllegalArgumentException("Java duration PT...S cannot be expressed as a Scala duration")`). Medido en los casos grabados uc-0537..uc-0549 (FR-DUR-01..13) y TO-NEG-04/05; `TryFrom<std::time::Duration> for Timeout` ya los reproducía (caracterización). Sin cubrir: Timeout -> `java.time.Duration` (`toJava`, usada por Actor.scala:158, AbstractActor.scala:173, CachePolicy.scala:33, OptimalSizeExploringResizer.scala:273: filas de otras unidades) e `Optional*`/`FunctionConverters` (equivalente `Option<T>`/closures, sin caso). Estado reconciliado: impl=partial, validation=oracle. Cierre pendiente de Q-UTIL-27.
 
+**Cierre 2026-11-28 (Q-UTIL-27 (a), aceptada): conversores ELIMINADOS EN 2.0.0, no implementados.** `Optional*`/`Option` corresponde a `Option<T>`; las conversiones de funciones no aplican a closures. `Timeout.create(java.time.Duration)` (A3) es `TryFrom<std::time::Duration> for Timeout`, que pertenece a AC-UTIL-001 y queda en sus casos grabados. **Corrección sobre `toJava`:** no hay conversión Timeout -> duración Java. `util/Timeout.scala` 2.0.0 no tiene `toJava`, y `Actor.scala:158`, `AbstractActor.scala:173`, `io/dns/CachePolicy.scala:33` y `OptimalSizeExploringResizer.scala:273` (que el párrafo P77 anterior daba como usos desde `Timeout`) convierten un `FiniteDuration`. Esta fila no deja nada pendiente a otras filas. La ficha de Q-UTIL-27 repite esa premisa errónea; la decisión del Owner no se edita.
+
 
 ---
 
 ## AC-UTIL-018.3 — ccompat (JavaConverters, Factory) y compat.Future/PartialFunction (shims de Scala 2.12/2.13)
 
-*unidad UTIL · visibilidad internal-required · analysis=extracted · impl=pending · validation=pending*
+*unidad UTIL · visibilidad internal-required · analysis=extracted · impl=done · validation=documented*
 
 **Contrato observable.** Shims para compilar el mismo código contra Scala 2.12, 2.13 y 3: `util.ccompat` (alias `Factory`, objeto `JavaConverters` con `AsJavaExtensions`/`AsScalaExtensions`, y la anotación `ccompatUsedUntil213`), `compat.Future` (`fold`, `reduce`, `find` sobre `IterableOnce[Future[T]]`/`immutable.Iterable[Future[T]]`, delegando en `Future.foldLeft/reduceLeft/find`) y `compat.PartialFunction` (sólo en 2.12). Sin comportamiento propio observable.
 
@@ -2131,6 +2189,8 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 **Decisiones.** Q-UTIL-11.
 
 **Actualización P77 (2026-11-18, Pekko 2.0.0).** `util/ccompat/*` y `compat/Future` están eliminados en 2.0.0 (MiMa `remove-scala-2.12-support.excludes`): eliminado en 2.0.0, no es exclusión (respuesta del Owner a Q-UTIL-11, 2026-11-18). Sin tipo ni caso; `fold/reduce/find` sobre futuros se valida en sus consumidores (AC-DSP-017.2). Cierre pendiente de Q-UTIL-27.
+
+**Cierre 2026-11-28 (Q-UTIL-27 (a), aceptada): ELIMINADO EN 2.0.0, no implementado.** Sin tipos ni funciones en rakka. Corrección a los párrafos anteriores: `compat.Future` ya no existe y no queda nada que validar en consumidores; AC-DSP-017.2 cubre los ayudantes Java `dispatch.Futures` y `CompletionStages`, no `compat.Future`.
 
 
 ---
@@ -2204,7 +2264,7 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 
 ## AC-UTIL-019 — Anotaciones de API: ApiMayChange, DoNotInherit, InternalApi, InternalStableApi
 
-*unidad UTIL · visibilidad public · analysis=extracted · impl=pending · validation=pending*
+*unidad UTIL · visibilidad public · analysis=extracted · impl=done · validation=documented*
 
 **Contrato observable.** Cuatro anotaciones Java con retención `CLASS` (legibles por MiMa, no en tiempo de ejecución) que documentan la estabilidad de la API: `@ApiMayChange(issue = "")` (evoluciona hacia estable; puede cambiar en una versión de parche sin aviso), `@DoNotInherit` (sólo para tipos; no extender fuera de Pekko), `@InternalApi` (interno, puede cambiar sin aviso; el scaladoc debe empezar por `INTERNAL API`), `@InternalStableApi` (interno pero usado entre módulos de Pekko, no cambiar sin considerar usos externos). Efecto observable: ninguno en tiempo de ejecución; la compatibilidad binaria que protegen la comprueba MiMa (AC-UTIL-021).
 
@@ -2232,6 +2292,23 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 
 
 **Actualización P76 (2026-11-18, Pekko 2.0.0).** Las cuatro anotaciones no cambiaron en 2.0.0 (`@Documented`, `@Retention(CLASS)`; `@Target` método/constructor/campo/tipo/paquete salvo `DoNotInherit` sólo tipo). Equivalente aceptado por Q-UTIL-11 (a); `cargo-semver-checks` entra en los gates desde el primer release (AGENTS.md). Cierre pendiente de Q-UTIL-20.
+
+**2026-11-28 (Q-UTIL-20 (a), aceptada): correspondencia documentada; la fila sigue `partial`.** Es una convención para el código de rakka, no un tipo:
+
+| Anotación de Pekko | En rakka | Diferencia |
+|---|---|---|
+| `@InternalApi` | `pub(crate)`; entre crates, `#[doc(hidden)] pub` | el elemento no aparece en la documentación pública (Pekko lo documenta como `INTERNAL API`) |
+| `@InternalStableApi` | `#[doc(hidden)] pub` | la estabilidad entre módulos no la comprueba el compilador |
+| `@DoNotInherit` (sólo tipos) | trait sellado (`mod private { pub trait Sealed {} }`) | lo impide el compilador, no sólo lo documenta |
+| `@ApiMayChange` | nota en el rustdoc del elemento (o feature `unstable`) | sin marcador legible por herramientas |
+
+La retención `CLASS` (A1: la lee MiMa, no el programa) corresponde a `cargo semver-checks`, que entra en los gates desde el primer release (AC-UTIL-021 sigue abierta hasta entonces).
+
+Falta para cerrar: (1) `util::frequency_sketch`, `util::recency_list` y `util::token_bucket` son módulos públicos sin `#[doc(hidden)]` aunque en Pekko son INTERNAL API (lista no exhaustiva: falta la revisión completa); (2) la revisión de la API pública (`cargo doc`) por el Owner; (3) `cargo semver-checks` en los gates.
+
+**2026-11-29: (1) cumplida; (2), la revisión con `cargo doc`, hecha por el implementador y por una revisión independiente de la API pública sobre `a726e62e` (`docs/evidence/api-review-util-019.md`: sin hallazgos altos ni medios; posterior al merge de #541, cuando esta frase se escribió antes de que constara). La revisión por el Owner al cerrar cada crate sigue pendiente: es un paso del cierre del crate, posterior al de sus filas, y Q-UTIL-20 (a) acepta cerrar esta fila con la correspondencia documentada; la fila pasa a `done` (`documented`).** Revisión completa, casos límite y matriz de trazabilidad en `docs/evidence/api-markers-util-019.md`; `check.py` vigila las declaraciones marcadas. Los `@DoNotInherit` portados son structs o enums (cerrados sin trait sellado). (3) queda en AC-UTIL-021. La revisión independiente era condición del merge: no se cumplió al mergear #541 y la satisface la revisión posterior sobre `a726e62e`.
+
+Desviación deliberada de la correspondencia: ningún elemento interno cambia de visibilidad; todos quedan `#[doc(hidden)] pub`, para no romper a sus consumidores.
 
 ---
 
@@ -2304,7 +2381,7 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 
 ## AC-UTIL-022 — UnsynchronizedByteArrayInputStream, ByteStringInputStream y ByteBufferCleaner
 
-*unidad UTIL · visibilidad internal-required · analysis=extracted · impl=pending · validation=pending*
+*unidad UTIL · visibilidad internal-required · analysis=extracted · impl=partial · validation=oracle+spec*
 
 **Contrato observable.** `UnsynchronizedByteArrayInputStream` (copiada de commons-io): `InputStream` sobre un array con `mark/reset` y sin sincronización. `ByteBufferCleaner`: libera explícitamente `ByteBuffer`s directos (`clean`, `isSupported`). Los adaptadores de `ByteString` están en AC-UTIL-006.5.
 
@@ -2343,6 +2420,8 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 
 
 **Actualización P04 (2026-11-18, Pekko 2.0.0).** `UnsynchronizedByteArrayInputStream.skip(n)` ya no avanza el `n` completo: avanza `min(n, restante)` y devuelve ese número (`skip(2^40)` no lanza `ArithmeticException`; ST-03), `available` nunca es negativo, y el constructor con rango usa aritmética long; nuevos `readAllBytes`, `readNBytes`, `skipNBytes` (EOFException) y `transferTo` (ST-06). Texto de `read` con rango inválido: `Range [off, off + len) out of bounds for length n`. `ByteBufferCleaner` es privada del paquete y no se mide; Q-UTIL-25 propuesta; fila `partial`. Casos uc-0530..uc-0536.
+
+**Actualización 2026-11-29.** ByteBufferCleaner: propósito satisfecho por `Drop` (Q-UTIL-25), con pruebas. Casos uc-0569..uc-0572. Sigue `partial`: Q-UTIL-31 (proposed). En 2.0.0 `ByteBufferCleaner` ya no tiene la variante Java 8.
 
 ---
 
@@ -2590,7 +2669,20 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 
 ---
 
-**Actualización P07 (2026-11-18, Pekko 2.0.0).** Rust: `Config::parse_string`, `with_fallback`, `resolve`, `default_reference` (reference.conf embebido) y `Config::load(ruta)` (Q-CFG-6 (a): application.conf configurable sobre el reference embebido). Casos grabados KEY (308 claves de los reference.conf de actor y actor-typed) y SUB/FB/REF. Queda `partial`: Q-CFG-14 (includes con classpath) y Q-CFG-16 (variables con prefijo) propuestas; Q-CFG-15 (propuesta): descripción de origen en los mensajes de error y en el render; la ruta de archivo no está medida; y `Config::load` (A5) no tiene caso grabado contra el oráculo.
+**Actualización P07 (2026-11-18, Pekko 2.0.0).** Rust: `Config::parse_string`, `with_fallback`, `resolve`, `default_reference` (reference.conf embebido) y `Config::load(ruta)` (Q-CFG-6 (a): application.conf configurable sobre el reference embebido). Casos grabados KEY (308 claves de los reference.conf de actor y actor-typed) y SUB/FB/REF. Queda `partial`: Q-CFG-14 (includes con classpath) y Q-CFG-16 (variables con prefijo) propuestas; Q-CFG-15 (aceptada con cambios 2026-11-28, antes propuesta; origen de entorno y de archivo pendiente): descripción de origen en los mensajes de error y en el render; la ruta de archivo no está medida; y `Config::load` (A5) no tiene caso grabado contra el oráculo.
+
+**Actualización 2026-11-28 (Q-CFG-15 (a), aceptada con cambios): reparto de la verificación de archivos entre esta fila y AC-UTIL-002.5, sin eliminar criterios.** Esta fila es dueña del origen de archivo **al cargar y en los errores**; el render es de AC-UTIL-002.5 (A3).
+- A6 un valor leído de un archivo de aplicación conserva su origen, y los errores sobre él (getters, resolución, `check_valid`) lo dicen como Typesafe Config 1.4.9 (`<ruta>: <línea>`): **pendiente** (hoy `String: <línea>`; sin medir). Cubre la parte de archivo que las notas de AC-CFG-017.* y AC-CFG-019 describen como "la ruta de archivo no está medida"; AC-CFG-019 la sigue exigiendo; AC-CFG-017.* ya no (ver abajo).
+- El origen de texto está en casos grabados; el de variable de entorno en errores sigue pendiente en AC-CFG-017.1-.5, 017.7 y 019.
+
+**Actualización 2026-11-28 (instrucción del Owner en la sesión): origen de archivo de CFG-017.** «Autorizo que AC-CFG-001 sea responsable de la verificación del origen de archivos correspondiente a CFG-017, preservando todos los criterios de aceptación, la trazabilidad y la evidencia requerida. No autoriza cerrar anticipadamente comportamientos no implementados ni contabilizar dos veces el mismo contrato.» A6 incluye, y sólo aquí se cuentan, estas aserciones; cada una exige que el valor venga de un archivo, el texto `<ruta>: <línea>` medido con el oráculo (caso grabado) y el mismo texto en Rust. Todas **pendientes**:
+- A6.1 (de AC-CFG-017.1) errores de resolución: sustitución requerida ausente, ciclo y concatenación imposible (incluida la de `+=`).
+- A6.2 (de AC-CFG-017.2) `BadValue` de `getDuration`.
+- A6.3 (de AC-CFG-017.3) `BadValue` de `getBytes`/`getMemorySize`.
+- A6.4 (de AC-CFG-017.4) `WrongType` de `getBoolean`.
+- A6.5 (de AC-CFG-017.5) error de un getter sobre los literales que Pekko interpreta (`infinite`, `unlimited`, ...).
+- A6.7 (de AC-CFG-017.7) errores de getters tipados y de listas: `Missing`, `WrongType`, `Null`.
+- AC-CFG-017.6 no tenía criterio de origen de archivo: no cambia.
 
 ## AC-CFG-002 — ActorSystem.Settings: lectura fail-fast de todas las claves pekko.* al crear el sistema
 
@@ -2634,7 +2726,7 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 
 ---
 
-**Actualización P08 (2026-11-19, Pekko 2.0.0).** Rust: `config::Settings::new(name, Config)` (`config/settings.rs`): `check_valid` contra `Config::default_reference()` sin `pekko.actor.internal-dispatcher` (AC-CFG-019), lectura de las claves en el orden del constructor Scala y primer error; el resultado de `Settings::new` coincide con `new ActorSystem.Settings(..)` de Pekko 2.0.0 en 213 casos grabados `cs-*` (SET-DEFAULT, SET-A9, SET-PROVIDER, SET-SCHEDULER, SET-VNF, SET-VERSION, SET-INVALID): A1, A2, A4..A8 y A10 y los valores por defecto de A9; los de A3 (scheduler) los dan los casos KEY de P07. Queda `partial`: Q-CFG-15 (propuesta) afecta a los textos de error con `String: N` y a `toString`; Q-CFG-18 y Q-CFG-19 (propuestas): texto de `expecting: object with keys [..]` y origen de una clave ausente sin grabar, y reference contra el que se valida; `ActorSystem::create_with_settings` aún no recibe estos `Settings` (AC-SYS); `ProviderSelection` es AC-CFG-008; A9 pertenece a AC-DSP/AC-MBX.
+**Actualización P08 (2026-11-19, Pekko 2.0.0).** Rust: `config::Settings::new(name, Config)` (`config/settings.rs`): `check_valid` contra `Config::default_reference()` sin `pekko.actor.internal-dispatcher` (AC-CFG-019), lectura de las claves en el orden del constructor Scala y primer error; el resultado de `Settings::new` coincide con `new ActorSystem.Settings(..)` de Pekko 2.0.0 en 213 casos grabados `cs-*` (SET-DEFAULT, SET-A9, SET-PROVIDER, SET-SCHEDULER, SET-VNF, SET-VERSION, SET-INVALID): A1, A2, A4..A8 y A10 y los valores por defecto de A9; los de A3 (scheduler) los dan los casos KEY de P07. Queda `partial`: Q-CFG-15 (aceptada con cambios 2026-11-28, antes propuesta; origen de entorno y de archivo pendiente) afecta a los textos de error con `String: N` y a `toString`; Q-CFG-18 y Q-CFG-19 (propuestas): texto de `expecting: object with keys [..]` y origen de una clave ausente sin grabar, y reference contra el que se valida; `ActorSystem::create_with_settings` aún no recibe estos `Settings` (AC-SYS); `ProviderSelection` es AC-CFG-008; A9 pertenece a AC-DSP/AC-MBX.
 
 ## AC-CFG-003 — Chequeo pekko.version vs versión del binario
 
@@ -2663,7 +2755,7 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 - A1 `getString("pekko.version") == ActorSystem.Version` en la config por defecto: ConfigSpec.scala:41-42.
 - A2 el mensaje de error y la condición de fallo: derivadas del código ActorSystem.scala:485-487 (*no afirmadas por spec*).
 
-**Oráculo.** No aplica: la versión es del build.
+**Oráculo.** Casos `cs-0156..` (SET-VERSION, `new ActorSystem.Settings(..)`) y `cs-0214..cs-0231` (`SystemFromConfigOracle.java`: `ActorSystem.create(name, config)` real).
 
 **Decisiones.** Q-CFG-5.
 
@@ -2673,6 +2765,8 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 **Actualización P07 (2026-11-18, Pekko 2.0.0).** Rust: `config::check_pekko_version` (mensaje `Pekko JAR version [..] does not match the provided config version [..]`; `pekko.version` = 2.0.0 por Q-CFG-5 (a)) probado con tests unitarios; sin caso grabado (el oráculo no crea un ActorSystem aquí). Queda `partial`: sin caso grabado contra el oráculo (la condición del build no es observable en él); sólo tests unitarios.
 
 **Actualización P08 (2026-11-19, Pekko 2.0.0).** Rust: `Settings::new` comprueba la versión como último paso (`check_pekko_version`, después de la combinación de coordinated-shutdown y de `virtual-nodes-factor`); casos grabados cs-* SET-VERSION (cinco con `ConfigurationException` o la versión correcta, sin descripción de origen) y SET-DEFAULT (A1) contra `new ActorSystem.Settings(..)` de Pekko 2.0.0: A1 y A2 cubiertas. No cambia de estado (`partial`): `ActorSystem::create_with_settings` aún no construye estos `Settings` (AC-SYS).
+
+**Actualización system-from-config (2026-11-28).** `ActorSystem::create_from_config` (Q-SYS-7 (a), aceptada) construye los `Settings` y el sistema no arranca; `cs-0214..cs-0231` cubren A1, A2, la condición de fallo y su orden (último chequeo de `Settings`; el nombre va antes). `done`.
 
 ## AC-CFG-004 — Claves de logging: loggers, logging-filter, loggers-dispatcher, logger-startup-timeout, loglevel, stdout-loglevel, log-config-on-start
 
@@ -2712,7 +2806,7 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 
 ---
 
-**Actualización P08 (2026-11-19, Pekko 2.0.0).** Rust: campos `log_level`, `stdout_log_level`, `loggers`, `loggers_dispatcher`, `logging_filter`, `logger_start_timeout`, `log_config_on_start` de `Settings`; casos grabados cs-* SET-DEFAULT, SET-LOG, SET-TO logger-startup-timeout (A1, A6). Queda `partial`: A2..A5 (LoggerSpec) necesitan los loggers como actores (AC-EVT-011/016, Q-X-7), sin implementar; Q-CFG-15 (propuesta) afecta a los textos de error grabados (`String: N`).
+**Actualización P08 (2026-11-19, Pekko 2.0.0).** Rust: campos `log_level`, `stdout_log_level`, `loggers`, `loggers_dispatcher`, `logging_filter`, `logger_start_timeout`, `log_config_on_start` de `Settings`; casos grabados cs-* SET-DEFAULT, SET-LOG, SET-TO logger-startup-timeout (A1, A6). Queda `partial`: A2..A5 (LoggerSpec) necesitan los loggers como actores (AC-EVT-011/016, Q-X-7), sin implementar; Q-CFG-15 (aceptada con cambios 2026-11-28, antes propuesta; origen de entorno y de archivo pendiente) afecta a los textos de error grabados (`String: N`).
 
 ## AC-CFG-005 — Claves de dead letters: log-dead-letters (on/off/N), log-dead-letters-during-shutdown, log-dead-letters-suspend-duration
 
@@ -2747,7 +2841,7 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 
 ---
 
-**Actualización P08 (2026-11-19, Pekko 2.0.0).** Rust: `Settings::log_dead_letters` (i32 de Pekko: `off`/`false` 0, `on`/`true` `i32::MAX`, otro `getInt`), `log_dead_letters_during_shutdown` y `SuspendDuration::{Infinite, Finite}`; casos grabados cs-* SET-LDL (23), SET-LDSD (25), SET-LDDS (8): A1 y A3. Hallazgo: `log-dead-letters = true`/`false` sin comillas no pasa `checkValid` (el reference tiene un número: `ValidationFailed`); `on`/`off` y `"true"` sí. Queda `partial`: A2 (DeadLetterSuspensionSpec) necesita el log de dead letters (AC-EVT-009); Q-CFG-15 (propuesta) afecta a los textos de error grabados.
+**Actualización P08 (2026-11-19, Pekko 2.0.0).** Rust: `Settings::log_dead_letters` (i32 de Pekko: `off`/`false` 0, `on`/`true` `i32::MAX`, otro `getInt`), `log_dead_letters_during_shutdown` y `SuspendDuration::{Infinite, Finite}`; casos grabados cs-* SET-LDL (23), SET-LDSD (25), SET-LDDS (8): A1 y A3. Hallazgo: `log-dead-letters = true`/`false` sin comillas no pasa `checkValid` (el reference tiene un número: `ValidationFailed`); `on`/`off` y `"true"` sí. Queda `partial`: A2 (DeadLetterSuspensionSpec) necesita el log de dead letters (AC-EVT-009); Q-CFG-15 (aceptada con cambios 2026-11-28, antes propuesta; origen de entorno y de archivo pendiente) afecta a los textos de error grabados.
 
 ## AC-CFG-006 — Claves de extensiones: library-extensions y extensions
 
@@ -2783,7 +2877,7 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 
 ---
 
-**Actualización P08 (2026-11-19, Pekko 2.0.0).** Rust: `Settings::extension_names` (biblioteca primero, luego las del usuario, sin el `$` de objeto Scala y sin repetidos, Q-CFG-8 (b)) con tests unitarios; casos grabados cs-* SET-EXT (las listas que Pekko lee de `pekko.library-extensions` y `pekko.extensions`, incluido `+=`). Queda `partial`: A1..A5 (ExtensionSpec) necesitan el cargador de extensiones (AC-EXT-003) y el registro de fábricas (Q-X-2), sin implementar; Q-CFG-15 (propuesta) afecta a un texto de error grabado.
+**Actualización P08 (2026-11-19, Pekko 2.0.0).** Rust: `Settings::extension_names` (biblioteca primero, luego las del usuario, sin el `$` de objeto Scala y sin repetidos, Q-CFG-8 (b)) con tests unitarios; casos grabados cs-* SET-EXT (las listas que Pekko lee de `pekko.library-extensions` y `pekko.extensions`, incluido `+=`). Queda `partial`: A1..A5 (ExtensionSpec) necesitan el cargador de extensiones (AC-EXT-003) y el registro de fábricas (Q-X-2), sin implementar; Q-CFG-15 (aceptada con cambios 2026-11-28, antes propuesta; origen de entorno y de archivo pendiente) afecta a un texto de error grabado.
 
 ## AC-CFG-007 — Claves JVM: daemonic, jvm-exit-on-fatal-error, jvm-shutdown-hooks, fail-mixed-versions, java-flight-recorder.enabled, home
 
@@ -2818,7 +2912,7 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 
 ---
 
-**Actualización P08 (2026-11-19, Pekko 2.0.0).** Rust: `Settings::{daemonicity, jvm_exit_on_fatal_error, jvm_shutdown_hooks, fail_mixed_versions, home}` aceptadas y guardadas sin efecto (Q-CFG-7 (a)); casos grabados cs-* SET-JVM y SET-HOME: A1 y A3 (`home`). `java-flight-recorder.enabled` no lo lee `Settings` en Pekko (lo lee FlightRecorderLoader, AC-UTIL-016.11). Queda `partial`: A2 (hooks de JVM, CoordinatedShutdownSpec) pertenece a AC-CS-007; Q-CFG-15 (propuesta) afecta a los textos de error grabados.
+**Actualización P08 (2026-11-19, Pekko 2.0.0).** Rust: `Settings::{daemonicity, jvm_exit_on_fatal_error, jvm_shutdown_hooks, fail_mixed_versions, home}` aceptadas y guardadas sin efecto (Q-CFG-7 (a)); casos grabados cs-* SET-JVM y SET-HOME: A1 y A3 (`home`). `java-flight-recorder.enabled` no lo lee `Settings` en Pekko (lo lee FlightRecorderLoader, AC-UTIL-016.11). Queda `partial`: A2 (hooks de JVM, CoordinatedShutdownSpec) pertenece a AC-CS-007; Q-CFG-15 (aceptada con cambios 2026-11-28, antes propuesta; origen de entorno y de archivo pendiente) afecta a los textos de error grabados.
 
 ## AC-CFG-008 — pekko.actor.provider y ProviderSelection (local | remote | cluster | FQCN)
 
@@ -2861,7 +2955,7 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 
 ## AC-CFG-009 — guardian-supervisor-strategy, creation-timeout, unstarted-push-timeout, typed.timeout
 
-*unidad CFG · visibilidad public · analysis=extracted · impl=pending · validation=pending*
+*unidad CFG · visibilidad public · analysis=extracted · impl=partial · validation=oracle*
 
 **Contrato observable.** `guardian-supervisor-strategy` (FQCN de un SupervisorStrategyConfigurator), `creation-timeout`, `unstarted-push-timeout` y `typed.timeout`.
 
@@ -2895,7 +2989,9 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 
 ---
 
-**Actualización P08 (2026-11-19, Pekko 2.0.0).** Rust: `Settings::{supervisor_strategy_class, creation_timeout, unstarted_push_timeout}` (el nombre del configurador se resuelve por registro, Q-X-2); casos grabados cs-* SET-GUARDIAN y SET-TO (A1, A3). ⚠ `pekko.actor.typed.timeout` no existe en 2.0.0 (TypedActor se eliminó: ni `reference.conf` ni los casos KEY de P07 la tienen), la parte `typed.timeout` del contrato no aplica. Queda `partial`: A2 (StoppingSupervisorStrategy en el guardián, ActorSystemSpec) necesita el sistema con guardianes configurables (AC-SUP-014, AC-REF-020); Q-CFG-15 (propuesta) afecta a los textos de error grabados.
+**Actualización P08 (2026-11-19, Pekko 2.0.0).** Rust: `Settings::{supervisor_strategy_class, creation_timeout, unstarted_push_timeout}` (el nombre del configurador se resuelve por registro, Q-X-2); casos grabados cs-* SET-GUARDIAN y SET-TO (A1, A3). ⚠ `pekko.actor.typed.timeout` no existe en 2.0.0 (TypedActor se eliminó: ni `reference.conf` ni los casos KEY de P07 la tienen), la parte `typed.timeout` del contrato no aplica. Queda `partial`: A2 (StoppingSupervisorStrategy en el guardián, ActorSystemSpec) necesita el sistema con guardianes configurables (AC-SUP-014, AC-REF-020); Q-CFG-15 (aceptada con cambios 2026-11-28, antes propuesta; origen de entorno y de archivo pendiente) afecta a los textos de error grabados.
+
+**Nota 2026-11-29.** Superado lo anterior sobre A2: caso `gs-stop-spec` y `tests/classic_guardian_strategy.rs`. Q-CFG-15: el origen de entorno está implementado (`docs/evidence/config-env-origin.md`); el de archivo es de AC-CFG-001. La fila sigue `partial`.
 
 ## AC-CFG-010 — serialize-messages, serialize-creators, no-serialization-verification-needed-class-prefix
 
@@ -2936,7 +3032,7 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 
 ---
 
-**Actualización P08 (2026-11-19, Pekko 2.0.0).** Rust: `Settings::{allow_java_serialization, serialize_all_messages, serialize_all_creators, no_serialization_verification_needed_class_prefix}`; casos grabados cs-* SET-SER. Q-CFG-11 (aceptada con cambios): con `serialize-messages` o `serialize-creators` en `on`, `Settings::new` falla con `ConfigurationException` (Pekko las acepta: los tres casos SET-SER `on` del oráculo no se comparan, quedan en `PENDING` con su motivo; tests unitarios); el texto del error es Q-CFG-17 (propuesta). Queda `partial`: A1..A6 (DispatchSpec, SerializeSpec) necesitan AC-SER; Q-CFG-15 (propuesta) afecta a los textos de error grabados.
+**Actualización P08 (2026-11-19, Pekko 2.0.0).** Rust: `Settings::{allow_java_serialization, serialize_all_messages, serialize_all_creators, no_serialization_verification_needed_class_prefix}`; casos grabados cs-* SET-SER. Q-CFG-11 (aceptada con cambios): con `serialize-messages` o `serialize-creators` en `on`, `Settings::new` falla con `ConfigurationException` (Pekko las acepta: los tres casos SET-SER `on` del oráculo no se comparan, quedan en `PENDING` con su motivo; tests unitarios); el texto del error es Q-CFG-17 (propuesta). Queda `partial`: A1..A6 (DispatchSpec, SerializeSpec) necesitan AC-SER; Q-CFG-15 (aceptada con cambios 2026-11-28, antes propuesta; origen de entorno y de archivo pendiente) afecta a los textos de error grabados.
 
 ## AC-CFG-011 — pekko.actor.debug: receive, autoreceive, lifecycle, fsm, event-stream, unhandled, router-misconfiguration
 
@@ -2981,7 +3077,7 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 
 ---
 
-**Actualización P08 (2026-11-19, Pekko 2.0.0).** Rust: los siete campos de depuración de `Settings` (`add_logging_receive`, `debug_auto_receive`, `debug_lifecycle`, `fsm_debug_event`, `debug_event_stream`, `debug_unhandled_message`, `debug_router_misconfiguration`); casos grabados cs-* SET-DEBUG (una bandera por caso y las siete): A1. Queda `partial`: A2..A5 (LoggingReceiveSpec) y A6 viven en los componentes que emiten los eventos (AC-EVT-019, AC-CELL, AC-DW, AC-FSM), sin implementar; Q-CFG-15 (propuesta) afecta a un texto de error grabado.
+**Actualización P08 (2026-11-19, Pekko 2.0.0).** Rust: los siete campos de depuración de `Settings` (`add_logging_receive`, `debug_auto_receive`, `debug_lifecycle`, `fsm_debug_event`, `debug_event_stream`, `debug_unhandled_message`, `debug_router_misconfiguration`); casos grabados cs-* SET-DEBUG (una bandera por caso y las siete): A1. Queda `partial`: A2..A5 (LoggingReceiveSpec) y A6 viven en los componentes que emiten los eventos (AC-EVT-019, AC-CELL, AC-DW, AC-FSM), sin implementar; Q-CFG-15 (aceptada con cambios 2026-11-28, antes propuesta; origen de entorno y de archivo pendiente) afecta a un texto de error grabado.
 
 ## AC-CFG-012.1 — Parseo de pekko.actor.deployment: Config por entrada con fallback a `default`, dispatcher y mailbox
 
@@ -3048,10 +3144,13 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 
 **Oráculo.** Sí: `oracle/run.sh deployer-ids|deployer-all|deployer-case` (`DeployerOracle.java`, 60 ids: 58 guiones `DL` de `deployer.tsv` y 2 de concurrencia `DC` con barrera). Ejecuta el `Deployer` real de Pekko 2.0.0 con su índice vaciado por reflexión (el constructor ya despliega las entradas `/IO-DNS/*` de `reference.conf`, que es AC-CFG-012.1). Un sustituto UTF-16 suelto en una ruta está fuera del dominio `&str` (Q-X-17): ningún guion lo usa (la pareja de sustitutos sí, DL-40).
 
-**Actualización P10 PR 2 (2026-11-20).** Rust: `actor::Deployer` (`actor/deployer.rs`) con `deploy`, `lookup` y `lookup_path`. `deploy` divide con la semántica de `String.split("/")` de Java (se conserva el vacío inicial, se pierden los finales, `"/"` no da ningún elemento), descarta el primero, rechaza un elemento vacío y valida los demás antes de tocar el índice; el índice es una instantánea inmutable y el alta es el `compareAndSet` literal de Pekko (se construye el índice nuevo desde la instantánea y se intercambia solo si sigue vigente; si no, se reintenta), con un `Mutex` que guarda solo el intercambio: no se pierde ninguna alta y `lookup` no espera. Sigue `partial`: falta AC-CFG-012.1 (leer `pekko.actor.deployment`) y AC-UTIL-009 sigue `partial` por Q-UTIL-21 (orden entre dos `prefix*` que coinciden).
+**Actualización P10 PR 2 (2026-11-20).** Rust: `actor::Deployer` (`actor/deployer.rs`) con `deploy`, `lookup` y `lookup_path`. `deploy` divide con la semántica de `String.split("/")` de Java (se conserva el vacío inicial, se pierden los finales, `"/"` no da ningún elemento), descarta el primero, rechaza un elemento vacío y valida los demás antes de tocar el índice; el índice es una instantánea inmutable y el alta es el `compareAndSet` literal de Pekko (se construye el índice nuevo desde la instantánea y se intercambia solo si sigue vigente; si no, se reintenta), con un `Mutex` que guarda solo el intercambio: no se pierde ninguna alta y `lookup` no espera. Sigue `partial`: falta AC-CFG-012.1 (leer `pekko.actor.deployment`) y AC-UTIL-009 sigue `partial` (Q-UTIL-21, orden entre dos `prefix*` que coinciden, aceptada (c) el 2026-11-27).
 
-**Decisiones.** Q-UTIL-8, Q-UTIL-21 (propuesta).
+**Nota 2026-11-29.** AC-UTIL-009 está `done`: la frase anterior queda superada. La fila sigue `partial` (AC-CFG-012.1).
 
+**Decisiones.** Q-UTIL-8, Q-UTIL-21 (aceptada).
+
+**Actualización 2026-11-29.** La fila no necesita ninguna cláusula pendiente de AC-CFG-012.1 (Q-X-25); DeployerSpec.scala:163-182 y :216-229 portados. Evidencia: docs/evidence/slices/classic-s100-cheap-cfg-012-2.md.
 
 ---
 
@@ -3294,7 +3393,16 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 
 ---
 
-**Actualización P07 (2026-11-18, Pekko 2.0.0).** Rust: `config/{parse,resolve}.rs`; casos grabados FB-01..10, SUB-01..14, REF-01..02 pasan (parser propio). Queda `partial`: afectada por Q-CFG-15 (propuesta): descripción de origen en los mensajes de error y en el render; la ruta de archivo no está medida. Sus aserciones A1 y A2 están cubiertas por casos grabados (FB, SUB, REF-01..02, KEY).
+**Actualización P07 (2026-11-18, Pekko 2.0.0).** Rust: `config/{parse,resolve}.rs`; casos grabados FB-01..10, SUB-01..14, REF-01..02 pasan (parser propio). Queda `partial`: afectada por Q-CFG-15 (aceptada con cambios 2026-11-28, antes propuesta; origen de entorno y de archivo pendiente): descripción de origen en los mensajes de error y en el render; la ruta de archivo no está medida. Sus aserciones A1 y A2 están cubiertas por casos grabados (FB, SUB, REF-01..02, KEY).
+
+**Actualización 2026-11-28 (instrucción del Owner, citada en AC-CFG-001): «Autorizo que AC-CFG-001 sea responsable de la verificación del origen de archivos correspondiente a CFG-017...».** La verificación del origen de archivo de los errores de resolución pasa a **AC-CFG-001 A6.1**; esta fila ya no la exige. Los demás criterios no cambian.
+
+**Sigue `partial`: defectos abiertos**, medidos contra Typesafe Config 1.4.9 (JDK 17; sondeo puntual, no grabado como caso) y reproducidos en Rust con una prueba temporal no commiteada. No hay caso grabado de ninguno.
+- Concatenación imposible: Typesafe dice, para `a = 1` seguido de `a += 2`, `String: 1: Cannot concatenate object or list with a non-object-or-list, ConfigInt(1) and SimpleConfigList([2]) are not compatible`; Rust dice `String: 2: Cannot concatenate object or list with a non-object-or-list`.
+- Autorreferencia requerida sin valor previo (`a = ${a}`, `a = ${a}x`): Typesafe dice `... ${a} was part of a cycle of substitutions involving ${a}, ${a}`; Rust dice `Could not resolve substitution to a value: ${a}`.
+- Origen de entorno (Q-CFG-15 (a)): `x = ${HOME}[1]` da en Typesafe `env variables: Cannot concatenate ...`; Rust da `String: 1: ...`.
+
+**Actualización 2026-11-28 (origen de entorno).** El origen de las concatenaciones de cadenas ya es el de Typesafe. El error de concatenación imposible no cambió: sigue diciendo `String: <línea>` y sin el sufijo de los dos operandos (defectos 1 a 3 abiertos).
 
 ## AC-CFG-017.2 — Duraciones: unidades, nombres largos, sin unidad = ms, fracciones, negativos, notación científica, truncado, desborde
 
@@ -3328,7 +3436,15 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 
 ---
 
-**Actualización P07 (2026-11-18, Pekko 2.0.0).** Rust: `config/units.rs` (`get_duration`); casos grabados DUR-* pasan. Queda `partial`: afectada por Q-CFG-15 (propuesta): descripción de origen en los mensajes de error y en el render; la ruta de archivo no está medida. Sus aserciones A1 y A2 están cubiertas por casos grabados (DUR-*).
+**Actualización P07 (2026-11-18, Pekko 2.0.0).** Rust: `config/units.rs` (`get_duration`); casos grabados DUR-* pasan. Queda `partial`: afectada por Q-CFG-15 (aceptada con cambios 2026-11-28, antes propuesta; origen de entorno y de archivo pendiente): descripción de origen en los mensajes de error y en el render; la ruta de archivo no está medida. Sus aserciones A1 y A2 están cubiertas por casos grabados (DUR-*).
+
+**Actualización 2026-11-28 (instrucción del Owner, citada en AC-CFG-001): «Autorizo que AC-CFG-001 sea responsable de la verificación del origen de archivos correspondiente a CFG-017...».** La verificación del origen de archivo pasa a **AC-CFG-001 A6.2**; esta fila ya no la exige. Sigue `partial` sólo por el origen de entorno (Q-CFG-15 (a)): el error de un getter sobre un valor de variable de entorno es `env variables: ...` en Typesafe Config 1.4.9 (sondeo puntual, no grabado) y `String: 0: ...` en Rust.
+
+**Actualización 2026-11-28 (origen de entorno).** `env variables` y `merge of ...` coinciden (casos `co-*`). Sigue `partial`: el contrato nombra la unidad `m` y ningún caso grabado la usa (`docs/evidence/config-env-rows.md`).
+
+**Actualización 2026-11-28 (unidad `m`).** `co-0057` a `co-0063` graban `m` y los nombres largos con `getDuration`; la fila pasa a `done` (Q-CFG-38, registrada en `owner-decisions.tsv`). La última revisión independiente (transmitida por el agente coordinador) concluyó que AC-CFG-017.2, .3, .4 y .5 pueden estar `done`.
+
+**Actualización 2026-11-29 (AC-CFG-017.2).** `getDuration` lee la parte no entera como `Double.valueOf` (hexadecimal y caracteres de control incluidos), tras el recorte de Typesafe Config.
 
 ## AC-CFG-017.3 — Tamaños en memoria: `128 KiB`, `K`, `kB`, `MB`, número sin unidad = bytes; `KB` falla
 
@@ -3362,7 +3478,15 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 
 ---
 
-**Actualización P07 (2026-11-18, Pekko 2.0.0).** Rust: `config/units.rs` (`get_bytes`, `get_memory_size`); casos grabados SIZE-* pasan (los tamaños fraccionarios usan f64, los enteros i128). Queda `partial`: afectada por Q-CFG-15 (propuesta): descripción de origen en los mensajes de error y en el render; la ruta de archivo no está medida. Sus aserciones A1 y A2 están cubiertas por casos grabados (SIZE-*).
+**Actualización P07 (2026-11-18, Pekko 2.0.0).** Rust: `config/units.rs` (`get_bytes`, `get_memory_size`); casos grabados SIZE-* pasan (los tamaños fraccionarios usan f64, los enteros i128). Queda `partial`: afectada por Q-CFG-15 (aceptada con cambios 2026-11-28, antes propuesta; origen de entorno y de archivo pendiente): descripción de origen en los mensajes de error y en el render; la ruta de archivo no está medida. Sus aserciones A1 y A2 están cubiertas por casos grabados (SIZE-*).
+
+**Actualización 2026-11-28 (instrucción del Owner, citada en AC-CFG-001): «Autorizo que AC-CFG-001 sea responsable de la verificación del origen de archivos correspondiente a CFG-017...».** La verificación del origen de archivo pasa a **AC-CFG-001 A6.3**; esta fila ya no la exige. Sigue `partial` sólo por el origen de entorno (Q-CFG-15 (a)): el error de un getter sobre un valor de variable de entorno es `env variables: ...` en Typesafe Config 1.4.9 (sondeo puntual, no grabado) y `String: 0: ...` en Rust.
+
+**Actualización 2026-11-28 (origen de entorno).** Pasa a `done` (Q-CFG-38, registrada en `owner-decisions.tsv`): tabla de cláusulas y dependencias en `docs/evidence/config-env-rows.md`. La última revisión independiente (transmitida por el agente coordinador) concluyó que AC-CFG-017.2, .3, .4 y .5 pueden estar `done`.
+
+**Actualización 2026-11-29 (divergencia de números).** Typesafe Config 1.4.9 lee en `getBytes`/`getMemorySize` un número, o una cadena que es un número, como `getLong` (truncado y saturado en un `long`) y rechaza el resultado negativo; «fuera de rango fallan» sólo vale para un número con unidad. Corregido, y con la misma lectura `getLong`, `getInt`, `getDouble` y `getIntList`, que rechazaban las cadenas numéricas fuera de un `long`. Casos `co-0294`..`co-0334`.
+
+**Actualización 2026-11-29 (revisión independiente).** Corregidos `getMemorySize` fuera de un `long` (IllegalArgumentException), los exponentes que `BigDecimal` rechaza, los dígitos, letras y espacios de cualquier escritura, y `getDouble` de `-0.0`. Pasa a `partial` por Q-CFG-42 (exponentes de cientos de millones).
 
 ## AC-CFG-017.4 — Booleanos `on/off/yes/no/true/false` con y sin comillas; `ON`, `1`, `maybe` fallan
 
@@ -3396,7 +3520,11 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 
 ---
 
-**Actualización P07 (2026-11-18, Pekko 2.0.0).** Rust: `Config::get_boolean`; casos grabados BOOL-* pasan. Queda `partial`: afectada por Q-CFG-15 (propuesta): descripción de origen en los mensajes de error y en el render; la ruta de archivo no está medida. Sus aserciones A1 y A2 están cubiertas por casos grabados (BOOL-*).
+**Actualización P07 (2026-11-18, Pekko 2.0.0).** Rust: `Config::get_boolean`; casos grabados BOOL-* pasan. Queda `partial`: afectada por Q-CFG-15 (aceptada con cambios 2026-11-28, antes propuesta; origen de entorno y de archivo pendiente): descripción de origen en los mensajes de error y en el render; la ruta de archivo no está medida. Sus aserciones A1 y A2 están cubiertas por casos grabados (BOOL-*).
+
+**Actualización 2026-11-28 (instrucción del Owner, citada en AC-CFG-001): «Autorizo que AC-CFG-001 sea responsable de la verificación del origen de archivos correspondiente a CFG-017...».** La verificación del origen de archivo pasa a **AC-CFG-001 A6.4**; esta fila ya no la exige. Sigue `partial` sólo por el origen de entorno (Q-CFG-15 (a)): el error de un getter sobre un valor de variable de entorno es `env variables: ...` en Typesafe Config 1.4.9 (sondeo puntual, no grabado) y `String: 0: ...` en Rust.
+
+**Actualización 2026-11-28 (origen de entorno).** Pasa a `done` (Q-CFG-38, registrada en `owner-decisions.tsv`): tabla de cláusulas y dependencias en `docs/evidence/config-env-rows.md`. La última revisión independiente (transmitida por el agente coordinador) concluyó que AC-CFG-017.2, .3, .4 y .5 pueden estar `done`.
 
 ## AC-CFG-017.5 — Literales que Pekko interpreta por su cuenta: `infinite`, `unlimited`, `forever`, `never`, `default`, `on/off` en log-dead-letters
 
@@ -3430,7 +3558,11 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 
 ---
 
-**Actualización P07 (2026-11-18, Pekko 2.0.0).** Rust: literales como `infinite`/`unlimited` son cadenas (`get_value`, `get_string`); casos grabados SPECIAL-*, REF-03 pasan. Queda `partial` (corregido 2026-11-19): afectada por Q-CFG-15 (propuesta): el expected de SPECIAL-08 es `ERR BadValue [String: 1: Invalid value at 'x': ...]` y `String: 1:` es la descripción de origen que decide Q-CFG-15. Sus aserciones A1 y A2 están cubiertas por casos grabados (SPECIAL-*, REF-03, KEY).
+**Actualización P07 (2026-11-18, Pekko 2.0.0).** Rust: literales como `infinite`/`unlimited` son cadenas (`get_value`, `get_string`); casos grabados SPECIAL-*, REF-03 pasan. Queda `partial` (corregido 2026-11-19): afectada por Q-CFG-15 (aceptada con cambios 2026-11-28, antes propuesta; origen de entorno y de archivo pendiente): el expected de SPECIAL-08 es `ERR BadValue [String: 1: Invalid value at 'x': ...]` y `String: 1:` es la descripción de origen que decide Q-CFG-15. Sus aserciones A1 y A2 están cubiertas por casos grabados (SPECIAL-*, REF-03, KEY).
+
+**Actualización 2026-11-28 (instrucción del Owner, citada en AC-CFG-001): «Autorizo que AC-CFG-001 sea responsable de la verificación del origen de archivos correspondiente a CFG-017...».** La verificación del origen de archivo pasa a **AC-CFG-001 A6.5**; esta fila ya no la exige. El origen de texto (SPECIAL-08) está ratificado por Q-CFG-15 (a). Sigue `partial` sólo por el origen de entorno: el error de un getter sobre un valor de variable de entorno es `env variables: ...` en Typesafe Config 1.4.9 (sondeo puntual, no grabado) y `String: 0: ...` en Rust.
+
+**Actualización 2026-11-28 (origen de entorno).** Pasa a `done` (Q-CFG-38, registrada en `owner-decisions.tsv`): tabla de cláusulas y dependencias en `docs/evidence/config-env-rows.md`. La última revisión independiente (transmitida por el agente coordinador) concluyó que AC-CFG-017.2, .3, .4 y .5 pueden estar `done`.
 
 ## AC-CFG-017.6 — Includes: `include "version"` inexistente se ignora; `required(...)` inexistente falla
 
@@ -3498,11 +3630,15 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 
 ---
 
-**Actualización P07 (2026-11-18, Pekko 2.0.0).** Rust: sintaxis (comentarios, claves con comillas y guiones, comillas triples, claves duplicadas, listas), getters tipados y sus errores; casos grabados TYPE-*, LIST-*, REF-04..10 pasan. Queda `partial`: afectada por Q-CFG-15 (propuesta): descripción de origen en los mensajes de error y en el render; la ruta de archivo no está medida. Sus aserciones A1 y A2 están cubiertas por casos grabados (REF-04..10, LIST-*, TYPE-*).
+**Actualización P07 (2026-11-18, Pekko 2.0.0).** Rust: sintaxis (comentarios, claves con comillas y guiones, comillas triples, claves duplicadas, listas), getters tipados y sus errores; casos grabados TYPE-*, LIST-*, REF-04..10 pasan. Queda `partial`: afectada por Q-CFG-15 (aceptada con cambios 2026-11-28, antes propuesta; origen de entorno y de archivo pendiente): descripción de origen en los mensajes de error y en el render; la ruta de archivo no está medida. Sus aserciones A1 y A2 están cubiertas por casos grabados (REF-04..10, LIST-*, TYPE-*).
+
+**Actualización 2026-11-28 (instrucción del Owner, citada en AC-CFG-001): «Autorizo que AC-CFG-001 sea responsable de la verificación del origen de archivos correspondiente a CFG-017...».** La verificación del origen de archivo pasa a **AC-CFG-001 A6.7**; esta fila ya no la exige. Sigue `partial` sólo por el origen de entorno (Q-CFG-15 (a)): el error de un getter sobre un valor de variable de entorno es `env variables: ...` en Typesafe Config 1.4.9 (sondeo puntual, no grabado) y `String: 0: ...` en Rust.
+
+**Actualización 2026-11-28 (origen de entorno).** Hecho: origen de entorno y de concatenaciones, y `getIntList` fuera de rango (casos `co-*`). Sigue `partial` por diferencias de origen de texto medidas con Typesafe Config 1.4.9 (JDK 17; sondeo puntual, no grabado): (1) clave ausente: nombra el primer elemento que falta (`'x'` para `x.q`) y la línea del objeto que lo contiene, y atravesar un escalar es `WrongType` (`x.y has type STRING rather than OBJECT`); Rust dice `Missing` con la ruta entera; (2) la raíz de un texto de varias líneas es `String: 1` (Rust `String: 1-N`) y la vacía `empty config` (Rust `String`); (3) un objeto o lista unidos de varias líneas son `String: a-b` (Rust, una sola); (4) una cadena de comillas triples de varias líneas lleva la línea donde termina (Rust, donde empieza); (5) Typesafe acepta un salto de línea antes de `=` y Rust falla con `Expecting a key but got token: Nl`.
 
 ## AC-CFG-018 — Settings.amendSlf4jConfig: `pekko.use-slf4j` agrega Slf4jLogger/Slf4jLoggingFilter a loggers
 
-*unidad CFG · visibilidad internal-required · analysis=extracted · impl=pending · validation=pending*
+*unidad CFG · visibilidad internal-required · analysis=extracted · impl=partial · validation=oracle*
 
 **Contrato observable.** Adaptación de la config para que Typed use SLF4J por defecto: sólo si `pekko.use-slf4j` es true y la clase del logger existe.
 
@@ -3534,7 +3670,9 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 
 ---
 
-**Actualización P08 (2026-11-19, Pekko 2.0.0).** Rust: `config::amend_slf4j_config(&Config, is_registered)` (`is_registered` es `dynamicAccess.classIsOnClasspath`: si hay una fábrica registrada con ese nombre, Q-X-2/Q-X-7 (A)); 45 casos grabados cs-* AMEND (22 configuraciones por 2 estados del classpath, más una doble aplicación) contra `Settings.amendSlf4jConfig` de Pekko 2.0.0: A1, A2 y A3. Queda `partial`: Q-CFG-15 (propuesta) afecta a los textos de error grabados; `ActorSystem::create_with_settings` aún no llama a esta función (AC-SYS) y el registro de fábricas (AC-CFG-016) no existe: el predicado es un parámetro.
+**Actualización P08 (2026-11-19, Pekko 2.0.0).** Rust: `config::amend_slf4j_config(&Config, is_registered)` (`is_registered` es `dynamicAccess.classIsOnClasspath`: si hay una fábrica registrada con ese nombre, Q-X-2/Q-X-7 (A)); 45 casos grabados cs-* AMEND (22 configuraciones por 2 estados del classpath, más una doble aplicación) contra `Settings.amendSlf4jConfig` de Pekko 2.0.0: A1, A2 y A3. Queda `partial`: Q-CFG-15 (aceptada con cambios 2026-11-28, antes propuesta; origen de entorno y de archivo pendiente) afecta a los textos de error grabados; `ActorSystem::create_with_settings` aún no llama a esta función (AC-SYS) y el registro de fábricas (AC-CFG-016) no existe: el predicado es un parámetro.
+
+**Nota 2026-11-29.** `ActorSystem::create_from_config` sí llama a `amend_slf4j_config` (predicado en falso; casos cs-0251, cs-0253). Q-CFG-15: el origen de entorno está implementado; el de archivo es de AC-CFG-001. La fila sigue `partial`.
 
 ## AC-CFG-019 — Validación de la config contra reference.conf (`checkValid` con `internal-dispatcher` excluido)
 
@@ -3567,9 +3705,11 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 
 ---
 
-**Actualización P07 (2026-11-18, Pekko 2.0.0).** Rust: `Config::check_valid` y `without_path`; casos grabados CV-01..21 (incluida la validación del reference.conf real de pekko-actor) pasan. La llamada desde `Settings` (con `internal-dispatcher` excluido) llega con ActorSystem. Queda `partial`: afectada por Q-CFG-15 (propuesta): descripción de origen en los mensajes de error y en el render; la ruta de archivo no está medida. Sus aserciones A1 y A2 están cubiertas por CV-01..21 grabados.
+**Actualización P07 (2026-11-18, Pekko 2.0.0).** Rust: `Config::check_valid` y `without_path`; casos grabados CV-01..21 (incluida la validación del reference.conf real de pekko-actor) pasan. La llamada desde `Settings` (con `internal-dispatcher` excluido) llega con ActorSystem. Queda `partial`: afectada por Q-CFG-15 (aceptada con cambios 2026-11-28, antes propuesta; origen de entorno y de archivo pendiente): descripción de origen en los mensajes de error y en el render; la ruta de archivo no está medida. Sus aserciones A1 y A2 están cubiertas por CV-01..21 grabados.
 
-**Actualización P08 (2026-11-19, Pekko 2.0.0).** Rust: `Settings::new` llama a `Config::check_valid` con el reference de `Config::default_reference()` sin `pekko.actor.internal-dispatcher`; casos grabados cs-* SET-INVALID (`internal-dispatcher` como nombre de dispatcher permitido, tipos erróneos, varios problemas a la vez, config sin resolver). No cambia de estado (`partial`): Q-CFG-15 (propuesta) afecta a los textos con `String: N`; Q-CFG-18 y Q-CFG-19 (propuestas): orden de claves de `expecting: object with keys [..]`, origen de una clave ausente y reference contra el que se valida.
+**Actualización P08 (2026-11-19, Pekko 2.0.0).** Rust: `Settings::new` llama a `Config::check_valid` con el reference de `Config::default_reference()` sin `pekko.actor.internal-dispatcher`; casos grabados cs-* SET-INVALID (`internal-dispatcher` como nombre de dispatcher permitido, tipos erróneos, varios problemas a la vez, config sin resolver). No cambia de estado (`partial`): Q-CFG-15 (aceptada con cambios 2026-11-28, antes propuesta; origen de entorno y de archivo pendiente) afecta a los textos con `String: N`; Q-CFG-18 y Q-CFG-19 (propuestas): orden de claves de `expecting: object with keys [..]`, origen de una clave ausente y reference contra el que se valida.
+
+**Actualización 2026-11-28 (origen de entorno).** `checkValid` nombra `env variables` para un valor de entorno (caso `co-*` `valid`). Sin cambio de estado.
 
 ## AC-CFG-020 — Combinación no soportada coordinated-shutdown: run-by-actor-system-terminate=on con terminate-actor-system=off
 
@@ -3595,7 +3735,7 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 - A2 el texto exacto del mensaje no lo afirma ningún test: derivado del código ActorSystem.scala:478-481 (*no afirmada por spec*).
 - A3 con `run-by-actor-system-terminate = off`, `terminate()` no dispara CoordinatedShutdown (`shutdownReason() == None`): CoordinatedShutdownSpec.scala:557-570 (pertenece a AC-CS-006).
 
-**Oráculo.** No aplica.
+**Oráculo.** Casos SET-CS (`new ActorSystem.Settings(..)`) y `cs-0232..cs-0246` (`SystemFromConfigOracle.java`: `ActorSystem.create(name, config)` real).
 
 **Decisiones.** Ninguna.
 
@@ -3603,6 +3743,8 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 ---
 
 **Actualización P08 (2026-11-19, Pekko 2.0.0).** Rust: `Settings::new` falla con `ConfigurationException` con el texto exacto de Pekko cuando `run-by-actor-system-terminate=on` y `terminate-actor-system=off`; casos grabados cs-* SET-CS (cuatro combinaciones, la clave sola con el otro valor por defecto, el orden respecto del chequeo de versión y de `virtual-nodes-factor`): A1 y A2. Sin decisión propuesta que afecte a sus expected (ninguno lleva `String: N`). Queda `partial` sólo por la integración: A1 afirma que `ActorSystem(..)` lanza la excepción y `ActorSystem::create_with_settings` aún no construye estos `Settings` (AC-SYS); A3 pertenece a AC-CS-006.
+
+**Actualización system-from-config (2026-11-28).** `ActorSystem::create_from_config` (Q-SYS-7 (a), aceptada) lanza el rechazo; `cs-0232..cs-0246` cubren A1 y A2 y su orden. A3 no es una aserción de esta fila: su dueña es AC-CS-006.2 A2 (sigue `pending`; rakka no tiene CoordinatedShutdown). El cierre usa esa lectura. `done`.
 
 ## AC-PATH-001 — Address: protocol, system, host?, port?; alcance local vs global; toString y hostPort
 
@@ -3709,13 +3851,14 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 
 *unidad PATH · visibilidad public · analysis=extracted · impl=done · validation=oracle+spec*
 
-**Contrato observable.** `AddressFromURIString(s)` / `.parse` / `.unapply` construye un Address a partir de `protocol://system[@host:port]` usando `java.net.URI`; falla con `MalformedURLException(s)` si no es una dirección válida.
+**Contrato observable.** `AddressFromURIString(s)` / `.parse` / `.unapply` construye un Address a partir de `protocol://system[@host:port]` usando `java.net.URI`; falla con `MalformedURLException(s)` si no es una dirección válida. La excepción: la `NumberFormatException` de `java.net.URI` ante un octeto IPv4 embebido fuera de rango en un literal IPv6 escapa sin convertirse.
 
 **Fuente.**
 - `actor/src/main/scala/org/apache/pekko/actor/Address.scala:186-217`
 
 **Condiciones.**
 - Rechaza (None / MalformedURLException(addr)) si: URI mal formada (URISyntaxException), sin esquema, sin userInfo ni host, `pekko://system:5` (con puerto pero sin userInfo), userInfo sin host o sin puerto (Address.scala:190-202).
+- Sólo se atrapa `URISyntaxException` (Address.scala:186-188): la `NumberFormatException` de un octeto IPv4 embebido fuera de rango se propaga (Q-PATH-7).
 - Con `pekko://system` (userInfo null, host=system) crea `Address(scheme, host)`; con `pekko://sys@host:1234` crea `Address(scheme, userInfo, host, port)`.
 - Dependencia de java.net.URI: hosts con `_` o no ASCII caen en autoridad 'registry' y se rechazan; sólo el userInfo (nombre del sistema) se decodifica (%XX como UTF-8 con U+FFFD por secuencia malformada); host, path y fragmento quedan crudos; IPv6 conserva corchetes; puerto > Int.MaxValue se rechaza (oráculo AD-*, UTF-AD-*, UTF-FS-*).
 - Nota: java.net.URI del JDK no está en upstream/pekko: su comportamiento se conoce sólo por el oráculo (JDK 11 en el golden; el port mira OpenJDK 21: ver Q-PATH-6).
@@ -3724,17 +3867,18 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 
 **Dependencias.** AC-PATH-001, java.net.URI.
 
-**Equivalente Rust propuesto y diferencias observables.** Parser propio del subconjunto RFC 2396 (`uri.rs`, implementado) + `address_from_uri_string(&str) -> Result<Address, MalformedUrl>`. Diferencia a decidir: licencia del código portado de OpenJDK (Q-PATH-6).
+**Equivalente Rust propuesto y diferencias observables.** Parser propio del subconjunto RFC 2396 (`uri.rs`, sala limpia, Q-PATH-6) + `Address::parse(&str) -> Result<Address, AddressParseError>` (`MalformedUrl` | `NumberFormat`, Q-PATH-7).
 
 **Aserciones.**
 - A1 `AddressFromURIString("pekko://my_sys@host:1234") == Address("pekko","my_sys",Some("host"),Some(1234))`: ActorPathSpec.scala:40-43.
 - A2 lo mismo con protocolo `akka`: ActorPathSpec.scala:45-48.
-- A3 host con `_` inválido -> MalformedURLException: ActorPathSpec.scala:126.
+- A3 host con `_` inválido -> MalformedURLException: ActorPathSpec.scala:204.
 - A4 forma sin `@` y casos límite (puerto, IPv6, UTF-8 del userInfo): oráculo AD-*, UTF-AD-01..30 (*no afirmados por spec*).
+- A5 `pekko://sys@[::1.2.3.99999999999]:1` y `pekko://sys@[1:2:3:4:5:6:1.2.3.2147483648]:1` -> NumberFormatException, no MalformedURLException: oráculo 2.0.0 AD-NFE-01/02, casos pa-0431, pa-0432 (*no afirmado por spec*).
 
 **Oráculo.** Sí, con jars oficiales Pekko 1.7.1 + JDK 11 (tools/oracle/path-address.jsh, golden crates/rakka-actor/tests/oracle/path-address.golden, 405 líneas); NO es Pekko compilado de upstream/pekko. Los ids SPEC-APS-<n> corresponden a la línea <n> de ActorPathSpec.
 
-**Decisiones.** Q-PATH-6, Q-PATH-4
+**Decisiones.** Q-PATH-6, Q-PATH-4, Q-PATH-7
 
 
 ---
@@ -3743,13 +3887,14 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 
 *unidad PATH · visibilidad public · analysis=extracted · impl=done · validation=oracle+spec*
 
-**Contrato observable.** `RelativeActorPath.unapply(addr)` devuelve los elementos de un path relativo (`grand/child`, `/user/hello/world`) y None si la cadena es una URI absoluta o inválida.
+**Contrato observable.** `RelativeActorPath.unapply(addr)` devuelve los elementos de un path relativo (`grand/child`, `/user/hello/world`) y None si la cadena es una URI absoluta o inválida (URISyntaxException). La `NumberFormatException` de un octeto IPv4 embebido fuera de rango en un literal IPv6 escapa.
 
 **Fuente.**
 - `actor/src/main/scala/org/apache/pekko/actor/Address.scala:149-181 (PathUtils.split + RelativeActorPath)`
 
 **Condiciones.**
 - `new URI(addr)`: si `isAbsolute` -> None; si URISyntaxException -> None; si no `split(uri.getRawPath, uri.getRawFragment)`.
+- Sólo se atrapa `URISyntaxException` (Address.scala:172-179): la `NumberFormatException` se propaga (Q-PATH-7).
 - `split`: parte por `/` desde la derecha; si hay fragmento se concatena `#fragmento` al último elemento (`foo/bar/baz#1234` -> `baz#1234`); un path que empieza con `/` produce un primer elemento vacío.
 - No decodifica (usa las versiones 'raw'); la query se descarta (oráculo RP-*).
 
@@ -3757,26 +3902,27 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 
 **Dependencias.** AC-PATH-004 (java.net.URI).
 
-**Equivalente Rust propuesto y diferencias observables.** `relative_actor_path(&str) -> Option<Vec<String>>` (implementado).
+**Equivalente Rust propuesto y diferencias observables.** `relative_actor_path_elements(&str) -> Result<Option<Vec<String>>, NumberFormatError>` (implementado, Q-PATH-7).
 
 **Aserciones.**
 - A1 `foo` -> [foo]: RelativeActorPathSpec.scala:28-30.
 - A2 `foo/bar/baz` -> [foo, bar, baz]: :31-33.
 - A3 un nombre URL-encodeado (`pekko%3A%2F%2FClusterSystem%40127.0.0.1%3A7355`) queda como un solo elemento: :34-37.
 - A4 `foo/bar/baz#1234` -> [foo, bar, baz#1234]: :38-40.
+- A5 `//[::1.2.3.99999999999]/a` y `pekko://sys@[::1.2.3.99999999999]:1/user` -> NumberFormatException, no None: oráculo 2.0.0 RP-NFE-01/02, casos pa-0433, pa-0434 (*no afirmado por spec*).
 
 **Oráculo.** Sí, con jars oficiales Pekko 1.7.1 + JDK 11 (tools/oracle/path-address.jsh, golden crates/rakka-actor/tests/oracle/path-address.golden, 405 líneas); NO es Pekko compilado de upstream/pekko. Los ids SPEC-APS-<n> corresponden a la línea <n> de ActorPathSpec.
 
-**Decisiones.** Q-PATH-6
+**Decisiones.** Q-PATH-6, Q-PATH-7
 
 
 ---
 
 ## AC-PATH-006 — ActorPathExtractor (Address + elementos desde URI absoluta)
 
-*unidad PATH · visibilidad public · analysis=extracted · impl=done · validation=oracle+spec*
+*unidad PATH · visibilidad public · analysis=extracted · impl=partial · validation=oracle+spec*
 
-**Contrato observable.** `ActorPathExtractor.unapply(addr)` extrae `(Address, elementos)` de una URI absoluta de actor.
+**Contrato observable.** `ActorPathExtractor.unapply(addr)` extrae `(Address, elementos)` de una URI absoluta de actor; None ante URISyntaxException, path nulo o dirección inválida. La `NumberFormatException` de un octeto IPv4 embebido fuera de rango en un literal IPv6 escapa.
 
 **Fuente.**
 - `actor/src/main/scala/org/apache/pekko/actor/Address.scala:219-233`
@@ -3784,28 +3930,30 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 **Condiciones.**
 - `new URI(addr)`; si `getRawPath` es null o hay URISyntaxException -> None; si no, `AddressFromURIString.unapply(uri)` y `split(path, rawFragment).drop(1)` (se descarta el primer elemento vacío).
 - Con fragmento, el último elemento lleva `#uid`.
+- Sólo se atrapa `URISyntaxException` (Address.scala:223-232): la `NumberFormatException` se propaga (Q-PATH-7).
 
 **Orden / concurrencia / ciclo de vida.** Pura.
 
 **Dependencias.** AC-PATH-004, AC-PATH-005 (PathUtils).
 
-**Equivalente Rust propuesto y diferencias observables.** Función de parseo usada por `ActorPath::from_string` (implementada).
+**Equivalente Rust propuesto y diferencias observables.** `actor_path_extractor(&str) -> Result<Option<(Address, Vec<String>)>, NumberFormatError>`, pública; la usan `actorSelection` y `ActorPath::from_string`. El registro de la respuesta del Owner a Q-PATH-8 está pendiente (la decisión sigue proposed).
 
 **Aserciones.**
 - A1 `pekko://my_sys@host:1234/some/ref` -> Address + [some, ref]: observado vía `fromString(...).toString`: ActorPathSpec.scala:30-33 (oráculo SPEC-APS-32).
 - A2 lo mismo con `akka://`: ActorPathSpec.scala:35-38 (SPEC-APS-37).
 - A3 casos límite: oráculo FS-* (*no afirmados por spec*).
+- A4 `pekko://sys@[::1.2.3.99999999999]:1/user/a` -> NumberFormatException, no None: oráculo 2.0.0 AP-NFE-01 (caso pa-0443 y fixture `tests/fixtures/pekko-2.0.0-actor-path-extractor.txt`) (*no afirmado por spec*).
 
 **Oráculo.** Sí, con jars oficiales Pekko 1.7.1 + JDK 11 (tools/oracle/path-address.jsh, golden crates/rakka-actor/tests/oracle/path-address.golden, 405 líneas); NO es Pekko compilado de upstream/pekko. Los ids SPEC-APS-<n> corresponden a la línea <n> de ActorPathSpec.
 
-**Decisiones.** Q-PATH-6
+**Decisiones.** Q-PATH-6, Q-PATH-7, Q-PATH-8
 
 
 ---
 
 ## AC-PATH-007 — ActorPath.fromString
 
-*unidad PATH · visibilidad public · analysis=extracted · impl=partial · validation=oracle+spec*
+*unidad PATH · visibilidad public · analysis=extracted · impl=done · validation=oracle+spec*
 
 **Contrato observable.** `ActorPath.fromString(s)` parsea una cadena de path absoluto; `MalformedURLException("cannot parse as ActorPath: " + s)` si no es parseable.
 
@@ -3821,7 +3969,7 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 
 **Dependencias.** AC-PATH-006, AC-PATH-010, AC-PATH-011.
 
-**Equivalente Rust propuesto y diferencias observables.** `ActorPath::from_string(&str) -> Result<ActorPath, ParseActorPathError>` con dos variantes: `MalformedUrl` y `NumberFormat` (hoy `MalformedUrl` según el inventario; ver Q-PATH-4).
+**Equivalente Rust propuesto y diferencias observables.** `ActorPath::from_string(&str) -> Result<ActorPath, FromStringError>` con dos variantes: `MalformedUrl` y `NumberFormat` (ver Q-PATH-4).
 
 **Aserciones.**
 - A1 `fromString(path.toString) == path` para `pekko://mysys/user`: ActorPathSpec.scala:25-28.
@@ -3838,7 +3986,7 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 
 ## AC-PATH-008 — Validación de elementos de path (nombres de actor)
 
-*unidad PATH · visibilidad public · analysis=extracted · impl=partial · validation=oracle+spec*
+*unidad PATH · visibilidad public · analysis=extracted · impl=done · validation=oracle+spec*
 
 **Contrato observable.** Un elemento de path (nombre de actor) debe ser no vacío, no empezar con `$` e incluir sólo letras ASCII, dígitos, los símbolos `-_.*$+:@&=,!~';` y secuencias `%XX` (dos dígitos hex).
 
@@ -3864,6 +4012,9 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 - A3 `a%`, `%3`, `%xx`, `%0G`, `%gg`, `%`, `%1t`, `a?` -> `Invalid actor path element`; `üß` -> `include only ASCII`: :173-190.
 - A4 posición y carácter: `he"llo` -> `["] at position: 2`; `$hello` -> `[$] at position: 0`; `hell>o` -> `[>] at position: 4`: :192-197.
 - A5 mensaje completo con `fullPath` y doble espacio: oráculo VAL-* (*no afirmada por spec*).
+- A6 son válidos `a`, `actor-1`, todas las letras y dígitos ASCII, todos los símbolos, `a$b`, `%20`, `%ff%FF%0a`, `a%20b` y `x` repetida 10000 veces: ActorPathSpec.scala:85-101.
+- A7 cada nombre inválido se rechaza informando la posición UTF-16 (`$a` 0, `a%2g` 1, `café` 3, `中文` 0, par sustituto en 6, NUL y DEL en 1, `x`*100+`é` en 100, y el resto de la tabla): ActorPathSpec.scala:103-134.
+- A8 para cada uno de los 65.536 `char` c: `c` es válido si es del alfabeto y no `$`; `a`+c si es del alfabeto; `%`+c+`0` y `%0`+c si c es hex: ActorPathSpec.scala:136-160. Los 2.048 sustitutos no caben en `&str` (Q-X-17) y se comprueban sobre el recorrido UTF-16; el caso grabado `VAL-A8` compara los rangos aceptados (el oráculo evalúa los 65.536 y no acepta ninguno de ellos).
 
 **Oráculo.** Sí, con jars oficiales Pekko 1.7.1 + JDK 11 (tools/oracle/path-address.jsh, golden crates/rakka-actor/tests/oracle/path-address.golden, 405 líneas); NO es Pekko compilado de upstream/pekko. Los ids SPEC-APS-<n> corresponden a la línea <n> de ActorPathSpec.
 
@@ -3938,7 +4089,7 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 
 ## AC-PATH-011 — uid en paths: "#uid" en `/`, undefinedUid=0, newUid aleatorio ≠0, withUid; RootActorPath siempre uid 0
 
-*unidad PATH · visibilidad internal-required · analysis=extracted · impl=partial · validation=oracle+spec*
+*unidad PATH · visibilidad internal-required · analysis=extracted · impl=done · validation=oracle+spec*
 
 **Contrato observable.** Un path puede llevar el uid de la incarnación del actor como fragmento `#uid`; `/` acepta `nombre#uid`; `withUid`; `undefinedUid = 0`; `newUid` aleatorio distinto de 0; el uid se ve en `toSerializationFormat*`, no en `toString`.
 
@@ -4108,7 +4259,7 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 
 ## AC-PATH-016 — ChildActorPath: validación del nombre en el constructor (`/` y `#` prohibidos)
 
-*unidad PATH · visibilidad public · analysis=extracted · impl=pending · validation=pending*
+*unidad PATH · visibilidad public · analysis=extracted · impl=done · validation=oracle*
 
 **Contrato observable.** Invariantes del nombre de un ChildActorPath.
 
@@ -4124,10 +4275,10 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 
 **Dependencias.** AC-PATH-010, AC-PATH-011.
 
-**Equivalente Rust propuesto y diferencias observables.** Validación en el constructor interno; no se expone.
+**Equivalente Rust propuesto y diferencias observables.** Validación en `ActorPath::child_with_uid`, que es `pub` con `#[doc(hidden)]` (como `uid`/`with_uid`), no forma parte de la API documentada. El path de una selección sin coincidencia no pasa por él: Q-REF-8 (propuesta; ver AC-REF-014).
 
 **Aserciones.**
-- A1 mensajes y condiciones: derivadas del código ActorPath.scala:331-335 (*no afirmadas por spec*; ActorPathSpec sólo prueba el RootActorPath, :108-115).
+- A1 mensajes y condiciones: derivadas del código ActorPath.scala:356-363 (*no afirmadas por spec*; ActorPathSpec sólo prueba el RootActorPath, :108-115).
 
 **Oráculo.** Sí, con jars oficiales Pekko 1.7.1 + JDK 11 (tools/oracle/path-address.jsh, golden crates/rakka-actor/tests/oracle/path-address.golden, 405 líneas); NO es Pekko compilado de upstream/pekko. Los ids SPEC-APS-<n> corresponden a la línea <n> de ActorPathSpec. Escenario CH-* del golden cubre construcciones de hijos.
 

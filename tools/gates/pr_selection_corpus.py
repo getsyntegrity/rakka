@@ -137,7 +137,7 @@ def proven(path, base, head, read_base, read_head):
     if path.startswith(RECORDINGS):
         return [] if base is None and belongs_to_a_new_case(path, read_base, read_head) else None
     if path.startswith(CASES):
-        if path.endswith("not-applicable.tsv"):      # it changes how an existing case is judged
+        if path.endswith(("not-applicable.tsv", "approved-differences.tsv")):      # they change how an existing case is judged
             return None
         if base is not None and not lines_only_added(base, head):
             return None

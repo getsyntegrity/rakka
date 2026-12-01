@@ -20,6 +20,7 @@ pub enum PekkoDuration {
 
 impl PekkoDuration {
     /// `duration.pretty`: four significant digits, without the nanoseconds.
+    #[doc(hidden)]
     pub fn pretty(&self) -> String {
         self.pretty_with(false, 4)
             .expect("a precision of 4 is valid")
@@ -27,6 +28,7 @@ impl PekkoDuration {
 
     /// `duration.pretty(includeNanos, precision)`. Fails like `require(precision > 0, ...)`, also for the
     /// non-finite values.
+    #[doc(hidden)]
     pub fn pretty_with(
         &self,
         include_nanos: bool,

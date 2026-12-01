@@ -3,12 +3,14 @@
 //! the default queue MQ-01 to MQ-03 (`UnboundedMailbox`), and DL-01 (what `deadLetters` answers to a `Watch`, with a real system).
 //! Each script drives the Rust type exactly as the oracle drives Pekko's.
 
+use std::collections::VecDeque;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::mpsc::channel;
+use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use rakka_actor::actor::ActorRef;
+use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use rakka_actor::actor::system::{ActorSystem, Settings};
@@ -22,11 +24,31 @@ use rakka_actor::dispatch::message_queue::{Envelope, MailboxType, MessageQueue, 
 use rakka_actor::dispatch::queue_semantics::{MessageQueueSemantics, ProducedQueue};
 use rakka_actor::dispatch::single_consumer_mailbox::SingleConsumerOnlyUnboundedMailbox;
 use rakka_actor::dispatch::system_queue::SystemQueue;
-use rakka_actor::event::{Channel, DeadLetter};
+use rakka_actor::event::{Channel, DeadLetter, DebugEvent, ErrorEvent};
 
 /// Oracle cases Rust does not produce yet, with the reason: they need pieces of ADR-0001 that arrive in later steps.
 #[allow(dead_code)] // read by tests/recorded_pekko.rs
 pub const PENDING: &[(&str, &str)] = &[
+    (
+        "MBX-WA-02 a repeated Watch and an Unwatch of no watcher are not logged",
+        "sends the internal Watch/Unwatch system messages: compared in-crate with this line of cases/oracle-only/mailbox.golden, printed by Pekko 2.0.0 (AC-DW-011)",
+    ),
+    (
+        "MBX-WA-03 a Watch or Unwatch naming the actor twice or not at all is a BUG warning",
+        "sends the internal Watch/Unwatch system messages: compared in-crate with this line of cases/oracle-only/mailbox.golden, printed by Pekko 2.0.0 (AC-DW-011)",
+    ),
+    (
+        "MBX-WA-04 a Watch or Unwatch naming the actor as the watcher makes it watch and unwatch",
+        "sends the internal Watch/Unwatch system messages: compared in-crate with this line of cases/oracle-only/mailbox.golden, printed by Pekko 2.0.0 (AC-DW-011)",
+    ),
+    (
+        "MBX-WA-05 without debug lifecycle only the BUG warning is published",
+        "sends the internal Watch/Unwatch system messages: compared in-crate with this line of cases/oracle-only/mailbox.golden, printed by Pekko 2.0.0 (AC-DW-011)",
+    ),
+    (
+        "MBX-MQ-06 the default queue is not a BlockingQueue and has no remainingCapacity",
+        "JVM class property (UnboundedMailbox.MessageQueue is a ConcurrentLinkedQueue): no Rust counterpart",
+    ),
     (
         "MBX-TK-01 Mailbox is a plain Runnable, not a ForkJoinTask",
         "JVM class property (Mailbox is not a ForkJoinTask): no Rust counterpart",
@@ -41,7 +63,7 @@ pub const PENDING: &[(&str, &str)] = &[
     ),
     (
         "MBX-OR-03 suspension keeps user messages pending; nested suspend needs balanced resume",
-        "needs the user queue and the dispatcher on the actor cell (ADR-0001 steps 3-6)",
+        "sends the internal Suspend/Resume system messages and reads mailbox state: produced in-crate by actor::suspension_oracle_tests and compared with this line of cases/oracle-only/mailbox.golden, printed by Pekko 2.0.0 (AC-SUP-010)",
     ),
     (
         "MBX-OR-04 messages sent while terminating and after termination go to dead letters",
@@ -65,7 +87,7 @@ pub const PENDING: &[(&str, &str)] = &[
     ),
     (
         "MBX-CC-03 concurrent Suspend/Resume system messages lose no increments",
-        "needs the user queue and the dispatcher on the actor cell (ADR-0001 steps 3-6)",
+        "sends the internal Suspend/Resume system messages and reads mailbox state: produced in-crate by actor::suspension_oracle_tests and compared with this line of cases/oracle-only/mailbox.golden, printed by Pekko 2.0.0 (AC-SUP-010)",
     ),
     (
         "MBX-CC-04 dead-letter forwarding during cleanUp",
@@ -106,6 +128,22 @@ pub const PENDING: &[(&str, &str)] = &[
     (
         "MBX-RJ-07 a synchronous context.actorOf whose attach is rejected twice and whose exception escapes: the parent fails and restarts",
         "needs an executor that rejects tasks and a parent actor: produced in-crate by dispatch::executor_rejection_tests and compared with this line of cases/oracle-only/mailbox.golden, printed by Pekko 2.0.0 (Q-MBX-11, slice C2)",
+    ),
+    (
+        "MBX-GRD-02 Kill to /user: the strategy of the root guardian logs and stops it, and the system terminates",
+        "needs an error subscriber that is not an actor (internal): produced in-crate by actor::guardian_failure_tests and compared with this line of cases/oracle-only/mailbox.golden, printed by Pekko 2.0.0",
+    ),
+    (
+        "MBX-GRD-03 Kill to the root guardian: the bubble walker logs, /user stops, and whenTerminated stays pending",
+        "needs an error subscriber that is not an actor (internal): produced in-crate by actor::guardian_failure_tests and compared with this line of cases/oracle-only/mailbox.golden, printed by Pekko 2.0.0",
+    ),
+    (
+        "MBX-GRD-04 Kill to /system: the strategy of the root guardian logs and stops it, and the system terminates",
+        "needs an error subscriber that is not an actor (internal): produced in-crate by actor::guardian_failure_tests and compared with this line of cases/oracle-only/mailbox.golden, printed by Pekko 2.0.0",
+    ),
+    (
+        "MBX-RJ-08 an attach rejected twice while /user supervises: the root guardian stops /user and the system terminates",
+        "needs an executor that rejects tasks (internal): produced in-crate by dispatch::executor_rejection_tests and compared with this line of cases/oracle-only/mailbox.golden, printed by Pekko 2.0.0",
     ),
     (
         "MBX-PT-01 a send that waits for the unstarted cell's lock longer than unstarted-push-timeout is a dead letter with a Warning",
@@ -206,6 +244,26 @@ pub const PENDING: &[(&str, &str)] = &[
     (
         "MBX-UT-09 a child created in preStart while the hand-over is in progress waits for the hand-over to end: the reference's lock is held across replaceWith",
         "needs the unstarted reference and the real cell (internal): produced in-crate by actor::unstarted_push_timeout_tests (is_started during the hand-over) and compared with this line of cases/oracle-only/mailbox.golden, printed by Pekko 2.0.0 (Q-MBX-11, slice C4)",
+    ),
+    (
+        "MBX-SU-01 an actor that is already failed and fails again is suspended again, with its other child: two resumes are needed",
+        "reads mailbox state (internal): produced in-crate by actor::suspension_oracle_tests and compared with this line of cases/oracle-only/mailbox.golden, printed by Pekko 2.0.0 (AC-SUP-010)",
+    ),
+    (
+        "MBX-SU-02 an actor that fails inside a suspension that is not its own failure is suspended again, with its other child: the resume of its supervisor does not suffice",
+        "sends the internal Suspend/Resume system messages and reads mailbox state: produced in-crate by actor::suspension_oracle_tests and compared with this line of cases/oracle-only/mailbox.golden, printed by Pekko 2.0.0 (AC-SUP-010)",
+    ),
+    (
+        "MBX-RS-01 a survivor restart whose executor throws is reported by that send, and the parent goes on with the other survivors",
+        "needs an executor that throws (internal): produced in-crate by actor::restart_send_tests and compared with this line of cases/oracle-only/mailbox.golden, printed by Pekko 2.0.0",
+    ),
+    (
+        "MBX-RS-02 a survivor restart whose send failure cannot be reported is published by the parent as restarting <child>, and the other survivors still restart",
+        "pending, not produced by Rakka: needs the public executor SPI (AC-DSP-010, Q-DSP-8 proposed) AND a failure whose report cannot be read, which a Rakka Throwable cannot express; recorded from Pekko 2.0.0 in cases/oracle-only/mailbox.golden",
+    ),
+    (
+        "MBX-SU-03 a child created under a parent suspended twice inherits both suspensions",
+        "needs attachChild and the internal Suspend: produced in-crate by actor::suspension_oracle_tests and compared with this line of cases/oracle-only/mailbox.golden, printed by Pekko 2.0.0 (AC-SUP-010)",
     ),
 ];
 
@@ -432,6 +490,309 @@ fn default_queue_is_fifo_and_counts() -> String {
         "{line} | dequeue {drained} then {after_empty} | after {}",
         counts(&*queue)
     )
+}
+
+fn default_queue_counts_by_one_over_a_hundred() -> String {
+    let queue = UnboundedMailbox.create();
+    let (mut up, mut ordered, mut down) = (true, true, true);
+    for number in 1..=100 {
+        put(&*queue, &format!("m{number}"));
+        up &= queue.number_of_messages() == number && queue.has_messages();
+    }
+    for number in 1..=100 {
+        let head = queue.dequeue().expect("a message");
+        ordered &= head.message.downcast_ref::<String>() == Some(&format!("m{number}"));
+        down &=
+            queue.number_of_messages() == 100 - number && queue.has_messages() == (number < 100);
+    }
+    let has = |semantics| queue.satisfies(semantics).expect("declared semantics");
+    format!(
+        "unbounded={} multipleConsumer={} bounded={} | countsUp={up} ordered={ordered} countsDown={down} then {}",
+        has(MessageQueueSemantics::UNBOUNDED),
+        has(MessageQueueSemantics::MULTIPLE_CONSUMER),
+        has(MessageQueueSemantics::BOUNDED),
+        if queue.dequeue().is_none() {
+            "null"
+        } else {
+            "message"
+        }
+    )
+}
+
+/// Twenty producers of 500 messages and four consumers, on one queue.
+fn default_queue_with_many_producers_and_consumers() -> String {
+    let queue: Arc<dyn MessageQueue> = Arc::from(UnboundedMailbox.create());
+    let finished_producers = Arc::new(AtomicUsize::new(0));
+    let producers: Vec<_> = (0..20)
+        .map(|producer| {
+            let (queue, finished) = (queue.clone(), finished_producers.clone());
+            std::thread::spawn(move || {
+                for number in 0..500 {
+                    put(&*queue, &format!("m{}", producer * 500 + number));
+                }
+                finished.fetch_add(1, Ordering::SeqCst);
+            })
+        })
+        .collect();
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let consumers: Vec<_> = (0..4)
+        .map(|_| {
+            let (queue, finished) = (queue.clone(), finished_producers.clone());
+            std::thread::spawn(move || {
+                let mut got = Vec::new();
+                while finished.load(Ordering::SeqCst) < 20 || queue.has_messages() {
+                    assert!(Instant::now() < deadline, "the consumers did not finish");
+                    if let Some(envelope) = queue.dequeue() {
+                        got.extend(envelope.message.downcast_ref::<String>().cloned());
+                    }
+                }
+                got
+            })
+        })
+        .collect();
+    producers
+        .into_iter()
+        .for_each(|producer| producer.join().expect("producer"));
+    let consumed: Vec<String> = consumers
+        .into_iter()
+        .flat_map(|consumer| consumer.join().expect("consumer"))
+        .collect();
+    let distinct = consumed
+        .iter()
+        .collect::<std::collections::HashSet<_>>()
+        .len();
+    format!(
+        "consumed={} distinct={distinct} | {}",
+        consumed.len(),
+        counts(&*queue)
+    )
+}
+
+fn every_built_in_queue_counts_exactly() -> String {
+    let system = ActorSystem::create("mbx").expect("system");
+    let dead_letters = system.dead_letters();
+    let types: [(&str, Box<dyn MailboxType>); 4] = [
+        ("UnboundedMailbox", Box::new(UnboundedMailbox)),
+        (
+            "SingleConsumerOnlyUnboundedMailbox",
+            Box::new(SingleConsumerOnlyUnboundedMailbox),
+        ),
+        (
+            "UnboundedDequeBasedMailbox",
+            Box::new(UnboundedDequeBasedMailbox),
+        ),
+        (
+            "NonBlockingBoundedMailbox",
+            Box::new(NonBlockingBoundedMailbox::new(8).expect("capacity")),
+        ),
+    ];
+    let line = types
+        .iter()
+        .map(|(name, mailbox_type)| {
+            let queue = mailbox_type.create(&dead_letters);
+            let mut line = format!("{name}: {}", counts(&*queue));
+            for text in ["a", "b", "c"] {
+                put(&*queue, text);
+            }
+            line.push_str(&format!(", {}", counts(&*queue)));
+            queue.dequeue();
+            line.push_str(&format!(", {}", counts(&*queue)));
+            drain(&*queue);
+            line.push_str(&format!(", {}", counts(&*queue)));
+            line
+        })
+        .collect::<Vec<_>>()
+        .join(" | ");
+    let _ = system.terminate().wait(Duration::from_secs(5));
+    line
+}
+
+/// A FIFO queue that answers 0 whatever it holds, as `MessageQueue.numberOfMessages` allows; `seen` keeps the queue it made.
+struct UncountedMailbox {
+    seen: Arc<Mutex<Option<HeldEnvelopes>>>,
+}
+
+type HeldEnvelopes = Arc<Mutex<VecDeque<Envelope>>>;
+
+struct UncountedQueue(HeldEnvelopes);
+
+impl MessageQueue for UncountedQueue {
+    fn enqueue(&self, _receiver: &ActorRef, envelope: Envelope) -> bool {
+        self.0.lock().unwrap().push_back(envelope);
+        true
+    }
+    fn dequeue(&self) -> Option<Envelope> {
+        self.0.lock().unwrap().pop_front()
+    }
+    fn number_of_messages(&self) -> usize {
+        0
+    }
+    fn has_messages(&self) -> bool {
+        !self.0.lock().unwrap().is_empty()
+    }
+    fn clean_up(&self, owner: &ActorRef, dead_letters: &dyn MessageQueue) {
+        while let Some(envelope) = self.dequeue() {
+            dead_letters.enqueue(owner, envelope);
+        }
+    }
+}
+
+impl MailboxType for UncountedMailbox {
+    fn create(&self, _dead_letters: &ActorRef) -> Box<dyn MessageQueue> {
+        let held = Arc::new(Mutex::new(VecDeque::new()));
+        *self.seen.lock().unwrap() = Some(held.clone());
+        Box::new(UncountedQueue(held))
+    }
+}
+
+/// Logs `r:<text>`; "block" is logged once the test lets its turn go on.
+struct HeldWorker {
+    entered: Sender<()>,
+    release: Arc<Mutex<Receiver<()>>>,
+    log: Arc<Mutex<Vec<String>>>,
+}
+
+impl Actor for HeldWorker {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+        let Some(text) = msg.downcast_ref::<&str>() else {
+            return false;
+        };
+        if *text == "block" {
+            let _ = self.entered.send(());
+            let _ = self
+                .release
+                .lock()
+                .unwrap()
+                .recv_timeout(Duration::from_secs(10));
+        }
+        self.log.lock().unwrap().push(format!("r:{text}"));
+        true
+    }
+}
+
+/// `MBX-NM-02`: one message per turn, so the actor is scheduled again only because the queue says it has messages.
+fn a_queue_that_counts_zero_still_delivers_everything() -> String {
+    let system = ActorSystem::create_with_settings(
+        "mbx",
+        Settings {
+            parallelism: 1,
+            throughput: 1,
+            ..Settings::default()
+        },
+    )
+    .expect("system");
+    let seen = Arc::new(Mutex::new(None));
+    let log = Arc::new(Mutex::new(Vec::new()));
+    let (entered, held) = channel();
+    let (release, released) = channel();
+    let released = Arc::new(Mutex::new(released));
+    let worker = system
+        .actor_of_named(
+            Props::new({
+                let log = log.clone();
+                move || HeldWorker {
+                    entered: entered.clone(),
+                    release: released.clone(),
+                    log: log.clone(),
+                }
+            })
+            .with_mailbox(UncountedMailbox { seen: seen.clone() }),
+            "w",
+        )
+        .expect("actor");
+    worker.tell("block", None);
+    held.recv_timeout(Duration::from_secs(5)).expect("held");
+    for text in ["a", "b", "c"] {
+        worker.tell(text, None);
+    }
+    let queue = UncountedQueue(seen.lock().unwrap().clone().expect("a queue"));
+    let (counted, has) = (queue.number_of_messages(), queue.has_messages());
+    release.send(()).expect("release");
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while log.lock().unwrap().len() < 4 && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    let _ = system.terminate().wait(Duration::from_secs(5));
+    let processed = log.lock().unwrap().join(", ");
+    format!("while held: count={counted} has={has} | processed [{processed}]")
+}
+
+/// Watches or unwatches what it is told to.
+struct WatchCommander;
+
+struct WatchCommand {
+    subject: ActorRef,
+    on: bool,
+}
+
+impl Actor for WatchCommander {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+        let Some(command) = msg.downcast_ref::<WatchCommand>() else {
+            return false;
+        };
+        if command.on {
+            ctx.watch(&command.subject);
+        } else {
+            ctx.unwatch(&command.subject);
+        }
+        true
+    }
+}
+
+/// Passes on what `/user/w` published about watching, without the uids.
+struct WatchEvents(Sender<String>);
+
+impl Actor for WatchEvents {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+        let Some(debug) = msg.downcast_ref::<DebugEvent>() else {
+            return false;
+        };
+        if debug.log_source == "pekko://mbx/user/w" && debug.message.contains("watched") {
+            let message = debug.message.split('#').next().unwrap_or_default();
+            let class = if debug.log_class == std::any::type_name::<Idle>() {
+                String::new()
+            } else {
+                format!(" of {}", debug.log_class)
+            };
+            let _ = self.0.send(format!("debug{class}: {message}]"));
+        }
+        true
+    }
+}
+
+/// `MBX-WA-01`: `context.watch` and `context.unwatch` of a running actor, with `debug.lifecycle` on.
+fn the_watched_actor_logs_the_watch_and_the_unwatch() -> String {
+    let system = ActorSystem::create_with_settings(
+        "mbx",
+        Settings {
+            debug_lifecycle: true,
+            ..Settings::default()
+        },
+    )
+    .expect("system");
+    let (to_case, published) = channel();
+    let listener = system
+        .actor_of_named(Props::new(move || WatchEvents(to_case.clone())), "listener")
+        .expect("listener");
+    system.event_stream().subscribe(&listener, Channel::Debug);
+    let target = system.actor_of_named(Props::new(|| Idle), "w").expect("w");
+    let watcher = system
+        .actor_of_named(Props::new(|| WatchCommander), "o")
+        .expect("o");
+    let mut events = Vec::new();
+    for on in [true, false] {
+        watcher.tell(
+            WatchCommand {
+                subject: target.clone(),
+                on,
+            },
+            None,
+        );
+        events.extend(published.recv_timeout(Duration::from_secs(5)).ok());
+    }
+    events.extend(published.recv_timeout(Duration::from_millis(100)).ok());
+    let _ = system.terminate().wait(Duration::from_secs(5));
+    format!("[{}]", events.join(", "))
 }
 
 fn default_queue_interleaved() -> String {
@@ -717,6 +1078,456 @@ fn wait_until(condition: impl Fn() -> bool) {
         assert!(Instant::now() < deadline, "condition not reached");
         std::thread::sleep(Duration::from_millis(2));
     }
+}
+
+/// The oracle's `FailingType`: `create` throws.
+struct FailingMailbox;
+impl MailboxType for FailingMailbox {
+    fn create(&self, _dead_letters: &ActorRef) -> Box<dyn MessageQueue> {
+        throw(Throwable::illegal_state("mailbox boom"))
+    }
+}
+
+/// What the actors of the `MBX-TT`/`MBX-TQ` cases record: their log, the `Error`s and dead letters, the starts of `Counted` and what
+/// the parent caught; `open` is the gate of a held turn.
+#[derive(Default)]
+struct SpiEnv {
+    log: Mutex<Vec<String>>,
+    errors: Mutex<Vec<String>>,
+    dead: Mutex<Vec<String>>,
+    entered: AtomicUsize,
+    open: AtomicUsize,
+    started: AtomicUsize,
+    caught: Mutex<String>,
+}
+
+impl SpiEnv {
+    fn system(self: &Arc<Self>) -> ActorSystem {
+        let mut settings = Settings::default();
+        settings
+            .mailboxes
+            .register("failing-mailbox", FailingMailbox);
+        let system = ActorSystem::create_with_settings("mbx", settings).expect("system");
+        let env = self.clone();
+        let listener = system
+            .actor_of(Props::new(move || SpiErrors(env.clone())))
+            .expect("listener");
+        system.event_stream().subscribe(&listener, Channel::Error);
+        system
+            .event_stream()
+            .subscribe(&listener, Channel::DeadLetter);
+        system
+    }
+
+    /// The actor `a` on a queue with `fault`, started.
+    fn faulty(self: &Arc<Self>, system: &ActorSystem, fault: Fault) -> ActorRef {
+        let props = self.counted().with_mailbox(FaultyMailbox(fault));
+        let actor = system.actor_of_named(props, "a").expect("a");
+        wait_until(|| self.started.load(Ordering::SeqCst) == 1);
+        actor
+    }
+
+    fn logged(&self, entry: &str) -> bool {
+        self.log
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|logged| logged == entry)
+    }
+
+    fn listed(list: &Mutex<Vec<String>>) -> String {
+        format!("[{}]", list.lock().unwrap().join(", "))
+    }
+
+    fn counted(self: &Arc<Self>) -> Props {
+        let env = self.clone();
+        Props::new(move || Counted(env.clone()))
+    }
+
+    /// `log=[..] started=<n> errors=[..]`
+    fn view(&self) -> String {
+        format!(
+            "log=[{}] started={} errors=[{}]",
+            self.log.lock().unwrap().join(", "),
+            self.started.load(Ordering::SeqCst),
+            self.errors.lock().unwrap().join(", ")
+        )
+    }
+}
+
+struct SpiErrors(Arc<SpiEnv>);
+impl Actor for SpiErrors {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+        if let Some(error) = msg.downcast_ref::<ErrorEvent>() {
+            let mut message = error.message.clone().unwrap_or_else(|| "null".to_owned());
+            // the uncaught-error report names the pool thread, whose number depends on scheduling
+            if let Some((head, tail)) = message.split_once("default-dispatcher-") {
+                let rest = tail.trim_start_matches(|c: char| c.is_ascii_digit());
+                message = format!("{head}default-dispatcher-N{rest}");
+            }
+            self.0.errors.lock().unwrap().push(format!(
+                "{}|{}|{message}",
+                error.log_source,
+                error.cause.class()
+            ));
+        } else if let Some(dead) = msg.downcast_ref::<DeadLetter>()
+            && let Some(text) = dead.message.downcast_ref::<String>()
+        {
+            self.0.dead.lock().unwrap().push(text.clone());
+        }
+        true
+    }
+}
+
+/// The oracle's `Worker`: `block` holds the turn until the gate opens, `block-and-stop` then stops the actor (the oracle sends the
+/// `Terminate` from outside while the turn is held; either way it is queued ahead of the next user message).
+struct Counted(Arc<SpiEnv>);
+impl Actor for Counted {
+    fn pre_start(&mut self, _ctx: &mut ActorContext) {
+        self.0.started.fetch_add(1, Ordering::SeqCst);
+    }
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+        let Some(text) = msg.downcast_ref::<String>() else {
+            return true;
+        };
+        if text.starts_with("block") {
+            self.0.entered.fetch_add(1, Ordering::SeqCst);
+            wait_until(|| self.0.open.load(Ordering::SeqCst) == 1);
+            if text == "block-and-stop" {
+                ctx.stop(&ctx.self_ref());
+            }
+            self.0.log.lock().unwrap().push("r:block".to_owned());
+        } else {
+            self.0.log.lock().unwrap().push(format!("r:{text}"));
+        }
+        true
+    }
+}
+
+/// The oracle's `FaultyQueue`: one operation throws.
+#[derive(Clone, Copy, PartialEq)]
+enum Fault {
+    Enqueue,
+    EveryEnqueue,
+    Dequeue,
+    HasMessages,
+    EnqueueOfUncaughtReport,
+    CleanUp,
+    InterruptedEnqueue,
+    KilledEnqueue(Option<&'static str>),
+}
+
+struct FaultyMailbox(Fault);
+impl MailboxType for FaultyMailbox {
+    fn create(&self, _dead_letters: &ActorRef) -> Box<dyn MessageQueue> {
+        Box::new(FaultyQueue {
+            inner: UnboundedMailbox.create(),
+            fault: self.0,
+            armed: AtomicUsize::new(0),
+        })
+    }
+}
+
+struct FaultyQueue {
+    inner: Box<dyn MessageQueue>,
+    fault: Fault,
+    armed: AtomicUsize,
+}
+
+fn boom(what: &str) -> ! {
+    throw(Throwable::illegal_state(&format!("{what} boom")))
+}
+
+fn is_bad(envelope: &Envelope) -> bool {
+    envelope
+        .message
+        .downcast_ref::<String>()
+        .is_some_and(|text| text == "bad")
+}
+
+impl MessageQueue for FaultyQueue {
+    fn enqueue(&self, receiver: &ActorRef, envelope: Envelope) -> bool {
+        let uncaught_report = envelope
+            .message
+            .downcast_ref::<ErrorEvent>()
+            .is_some_and(|error| {
+                let message = error.message.as_deref();
+                message.is_some_and(|message| message.starts_with("Uncaught"))
+            });
+        if self.fault == Fault::EveryEnqueue
+            || self.fault == Fault::Enqueue && is_bad(&envelope)
+            || self.fault == Fault::EnqueueOfUncaughtReport && uncaught_report
+        {
+            boom("enqueue");
+        }
+        if self.fault == Fault::InterruptedEnqueue && is_bad(&envelope) {
+            throw(Throwable::new(
+                "java.lang.InterruptedException",
+                Some("enqueue boom"),
+            ));
+        }
+        if let Fault::KilledEnqueue(message) = self.fault
+            && is_bad(&envelope)
+        {
+            let class = "org.apache.pekko.actor.ActorKilledException";
+            throw(Throwable::new(class, message));
+        }
+        self.inner.enqueue(receiver, envelope)
+    }
+    fn dequeue(&self) -> Option<Envelope> {
+        let envelope = self.inner.dequeue();
+        if envelope.as_ref().is_some_and(is_bad) {
+            if self.fault == Fault::Dequeue {
+                boom("dequeue");
+            }
+            if self.fault == Fault::HasMessages {
+                self.armed.store(1, Ordering::SeqCst);
+            }
+        }
+        envelope
+    }
+    fn number_of_messages(&self) -> usize {
+        self.inner.number_of_messages()
+    }
+    fn has_messages(&self) -> bool {
+        if self.armed.swap(0, Ordering::SeqCst) == 1 {
+            boom("hasMessages");
+        }
+        self.inner.has_messages()
+    }
+    fn clean_up(&self, owner: &ActorRef, dead_letters: &dyn MessageQueue) {
+        if self.fault == Fault::CleanUp {
+            boom("cleanUp");
+        }
+        self.inner.clean_up(owner, dead_letters);
+    }
+}
+
+fn say(actor: &ActorRef, texts: &[&str]) {
+    for text in texts {
+        actor.tell((*text).to_owned(), None);
+    }
+}
+
+/// `MBX-TQ-01`, and with an interrupted enqueue `MBX-TQ-07`
+fn an_enqueue_that_throws_stays_with_the_send(fault: Fault) -> String {
+    let env = Arc::new(SpiEnv::default());
+    let system = env.system();
+    let actor = env.faulty(&system, fault);
+    say(&actor, &["a", "bad", "c"]);
+    wait_until(|| env.logged("r:c") && !env.errors.lock().unwrap().is_empty());
+    let line = format!(
+        "tell=returned log={} dead={} errors={} terminated={}",
+        SpiEnv::listed(&env.log),
+        SpiEnv::listed(&env.dead),
+        SpiEnv::listed(&env.errors),
+        actor.is_terminated()
+    );
+    terminate_normally(system);
+    line
+}
+
+/// `MBX-TQ-02`
+fn a_dequeue_that_throws_is_an_uncaught_error() -> String {
+    let env = Arc::new(SpiEnv::default());
+    let system = env.system();
+    let actor = env.faulty(&system, Fault::Dequeue);
+    say(&actor, &["block"]);
+    wait_until(|| env.entered.load(Ordering::SeqCst) == 1);
+    say(&actor, &["a", "bad", "c"]);
+    env.open.store(1, Ordering::SeqCst);
+    wait_until(|| env.logged("r:c") && !env.errors.lock().unwrap().is_empty());
+    say(&actor, &["d"]);
+    wait_until(|| env.logged("r:d"));
+    let line = format!(
+        "log={} dead={} errors={} terminated={}",
+        SpiEnv::listed(&env.log),
+        SpiEnv::listed(&env.dead),
+        SpiEnv::listed(&env.errors),
+        actor.is_terminated()
+    );
+    terminate_normally(system);
+    line
+}
+
+/// `MBX-TQ-03`
+fn a_has_messages_that_throws_is_an_uncaught_error() -> String {
+    let env = Arc::new(SpiEnv::default());
+    let system = env.system();
+    let actor = env.faulty(&system, Fault::HasMessages);
+    say(&actor, &["bad"]);
+    wait_until(|| !env.errors.lock().unwrap().is_empty());
+    say(&actor, &["c"]);
+    wait_until(|| env.logged("r:c"));
+    let line = format!(
+        "log={} errors={} terminated={}",
+        SpiEnv::listed(&env.log),
+        SpiEnv::listed(&env.errors),
+        actor.is_terminated()
+    );
+    terminate_normally(system);
+    line
+}
+
+/// The oracle's `DeathLogger`.
+struct DeathLogger(Arc<SpiEnv>);
+impl Actor for DeathLogger {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+        let entry = if let Some(actor) = msg.downcast_ref::<ActorRef>() {
+            ctx.watch(actor);
+            "watching".to_owned()
+        } else if msg.downcast_ref::<Terminated>().is_some() {
+            "terminated:a".to_owned()
+        } else {
+            return false;
+        };
+        self.0.log.lock().unwrap().push(entry);
+        true
+    }
+}
+
+/// `MBX-TQ-04`
+fn a_clean_up_that_throws_does_not_stop_the_termination() -> String {
+    let env = Arc::new(SpiEnv::default());
+    let system = env.system();
+    let actor = env.faulty(&system, Fault::CleanUp);
+    let watcher = Props::new({
+        let env = env.clone();
+        move || DeathLogger(env.clone())
+    });
+    let watcher = system.actor_of_named(watcher, "watcher").expect("watcher");
+    watcher.tell(actor.clone(), None);
+    wait_until(|| env.logged("watching"));
+    say(&actor, &["block-and-stop"]);
+    wait_until(|| env.entered.load(Ordering::SeqCst) == 1);
+    say(&actor, &["pending"]);
+    env.open.store(1, Ordering::SeqCst);
+    wait_until(|| env.logged("terminated:a"));
+    std::thread::sleep(Duration::from_millis(100)); // a bounded wait for an absence
+    let observed = format!(
+        "log={} dead={} errors={} terminated={}",
+        SpiEnv::listed(&env.log),
+        SpiEnv::listed(&env.dead),
+        SpiEnv::listed(&env.errors),
+        actor.is_terminated()
+    );
+    // the guardian may still be removing the child: the name is free once it has
+    wait_until(|| {
+        let again = system.actor_of_named(env.counted(), "a");
+        again.map(|again| say(&again, &["again"])).is_ok()
+    });
+    wait_until(|| env.logged("r:again"));
+    terminate_normally(system);
+    format!("{observed} nameReused=true systemTerminated=true")
+}
+
+/// `MBX-TQ-05`
+fn an_event_for_a_subscriber_whose_enqueue_throws_publishes_the_swallowed_send() -> String {
+    let env = Arc::new(SpiEnv::default());
+    let system = env.system();
+    let props = env
+        .counted()
+        .with_mailbox(FaultyMailbox(Fault::EveryEnqueue));
+    let broken = system.actor_of_named(props, "broken").expect("broken");
+    wait_until(|| env.started.load(Ordering::SeqCst) == 1);
+    system
+        .event_stream()
+        .subscribe(&broken, Channel::DeadLetter);
+    system.dead_letters().tell("heads up".to_owned(), None);
+    wait_until(|| !env.dead.lock().unwrap().is_empty() && !env.errors.lock().unwrap().is_empty());
+    let line = format!(
+        "dead={} errors={} received={}",
+        SpiEnv::listed(&env.dead),
+        SpiEnv::listed(&env.errors),
+        SpiEnv::listed(&env.log)
+    );
+    terminate_normally(system);
+    line
+}
+
+/// `MBX-TQ-06`
+fn a_broken_subscriber_of_the_uncaught_report_reports_its_swallowed_send() -> String {
+    let env = Arc::new(SpiEnv::default());
+    let system = env.system();
+    let actor = env.faulty(&system, Fault::Dequeue);
+    let queue = FaultyMailbox(Fault::EnqueueOfUncaughtReport);
+    let broken = system
+        .actor_of_named(env.counted().with_mailbox(queue), "broken")
+        .expect("broken");
+    wait_until(|| env.started.load(Ordering::SeqCst) == 2);
+    system.event_stream().subscribe(&broken, Channel::Error); // after the listener of the environment
+    say(&actor, &["bad"]);
+    wait_until(|| env.errors.lock().unwrap().len() == 2);
+    // an event stream gives no order guarantee between the two reports (AC-EVT-001): print them sorted
+    env.errors.lock().unwrap().sort();
+    let line = format!("errors={}", SpiEnv::listed(&env.errors));
+    terminate_normally(system);
+    line
+}
+
+/// The oracle's `CatchingParent`: `actorOf` with a mailbox type that throws, then the same name again.
+struct CatchingParent(Arc<SpiEnv>);
+impl Actor for CatchingParent {
+    fn receive(&mut self, ctx: &mut ActorContext, _msg: &AnyMessage) -> bool {
+        let failing = self.0.counted().with_mailbox_id("failing-mailbox");
+        *self.0.caught.lock().unwrap() = match ctx.actor_of_named(failing, "kid") {
+            Ok(_) => "created".to_owned(),
+            Err(error) => format!("caught={error} cause={}", error.cause().unwrap_or("null")),
+        };
+        let children = ctx.children().len();
+        self.0
+            .log
+            .lock()
+            .unwrap()
+            .push(format!("children={children}"));
+        let again = ctx.actor_of_named(self.0.counted(), "kid").expect("kid");
+        again.tell("m".to_owned(), None);
+        true
+    }
+}
+
+fn terminate_normally(system: ActorSystem) {
+    system
+        .terminate()
+        .wait(Duration::from_secs(10))
+        .expect("terminated")
+        .expect("terminated normally");
+}
+
+/// `MBX-TT-01`
+fn a_mailbox_type_that_throws_fails_context_actor_of() -> String {
+    let env = Arc::new(SpiEnv::default());
+    let system = env.system();
+    let parent = Props::new({
+        let env = env.clone();
+        move || CatchingParent(env.clone())
+    });
+    system
+        .actor_of_named(parent, "parent")
+        .expect("parent")
+        .tell("go".to_owned(), None);
+    wait_until(|| env.log.lock().unwrap().iter().any(|l| l == "r:m"));
+    let line = format!("{} {}", env.caught.lock().unwrap(), env.view());
+    terminate_normally(system);
+    line
+}
+
+/// `MBX-TT-02`
+fn a_mailbox_type_that_throws_stops_the_actor_of_system_actor_of() -> String {
+    let env = Arc::new(SpiEnv::default());
+    let system = env.system();
+    let failed = system
+        .actor_of_named(env.counted().with_mailbox_id("failing-mailbox"), "a")
+        .expect("a reference");
+    wait_until(|| failed.is_terminated() && !env.errors.lock().unwrap().is_empty());
+    system
+        .actor_of_named(env.counted(), "b")
+        .expect("b")
+        .tell("m".to_owned(), None);
+    wait_until(|| env.log.lock().unwrap().iter().any(|l| l == "r:m"));
+    let view = env.view();
+    terminate_normally(system);
+    format!("terminated=true {view} systemTerminated=true")
 }
 
 /// Records its lifecycle in the shared log as the oracle's `LifeActor` does: `label:preStart`, `label:r:<message>`, `label:postStop`.
@@ -1841,18 +2652,28 @@ impl MailboxType for LiarMailbox {
 struct InitParent {
     env: Arc<IdEnv>,
     attempts: usize,
+    /// The last child created: the one whose failure the strategy sees.
+    kid: Option<ActorRef>,
 }
 
 impl Actor for InitParent {
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let env = self.env.clone();
+        let kid = self.kid.clone();
         OneForOneStrategy::new(10, move |failure| {
-            let message = failure.message.clone().unwrap_or_default();
-            let without_uid = message.split('#').next().unwrap_or_default().to_owned();
+            let mut message = failure.message().unwrap_or_default().to_string();
+            // uids are random: only the failed child's own `#uid` is replaced; a missing or foreign one stays and diverges
+            if let Some(kid) = &kid {
+                let (path, uid) = (kid.path(), kid.path().uid());
+                message = message.replace(
+                    &format!("Actor[{path}#{uid}]"),
+                    &format!("Actor[{path}#uid]"),
+                );
+            }
             env.log
                 .lock()
                 .unwrap()
-                .push(format!("failure:{}: {without_uid}", failure.class));
+                .push(format!("failure:{}: {message}", failure.class()));
             Directive::Stop
         })
         .into()
@@ -1869,6 +2690,7 @@ impl Actor for InitParent {
             let entry = match ctx.actor_of_named(props.clone(), "kid") {
                 Ok(kid) => {
                     ctx.watch(&kid);
+                    self.kid = Some(kid);
                     label.to_owned()
                 }
                 Err(error) => format!("{label}:{}: {}", error.class().java_name(), error.message()),
@@ -1898,6 +2720,7 @@ fn a_type_that_promises_its_queue_is_checked_against_the_queue_it_creates() -> S
                 move || InitParent {
                     env: env.clone(),
                     attempts: 0,
+                    kid: None,
                 }
             })
             .with_mailbox_id("unbounded"),
@@ -2098,6 +2921,50 @@ pub fn rust_lines() -> Vec<(String, String)> {
             the_single_consumer_only_queue_is_first_in_first_out_and_declares_its_semantics(),
         ),
         (
+            "MBX-TT-01 context.actorOf with a mailbox type that throws fails at the call with a ConfigurationException: no child is registered and the name is free",
+            a_mailbox_type_that_throws_fails_context_actor_of(),
+        ),
+        (
+            "MBX-TT-02 system.actorOf with a mailbox type that throws returns: the user guardian stops the actor, keeps serving and the system terminates",
+            a_mailbox_type_that_throws_stops_the_actor_of_system_actor_of(),
+        ),
+        (
+            "MBX-TQ-01 an enqueue that throws does not reach the caller of tell: an Error is published and the actor goes on",
+            an_enqueue_that_throws_stays_with_the_send(Fault::Enqueue),
+        ),
+        (
+            "MBX-TQ-07 an enqueue that throws InterruptedException does not reach the caller of tell: the Error names the interrupted send",
+            an_enqueue_that_throws_stays_with_the_send(Fault::InterruptedEnqueue),
+        ),
+        (
+            "MBX-TQ-08 an enqueue that throws a NoStackTrace: the Error repeats its message",
+            an_enqueue_that_throws_stays_with_the_send(Fault::KilledEnqueue(Some("enqueue boom"))),
+        ),
+        (
+            "MBX-TQ-09 an enqueue that throws a NoStackTrace without a message: the Error says null",
+            an_enqueue_that_throws_stays_with_the_send(Fault::KilledEnqueue(None)),
+        ),
+        (
+            "MBX-TQ-02 a dequeue that throws ends the turn with an uncaught-error report: the thread survives and the queued messages are processed",
+            a_dequeue_that_throws_is_an_uncaught_error(),
+        ),
+        (
+            "MBX-TQ-03 a hasMessages that throws at the end of a turn is reported as uncaught: the next send schedules the actor again",
+            a_has_messages_that_throws_is_an_uncaught_error(),
+        ),
+        (
+            "MBX-TQ-04 a cleanUp that throws when the actor stops: the watcher still gets Terminated, what was queued is lost, the name is free and the system terminates",
+            a_clean_up_that_throws_does_not_stop_the_termination(),
+        ),
+        (
+            "MBX-TQ-05 an event published to a subscriber whose enqueue throws publishes the swallowed send, and the other subscribers still get the event",
+            an_event_for_a_subscriber_whose_enqueue_throws_publishes_the_swallowed_send(),
+        ),
+        (
+            "MBX-TQ-06 a subscriber whose enqueue throws on the uncaught-error report: the others get both that report and the swallowed send, in no guaranteed order",
+            a_broken_subscriber_of_the_uncaught_report_reports_its_swallowed_send(),
+        ),
+        (
             "MBX-DL-01 watching deadLetters is not answered, watching a stopped actor is",
             watching_dead_letters_is_not_answered(),
         ),
@@ -2112,6 +2979,26 @@ pub fn rust_lines() -> Vec<(String, String)> {
         (
             "MBX-MQ-03 cleanUp moves everything to the dead-letters queue in order",
             clean_up_moves_to_dead_letters(),
+        ),
+        (
+            "MBX-MQ-04 default queue counts by one over 100 enqueues and dequeues",
+            default_queue_counts_by_one_over_a_hundred(),
+        ),
+        (
+            "MBX-MQ-05 default queue neither loses nor repeats with twenty producers and four consumers",
+            default_queue_with_many_producers_and_consumers(),
+        ),
+        (
+            "MBX-NM-01 every built-in queue counts exactly what it holds",
+            every_built_in_queue_counts_exactly(),
+        ),
+        (
+            "MBX-NM-02 a queue that always counts zero still has all its messages delivered",
+            a_queue_that_counts_zero_still_delivers_everything(),
+        ),
+        (
+            "MBX-WA-01 the watched actor logs the watch and the unwatch",
+            the_watched_actor_logs_the_watch_and_the_unwatch(),
         ),
         (
             "MBX-UT-04 control: a parent stopped after its child started waits for it, and the child dies first",

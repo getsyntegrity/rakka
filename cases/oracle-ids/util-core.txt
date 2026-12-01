@@ -85,6 +85,8 @@ EX-03 PekkoException(boom, cause)
 EX-04 ConfigurationException(bad)
 EX-05 ConfigurationException(bad, cause)
 EX-06 PekkoException(msg, null)
+EX-07 PekkoException chain of 200000 causes
+EX-08 ConfigurationException chain of 200000 causes
 EX-SUB ConfigurationException isA PekkoException
 EX-NULL PekkoException(null)
 TO-06N eq Timeout(-1000 ms) Timeout(-1 s)
@@ -552,6 +554,14 @@ ST-05 readAll on both adapters and reset without a mark
 ST-R6 random reads
 ST-R9 random reads
 ST-06 readNBytes, skipNBytes and transferTo
+ST-07 seeded script 7 over every operation of the unsynchronized stream
+ST-08 seeded script 11 over every operation of the unsynchronized stream
+ST-09 seeded script 13 over every operation of the unsynchronized stream
+ST-10 seeded script 17 over every operation of the unsynchronized stream
+BU-09 a negative putLongPart takes bytes back
+BU-10 taking back past what was written breaks result
+BU-11 bytes already handed to a result are not taken back
+BU-12 an array added in one go is its own segment
 BS-APPLY-1C apply out of range on a compact value
 IT-CAT ++ of iterators over different arrays
 BS-HEAD-EMPTY head of the empty ByteString
@@ -572,3 +582,26 @@ BQ-C9 poll with Long.MAX_VALUE nanoseconds waits until an element arrives
 BQ-C10 poll with Long.MAX_VALUE days saturates and waits until an element arrives
 BQ-C11 offer with Long.MAX_VALUE nanoseconds on a full queue waits until there is room
 BQ-C12 offer with Long.MAX_VALUE days saturates and waits until there is room
+TO-NEG-MAX NANOSECONDS
+TO-NEG-OVER NANOSECONDS
+TO-NEG-MAX MICROSECONDS
+TO-NEG-OVER MICROSECONDS
+TO-NEG-MAX MILLISECONDS
+TO-NEG-OVER MILLISECONDS
+TO-NEG-MAX SECONDS
+TO-NEG-OVER SECONDS
+TO-NEG-MAX MINUTES
+TO-NEG-OVER MINUTES
+TO-NEG-MAX HOURS
+TO-NEG-OVER HOURS
+TO-NEG-MAX DAYS
+TO-NEG-OVER DAYS
+TO-NEG-CREATE-01 create(ofNanos(-Long.MAX_VALUE))
+TO-NEG-CREATE-02 create(ofNanos(Long.MIN_VALUE))
+TO-NEG-CREATE-03 create(ofSeconds(-9223372036))
+TO-NEG-CREATE-04 create(ofSeconds(-9223372037))
+TO-NEG-CREATE-05 create(ofSeconds(Long.MIN_VALUE))
+TO-NEG-CREATE-06 create(ofSeconds(Long.MIN_VALUE, 1))
+EM-01 ErrorMessages.RemoteDeploymentConfigErrorPrefix
+MB-DL-01 drop to deadLetters
+MB-DL-02 drop to an actor

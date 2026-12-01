@@ -104,6 +104,15 @@ final class UtilCoreOracle {
     return "class=[" + e.getClass().getSimpleName() + "] msg=[" + e.getMessage() + "] cause=" + cause(e);
   }
 
+  static String longChain(java.util.function.UnaryOperator<Throwable> wrap) {
+    Throwable top = new IllegalStateException("root");
+    for (int i = 0; i < 200_000; i++) top = wrap.apply(top);
+    Throwable last = top;
+    int depth = 0;
+    for (; last.getCause() != null; depth++) last = last.getCause();
+    return "class=[" + top.getClass().getSimpleName() + "] depth=" + depth + " root=[" + last.getMessage() + "]";
+  }
+
   static String[] lc = {
     "Hello WORLD 123", "TITLE", "", "ПРИВЕТ", "ＡＢ",
     "𐐀", "ß", "İ", "ΑΣ", "ΑΣΑ", "Σ"
@@ -217,6 +226,9 @@ final class UtilCoreOracle {
     run("EX-04 ConfigurationException(bad)", () -> exc(new ConfigurationException("bad")));
     run("EX-05 ConfigurationException(bad, cause)", () -> exc(new ConfigurationException("bad", new IllegalStateException("why"))));
     run("EX-06 PekkoException(msg, null)", () -> exc(new PekkoException("m", null)));
+    // a cause chain far longer than a stack holds frames for: built, walked and discarded
+    run("EX-07 PekkoException chain of 200000 causes", () -> longChain(c -> new PekkoException("link", c)));
+    run("EX-08 ConfigurationException chain of 200000 causes", () -> longChain(c -> new ConfigurationException("link", c)));
     // PENDING-Q-UTIL-4: ConfigurationException extends PekkoException.
     run("EX-SUB ConfigurationException isA PekkoException", () -> "isA=" + (((Object) new ConfigurationException("x")) instanceof PekkoException));
     // PENDING-Q-UTIL-3: a null message.
@@ -298,5 +310,16 @@ final class UtilCoreOracle {
 
     // ---- Refinement 01 (C-BUG-01): timeouts too large for an Instant
     QueuesOracle.registerUnboundedTimeouts();
+
+    // ---- Negative limits of Timeout (AC-UTIL-001)
+    TimeoutLimitsOracle.register();
+
+    // ---- ErrorMessages (AC-UTIL-016.17): `private[pekko]`, public in the bytecode
+    run("EM-01 ErrorMessages.RemoteDeploymentConfigErrorPrefix",
+        () -> "[" + org.apache.pekko.util.ErrorMessages.RemoteDeploymentConfigErrorPrefix() + "]");
+
+    // ---- MessageBufferMap.drop with a real destination (AC-UTIL-010): MessageBuffer.scala:265-272
+    run("MB-DL-01 drop to deadLetters", MessageBufferDropOracle::toDeadLetters);
+    run("MB-DL-02 drop to an actor", MessageBufferDropOracle::toAnActor);
   }
 }

@@ -15,26 +15,41 @@ use super::uri;
 
 /// `RelativeActorPath.unapply`: elements of a relative URI, raw (not
 /// decoded), with the raw fragment glued to the last one as `#fragment`.
-/// `None` for absolute URIs and for strings `java.net.URI` rejects.
-pub fn relative_actor_path_elements(s: &str) -> Option<Vec<String>> {
-    let uri = uri::parse(s).ok()?;
-    if uri.is_absolute() {
-        return None;
-    }
-    Some(split(
-        uri.raw_path.as_deref().unwrap_or(""),
-        uri.raw_fragment.as_deref(),
-    ))
+/// `Ok(None)` for absolute URIs and for strings with a syntax error; the
+/// `NumberFormatException` of an out-of-range embedded IPv4 octet is the error.
+pub fn relative_actor_path_elements(s: &str) -> Result<Option<Vec<String>>, NumberFormatError> {
+    let relative = uri_unless_malformed(s)?.filter(|uri| !uri.is_absolute());
+    Ok(relative.map(|uri| {
+        split(
+            uri.raw_path.as_deref().unwrap_or(""),
+            uri.raw_fragment.as_deref(),
+        )
+    }))
 }
 
-/// `ActorPathExtractor.unapply`: the address of a URI and its non-root elements, the raw `#fragment` kept on the last one.
-pub(crate) fn actor_path_extractor(s: &str) -> Option<(Address, Vec<String>)> {
-    let uri = uri::parse(s).ok()?;
-    let elements = split(uri.raw_path.as_deref()?, uri.raw_fragment.as_deref());
-    Some((
-        Address::from_uri(&uri)?,
-        elements.into_iter().skip(1).collect(),
-    ))
+/// `ActorPathExtractor.unapply`: the address of a URI and its elements below the root, as they are written (not decoded, empty
+/// ones and a `#uid` kept), with the raw `#fragment` glued to the last one. `pekko://sys` has no element and `pekko://sys/`
+/// one empty element. [`ActorPath::from_string`] makes a path of the result, dropping empty elements and reading `name#uid`.
+///
+/// `Ok(None)` for a string with a syntax error, a URI without path or without a valid [`Address`]; the
+/// `NumberFormatException` of an out-of-range embedded IPv4 octet is the error.
+pub fn actor_path_extractor(s: &str) -> Result<Option<(Address, Vec<String>)>, NumberFormatError> {
+    Ok(uri_unless_malformed(s)?.and_then(|uri| {
+        let elements = split(uri.raw_path.as_deref()?, uri.raw_fragment.as_deref());
+        Some((
+            Address::from_uri(&uri)?,
+            elements.into_iter().skip(1).collect(),
+        ))
+    }))
+}
+
+/// `new URI(s)` where the caller catches `URISyntaxException` only.
+fn uri_unless_malformed(s: &str) -> Result<Option<uri::Uri>, NumberFormatError> {
+    match uri::parse(s) {
+        Ok(parsed) => Ok(Some(parsed)),
+        Err(uri::UriError::Syntax) => Ok(None),
+        Err(uri::UriError::NumberFormat(error)) => Err(error),
+    }
 }
 
 /// `PathUtils.split`: every `/`-separated piece, empty ones included, with
@@ -222,16 +237,27 @@ impl ActorPath {
     /// Pekko's `/ child`: `name#uid` sets the uid of the new child.
     pub fn child(&self, name: &str) -> Result<ActorPath, ChildError> {
         let (name, uid) = split_name_and_uid(name)?;
+        Ok(self.child_with_uid(name, uid)?)
+    }
+
+    /// `new ChildActorPath(this, name, uid)` (`private[pekko]`): `name` is taken as it is, with no `#uid` split.
+    #[doc(hidden)]
+    pub fn child_with_uid(&self, name: &str, uid: i32) -> Result<ActorPath, IllegalArgumentError> {
         if name.contains('/') {
             return Err(IllegalArgumentError::new(format!(
                 "/ is a path separator and is not legal in ActorPath names: [{name}]"
-            ))
-            .into());
+            )));
+        }
+        if name.contains('#') {
+            return Err(IllegalArgumentError::new(format!(
+                "# is a fragment separator and is not legal in ActorPath names: [{name}]"
+            )));
         }
         Ok(self.new_child(name, uid))
     }
 
-    /// A child with an explicit uid and no name checks (what the runtime does for names it validated itself).
+    /// A child with an explicit uid and no name checks, unlike [`ActorPath::child_with_uid`] and Pekko's constructor: for names
+    /// already validated or split. The path of a selection that matches nothing can still pass a `#` here (Q-REF-8, proposed).
     pub(crate) fn new_child(&self, name: &str, uid: i32) -> ActorPath {
         ActorPath(Arc::new(Node::Child {
             parent: self.clone(),
@@ -255,16 +281,10 @@ impl ActorPath {
     /// `NumberFormatException`, like in Pekko.
     pub fn from_string(s: &str) -> Result<ActorPath, FromStringError> {
         let malformed = || MalformedUrlError::new(format!("cannot parse as ActorPath: {s}"));
-        let uri = uri::parse(s).map_err(|error| match error {
-            uri::UriError::Syntax => FromStringError::from(malformed()),
-            // Not a URISyntaxException, so Pekko's `catch` does not swallow it.
-            uri::UriError::NumberFormat(error) => FromStringError::from(error),
-        })?;
-        let raw_path = uri.raw_path.as_deref().ok_or_else(malformed)?;
-        let address = Address::from_uri(&uri).ok_or_else(malformed)?;
-        let elements = split(raw_path, uri.raw_fragment.as_deref());
+        // a `NumberFormatException` is not a URISyntaxException, so Pekko's `catch` does not swallow it
+        let (address, elements) = actor_path_extractor(s)?.ok_or_else(malformed)?;
         let mut path = ActorPath::root(address);
-        for element in elements.iter().skip(1).filter(|e| !e.is_empty()) {
+        for element in elements.iter().filter(|e| !e.is_empty()) {
             // split() never yields a '/', so only the uid can fail.
             let (name, uid) = split_name_and_uid(element)?;
             path = path.new_child(name, uid);

@@ -4,10 +4,16 @@
 
 #[path = "../examples/classic-parity/actor_system_setup_cases.rs"]
 mod actor_system_setup_cases;
+#[path = "../examples/classic-parity/become_cases.rs"]
+mod become_cases;
 #[path = "../examples/classic-parity/bytes_cases.rs"]
 mod bytes_cases;
+#[path = "../examples/classic-parity/child_names.rs"]
+mod child_names;
 #[path = "../examples/classic-parity/config_hocon_cases.rs"]
 mod config_hocon_cases;
+#[path = "../examples/classic-parity/config_origin_cases.rs"]
+mod config_origin_cases;
 #[path = "../examples/classic-parity/config_settings_cases.rs"]
 mod config_settings_cases;
 #[path = "../examples/classic-parity/deploy_cases.rs"]
@@ -18,11 +24,25 @@ mod deployer_cases;
 mod deployer_settings_cases;
 #[path = "../examples/classic-parity/dynamic_access_cases.rs"]
 mod dynamic_access_cases;
+#[path = "../examples/classic-parity/event_bus_cases.rs"]
+mod event_bus_cases;
 #[path = "../examples/classic-parity/fronteras_cases.rs"]
 mod fronteras_cases;
+#[path = "../examples/classic-parity/guardian_strategies.rs"]
+mod guardian_strategies;
+#[path = "../examples/classic-parity/hooked.rs"]
+mod hooked;
 #[path = "../examples/classic-parity/json.rs"]
 #[allow(dead_code)]
 mod json;
+#[path = "../examples/classic-parity/lifecycle_cases.rs"]
+mod lifecycle_cases;
+#[path = "../examples/classic-parity/lifecycle_context_cases.rs"]
+mod lifecycle_context_cases;
+#[path = "../examples/classic-parity/lifecycle_system_cases.rs"]
+mod lifecycle_system_cases;
+#[path = "../examples/classic-parity/logging_adapter_cases.rs"]
+mod logging_adapter_cases;
 #[path = "../examples/classic-parity/mailbox_cases.rs"]
 mod mailbox_cases;
 #[path = "../examples/classic-parity/path_address_cases.rs"]
@@ -31,15 +51,31 @@ mod path_address_cases;
 mod path_case;
 #[path = "../examples/classic-parity/provider_selection_cases.rs"]
 mod provider_selection_cases;
+#[path = "../examples/classic-parity/refusing.rs"]
+mod refusing;
 #[path = "../examples/classic-parity/scenario.rs"]
 mod scenario;
 #[path = "../examples/classic-parity/scheduler_cases.rs"]
 #[allow(dead_code)] // the CLI also lists the ids
 mod scheduler_cases;
+#[path = "../examples/classic-parity/serialization_cases.rs"]
+mod serialization_cases;
+#[path = "../examples/classic-parity/silent_cases.rs"]
+mod silent_cases;
+#[path = "../examples/classic-parity/silent_deployment_cases.rs"]
+mod silent_deployment_cases;
 #[path = "../examples/classic-parity/structures_cases.rs"]
 mod structures_cases;
+#[path = "../examples/classic-parity/supervision_cases.rs"]
+mod supervision_cases;
+#[path = "../examples/classic-parity/supervision_hooks_cases.rs"]
+mod supervision_hooks_cases;
+#[path = "../examples/classic-parity/supervision_hooks_children_cases.rs"]
+mod supervision_hooks_children_cases;
 #[path = "../examples/classic-parity/text_escape.rs"]
 mod text_escape;
+#[path = "../examples/classic-parity/unhandled_forwarder_cases.rs"]
+mod unhandled_forwarder_cases;
 #[path = "../examples/classic-parity/util_core_cases.rs"]
 mod util_core_cases;
 #[path = "../examples/classic-parity/xorshift.rs"]
@@ -157,8 +193,74 @@ fn recorded_scenario_cases_match_pekko() {
     }
 }
 
+#[test]
+fn recorded_become_cases_match_pekko() {
+    let all = cases(&["become"]);
+    assert!(all.len() >= 14, "recorded cases not found: {}", all.len());
+    for c in &all {
+        let got = become_cases::run(&c.stdin).map(|line| line + "\n").unwrap();
+        assert_eq!(got, c.stdout, "case {}", c.name);
+    }
+}
+
+#[test]
+fn recorded_lifecycle_cases_match_pekko() {
+    let all = cases(&["lifecycle"]);
+    assert!(all.len() >= 13, "recorded cases not found: {}", all.len());
+    for c in &all {
+        let got = lifecycle_cases::run(&c.stdin).map(|line| line + "\n");
+        assert_eq!(got.unwrap(), c.stdout, "case {}", c.name);
+    }
+}
+
+#[test]
+fn recorded_silent_cases_match_pekko() {
+    let all = cases(&["silent"]);
+    assert!(!all.is_empty(), "recorded cases not found");
+    // the others change the working directory of the process: `classic_system_loads_application_config.rs` runs them
+    let here = |stdin: &str| !silent_cases::NEEDS_OWN_PROCESS.contains(&case_id(stdin));
+    for c in all.iter().filter(|c| here(&c.stdin)) {
+        let got = silent_cases::run(&c.stdin).map(|line| line + "\n");
+        assert_eq!(got.unwrap(), c.stdout, "case {}", c.name);
+    }
+}
+
+#[test]
+fn recorded_supervision_cases_match_pekko() {
+    let all = cases(&["supervision"]);
+    assert!(all.len() >= 15, "recorded cases not found: {}", all.len());
+    for c in &all {
+        let got = supervision_cases::run(&c.stdin).map(|line| line + "\n");
+        assert_eq!(got.unwrap(), c.stdout, "case {}", c.name);
+    }
+}
+
 fn case_id(stdin: &str) -> &str {
     stdin.strip_suffix('\n').unwrap_or(stdin)
+}
+
+/// `cases/approved-differences.tsv`: (case, the exact output Rakka must print instead of Pekko's).
+fn approved_differences() -> Vec<(String, String)> {
+    let file =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../cases/approved-differences.tsv");
+    fs::read_to_string(file)
+        .unwrap()
+        .lines()
+        .skip(1)
+        .map(|row| {
+            let fields: Vec<&str> = row.split('\t').collect();
+            (fields[0].to_string(), format!("{}\n", fields[3]))
+        })
+        .collect()
+}
+
+#[test]
+fn every_approved_difference_names_a_recording_that_prints_something_else() {
+    let recordings = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../rust/app-cases");
+    for (case, approved) in approved_differences() {
+        let pekko = fs::read_to_string(recordings.join(format!("{case}.stdout"))).unwrap();
+        assert_ne!(pekko, approved, "unnecessary mark on {case}");
+    }
 }
 
 /// One recorded `<family>-case`: stdin is an oracle case id, stdout the line Pekko 2.0.0 printed for it.
@@ -175,12 +277,18 @@ fn oracle_family_matches_pekko(
         .map(|(id, line)| (id.as_str(), line.as_str()))
         .collect();
     assert_eq!(produced.len(), lines.len(), "duplicate Rust case ids");
+    let approved = approved_differences();
     for c in &all {
         let id = case_id(&c.stdin);
         let line = produced
             .get(id)
             .unwrap_or_else(|| panic!("no Rust case for {id}"));
         let produced_line = format!("{line}\n");
+        if let Some((_, expected)) = approved.iter().find(|(name, _)| *name == c.name) {
+            // exactly the approved text: matching Pekko again, or anything else, fails
+            assert_eq!(&produced_line, expected, "case {} ({id})", c.name);
+            continue;
+        }
         assert!(
             produced_line == c.stdout || only_jdk17_double_text_differs(&c.stdout, &produced_line),
             "case {} ({id}): expected {:?}, got {:?}",
@@ -377,12 +485,75 @@ fn recorded_config_hocon_cases_match_pekko() {
     );
 }
 
+/// The environment the `config-origin` cases were recorded with (`ConfigOriginOracle.ENVIRONMENT`).
+const ORIGIN_ENVIRONMENT: [(&str, &str); 6] = [
+    ("RAKKA_ENV_TEXT", "abc"),
+    ("RAKKA_ENV_EMPTY", ""),
+    ("RAKKA_ENV_BIG", "3000000000"),
+    ("RAKKA_ENV_NEG", "-1"),
+    ("RAKKA_ENV_INFINITE", "infinite"),
+    ("RAKKA_ENV_UNLIMITED", "unlimited"),
+];
+
+#[test]
+fn recorded_config_origin_cases_match_pekko() {
+    // a test cannot set its own environment soundly: it runs itself again in a process that has it
+    if std::env::var_os("RAKKA_ENV_TEXT").is_none() {
+        let status = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "recorded_config_origin_cases_match_pekko"])
+            .envs(ORIGIN_ENVIRONMENT)
+            .status()
+            .unwrap();
+        assert!(
+            status.success(),
+            "the cases failed in the child process, see its output"
+        );
+        return;
+    }
+    oracle_family_matches_pekko(
+        "config-origin-case",
+        "config-origin.txt",
+        config_origin_cases::rust_lines(),
+        Vec::new(),
+    );
+}
+
+#[test]
+fn recorded_unhandled_forwarder_cases_match_pekko() {
+    oracle_family_matches_pekko(
+        "unhandled-forwarder-case",
+        "unhandled-forwarder.txt",
+        unhandled_forwarder_cases::rust_lines_where(|_| true),
+        Vec::new(),
+    );
+}
+
+#[test]
+fn recorded_logging_adapter_cases_match_pekko() {
+    oracle_family_matches_pekko(
+        "logging-adapter-case",
+        "logging-adapter.txt",
+        logging_adapter_cases::rust_lines(),
+        Vec::new(),
+    );
+}
+
 #[test]
 fn recorded_provider_selection_cases_match_pekko() {
     oracle_family_matches_pekko(
         "provider-selection-case",
         "provider-selection.txt",
         provider_selection_cases::rust_lines(),
+        Vec::new(),
+    );
+}
+
+#[test]
+fn recorded_event_bus_cases_match_pekko() {
+    oracle_family_matches_pekko(
+        "event-bus-case",
+        "event-bus.txt",
+        event_bus_cases::rust_lines(),
         Vec::new(),
     );
 }
@@ -450,6 +621,20 @@ fn recorded_actor_system_setup_cases_match_pekko() {
         "actor-system-setup-case",
         "actor-system-setup.txt",
         actor_system_setup_cases::rust_lines(),
+        unproduced,
+    );
+}
+
+#[test]
+fn recorded_serialization_cases_match_pekko() {
+    let unproduced = serialization_cases::PENDING
+        .iter()
+        .map(|(id, _)| *id)
+        .collect();
+    oracle_family_matches_pekko(
+        "serialization-case",
+        "serialization.txt",
+        serialization_cases::rust_lines(),
         unproduced,
     );
 }
@@ -565,11 +750,11 @@ mod lazy_single_case {
         let mut unique = ids.clone();
         unique.sort_unstable();
         unique.dedup();
-        assert_eq!((ids.len(), unique.len()), (553, 553));
+        assert_eq!((ids.len(), unique.len()), (580, 580));
     }
 
-    /// Every concurrent case, the expensive script and a sample of the others (each single-case evaluation re-runs the cheap cases, which is slow in a debug build): the 553 ids are
-    /// compared byte for byte on the real binary, against the unchanged one, by the validation of the change.
+    /// Every concurrent case, the expensive script and a sample of the others (each single-case evaluation re-runs the cheap cases, which is slow in a debug build): each checked
+    /// line is compared with the one the in-process full evaluation gives for the same id. The ids outside the sample are not compared one by one by this test.
     #[test]
     fn the_expensive_cases_and_a_sample_of_the_others_give_the_same_line_when_they_are_the_only_one_asked_for()
      {

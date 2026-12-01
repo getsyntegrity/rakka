@@ -37,6 +37,7 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko` @ 9a54d1294c3ac7821bbed3c940769c3d5
 - **Oráculo**: no aplica: sin diferencia observable más que el signo; se puede comparar con jshell sobre Pekko 1.7.1 si se agrega escenario (jars oficiales).
 - **Decisiones**: Q-REF-6
 - **Notas**: Hijo de AC-REF-001. Ningún spec upstream de actor-tests lo afirma (búsqueda de compareTo en ActorRefSpec/ActorSelectionSpec sin resultado); aserciones derivadas del código.
+- **Trazabilidad 2026-11-29**: A1 y A2 implementadas en `impl Ord for ActorRef`; unitarios en `actor/actor_ref/tests.rs`, casos `ref-order` y `ref-order-incarnation` (docs/evidence/slices/classic-s100-ref-identity-001-2.md). Abierto: Q-REF-6.
 
 ### AC-REF-001.3: Identidad de ActorRef: toString
 
@@ -55,6 +56,7 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko` @ 9a54d1294c3ac7821bbed3c940769c3d5
 - **Oráculo**: jshell contra Pekko 1.7.1: imprimir ref de actor y de deadLetters (jars oficiales).
 - **Decisiones**: -
 - **Notas**: Contradicción corregida: el inventario viejo decía siempre "Actor[path#uid]"; el código omite "#uid" cuando uid == 0 (ActorRef.scala:188-190).
+- **Trazabilidad 2026-11-29**: A1-A3 verificadas (docs/evidence/slices/classic-s100-ref-identity-001-3.md); casos `ref-text`, `st-context`.
 
 ### AC-REF-002: tell / `!` (fire-and-forget) y Envelope
 
@@ -226,6 +228,8 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko` @ 9a54d1294c3ac7821bbed3c940769c3d5
 - **Decisiones**: -
 - **Notas**: Hijo de AC-REF-009. La validación del path element la define AC-PATH-008 (ActorPath.validatePathElement); aquí sólo null/vacío y delegación.
 
+- **Actualización 2026-11-29**: A1 (nombre vacío) y A2 cubiertas; nombre null no aplicable bajo Q-REF-14. Evidencia: docs/evidence/slices/classic-s100-cheap-ref-009-1.md.
+
 ### AC-REF-009.2: actorOf: unicidad y reserva atómica del nombre
 
 - **Estado de análisis**: extracted. Visibilidad: public.
@@ -244,6 +248,8 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko` @ 9a54d1294c3ac7821bbed3c940769c3d5
 - **Oráculo**: jshell contra Pekko 1.7.1: carrera de actorOf con el mismo nombre (jars oficiales; resultado no determinista en orden, sí en conteo).
 - **Decisiones**: -
 - **Notas**: Hijo de AC-REF-009.
+
+- **Actualización 2026-11-29**: A1..A4 y la carrera comprobar/reservar cubiertas. Evidencia: docs/evidence/slices/classic-s100-cheap-ref-009-2.md.
 
 ### AC-REF-009.3: actorOf anónimo: nombres generados
 
@@ -287,7 +293,7 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko` @ 9a54d1294c3ac7821bbed3c940769c3d5
 - **Condiciones** (normales, límites, errores, efectos): Parseo: path relativo vacío "" → ancla deadLetters; que empieza por "/" → ancla rootGuardian; otro relativo → ancla lookupRoot (el actor consultado, ActorRefProvider.scala:255-271); ruta absoluta con address ajena → rootGuardianAt(address)==deadLetters; string no parseable → ancla deadLetters (ActorRefProvider.scala:255-274). Elementos vacíos se descartan (`user/` ≡ `user`) (ActorSelection.scala:221-226). ".." sobre el root devuelve el root. Strings ya probados: "/user","/system","/","","..","user","system","user/","system/" resuelven a su guardián (ActorSelectionSpec.scala:163-176); "a/b/c","pekko://all-systems/Nobody","pekko://all-systems/user","foo://user","/deadLetters","deadLetters","deadLetters/" → ActorIdentity(None) (:180-188).
 - **Orden / concurrencia / ciclo de vida**: la evaluación ocurre al entregar (deliverSelection); la entrega a hijos con comodín se hace en orden de iteración del contenedor de hijos (alfabético).
 - **Dependencias**: AC-REF-013 ; AC-REF-014
-- **Equivalente Rust propuesto**: `ActorSelection { anchor, elements: Vec<SelectionElement> }` con `SelectionElement::{Name, Pattern, Parent}`
+- **Equivalente Rust propuesto**: `ActorSelection { anchor, elements: Vec<SelectionElement> }` con `SelectionElement::{Name, Pattern, Parent}`; `ActorSystem::actor_selection` y `ActorContext::actor_selection` -> `Result<ActorSelection, NumberFormatError>` (Q-PATH-7)
 - **Diferencias observables**: las selecciones contra address ajena resuelven a deadLetters igual que Pekko local (sin remote).
 - **Aserciones**:
   - A1: Selección por ActorPath/String/relativo/absoluta/Java API encuentra los actores — ActorSelectionSpec.scala:100-122,150-160.
@@ -317,6 +323,7 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko` @ 9a54d1294c3ac7821bbed3c940769c3d5
   - A2: path inexistente → ActorNotFound — ActorSelectionSpec.scala:331-335.
   - A3: resolveOne concuerda con Identify manual (None ⇒ falla) — ActorSelectionSpec.scala:81-82.
   - A4: timeout también produce ActorNotFound — derivada de ActorSelection.scala:84 (no afirmada por spec).
+- **Trazabilidad 2026-11-29 (Q-UTIL-29)**: `resolveOne(timeout)` recibe un `Timeout` (o una FiniteDuration por la conversión implícita, util/Timeout.scala:54); esta fila responde de ese uso, que antes figuraba en el contrato de AC-UTIL-001.
 - **Oráculo**: jshell contra Pekko 1.7.1 (jars oficiales): resolveOne sobre inexistente y sobre actor ocupado sin responder.
 - **Decisiones**: -
 - **Notas**: Contradicción corregida: el inventario decía "falla con ActorNotFound" sólo si no existe; el código usa `case _ => p.failure(ActorNotFound(this))`, o sea que también un timeout/fallo del ask produce ActorNotFound (no AskTimeoutException).
@@ -596,6 +603,7 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko` @ 9a54d1294c3ac7821bbed3c940769c3d5
 - **Oráculo**: jshell contra Pekko 1.7.1 (jars oficiales): imprimir toString/toSerializationFormat.
 - **Decisiones**: -
 - **Notas**: Omisión agregada: no estaba en el inventario. Evidencia: ActorSelectionSpec.scala:337-359.
+- **Trazabilidad 2026-11-29**: A1-A3 en `actor/selection/identity_tests.rs` y casos `st-*` contra Pekko 2.0.0; matriz en docs/evidence/slices/classic-s100-ref-identity-026.md.
 
 ### AC-REF-027: VirtualPathContainer y /temp (refs virtuales de nivel raíz)
 
@@ -712,8 +720,9 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko` @ 9a54d1294c3ac7821bbed3c940769c3d5
 - **Aserciones**:
   - A1: mensajes enviados a los guardianes se publican como UnhandledMessage (log Warning "unhandled message from Actor[<deadLetters path>]: <msg>") — LocalActorRefProviderSpec.scala:70-107.
   - A2: un watcher que no maneja Terminated falla con DeathPactException(failed) y su supervisor lo recibe vía decider — DeathWatchSpec.scala:216-245.
+- **Separación de pruebas (Q-X-30)**: la línea Warning de A1 la produce sólo TestEventListener (TestEventListener.scala:582-584) y se verifica en AC-TK-005.3 A7; esta fila exige el `UnhandledMessage` que la origina.
 - **Oráculo**: jshell contra Pekko 1.7.1 (jars oficiales): suscribirse a UnhandledMessage.
-- **Decisiones**: -
+- **Decisiones**: Q-CELL-11
 - **Notas**: Contradicción corregida: EventStreamSpec.scala:115 (citada en el inventario) prueba el reenviador de debug.unhandled, no unhandled() (AC-CELL-025). La publicación de UnhandledMessage se observa en LocalActorRefProviderSpec.scala:77.
 
 ### AC-CELL-005: become / unbecome (pila de conductas)
@@ -725,7 +734,7 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko` @ 9a54d1294c3ac7821bbed3c940769c3d5
 - **Orden / concurrencia / ciclo de vida**: la pila sólo se toca en el hilo del actor.
 - **Dependencias**: AC-CELL-001
 - **Equivalente Rust propuesto**: `Vec<Box<dyn Behavior>>` en la celda
-- **Diferencias observables**: ninguna.
+- **Diferencias observables**: una conducta escrita para otro tipo de actor no se detecta al compilar (el contexto no es genérico): cuando recibe un mensaje, el actor falla con `java.lang.ClassCastException`.
 - **Aserciones**:
   - A1: become reemplaza: tras "swap", "swapped" se responde con la nueva conducta — HotSwapSpec.scala:70-83.
   - A2: unbecome revierte a receive — HotSwapSpec.scala:85-107.
@@ -813,7 +822,7 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko` @ 9a54d1294c3ac7821bbed3c940769c3d5
 ### AC-CELL-007.4: Restart 4/4: fallo en postRestart o constructor → PostRestartException
 
 - **Estado de análisis**: extracted. Visibilidad: public.
-- **Contrato observable**: Si newActor() o aroundPostRestart() o el reinicio de hijos lanzan: setFailedFatally(); clearActorFields(actor, recreate=false); handleInvokeFailure(survivors, PostRestartException(self, e, cause)) — se suspende, se notifica Failed(self, PostRestartException) al padre sin suspender a los sobrevivientes.
+- **Contrato observable**: Si newActor() o aroundPostRestart() lanzan: setFailedFatally(); clearActorFields(actor, recreate=false); handleInvokeFailure(survivors, PostRestartException(self, e, cause)) — se suspende, se notifica Failed(self, PostRestartException) al padre sin suspender a los sobrevivientes. El reinicio de cada hijo sobreviviente va en su propio try: lo que lance se publica como Error "restarting <child>" y no entra en este camino (FaultHandling.scala:293-297; AC-CELL-007.3).
 - **Fuente**: actor/src/main/scala/org/apache/pekko/actor/dungeon/FaultHandling.scala:278-303 ; actor/src/main/scala/org/apache/pekko/actor/Actor.scala:247-267
 - **Condiciones** (normales, límites, errores, efectos): PostRestartException mensaje: "<path>: exception post restart (<clase de originalCause o null>)". OriginalRestartException.unapply recorre cadenas de PostRestartException hasta la causa original (Actor.scala:260-267).
 - **Orden / concurrencia / ciclo de vida**: el padre decide: default decider → Stop (ActorInitializationException); decider custom Exception → Restart → nuevo Recreate sin preRestart.
@@ -913,7 +922,7 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko` @ 9a54d1294c3ac7821bbed3c940769c3d5
   - A2: terminal ! PoisonPill → watchers reciben un Terminated — DeathWatchSpec.scala:135-143.
 - **Oráculo**: jshell contra Pekko 1.7.1 (jars oficiales).
 - **Decisiones**: -
-- **Notas**: Docs actors.md:977 no releído.
+- **Notas**: `actors.md:977-983` releído (2026-11-28): PoisonPill se encola como un mensaje ordinario y se procesa después de los ya encolados.
 
 ### AC-CELL-012: Kill
 
@@ -1144,14 +1153,14 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko` @ 9a54d1294c3ac7821bbed3c940769c3d5
 - **Condiciones** (normales, límites, errores, efectos): ActorInterruptedException.getMessage = cause.getMessage. El resto de mensajes sigue procesándose.
 - **Orden / concurrencia / ciclo de vida**: ver AC-SUP-001.
 - **Dependencias**: AC-SUP-001
-- **Equivalente Rust propuesto**: N/A (Rust no interrumpe hilos)
-- **Diferencias observables**: sin equivalente (Q-CELL-2).
+- **Equivalente Rust propuesto**: `ActorInterruptedException` implementada; la interrupción de hilos está excluida (Q-CELL-2)
+- **Diferencias observables**: sólo la semántica de interrupción de hilos de la JVM, excluida (Q-CELL-2).
 - **Aserciones**:
-  - A1: dos Interrupt con falla → ActorInterruptedException con getCause.getMessage "Ping!", y los demás mensajes siguen — ActorModelSpec.scala:422-455.
-  - A2: InterruptNicely no produce fallo — ActorModelSpec.scala:457-477.
-- **Oráculo**: no aplica: específico de JVM.
-- **Decisiones**: Q-CELL-2
-- **Notas**: Q-CELL-2: excluir; en Rust la cancelación cooperativa de tareas no equivale (propuesta, la fila sigue en alcance).
+  - A1: dos Interrupt con falla → ActorInterruptedException con getCause.getMessage "Ping!", y los demás mensajes siguen — ActorModelSpec.scala:423-456.
+  - A2: InterruptNicely no produce fallo — ActorModelSpec.scala:458-478. Excluida por Q-CELL-2: sólo marca el flag del hilo y no lanza, y Rust no tiene esa marca.
+- **Oráculo**: `cases/scenario-interrupted.jsonl` (Pekko 2.0.0); A1 con su secuencia en `ie-receive-twice`, `getActor` en `ie-prestart-actor` e `ie-ctor-actor`; el hijo del actor interrumpido, suspendido, en `ie-child-suspended`.
+- **Decisiones**: Q-CELL-2, Q-SUP-13
+- **Notas**: Q-CELL-2 (registrada 2026-11-28): excluir exclusivamente la semántica de interrupción de hilos de la JVM (re-marcar el flag; A2 sólo la ejercita) y conservar los demás comportamientos observables aplicables a Rust. [2026-11-28] Q-SUP-13 decidida y registrada: la parada de emergencia (AC-SUP-016) está implementada y no es dependencia necesaria de esta fila, que está `done`; AC-SUP-016 sigue `partial`.
 
 ### AC-CELL-022: Hooks de instrumentación aroundReceive/aroundPreStart/aroundPostStop/aroundPreRestart/aroundPostRestart
 
@@ -1254,6 +1263,11 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko` @ 9a54d1294c3ac7821bbed3c940769c3d5
 - **Oráculo**: no aplica.
 - **Decisiones**: -
 - **Notas**: Omisión agregada. Cuando falla la creación del mailbox, la ref termina; el error se informa al supervisor.
+- **Actualización 2026-11-28 (Q-CELL-10 (a), aceptada con cambios)**:
+  - Reutilización: una instancia cuya construcción o inicialización falló no recibe mensajes. Si la factoría lanza no hay instancia; si lanza `preStart` se descarta sin `postStop` (`create`); si en un restart lanza la factoría se conserva la reemplazada, y si lanza `postRestart` se conserva la nueva, ambas marcadas `FailedFatally` (`Resume` pasa a `Restart`) y usadas sólo para `postStop` y `supervisorStrategy` (`fail_restart`, `finish_terminate`, `current_strategy`).
+  - Fallback de `Actor::class_name`: sólo `install_actor` la llama (creación y restart), antes de tomar el lock del estado y dentro de `catch_unwind`. Si lanza, la etiqueta de los informes es el tipo registrado en `Props` (`Props::actor_class`), el payload se descarta con `drop_guarded` y la misma instancia se instala y se usa. No falla la creación ni el restart. Un actor con mutabilidad interior puede seguir con el estado que su `class_name` dejó a medias (consecuencia aceptada).
+  - Limpieza y supervisión (comprobado por lectura de `crates/rakka-actor/src/actor/cell.rs`; no se ejecutaron tests en este cambio): la etiqueta sólo la leen los informes (`log_class`); `post_stop`, el desmontaje de `finish_terminate` y la estrategia (`current_strategy`, `handle_failure`) no la usan ni vuelven a llamar a `class_name`; en `finish_recreate` el panic capturado no interrumpe la sustitución de la instancia ni el reinicio de los hijos supervivientes. Tests existentes: `tests/classic_class_name_panic.rs` (creación y `postStop`; restart con hijo).
+  - Límites: sin garantía con `panic=abort` o abortos del proceso (Q-CELL-9). Por lectura, `drop_guarded` no protege contra un panic anidado (el `Drop` del payload de un panic de `Drop` que a su vez lanza); es un límite del mecanismo común de la celda, no del fallback, y no está probado.
 
 ### AC-CELL-028: pekko.actor.serialize-messages: ida y vuelta de mensajes en modo test
 
@@ -1356,6 +1370,11 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko` @ 9a54d1294c3ac7821bbed3c940769c3d5
 - **Oráculo**: jshell contra Pekko 1.7.1 (jars oficiales).
 - **Decisiones**: Q-X-5
 - **Notas**: Q-X-5. [2026-10-31 cierre documental] Corrección: `handleInvokeFailure` NO consulta `isFailed` para decidir si suspende: siempre ejecuta `suspendNonRecursive()` y `suspendChildren(exceptFor = skip ++ childrenNotToSuspend)` y envía `Failed` al padre (FaultHandling.scala:215-234). `isFailed` sólo decide la marca y el conjunto `skip`: `setFailed(child); skip = {child}` si el mensaje en curso es un `Failed` de un hijo y la celda no estaba fallada; `setFailed(self); skip = {}` si no estaba fallada y el fallo es propio; si ya estaba fallada, `skip = {}` y no cambia la marca. Que un actor fallado "no falle de nuevo" (comentario de FaultHandling.scala:57-59) se debe a que el mailbox suspendido no procesa mensajes de usuario y a que `Failed` se difiere en estado Suspended (AC-CELL-013.2), no a una guarda. Los fallos de constructor/preStart de un restart sí cuentan como fallos nuevos.
+- **Actualización 2026-11-29 (Q-SUP-15, aceptada con cambios)**:
+  - Comportamiento (paridad conservada inicialmente): si el envío de un `Resume` a un hijo lanza en `resumeChildren`, es un fallo del propio padre, que vuelve a suspenderse y a suspender a sus hijos; el único `Resume` posterior quita una de las dos suspensiones y ese hijo y los siguientes quedan suspendidos (FaultHandling.scala:136-153,214-245; ActorCell.scala:542-544).
+  - Reproducción determinista: `tests/classic_fault_propagation.rs::a_resume_that_cannot_be_sent_fails_the_actor_and_leaves_the_unreached_child_suspended` y caso grabado `fp-resume-send-fails` (Pekko 2.0.0).
+  - Riesgo: suspensión permanente; ningún paso del manejo de ese fallo reanuda a esos hijos. El único disparador conocido es patológico; no se afirma que sea el único camino.
+  - No es un comportamiento deseable ni una exclusión general; una mejora deliberada respecto de Pekko se evalúa por separado.
 
 ### AC-SUP-002: El padre sólo actúa ante Failed de un hijo actual con uid coincidente
 
@@ -1404,7 +1423,7 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko` @ 9a54d1294c3ac7821bbed3c940769c3d5
 - **Aserciones**:
   - A1: Kill → Failed(_, ActorKilledException) y el hijo se detiene — DeathWatchSpec.scala:237-245 (FF(Failed(_, _: ActorKilledException, _)) y lastSender eq failed).
   - A2: watcher sin Terminated → DeathPactException(failed) → Stop y el supervisor lo ve — DeathWatchSpec.scala:240-244.
-  - A3: top-level cuyo creator falla: se detiene — SupervisorSpec.scala:510-514.
+  - A3: top-level cuyo mailbox no puede crearse (`error-mailbox`): se loguea una ActorInitializationException y el actor termina — SupervisorSpec.scala:510-514 (`creator(testActor, fail = true)`, :109-127). [Corrección 2026-11-27: antes decía «creator falla»; el `fail` del spec elige un MailboxType cuyo `create` lanza, no un creator que falle. Las filas AC-CELL ya lo leían así.]
   - A4: Throwable que no es Exception → el decider por defecto no está definido (`defaultDecider` sólo cubre cuatro casos, FaultHandling.scala:218-223) y `decider.applyOrElse(cause, escalateDefault)` da Escalate (:309,372) — derivada del código (no afirmada por spec); los tests de hijos con `List(classOf[Throwable])` (RestartStrategySpec.scala:46,92) usan deciders que reinician Throwable, no la ruta por defecto.
 - **Oráculo**: jshell contra Pekko 1.7.1 (jars oficiales).
 - **Decisiones**: Q-SUP-1, Q-X-5
@@ -1627,13 +1646,13 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko` @ 9a54d1294c3ac7821bbed3c940769c3d5
 - **Condiciones** (normales, límites, errores, efectos): n/a.
 - **Orden / concurrencia / ciclo de vida**: finishTerminate completo (AC-CELL-008.2).
 - **Dependencias**: AC-SUP-001
-- **Equivalente Rust propuesto**: -
+- **Equivalente Rust propuesto**: `catch_unwind` en `fail` → `emergency_stop`: `Error`, `stop` de los hijos, `finish_terminate` con los hijos aún listados y sólo después se olvidan.
 - **Diferencias observables**: ninguna.
 - **Aserciones**:
   - A1: derivada de FaultHandling.scala:235-244 (no afirmada por spec).
-- **Oráculo**: no aplica.
-- **Decisiones**: Q-X-5
-- **Notas**: Sin spec. Comportamiento accidental: se conserva sólo por compatibilidad si se decide (Q-X-5).
+- **Oráculo**: `cases/scenario-emergency-stop.jsonl` (Pekko 2.0.0), `es-handling-fails`, `es-only-child-gone`.
+- **Decisiones**: Q-X-5, Q-SUP-14
+- **Notas**: Sin spec. Comportamiento accidental. Q-X-5 está respondida (accepted_with_changes, 2026-11-18) y no queda abierta aquí. [2026-11-28] Implementada (autorización del Owner en la sesión); sigue `partial`: la traza de la JVM de `stackTraceFor` no se reproduce (Q-SUP-14, proposed), faltan los `finally` anidados de finishTerminate (`:254-275`) y las demás faltas que lista la nota de la fila del inventario.
 
 ### AC-SUP-017: Catálogo de excepciones del ciclo de vida: ActorInitializationException (getActor, path en mensaje), PreRestartException, PostRestartException, OriginalRestartException, DeathPactException, ActorKilledException, InvalidActorNameException, InvalidMessageException, IllegalActorStateException, ActorInterruptedException
 
@@ -1651,7 +1670,7 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko` @ 9a54d1294c3ac7821bbed3c940769c3d5
   - A3: DeathPactException(`failed`) se extrae del Failed — DeathWatchSpec.scala:240.
   - A4: ActorInterruptedException con getCause.getMessage "Ping!" — ActorModelSpec.scala:449-451.
 - **Oráculo**: jshell contra Pekko 1.7.1 (jars oficiales): imprimir getMessage de cada una.
-- **Decisiones**: Q-SUP-1
+- **Decisiones**: Q-SUP-1, Q-DW-5
 - **Notas**: Q-SUP-1.
 
 ### AC-SUP-018: logFailure: texto y destino del log de fallos de hijos
@@ -1846,7 +1865,7 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko` @ 9a54d1294c3ac7821bbed3c940769c3d5
 - **Aserciones**:
   - A1: orden observado: Failed(ActorKilledException) por el vigilado, Failed(DeathPactException(failed)) por el hermano, y finalmente Terminated(brother) — DeathWatchSpec.scala:237-245.
 - **Oráculo**: jshell contra Pekko 1.7.1 (jars oficiales).
-- **Decisiones**: -
+- **Decisiones**: Q-CELL-11, Q-DW-5, Q-DW-6
 
 ### AC-DW-008: El padre siempre recibe la terminación del hijo (DeathWatchNotification) aunque no lo vigile
 
@@ -1885,6 +1904,7 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko` @ 9a54d1294c3ac7821bbed3c940769c3d5
 
 - **Estado de análisis**: extracted. Visibilidad: internal-required.
 - **Contrato observable**: tellWatchersWeDied envía DWN(self, existenceConfirmed=true, addressTerminated=false) a cada watcher (remotos primero, luego locales) salvo al padre; luego vacía watchedBy (en finally) y mantiene la suscripción a AddressTerminated.
+- **Cláusulas trasladadas a AC-DW-012 (Q-X-26, 2026-11-29)**: «remotos primero, luego locales» (DeathWatch.scala:144-158) y «mantiene la suscripción a AddressTerminated» (DeathWatch.scala:160-162,242-264), junto con Q-DW-2. No son cláusulas de cierre de esta fila.
 - **Fuente**: actor/src/main/scala/org/apache/pekko/actor/dungeon/DeathWatch.scala:134-164
 - **Condiciones** (normales, límites, errores, efectos): si watchedBy está vacío no hace nada.
 - **Orden / concurrencia / ciclo de vida**: remotos antes que locales para que el RemoteDaemon no se cierre antes de sus Terminated.
@@ -1909,7 +1929,7 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko` @ 9a54d1294c3ac7821bbed3c940769c3d5
 - **Diferencias observables**: ninguna.
 - **Aserciones**:
   - A1: Debug "now watched by" y "no longer watched by" — LoggingReceiveSpec.scala:240-251.
-- **Oráculo**: no aplica.
+- **Oráculo**: casos MBX-WA-01 (mb-0049) y MBX-WA-02..05 (cases/oracle-only/mailbox.golden).
 - **Decisiones**: -
 - **Notas**: Contradicción corregida: el inventario decía que las combinaciones ilegales "se loguean BUG"; el nivel es Warning con textos "BUG: illegal Watch(<watchee>,<watcher>) for <self>" y "BUG: illegal Unwatch(<watchee>,<watcher>) for <self>". Faltaba el Debug "no longer watched by".
 
@@ -1917,6 +1937,7 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko` @ 9a54d1294c3ac7821bbed3c940769c3d5
 
 - **Estado de análisis**: extracted. Visibilidad: internal-required.
 - **Contrato observable**: Mecanismo de DeathWatch para refs no locales (remote/cluster), inerte cuando todo es local. La celda mantiene una suscripción al extension `AddressTerminatedTopic` mientras tenga al menos un ref no local en `watching` o en `watchedBy`. Cuando el detector de fallos de remote/cluster declara caída una `Address` publica `AddressTerminated(address)` (mensaje `private[pekko]`, `AutoReceivedMessage`, `PossiblyHarmful`, `DeadLetterSuppression`) a todos los suscriptores con `noSender`. Al recibirlo la celda: (1) quita de `watchedBy` los watchers de esa address; (2) para cada vigilado de esa address se envía a sí misma `DeathWatchNotification(a, existenceConfirmed = (a es hijo propio), addressTerminated = true)`, lo que produce `Terminated(a)(existenceConfirmed, addressTerminated = true)` si lo vigila (AC-DW-006).
+- **Recibidas de AC-DW-010 (Q-X-26, 2026-11-29)**: `tellWatchersWeDied` notifica primero a los watchers remotos y después a los locales (DeathWatch.scala:144-158) y vacía `watchedBy` dentro de `maintainAddressTerminatedSubscription` (DeathWatch.scala:160-162,242-264).
 - **Fuente**: actor/src/main/scala/org/apache/pekko/actor/dungeon/DeathWatch.scala:36-80,100-116,134-164,218-265 ; actor/src/main/scala/org/apache/pekko/event/AddressTerminatedTopic.scala:30-71 ; actor/src/main/scala/org/apache/pekko/actor/ActorCell.scala:591-594 ; actor/src/main/scala/org/apache/pekko/actor/Actor.scala:114-147 ; actor/src/main/scala/org/apache/pekko/actor/ActorRef.scala:868-871,1072-1111 (FunctionRef, misma lógica)
 - **Precondiciones**: `AddressTerminatedTopic(system)` se obtiene como extensión del sistema; `isLocal` de cada `InternalActorRef` determina "no local" (`maintainAddressTerminatedSubscription`: `null` o `!isLocal`). Sin proveedor remoto nunca hay refs no locales ni se publica `AddressTerminated`.
 - **Comportamiento**: `maintainAddressTerminatedSubscription(change)(block)`: si `change` es no local, mide `hasNonLocalAddress` (`watching.keysIterator.exists(isNonLocal) || watchedBy.exists(isNonLocal)`) antes y después de `block`; `!had && has` → `AddressTerminatedTopic(system).subscribe(self)`; `had && !has` → `unsubscribe(self)`. Se invoca en `watch`/`watchWith` (con el vigilado), `unwatch`, `watchedActorTerminated`, `addWatcher`/`remWatcher` (con el watcher), `tellWatchersWeDied` (vaciar `watchedBy`) y `unwatchWatchedActors`. `AddressTerminatedTopic.subscribe/unsubscribe` actualizan un `AtomicReference[Set[ActorRef]]` por CAS con reintento; `publish(msg)` hace `subscribers.get.foreach(_.tell(msg, noSender))` sobre la instantánea actual. Al llegar `AddressTerminated` (autoreceive, ActorCell.scala:574) → `addressTerminated(address)` (DeathWatch.scala:217-233): quita de `watchedBy` (dentro de `maintain…()` sin argumento, que también re-evalúa) y envía los `DeathWatchNotification` por la cola de sistema propia. `existenceConfirmed = childrenRefs.getByRef(a).isDefined`: `true` sólo si es hijo, para que el padre libere el nombre y se pueda recrear el hijo de inmediato; `false` para refs remotos no resueltos.

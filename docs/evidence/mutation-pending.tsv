@@ -39,3 +39,199 @@ pr	head	mutants_selected	new_mutants	executed	pending	status
 #433	da9e095d	390	none	none	390 not run (Q-X-23)	PENDING
 #436	06c4c23d	391	dropped-cause-chain-recurses	none	391 not run (Q-X-23)	PENDING
 #436	e229f64e	391	dropped-cause-chain-recurses	none	391 not run (Q-X-23)	PENDING
+#440	9e1c891f	391	none	none	391 not run (Q-X-23)	PENDING
+#440	dcee8789	391	none	none	391 not run (Q-X-23)	PENDING
+#438	339af83e	392	root-guardian-restarts-a-failed-guardian; restarted-user-guardian-stops-its-children	none	392 not run (Q-X-23)	PENDING
+#438	2969dcda	393	root-guardian-restarts-a-failed-guardian; restarted-user-guardian-stops-its-children	none	393 not run (Q-X-23)	PENDING
+#438	e9774d89	393	root-guardian-restarts-a-failed-guardian; restarted-user-guardian-stops-its-children	none	393 not run (Q-X-23)	PENDING
+#438	87066463	393	root-guardian-restarts-a-failed-guardian; restarted-user-guardian-stops-its-children	none	393 not run (Q-X-23)	PENDING
+#439	8ccc27e0	393	bubble-walker-failure-is-not-logged	none	393 not run (Q-X-23)	PENDING
+#439	5eff50b4	394	bubble-walker-failure-is-not-logged	none	394 not run (Q-X-23)	PENDING
+#439	37846ab5	394	bubble-walker-failure-is-not-logged	none	394 not run (Q-X-23)	PENDING
+#439	5c5b3728	394	bubble-walker-failure-is-not-logged	none	394 not run (Q-X-23)	PENDING
+#441	d721d19c	116	thrown-mailbox-failure-loses-its-message	none	116 not run (Q-X-23)	PENDING
+#441	00a57110	126	thrown-mailbox-failure-loses-its-message	none	126 not run (Q-X-23)	PENDING
+#441	ee846c25	126	thrown-mailbox-failure-loses-its-message	none	126 not run (Q-X-23)	PENDING
+#442	3b200e7c	395	none	none	395 not run (Q-X-23)	PENDING
+#444	b755a5b5	85	thrown-enqueue-failure-is-not-reported	none	85 not run (Q-X-23)	PENDING
+#452	36316268	87	uncaught-turn-failure-is-not-reported; uncaught-report-is-published-guarded	none	87 not run (Q-X-23)	PENDING
+#450	c88d3a12	398	none	none	398 not run (Q-X-23)	PENDING
+#446	771eb0f0	2	declared-superclasses-are-ignored	none	2 not run (Q-X-23)	PENDING
+#446	1e037c72	2	declared-superclasses-are-ignored	none	2 not run (Q-X-23)	PENDING
+#446	5f6edb74	2	declared-superclasses-are-ignored	none	2 not run (Q-X-23)	PENDING
+#454	9dd5c3bd	3	declaration-over-a-known-class-is-followed	none	3 not run (Q-X-23)	PENDING
+#451	584a578b	400	none	none	400 not run (Q-X-23)	PENDING
+#447	60e6a42c	93	non-exception-restarts-instead-of-escalating; stopping-strategy-restarts; log-failure-matches-the-class-name-only (registered after this head)	none	93 not run (Q-X-23)	PENDING
+#447	f172001a	99	non-exception-restarts-instead-of-escalating; stopping-strategy-restarts; log-failure-matches-the-class-name-only	none	99 not run (Q-X-23)	PENDING
+#447	15438b8f	99	non-exception-restarts-instead-of-escalating; stopping-strategy-restarts; log-failure-matches-the-class-name-only	none	99 not run (Q-X-23)	PENDING
+#447	7401246a	99	non-exception-restarts-instead-of-escalating; stopping-strategy-restarts; log-failure-matches-the-class-name-only	none	99 not run (Q-X-23)	PENDING
+#449	24b56313	394	none	none	394 not run (Q-X-23)	PENDING
+#449	81c17878	403	none	none	403 not run (Q-X-23)	PENDING
+#449	76c8f4fe	403	none	none	403 not run (Q-X-23)	PENDING
+#455	15a63fdc	404	declared-superclasses-cannot-be-read	none	404 not run (Q-X-23)	PENDING
+#455	9305d22f	404	declared-superclasses-cannot-be-read	none	404 not run (Q-X-23)	PENDING
+#456	8becc96b	89	pool-notifies-while-a-worker-is-already-waking	none	89 not run (Q-X-23)	PENDING
+#460	126d21a1	120	class-name-is-asked-unguarded; failed-creation-drops-props-unguarded; replaced-mailbox-type-is-dropped-unguarded	none	120 not run (Q-X-23)	PENDING
+#461	afe07564	408	none	none	408 not run (Q-X-23)	PENDING
+slice/classic-system-mailbox-specs-1	851e860a	408	none	none	408 not run (Q-X-23)	PENDING
+#462	9db36ff6	408	none	none	408 not run (Q-X-23)	PENDING
+#464	1fabccb5	409	child-constructor-accepts-a-hash	none	409 not run (Q-X-23)	PENDING
+slice/classic-guardian-strategy-1	6f6ca84b	413	configured-guardian-strategy-is-ignored,guardian-strategy-name-is-not-read-from-the-configuration,unknown-guardian-strategy-name-takes-the-default,stopping-configurator-creates-the-default-strategy	none	413 not run (Q-X-23)	PENDING
+slice/classic-guardian-strategy-2	c4c77f35	413	none	none	413 not run (Q-X-23)	PENDING
+slice/classic-guardian-strategy-3	8d425753	413	none	none	413 not run (Q-X-23)	PENDING
+slice/classic-system-from-config-1	90ceef15	418	config-creation-checks-the-name-after-the-settings,config-creation-does-not-amend-slf4j,config-creation-claims-the-slf4j-logger-is-registered,config-creation-ignores-the-runtime-settings,config-creation-does-not-keep-the-settings	none	418 not run (Q-X-23)	PENDING
+slice/classic-decision-closures-1	49b6e1ee	29	none	none	29 not run (Q-X-23)	PENDING
+slice/classic-child-names-1	195d5efb	418	none	none	418 not run (Q-X-23)	PENDING
+slice/classic-child-names-2	ffe9a121	419	children-are-listed-in-reverse-name-order	none	419 not run (Q-X-23)	PENDING
+slice/classic-child-names-3	4890f0dd	419	none	none	419 not run (Q-X-23)	PENDING
+slice/classic-config-file-origin-owner-1	c7f1f4f3	0	none	none	0 selected (documentation only, no production change); none run (Q-X-23)	PENDING
+slice/classic-actorref-uid-1	161e7bdb	420	ref-text-omits-the-uid,death-pact-names-the-watcher	none	420 not run (Q-X-23)	PENDING
+slice/classic-actorref-uid-2	9ace63cc	421	guardian-swallows-unknown-messages	none	421 not run (Q-X-23)	PENDING
+chore/q-cell-8-registration	-	0	none	none	0 selected (documentation only); none run (Q-X-23)	PENDING
+fix/classic-mailbox-golden-uid	-	0	none	none	0 selected (oracle golden only); none run (Q-X-23)	PENDING
+slice/classic-suspension-1	4349158a	419	recursive-suspension-does-not-stack	none	419 not run (Q-X-23)	PENDING
+slice/classic-suspension-2	358bd834	420	failure-inside-a-suspension-does-not-count	none	420 not run (Q-X-23)	PENDING
+slice/classic-suspension-3	bc4d6385	420	none	none	420 not run (Q-X-23); test-only	PENDING
+slice/classic-suspension-4	82f0209c	420	none	none	420 not run (Q-X-23); test-only	PENDING
+slice/classic-suspension-5	ed7e5159	424	none	none	424 not run (Q-X-23); test-only, characterisation (no RED)	PENDING
+slice/classic-receive-timeout-1	7c7a6b6b	431	receive-timeout-does-not-restart-after-a-message,refused-receive-timeout-after-a-message-is-swallowed,receive-timeout-keeps-running-during-a-message,identify-restarts-the-receive-timeout,receive-timeout-not-scheduled-after-pre-start,receive-timeout-not-restarted-after-a-restart,receive-timeout-survives-a-creation-made-again,receive-timeout-survives-a-stop,receive-timeout-message-has-no-class	none	431 not run (Q-X-23)	PENDING
+slice/classic-receive-timeout-2	15e1c682	431	none	none	431 not run (Q-X-23)	PENDING
+slice/classic-receive-timeout-3	2de04181	431	none	none	431 not run (Q-X-23)	PENDING
+slice/classic-receive-timeout-4	be79abec	431	none	none	431 not run (Q-X-23)	PENDING
+chore/register-sup-8-util-009	-	0	none	none	0 selected (documentation only); none run (Q-X-23)	PENDING
+slice/classic-deathwatch-1	d06161ec	434	poison-pill-reaches-receive	none	434 not run (Q-X-23); test-only and recorded cases, characterisation (no RED)	PENDING
+slice/classic-constructor-children-1	bf6ed16a	434	constructor-child-restarted-with-the-survivors	none	434 not run (Q-X-23)	PENDING
+slice/classic-constructor-children-2	bb300b91	434	none	none	434 not run (Q-X-23)	PENDING
+slice/classic-constructor-children-3	ae1c5f58	435	creation-made-again-keeps-the-children	none	435 not run (Q-X-23)	PENDING
+slice/classic-constructor-children-4	8c6cf0b9	435	none	none	435 not run (Q-X-23)	PENDING
+slice/classic-throwable-payload-1	b9a76777	437	death-pact-carries-no-dead (death-pact-names-the-watcher re-anchored)	none	437 not run (Q-X-23)	PENDING
+slice/classic-throwable-payload-2	619818f0	440	init-failure-carries-no-actor,creation-failure-names-the-parent,abandoned-restart-cause-is-kept	none	440 not run (Q-X-23)	PENDING
+slice/classic-throwable-payload-3	0dcb8b09	445	restart-failure-drops-the-original-cause,pre-restart-failure-keeps-no-original-cause,post-restart-original-cause-is-not-the-failure,original-restart-cause-stops-at-a-nested-restart-failure,equality-ignores-original-causes (all judged by tests, UNIT_MUTANTS; init-failure-carries-no-actor and dropped-cause-chain-recurses re-anchored)	none	445 not run (Q-X-23)	PENDING
+slice/classic-throwable-payload-4	d134c179	445	none	none	445 not run (Q-X-23)	PENDING
+slice/classic-restart-closures-1	e34d86c7	449	creation-again-for-another-failure-is-accepted; creation-made-again-keeps-the-failure; waiting-cell-takes-resume-at-once; waiting-cell-takes-failed-at-once	none	449 not run (Q-X-23); the whole corpus (the cases changed)	PENDING
+slice/classic-child-hooks-1	f7d8eb26	450	waiting-cell-defers-supervise	none	450 not run (Q-X-23); the whole corpus (the cases changed)	PENDING
+slice/classic-lifecycle-debug-1	5d2add4c	454	lifecycle-debug-ignores-the-setting,restarting-is-not-reported,restarted-is-not-reported,debug-lifecycle-config-is-ignored (judged by tests/classic_lifecycle_debug.rs, UNIT_MUTANTS; failed-restart-still-restarts-survivors re-anchored)	none	454 not run (Q-X-23); the whole corpus (the cases changed)	PENDING
+slice/classic-lifecycle-debug-2	daac67cd	458	stopping-is-not-reported,stopping-is-reported-at-every-terminate,stopped-is-not-reported,stopped-names-the-class-of-no-instance	none	458 not run (Q-X-23); the whole corpus (the cases changed)	PENDING
+slice/classic-interrupted-exception-1	2c54d4a6	462	interruption-reaches-the-supervisor-bare; interrupted-creation-is-an-ordinary-one; interrupted-creation-can-be-made-again; interrupted-send-reads-as-swallowed (all judged by tests, UNIT_MUTANTS)	none	462 not run (Q-X-23)	PENDING
+slice/classic-interrupted-exception-2	50fec386	462	none	none	462 not run (Q-X-23); the whole corpus (cases, oracle and harness changed)	PENDING
+slice/classic-cell-021-split-1	652bd51c	462	none	none	462 not run (Q-X-23); the whole corpus (cases changed), recordings, a probe and docs only, no production change	PENDING
+slice/classic-cell-021-split-2	7259d345	462	none	none	462 not run (Q-X-23); the whole corpus (cases changed), one recording, a probe and docs only, no production change	PENDING
+slice/classic-nostacktrace-1	8eb3dc3b	465	kill-is-no-no-stack-trace; death-pact-is-no-no-stack-trace; no-stack-trace-is-not-inherited (only no-stack-trace-is-not-inherited is a UNIT_MUTANTS entry; the other two need the nst-* cases of 2/2, so 1/2 must be merged with 2/2)	none	465 not run (Q-X-23)	PENDING
+slice/classic-nostacktrace-cases	b11452b2	465	none	none	465 not run (Q-X-23); the whole corpus (cases changed), recordings, a generator and a harness line, no production change	PENDING
+slice/classic-nostacktrace-send	12d7bff5	466	failed-send-of-a-no-stack-trace-drops-the-message	none	466 not run (Q-X-23); the whole corpus (cases, oracle and harness changed)	PENDING
+slice/classic-emergency-stop-ready-1	5c0c785a	462	none	none	462 not run (Q-X-23); cell.rs changed; two patterns re-anchored (failure-does-not-suspend-mailbox, failure-inside-a-suspension-does-not-count); the new mutants of this change are registered in ready-2 (cycle breaking) and ready-3 (emergency stop)	PENDING
+slice/classic-emergency-stop-ready-2	037c7248	465	emergency-stop-keeps-the-restart-statistics; emergency-stop-keeps-the-perpetrator; emergency-stop-drops-the-children-unguarded	none	465 not run (Q-X-23); cell.rs changed; the three new ones are expected to be killed by the tests of classic_emergency_stop: expected to be killed, not executed	PENDING
+slice/classic-emergency-stop-ready-3	0d3a541e	471	emergency-stop-never-happens; emergency-stop-leaves-the-children; emergency-stop-does-not-terminate; emergency-stop-report-loses-the-no-stack-trace-text; suspension-of-children-holds-their-lock-across-the-sends; emergency-stop-forgets-the-children-before-post-stop	none	471 not run (Q-X-23); the whole corpus (cases, oracle and harness changed), two recordings; the six new ones are expected to be killed by the es-* cases: expected to be killed, not executed	PENDING
+slice/classic-cell-007-4-e1-2	999a05f2	462	none	none	462 not run (Q-X-23); the whole corpus (cases changed): the oracle, two oracle-only golden lines and their PENDING entries, no production change	PENDING
+slice/classic-cell-007-4-e1-4	2d2d4e9b	465	survivor-restart-unwinds-through-the-parent; unreportable-survivor-restart-is-not-published; thrown-system-send-is-silent	none	465 not run (Q-X-23); the whole corpus (the harness check_divergence.py changed); cell.rs changed. OPEN, no test reaches them: survivor-restart-unwinds-through-the-parent and unreportable-survivor-restart-is-not-published (MBX-RS-02 pending); replaces the row of e1-3, whose fourth mutant was removed with its code	PENDING
+slice/classic-config-env-origin-final-1	9045a650	464	origin-int-list-overflow-reads-as-element-type,origin-null-bytes-expects-memory-size	none	464 not run (Q-X-23); the whole corpus (cases, oracle and harness changed)	PENDING
+slice/classic-config-env-origin-final-2	7a8f0c4e	465	origin-environment-value-reads-as-a-text-line (hocon-render-shows-environment-values re-anchored)	none	465 not run (Q-X-23); the whole corpus (cases changed)	PENDING
+slice/classic-config-env-origin-final-3	fdd7af13	465	none	none	465 not run (Q-X-23); the whole corpus (cases changed), recordings and docs only, no production change	PENDING
+slice/classic-config-env-origin-final-4	636e2849	466	redaction-concatenation-keeps-only-its-first-piece (hocon-render-shows-environment-values re-anchored)	none	466 not run (Q-X-23); src/config changed; unit tests only, no case change	PENDING
+slice/classic-config-env-origin-final-5	7e47c8ee	466	none	none	466 not run (Q-X-23); the whole corpus (replay harness changed), no production change	PENDING
+slice/classic-config-env-origin-final-6	b079ef3d	469	origin-concatenation-keeps-its-first-piece,origin-merge-repeats-the-prefix,origin-written-text-is-not-joined-first	none	469 not run (Q-X-23); the whole corpus (cases changed)	PENDING
+slice/classic-config-env-origin-final-7	9f307da1	469	none	none	469 not run (Q-X-23); the whole corpus (cases and approved differences changed), recordings and docs only, no production change	PENDING
+slice/classic-config-env-origin-final-8	30cecb1c	469	none	none	469 not run (Q-X-23); docs and inventory only	PENDING
+slice/classic-config-env-origin-ready-1	ec45c013	472	redaction-debug-prints-environment-values,redaction-deploy-debug-prints-configured-strings,redaction-slf4j-amend-drops-the-environment-mark (amend-keeps-the-default-logger re-anchored)	none	472 not run (Q-X-23); src/config and src/actor changed, no case change	PENDING
+slice/classic-config-env-origin-ready-2	73cdf21a	472	none	none	472 not run (Q-X-23); the whole corpus (replay harness changed), no production change	PENDING
+slice/classic-config-env-origin-ready-3	ec2aab1e	472	none	none	472 not run (Q-X-23); the whole corpus (cases and oracle changed), no production change	PENDING
+slice/classic-config-env-origin-ready-4	8302bc58	472	none	none	472 not run (Q-X-23); docs and inventory only	PENDING
+slice/classic-config-env-origin-ready-5	88e4fb31	474	redaction-deploy-display-shows-environment-values,redaction-deploy-fallback-drops-the-environment-mark (redaction-deploy-debug-prints-configured-strings re-anchored)	none	474 not run (Q-X-23); src/config, src/actor, cases and oracle changed	PENDING
+slice/classic-config-env-origin-ready-6	ab9acc44	474	none	none	474 not run (Q-X-23); docs and decisions only	PENDING
+slice/classic-fault-propagation-1	9db4812c	473	suspend-holds-the-children-lock-across-the-sends; resume-holds-the-children-lock-across-the-sends	none	473 not run (Q-X-23); cell.rs changed; both new ones are expected to be killed by classic_fault_propagation (a test, not a replay case): expected to be killed, not executed	PENDING
+slice/classic-fault-propagation-2	2f89eb84	473	none	none	473 not run (Q-X-23); the whole corpus (cases, oracle and harness changed), two recordings; the two lock mutants of branch 1 are also expected to be killed by fp-queue-reads-on-suspend and fp-queue-reads-on-resume: expected, not executed	PENDING
+slice/classic-fault-propagation-3	014732a4	474	a-throwing-system-message-is-not-a-failure-of-the-actor	none	474 not run (Q-X-23); cell.rs and the corpus changed; the new one is expected to be killed by classic_fault_propagation, fp-suspend-send-fails and fp-resume-send-fails: expected, not executed	PENDING
+slice/classic-fault-propagation-4	293ad3f5	475	a-survivor-that-cannot-be-told-stops-the-other-restarts	none	475 not run (Q-X-23); cell.rs and the corpus changed; the new one is expected to be killed by classic_fault_propagation and fp-restart-survivor-send-fails: expected, not executed	PENDING
+slice/classic-fault-propagation-5	65ff3676	476	emergency-stop-drops-the-children-under-one-guard	none	476 not run (Q-X-23); cell.rs changed; one re-anchored (emergency-stop-drops-the-children-unguarded), one new; both expected to be killed by classic_emergency_stop: expected, not executed	PENDING
+slice/classic-fault-propagation-6	19cd6ff6	477	a-dead-letter-that-throws-skips-the-death-notification	none	477 not run (Q-X-23); cell.rs and the corpus changed; two re-anchored (emergency-stop-does-not-terminate, emergency-stop-forgets-the-children-before-post-stop), one new, expected to be killed by classic_fault_propagation and fp-dead-letter-fails-while-terminating: expected, not executed	PENDING
+slice/classic-fault-propagation-8	920ddf8d	478	a-system-message-failure-forgets-the-perpetrator	none	478 not run (Q-X-23); cell.rs and the corpus changed; the new one is expected to be killed by classic_fault_propagation and fp-system-message-failure-keeps-the-perpetrator: expected, not executed	PENDING
+slice/classic-fault-propagation-9	9c1c8333	479	the-perpetrator-is-the-child-the-failed-names	none	479 not run (Q-X-23); cell.rs and the corpus changed; the new one is expected to be killed by classic_fault_propagation and fp-forwarded-failed-has-no-perpetrator: expected, not executed	PENDING
+slice/classic-fault-propagation-fix-9	d2dc6d91	498	none	none	498 not run (Q-X-23); the reconciled int stack: the whole corpus; none run. survivor-restart-unwinds-through-the-parent and unreportable-survivor-restart-is-not-published (E1, left open without a test) now have a test and a case (classic_fault_propagation, fp-restart-survivor-send-fails); the re-anchored a-survivor-that-cannot-be-told-stops-the-other-restarts overlaps them; all three expected to be killed, not executed; MBX-RS-02 still pending	PENDING
+slice/classic-path-numeric-int-1	26eae829	499	address-parse-number-format-is-malformed	none	499 not run (Q-X-23); address.rs, errors.rs and the corpus changed; the new one is expected to be killed by pa-0431 and pa-0432: expected, not executed	PENDING
+slice/classic-path-numeric-int-2	7c9a1408	500	path-extractors-swallow-number-format	none	500 not run (Q-X-23); path.rs, selection.rs and the corpus changed; the new one is expected to be killed by pa-0433 and sel-numeric-error: expected, not executed	PENDING
+slice/classic-evidence-dw010-util001-1	d1e70e6d	500	the-parent-is-told-twice-about-the-death; watched-by-is-kept-when-a-send-throws	none	500 not run (Q-X-23); cell.rs and the corpus changed; the two new ones are expected to be killed by actor::cell::death_notification_tests: expected, not executed, patched sources not compiled	PENDING
+slice/classic-s100-supervision-1	-	496	restart-count-fails-at-the-largest-limit	none	496 not run (Q-X-23); supervision.rs changed; the new one is expected to be killed by actor::supervision: expected, not executed	PENDING
+slice/classic-s100-supervision-2	-	498	deferred-messages-run-after-the-rest-of-the-batch,a-retried-creation-is-not-a-waiting-state	none	498 not run (Q-X-23); test-only change under src (characterisation); both expected to be killed by actor::cell::deferred_system_message_tests: expected, not executed	PENDING
+slice/classic-s100-supervision-3	-	499	survivors-are-restarted-in-reverse-name-order	none	499 not run (Q-X-23); the whole corpus (cases changed), test-only and recorded cases (characterisation, no RED); expected to be killed by sv-restart-name-order: expected, not executed	PENDING
+slice/classic-s100-cheap-1	d421873d	-	remote-deployment-prefix-is-another-text	none	not run (Q-X-23); expected to be killed by uc-0568: expected, not executed	PENDING
+slice/classic-s100-cheap-2	d25da519	-	actor-of-ignores-a-refused-reservation	none	not run (Q-X-23); cell.rs changed (test-only call); expected to be killed by classic_child_names and child_reservation_race_tests: expected, not executed	PENDING
+slice/classic-s100-cheap-4	fba1e484	-	input-stream-copies-the-bytes-handed-over	none	not run (Q-X-23); expected to be killed by a_stream_over_handed_over_bytes_reads_the_same_allocation: expected, not executed	PENDING
+slice/classic-s100-ref-identity-1	610bcbca	505	ref-text-prints-an-undefined-uid; ref-order-ignores-the-uid; ref-order-takes-the-uid-first	none	505 not run (Q-X-23); actor_ref.rs and the corpus changed; the new ones are expected to be killed by ref-text, ref-order and ref-order-incarnation: expected, not executed, patched sources not compiled	PENDING
+slice/classic-s100-ref-identity-2	190a431e	510	selection-equality-ignores-the-anchor; selection-equality-ignores-the-elements; selection-hash-ignores-the-elements; selection-text-omits-the-uid; selection-format-doubles-the-root-slash	none	510 not run (Q-X-23); selection.rs changed; the new ones are expected to be killed by actor::selection::identity_tests and the st-* cases of ref-identity-3: expected, not executed, patched sources not compiled	PENDING
+slice/classic-s100-ref-identity-4	fc814c66	512	extractor-drops-the-empty-elements; from-string-keeps-the-empty-elements	none	512 not run (Q-X-23); path.rs, examples and the corpus changed; the new ones are expected to be killed by pa-0447, pa-0451 and the FS-* cases: expected, not executed, patched sources not compiled	PENDING
+slice/classic-s100-dead-letters-1	-	510	suppressed-dead-letter-goes-to-the-dead-letter-channel,stop-and-death-notice-not-published-when-undelivered,dead-letter-reaches-a-two-channel-subscriber-twice,closed-mailbox-republishes-a-dead-letter	none	510 not run (Q-X-23); src changed; new mutants expected to be killed by the dead-letter tests and cases: expected, not executed	PENDING
+slice/classic-s100-dead-letters-2	-	510	none	none	510 not run (Q-X-23); the corpus changed (recorded cases and harness), no src change	PENDING
+slice/classic-s100-dead-letters-3	-	511	declared-suppressed-types-are-not-recognised	none	511 not run (Q-X-23); src changed; new mutants expected to be killed by the dead-letter tests and cases: expected, not executed	PENDING
+slice/classic-s100-dead-letters-4	-	511	none	none	511 not run (Q-X-23); tests, one recorded case, a doc comment and #[non_exhaustive] under src	PENDING
+slice/classic-s100-slice5-1	-	506	none	none	506 not run (Q-X-23); test-only change under tests/ (characterisation) and docs	PENDING
+slice/classic-s100-slice5-2	-	506	none	none	506 not run (Q-X-23); src/actor/behavior.rs (new), cell.rs and props.rs changed; its mutants are registered on part 4	PENDING
+slice/classic-s100-slice5-2b	-	506	none	none	506 not run (Q-X-23); src/actor/cell.rs and props.rs changed (one drop guard per behavior)	PENDING
+slice/classic-s100-slice5-3	-	506	none	none	506 not run (Q-X-23); test-only change under tests/ and the become oracle	PENDING
+slice/classic-s100-slice5-4	-	508	unbecome-keeps-the-current-behavior,become-never-discards-the-old-behavior	none	508 not run (Q-X-23); behavior.rs (new), cell.rs and props.rs changed; both new ones expected to be killed by bc-ctor-stack-popped and bc-stack-and-discard: expected, not executed	PENDING
+slice/classic-s100-slice5-5	-	510	the-cell-calls-pre-start-past-its-around-method,an-unhandled-override-is-ignored	none	510 not run (Q-X-23); behavior.rs, cell.rs and props.rs changed, three existing patterns moved with the code; both new ones expected to be killed by bh-hooks-lifecycle: expected, not executed	PENDING
+slice/classic-s100-slice5-6	-	510	none	none	510 not run (Q-X-23); test-only change under tests/, the become oracle and harness, recorded cases and docs	PENDING
+slice/classic-s100-s7a-int-1	-	529	unbounded-queue-does-not-see-its-last-message	none	529 not run (Q-X-23); message_queue.rs (docs, tests), cell.rs (test accessor) and the corpus changed (mb-0045, mb-0046, golden MBX-MQ-04..06); the new one is expected to be killed by mb-0045: expected, not executed	PENDING
+slice/classic-s100-s7a-int-2	-	530	deque-queue-counts-one-too-many	none	530 not run (Q-X-23); message_queue.rs (docs, tests) and the corpus changed (mb-0047, mb-0048, golden MBX-NM-01..02); the new one is expected to be killed by mb-0047: expected, not executed	PENDING
+slice/classic-s100-s7a-int-3	-	531	mailbox-view-never-says-suspended	none	531 not run (Q-X-23); cell.rs, repointable.rs and actor_ref.rs changed (the internal view of Q-RT-4); the new one is expected to be killed by mailbox_view_tests (named in UNIT_MUTANTS), not by the replay: expected, not executed	PENDING
+slice/classic-s100-s7a-int-4	-	531	none	none	531 not run (Q-X-23); only the oracle, its golden and manifest, the case id list and the PENDING list changed	PENDING
+slice/classic-s100-s7a-int-5	-	532	repeated-watch-is-logged-again	none	532 not run (Q-X-23); cell.rs changed; the new one is expected to be killed by watch_protocol_tests (MBX-WA-02, named in UNIT_MUTANTS), not by the replay, which cannot send a repeated Watch: expected, not executed	PENDING
+slice/classic-s100-s7a-int-6	-	532	none	none	532 not run (Q-X-23); only tests, the harness, one recorded case (mb-0049) and docs changed	PENDING
+slice/classic-s100-s7a-int-7	-	533	already-cancelled-reports-not-cancelled	none	533 not run (Q-X-23); scheduler.rs and the corpus changed (sc-0014); the new one is expected to be killed by sc-0014 and the unit test of scheduler_tests: expected, not executed	PENDING
+slice/classic-s100-s7a-int-8	-	534	fixed-rate-does-not-make-up-for-lateness	none	534 not run (Q-X-23); scheduler.rs and the corpus changed (sc-0015..sc-0019); the new one is expected to be killed by scheduler_tests only (named in UNIT_MUTANTS), the recordings do not make a send late: expected, not executed	PENDING
+slice/classic-s100-s7a-int-9	-	534	none	none	534 not run (Q-X-23); scheduler.rs (the timer drains its queue), scheduler_tests and the golden SCH-MC-01 changed	PENDING
+slice/classic-s100-s7a-int-10	-	534	none	none	534 not run (Q-X-23); documents and inventory only	PENDING
+slice/classic-200-events-1	-	535	unhandled-messages-are-not-among-all-dead-letters	none	535 not run (Q-X-23); event/mod.rs, case uh-all-dead-letters	PENDING
+slice/classic-200-events-2	-	538	leftover-arguments-are-not-counted; warnings-are-formatted-when-disabled; an-unknown-level-is-notified-as-debug	none	538 not run (Q-X-23); event/logging.rs, cases la-*	PENDING
+slice/classic-200-events-5	-	539	dropped-messages-are-not-among-all-dead-letters	none	539 not run (Q-X-23); event/mod.rs; no recorded case reaches Dropped	PENDING
+slice/classic-200-events-7	-	542	unhandled-debug-names-the-sender-as-source; unhandled-debug-flag-is-ignored; top-level-actors-log-as-local-refs	none	542 not run (Q-X-23); event/unhandled_forwarder.rs, system.rs, cases uf-*	PENDING
+slice/classic-200-events-9	-	544	a-suppressed-message-to-a-missed-selection-is-a-plain-dead-letter; a-wrapped-suppressed-message-is-dropped	none	544 not run (Q-X-23); actor/selection.rs, cases sdl-selection-*	PENDING
+slice/classic-s100-slice7b-int-1	-	-	get-bytes-parses-a-bare-number-as-text,get-bytes-accepts-a-negative-number (origin-int-list-overflow-reads-as-element-type and origin-null-bytes-expects-memory-size re-anchored)	none	not run (Q-X-23); expected to be killed by co-0295 and co-0300: expected, not executed	PENDING
+slice/classic-s100-slice7b-int-2	-	-	scanning-bus-holds-the-same-subscription-twice,scanning-bus-unsubscribes-only-the-first-pair	none	not run (Q-X-23); expected to be killed by event::bus::tests: expected, not executed	PENDING
+slice/classic-s100-slice7b-int-3	-	-	scanning-bus-chooses-the-next-after-delivery	none	not run (Q-X-23); expected to be killed by eb-0009: expected, not executed	PENDING
+slice/classic-s100-slice7b-int-4	-	-	none (spec port and documentation)	none	not run (Q-X-23)	PENDING
+slice/classic-s100-slice7b-int-5	-	-	none (documentation only, AC-IO-012)	none	not run (Q-X-23)	PENDING
+slice/classic-s100-slice7b-int-6	-	-	scanning-bus-forgets-what-followed-a-removed-subscription (scanning-bus-chooses-the-next-after-delivery and scanning-bus-unsubscribes-only-the-first-pair re-anchored)	none	not run (Q-X-23); expected to be killed by eb-0018: expected, not executed	PENDING
+slice/classic-s100-slice7b-int-7	-	-	long-reads-only-ascii-digits,hex-double-rounds-every-tie-up	none	not run (Q-X-23); expected to be killed by co-0335 and co-0355: expected, not executed	PENDING
+slice/classic-s100-close-7b-8	-	-	unit-letters-are-ascii-only,duration-reads-only-decimal-doubles	none	not run (Q-X-23); expected to be killed by the co-0359..co-0378 cases: expected, not executed	PENDING
+slice/classic-s100-close-7b-9	-	-	memory-size-beyond-a-long-is-a-bad-value,whole-number-token-stays-a-double (origin-null-bytes-expects-memory-size and three hocon-size mutants re-anchored)	none	not run (Q-X-23); expected to be killed by the co-0379..co-0396 recordings: expected, not executed	PENDING
+slice/classic-s100-close-controls-1	-	-	none (package tooling and documentation)	none	not run (Q-X-23)	PENDING
+slice/classic-s100-close-controls-4	-	-	none (package tooling, documentation and a doc comment)	none	not run (Q-X-23)	PENDING
+slice/classic-s100-close-followups	-	-	fixed-rate-takes-the-queue-only-once	none	not run (Q-X-23); expected to be killed by the SCH-MC-01 unit test: expected, not executed	PENDING
+slice/classic-s100-divergent-1	-	-	next-line-is-config-white-space,separator-controls-are-not-config-white-space,path-expressions-trim-rust-white-space	none	not run (Q-X-23); expected to be killed by co-0397..co-0418: expected, not executed	PENDING
+slice/classic-s100-divergent-2	-	-	cause-chain-is-dropped-by-recursion,cause-chain-debug-does-not-close-the-nesting	none	not run (Q-X-23); expected to be killed by uc-0573/uc-0574 and a unit test: expected, not executed	PENDING
+slice/classic-s100-divergent-3	-	-	negative-put-long-part-writes-nothing,corrupted-builder-accepts-writes,corrupted-builder-result-succeeds	none	not run (Q-X-23); expected to be killed by uc-0575..uc-0577 and a unit test: expected, not executed	PENDING
+slice/classic-s100-divergent-4	-	-	drop-to-tells-nothing,dropped-names-its-destination-as-recipient	none	not run (Q-X-23); expected to be killed by uc-0578/uc-0579: expected, not executed	PENDING
+slice/classic-s100-divergent-3-review	-	-	added-array-goes-to-the-temporary-array	none	not run (Q-X-23); expected to be killed by uc-0580: expected, not executed	PENDING
+slice/classic-s100-divergent-4-review	-	-	drop-to-sends-from-the-destination	none	not run (Q-X-23); expected to be killed by uc-0579: expected, not executed	PENDING
+slice/classic-s100-divergent-4-strict	-	-	none (documentation)	none	not run (Q-X-23); no code change	PENDING
+slice/classic-s100-divergent-4-multiline	-	-	none (documentation)	none	not run (Q-X-23); no code change	PENDING
+slice/classic-s100-divergent-4-literals	-	-	none (documentation)	none	not run (Q-X-23); no code change	PENDING
+slice/classic-200-lifecycle-1	-	537	termination-callbacks-run-in-registration-order; termination-callbacks-are-dropped; default-dispatcher-shut-before-the-callbacks	none	537 not run (Q-X-23); system.rs, cell.rs (visibility), new termination.rs and the corpus changed (sl-callbacks-*)	PENDING
+slice/classic-200-lifecycle-3	-	540	empty-behavior-handles-every-message; context-parent-is-the-actor-itself; a-failing-task-is-not-reported	none	540 not run (Q-X-23); behavior.rs, cell.rs, new execution_context.rs and the corpus changed (sl-behaviors-*, sl-context-*)	PENDING
+slice/classic-200-lifecycle-6	-	542	system-actor-is-made-under-user; terminated-actor-keeps-its-props	none	542 not run (Q-X-23); system.rs, cell.rs and props.rs changed	PENDING
+slice/classic-200-supervision-b-1	-	547	closed-window-refuses-the-restart; closed-window-is-never-reopened; window-without-a-limit-allows-none; window-is-not-capped; strategy-window-is-ignored	none	547 not run (Q-X-23); supervision.rs and cell.rs changed	PENDING
+slice/classic-200-supervision-b-2	-	547	none	none	547 not run (Q-X-23); tests and the oracle command only	PENDING
+slice/classic-200-supervision-b-3	-	547	none	none	547 not run (Q-X-23); harness and recordings (sup-window-*, sup-restart-stats); inventory	PENDING
+slice/classic-200-supervision-b-4	-	548	restart-child-never-suspends-first	none	548 not run (Q-X-23); new supervision/hooks.rs and cell.rs: processFailure moves into the strategies; six patterns moved	PENDING
+slice/classic-200-supervision-b-5	-	550	child-termination-hook-is-not-called; unhandled-failure-is-not-escalated	none	550 not run (Q-X-23); SupervisorStrategy::Custom: supervision.rs, supervision/hooks.rs, cell.rs; seven patterns moved	PENDING
+slice/classic-200-supervision-b-6	-	550	none	none	550 not run (Q-X-23); tests only (custom strategy: failure hooks)	PENDING
+slice/classic-200-supervision-b-7	-	550	none	none	550 not run (Q-X-23); tests only (custom strategy: children, restart, escalation, logging)	PENDING
+slice/classic-200-supervision-b-8	-	550	none	none	550 not run (Q-X-23); oracle scenarios only	PENDING
+slice/classic-200-supervision-b-9	-	550	none	none	550 not run (Q-X-23); harness and recordings (sup-hooks-sender, -order, -escalate-and-throw)	PENDING
+slice/classic-200-supervision-b-10	-	550	none	none	550 not run (Q-X-23); harness and recordings (sup-hooks-death-pact, -similar-kid, -kid-during-restart); inventory	PENDING
+slice/classic-200-supervision-b-11	-	551	remote-watchers-are-told-last	none	551 not run (Q-X-23); actor_ref.rs and cell.rs (isLocal and watch sets); two patterns moved	PENDING
+slice/classic-200-supervision-b-12	-	551	none	none	551 not run (Q-X-23); tests and inventory only (siblings under all for one, name reuse)	PENDING
+slice/classic-200-supervision-b-13	-	552	restart-of-an-unsuspended-actor-goes-on	none	552 not run (Q-X-23); cell.rs (faultRecreate asserts suspension), harness and the corpus (sup-hooks-restart-unsuspended)	PENDING
+slice/classic-200-supervision-b-14	-	553	death-watch-walks-newest-first	none	553 not run (Q-X-23); cell.rs and watching.rs (insertion order of watching and watchedBy); two patterns moved	PENDING
+slice/classic-200-supervision-b-15	-	553	none	none	553 not run (Q-X-23); documents, inventory and one unit test of children.rs	PENDING
+slice/classic-200-supervision-b-16	-	554	a-cleared-behavior-stack-runs-receive	none	554 not run (Q-X-23); cell.rs and behavior.rs (cleared behavior stack), tests, harness and the corpus (sup-hooks-restart-unsuspended-resume)	PENDING
+slice/classic-200-serialization-11	-	538	serializer-bindings-put-supertypes-first; serializer-long-array-is-big-endian; serializer-unused-manifest-is-resolved; deserialization-nesting-limit-off-by-one	none	538 not run (Q-X-23); new module and corpus (se-0001..se-0061)	PENDING
+slice/classic-200-silent-7	-	543	watch-of-a-missed-selection-is-ignored	none	543 not run (Q-X-23); selection.rs changed	PENDING
+slice/classic-200-silent-8	-	545	create-by-name-reads-no-configuration; unreadable-application-conf-is-empty	none	545 not run (Q-X-23); system.rs, system_from_config.rs, config/mod.rs changed	PENDING
+slice/classic-200-silent-9	-	547	configured-parallelism-is-ignored; configured-throughput-is-ignored	none	547 not run (Q-X-23); system.rs (doc), system_from_config.rs, new dispatch/configured.rs	PENDING
+slice/classic-200-silent-11	-	549	configured-mailbox-id-is-not-read; configured-requirement-table-is-not-read	none	549 not run (Q-X-23); mailboxes.rs, props.rs, system_from_config.rs, dispatch/configured.rs changed	PENDING
+slice/classic-200-silent-13	-	550	any-provider-yields-a-local-system	none	550 not run (Q-X-23); system_from_config.rs, config/dynamic_access.rs changed	PENDING
+slice/classic-200-silent-14	-	551	deployed-dispatcher-is-ignored	none	551 not run (Q-X-23); cell.rs, props.rs, system.rs, dispatcher.rs, new deployment.rs and dispatchers.rs	PENDING
+slice/classic-200-silent-15	-	553	same-as-parent-is-the-default-dispatcher; dispatcher-mailbox-type-is-ignored	none	553 not run (Q-X-23); cell.rs, props.rs, deployment.rs, dispatchers.rs changed	PENDING
+slice/classic-200-silent-16	-	554	ignored-router-is-not-warned-about	none	554 not run (Q-X-23); cell.rs, deployment.rs and the corpus changed (si-deploy-dispatcher)	PENDING
+slice/classic-200-silent-16	-	558	dispatcher-without-threads-panics-the-creation; requirement-table-is-not-checked; dispatcher-id-with-a-nul-names-threads; deployed-pool-outlives-the-system	none	558 not run (Q-X-23); review fixes in silent-17, silent-11 and silent-18: dispatcher.rs, system.rs, configured.rs, dispatchers.rs	PENDING

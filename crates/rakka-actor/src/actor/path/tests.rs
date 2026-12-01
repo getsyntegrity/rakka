@@ -302,6 +302,45 @@ fn child_splits_name_and_uid() {
     }
 }
 
+/// ActorPathSpec.scala:136-160 for the code units a `&str` cannot hold (Q-X-17): a surrogate is illegal in all four positions.
+#[test]
+fn a_lone_surrogate_is_illegal_in_every_position_of_the_reference_predicate() {
+    let percent = u16::from(b'%');
+    let zero = u16::from(b'0');
+    for unit in 0xd800..=0xdfff_u16 {
+        for name in [
+            vec![unit],
+            vec![u16::from(b'a'), unit],
+            vec![percent, unit, zero],
+            vec![percent, zero, unit],
+        ] {
+            assert!(find_invalid(&name).is_some(), "{unit:04X}");
+        }
+    }
+}
+
+/// `new ChildActorPath(parent, name, uid)` (CC-*): no `#uid` split, so both separators are refused, `/` first.
+#[test]
+fn the_child_constructor_refuses_a_name_with_a_slash_or_a_hash() {
+    let root = ActorPath::root(mysys());
+    for name in ["a#b", "a#1", "#", "a#"] {
+        assert_eq!(
+            root.child_with_uid(name, 7).unwrap_err().message(),
+            format!("# is a fragment separator and is not legal in ActorPath names: [{name}]")
+        );
+    }
+    for name in ["a/b", "a#/b", "/#"] {
+        assert_eq!(
+            root.child_with_uid(name, 0).unwrap_err().message(),
+            format!("/ is a path separator and is not legal in ActorPath names: [{name}]")
+        );
+    }
+    for name in ["", "a b", "$a", "..", "a?%"] {
+        let child = root.child_with_uid(name, -3).unwrap();
+        assert_eq!((child.name(), child.uid()), (name, -3));
+    }
+}
+
 #[test]
 fn descendant_skips_empty_names() {
     // DS-*
@@ -762,6 +801,71 @@ fn relative_actor_path_elements_follow_java_net_uri() {
     ];
     for (input, expected) in cases {
         let expected = expected.map(|e| e.iter().map(|s| s.to_string()).collect::<Vec<_>>());
-        assert_eq!(relative_actor_path_elements(input), expected, "{input:?}");
+        assert_eq!(
+            relative_actor_path_elements(input),
+            Ok(expected),
+            "{input:?}"
+        );
+    }
+}
+
+/// The class and message Pekko 2.0.0 gives for an embedded IPv4 octet that overflows an `int` at its tenth digit.
+fn assert_octet_overflow<T: std::fmt::Debug>(result: Result<T, NumberFormatError>, input: &str) {
+    let error = result.unwrap_err();
+    assert_eq!(error.java_class(), "NumberFormatException", "{input}");
+    assert_eq!(
+        error.message(),
+        "Error at index 9 in: \"99999999999\"",
+        "{input}"
+    );
+}
+
+#[test]
+fn relative_actor_path_elements_keep_the_number_format_error_of_an_embedded_ipv4_octet() {
+    // pa-0433, pa-0434
+    for input in [
+        "//[::1.2.3.99999999999]/a",
+        "pekko://sys@[::1.2.3.99999999999]:1/user",
+    ] {
+        assert_octet_overflow(relative_actor_path_elements(input), input);
+    }
+    // pa-0439: out of range, but still an int
+    assert_eq!(relative_actor_path_elements("//[::1.2.3.256]/a"), Ok(None));
+}
+
+/// The `AP-*` oracle cases: `ActorPathExtractor` is crate-private here, so the
+/// recorded `path-address-case` replay lists them as `UNIT_TESTED`. The fixture
+/// holds Pekko 2.0.0's output for them (JDK 17, `oracle/run.sh path-address-case`).
+#[test]
+fn actor_path_extractor_cases_match_pekko_oracle() {
+    let golden = include_str!("../../../tests/fixtures/pekko-2.0.0-actor-path-extractor.txt");
+    let list = |items: Vec<String>| {
+        let items: Vec<String> = items.iter().map(|item| format!("[{item}]")).collect();
+        format!("({})", items.join(","))
+    };
+    let opt = |value: Option<String>| value.map_or("none".to_owned(), |v| format!("[{v}]"));
+    assert_eq!(golden.lines().count(), 10);
+    for line in golden.lines() {
+        let (id, _) = line.split_once(" -> ").expect("an oracle line");
+        // the id is `<name> [<input>]`; the input of AP-NFE-01 has brackets of its own
+        let input = id
+            .split_once(" [")
+            .and_then(|(_, rest)| rest.strip_suffix(']'));
+        let outcome = match actor_path_extractor(input.expect("an input in brackets")) {
+            Ok(Some((a, elements))) => format!(
+                "ok some str=[{a}] protocol=[{}] system=[{}] host={} port={} local={} global={} hostPort=[{}] elems={}",
+                a.protocol(),
+                a.system(),
+                opt(a.host().map(|h| h.to_string())),
+                opt(a.port().map(|p| p.to_string())),
+                a.has_local_scope(),
+                a.has_global_scope(),
+                a.host_port(),
+                list(elements)
+            ),
+            Ok(None) => "ok none".to_owned(),
+            Err(error) => format!("ERR {} [{}]", error.java_class(), error.message()),
+        };
+        assert_eq!(format!("{id} -> {outcome}"), line);
     }
 }

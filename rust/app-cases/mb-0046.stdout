@@ -1,0 +1,1 @@
+MBX-MQ-05 default queue neither loses nor repeats with twenty producers and four consumers -> consumed=10000 distinct=10000 | n=0 has=false

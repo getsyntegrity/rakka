@@ -1,0 +1,1 @@
+deploy | dispatcher = d\u000Amailbox = p-${RAKKA_ENV_TEXT}\u000Ao { l = [v, [q${RAKKA_ENV_TEXT}]] } -> ok Deploy(/a, Config(SimpleConfigObject({"dispatcher":"d","mailbox":"p-abc","o":{"l":["v",["qabc"]]}})), NoRouter, NoScopeGiven, d, p-abc, Set())

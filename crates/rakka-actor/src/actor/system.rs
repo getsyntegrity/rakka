@@ -2,28 +2,32 @@
 //! `ActorSystem` (local, Classic): provider, guardians and the termination chain.
 //! Follows `ActorSystem.scala` and `LocalActorRefProvider` in `ActorRefProvider.scala`.
 
-use crate::actor::fault::Throwable;
+use crate::actor::fault::{Throwable, throw};
 use crate::dispatch::message_queue::UnboundedMailbox;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock, Weak};
 use std::time::Duration;
 
 use crate::actor::actor_ref::{ActorRef, InternalActorRef};
-use crate::actor::cell::{ActorCell, LocalActorRef};
-use crate::actor::props::{
-    Actor, ActorContext, ActorIdentity, AnyMessage, Identify, PoisonPill, Props,
-};
+use crate::actor::cell::{ActorCell, DEFAULT_DISPATCHER_ID, LocalActorRef};
+use crate::actor::props::{Actor, ActorContext, ActorIdentity, AnyMessage, Identify, Props};
 use crate::actor::scheduler::{ParkWaiter, Scheduler, TimerHooks, Waiter};
 use crate::actor::selection::ActorSelection;
+use crate::actor::supervision::{
+    Directive, OneForOneStrategy, SupervisorStrategies, SupervisorStrategy,
+};
+use crate::actor::termination::TerminationCallbacks;
 use crate::actor::{ActorError, ErrorClass};
 use crate::actor::{ActorPath, Address, Deployer, DeployerError};
 use crate::dispatch::dead_letter_mailbox::DeadLetterMailbox;
 use crate::dispatch::dispatcher::{Dispatcher, Executor};
+use crate::dispatch::dispatchers::Dispatchers;
 use crate::dispatch::mailboxes::Mailboxes;
 use crate::dispatch::queue_semantics::MessageQueueSemantics;
 use crate::dispatch::sysmsg::{StopChild, SystemMessage, Terminated};
 use crate::dispatch::turn::TurnPolicy;
-use crate::event::{DeadLetter, EventStream};
+use crate::event::unhandled_forwarder::{UNHANDLED_FORWARDER_NAME, UnhandledForwarder};
+use crate::event::{Channel, DeadLetter, ErrorEvent, EventStream, SuppressedDeadLetter};
 use crate::util::clock::{Clock, NanoClock};
 
 /// A write-once value other threads can wait for (`Promise`/`Future`).
@@ -41,7 +45,7 @@ impl<T: Clone> Promise<T> {
     }
 
     /// `trySuccess`: idempotent.
-    fn complete(&self, v: T) {
+    pub(crate) fn complete(&self, v: T) {
         let mut g = self.value.lock().unwrap();
         if g.is_none() {
             *g = Some(v);
@@ -89,17 +93,31 @@ pub struct Settings {
     /// The deployments (`pekko.actor.deployment`, or added with [`Deployer::deploy`]) that `actorOf` looks up by the path of the new actor.
     /// Clones of the settings share this one deployer, as one system shares its own.
     pub deployer: Arc<Deployer>,
+    /// `pekko.actor.guardian-supervisor-strategy`: the name of the configurator of the strategy of `/user`. A name that
+    /// [`supervisor_strategies`](Self::supervisor_strategies) does not know is a `ConfigurationException` of `ActorSystem` creation.
+    pub guardian_supervisor_strategy: String,
+    /// The configurators `guardian_supervisor_strategy` can name: Pekko's two and the registered ones.
+    pub supervisor_strategies: SupervisorStrategies,
+    /// `pekko.actor.debug.lifecycle`: actors publish a [`DebugEvent`](crate::event::DebugEvent) of what happens to them.
+    pub debug_lifecycle: bool,
+    /// `pekko.actor.debug.unhandled`: every `UnhandledMessage` is also published as a
+    /// [`DebugEvent`](crate::event::DebugEvent).
+    pub debug_unhandled: bool,
 }
 
 impl Settings {
-    /// The runtime settings that the configuration decides: `pekko.actor.unstarted-push-timeout` and the deployments of
+    /// The runtime settings that the configuration decides: `pekko.actor.unstarted-push-timeout`,
+    /// `pekko.actor.guardian-supervisor-strategy`, `pekko.actor.debug.lifecycle` and the deployments of
     /// `pekko.actor.deployment` (an invalid one is an error, as at the start of a Pekko system). The dispatcher's keys
-    /// (`parallelism`, `throughput`, `throughput-deadline-time`) keep their defaults until the system is created from a
-    /// configuration. A negative timeout is zero, as the JVM's `tryLock` treats it.
+    /// are not read here and keep their defaults: [`ActorSystem::create_from_config`] reads them.
+    /// A negative timeout is zero, as the JVM's `tryLock` treats it.
     pub fn from_config(config: &crate::config::Settings) -> Result<Settings, DeployerError> {
         let unstarted_push_timeout = u64::try_from(config.unstarted_push_timeout.as_nanos())
             .map_or(Duration::ZERO, Duration::from_nanos);
         Ok(Settings {
+            debug_lifecycle: config.debug_lifecycle,
+            debug_unhandled: config.debug_unhandled_message,
+            guardian_supervisor_strategy: config.supervisor_strategy_class.clone(),
             unstarted_push_timeout,
             deployer: Arc::new(Deployer::from_settings(config)?),
             ..Settings::default()
@@ -117,6 +135,10 @@ impl Default for Settings {
             mailbox_requirement: None,
             mailboxes: Mailboxes::new(),
             deployer: Arc::new(Deployer::new()),
+            guardian_supervisor_strategy: SupervisorStrategies::DEFAULT.to_owned(),
+            supervisor_strategies: SupervisorStrategies::default(),
+            debug_lifecycle: false,
+            debug_unhandled: false,
         }
     }
 }
@@ -126,7 +148,7 @@ pub(crate) struct SystemInner {
     pub settings: Settings,
     pub events: Arc<EventStream>,
     pub dispatcher: Arc<Dispatcher>,
-    scheduler: Arc<Scheduler>,
+    pub(crate) scheduler: Arc<Scheduler>,
     root_path: ActorPath,
     root_guardian: OnceLock<Arc<ActorCell>>,
     pub(crate) guardian: OnceLock<Arc<ActorCell>>,
@@ -134,8 +156,12 @@ pub(crate) struct SystemInner {
     pub dead_letters: ActorRef,
     /// `Mailboxes.deadLetterMailbox`: where a closed mailbox sends its user and system messages.
     pub dead_letter_mailbox: DeadLetterMailbox,
-    termination: TerminationFuture,
+    termination: Arc<TerminationCallbacks>,
     terminating: AtomicBool,
+    /// `settings` of a system created from a configuration.
+    pub(crate) config_settings: OnceLock<Box<crate::config::Settings>>,
+    /// The dispatchers other than the default one.
+    pub(crate) dispatchers: Dispatchers,
     /// The bubble walker, for the tests that look at its state.
     #[cfg(test)]
     pub(crate) walker: OnceLock<Arc<BubbleWalker>>,
@@ -147,11 +173,6 @@ impl SystemInner {
     }
 }
 
-/// Messages marked `DeadLetterSuppression` in Pekko (`Terminated`, `PoisonPill`): never published as `DeadLetter`.
-pub(crate) fn is_dead_letter_suppressed(msg: &AnyMessage) -> bool {
-    msg.is::<Terminated>() || msg.is::<PoisonPill>()
-}
-
 /// `ActorIdentity(messageId, None)`: what `deadLetters` answers to the `Identify` of an actor that is not there.
 fn tell_no_such_actor(identify: &Identify, asker: &ActorRef, reply_sender: Option<ActorRef>) {
     let identity = ActorIdentity {
@@ -161,14 +182,38 @@ fn tell_no_such_actor(identify: &Identify, asker: &ActorRef, reply_sender: Optio
     asker.tell_any(Arc::new(identity), reply_sender);
 }
 
+/// The system did not get the threads of `dispatcher` (Pekko throws an `OutOfMemoryError` of the JVM here).
+fn no_threads(dispatcher: &str, error: &std::io::Error) -> ActorError {
+    ActorError::new(
+        ErrorClass::Configuration,
+        format!("cannot create the threads of dispatcher [{dispatcher}]: {error}"),
+    )
+}
+
+/// The system name must match `^[a-zA-Z0-9][a-zA-Z0-9-_]*$`.
+pub(crate) fn check_name(name: &str) -> Result<(), ActorError> {
+    let mut chars = name.chars();
+    if matches!(chars.next(), Some(c) if c.is_ascii_alphanumeric())
+        && chars.all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    {
+        return Ok(());
+    }
+    Err(ActorError::new(
+        ErrorClass::IllegalArgument,
+        format!(
+            "invalid ActorSystem name [{name}], must contain only word characters (i.e. [a-zA-Z0-9] plus non-leading '-' or '_')"
+        ),
+    ))
+}
+
 /// A local Classic actor system.
 #[derive(Clone)]
 pub struct ActorSystem(pub(crate) Arc<SystemInner>);
 
 // ---- the three special references of the provider ----
 
-/// `deadLetters`: every message sent to it (and to dead actors) is published as a `DeadLetter`.
-/// It answers `Watch` as "already dead".
+/// `deadLetters`: every message sent to it (and to dead actors) is published as a `DeadLetter`, or as a `SuppressedDeadLetter`
+/// when it is marked `DeadLetterSuppression`. It answers `Watch` as "already dead".
 struct DeadLetters {
     path: ActorPath,
     events: Arc<EventStream>,
@@ -176,12 +221,13 @@ struct DeadLetters {
 }
 
 impl DeadLetters {
-    /// `DeadLetterActorRef.specialHandle` for system messages: true when `deadLetters` dealt with the message itself.
+    /// `DeadLetterActorRef.specialHandle`: true when `deadLetters` dealt with the message itself, which is then no `DeadLetter`.
     /// A `Watch` is answered with a `DeathWatchNotification` (unless the watchee or the watcher is `deadLetters`), an `Unwatch` is
-    /// ignored, and `Terminate` and `DeathWatchNotification` (`DeadLetterSuppression`) are never published as dead letters.
-    fn special_handle(&self, message: &SystemMessage, me: &ActorRef) -> bool {
-        match message {
-            SystemMessage::Watch { watchee, watcher } => {
+    /// ignored, an `Identify` is answered with no actor, and a message marked `DeadLetterSuppression` is published as a
+    /// `SuppressedDeadLetter` from `sender`.
+    fn special_handle(&self, message: &AnyMessage, sender: &ActorRef, me: &ActorRef) -> bool {
+        let suppressed = match message.downcast_ref::<SystemMessage>() {
+            Some(SystemMessage::Watch { watchee, watcher }) => {
                 if watchee != me && watcher != me {
                     watcher.send_system(SystemMessage::DeathWatchNotification {
                         actor: watchee.clone(),
@@ -189,36 +235,48 @@ impl DeadLetters {
                         address_terminated: false,
                     });
                 }
-                true
+                return true;
             }
-            SystemMessage::Unwatch { .. }
-            | SystemMessage::Terminate
-            | SystemMessage::DeathWatchNotification { .. } => true,
-            _ => false,
+            Some(SystemMessage::Unwatch { .. }) => return true,
+            Some(SystemMessage::Terminate | SystemMessage::DeathWatchNotification { .. }) => true,
+            Some(_) => false,
+            None => {
+                if let Some(identify) = message.downcast_ref::<Identify>() {
+                    tell_no_such_actor(identify, sender, None);
+                    return true;
+                }
+                self.events.suppresses(message)
+            }
+        };
+        if suppressed {
+            self.publish_suppressed(message.clone(), sender.clone(), me.clone());
         }
+        suppressed
+    }
+
+    fn publish_suppressed(&self, message: AnyMessage, sender: ActorRef, me: ActorRef) {
+        let dead = SuppressedDeadLetter {
+            message,
+            sender,
+            recipient: me,
+        };
+        self.events.publish_suppressed_dead_letter(dead);
     }
 }
 
 impl InternalActorRef for DeadLetters {
+    fn java_class(&self) -> &'static str {
+        "org.apache.pekko.actor.DeadLetterActorRef"
+    }
+
     fn path(&self) -> &ActorPath {
         &self.path
     }
     fn tell(&self, msg: AnyMessage, sender: Option<ActorRef>) {
         let me = ActorRef(self.me.upgrade().expect("alive"));
-        if is_dead_letter_suppressed(&msg) {
-            return;
-        }
         if let Some(d) = msg.downcast_ref::<DeadLetter>() {
             // `DeadLetterActorRef.!`: `if (!specialHandle(d.message, d.sender)) eventStream.publish(d)`
-            let handled = if let Some(system_message) = d.message.downcast_ref::<SystemMessage>() {
-                self.special_handle(system_message, &me)
-            } else if let Some(identify) = d.message.downcast_ref::<Identify>() {
-                tell_no_such_actor(identify, &d.sender, None);
-                true
-            } else {
-                is_dead_letter_suppressed(&d.message) // Pekko publishes a `SuppressedDeadLetter`; not modelled yet
-            };
-            if !handled {
+            if !self.special_handle(&d.message, &d.sender, &me) {
                 self.events.publish_dead_letter(d.clone());
             }
         } else if let (Some(identify), Some(asker)) = (msg.downcast_ref::<Identify>(), &sender) {
@@ -226,17 +284,22 @@ impl InternalActorRef for DeadLetters {
             // NullPointerException (Q-REF-7, open): the message is published like any other, as before.
             tell_no_such_actor(identify, asker, Some(asker.clone()));
         } else {
-            self.events.publish_dead_letter(DeadLetter {
-                message: msg,
-                sender: sender.unwrap_or_else(|| me.clone()),
-                recipient: me,
-            });
+            let sender = sender.unwrap_or_else(|| me.clone());
+            if self.events.suppresses(&msg) {
+                self.publish_suppressed(msg, sender, me);
+            } else {
+                self.events.publish_dead_letter(DeadLetter {
+                    message: msg,
+                    sender,
+                    recipient: me,
+                });
+            }
         }
     }
     fn send_system(&self, msg: SystemMessage) {
         // `EmptyLocalActorRef.sendSystemMessage`: `specialHandle(message, deadLetters)`; what it does not handle is ignored
         let me = ActorRef(self.me.upgrade().expect("alive"));
-        self.special_handle(&msg, &me);
+        self.special_handle(&(Arc::new(msg) as AnyMessage), &me, &me);
     }
     fn stop(&self) {}
     fn is_terminated(&self) -> bool {
@@ -256,8 +319,10 @@ pub(crate) struct BubbleWalker {
     /// while it is pending the walker is walking (`isWalking`) and handles messages.
     pub(crate) cause_of_termination: Arc<Promise<Result<Terminated, Throwable>>>,
     dispatchers: Vec<Arc<Dispatcher>>,
-    /// Closed before `whenTerminated` completes (`registerOnTermination(stopScheduler())`).
-    scheduler: OnceLock<Arc<Scheduler>>,
+    /// What runs between `terminationPromise` and `whenTerminated` (a walker made alone, in tests, has none).
+    callbacks: OnceLock<Arc<TerminationCallbacks>>,
+    /// Where the provider's `log.error` goes (a walker made alone, in tests, logs nowhere).
+    events: OnceLock<Arc<EventStream>>,
     pub(crate) root: OnceLock<ActorRef>,
     /// Completes when the walker discards, after it stopped walking, the `DeathWatchNotification` of the root guardian (and of no other actor).
     #[cfg(test)]
@@ -275,7 +340,8 @@ impl BubbleWalker {
             termination,
             cause_of_termination: Promise::new(),
             dispatchers,
-            scheduler: OnceLock::new(),
+            callbacks: OnceLock::new(),
+            events: OnceLock::new(),
             root: OnceLock::new(),
             #[cfg(test)]
             notification_discarded: Promise::new(),
@@ -320,6 +386,10 @@ impl InternalActorRef for BubbleWalker {
             // `causeOfTermination.tryFailure(ex)` then `child.stop()`: the walker stops walking, so the death of the root is discarded above, `stop()`
             // never runs and the public `terminationPromise` stays pending (the cause is not read by anything else)
             SystemMessage::Failed { child, cause } => {
+                if let Some(events) = self.events.get() {
+                    let message = format!("guardian {child:?} failed, shutting down!");
+                    log_provider_error(events, &cause, message);
+                }
                 self.cause_of_termination.complete(Err(cause));
                 child.stop();
             }
@@ -335,15 +405,19 @@ impl InternalActorRef for BubbleWalker {
                 existence_confirmed: true,
                 address_terminated: true,
             }));
-            if let Some(scheduler) = self.scheduler.get() {
-                scheduler.close();
-            }
             if let Some(outcome) = self.cause_of_termination.wait(Duration::ZERO) {
-                self.termination.complete(outcome);
+                self.termination.complete(outcome.clone());
+                if let Some(callbacks) = self.callbacks.get() {
+                    callbacks.provider_terminated(outcome);
+                }
             }
         }
+        // the default dispatcher runs the termination callbacks: they shut it down when they are done
+        let callbacks = self.callbacks.get();
         for d in &self.dispatchers {
-            d.shutdown();
+            if !callbacks.is_some_and(|c| c.shuts_down(d)) {
+                d.shutdown();
+            }
         }
     }
     fn is_terminated(&self) -> bool {
@@ -351,15 +425,53 @@ impl InternalActorRef for BubbleWalker {
     }
 }
 
+/// `if (system.settings.DebugUnhandledMessage)` of `startDefaultLoggers`.
+fn forward_unhandled_as_debug(system_guardian: &Arc<ActorCell>, events: &Arc<EventStream>) {
+    let published = events.clone();
+    let props = Props::new(move || UnhandledForwarder(published.clone()));
+    // a new `/system` has no child of that name
+    if let Ok(forwarder) = system_guardian.attach_child(props, Some(UNHANDLED_FORWARDER_NAME), true)
+    {
+        events.subscribe(&forwarder, Channel::UnhandledMessage);
+    }
+}
+
 // ---- guardian actors ----
 
+/// `log.error(cause, message)` of the provider (`Logging.withMarker(eventStream, classOf[LocalActorRefProvider])`).
+fn log_provider_error(events: &EventStream, cause: &Throwable, message: String) {
+    events.publish_error(ErrorEvent {
+        cause: cause.clone(),
+        log_source: "LocalActorRefProvider".to_owned(),
+        log_class: "org.apache.pekko.actor.LocalActorRefProvider".to_owned(),
+        message: Some(message),
+    });
+}
+
+/// `rootGuardianStrategy`: whatever fails `/user` or `/system` is logged and stops it, which ends the system.
+fn root_guardian_strategy(events: Arc<EventStream>) -> SupervisorStrategy {
+    OneForOneStrategy::new(-1, move |cause| {
+        let message = "guardian failed, shutting down system".to_owned();
+        log_provider_error(&events, cause, message);
+        Directive::Stop
+    })
+    .into()
+}
+
 /// `LocalActorRefProvider.Guardian` (root and `/user`).
-struct Guardian;
+struct Guardian {
+    strategy: SupervisorStrategy,
+}
 
 impl Actor for Guardian {
     fn required_message_queue() -> Option<MessageQueueSemantics> {
         Some(MessageQueueSemantics::UNBOUNDED)
     }
+    fn supervisor_strategy(&self) -> SupervisorStrategy {
+        self.strategy.clone()
+    }
+    /// "guardian MUST NOT lose its children during restart".
+    fn pre_restart(&mut self, _: &mut ActorContext, _: &Throwable, _: Option<&AnyMessage>) {}
     fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
         if msg.is::<Terminated>() {
             let me = ctx.self_ref();
@@ -383,6 +495,8 @@ impl Actor for SystemGuardian {
     fn required_message_queue() -> Option<MessageQueueSemantics> {
         Some(MessageQueueSemantics::UNBOUNDED)
     }
+    /// "guardian MUST NOT lose its children during restart". Its strategy is the default one (`systemGuardianStrategy`).
+    fn pre_restart(&mut self, _: &mut ActorContext, _: &Throwable, _: Option<&AnyMessage>) {}
     fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
         if let Some(t) = msg.downcast_ref::<Terminated>() {
             if t.actor == self.guardian {
@@ -401,12 +515,8 @@ impl Actor for SystemGuardian {
 }
 
 impl ActorSystem {
-    /// `ActorSystem.create(name)` with default settings.
-    pub fn create(name: &str) -> Result<ActorSystem, ActorError> {
-        Self::create_with_settings(name, Settings::default())
-    }
-
-    /// `ActorSystem.create(name, config)`, with the supported settings given directly.
+    /// A system with the runtime settings given directly: no configuration is read, unlike
+    /// [`create`](Self::create) and [`create_from_config`](Self::create_from_config).
     pub fn create_with_settings(name: &str, settings: Settings) -> Result<ActorSystem, ActorError> {
         Self::create_with_clock(name, settings, Arc::new(NanoClock))
     }
@@ -450,34 +560,30 @@ impl ActorSystem {
         waiter: Arc<dyn Waiter>,
         executor: Option<Arc<dyn Executor>>,
     ) -> Result<ActorSystem, ActorError> {
-        let valid = {
-            let mut chars = name.chars();
-            matches!(chars.next(), Some(c) if c.is_ascii_alphanumeric())
-                && chars.all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+        check_name(name)?;
+        // `guardianSupervisorStrategyConfigurator.create()`: before any thread starts, so that a failure leaves none behind
+        let strategy_name = &settings.guardian_supervisor_strategy;
+        let Some(guardian_strategy) = settings.supervisor_strategies.create(strategy_name) else {
+            return Err(ActorError::new(ErrorClass::Configuration, strategy_name));
         };
-        if !valid {
-            return Err(ActorError::new(
-                ErrorClass::IllegalArgument,
-                format!(
-                    "invalid ActorSystem name [{name}], must contain only word characters (i.e. [a-zA-Z0-9] plus non-leading '-' or '_')"
-                ),
-            ));
-        }
         let root_path = ActorPath::root(Address::local("pekko", name));
         let turn_policy = TurnPolicy::new(settings.throughput, settings.throughput_deadline_time);
         let dispatcher = match executor {
             Some(executor) => Dispatcher::with_executor(executor, turn_policy, clock.clone()),
-            None => Dispatcher::start_with(name, settings.parallelism, turn_policy, clock.clone()),
+            None => Dispatcher::start_with(name, settings.parallelism, turn_policy, clock.clone())
+                .map_err(|e| no_threads(DEFAULT_DISPATCHER_ID, &e))?,
         };
         let events = EventStream::new();
-        let internal_dispatcher =
-            Dispatcher::start_with(&format!("{name}-internal"), 4, turn_policy, clock.clone());
+        let internal = format!("{name}-internal");
+        let internal_dispatcher = Dispatcher::start_with(&internal, 4, turn_policy, clock.clone())
+            .map_err(|e| no_threads("pekko.actor.internal-dispatcher", &e))?;
         let scheduler = Arc::new(Scheduler::start(
             name,
             dispatcher.clone(),
             TimerHooks::new(clock, waiter),
         ));
-        let termination = Promise::new();
+        let termination =
+            TerminationCallbacks::new(dispatcher.clone(), scheduler.clone(), events.clone());
         let dead_letters = ActorRef(Arc::new_cyclic(|me| DeadLetters {
             path: root_path.new_child("deadLetters", 0),
             events: events.clone(),
@@ -497,6 +603,8 @@ impl ActorSystem {
             dead_letters,
             termination: termination.clone(),
             terminating: AtomicBool::new(false),
+            config_settings: OnceLock::new(),
+            dispatchers: Dispatchers::default(),
             #[cfg(test)]
             walker: OnceLock::new(),
         });
@@ -510,20 +618,27 @@ impl ActorSystem {
         // rootGuardian, supervised by the bubble walker
         let bubble = Arc::new(BubbleWalker::new(
             root_path.new_child("bubble-walker", 0),
-            termination,
+            Promise::new(),
             vec![dispatcher, internal_dispatcher.clone()],
         ));
-        bubble.scheduler.set(scheduler).ok();
+        bubble.callbacks.set(termination).ok();
+        bubble.events.set(sys.events.clone()).ok();
         #[cfg(test)]
         sys.walker.set(bubble.clone()).ok();
         let walker = ActorRef(bubble.clone());
+        let root_events = sys.events.clone();
+        // a guardian whose default mailbox cannot be made: `ActorSystem.create` throws what it threw
         let root = ActorCell::new_local(
             &sys,
             internal_dispatcher.clone(),
-            Props::new(|| Guardian).with_resolved_mailbox(default_mailbox.clone()),
+            Props::new(move || Guardian {
+                strategy: root_guardian_strategy(root_events.clone()),
+            })
+            .with_resolved_mailbox(default_mailbox.clone()),
             walker,
             root_path.clone(),
-        );
+        )
+        .unwrap_or_else(|thrown| throw(thrown));
         bubble.root.set(root.self_ref()).ok();
         sys.root_guardian.set(root.clone()).ok();
 
@@ -536,13 +651,18 @@ impl ActorSystem {
                 props,
                 root.self_ref(),
                 root_path.new_child(name, 0),
-            );
+            )
+            .unwrap_or_else(|thrown| throw(thrown));
             root.init_child(name, cell.self_ref());
             cell
         };
+        // `guardianStrategy`: only `/user` takes it; `/system` keeps the default one
         let user = make_guardian(
             "user",
-            Props::new(|| Guardian).with_resolved_mailbox(default_mailbox.clone()),
+            Props::new(move || Guardian {
+                strategy: guardian_strategy.clone(),
+            })
+            .with_resolved_mailbox(default_mailbox.clone()),
         );
         sys.guardian.set(user.clone()).ok();
         let user_ref = user.self_ref();
@@ -569,6 +689,9 @@ impl ActorSystem {
             watchee: sg,
             watcher: rg.clone(),
         });
+        if sys.settings.debug_unhandled {
+            forward_unhandled_as_debug(&system_guardian, &sys.events);
+        }
         Ok(ActorSystem(sys))
     }
 
@@ -596,8 +719,12 @@ impl ActorSystem {
             .self_ref()
     }
 
-    /// `system.actorSelection(path)`: a relative path starts at the root guardian.
-    pub fn actor_selection(&self, path: &str) -> ActorSelection {
+    /// `system.actorSelection(path)`: a relative path starts at the root guardian. A path `java.net.URI` answers with a
+    /// `NumberFormatException` (an out-of-range IPv4 octet embedded in an IPv6 literal) is an error, not a selection.
+    pub fn actor_selection(
+        &self,
+        path: &str,
+    ) -> Result<ActorSelection, crate::actor::NumberFormatError> {
         ActorSelection::new(&self.0, &self.0.root_guardian(), path)
     }
 
@@ -629,9 +756,36 @@ impl ActorSystem {
     }
 
     /// `system.actorOf(props, name)`.
+    ///
+    /// Pekko refuses a `null` name with `InvalidActorNameException("actor name must not be null")`. Here an absent name
+    /// cannot be written (Q-REF-14), where a name can:
+    ///
+    /// ```no_run
+    /// # use rakka_actor::actor::{props::Props, system::ActorSystem};
+    /// # fn create(system: &ActorSystem, props: Props) {
+    /// let _ = system.actor_of_named(props, "kid");
+    /// # }
+    /// ```
+    ///
+    /// ```compile_fail,E0308
+    /// # use rakka_actor::actor::{props::Props, system::ActorSystem};
+    /// # fn create(system: &ActorSystem, props: Props) {
+    /// let _ = system.actor_of_named(props, None::<&str>);
+    /// # }
+    /// ```
     pub fn actor_of_named(&self, props: Props, name: &str) -> Result<ActorRef, ActorError> {
         self.0
             .guardian
+            .get()
+            .expect("initialised")
+            .attach_child(props, Some(name), true)
+    }
+
+    /// `systemActorOf(props, name)`: an actor of a library or of the toolkit, under `/system`, which stops only once every
+    /// actor under `/user` did. It is made as [`actor_of_named`](Self::actor_of_named) makes one, deployment included.
+    pub fn system_actor_of(&self, props: Props, name: &str) -> Result<ActorRef, ActorError> {
+        self.0
+            .system_guardian
             .get()
             .expect("initialised")
             .attach_child(props, Some(name), true)
@@ -664,9 +818,22 @@ impl ActorSystem {
         self.when_terminated()
     }
 
-    /// `system.whenTerminated`.
+    /// `system.whenTerminated`: completes once the system terminated and every callback of
+    /// [`register_on_termination`](Self::register_on_termination) ran.
     pub fn when_terminated(&self) -> TerminationFuture {
-        self.0.termination.clone()
+        self.0.termination.done()
+    }
+
+    /// `system.registerOnTermination`: `callback` runs, on the default dispatcher, once every actor stopped and before
+    /// [`when_terminated`](Self::when_terminated) completes. Callbacks run one at a time, the last registered first; one
+    /// that panics is reported and the rest still run.
+    ///
+    /// Once the system terminated, so also from a callback, this is `RejectedExecutionException`.
+    pub fn register_on_termination(
+        &self,
+        callback: impl FnOnce() + Send + 'static,
+    ) -> Result<(), Throwable> {
+        self.0.termination.add(Box::new(callback))
     }
 }
 
@@ -697,7 +864,7 @@ mod tests {
     fn invalid_system_names_are_rejected() {
         for bad in ["", "-a", "_a", "a b", "a.b", "é"] {
             let e = ActorSystem::create(bad).err().expect(bad);
-            assert_eq!(e.class(), ErrorClass::IllegalArgument);
+            assert_eq!(e.simple_class_name(), "IllegalArgumentException");
         }
         assert!(ActorSystem::create("Sys-1_x").is_ok());
     }

@@ -1,0 +1,1 @@
+ilist | x = [${RAKKA_ENV_TEXT}] -> ERR WrongType [env variables: x has type list of STRING rather than list of NUMBER]

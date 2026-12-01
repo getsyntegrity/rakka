@@ -24,6 +24,16 @@
 {"name": "sysname-bad-13", "args": ["scenario"], "stdin": "{\"system\": \"\\u0661a\", \"steps\": []}"}
 {"name": "sysname-bad-14", "args": ["scenario"], "stdin": "{\"system\": \"\\uff21\", \"steps\": []}"}
 {"name": "sysname-bad-15", "args": ["scenario"], "stdin": "{\"system\": \"a\\ud83d\\ude00\", \"steps\": []}"}
+{"name": "sysname-spec-bad-0", "args": ["scenario"], "stdin": "{\"system\": \"-hallowelt\", \"steps\": []}"}
+{"name": "sysname-spec-bad-1", "args": ["scenario"], "stdin": "{\"system\": \"_hallowelt\", \"steps\": []}"}
+{"name": "sysname-spec-bad-2", "args": ["scenario"], "stdin": "{\"system\": \"hallo welt\", \"steps\": []}"}
+{"name": "sysname-spec-bad-3", "args": ["scenario"], "stdin": "{\"system\": \"hallo*welt\", \"steps\": []}"}
+{"name": "sysname-spec-bad-4", "args": ["scenario"], "stdin": "{\"system\": \"hallo@welt\", \"steps\": []}"}
+{"name": "sysname-spec-bad-5", "args": ["scenario"], "stdin": "{\"system\": \"hallo#welt\", \"steps\": []}"}
+{"name": "sysname-spec-bad-6", "args": ["scenario"], "stdin": "{\"system\": \"hallo$welt\", \"steps\": []}"}
+{"name": "sysname-spec-bad-7", "args": ["scenario"], "stdin": "{\"system\": \"hallo%welt\", \"steps\": []}"}
+{"name": "sysname-spec-bad-8", "args": ["scenario"], "stdin": "{\"system\": \"hallo/welt\", \"steps\": []}"}
+{"name": "sysname-spec-all-valid", "args": ["scenario"], "stdin": "{\"system\": \"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_\", \"steps\": []}"}
 {"name": "name-ok-0", "args": ["scenario"], "stdin": "{\"system\": \"sys\", \"steps\": [{\"op\": \"spawn\", \"name\": \"a\", \"as\": \"x\"}]}"}
 {"name": "name-ok-1", "args": ["scenario"], "stdin": "{\"system\": \"sys\", \"steps\": [{\"op\": \"spawn\", \"name\": \"A1\", \"as\": \"x\"}]}"}
 {"name": "name-ok-2", "args": ["scenario"], "stdin": "{\"system\": \"sys\", \"steps\": [{\"op\": \"spawn\", \"name\": \"a-b\", \"as\": \"x\"}]}"}
@@ -92,6 +102,19 @@
 {"name": "name-bad-36", "args": ["scenario"], "stdin": "{\"system\": \"sys\", \"steps\": [{\"op\": \"spawn\", \"name\": \"a%\\u00e9\\u00e9\"}]}"}
 {"name": "name-bad-37", "args": ["scenario"], "stdin": "{\"system\": \"sys\", \"steps\": [{\"op\": \"spawn\", \"name\": \"%41%4\"}]}"}
 {"name": "name-empty", "args": ["scenario"], "stdin": "{\"system\": \"sys\", \"steps\": [{\"op\": \"spawn\", \"name\": \"\"}]}"}
+{"name": "name-spec-0", "args": ["scenario"], "stdin": "{\"system\": \"sys\", \"steps\": [{\"op\": \"spawn\", \"name\": \"$hallo\"}]}"}
+{"name": "name-spec-1", "args": ["scenario"], "stdin": "{\"system\": \"sys\", \"steps\": [{\"op\": \"spawn\", \"name\": \"a%\"}]}"}
+{"name": "name-spec-2", "args": ["scenario"], "stdin": "{\"system\": \"sys\", \"steps\": [{\"op\": \"spawn\", \"name\": \"%3\"}]}"}
+{"name": "name-spec-3", "args": ["scenario"], "stdin": "{\"system\": \"sys\", \"steps\": [{\"op\": \"spawn\", \"name\": \"%xx\"}]}"}
+{"name": "name-spec-4", "args": ["scenario"], "stdin": "{\"system\": \"sys\", \"steps\": [{\"op\": \"spawn\", \"name\": \"%0G\"}]}"}
+{"name": "name-spec-5", "args": ["scenario"], "stdin": "{\"system\": \"sys\", \"steps\": [{\"op\": \"spawn\", \"name\": \"%gg\"}]}"}
+{"name": "name-spec-6", "args": ["scenario"], "stdin": "{\"system\": \"sys\", \"steps\": [{\"op\": \"spawn\", \"name\": \"%\"}]}"}
+{"name": "name-spec-7", "args": ["scenario"], "stdin": "{\"system\": \"sys\", \"steps\": [{\"op\": \"spawn\", \"name\": \"%1t\"}]}"}
+{"name": "name-spec-8", "args": ["scenario"], "stdin": "{\"system\": \"sys\", \"steps\": [{\"op\": \"spawn\", \"name\": \"a?\"}]}"}
+{"name": "name-spec-9", "args": ["scenario"], "stdin": "{\"system\": \"sys\", \"steps\": [{\"op\": \"spawn\", \"name\": \"\\u00fc\\u00df\"}]}"}
+{"name": "name-spec-10", "args": ["scenario"], "stdin": "{\"system\": \"sys\", \"steps\": [{\"op\": \"spawn\", \"name\": \"he\\\"llo\"}]}"}
+{"name": "name-spec-11", "args": ["scenario"], "stdin": "{\"system\": \"sys\", \"steps\": [{\"op\": \"spawn\", \"name\": \"$hello\"}]}"}
+{"name": "name-spec-12", "args": ["scenario"], "stdin": "{\"system\": \"sys\", \"steps\": [{\"op\": \"spawn\", \"name\": \"hell>o\"}]}"}
 {"name": "dup-same-name", "args": ["scenario"], "stdin": "{\"system\": \"sys\", \"steps\": [{\"op\": \"spawn\", \"name\": \"a\", \"as\": \"a\"}, {\"op\": \"spawn\", \"name\": \"a\"}]}"}
 {"name": "dup-three-times", "args": ["scenario"], "stdin": "{\"system\": \"sys\", \"steps\": [{\"op\": \"spawn\", \"name\": \"a\"}, {\"op\": \"spawn\", \"name\": \"a\"}, {\"op\": \"spawn\", \"name\": \"a\"}]}"}
 {"name": "dup-case-sensitive", "args": ["scenario"], "stdin": "{\"system\": \"sys\", \"steps\": [{\"op\": \"spawn\", \"name\": \"a\"}, {\"op\": \"spawn\", \"name\": \"A\"}]}"}
@@ -122,4 +145,5 @@
 {"name": "terminate-then-spawn-bad-name", "args": ["scenario"], "stdin": "{\"system\": \"sys\", \"steps\": [{\"op\": \"terminate\"}, {\"op\": \"await-system-terminated\"}, {\"op\": \"spawn\", \"name\": \"a b\"}, {\"op\": \"spawn\", \"name\": \"\"}]}"}
 {"name": "terminate-then-stop", "args": ["scenario"], "stdin": "{\"system\": \"sys\", \"steps\": [{\"op\": \"spawn\", \"name\": \"a\", \"as\": \"a\"}, {\"op\": \"terminate\"}, {\"op\": \"await-system-terminated\"}, {\"op\": \"stop\", \"ref\": \"a\"}, {\"op\": \"await-stopped\", \"ref\": \"a\"}]}"}
 {"name": "terminate-then-terminate", "args": ["scenario"], "stdin": "{\"system\": \"sys\", \"steps\": [{\"op\": \"terminate\"}, {\"op\": \"await-system-terminated\"}, {\"op\": \"terminate\"}, {\"op\": \"await-system-terminated\"}]}"}
+{"name": "terminate-while-spawning", "args": ["scenario"], "stdin": "{\"system\": \"sys\", \"steps\": [{\"op\": \"spawn-until-terminated\", \"after-ms\": 100}]}"}
 {"name": "child-terminated-after-terminate", "args": ["scenario"], "stdin": "{\"system\": \"sys\", \"steps\": [{\"op\": \"spawn\", \"name\": \"a\", \"as\": \"a\"}, {\"op\": \"terminate\"}, {\"op\": \"await-system-terminated\"}, {\"op\": \"await-stopped\", \"ref\": \"a\"}]}"}

@@ -1,0 +1,1 @@
+MBX-WA-01 the watched actor logs the watch and the unwatch -> [debug: now watched by Actor[pekko://mbx/user/o], debug: no longer watched by Actor[pekko://mbx/user/o]]

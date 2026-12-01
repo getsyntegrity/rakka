@@ -350,6 +350,63 @@ mod tests {
         assert!(matches!(c, Children::Terminated));
     }
 
+    /// What Pekko 2.0.0 throws from `reserveChild` while a cell terminates and after (`oracle/run.sh child-reservation-all`). This
+    /// covers `reserve` only: `actorOf` checks `isTerminating` first, and the race between that check and the reservation is
+    /// covered by `child_reservation_race_tests.rs`.
+    #[test]
+    fn reserving_while_terminating_gives_the_texts_pekko_gives() {
+        let golden = include_str!("../../../../cases/oracle-only/child-reservation.golden");
+        let waiting = Children::Terminating {
+            c: BTreeMap::new(),
+            to_die: vec![],
+            reason: SuspendReason::Termination,
+        };
+        let observed = [waiting, Children::Terminated].map(|mut container| {
+            let refused = container.reserve("kid").unwrap_err();
+            format!("{}: {}", refused.class().java_name(), refused.message())
+        });
+        let recorded: Vec<&str> = golden
+            .lines()
+            .filter_map(|line| line.split_once(" -> "))
+            .map(|(_, thrown)| thrown)
+            .collect();
+        assert_eq!(recorded, observed);
+    }
+
+    /// `removeChildAndGetStateChange` (`ChildrenContainer.scala:150-226`): while another child is still dying there is no
+    /// state change; the reason comes with the last one, and the container is normal again.
+    #[test]
+    fn the_reason_of_a_wait_comes_with_the_last_dying_child() {
+        let system = crate::actor::system::ActorSystem::create("last-dying").unwrap();
+        let children = [system.dead_letters(), system.0.root_guardian()];
+        let mut container = Children::Empty;
+        for child in &children {
+            container.add(child.path().name(), child.clone());
+            container.shall_die(child);
+        }
+        assert!(container.set_recreation_reason());
+        assert!(container.remove(&children[0]).is_none());
+        assert!(matches!(
+            container.remove(&children[1]),
+            Some(SuspendReason::Recreation)
+        ));
+        assert!(matches!(container, Children::Empty));
+        system
+            .terminate()
+            .wait(std::time::Duration::from_secs(10))
+            .unwrap()
+            .expect("terminated normally");
+    }
+
+    /// `children` and `getByName` see only `ChildRestartStats` (`ChildrenContainer.scala:69-73`, `Children.scala:53-56`).
+    #[test]
+    fn a_reserved_name_is_not_a_child() {
+        let mut reserved = Children::Empty;
+        reserved.reserve("a").unwrap();
+        assert!(reserved.get_by_name("a").is_none());
+        assert!(reserved.children().is_empty());
+    }
+
     /// `initChild` (`Children.scala:169-179`): only a reserved name becomes a child, and a child that is gone is never added.
     #[test]
     fn init_child_registers_only_a_reserved_name() {

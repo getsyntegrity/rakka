@@ -5,15 +5,21 @@ use std::any::Any;
 use std::sync::Arc;
 
 use crate::actor::actor_ref::ActorRef;
+use crate::actor::behavior::Behavior;
+pub use crate::actor::behavior::{ActorAsAny, CurrentReceive, empty_behavior, ignoring_behavior};
 use crate::actor::cell::{ActorCell, DEFAULT_DISPATCHER_ID};
 use crate::actor::deploy::{Deploy, NO_MAILBOX_GIVEN};
 use crate::actor::errors::IllegalArgumentError;
-use crate::actor::fault::Throwable;
+use crate::actor::fault::{Throwable, throw};
+pub use crate::actor::receive_timeout::ReceiveTimeout;
 use crate::actor::supervision::{OneForOneStrategy, SupervisorStrategy};
 use crate::actor::watching::CustomTermination;
+use crate::dispatch::dispatcher::Dispatcher;
 use crate::dispatch::mailboxes::{MailboxSelectionError, Mailboxes};
 use crate::dispatch::message_queue::{MailboxType, MessageQueue, UnboundedMailbox};
 use crate::dispatch::queue_semantics::{MessageQueueSemantics, ProducedQueue};
+use crate::dispatch::sysmsg::Terminated;
+use crate::event::UnhandledMessage;
 
 /// A user-level message (`Any` in Pekko). Messages are immutable and shared, so the same message can
 /// be fanned out (event stream, dead letters) without copying.
@@ -45,9 +51,13 @@ pub struct ActorIdentity {
 
 /// `org.apache.pekko.actor.Actor`. Hooks default to no-ops; `receive` returns whether the message was
 /// handled (`false` is Pekko's `unhandled`, which publishes an `UnhandledMessage` on the event stream).
-pub trait Actor: Send + 'static {
+pub trait Actor: ActorAsAny + Send {
     /// `getClass.getName` of the running instance, as the runtime reports it in `logClass`. A JVM class name has no Rust
     /// equivalent: the default is the type path of the implementor.
+    ///
+    /// It is only the label of reports. It is asked once per instance, when the cell takes it (creation and restart). If an
+    /// override panics (recoverable panics only), the actor is neither failed nor restarted: the type `Props` were made
+    /// with becomes the label, and the same instance is used (Q-CELL-10), with whatever the override left half-done in it.
     fn class_name(&self) -> &'static str {
         std::any::type_name::<Self>()
     }
@@ -85,6 +95,77 @@ pub trait Actor: Send + 'static {
     fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> bool {
         false
     }
+    /// `unhandled(message)`: called for a message the current behavior did not handle. Default: [`default_unhandled`]. An
+    /// override replaces all of it.
+    fn unhandled(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) {
+        default_unhandled(ctx, msg);
+    }
+
+    // The `around*` methods are `protected[pekko]` in Pekko: the cell calls them, never the hook itself, so that the
+    // toolkit can wrap the hooks. They are public only for the crates of the toolkit.
+
+    /// `aroundReceive`. Default: [`default_around_receive`].
+    #[doc(hidden)]
+    fn around_receive(
+        &mut self,
+        ctx: &mut ActorContext,
+        receive: &CurrentReceive,
+        msg: &AnyMessage,
+    ) {
+        default_around_receive(self, ctx, receive, msg);
+    }
+    /// `aroundPreStart`: `pre_start`.
+    #[doc(hidden)]
+    fn around_pre_start(&mut self, ctx: &mut ActorContext) {
+        self.pre_start(ctx);
+    }
+    /// `aroundPostStop`: `post_stop`.
+    #[doc(hidden)]
+    fn around_post_stop(&mut self, ctx: &mut ActorContext) {
+        self.post_stop(ctx);
+    }
+    /// `aroundPreRestart`: `pre_restart`.
+    #[doc(hidden)]
+    fn around_pre_restart(
+        &mut self,
+        ctx: &mut ActorContext,
+        reason: &Throwable,
+        message: Option<&AnyMessage>,
+    ) {
+        self.pre_restart(ctx, reason, message);
+    }
+    /// `aroundPostRestart`: `post_restart`.
+    #[doc(hidden)]
+    fn around_post_restart(&mut self, ctx: &mut ActorContext, reason: &Throwable) {
+        self.post_restart(ctx, reason);
+    }
+}
+
+/// The default `aroundReceive`, for an override to call: the current behavior, then [`Actor::unhandled`] if it did not
+/// handle the message.
+#[doc(hidden)]
+pub fn default_around_receive<A: Actor + ?Sized>(
+    actor: &mut A,
+    ctx: &mut ActorContext,
+    receive: &CurrentReceive,
+    msg: &AnyMessage,
+) {
+    if !receive.apply(actor, ctx, msg) {
+        actor.unhandled(ctx, msg);
+    }
+}
+
+/// The default [`Actor::unhandled`], for an override to call (`super.unhandled`): a [`Terminated`] fails the actor with
+/// `DeathPactException`; anything else is published as an `UnhandledMessage` on the event stream.
+pub fn default_unhandled(ctx: &mut ActorContext, msg: &AnyMessage) {
+    if let Some(terminated) = msg.downcast_ref::<Terminated>() {
+        throw(Throwable::death_pact(terminated.actor.clone()));
+    }
+    ctx.cell.system.events.publish_unhandled(UnhandledMessage {
+        message: msg.clone(),
+        sender: ctx.sender(),
+        recipient: ctx.self_ref(),
+    });
 }
 
 /// The default [`Actor::pre_restart`], for an override to call (`super.preRestart`): `unwatch` and `stop` every child, so no termination
@@ -102,10 +183,27 @@ pub fn default_pre_restart<A: Actor + ?Sized>(
     actor.post_stop(ctx);
 }
 
+/// The user's factory as the cell runs it: with the context of the cell that gets the instance.
+type ActorFactory = Arc<dyn Fn(&mut ActorContext) -> Box<dyn Actor> + Send + Sync>;
+
+/// The actor type of [`Props::terminated`], of which there is never an instance.
+struct Terminating;
+
+impl Actor for Terminating {}
+
+/// `props.deploy.dispatcher` of a deployed actor, and the dispatcher it stands for.
+#[derive(Clone)]
+pub(crate) struct DeployedDispatcher {
+    pub(crate) id: Arc<str>,
+    /// The id of its section, which `verifyRequirements` names (not an alias).
+    pub(crate) section: Arc<str>,
+    pub(crate) dispatcher: Arc<Dispatcher>,
+}
+
 /// `org.apache.pekko.actor.Props`: how to create an actor instance.
 #[derive(Clone)]
 pub struct Props {
-    factory: Arc<dyn Fn() -> Box<dyn Actor> + Send + Sync>,
+    factory: ActorFactory,
     /// `Props.mailbox`: the type that builds the queue of the actor's mailbox; `None` is the default `UnboundedMailbox`.
     mailbox: Option<Arc<dyn MailboxType>>,
     /// `Props.deploy.mailbox`: the id of the mailbox to resolve when the actor is created.
@@ -114,17 +212,33 @@ pub struct Props {
     required_queue: Option<MessageQueueSemantics>,
     /// The class of the actor, which `verifyRequirements` names when its queue does not fit.
     actor_class: &'static str,
+    /// The dispatcher a deployment gave; `None` is the default one. Boxed: few actors have one.
+    deployed_dispatcher: Option<Box<DeployedDispatcher>>,
 }
 
 impl Props {
     /// Props that build a new instance with `f` every time the actor is created or restarted.
     pub fn new<A: Actor, F: Fn() -> A + Send + Sync + 'static>(f: F) -> Props {
+        Props::new_with_context(move |_| f())
+    }
+
+    /// Props whose factory is the actor's constructor: `f` gets the context of the actor being created or restarted, as a Scala
+    /// constructor sees `context`. `self_ref` is the actor's own, `sender` is `deadLetters`, and a child made here is registered and
+    /// supervised at once; `pre_start` runs after `f` has returned.
+    ///
+    /// If `f` fails after it made children, they stay, suspended, until the supervisor decides: `Stop` stops them with the actor;
+    /// `Restart` and `Resume` of an actor that never got created stop them before `f` runs again. When `f` fails during a restart,
+    /// no later restart calls `pre_restart`, so the children it had made survive and keep their names.
+    pub fn new_with_context<A: Actor, F: Fn(&mut ActorContext) -> A + Send + Sync + 'static>(
+        f: F,
+    ) -> Props {
         Props {
-            factory: Arc::new(move || Box::new(f())),
+            factory: Arc::new(move |ctx| Box::new(f(ctx))),
             mailbox: None,
             mailbox_id: None,
             required_queue: A::required_message_queue(),
             actor_class: std::any::type_name::<A>(),
+            deployed_dispatcher: None,
         }
     }
 
@@ -151,11 +265,59 @@ impl Props {
         self
     }
 
+    /// `ActorCell.terminatedProps`: what a terminated actor has instead of the props it was made with. Making an actor
+    /// with them throws `IllegalActorStateException`.
+    pub(crate) fn terminated() -> Props {
+        Props::new_with_context(|_| -> Terminating {
+            throw(Throwable::new(
+                "org.apache.pekko.actor.IllegalActorStateException",
+                Some("This Actor has been terminated"),
+            ))
+        })
+    }
+
+    /// The type path of the actor these props make.
+    pub(crate) fn actor_class(&self) -> &'static str {
+        self.actor_class
+    }
+
+    /// The mailbox type these props carry, shared: for a caller that is about to replace it.
+    pub(crate) fn mailbox_type(&self) -> Option<Arc<dyn MailboxType>> {
+        self.mailbox.clone()
+    }
+
     /// `Props.mailbox`: the id selected, or the default mailbox id when none was given.
     pub(crate) fn mailbox_id(&self) -> &str {
         self.mailbox_id
             .as_deref()
             .unwrap_or(Mailboxes::DEFAULT_MAILBOX_ID)
+    }
+
+    /// The id of the dispatcher a deployment gave these props.
+    pub(crate) fn dispatcher_id(&self) -> Option<Arc<str>> {
+        self.deployed_dispatcher.as_ref().map(|d| d.id.clone())
+    }
+
+    /// `props.withDispatcher(id)`, with the dispatcher the id was looked up to.
+    pub(crate) fn with_dispatcher(mut self, deployed: Option<DeployedDispatcher>) -> Props {
+        self.deployed_dispatcher = deployed.map(Box::new);
+        self
+    }
+
+    /// `getMailboxType` of a dispatcher whose section names a `mailbox-type`: props that select no mailbox take that
+    /// section as their mailbox.
+    pub(crate) fn with_mailbox_of_dispatcher(self, section: &str) -> Props {
+        if self.mailbox.is_some() || self.mailbox_id.is_some() {
+            self
+        } else {
+            self.with_mailbox_id(section)
+        }
+    }
+
+    /// The dispatcher of the actor these props make: the one a deployment gave them, else `default`.
+    pub(crate) fn dispatcher_or(&self, default: &Arc<Dispatcher>) -> Arc<Dispatcher> {
+        let deployed = self.deployed_dispatcher.as_ref();
+        deployed.map_or_else(|| default.clone(), |d| d.dispatcher.clone())
     }
 
     /// `ActorRefProvider.actorOf` (`:692-701`): the mailbox of the deployment found for the path overrides the one of the props
@@ -181,7 +343,7 @@ impl Props {
             let dispatcher_requirement = dispatcher_requirement
                 .filter(|semantics| *semantics != MessageQueueSemantics::MESSAGE_QUEUE);
             let dispatcher_requirement_as_fallback = |error| match dispatcher_requirement {
-                Some(semantics) => mailboxes.lookup_by_queue_type(semantics),
+                Some(semantics) => mailboxes.select_by_queue_type(semantics),
                 None => Err(error),
             };
             self.mailbox = Some(
@@ -190,12 +352,12 @@ impl Props {
                     self.required_queue,
                     dispatcher_requirement,
                 ) {
-                    (Some(_), _, _) => mailboxes.lookup(self.mailbox_id())?,
+                    (Some(_), _, _) => mailboxes.select(self.mailbox_id())?,
                     (None, Some(semantics), _) => mailboxes
-                        .lookup_by_queue_type(semantics)
+                        .select_by_queue_type(semantics)
                         .or_else(dispatcher_requirement_as_fallback)?,
-                    (None, None, Some(semantics)) => mailboxes.lookup_by_queue_type(semantics)?,
-                    (None, None, None) => mailboxes.lookup(self.mailbox_id())?,
+                    (None, None, Some(semantics)) => mailboxes.select_by_queue_type(semantics)?,
+                    (None, None, None) => mailboxes.select(self.mailbox_id())?,
                 },
             );
             if let Some(selected) = self.mailbox.take() {
@@ -223,7 +385,7 @@ impl Props {
             dispatcher_requirement,
         ) {
             (None, Some(_), Some(semantics)) => {
-                let fallback = mailboxes.lookup_by_queue_type(semantics)?;
+                let fallback = mailboxes.select_by_queue_type(semantics)?;
                 self.verify_requirements(&*fallback, dispatcher_requirement)?;
                 Ok(fallback)
             }
@@ -246,10 +408,9 @@ impl Props {
             ),
             _ => Ok(()),
         };
-        check(
-            dispatcher_requirement,
-            format!("dispatcher [{DEFAULT_DISPATCHER_ID}]"),
-        )?;
+        let deployed = self.deployed_dispatcher.as_ref();
+        let dispatcher = deployed.map_or(DEFAULT_DISPATCHER_ID, |d| &d.section);
+        check(dispatcher_requirement, format!("dispatcher [{dispatcher}]"))?;
         check(
             self.required_queue,
             format!("actor class [class {}]", self.actor_class),
@@ -287,12 +448,13 @@ impl Props {
         }
     }
 
-    pub(crate) fn new_actor(&self) -> Box<dyn Actor> {
-        (self.factory)()
+    /// Runs the factory with the context of `cell`, the one getting the instance.
+    pub(crate) fn new_actor(&self, cell: &Arc<ActorCell>) -> Box<dyn Actor> {
+        (self.factory)(&mut ActorContext { cell })
     }
 }
 
-/// `org.apache.pekko.actor.ActorContext`, valid only inside a callback of the owning actor.
+/// `org.apache.pekko.actor.ActorContext`, valid only inside the factory or a callback of the owning actor.
 pub struct ActorContext<'a> {
     pub(crate) cell: &'a Arc<ActorCell>,
 }
@@ -317,6 +479,23 @@ impl ActorContext<'_> {
     }
 
     /// `context.actorOf(props, name)`.
+    ///
+    /// As with [`ActorSystem::actor_of_named`](crate::actor::system::ActorSystem::actor_of_named), an absent name cannot
+    /// be written (Q-REF-14), where a name can:
+    ///
+    /// ```no_run
+    /// # use rakka_actor::actor::props::{ActorContext, Props};
+    /// # fn create(context: &mut ActorContext, props: Props) {
+    /// let _ = context.actor_of_named(props, "kid");
+    /// # }
+    /// ```
+    ///
+    /// ```compile_fail,E0308
+    /// # use rakka_actor::actor::props::{ActorContext, Props};
+    /// # fn create(context: &mut ActorContext, props: Props) {
+    /// let _ = context.actor_of_named(props, None::<&str>);
+    /// # }
+    /// ```
     pub fn actor_of_named(
         &mut self,
         props: Props,
@@ -325,8 +504,12 @@ impl ActorContext<'_> {
         self.cell.attach_child(props, Some(name), false)
     }
 
-    /// `context.actorSelection(path)`: a relative path starts at this actor.
-    pub fn actor_selection(&self, path: &str) -> crate::actor::selection::ActorSelection {
+    /// `context.actorSelection(path)`: a relative path starts at this actor. Errors as
+    /// [`ActorSystem::actor_selection`](crate::actor::system::ActorSystem::actor_selection) does.
+    pub fn actor_selection(
+        &self,
+        path: &str,
+    ) -> Result<crate::actor::selection::ActorSelection, crate::actor::NumberFormatError> {
         crate::actor::selection::ActorSelection::new(&self.cell.system, &self.self_ref(), path)
     }
 
@@ -370,6 +553,36 @@ impl ActorContext<'_> {
     /// `context.stop(actor)`.
     pub fn stop(&mut self, actor: &ActorRef) {
         self.cell.stop_actor(actor);
+    }
+
+    /// `context.become(behavior)`: `behavior` replaces the current one from the next message on. It gets the actor, whose
+    /// type is `A`, and returns whether it handled the message, as [`Actor::receive`] does. A restart, like the actor's
+    /// end, discards it.
+    ///
+    /// `A` is not checked here, because the context is not generic: when the behavior gets a message and the actor is not an
+    /// `A`, the actor fails with `java.lang.ClassCastException`, which its supervisor decides about.
+    pub fn become_behavior<A: Actor>(
+        &mut self,
+        behavior: impl FnMut(&mut A, &mut ActorContext, &AnyMessage) -> bool + Send + 'static,
+    ) {
+        self.cell.push_behavior(Behavior::of(behavior), true);
+    }
+
+    /// `context.become(behavior, discardOld = false)`: as [`become_behavior`](Self::become_behavior), keeping the current
+    /// behavior below, for [`unbecome`](Self::unbecome) to return to.
+    pub fn become_stacked<A: Actor>(
+        &mut self,
+        behavior: impl FnMut(&mut A, &mut ActorContext, &AnyMessage) -> bool + Send + 'static,
+    ) {
+        self.cell.push_behavior(Behavior::of(behavior), false);
+    }
+
+    /// `context.unbecome()`: back to the behavior below the current one; with none below, to [`Actor::receive`].
+    ///
+    /// As in Pekko, a constructor that does this with nothing below fails the creation, and one that runs for a restart
+    /// leaves the new instance running the `receive` of the instance it replaces.
+    pub fn unbecome(&mut self) {
+        self.cell.pop_behavior();
     }
 
     /// `target.forward(msg)`: sends keeping the original sender.

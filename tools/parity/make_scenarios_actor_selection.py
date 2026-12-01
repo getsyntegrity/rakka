@@ -116,6 +116,21 @@ CASES = {
                       *asks("/user/a/b2/*/d/e", "seven", 9), *asks("/user/a/*/c/d/e", "eight", 9), *asks("/user/a/x*", "nine", 10),
                       *asks("/user/a/*1/nothing", "ten", 11), *asks("/*/../deadLetters/x", "eleven", 11),
                       *asks("/*/../deadLetters", "twelve", 13), *finish(a=2, b1=2, b2=2, c=2, d=2), *finish(r=14), NOW("dl")],
+    # an out-of-range IPv4 octet in an IPv6 literal throws `NumberFormatException`; 256 is a plain miss
+    "sel-numeric-error": [*TREE, select("//[::1.2.3.99999999999]/a", "relative"),
+                          select("pekko://sys@[::1.2.3.99999999999]:1/user/p", "uri"),
+                          inside("p", "pekko://sys@[1:2:3:4:5:6:1.2.3.2147483648]:1/user", "context"),
+                          select("//[::1.2.3.256]/a", "not-numeric"), EV("dl", 1), TELL("p", "barrier"), EV("p", 2),
+                          NOW("p"), NOW("dl")],
+    # the same from an actor's context, for a relative path
+    "sel-numeric-context": [DL(), *S("p"), inside("p", "//[::1.2.3.99999999999]/a", "relative"),
+                            inside("p", "//[::1.2.3.256]/a", "not-numeric"), EV("dl", 1), TELL("p", "barrier"), EV("p", 2),
+                            NOW("p"), NOW("dl")],
+    # an absolute URI that gives no address (invalid host, opaque, syntax error) selects under `deadLetters`, no exception
+    "sel-invalid-uri": [DL(), *S("r"), *S("p"), select("pekko://sys@in_valid:1/user/p", "invalid-address"),
+                        select("pekko:sys", "opaque"), select("pekko://sys/user/p q", "syntax"),
+                        inside("p", "pekko://sys@in_valid:1/user/p", "context"), EV("dl", 4), TELL("p", "barrier"), EV("p", 2),
+                        NOW("p"), NOW("dl")],
 }
 
 

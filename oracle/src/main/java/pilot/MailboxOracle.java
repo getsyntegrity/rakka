@@ -11,6 +11,8 @@ import org.apache.pekko.dispatch.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.apache.pekko.dispatch.sysmsg.*;
 import org.apache.pekko.event.Logging;
+import org.apache.pekko.japi.pf.DeciderBuilder;
+import org.apache.pekko.pattern.Patterns;
 
 /**
  * Oracle for the mailbox state machine and processing order of Apache Pekko 2.0.0 (ADR-0001, PR 1/10): rows AC-MBX-001/002/003,
@@ -168,6 +170,168 @@ final class MailboxOracle {
     }
   }
 
+  /** A FIFO queue that cannot tell its size cheaply and answers 0, as {@code MessageQueue.numberOfMessages} allows. */
+  static final class UncountedQueue implements MessageQueue {
+    final ConcurrentLinkedQueue<Envelope> q = new ConcurrentLinkedQueue<>();
+    public void enqueue(ActorRef r, Envelope e) { q.add(e); }
+    public Envelope dequeue() { return q.poll(); }
+    public int numberOfMessages() { return 0; }
+    public boolean hasMessages() { return !q.isEmpty(); }
+    public void cleanUp(ActorRef owner, MessageQueue deadLetters) { for (Envelope e; (e = q.poll()) != null; ) deadLetters.enqueue(owner, e); }
+  }
+
+  public static final class UncountedType implements MailboxType {
+    public UncountedType(ActorSystem.Settings s, Config c) {}
+    public MessageQueue create(scala.Option<ActorRef> owner, scala.Option<ActorSystem> system) { return new UncountedQueue(); }
+  }
+
+  // ---- the system Watch/Unwatch protocol (MBX-WA, AC-DW-011) ---------------------------------------------------------------------
+  record WatchCommand(ActorRef subject, boolean on) {}
+
+  /** The watched actor: "mark" publishes a Debug "mark" after whatever it published before. */
+  public static final class Target extends AbstractActor {
+    @Override public Receive createReceive() {
+      return receiveBuilder().matchEquals("mark", m -> getContext().getSystem().eventStream()
+          .publish(new Logging.Debug(getSelf().path().toString(), Target.class, "mark"))).build();
+    }
+  }
+
+  public static final class Watching extends AbstractActor {
+    final Collection<String> log; Watching(Collection<String> log) { this.log = log; }
+    @Override public Receive createReceive() {
+      return receiveBuilder().match(WatchCommand.class, c -> { if (c.on()) getContext().watch(c.subject()); else getContext().unwatch(c.subject()); })
+          .match(Terminated.class, t -> log.add("terminated " + t.getActor().path().name())).build();
+    }
+  }
+
+  /** Records what {@code source} published about watching, without the uids. */
+  public static final class WatchEvents extends AbstractActor {
+    final Collection<String> log; final String source;
+    WatchEvents(Collection<String> log, String source) { this.log = log; this.source = source; }
+    @Override public Receive createReceive() {
+      return receiveBuilder().match(Logging.Debug.class, d -> add("debug", d.logSource(), d.logClass(), String.valueOf(d.message())))
+          .match(Logging.Warning.class, w -> add("warning", w.logSource(), w.logClass(), String.valueOf(w.message()))).build();
+    }
+    void add(String level, String from, Class<?> type, String message) {
+      if (from.equals(source) && (message.equals("mark") || message.contains("watched") || message.startsWith("BUG")))
+        log.add(message.equals("mark") ? "mark" : level + (type == Target.class ? "" : " of " + type.getSimpleName()) + ": " + message.replaceAll("#-?\\d+\\]", "]"));
+    }
+  }
+
+  static final class WatchEnv implements AutoCloseable {
+    final ActorSystem sys; final ConcurrentLinkedQueue<String> events = new ConcurrentLinkedQueue<>(), received = new ConcurrentLinkedQueue<>();
+    final ActorRef target, watcher, other;
+    WatchEnv(boolean debugLifecycle) {
+      sys = ActorSystem.create("mbx", ConfigFactory.parseString("pekko { loglevel = OFF\n stdout-loglevel = OFF\n actor.debug.lifecycle = "
+          + (debugLifecycle ? "on" : "off") + " }").withFallback(ConfigFactory.load()));
+      ActorRef listener = sys.actorOf(Props.create(WatchEvents.class, () -> new WatchEvents(events, "pekko://mbx/user/w")), "listener");
+      sys.eventStream().subscribe(listener, Logging.Debug.class);
+      sys.eventStream().subscribe(listener, Logging.Warning.class);
+      target = sys.actorOf(Props.create(Target.class, Target::new), "w");
+      watcher = sys.actorOf(Props.create(Watching.class, () -> new Watching(received)), "o");
+      other = sys.actorOf(Props.create(Watching.class, () -> new Watching(new ConcurrentLinkedQueue<>())), "x");
+    }
+    /** What was published up to a mark the target sends after the system messages it already has. */
+    List<String> upToMark() {
+      target.tell("mark", ActorRef.noSender());
+      awaitUntil(() -> events.contains("mark"));
+      List<String> out = new ArrayList<>(events);
+      out.remove("mark"); events.clear();
+      return out;
+    }
+    @Override public void close() { sys.terminate(); }
+  }
+
+  /** The mailbox operation that throws in a {@link FaultyQueue} (the {@code MBX-TQ} cases): the public SPI is user code and may fail. */
+  enum Fault { ENQUEUE, DEQUEUE, HAS_MESSAGES, ENQUEUE_OF_UNCAUGHT_REPORT, CLEAN_UP, EVERY_ENQUEUE, ENQUEUE_INTERRUPTED, ENQUEUE_KILLED, ENQUEUE_KILLED_SILENT }
+  static volatile Fault nextFault;
+
+  /** A FIFO queue with one operation that throws: {@code enqueue}/{@code dequeue} of "bad", the {@code hasMessages} that follows the dequeue of "bad", or {@code cleanUp}. */
+  static final class FaultyQueue implements MessageQueue {
+    final ConcurrentLinkedQueue<Envelope> q = new ConcurrentLinkedQueue<>();
+    final Fault fault = nextFault;
+    final AtomicBoolean armed = new AtomicBoolean();
+    public void enqueue(ActorRef r, Envelope e) {
+      if (fault == Fault.ENQUEUE_INTERRUPTED && "bad".equals(e.message())) ThrownClasses.raise("interrupted", "enqueue boom");
+      if (fault == Fault.ENQUEUE &&"bad".equals(e.message()) || fault == Fault.EVERY_ENQUEUE) throw new IllegalStateException("enqueue boom");
+      if (fault == Fault.ENQUEUE_OF_UNCAUGHT_REPORT && e.message() instanceof Logging.Error error && String.valueOf(error.message()).startsWith("Uncaught")) throw new IllegalStateException("enqueue boom");
+      // `ActorKilledException` is a `NoStackTrace`: the report of such a failed send repeats its message
+      if ((fault == Fault.ENQUEUE_KILLED || fault == Fault.ENQUEUE_KILLED_SILENT) && "bad".equals(e.message()))
+        throw new org.apache.pekko.actor.ActorKilledException(fault == Fault.ENQUEUE_KILLED ? "enqueue boom" : null);
+      q.add(e);
+    }
+    public Envelope dequeue() {
+      Envelope e = q.poll();
+      if (e != null && "bad".equals(e.message())) {
+        if (fault == Fault.DEQUEUE) throw new IllegalStateException("dequeue boom");
+        if (fault == Fault.HAS_MESSAGES) armed.set(true);
+      }
+      return e;
+    }
+    public int numberOfMessages() { return q.size(); }
+    public boolean hasMessages() {
+      if (armed.compareAndSet(true, false)) throw new IllegalStateException("hasMessages boom");
+      return !q.isEmpty();
+    }
+    public void cleanUp(ActorRef owner, MessageQueue deadLetters) {
+      if (fault == Fault.CLEAN_UP) throw new IllegalStateException("cleanUp boom");
+      for (Envelope e; (e = q.poll()) != null; ) deadLetters.enqueue(owner, e);
+    }
+  }
+
+  public static final class FaultyType implements MailboxType {
+    public FaultyType(ActorSystem.Settings s, Config c) {}
+    public MessageQueue create(scala.Option<ActorRef> owner, scala.Option<ActorSystem> system) { return new FaultyQueue(); }
+  }
+
+  /** Watches the actor it is sent and logs its death. */
+  public static final class DeathLogger extends AbstractActor {
+    final Env env; DeathLogger(Env env) { this.env = env; }
+    @Override public Receive createReceive() {
+      return receiveBuilder().match(ActorRef.class, r -> { getContext().watch(r); env.log.add("watching"); })
+          .match(Terminated.class, t -> env.log.add("terminated:" + t.getActor().path().name())).build();
+    }
+  }
+
+  /** Configuration appended to the next {@link Env}. The cases run one after another. */
+  static String extraConfig = "";
+
+  /** An {@link Env} that publishes what a {@code LoggingAdapter} logs as errors (the pool's uncaught-error report does), printing nothing. */
+  static Env errorLoggingEnv() {
+    // with SLF4J on the classpath Pekko swaps in its filter, which has no binding here: `use-slf4j = off` keeps the default one
+    // naming the standard output logger as the only logger starts none (`startDefaultLoggers` skips it)
+    extraConfig = "pekko.loglevel = ERROR\n pekko.use-slf4j = off\n pekko.loggers = [\"org.apache.pekko.event.Logging$StandardOutLogger\"]\n";
+    try { return new Env(5, "0ms"); } finally { extraConfig = ""; }
+  }
+
+  /** The actor {@code a} on a mailbox whose queue has {@code fault}. */
+  static ActorRef faulty(Env e, Fault fault) throws Exception {
+    nextFault = fault;
+    ActorRef a = e.sys.actorOf(Props.create(Worker.class, e).withMailbox("faulty-mailbox"), "a");
+    awaitUntil(() -> e.started.get() == 1);
+    return a;
+  }
+
+  /** The uncaught-error report names the pool thread, whose number depends on scheduling. */
+  static List<String> withoutThreadNumber(Collection<String> errors) {
+    return errors.stream().map(x -> x.replaceAll("default-dispatcher-\\d+", "default-dispatcher-N")).collect(java.util.stream.Collectors.toList());
+  }
+
+  /** Creates the child {@code kid} with a mailbox type that throws, catches what {@code actorOf} throws, and reuses the name. */
+  public static final class CatchingParent extends AbstractActor {
+    final Env env; CatchingParent(Env env) { this.env = env; }
+    @Override public Receive createReceive() {
+      return receiveBuilder().matchEquals("go", g -> {
+        try { getContext().actorOf(Props.create(Worker.class, env).withMailbox("failing-mailbox"), "kid"); env.note.set("created"); }
+        catch (Throwable t) { env.note.set("caught=" + t.getClass().getName() + ": " + t.getMessage() + " cause=" + t.getCause()); }
+        int registered = 0;
+        for (ActorRef child : getContext().getChildren()) registered++;
+        env.log.add("children=" + registered);
+        getContext().actorOf(Props.create(Worker.class, env), "kid").tell("m", getSelf());
+      }).build();
+    }
+  }
+
   // ---- real actors ---------------------------------------------------------------------------------------------------------------
   static final class Block { final CountDownLatch entered = new CountDownLatch(1), release = new CountDownLatch(1); }
 
@@ -233,7 +397,9 @@ final class MailboxOracle {
     InitParent(IdEnv env) { this.env = env; }
     @Override public SupervisorStrategy supervisorStrategy() {
       return new OneForOneStrategy(10, java.time.Duration.ofMinutes(1), t -> {
-        env.log.add("failure:" + t.getClass().getName() + ": " + t.getMessage().replaceAll("#-?\\d+", ""));
+        // uids are random: only the failed child's own `#uid` is replaced; a missing or foreign one stays and diverges
+        String text = t.getMessage().replace(getSender().toString(), "Actor[" + getSender().path() + "#uid]");
+        env.log.add("failure:" + t.getClass().getName() + ": " + text);
         return SupervisorStrategy.stop();
       });
     }
@@ -354,7 +520,10 @@ final class MailboxOracle {
           + "t-disp { type = Dispatcher\n executor = thread-pool-executor\n thread-pool-executor.fixed-pool-size = 1\n throughput = " + throughput
           + "\n throughput-deadline-time = " + deadline + " }\n hook-mailbox.mailbox-type = \"pilot.MailboxOracle$HookType\"\n"
           + "failing-mailbox.mailbox-type = \"pilot.MailboxOracle$FailingType\"\n"
-          + "rej-disp { type = Dispatcher\n executor = \"pilot.MailboxOracle$RejectingConfigurator\"\n throughput = " + throughput + " }\n")
+          + "uncounted-mailbox.mailbox-type = \"pilot.MailboxOracle$UncountedType\"\n"
+          + "faulty-mailbox.mailbox-type = \"pilot.MailboxOracle$FaultyType\"\n"
+          + "rej-disp { type = Dispatcher\n executor = \"pilot.MailboxOracle$RejectingConfigurator\"\n throughput = " + throughput + " }\n"
+          + extraConfig)
           .withFallback(ConfigFactory.load()));
       ActorRef listener = sys.actorOf(Props.create(Listener.class, dead));
       sys.eventStream().subscribe(listener, DeadLetter.class);
@@ -395,6 +564,9 @@ final class MailboxOracle {
   static final AtomicReference<CountDownLatch> HOLD_SUBMITTER_AFTER_NEXT_EXECUTE = new AtomicReference<>();
   static volatile CountDownLatch SUBMITTED_AND_HELD = new CountDownLatch(1);
 
+  /** What the next {@code execute} of {@code rej-disp}'s executor throws, once, when set. */
+  static final AtomicReference<RuntimeException> THROW_NEXT = new AtomicReference<>();
+
   /** A public-SPI executor (one thread) that rejects the next {@link #REJECT_NEXT} tasks, so the rejection path of
    *  {@code Dispatcher.registerForExecution} is exercised without patching Pekko. */
   public static final class RejectingConfigurator extends ExecutorServiceConfigurator {
@@ -405,6 +577,8 @@ final class MailboxOracle {
           return new ThreadPoolExecutor(1, 1, 0L, TimeUnit.SECONDS, new LinkedBlockingQueue<>(), threadFactory) {
             @Override public void execute(Runnable task) {
               if (REJECT_NEXT.getAndUpdate(n -> n > 0 ? n - 1 : 0) > 0) throw new RejectedExecutionException("injected");
+              RuntimeException thrown = THROW_NEXT.getAndSet(null);
+              if (thrown != null) throw thrown;
               super.execute(task);
               // the next submission is accepted and then holds the submitting thread until released: the task runs, its submitter does not move on
               CountDownLatch hold = HOLD_SUBMITTER_AFTER_NEXT_EXECUTE.getAndSet(null);
@@ -688,6 +862,128 @@ final class MailboxOracle {
       for (String m : new String[] {"a", "b", "c"}) q.enqueue(Nobody$.MODULE$, Envelope.apply(m, Nobody$.MODULE$, null));
       q.cleanUp(Nobody$.MODULE$, dead);
       return "source " + counts(q) + " | target " + counts(dead) + " order " + drain(dead);
+    });
+    run("MBX-MQ-04 default queue counts by one over 100 enqueues and dequeues", () -> {
+      MessageQueue q = defaultQueue();
+      boolean up = true, down = true, ordered = true;
+      for (int i = 1; i <= 100; i++) { put(q, "m" + i); up &= q.numberOfMessages() == i && q.hasMessages(); }
+      for (int i = 1; i <= 100; i++) {
+        ordered &= ("m" + i).equals(q.dequeue().message());
+        down &= q.numberOfMessages() == 100 - i && q.hasMessages() == (i < 100);
+      }
+      return "unbounded=" + (q instanceof UnboundedMessageQueueSemantics) + " multipleConsumer=" + (q instanceof MultipleConsumerSemantics)
+          + " bounded=" + (q instanceof BoundedMessageQueueSemantics) + " | countsUp=" + up + " ordered=" + ordered + " countsDown=" + down
+          + " then " + (q.dequeue() == null ? "null" : "message");
+    });
+    run("MBX-MQ-05 default queue neither loses nor repeats with twenty producers and four consumers", () -> {
+      MessageQueue q = defaultQueue();
+      ExecutorService pool = Executors.newFixedThreadPool(24);
+      try {
+        List<Future<?>> producers = new ArrayList<>();
+        for (int from = 0; from < 10000; from += 500) {
+          int first = from;
+          producers.add(pool.submit(() -> { for (int i = first; i < first + 500; i++) put(q, "m" + i); }));
+        }
+        List<Future<List<Object>>> consumers = new ArrayList<>();
+        for (int c = 0; c < 4; c++) consumers.add(pool.submit(() -> {
+          List<Object> got = new ArrayList<>();
+          while (producers.stream().anyMatch(p -> !p.isDone()) || q.hasMessages()) {
+            Envelope e = q.dequeue();
+            if (e != null) got.add(e.message());
+          }
+          return got;
+        }));
+        List<Object> all = new ArrayList<>();
+        for (Future<List<Object>> c : consumers) all.addAll(c.get(10, TimeUnit.SECONDS));
+        return "consumed=" + all.size() + " distinct=" + new HashSet<>(all).size() + " | " + counts(q);
+      } finally { pool.shutdownNow(); }
+    });
+    run("MBX-MQ-06 the default queue is not a BlockingQueue and has no remainingCapacity", () -> {
+      MessageQueue q = defaultQueue();
+      return "blockingQueue=" + (q instanceof BlockingQueue) + " remainingCapacity="
+          + Arrays.stream(q.getClass().getMethods()).anyMatch(m -> m.getName().equals("remainingCapacity"));
+    });
+    run("MBX-NM-01 every built-in queue counts exactly what it holds", () -> {
+      MailboxType[] types = { new UnboundedMailbox(), new SingleConsumerOnlyUnboundedMailbox(), new UnboundedDequeBasedMailbox(), new NonBlockingBoundedMailbox(8) };
+      List<String> lines = new ArrayList<>();
+      for (MailboxType type : types) {
+        MessageQueue q = type.create(scala.Option.empty(), scala.Option.empty());
+        StringBuilder sb = new StringBuilder(type.getClass().getSimpleName() + ": " + counts(q));
+        for (String m : new String[] {"a", "b", "c"}) put(q, m);
+        sb.append(", ").append(counts(q));
+        q.dequeue(); sb.append(", ").append(counts(q));
+        drain(q); sb.append(", ").append(counts(q));
+        lines.add(sb.toString());
+      }
+      return String.join(" | ", lines);
+    });
+    run("MBX-NM-02 a queue that always counts zero still has all its messages delivered", () -> {
+      try (Env e = new Env(1, "0ms")) {
+        ActorRef a = e.sys.actorOf(Props.create(Worker.class, e).withDispatcher("t-disp").withMailbox("uncounted-mailbox"), "w");
+        Block block = new Block();
+        a.tell(block, ActorRef.noSender());
+        block.entered.await();
+        sendAll(a, "a", "b", "c");
+        int counted = ((ActorRefWithCell) a).underlying().numberOfMessages();
+        boolean has = ((ActorRefWithCell) a).underlying().hasMessages();
+        block.release.countDown();
+        awaitUntil(() -> e.log.size() >= 4);
+        return "while held: count=" + counted + " has=" + has + " | processed " + e.log;
+      }
+    });
+    run("MBX-WA-01 the watched actor logs the watch and the unwatch", () -> {
+      try (WatchEnv e = new WatchEnv(true)) {
+        e.watcher.tell(new WatchCommand(e.target, true), ActorRef.noSender());
+        awaitUntil(() -> e.events.size() >= 1);
+        e.watcher.tell(new WatchCommand(e.target, false), ActorRef.noSender());
+        awaitUntil(() -> e.events.size() >= 2);
+        return String.valueOf(e.upToMark());
+      }
+    });
+    run("MBX-WA-02 a repeated Watch and an Unwatch of no watcher are not logged", () -> {
+      try (WatchEnv e = new WatchEnv(true)) {
+        InternalActorRef w = in(e.target), o = in(e.watcher);
+        w.sendSystemMessage(new Unwatch(w, o));
+        w.sendSystemMessage(new Watch(w, o));
+        w.sendSystemMessage(new Watch(w, o));
+        w.sendSystemMessage(new Unwatch(w, o));
+        w.sendSystemMessage(new Unwatch(w, o));
+        return String.valueOf(e.upToMark());
+      }
+    });
+    run("MBX-WA-03 a Watch or Unwatch naming the actor twice or not at all is a BUG warning", () -> {
+      try (WatchEnv e = new WatchEnv(true)) {
+        InternalActorRef w = in(e.target), o = in(e.watcher), x = in(e.other);
+        w.sendSystemMessage(new Watch(w, w));
+        w.sendSystemMessage(new Watch(o, x));
+        w.sendSystemMessage(new Unwatch(w, w));
+        w.sendSystemMessage(new Unwatch(o, x));
+        return String.valueOf(e.upToMark());
+      }
+    });
+    run("MBX-WA-04 a Watch or Unwatch naming the actor as the watcher makes it watch and unwatch", () -> {
+      try (WatchEnv e = new WatchEnv(true)) {
+        InternalActorRef w = in(e.target), o = in(e.watcher);
+        o.sendSystemMessage(new Watch(w, o));
+        awaitUntil(() -> e.events.size() >= 1);
+        o.sendSystemMessage(new Unwatch(w, o));
+        awaitUntil(() -> e.events.size() >= 2);
+        o.sendSystemMessage(new Watch(w, o));
+        awaitUntil(() -> e.events.size() >= 3);
+        List<String> published = e.upToMark();
+        e.sys.stop(e.target);
+        awaitUntil(() -> !e.received.isEmpty());
+        return published + " | watcher " + e.received;
+      }
+    });
+    run("MBX-WA-05 without debug lifecycle only the BUG warning is published", () -> {
+      try (WatchEnv e = new WatchEnv(false)) {
+        InternalActorRef w = in(e.target), o = in(e.watcher);
+        w.sendSystemMessage(new Watch(w, o));
+        w.sendSystemMessage(new Unwatch(w, o));
+        w.sendSystemMessage(new Watch(w, w));
+        return String.valueOf(e.upToMark());
+      }
     });
     run("MBX-SQ-01 system queue drains earliest first", () -> {
       Probe m = new Probe();
@@ -1431,6 +1727,53 @@ final class MailboxOracle {
         return "guardianQueues=" + DEFAULT_QUEUES.get();
       }
     });
+    run("MBX-GRD-02 Kill to /user: the strategy of the root guardian logs and stops it, and the system terminates", () -> {
+      try (GuardianEnv e = new GuardianEnv()) {
+        e.treeUnderUser();
+        e.sys.actorSelection("/user").tell(Kill.getInstance(), ActorRef.noSender());
+        return e.afterTermination();
+      }
+    });
+    run("MBX-GRD-03 Kill to the root guardian: the bubble walker logs, /user stops, and whenTerminated stays pending", () -> {
+      try (GuardianEnv e = new GuardianEnv()) {
+        e.treeUnderUser();
+        e.sys.actorSelection("/").tell(Kill.getInstance(), ActorRef.noSender());
+        awaitUntil(() -> e.stopped.size() == 2);
+        try { Thread.sleep(500); } catch (InterruptedException x) { throw new RuntimeException(x); } // a bounded wait for an absence
+        return "errors=" + e.errors + " stopped=" + e.stopped + " whenTerminated=" + e.sys.getWhenTerminated().toCompletableFuture().isDone();
+      }
+    });
+    run("MBX-GRD-04 Kill to /system: the strategy of the root guardian logs and stops it, and the system terminates", () -> {
+      try (GuardianEnv e = new GuardianEnv()) {
+        e.treeUnderUser();
+        e.sys.actorSelection("/system").tell(Kill.getInstance(), ActorRef.noSender());
+        return e.afterTermination();
+      }
+    });
+    run("MBX-GRD-05 a configured guardian strategy that escalates: a top-level actor fails, the root guardian logs and stops /user and the system terminates", () -> {
+      try (GuardianEnv e = new GuardianEnv("pekko.actor.guardian-supervisor-strategy = \"pilot.GuardianStrategies$Escalate\"\n")) {
+        e.treeUnderUser();
+        e.sys.actorOf(Props.create(Dies.class), "d").tell("die", ActorRef.noSender());
+        return e.afterTermination();
+      }
+    });
+    run("MBX-GRD-06 a guardian-supervisor-strategy that names no class: ActorSystem creation throws", () -> {
+      try (AutoCloseable mute = Scenario.muteStandardOutput()) {
+        ActorSystem.create("mbx", ConfigFactory.parseString("pekko.stdout-loglevel = OFF\npekko.loglevel = OFF\n"
+            + "pekko.actor.guardian-supervisor-strategy = \"no.SuchStrategy\"\n").withFallback(ConfigFactory.load())).terminate();
+        return "created";
+      } catch (Exception e) {
+        return e.getClass().getName() + ": " + e.getMessage();
+      }
+    });
+    run("MBX-RJ-08 an attach rejected twice while /user supervises: the root guardian stops /user and the system terminates", () -> {
+      try (GuardianEnv e = new GuardianEnv()) {
+        e.treeUnderUser();
+        REJECT_NEXT.set(2);
+        ActorRef rejected = e.sys.actorOf(Props.create(Tree.class, e.stopped, (Object) null).withDispatcher("rej-disp"), "r");
+        return e.afterTermination() + " refReturned=" + (rejected != null) + " rejectionsLeft=" + REJECT_NEXT.get();
+      }
+    });
     run("MBX-DQ-01 the unbounded deque based queue takes an envelope enqueued first at its head, counts it and cleans up from the head", () -> {
       MessageQueue q = new UnboundedDequeBasedMailbox().create(scala.Option.empty(), scala.Option.empty()), dead = defaultQueue();
       DequeBasedMessageQueueSemantics deque = (DequeBasedMessageQueueSemantics) q;
@@ -1457,6 +1800,366 @@ final class MailboxOracle {
       q.cleanUp(Nobody$.MODULE$, dead);
       return type + " | new " + empty + " | " + mixed + " | cleanUp source " + counts(q) + " target " + drain(dead);
     });
+    run("MBX-TT-01 context.actorOf with a mailbox type that throws fails at the call with a ConfigurationException: no child is registered and the name is free", () -> {
+      try (Env e = new Env(5, "0ms")) {
+        e.sys.actorOf(Props.create(CatchingParent.class, e), "parent").tell("go", ActorRef.noSender());
+        awaitUntil(() -> e.log.contains("r:m"));
+        return e.note.get() + " log=" + e.log + " started=" + e.started.get() + " errors=" + e.errors;
+      }
+    });
+    run("MBX-TT-02 system.actorOf with a mailbox type that throws returns: the user guardian stops the actor, keeps serving and the system terminates", () -> {
+      Env e = new Env(5, "0ms");
+      ActorRef a = e.sys.actorOf(Props.create(Worker.class, e).withMailbox("failing-mailbox"), "a");
+      awaitUntil(() -> in(a).isTerminated() && !e.errors.isEmpty());
+      e.sys.actorOf(Props.create(Worker.class, e), "b").tell("m", ActorRef.noSender());
+      awaitUntil(() -> e.log.contains("r:m"));
+      scala.concurrent.Await.result(e.sys.terminate(), scala.concurrent.duration.Duration.create(10, TimeUnit.SECONDS));
+      return "terminated=true log=" + e.log + " started=" + e.started.get() + " errors=" + e.errors + " systemTerminated=true";
+    });
+    run("MBX-TQ-01 an enqueue that throws does not reach the caller of tell: an Error is published and the actor goes on", () -> {
+      try (Env e = new Env(5, "0ms")) {
+        ActorRef a = faulty(e, Fault.ENQUEUE);
+        a.tell("a", ActorRef.noSender());
+        String told;
+        try { a.tell("bad", ActorRef.noSender()); told = "returned"; } catch (Throwable t) { told = "threw " + t; }
+        a.tell("c", ActorRef.noSender());
+        awaitUntil(() -> e.log.size() == 2 && !e.errors.isEmpty());
+        return "tell=" + told + " log=" + e.log + " dead=" + e.dead + " errors=" + e.errors + " terminated=" + in(a).isTerminated();
+      }
+    });
+    run("MBX-TQ-02 a dequeue that throws ends the turn with an uncaught-error report: the thread survives and the queued messages are processed", () -> {
+      try (Env e = errorLoggingEnv()) {
+        ActorRef a = faulty(e, Fault.DEQUEUE);
+        Block b = new Block(); a.tell(b, ActorRef.noSender()); b.entered.await(); sendAll(a, "a", "bad", "c"); b.release.countDown();
+        awaitUntil(() -> e.log.contains("r:c") && !e.errors.isEmpty());
+        a.tell("d", ActorRef.noSender());
+        awaitUntil(() -> e.log.contains("r:d"));
+        return "log=" + e.log + " dead=" + e.dead + " errors=" + withoutThreadNumber(e.errors) + " terminated=" + in(a).isTerminated();
+      }
+    });
+    run("MBX-TQ-03 a hasMessages that throws at the end of a turn is reported as uncaught: the next send schedules the actor again", () -> {
+      try (Env e = errorLoggingEnv()) {
+        ActorRef a = faulty(e, Fault.HAS_MESSAGES);
+        a.tell("bad", ActorRef.noSender());
+        awaitUntil(() -> !e.errors.isEmpty());
+        a.tell("c", ActorRef.noSender());
+        awaitUntil(() -> e.log.contains("r:c"));
+        return "log=" + e.log + " errors=" + withoutThreadNumber(e.errors) + " terminated=" + in(a).isTerminated();
+      }
+    });
+    run("MBX-TQ-04 a cleanUp that throws when the actor stops: the watcher still gets Terminated, what was queued is lost, the name is free and the system terminates", () -> {
+      Env e = errorLoggingEnv();
+      ActorRef a = faulty(e, Fault.CLEAN_UP);
+      ActorRef watcher = e.sys.actorOf(Props.create(DeathLogger.class, e), "watcher");
+      watcher.tell(a, ActorRef.noSender());
+      awaitUntil(() -> e.log.contains("watching"));
+      Block b = new Block(); a.tell(b, ActorRef.noSender()); b.entered.await(); sendAll(a, "pending"); in(a).stop(); b.release.countDown();
+      awaitUntil(() -> e.log.contains("terminated:a"));
+      absence();
+      String observed = "log=" + e.log + " dead=" + e.dead + " errors=" + withoutThreadNumber(e.errors) + " terminated=" + in(a).isTerminated();
+      // the user guardian frees the name when it processes the death, which may be after the watcher is told
+      awaitUntil(() -> {
+        try { e.sys.actorOf(Props.create(Worker.class, e), "a").tell("again", ActorRef.noSender()); return true; }
+        catch (org.apache.pekko.actor.InvalidActorNameException taken) { return false; }
+      });
+      awaitUntil(() -> e.log.contains("r:again"));
+      scala.concurrent.Await.result(e.sys.terminate(), scala.concurrent.duration.Duration.create(10, TimeUnit.SECONDS));
+      return observed + " nameReused=true systemTerminated=true";
+    });
+    run("MBX-TQ-05 an event published to a subscriber whose enqueue throws publishes the swallowed send, and the other subscribers still get the event", () -> {
+      try (Env e = new Env(5, "0ms")) {
+        nextFault = Fault.EVERY_ENQUEUE;
+        ActorRef broken = e.sys.actorOf(Props.create(Worker.class, e).withMailbox("faulty-mailbox"), "broken");
+        awaitUntil(() -> e.started.get() == 1);
+        e.sys.eventStream().subscribe(broken, DeadLetter.class); // after the listener of the environment
+        e.sys.deadLetters().tell("heads up", ActorRef.noSender());
+        awaitUntil(() -> !e.dead.isEmpty() && !e.errors.isEmpty());
+        absence();
+        return "dead=" + e.dead + " errors=" + e.errors + " received=" + e.log;
+      }
+    });
+    run("MBX-TQ-06 a subscriber whose enqueue throws on the uncaught-error report: the others get both that report and the swallowed send, in no guaranteed order", () -> {
+      try (Env e = errorLoggingEnv()) {
+        ActorRef a = faulty(e, Fault.DEQUEUE);
+        nextFault = Fault.ENQUEUE_OF_UNCAUGHT_REPORT;
+        ActorRef broken = e.sys.actorOf(Props.create(Worker.class, e).withMailbox("faulty-mailbox"), "broken");
+        awaitUntil(() -> e.started.get() == 2);
+        e.sys.eventStream().subscribe(broken, Logging.Error.class); // after the listener of the environment
+        a.tell("bad", ActorRef.noSender());
+        awaitUntil(() -> e.errors.size() == 2);
+        // an event stream gives no order guarantee between the two reports (AC-EVT-001): print them sorted
+        return "errors=" + withoutThreadNumber(e.errors).stream().sorted().collect(java.util.stream.Collectors.toList());
+      }
+    });
+    run("MBX-SU-01 an actor that is already failed and fails again is suspended again, with its other child: two resumes are needed", () -> {
+      try (Env e = new Env(5, "0ms")) {
+        Refailing f = new Refailing(e);
+        f.p.tell("boom", ActorRef.noSender());
+        f.awaitSuspended(1, 1, "decide:boom");
+        f.p.tell("u", ActorRef.noSender());
+        awaitUntil(() -> box(f.c).suspendCount() == 1 && !box(f.c).isScheduled()); // c processes its own Suspend in its own turn
+        String first = f.views() + " c=" + view(box(f.c));
+        f.failNext.set(true); in(f.c).stop(); // the DeathWatchNotification of c is processed while p is suspended
+        f.awaitSuspended(2, 2, "decide:boom");
+        String second = f.views();
+        f.decide.release(); // the first Failed: Resume
+        f.awaitSuspended(1, 1, "decide:strategy");
+        String half = f.views();
+        f.decide.release(); // the second Failed: Resume
+        awaitUntil(() -> e.log.contains("r:u")); f.awaitSuspended(0, 0, "r:u");
+        return "afterFirstFailure: " + first + " | afterSecondFailure: " + second + " | afterOneResume: " + half
+            + " | afterTwoResumes: " + f.views() + " log=" + e.log + " errors=" + f.cellMessages();
+      }
+    });
+    run("MBX-SU-02 an actor that fails inside a suspension that is not its own failure is suspended again, with its other child: the resume of its supervisor does not suffice", () -> {
+      try (Env e = new Env(5, "0ms")) {
+        Refailing f = new Refailing(e);
+        in(f.p).suspend();
+        awaitUntil(() -> box(f.p).suspendCount() == 1 && box(f.c).suspendCount() == 1 && box(f.d).suspendCount() == 1);
+        idle(f.p); idle(f.c); idle(f.d);
+        f.p.tell("u", ActorRef.noSender());
+        String suspended = f.views() + " c=" + view(box(f.c));
+        f.failNext.set(true); in(f.c).stop();
+        f.awaitSuspended(2, 2, "decide:strategy");
+        String failed = f.views();
+        f.decide.release();
+        f.awaitSuspended(1, 1, "decide:strategy");
+        String half = f.views() + " log=" + e.log;
+        in(f.p).resume(null);
+        awaitUntil(() -> e.log.contains("r:u")); f.awaitSuspended(0, 0, "r:u");
+        return "suspended: " + suspended + " | afterFailure: " + failed + " | afterSupervisorResume: " + half
+            + " | afterResume: " + f.views() + " log=" + e.log + " errors=" + f.cellMessages();
+      }
+    });
+    run("MBX-SU-03 a child created under a parent suspended twice inherits both suspensions", () -> {
+      try (Env e = new Env(5, "0ms")) {
+        ActorRef parent = e.spawn("p", null); idle(parent);
+        in(parent).suspend(); in(parent).suspend(); awaitUntil(() -> box(parent).suspendCount() == 2); idle(parent);
+        nextHooks = new Hooks();
+        ActorRef c = ((ActorCell) ((ActorRefWithCell) parent).underlying()).attachChild(Props.create(Worker.class, e).withMailbox("hook-mailbox"), "c", false);
+        awaitUntil(() -> box(c).suspendCount() == 2 && !box(c).isScheduled());
+        c.tell("u", ActorRef.noSender()); idle(c);
+        String suspended = view(box(c)) + " log=" + e.log;
+        in(c).resume(null); awaitUntil(() -> box(c).suspendCount() == 1); idle(c);
+        String half = view(box(c)) + " log=" + e.log;
+        in(c).resume(null); awaitUntil(() -> e.log.size() == 1); idle(c);
+        return "child: " + suspended + " | oneResume: " + half + " | twoResumes: " + view(box(c)) + " log=" + e.log;
+      }
+    });
+    run("MBX-TQ-07 an enqueue that throws InterruptedException does not reach the caller of tell: the Error names the interrupted send", () -> {
+      try (Env e = new Env(5, "0ms")) {
+        ActorRef a = faulty(e, Fault.ENQUEUE_INTERRUPTED);
+        a.tell("a", ActorRef.noSender());
+        String told;
+        try { a.tell("bad", ActorRef.noSender()); told = "returned"; } catch (Throwable t) { told = "threw " + t; }
+        Thread.interrupted(); // the send marks this thread again; the flag itself is not part of the case
+        a.tell("c", ActorRef.noSender());
+        awaitUntil(() -> e.log.size() == 2 && !e.errors.isEmpty());
+        return "tell=" + told + " log=" + e.log + " dead=" + e.dead + " errors=" + e.errors + " terminated=" + in(a).isTerminated();
+      }
+    });
+    noStackTraceSend("MBX-TQ-08 an enqueue that throws a NoStackTrace: the Error repeats its message", Fault.ENQUEUE_KILLED);
+    noStackTraceSend("MBX-TQ-09 an enqueue that throws a NoStackTrace without a message: the Error says null", Fault.ENQUEUE_KILLED_SILENT);
+    run("MBX-RS-01 a survivor restart whose executor throws is reported by that send, and the parent goes on with the other survivors",
+        () -> restartSendThrows(new IllegalStateException("execute")));
+    run("MBX-RS-02 a survivor restart whose send failure cannot be reported is published by the parent as restarting <child>, and the other survivors still restart",
+        () -> restartSendThrows(new Unreadable()));
+  }
+
+  static void noStackTraceSend(String id, Fault fault) {
+    run(id, () -> {
+      try (Env e = new Env(5, "0ms")) {
+        ActorRef a = faulty(e, fault);
+        a.tell("a", ActorRef.noSender());
+        String told;
+        try { a.tell("bad", ActorRef.noSender()); told = "returned"; } catch (Throwable t) { told = "threw " + t; }
+        a.tell("c", ActorRef.noSender());
+        awaitUntil(() -> e.log.size() == 2 && !e.errors.isEmpty());
+        return "tell=" + told + " log=" + e.log + " dead=" + e.dead + " errors=" + e.errors + " terminated=" + in(a).isTerminated();
+      }
+    });
+  }
+
+  // ---- MBX-RS: a survivor's restart send that throws (AC-CELL-007.3, AC-CELL-007.4) ----------------------------------------------
+  /** A user exception mixing in the public trait {@code NoStackTrace} whose {@code getMessage} throws: {@code Dispatch.handleException}
+   *  calls it to build its report (Dispatch.scala:143-146), so the report of the failed send throws too. */
+  static final class Unreadable extends RuntimeException implements scala.util.control.NoStackTrace {
+    @Override public String getMessage() { throw new IllegalStateException("getMessage"); }
+    @Override public String toString() { return "Unreadable"; }
+  }
+
+  /** Keeps its children across the restart; its {@code postRestart} arms the executor of {@code a} once {@code a} is idle again, so the
+   *  next task submitted for {@code a} is the one of its own restart. */
+  public static final class RsParent extends AbstractActor {
+    final Env env; final RuntimeException thrown; final AtomicReference<ActorRef> first;
+    RsParent(Env env, RuntimeException thrown, AtomicReference<ActorRef> first) { this.env = env; this.thrown = thrown; this.first = first; }
+    @Override public void preStart() {
+      first.set(getContext().actorOf(Props.create(RsChild.class, env, "a").withDispatcher("rej-disp"), "a"));
+      getContext().actorOf(Props.create(RsChild.class, env, "b"), "b");
+    }
+    @Override public void preRestart(Throwable reason, java.util.Optional<Object> message) {}
+    @Override public void postRestart(Throwable reason) {
+      ActorRef a = first.get();
+      awaitUntil(() -> box(a).suspendCount() == 1 && !box(a).isScheduled() && !box(a).hasSystemMessages());
+      env.log.add("p:restarted");
+      THROW_NEXT.set(thrown);
+    }
+    @Override public Receive createReceive() {
+      return receiveBuilder()
+          .matchEquals("boom", m -> { throw new IllegalStateException("boom"); })
+          .matchEquals("ping", m -> env.log.add("p:pong"))
+          .build();
+    }
+  }
+
+  public static final class RsChild extends AbstractActor {
+    final Env env; final String name;
+    RsChild(Env env, String name) { this.env = env; this.name = name; }
+    @Override public void postRestart(Throwable reason) { env.log.add(name + ":restarted"); }
+    @Override public Receive createReceive() { return receiveBuilder().build(); }
+  }
+
+  /** Records `logSource|cause class|log class|message` of every {@code Logging.Error}, with the uid of a reference masked. */
+  public static final class RsErrors extends AbstractActor {
+    final Collection<String> errors; RsErrors(Collection<String> errors) { this.errors = errors; }
+    @Override public Receive createReceive() {
+      return receiveBuilder().match(Logging.Error.class, e -> errors.add(e.logSource() + "|" + e.cause().getClass().getName() + "|"
+          + e.logClass().getSimpleName() + "|" + String.valueOf(e.message()).replaceAll("#-?[0-9]+", "#uid"))).build();
+    }
+  }
+
+  /** {@code /user/p} fails and restarts, keeping {@code a} and {@code b}; the executor of {@code a} throws {@code thrown} from the send of
+   *  {@code a}'s restart. */
+  static String restartSendThrows(RuntimeException thrown) throws Exception {
+    try (Env e = new Env(5, "0ms")) {
+      ConcurrentLinkedQueue<String> errors = new ConcurrentLinkedQueue<>();
+      e.sys.eventStream().subscribe(e.sys.actorOf(Props.create(RsErrors.class, errors)), Logging.Error.class);
+      AtomicReference<ActorRef> a = new AtomicReference<>();
+      ActorRef p = e.sys.actorOf(Props.create(RsParent.class, e, thrown, a), "p");
+      awaitUntil(() -> a.get() != null);
+      idle(p);
+      p.tell("boom", ActorRef.noSender());
+      awaitUntil(() -> e.log.contains("b:restarted"));
+      p.tell("ping", ActorRef.noSender());
+      awaitUntil(() -> e.log.contains("p:pong"));
+      // published after everything the parent's turns published: once it arrives, nothing else is on its way
+      e.sys.eventStream().publish(new Logging.Error(new IllegalStateException("marker"), "marker", MailboxOracle.class, "marker"));
+      awaitUntil(() -> errors.stream().anyMatch(x -> x.startsWith("marker|")));
+      List<String> seen = new ArrayList<>(errors);
+      seen.removeIf(x -> x.startsWith("marker|"));
+      List<String> log = new ArrayList<>(e.log);
+      Collections.sort(log);
+      return "errors=" + seen + " log=" + log + " | a: " + view(box(a.get())) + " systemPending=" + box(a.get()).hasSystemMessages();
+    } finally {
+      THROW_NEXT.set(null);
+    }
+  }
+
+  // ---- MBX-SU: a failure inside a suspension ---------------------------------------------------------------------------------------
+  /** A supervisor {@code s} that records and holds each decision (then resumes), its child {@code p} and {@code p}'s children {@code c}
+   *  and {@code d}. {@code p} fails on "boom", and its {@code supervisorStrategy} (asked when a child of it dies) throws once
+   *  {@code failNext} is set: a failure that needs no user message, so it happens while {@code p} is suspended. */
+  static final class Refailing {
+    final Env env; final Semaphore decide = new Semaphore(0); final AtomicBoolean failNext = new AtomicBoolean();
+    final CompletableFuture<ActorRef> parent = new CompletableFuture<>(), first = new CompletableFuture<>(), second = new CompletableFuture<>();
+    final ActorRef p, c, d;
+    Refailing(Env env) throws Exception {
+      this.env = env;
+      env.sys.actorOf(Props.create(Holder.class, this), "s");
+      p = parent.get(10, TimeUnit.SECONDS); c = first.get(10, TimeUnit.SECONDS); d = second.get(10, TimeUnit.SECONDS);
+      idle(p); idle(c); idle(d);
+    }
+    /** Waits for the counts of {@code p} and {@code d}, for {@code event} in the log and for both mailboxes to be idle. */
+    void awaitSuspended(int ofP, int ofD, String event) {
+      awaitUntil(() -> env.log.contains(event) && box(p).suspendCount() == ofP && box(d).suspendCount() == ofD
+          && !box(p).isScheduled() && !box(d).isScheduled());
+    }
+    String views() { return "p=[" + view(box(p)) + "] d=[" + view(box(d)) + "]"; }
+    /** The messages of the errors published by {@code p}'s cell (its supervisor publishes nothing for a Resume). */
+    List<String> cellMessages() {
+      awaitUntil(() -> env.errors.stream().anyMatch(x -> x.startsWith("pekko://mbx/user/s/p|"))); // the listener is an actor
+      List<String> l = new ArrayList<>();
+      for (String x : env.errors) if (x.startsWith("pekko://mbx/user/s/p|")) l.add(x.substring(x.indexOf('|') + 1));
+      return l;
+    }
+  }
+
+  public static final class Holder extends AbstractActor {
+    final Refailing f;
+    public Holder(Refailing f) { this.f = f; }
+    @Override public void preStart() { f.parent.complete(getContext().actorOf(Props.create(Fragile.class, f), "p")); }
+    @Override public SupervisorStrategy supervisorStrategy() {
+      return new OneForOneStrategy(DeciderBuilder.matchAny(t -> {
+        f.env.log.add("decide:" + t.getMessage());
+        f.decide.acquireUninterruptibly();
+        return (SupervisorStrategy.Directive) SupervisorStrategy.resume();
+      }).build());
+    }
+    @Override public Receive createReceive() { return receiveBuilder().build(); }
+  }
+
+  public static final class Fragile extends AbstractActor {
+    final Refailing f;
+    public Fragile(Refailing f) { this.f = f; }
+    @Override public void preStart() {
+      f.first.complete(getContext().actorOf(Props.create(Scenario.Noop.class), "c"));
+      f.second.complete(getContext().actorOf(Props.create(Scenario.Noop.class), "d"));
+    }
+    @Override public SupervisorStrategy supervisorStrategy() {
+      if (f.failNext.getAndSet(false)) throw new IllegalStateException("strategy");
+      return SupervisorStrategy.defaultStrategy();
+    }
+    @Override public Receive createReceive() {
+      return receiveBuilder().matchEquals("boom", m -> { throw new IllegalStateException("boom"); })
+          .match(String.class, m -> f.env.log.add("r:" + m)).build();
+    }
+  }
+
+  /** Records its name when it stops; with a `child` name it first creates that child. */
+  public static final class Tree extends AbstractActor {
+    final Collection<String> stopped; final String child;
+    public Tree(Collection<String> stopped, String child) { this.stopped = stopped; this.child = child; }
+    @Override public void preStart() { if (child != null) getContext().actorOf(Props.create(Tree.class, stopped, (Object) null), child); }
+    @Override public void postStop() { stopped.add(getSelf().path().name()); }
+    @Override public Receive createReceive() { return receiveBuilder().matchAny(m -> getSender().tell(m, getSelf())).build(); }
+  }
+
+  /** Throws {@code Exception("hello")} on every message ({@code ActorSystemSpec} "shut down when /user escalates"). */
+  public static final class Dies extends AbstractActor {
+    @Override public Receive createReceive() { return receiveBuilder().matchAny(m -> { throw new Exception("hello"); }).build(); }
+  }
+
+  /** A system whose {@code log.error} publishes ({@link Scenario#PUBLISH_LOG_ERRORS}) and a recorder of every {@code Logging.Error} that is not an
+   *  actor: a FunctionRef runs on the publishing thread, so no suspended or stopped guardian can hide an error. */
+  static final class GuardianEnv implements AutoCloseable {
+    final ConcurrentLinkedQueue<String> errors = new ConcurrentLinkedQueue<>(), stopped = new ConcurrentLinkedQueue<>();
+    final AutoCloseable mute = Scenario.muteStandardOutput();
+    final ActorSystem sys;
+    GuardianEnv() throws Exception { this(""); }
+    GuardianEnv(String extraConfig) throws Exception {
+      sys = ActorSystem.create("mbx", ConfigFactory.parseString(Scenario.PUBLISH_LOG_ERRORS + "pekko.stdout-loglevel = OFF\n" + extraConfig
+          + "rej-disp { type = Dispatcher\n executor = \"pilot.MailboxOracle$RejectingConfigurator\" }\n").withFallback(ConfigFactory.load()));
+      ActorRef host = ((ExtendedActorSystem) sys).systemActorOf(Props.create(Tree.class, new ConcurrentLinkedQueue<String>(), (Object) null), "recorder");
+      Patterns.ask(host, "started?", java.time.Duration.ofSeconds(10)).toCompletableFuture().get(); // until then its cell is unstarted
+      FunctionRef recorder = ((ActorCell) ((ActorRefWithCell) host).underlying()).addFunctionRef((sender, message) -> {
+        Logging.Error e = (Logging.Error) message;
+        String text = String.valueOf(e.message()); // the text of the injected rejection is the test executor's own, not Pekko's
+        errors.add(e.logSource() + "|" + e.logClass().getName() + "|" + e.cause().getClass().getName() + "|" + (text.equals("injected") ? "<rejection>" : text));
+        return scala.runtime.BoxedUnit.UNIT;
+      }, "");
+      sys.eventStream().subscribe(recorder, Logging.Error.class);
+    }
+    /** {@code /user/a} with its child {@code c}, both started. */
+    void treeUnderUser() throws Exception {
+      ActorRef a = sys.actorOf(Props.create(Tree.class, stopped, "c"), "a");
+      Patterns.ask(a, "started?", java.time.Duration.ofSeconds(10)).toCompletableFuture().get();
+      Patterns.ask(sys.actorSelection("/user/a/c"), "started?", java.time.Duration.ofSeconds(10)).toCompletableFuture().get();
+    }
+    String afterTermination() throws Exception {
+      Terminated t = sys.getWhenTerminated().toCompletableFuture().get(10, TimeUnit.SECONDS);
+      return "errors=" + errors + " stopped=" + stopped + " terminated=" + t.getActor().path() + " existenceConfirmed=" + t.getExistenceConfirmed();
+    }
+    @Override public void close() throws Exception { sys.terminate(); mute.close(); }
   }
 
   /** Each attempt {label, worker, mailbox id or null}: {@code actorOf} with that mailbox selected; what it throws, or "created". */

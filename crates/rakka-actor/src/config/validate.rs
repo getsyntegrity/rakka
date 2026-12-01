@@ -75,8 +75,8 @@ fn check(
     };
     if !compatible(reference, value) {
         problems.push(format!(
-            "String: {}: {shown}: Wrong value type at '{shown}', expecting: {} but got: {}",
-            value.line,
+            "{}: {shown}: Wrong value type at '{shown}', expecting: {} but got: {}",
+            value.origin,
             describe(reference),
             describe(value)
         ));
@@ -188,7 +188,8 @@ fn render_value(v: &Val, indent: usize, out: &mut String) {
             }
             out.push_str(&format!("{pad}]"));
         }
-        Kind::Str(_) if v.line == 0 => out.push_str("\"<env variable>\""),
+        // Typesafe Config shows a concatenation that holds a variable; hiding it is a security difference (Q-CFG-37)
+        Kind::Str(_) if v.holds_env => out.push_str(&quote(super::HIDDEN_ENV)),
         Kind::Subst(s) => out.push_str(&s.display()),
         Kind::Concat(pieces) => {
             let parts: Vec<String> = pieces
@@ -209,12 +210,7 @@ fn render_value(v: &Val, indent: usize, out: &mut String) {
 }
 
 fn comment(v: &Val, indent: usize, out: &mut String) {
-    let text = if v.line == 0 {
-        "env variables".to_owned()
-    } else {
-        format!("String: {}", v.line)
-    };
-    out.push_str(&format!("{}# {text}\n", " ".repeat(indent)));
+    out.push_str(&format!("{}# {}\n", " ".repeat(indent), v.origin));
 }
 
 /// The user name of the running process (what Java reads as `user.name`).

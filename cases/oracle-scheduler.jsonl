@@ -11,3 +11,9 @@
 {"name": "sc-0011", "args": ["scheduler-case"], "stdin": "SCH-FD-06 a target that stops between two sends gets one more, a dead letter, and the repetition ends uncancelled"}
 {"name": "sc-0012", "args": ["scheduler-case"], "stdin": "SCH-FD-07 deadLetters counts as terminated: it gets the message once and the repetition ends"}
 {"name": "sc-0013", "args": ["scheduler-case"], "stdin": "SCH-FD-08 termination discards a pending repetition, and the scheduler then rejects new ones"}
+{"name": "sc-0014", "args": ["scheduler-case"], "stdin": "SCH-CA-01 Cancellable.alreadyCancelled is cancelled, and cancelling it never succeeds"}
+{"name": "sc-0015", "args": ["scheduler-case"], "stdin": "SCH-FR-02 at a fixed rate: a repetition cancelled during the initial delay sends nothing"}
+{"name": "sc-0016", "args": ["scheduler-case"], "stdin": "SCH-FR-03 at a fixed rate: an initial delay of zero sends at once, and the repetition can still be cancelled"}
+{"name": "sc-0017", "args": ["scheduler-case"], "stdin": "SCH-FR-04 at a fixed rate: the interval is checked as the delay of a fixed-delay repetition"}
+{"name": "sc-0018", "args": ["scheduler-case"], "stdin": "SCH-FR-05 at a fixed rate: a repetition cancelled after the initial delay has sent once and sends no more"}
+{"name": "sc-0019", "args": ["scheduler-case"], "stdin": "SCH-FR-06 at a fixed rate: a target that stops between two sends gets one more and the repetition ends uncancelled"}

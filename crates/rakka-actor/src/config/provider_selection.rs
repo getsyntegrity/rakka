@@ -7,10 +7,13 @@
 //! provider that is not registered is the error of the factory registry (`FactoryRegistry`, Q-CFG-31).
 
 /// The class of Pekko's local provider (`classOf[LocalActorRefProvider].getName`).
+#[doc(hidden)]
 pub const LOCAL_ACTOR_REF_PROVIDER: &str = "org.apache.pekko.actor.LocalActorRefProvider";
 /// The class of the remote provider (a module outside pekko-actor).
+#[doc(hidden)]
 pub const REMOTE_ACTOR_REF_PROVIDER: &str = "org.apache.pekko.remote.RemoteActorRefProvider";
 /// The class of the cluster provider (a module outside pekko-actor).
+#[doc(hidden)]
 pub const CLUSTER_ACTOR_REF_PROVIDER: &str = "org.apache.pekko.cluster.ClusterActorRefProvider";
 
 /// `ProviderSelection`: `Local`, `Remote`, `Cluster` or `Custom(class name)`.
@@ -28,6 +31,7 @@ pub enum ProviderSelection {
 
 impl ProviderSelection {
     /// `ProviderSelection(providerClass)` (`ActorSystem.scala:137-144`).
+    #[doc(hidden)]
     pub fn from_identifier(provider: &str) -> Self {
         match provider {
             "local" => ProviderSelection::Local,
@@ -38,6 +42,7 @@ impl ProviderSelection {
     }
 
     /// The `identifier`: `local`, `remote`, `cluster` or `custom`.
+    #[doc(hidden)]
     pub fn identifier(&self) -> &'static str {
         match self {
             ProviderSelection::Local => "local",
@@ -48,6 +53,7 @@ impl ProviderSelection {
     }
 
     /// The `fqcn`: the class name of the selected provider.
+    #[doc(hidden)]
     pub fn fqcn(&self) -> &str {
         match self {
             ProviderSelection::Local => LOCAL_ACTOR_REF_PROVIDER,
@@ -58,6 +64,7 @@ impl ProviderSelection {
     }
 
     /// `hasCluster`: true only for `Cluster`.
+    #[doc(hidden)]
     pub fn has_cluster(&self) -> bool {
         matches!(self, ProviderSelection::Cluster)
     }

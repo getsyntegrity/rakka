@@ -30,6 +30,59 @@ final class SchedulerOracle {
 
   static String err(Throwable t) { return "ERR " + t.getClass().getSimpleName() + " [" + t.getMessage() + "]"; }
 
+  /**
+   * The scheduler on a manual clock, as {@code SchedulerSpec.withScheduler} makes it ({@code SchedulerSpec.scala:795-862}): each
+   * wake-up advances the clock and returns once the timer waits again. Tasks run on the timer thread (the spec's {@code localEC}).
+   * Answers the sends made during each wake-up of a repetition with an initial delay of 3 ticks and a period of 2: four wake-ups
+   * of one tick, one of ten ticks, six of one tick.
+   */
+  static String sendsPerWake(boolean fixedRate) throws Exception {
+    final long tick = 10 * MS;
+    final long[] time = {0L};
+    final BlockingQueue<Long> waits = new LinkedBlockingQueue<>(), wakes = new LinkedBlockingQueue<>();
+    ActorSystem sys = ActorSystem.create("manual", ConfigFactory.parseString("pekko.loglevel = OFF\npekko.stdout-loglevel = OFF"));
+    try {
+      LightArrayRevolverScheduler scheduler = new LightArrayRevolverScheduler(sys.settings().config(), sys.log(), Executors.defaultThreadFactory()) {
+        @Override public long clock() { synchronized (time) { return time[0]; } }
+        @Override public void waitNanos(long nanos) {
+          waits.add(nanos);
+          try {
+            long passed = wakes.take();
+            synchronized (time) { time[0] += passed; }
+          } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        }
+      };
+      if (waits.poll(10, TimeUnit.SECONDS) == null) throw new IllegalStateException("the timer did not start");
+      scala.concurrent.ExecutionContext onTheTimer = scala.concurrent.ExecutionContext$.MODULE$.fromExecutor((java.util.concurrent.Executor) Runnable::run);
+      java.util.concurrent.atomic.AtomicInteger sends = new java.util.concurrent.atomic.AtomicInteger();
+      Runnable send = sends::incrementAndGet;
+      java.time.Duration initial = java.time.Duration.ofNanos(3 * tick), period = java.time.Duration.ofNanos(2 * tick);
+      if (fixedRate) scheduler.scheduleAtFixedRate(initial, period, send, onTheTimer);
+      else scheduler.scheduleWithFixedDelay(initial, period, send, onTheTimer);
+      List<Integer> perWake = new ArrayList<>();
+      for (long ticks : new long[] {1, 1, 1, 1, 10, 1, 1, 1, 1, 1, 1}) {
+        wakes.add(ticks * tick);
+        if (waits.poll(10, TimeUnit.SECONDS) == null) throw new IllegalStateException("the timer did not wait again");
+        perWake.add(sends.getAndSet(0));
+      }
+      wakes.add(tick);
+      scheduler.close();
+      return perWake.toString();
+    } finally {
+      sys.terminate();
+    }
+  }
+
+  /** Whether {@code Env.repeat} schedules at a fixed rate: the SCH-FR cases run the fixed-delay scripts again, as the two adapters of SchedulerSpec do. */
+  static boolean atRate;
+
+  private static void runAtRate(String id, Callable<String> script) {
+    run(id, () -> {
+      atRate = true;
+      try { return script.call(); } finally { atRate = false; }
+    });
+  }
+
   /** One system with an actor {@code target} that queues what it receives, and an idle actor {@code asker}. */
   static final class Env implements AutoCloseable {
     final ActorSystem sys;
@@ -47,6 +100,8 @@ final class SchedulerOracle {
     }
 
     Cancellable repeat(long initialNanos, long nanos, ActorRef to, Object message, ActorRef sender) {
+      if (atRate)
+        return sys.scheduler().scheduleAtFixedRate(Duration.fromNanos(initialNanos), Duration.fromNanos(nanos), to, message, sys.dispatcher(), sender);
       return sys.scheduler().scheduleWithFixedDelay(Duration.fromNanos(initialNanos), Duration.fromNanos(nanos), to, message, sys.dispatcher(), sender);
     }
 
@@ -251,5 +306,27 @@ final class SchedulerOracle {
       }
     });
     registerFixedDelay();
+    run("SCH-MC-01 manual clock: the sends of each tick of a fixed rate and a fixed delay around a timer that oversleeps",
+        () -> "fixed rate " + sendsPerWake(true) + " | fixed delay " + sendsPerWake(false));
+    runAtRate("SCH-FR-02 at a fixed rate: a repetition cancelled during the initial delay sends nothing",
+        CASES.get("SCH-FD-02 a repetition cancelled during the initial delay sends nothing"));
+    runAtRate("SCH-FR-03 at a fixed rate: an initial delay of zero sends at once, and the repetition can still be cancelled",
+        CASES.get("SCH-FD-03 an initial delay of zero sends at once, and the repetition can still be cancelled"));
+    runAtRate("SCH-FR-04 at a fixed rate: the interval is checked as the delay of a fixed-delay repetition",
+        CASES.get("SCH-FD-04 the delay must be positive and within the reach of the wheel, and is checked before the initial delay"));
+    runAtRate("SCH-FR-05 at a fixed rate: a repetition cancelled after the initial delay has sent once and sends no more", () -> {
+      try (Env e = new Env("sch")) {
+        Cancellable c = e.repeat(90 * MS, 1000 * MS, e.target, "tick", ActorRef.noSender());
+        String first = e.next(), state = state(c);
+        e.once(1500 * MS, e.target, "marker", ActorRef.noSender());
+        return first + " | " + state + " | next=" + e.next();
+      }
+    });
+    runAtRate("SCH-FR-06 at a fixed rate: a target that stops between two sends gets one more and the repetition ends uncancelled",
+        CASES.get("SCH-FD-06 a target that stops between two sends gets one more, a dead letter, and the repetition ends uncancelled"));
+    run("SCH-CA-01 Cancellable.alreadyCancelled is cancelled, and cancelling it never succeeds", () -> {
+      Cancellable c = Cancellable$.MODULE$.alreadyCancelled();
+      return "isCancelled=" + c.isCancelled() + " " + state(c);
+    });
   }
 }
