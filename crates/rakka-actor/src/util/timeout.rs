@@ -53,6 +53,21 @@ impl Timeout {
 /// - whole seconds only: `FiniteDuration(seconds, SECONDS)`, which fails its range requirement;
 /// - seconds and nanos: `seconds * 1e9 + nanos` must fit a `Long`, else `IllegalArgumentException`
 ///   "Java duration PT…S cannot be expressed as a Scala duration".
+///
+/// `std::time::Duration` is unsigned, so no negative duration reaches this conversion:
+///
+/// ```
+/// use rakka_actor::util::Timeout;
+/// assert!(Timeout::try_from(std::time::Duration::from_secs(1)).is_ok());
+/// ```
+///
+/// ```compile_fail,E0600
+/// use rakka_actor::util::Timeout;
+/// assert!(Timeout::try_from(std::time::Duration::from_secs(-1)).is_ok());
+/// ```
+///
+/// This says nothing about [`Timeout::new`] and [`Timeout::of`]: they take signed lengths and do not apply every
+/// rejection Pekko's `create` has for negative durations (Q-UTIL-30).
 impl TryFrom<Duration> for Timeout {
     type Error = IllegalArgumentError;
 

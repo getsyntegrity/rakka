@@ -1,0 +1,1 @@
+EB-25 sub a k; sub b k; on a unsub b k & sub c k; pub k; pub k

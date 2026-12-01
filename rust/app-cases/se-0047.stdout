@@ -1,0 +1,1 @@
+RESOLVE-unbound -> ERR NotSerializableException [No configured serialization-bindings for class [pilot.SerializationOracle$Unbound]]
