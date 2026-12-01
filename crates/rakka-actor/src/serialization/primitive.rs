@@ -12,7 +12,7 @@ use super::{
 };
 use crate::actor::props::AnyMessage;
 use crate::config::Config;
-use crate::util::byte_string::ByteString;
+use crate::util::byte_string::{ByteString, Charset};
 
 /// The five serializers differ in their class, their value and their codec.
 macro_rules! primitive_serializer {
@@ -185,7 +185,8 @@ impl Codec for String {
         Ok(Bytes::copy_from_slice(self.as_bytes()))
     }
     fn decode(bytes: Bytes) -> Result<Self, SerializationError> {
-        Ok(String::from_utf8_lossy(&bytes).into_owned())
+        // `new String(bytes, UTF_8)`: an encoded surrogate is one U+FFFD.
+        Ok(Charset::Utf8.decode(&bytes))
     }
     fn put(&self, buffer: &mut dyn BufMut, _order: ByteOrder) -> Result<(), SerializationError> {
         put_whole(buffer, self.as_bytes())
@@ -327,6 +328,12 @@ pub(super) mod tests {
         let read = serializer.from_binary(Bytes::from_static(&[b'a', 0xff]), None);
         let read = read.unwrap();
         assert_eq!(read.downcast_ref::<String>().unwrap(), "a\u{fffd}");
+        // Oracle case UTF8-eda080: an encoded surrogate is one replacement character.
+        let surrogate = serializer.from_binary(Bytes::from_static(&[0xed, 0xa0, 0x80]), None);
+        assert_eq!(
+            surrogate.unwrap().downcast_ref(),
+            Some(&"\u{fffd}".to_owned())
+        );
         assert!(serializer.to_binary(&1_i32).is_err());
     }
 
