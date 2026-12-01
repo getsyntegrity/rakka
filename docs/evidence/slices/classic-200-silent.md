@@ -39,3 +39,26 @@ compiles. Consumers in the repository: three tests, updated. Behaviour changes: 
 reads no configuration.
 
 Mutants registered, not run: `create-by-name-reads-no-configuration`, `unreadable-application-conf-is-empty`.
+
+## 3: the default dispatcher comes from the configuration (AC-DSP-003, AC-DSP-005, AC-DSP-009, `partial`)
+
+| Clause | Pekko | Rakka | Tests | Cases |
+|---|---|---|---|---|
+| fork-join size is `ceil(processors * factor)` within min and max | `dispatch/ThreadPoolBuilder.scala:51-52` | `dispatch/configured.rs` | `dispatch::configured::tests` | `si-default-dispatcher` |
+| fixed and scaled thread-pool sizes | `dispatch/AbstractDispatcher.scala:572-583` | same | same | `si-default-dispatcher` |
+| `throughput`, `throughput-deadline-time`, `mailbox-requirement` | `dispatch/AbstractDispatcher.scala:371-374` | `actor/system_from_config.rs` | same | `si-default-dispatcher` (throughput) |
+
+RED: `cargo test -p rakka-actor --test recorded_pekko silent` before the change: `running=6` three times and
+`a1 a2 a3 a4 b1 b2 b3 b4` where Pekko 2.0.0 has `running=2/3/4` and `a1 b1 a2 b2 ..`.
+
+Explicit failures (temporary, `ConfigurationException`, closes nothing): `type` other than `Dispatcher`, executors
+other than the two above, a positive `task-queue-size`, an unknown `mailbox-requirement`, a pool without threads.
+Not read: `shutdown-timeout`, `attempt-teamwork`, keep-alive and the other executor tuning keys;
+`pekko.actor.internal-dispatcher` (four fixed threads).
+
+Behaviour change: a system made by `create` or `create_from_config` has `ceil(processors)` threads between 8 and 64
+(before: always 8). No API change.
+
+Mutants registered, not run: `configured-parallelism-is-ignored`, `configured-throughput-is-ignored`.
+
+The parity harness and the recorded case `si-default-dispatcher` follow in the next branch.

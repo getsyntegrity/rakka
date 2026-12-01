@@ -3230,6 +3230,16 @@ MUTANTS = {
         'Err(e) if e.kind() == std::io::ErrorKind::NotFound => Config::empty(),',
         'Err(e) if e.kind() != std::io::ErrorKind::NotFound => Config::empty(),',
         'an application.conf that cannot be read is taken as empty (classic_system_loads_application_config)'),
+    'configured-parallelism-is-ignored': (
+        'src/actor/system_from_config.rs',
+        'parallelism: dispatcher.parallelism,',
+        'parallelism: runtime.parallelism,',
+        'create_from_config keeps eight threads whatever the dispatcher asks for (si-default-dispatcher)'),
+    'configured-throughput-is-ignored': (
+        'src/actor/system_from_config.rs',
+        'throughput: dispatcher.throughput,',
+        'throughput: runtime.throughput,',
+        'create_from_config keeps the throughput of five (si-default-dispatcher)'),
     'system-actor-is-made-under-user': (
         'src/actor/system.rs',
         '.system_guardian\n            .get()\n            .expect("initialised")\n            .attach_child',
