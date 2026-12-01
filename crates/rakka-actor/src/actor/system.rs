@@ -9,7 +9,7 @@ use std::sync::{Arc, Condvar, Mutex, OnceLock, Weak};
 use std::time::Duration;
 
 use crate::actor::actor_ref::{ActorRef, InternalActorRef};
-use crate::actor::cell::{ActorCell, LocalActorRef};
+use crate::actor::cell::{ActorCell, DEFAULT_DISPATCHER_ID, LocalActorRef};
 use crate::actor::props::{Actor, ActorContext, ActorIdentity, AnyMessage, Identify, Props};
 use crate::actor::scheduler::{ParkWaiter, Scheduler, TimerHooks, Waiter};
 use crate::actor::selection::ActorSelection;
@@ -177,6 +177,14 @@ fn tell_no_such_actor(identify: &Identify, asker: &ActorRef, reply_sender: Optio
         actor_ref: None,
     };
     asker.tell_any(Arc::new(identity), reply_sender);
+}
+
+/// The system did not get the threads of `dispatcher` (Pekko throws an `OutOfMemoryError` of the JVM here).
+fn no_threads(dispatcher: &str, error: &std::io::Error) -> ActorError {
+    ActorError::new(
+        ErrorClass::Configuration,
+        format!("cannot create the threads of dispatcher [{dispatcher}]: {error}"),
+    )
 }
 
 /// The system name must match `^[a-zA-Z0-9][a-zA-Z0-9-_]*$`.
@@ -559,11 +567,13 @@ impl ActorSystem {
         let turn_policy = TurnPolicy::new(settings.throughput, settings.throughput_deadline_time);
         let dispatcher = match executor {
             Some(executor) => Dispatcher::with_executor(executor, turn_policy, clock.clone()),
-            None => Dispatcher::start_with(name, settings.parallelism, turn_policy, clock.clone()),
+            None => Dispatcher::start_with(name, settings.parallelism, turn_policy, clock.clone())
+                .map_err(|e| no_threads(DEFAULT_DISPATCHER_ID, &e))?,
         };
         let events = EventStream::new();
-        let internal_dispatcher =
-            Dispatcher::start_with(&format!("{name}-internal"), 4, turn_policy, clock.clone());
+        let internal = format!("{name}-internal");
+        let internal_dispatcher = Dispatcher::start_with(&internal, 4, turn_policy, clock.clone())
+            .map_err(|e| no_threads("pekko.actor.internal-dispatcher", &e))?;
         let scheduler = Arc::new(Scheduler::start(
             name,
             dispatcher.clone(),

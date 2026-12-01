@@ -2,7 +2,6 @@
 //! The dispatcher's own pool: what any change of its queue has to keep. No actors: tasks only.
 
 use crate::dispatch::dispatcher::{Executor, Rejected, RunQueue, ThreadPool};
-use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Barrier};
 use std::time::{Duration, Instant};
@@ -180,20 +179,18 @@ fn every_task_of_many_producers_runs() {
 fn a_failed_spawn_ends_the_workers_already_started() {
     let (ended, first_ended) = channel();
     let mut threads_left = 1;
-    let started = catch_unwind(AssertUnwindSafe(|| {
-        ThreadPool::start_spawning("partial", 2, |_thread, work| {
-            if threads_left == 0 {
-                return Err(std::io::Error::other("no more threads"));
-            }
-            threads_left -= 1;
-            let ended = ended.clone();
-            std::thread::spawn(move || {
-                work();
-                ended.send(()).unwrap();
-            });
-            Ok(())
-        })
-    }));
+    let started = ThreadPool::start_spawning("partial", 2, |_thread, work| {
+        if threads_left == 0 {
+            return Err(std::io::Error::other("no more threads"));
+        }
+        threads_left -= 1;
+        let ended = ended.clone();
+        std::thread::spawn(move || {
+            work();
+            ended.send(()).unwrap();
+        });
+        Ok(())
+    });
     assert!(started.is_err());
     assert_eq!(first_ended.recv_timeout(LIMIT), Ok(()));
 }
