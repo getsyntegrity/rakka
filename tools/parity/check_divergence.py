@@ -3838,6 +3838,8 @@ def prepare_scratch_workspace(ws):
     authoritative_lock = os.path.join(ROOT, "Cargo.lock")
     if not os.path.exists(authoritative_lock):
         return None, "the authoritative Cargo.lock is missing: no mutant is built without it"
+    if not os.path.isdir(os.path.join(ROOT, "cases")):
+        return None, "the cases directory is missing: the crate includes files from it, no mutant is built without it"
     shutil.copytree(CRATE, work, ignore=shutil.ignore_patterns("target"))
     shutil.copy(authoritative_lock, os.path.join(ws, "Cargo.lock"))      # the same resolution as the real tree, never a fresh one
     shutil.copy(os.path.join(ROOT, "Cargo.toml"), os.path.join(ws, "Cargo.toml"))
@@ -3845,7 +3847,23 @@ def prepare_scratch_workspace(ws):
     rootm = re.sub(r'(?s)^.*?\[workspace\]', '[workspace]', rootm)
     rootm = rootm.replace('members = [".", "crates/rakka-actor", "crates/rakka-actor-typed"]', 'members = ["rakka-actor"]')
     open(os.path.join(ws, "Cargo.toml"), "w").write(rootm)
+    stage_corpus(os.path.dirname(ws))
     return work, None
+
+
+def stage_corpus(scratch):
+    """The crate reaches outside itself through `../../cases/...` (`include_str!`, `CARGO_MANIFEST_DIR`): a scratch tree needs `cases/` next to its workspaces, as the repository has it
+    next to `crates/`. One copy of the baseline files per scratch directory (files read-only, which stops an accidental write, not a deliberate one), shared by its mutants; a link would make the build depend on the main checkout."""
+    staged = os.path.join(scratch, "cases")
+    if os.path.exists(staged):
+        return
+    partial = staged + ".partial"
+    shutil.rmtree(partial, ignore_errors=True)
+    shutil.copytree(os.path.join(ROOT, "cases"), partial)
+    for directory, _subdirectories, names in os.walk(partial):
+        for name in names:
+            os.chmod(os.path.join(directory, name), 0o444)
+    os.rename(partial, staged)
 
 
 def run_mutant(scratch, name, rel, old, new, why):
@@ -3862,11 +3880,6 @@ def run_mutant(scratch, name, rel, old, new, why):
         return PATCH_ERROR, None, None, "patch did not change the file"
     print("".join(difflib.unified_diff(src.splitlines(True), patched.splitlines(True), f"a/rakka-actor/{rel}", f"b/rakka-actor/{rel}")))
     if name in UNIT_MUTANTS:
-        # the in-crate twins read the oracle golden through a relative `include_str!` that leaves the crate: give the scratch tree the same layout
-        golden = os.path.join(scratch, "cases", "oracle-only")
-        os.makedirs(golden, exist_ok=True)
-        for golden_file in ("mailbox.golden", "nonblocking-bounded-mailbox.golden", "child-reservation.golden"):
-            shutil.copy(os.path.join(ROOT, "cases", "oracle-only", golden_file), golden)
         return run_unit_mutant(scratch, name, work)
     try:
         b = sh(hermetic(["cargo", "build", "--release", "--manifest-path", os.path.join(work, "Cargo.toml"),
