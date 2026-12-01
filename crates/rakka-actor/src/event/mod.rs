@@ -58,7 +58,8 @@ pub struct UnhandledMessage {
     pub recipient: ActorRef,
 }
 
-/// `org.apache.pekko.actor.Dropped`: a message discarded on purpose. Whoever discards it tells this to a reference; told
+/// `org.apache.pekko.actor.Dropped`: a message discarded on purpose (a full queue, a router without routees); one of the
+/// `AllDeadLetters`. Whoever discards it publishes it ([`EventStream::publish_dropped`]) or tells it to a reference; told
 /// to `deadLetters` it is published as a [`DeadLetter`] that carries it.
 #[derive(Clone)]
 pub struct Dropped {
@@ -116,10 +117,12 @@ pub enum Channel {
     DeadLetter,
     /// Subscribes to [`SuppressedDeadLetter`] events.
     SuppressedDeadLetter,
-    /// Subscribes to `AllDeadLetters`: [`DeadLetter`], [`SuppressedDeadLetter`] and [`UnhandledMessage`] events.
+    /// Subscribes to `AllDeadLetters`: [`DeadLetter`], [`SuppressedDeadLetter`], [`UnhandledMessage`] and [`Dropped`] events.
     AllDeadLetters,
     /// Subscribes to [`UnhandledMessage`] events.
     UnhandledMessage,
+    /// Subscribes to [`Dropped`] events.
+    Dropped,
     /// Subscribes to [`ErrorEvent`] events.
     Error,
     /// Subscribes to [`WarningEvent`] events.
@@ -213,6 +216,12 @@ impl EventStream {
 
     pub(crate) fn publish_suppressed_dead_letter(&self, d: SuppressedDeadLetter) {
         let channels = [Channel::SuppressedDeadLetter, Channel::AllDeadLetters];
+        self.deliver(&channels, Arc::new(d));
+    }
+
+    /// `eventStream.publish(Dropped(..))`: whatever discards a message on purpose reports it here.
+    pub fn publish_dropped(&self, d: Dropped) {
+        let channels = [Channel::Dropped, Channel::AllDeadLetters];
         self.deliver(&channels, Arc::new(d));
     }
 

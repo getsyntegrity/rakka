@@ -3407,6 +3407,11 @@ MUTANTS = {
         'if !(LogLevel::ERROR..=LogLevel::DEBUG).contains(&level) {',
         'if false && !(LogLevel::ERROR..=LogLevel::DEBUG).contains(&level) {',
         'notifyLog of an unsupported level does not throw (la-* LF-NOTIFY-UNSUPPORTED)'),
+    'dropped-messages-are-not-among-all-dead-letters': (
+        'src/event/mod.rs',
+        'let channels = [Channel::Dropped, Channel::AllDeadLetters];',
+        'let channels = [Channel::Dropped];',
+        'a subscriber of AllDeadLetters is not told the dropped messages (killed by tests/classic_dropped.rs)'),
     'unhandled-messages-are-not-among-all-dead-letters': (
         'src/event/mod.rs',
         'let channels = [Channel::UnhandledMessage, Channel::AllDeadLetters];',
