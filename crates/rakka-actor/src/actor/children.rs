@@ -373,6 +373,31 @@ mod tests {
         assert_eq!(recorded, observed);
     }
 
+    /// `removeChildAndGetStateChange` (`ChildrenContainer.scala:150-226`): while another child is still dying there is no
+    /// state change; the reason comes with the last one, and the container is normal again.
+    #[test]
+    fn the_reason_of_a_wait_comes_with_the_last_dying_child() {
+        let system = crate::actor::system::ActorSystem::create("last-dying").unwrap();
+        let children = [system.dead_letters(), system.0.root_guardian()];
+        let mut container = Children::Empty;
+        for child in &children {
+            container.add(child.path().name(), child.clone());
+            container.shall_die(child);
+        }
+        assert!(container.set_recreation_reason());
+        assert!(container.remove(&children[0]).is_none());
+        assert!(matches!(
+            container.remove(&children[1]),
+            Some(SuspendReason::Recreation)
+        ));
+        assert!(matches!(container, Children::Empty));
+        system
+            .terminate()
+            .wait(std::time::Duration::from_secs(10))
+            .unwrap()
+            .expect("terminated normally");
+    }
+
     /// `children` and `getByName` see only `ChildRestartStats` (`ChildrenContainer.scala:69-73`, `Children.scala:53-56`).
     #[test]
     fn a_reserved_name_is_not_a_child() {
