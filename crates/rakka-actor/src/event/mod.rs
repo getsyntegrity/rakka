@@ -6,6 +6,10 @@
 mod bus;
 pub use bus::{EventBus, ScanningBus, ScanningClassification, compare_actor_subscribers};
 
+mod logging;
+
+pub use logging::{LogLevel, LoggingAdapter, format_log_template};
+
 use std::any::{Any, TypeId};
 use std::cell::Cell;
 use std::collections::HashSet;
