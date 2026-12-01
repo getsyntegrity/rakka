@@ -5,9 +5,11 @@
 use std::error::Error;
 use std::fmt;
 
+use crate::actor::cell::DEFAULT_DISPATCHER_ID;
 use crate::actor::system::{self, ActorSystem, check_name};
 use crate::actor::{ActorError, DeployerError};
 use crate::config::{Config, Settings, SettingsError, amend_slf4j_config};
+use crate::dispatch::configured::{available_processors, read_dispatcher};
 
 /// Why [`ActorSystem::create_from_config`] did not create the system.
 #[derive(Clone, Debug)]
@@ -48,6 +50,22 @@ impl fmt::Display for CreateError {
 
 impl Error for CreateError {}
 
+/// `runtime` with what `pekko.actor.default-dispatcher` asks for.
+fn with_default_dispatcher(
+    runtime: system::Settings,
+    settings: &Settings,
+) -> Result<system::Settings, SettingsError> {
+    let section = settings.config().get_config(DEFAULT_DISPATCHER_ID)?;
+    let dispatcher = read_dispatcher(DEFAULT_DISPATCHER_ID, &section, available_processors())?;
+    Ok(system::Settings {
+        parallelism: dispatcher.parallelism,
+        throughput: dispatcher.throughput,
+        throughput_deadline_time: dispatcher.throughput_deadline_time,
+        mailbox_requirement: dispatcher.mailbox_requirement,
+        ..runtime
+    })
+}
+
 impl ActorSystem {
     /// `ActorSystem(name)`: [`create_from_config`](Self::create_from_config) over what [`Config::load`] reads, that is
     /// `application.conf` of the working directory (none is an empty one) over the embedded reference configuration. A
@@ -66,8 +84,13 @@ impl ActorSystem {
     /// `ActorSystem(name, config)`: `config` over the reference configuration, amended by `amendSlf4jConfig`, read by
     /// `ActorSystem.Settings` and then by the runtime settings and the deployer. The first error stops the creation.
     ///
-    /// rakka has no `Slf4jLogger`, so it is not on the classpath of `amendSlf4jConfig`. The dispatcher's keys are not
-    /// read yet ([`Settings::from_config`](crate::actor::system::Settings::from_config)).
+    /// The default dispatcher takes its pool size, `throughput`, `throughput-deadline-time` and `mailbox-requirement`
+    /// from `pekko.actor.default-dispatcher`; a `type`, `executor`, bounded task queue or requirement that rakka cannot
+    /// give is a `ConfigurationException`. `shutdown-timeout`, `attempt-teamwork` and the other tuning keys of the
+    /// executors are not read, nor is `pekko.actor.internal-dispatcher` (the guardians run on four threads of their own,
+    /// with the turn limits of the default dispatcher).
+    ///
+    /// rakka has no `Slf4jLogger`, so it is not on the classpath of `amendSlf4jConfig`.
     ///
     /// Limits: nothing resolves these names yet, so configurations Pekko rejects at start-up are accepted:
     /// `pekko.actor.provider = remote` (or another provider; the system is local) and class names that do not exist in
@@ -82,6 +105,7 @@ impl ActorSystem {
             amend_slf4j_config(&config, |_| false).map_err(|e| CreateError::Settings(e.into()))?;
         let settings = Settings::new(name, config).map_err(CreateError::Settings)?;
         let runtime = system::Settings::from_config(&settings).map_err(CreateError::Deployer)?;
+        let runtime = with_default_dispatcher(runtime, &settings).map_err(CreateError::Settings)?;
         let system = Self::create_with_settings(name, runtime).map_err(CreateError::Actor)?;
         // No other handle of the system exists yet, so this is the only write.
         system.0.config_settings.get_or_init(|| Box::new(settings));

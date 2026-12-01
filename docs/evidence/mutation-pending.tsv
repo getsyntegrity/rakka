@@ -228,3 +228,4 @@ slice/classic-200-supervision-b-16	-	554	a-cleared-behavior-stack-runs-receive	n
 slice/classic-200-serialization-11	-	538	serializer-bindings-put-supertypes-first; serializer-long-array-is-big-endian; serializer-unused-manifest-is-resolved; deserialization-nesting-limit-off-by-one	none	538 not run (Q-X-23); new module and corpus (se-0001..se-0061)	PENDING
 slice/classic-200-silent-7	-	543	watch-of-a-missed-selection-is-ignored	none	543 not run (Q-X-23); selection.rs changed	PENDING
 slice/classic-200-silent-8	-	545	create-by-name-reads-no-configuration; unreadable-application-conf-is-empty	none	545 not run (Q-X-23); system.rs, system_from_config.rs, config/mod.rs changed	PENDING
+slice/classic-200-silent-9	-	547	configured-parallelism-is-ignored; configured-throughput-is-ignored	none	547 not run (Q-X-23); system.rs (doc), system_from_config.rs, new dispatch/configured.rs	PENDING
