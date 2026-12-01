@@ -16,14 +16,18 @@ const WAIT: Duration = Duration::from_secs(10);
 
 /// The lines of one run.
 #[derive(Clone, Default)]
-struct Log(Arc<Mutex<Vec<String>>>);
+pub struct Log(Arc<Mutex<Vec<String>>>);
 
 impl Log {
-    fn line(&self, line: impl Into<String>) {
+    pub fn len(&self) -> usize {
+        self.0.lock().unwrap().len()
+    }
+
+    pub fn line(&self, line: impl Into<String>) {
         self.0.lock().unwrap().push(line.into());
     }
 
-    fn await_lines(&self, count: usize) -> Result<(), String> {
+    pub fn await_lines(&self, count: usize) -> Result<(), String> {
         let deadline = Instant::now() + WAIT;
         while self.0.lock().unwrap().len() < count {
             if Instant::now() > deadline {
@@ -35,12 +39,12 @@ impl Log {
     }
 }
 
-fn terminate(system: &ActorSystem) -> Result<(), String> {
+pub fn terminate(system: &ActorSystem) -> Result<(), String> {
     let ended = system.terminate().wait(WAIT).ok_or("not terminated")?;
     ended.map(drop).map_err(|cause| cause.to_string())
 }
 
-fn path(actor: &ActorRef) -> String {
+pub fn path(actor: &ActorRef) -> String {
     actor.path().to_string_without_address()
 }
 
@@ -193,7 +197,7 @@ impl Actor for Reporter {
     }
 }
 
-fn configured(name: &str, config: &str) -> Result<ActorSystem, String> {
+pub fn configured(name: &str, config: &str) -> Result<ActorSystem, String> {
     let config = Config::parse_string(config).map_err(|e| e.to_string())?;
     ActorSystem::create_from_config(name, config).map_err(|e| e.to_string())
 }
@@ -276,7 +280,7 @@ fn default_dispatcher_config(log: &Log) -> Result<(), String> {
     throughput(log, 3)
 }
 
-const BOUNDED_ONE: &str =
+pub const BOUNDED_ONE: &str =
     "mailbox-type = \"org.apache.pekko.dispatch.NonBlockingBoundedMailbox\", mailbox-capacity = 1";
 
 /// Records the text of every dead letter.
@@ -293,7 +297,7 @@ impl Actor for DeadTexts {
     }
 }
 
-fn dead_texts(system: &ActorSystem) -> Result<Log, String> {
+pub fn dead_texts(system: &ActorSystem) -> Result<Log, String> {
     let dead = Log::default();
     let recorded = dead.clone();
     let props = Props::new(move || DeadTexts(recorded.clone()));
@@ -327,7 +331,7 @@ fn await_dead_letters(system: &ActorSystem, dead: &Log) -> Result<(), String> {
 }
 
 /// Holds the new actor on its first message, sends it `more` and returns what its mailbox did not take.
-fn overflow(
+pub fn overflow(
     system: &ActorSystem,
     dead: &Log,
     name: &str,
@@ -513,6 +517,7 @@ pub fn run(input: &str) -> Result<String, String> {
         "configured-mailboxes" => configured_mailboxes(&log)?,
         "required-queue" => required_queue(&log)?,
         "provider-selection" => provider_selection(&log)?,
+        "deployment-dispatcher" => crate::silent_deployment_cases::run(&log)?,
         "create-loads-application-config" => create_loads_application_config(&log)?,
         other => return Err(format!("unknown scenario {other}")),
     }

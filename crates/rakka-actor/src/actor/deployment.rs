@@ -3,13 +3,15 @@
 
 use std::sync::Arc;
 
+use crate::actor::ActorPath;
 use crate::actor::cell::DEFAULT_DISPATCHER_ID;
-use crate::actor::deploy::Deploy;
+use crate::actor::deploy::{Deploy, RouterConfig};
 use crate::actor::system::{ActorSystem, SystemInner};
 use crate::config::Config;
 use crate::dispatch::dispatcher::Dispatcher;
 use crate::dispatch::dispatchers::{DispatcherError, Found, names_mailbox_type};
 use crate::dispatch::queue_semantics::MessageQueueSemantics;
+use crate::event::WarningEvent;
 
 /// `Deploy.DispatcherSameAsParent`.
 const SAME_AS_PARENT: &str = "..";
@@ -38,6 +40,31 @@ pub(crate) fn dispatcher_id(
         }
         other => other,
     }
+}
+
+/// `pekko.actor.debug.router-misconfiguration`: warns that the deployment of an actor names a router. Props cannot
+/// declare one in rakka, and an actor whose props declare none is a plain actor in Pekko too, whatever its deployment
+/// says (`ActorRefProvider.scala:672-680`).
+pub(crate) fn warn_about_ignored_router(
+    system: &SystemInner,
+    path: &ActorPath,
+    deploy: Option<&Deploy>,
+) {
+    let asked = system
+        .config_settings
+        .get()
+        .is_some_and(|settings| settings.debug_router_misconfiguration);
+    if !asked || deploy.is_none_or(|deploy| *deploy.router_config() == RouterConfig::NoRouter) {
+        return;
+    }
+    system.events.publish_warning(WarningEvent {
+        log_source: "LocalActorRefProvider".to_owned(),
+        log_class: "org.apache.pekko.actor.LocalActorRefProvider".to_owned(),
+        message: Some(format!(
+            "Configuration says that [{path}] should be a router, but code disagrees. Remove the config or add a \
+             routerConfig to its Props."
+        )),
+    });
 }
 
 /// The dispatcher `id` names in `system`. One made now is shut down when the system terminates.

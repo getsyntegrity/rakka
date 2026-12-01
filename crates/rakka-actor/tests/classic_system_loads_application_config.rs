@@ -6,6 +6,9 @@
 #[path = "../examples/classic-parity/silent_cases.rs"]
 #[allow(dead_code)]
 mod silent_cases;
+#[path = "../examples/classic-parity/silent_deployment_cases.rs"]
+#[allow(dead_code)]
+mod silent_deployment_cases;
 
 #[test]
 fn create_reads_application_conf_as_pekko_does() {
