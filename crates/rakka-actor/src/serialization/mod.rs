@@ -6,6 +6,11 @@
 
 mod error;
 mod message_types;
+mod serializer;
 
 pub use error::SerializationError;
 pub use message_types::MessageTypes;
+pub use serializer::{
+    ByteBufferSerializer, ByteOrder, Serializer, SerializerWithStringManifest, StringManifest,
+    identifier_from_config, manifest_for,
+};
