@@ -19,6 +19,7 @@ mod deploy_cases;
 mod deployer_cases;
 mod deployer_settings_cases;
 mod dynamic_access_cases;
+mod event_bus_cases;
 mod fronteras_cases;
 mod guardian_strategies;
 mod hooked;
@@ -26,6 +27,7 @@ mod json;
 mod lifecycle_cases;
 mod lifecycle_context_cases;
 mod lifecycle_system_cases;
+mod logging_adapter_cases;
 mod mailbox_cases;
 mod path_address_cases;
 mod path_case;
@@ -33,9 +35,14 @@ mod provider_selection_cases;
 mod refusing;
 mod scenario;
 mod scheduler_cases;
+mod serialization_cases;
 mod silent_cases;
 mod structures_cases;
+mod supervision_cases;
+mod supervision_hooks_cases;
+mod supervision_hooks_children_cases;
 mod text_escape;
+mod unhandled_forwarder_cases;
 mod util_core_cases;
 mod wildcard_winners;
 mod xorshift;
@@ -152,6 +159,15 @@ fn main() -> ExitCode {
                 return ExitCode::from(2);
             }
         },
+        "supervision" => match supervision_cases::run(&input) {
+            Ok(line) => {
+                writeln!(out, "{line}").ok();
+            }
+            Err(e) => {
+                eprintln!("{e}");
+                return ExitCode::from(2);
+            }
+        },
         "scenario" => match scenario::run(&input) {
             Ok(trace) => {
                 writeln!(out, "{trace}").ok();
@@ -199,6 +215,10 @@ fn main() -> ExitCode {
         "config-origin-case" => {
             return oracle_case(&mut out, &input, config_origin_cases::rust_lines());
         }
+        "serialization-ids" => print_ids(&mut out, serialization_cases::rust_lines()),
+        "serialization-case" => {
+            return oracle_case(&mut out, &input, serialization_cases::rust_lines());
+        }
         "dynamic-access-ids" => print_ids(&mut out, dynamic_access_cases::rust_lines()),
         "dynamic-access-all" => {
             for (_, line) in dynamic_access_cases::rust_lines() {
@@ -207,6 +227,15 @@ fn main() -> ExitCode {
         }
         "dynamic-access-case" => {
             return oracle_case(&mut out, &input, dynamic_access_cases::rust_lines());
+        }
+        "unhandled-forwarder-case" => {
+            return oracle_case_for(&mut out, &input, |id| {
+                unhandled_forwarder_cases::rust_lines_where(|case| case == id)
+            });
+        }
+        "logging-adapter-ids" => print_ids(&mut out, logging_adapter_cases::rust_lines()),
+        "logging-adapter-case" => {
+            return oracle_case(&mut out, &input, logging_adapter_cases::rust_lines());
         }
         "provider-selection-ids" => print_ids(&mut out, provider_selection_cases::rust_lines()),
         "provider-selection-all" => {
@@ -240,6 +269,8 @@ fn main() -> ExitCode {
             }
         }
         "deployer-case" => return oracle_case(&mut out, &input, deployer_cases::rust_lines()),
+        "event-bus-ids" => print_ids(&mut out, event_bus_cases::rust_lines()),
+        "event-bus-case" => return oracle_case(&mut out, &input, event_bus_cases::rust_lines()),
         "scheduler-ids" => print_ids(&mut out, scheduler_cases::rust_ids()),
         "scheduler-case" => {
             return oracle_case_for(&mut out, &input, |wanted| {

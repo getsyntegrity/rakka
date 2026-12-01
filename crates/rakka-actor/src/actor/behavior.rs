@@ -132,6 +132,11 @@ pub(crate) struct BehaviorStack {
 pub(crate) struct NoActorYet;
 
 impl BehaviorStack {
+    /// `emptyBehaviorStack`: no instance was made yet, or its fields were cleared.
+    pub(crate) fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
     /// The behavior to run; `None` for the actor's own `receive`.
     pub(crate) fn current(&self) -> Option<Behavior> {
         match self.entries.last() {
