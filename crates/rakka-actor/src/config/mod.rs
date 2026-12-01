@@ -318,14 +318,34 @@ fn bad_value(v: &Val, path: &str, msg: &str) -> ConfigError {
     )
 }
 
+/// The number a getter reads from `v`: a number of the document, or a string that holds one.
+fn number_value(v: &Val) -> Option<model::NumRepr> {
+    match &v.kind {
+        // a whole number written with a fraction or an exponent is a `long` (`-0.0` is `0`)
+        Kind::Num(n) => Some(match n.repr {
+            model::NumRepr::Float(f) if (f as i64) as f64 == f => model::NumRepr::Int(f as i64),
+            repr => repr,
+        }),
+        Kind::Str(s) => units::number_from_text(s),
+        _ => None,
+    }
+}
+
+/// `longValue`: a double is truncated and saturates, and NaN is 0.
+fn long_value(number: model::NumRepr) -> i64 {
+    match number {
+        model::NumRepr::Int(i) => i,
+        model::NumRepr::Float(f) => f as i64,
+    }
+}
+
 /// A number that does not fit the `int` of `getInt` and `getIntList`.
-fn out_of_int_range(v: &Val, path: &str, number: &Number) -> ConfigError {
+fn out_of_int_range(v: &Val, path: &str, number: i64) -> ConfigError {
     ConfigError::new(
         ConfigErrorKind::WrongType,
         format!(
             "{}: {path} has type out-of-range value {} rather than 32-bit integer",
-            v.origin,
-            number.text()
+            v.origin, number
         ),
     )
 }
@@ -580,36 +600,27 @@ impl Config {
     /// `getInt`.
     pub fn get_int(&self, path: &str) -> Result<i32, ConfigError> {
         let v = self.get_val(path, "NUMBER")?;
-        let n = self.number_of(&v, path)?;
-        let long = match n.repr {
-            model::NumRepr::Int(i) => i,
-            model::NumRepr::Float(f) => f as i64,
-        };
-        i32::try_from(long).map_err(|_| out_of_int_range(&v, path, &n))
+        let long = long_value(self.number_of(&v, path)?);
+        i32::try_from(long).map_err(|_| out_of_int_range(&v, path, long))
     }
 
     /// `getLong`.
     pub fn get_long(&self, path: &str) -> Result<i64, ConfigError> {
         let v = self.get_val(path, "NUMBER")?;
-        let n = self.number_of(&v, path)?;
-        Ok(match n.repr {
-            model::NumRepr::Int(i) => i,
-            model::NumRepr::Float(f) => f as i64,
-        })
+        Ok(long_value(self.number_of(&v, path)?))
     }
 
     /// `getDouble`.
     pub fn get_double(&self, path: &str) -> Result<f64, ConfigError> {
         let v = self.get_val(path, "NUMBER")?;
-        Ok(self.number_of(&v, path)?.as_f64())
+        Ok(match self.number_of(&v, path)? {
+            model::NumRepr::Int(i) => i as f64,
+            model::NumRepr::Float(f) => f,
+        })
     }
 
-    fn number_of(&self, v: &Val, path: &str) -> Result<Number, ConfigError> {
-        match &v.kind {
-            Kind::Num(n) => Ok(n.clone()),
-            Kind::Str(s) => Number::parse(s.trim()).ok_or_else(|| wrong_type(v, path, "NUMBER")),
-            _ => Err(wrong_type(v, path, "NUMBER")),
-        }
+    fn number_of(&self, v: &Val, path: &str) -> Result<model::NumRepr, ConfigError> {
+        number_value(v).ok_or_else(|| wrong_type(v, path, "NUMBER"))
     }
 
     /// `getBoolean`: `true`/`yes`/`on` and `false`/`no`/`off`, quoted or not.
@@ -630,16 +641,35 @@ impl Config {
         units::parse_duration(&text, unit).map_err(|m| bad_value(&v, path, &m))
     }
 
-    /// `getBytes`.
+    /// `getBytes`: a number, or a string that holds one, is read like `getLong` reads it (truncated and saturated at the
+    /// limits of a `long`); any other string is a number with a unit, which must fit a `long` exactly.
     pub fn get_bytes(&self, path: &str) -> Result<i64, ConfigError> {
-        let v = self.get_val(path, "STRING")?;
-        let text = scalar_text(&v).ok_or_else(|| wrong_type(&v, path, "STRING"))?;
-        units::parse_size(&text).map_err(|m| bad_value(&v, path, &m))
+        let (v, size) = self.size_of(path)?;
+        size.map_err(|e| bad_value(&v, path, &e.into_message()))
     }
 
-    /// `getMemorySize(path).toBytes`.
+    /// `getMemorySize(path).toBytes`: `get_bytes`, except that a size beyond a `long` is an
+    /// `IllegalArgumentException` without the origin and the path.
     pub fn get_memory_size(&self, path: &str) -> Result<i64, ConfigError> {
-        self.get_bytes(path)
+        let (v, size) = self.size_of(path)?;
+        size.map_err(|e| match e {
+            units::SizeError::BeyondLong(message) => {
+                ConfigError::new(ConfigErrorKind::IllegalArgument, message)
+            }
+            other => bad_value(&v, path, &other.into_message()),
+        })
+    }
+
+    fn size_of(&self, path: &str) -> Result<(Val, Result<i64, units::SizeError>), ConfigError> {
+        let v = self.get_val(path, "STRING")?;
+        let size = match number_value(&v) {
+            Some(number) => units::non_negative_size(long_value(number)),
+            None => {
+                let text = scalar_text(&v).ok_or_else(|| wrong_type(&v, path, "STRING"))?;
+                units::parse_size(&text)
+            }
+        };
+        Ok((v, size))
     }
 
     /// `ConfigOps.getMillisDuration` (AC-UTIL-002.4): whole milliseconds as a duration.
@@ -705,17 +735,10 @@ impl Config {
         self.list_vals(path)?
             .iter()
             .map(|v| {
-                let n = match &v.kind {
-                    Kind::Num(n) => Some(n.clone()),
-                    Kind::Str(s) => Number::parse(s.trim()),
-                    _ => None,
-                }
-                .ok_or_else(|| Config::list_error(v, path, "NUMBER"))?;
-                let long = match n.repr {
-                    model::NumRepr::Int(i) => i,
-                    model::NumRepr::Float(f) => f as i64,
-                };
-                i32::try_from(long).map_err(|_| out_of_int_range(v, path, &n))
+                let number =
+                    number_value(v).ok_or_else(|| Config::list_error(v, path, "NUMBER"))?;
+                let long = long_value(number);
+                i32::try_from(long).map_err(|_| out_of_int_range(v, path, long))
             })
             .collect()
     }
@@ -853,6 +876,7 @@ fn scalar_text(v: &Val) -> Option<String> {
 }
 
 /// `ConfigOps`-style check of `pekko.version` against the version this crate reports (AC-CFG-003, Q-CFG-5 (a)).
+#[doc(hidden)]
 pub fn check_pekko_version(config: &Config) -> Result<(), ConfigurationException> {
     let config_version = config
         .get_string("pekko.version")

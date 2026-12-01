@@ -1,0 +1,1 @@
+NEST-beyond-limit -> ERR NotSerializableException [Message exceeds the maximum deserialization nesting depth of [2]. Configure with 'pekko.actor.serialization-max-nesting-depth'.]

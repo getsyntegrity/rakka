@@ -1,0 +1,1 @@
+WRITE-bool-string -> ERR IllegalArgumentException [Non boolean flag: hello]

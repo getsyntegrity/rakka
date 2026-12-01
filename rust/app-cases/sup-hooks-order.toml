@@ -1,0 +1,4 @@
+bin.name = "classic-parity"
+args = ["supervision"]
+status.code = 0
+fs.sandbox = true

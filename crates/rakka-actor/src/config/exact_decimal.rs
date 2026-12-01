@@ -76,29 +76,6 @@ impl BigNatural {
         product
     }
 
-    fn times_ten(&mut self) {
-        let mut carry = 0u64;
-        for limb in &mut self.0 {
-            let cell = u64::from(*limb) * 10 + carry;
-            *limb = u32::try_from(cell % LIMB_BASE).expect("below 10^9");
-            carry = cell / LIMB_BASE;
-        }
-        if carry > 0 {
-            self.0.push(u32::try_from(carry).expect("below 10^9"));
-        }
-    }
-
-    /// Integer division by ten, dropping the remainder.
-    fn divide_by_ten(&mut self) {
-        let mut remainder = 0u64;
-        for limb in self.0.iter_mut().rev() {
-            let cell = remainder * LIMB_BASE + u64::from(*limb);
-            *limb = u32::try_from(cell / 10).expect("below 10^9");
-            remainder = cell % 10;
-        }
-        self.trim();
-    }
-
     pub(crate) fn to_decimal_string(&self) -> String {
         let mut limbs = self.0.iter().rev();
         match limbs.next() {
@@ -108,13 +85,14 @@ impl BigNatural {
     }
 }
 
-/// The most digits a literal's exponent may add before the literal is refused (Java would build the number; nothing
-/// real needs it, and it keeps the arithmetic bounded).
-const MAX_EXPONENT_SHIFT: usize = 10_000;
+/// The most zeros an exponent may add to a literal. Java goes further, until its numbers overflow; nothing real needs
+/// it, and it bounds the memory a configuration value can ask for.
+const MAX_ZEROS_ADDED: usize = 10_000_000;
 
-/// `|literal| * multiplier`, truncated toward zero, and whether the literal is negative; `None` if `literal` is not a
-/// `java.math.BigDecimal` literal (`[+-]?(digits[.digits*]|.digits)([eE][+-]?digits)?`) or its exponent is absurd.
-pub(crate) fn scaled_product(literal: &str, multiplier: u128) -> Option<(bool, BigNatural)> {
+/// The decimal digits of `|literal| * multiplier` truncated toward zero, and whether the literal is negative; `None`
+/// if `literal` is not a `java.math.BigDecimal` literal (`[+-]?(digits[.digits*]|.digits)([eE][+-]?digits)?`, the
+/// exponent and the resulting scale in the range of an `int`) or its exponent adds too many zeros.
+pub(crate) fn scaled_product(literal: &str, multiplier: u128) -> Option<(bool, String)> {
     let negative = literal.starts_with('-');
     let unsigned = literal.strip_prefix(['+', '-']).unwrap_or(literal);
     let (mantissa, exponent) = match unsigned.find(['e', 'E']) {
@@ -126,38 +104,27 @@ pub(crate) fn scaled_product(literal: &str, multiplier: u128) -> Option<(bool, B
     if integer.len() + fraction.len() == 0 || !all_digits(integer) || !all_digits(fraction) {
         return None;
     }
-    let exponent: i64 = match exponent {
+    let exponent: i32 = match exponent {
         None => 0,
-        Some(e) => {
-            let digits = e.strip_prefix(['+', '-']).unwrap_or(e);
-            if digits.is_empty() || !all_digits(digits) {
-                return None;
-            }
-            e.parse().ok()?
-        }
+        Some(e) => e.parse().ok()?,
     };
     // value = digits * 10^-scale
-    let scale = i64::try_from(fraction.len()).ok()? - exponent;
+    let scale = i32::try_from(i64::try_from(fraction.len()).ok()? - i64::from(exponent)).ok()?;
     let digits = BigNatural::from_decimal_digits(&format!("{integer}{fraction}"));
-    let mut product = digits.times(&BigNatural::from_u128(multiplier));
-    if product.is_zero() {
-        return Some((negative, product));
-    }
-    let shift = usize::try_from(scale.unsigned_abs()).ok()?;
-    if scale > 0 {
-        if shift > product.to_decimal_string().len() {
-            return Some((negative, BigNatural(Vec::new())));
-        }
-        for _ in 0..shift {
-            product.divide_by_ten();
-        }
-    } else {
-        if shift > MAX_EXPONENT_SHIFT {
+    let product = digits.times(&BigNatural::from_u128(multiplier));
+    let mut exact = product.to_decimal_string();
+    if !product.is_zero() {
+        let shift = usize::try_from(scale.unsigned_abs()).ok()?;
+        if scale > 0 {
+            exact.truncate(exact.len().saturating_sub(shift));
+            if exact.is_empty() {
+                exact.push('0');
+            }
+        } else if shift <= MAX_ZEROS_ADDED {
+            exact.extend(std::iter::repeat_n('0', shift));
+        } else {
             return None;
         }
-        for _ in 0..shift {
-            product.times_ten();
-        }
     }
-    Some((negative, product))
+    Some((negative, exact))
 }
