@@ -399,6 +399,22 @@ fn configured_mailboxes(log: &Log) -> Result<(), String> {
     }
 }
 
+fn provider(log: &Log, label: &str, name: &str, config: &str) -> Result<(), String> {
+    let config = Config::parse_string(config).map_err(|e| e.to_string())?;
+    match ActorSystem::create_from_config(name, config) {
+        // the only provider a rakka system has
+        Ok(system) => {
+            log.line(format!("{label}: created LocalActorRefProvider"));
+            terminate(&system)
+        }
+        Err(e) => {
+            let class = e.simple_class_name();
+            log.line(format!("{label}: {class}: {}", e.message()));
+            Ok(())
+        }
+    }
+}
+
 /// A reporter that requires a bounded queue.
 struct BoundedReporter(Reporter);
 
@@ -466,6 +482,25 @@ fn required_queue(log: &Log) -> Result<(), String> {
     }
 }
 
+fn provider_selection(log: &Log) -> Result<(), String> {
+    let key = "pekko.actor.provider = ";
+    let bad_path = "\npekko.actor.deployment.\"/a b\".dispatcher = x";
+    for value in [
+        "local",
+        "\"org.apache.pekko.actor.LocalActorRefProvider\"",
+        "remote",
+        "cluster",
+        "\"org.apache.pekko.remote.RemoteActorRefProvider\"",
+        "\"app.NoSuchProvider\"",
+    ] {
+        let label = value.replace('"', "");
+        provider(log, &label, "prov", &format!("{key}{value}"))?;
+    }
+    provider(log, "remote and a bad name", "a b", &format!("{key}remote"))?;
+    let config = format!("{key}remote{bad_path}");
+    provider(log, "remote and a bad deployment path", "prov", &config)
+}
+
 /// The scenarios that change the working directory: only a process of their own may run them.
 #[allow(dead_code)] // read by `recorded_pekko.rs`, not by the command line
 pub const NEEDS_OWN_PROCESS: &[&str] = &["create-loads-application-config"];
@@ -477,6 +512,7 @@ pub fn run(input: &str) -> Result<String, String> {
         "default-dispatcher-config" => default_dispatcher_config(&log)?,
         "configured-mailboxes" => configured_mailboxes(&log)?,
         "required-queue" => required_queue(&log)?,
+        "provider-selection" => provider_selection(&log)?,
         "create-loads-application-config" => create_loads_application_config(&log)?,
         other => return Err(format!("unknown scenario {other}")),
     }
