@@ -22,6 +22,7 @@ import org.apache.pekko.actor.Address;
  *   silent                   stdin = one scenario name (see SilentOracle) -> one JSON line
  *   scenario-lines           stdin = one scenario JSON per line -> one JSON trace per line
  *   lifecycle                stdin = one scenario name (see LifecycleOracle) -> one JSON line
+ *   supervision              stdin = one scenario name (see SupervisionOracle) -> one JSON line
  *   path-address-case        stdin = one case id of the AC-PATH oracle -> its line (converted from jshell)
  *   util-core-case           stdin = one case id of the AC-UTIL oracle -> its line (converted from jshell)
  *   path-address-ids, util-core-ids   list the case ids; path-address-all, util-core-all   print every line
@@ -69,7 +70,16 @@ public final class Cli {
         try { System.out.println(SilentOracle.run(oneLine())); } catch (Exception e) { throw new IllegalStateException(e); }
         System.out.flush(); System.exit(0);
       }
+      case "supervision" -> {
+        try { System.out.println(SupervisionOracle.run(oneLine())); } catch (Exception e) { throw new IllegalStateException(e); }
+        System.out.flush(); System.exit(0);
+      }
       case "child-reservation-all" -> { ChildReservationOracle.printAll(); System.out.flush(); System.exit(0); }
+      case "unhandled-forwarder-all" -> { UnhandledForwarderOracle.ids().forEach(id -> System.out.println(UnhandledForwarderOracle.line(id))); System.out.flush(); System.exit(0); }
+      case "unhandled-forwarder-case" -> { System.out.println(UnhandledForwarderOracle.line(oneLine())); System.out.flush(); System.exit(0); }
+      case "logging-adapter-ids" -> System.out.print(String.join("\n", LoggingAdapterOracle.ids()) + "\n");
+      case "logging-adapter-all" -> LoggingAdapterOracle.ids().forEach(id -> System.out.println(LoggingAdapterOracle.line(id)));
+      case "logging-adapter-case" -> System.out.println(LoggingAdapterOracle.line(oneLine()));
       case "config-hocon-ids" -> System.out.print(String.join("\n", ConfigHoconOracle.ids()) + "\n");
       case "config-hocon-all" -> ConfigHoconOracle.ids().forEach(id -> System.out.println(ConfigHoconOracle.line(id)));
       case "config-hocon-case" -> System.out.println(ConfigHoconOracle.line(oneLine()));
@@ -78,6 +88,9 @@ public final class Cli {
       case "config-settings-case" -> System.out.println(ConfigSettingsOracle.line(oneLine()));
       case "config-origin-ids" -> System.out.print(String.join("\n", ConfigOriginOracle.ids()) + "\n");
       case "config-origin-case" -> System.out.println(ConfigOriginOracle.line(oneLine()));
+      case "serialization-ids" -> System.out.print(String.join("\n", SerializationOracle.ids()) + "\n");
+      case "serialization-all" -> { SerializationOracle.ids().forEach(id -> System.out.println(SerializationOracle.line(id))); System.out.flush(); System.exit(0); }
+      case "serialization-case" -> { System.out.println(SerializationOracle.line(oneLine())); System.out.flush(); System.exit(0); }
       case "dynamic-access-ids" -> System.out.print(String.join("\n", DynamicAccessOracle.ids()) + "\n");
       case "dynamic-access-all" -> DynamicAccessOracle.ids().forEach(id -> System.out.println(DynamicAccessOracle.line(id)));
       case "dynamic-access-case" -> System.out.println(DynamicAccessOracle.line(oneLine()));
@@ -96,6 +109,9 @@ public final class Cli {
       case "deployer-settings-ids" -> System.out.print(String.join("\n", DeployerSettingsOracle.ids()) + "\n");
       case "deployer-settings-all" -> DeployerSettingsOracle.ids().forEach(id -> System.out.println(DeployerSettingsOracle.line(id)));
       case "deployer-settings-case" -> System.out.println(DeployerSettingsOracle.line(oneLine()));
+      case "event-bus-ids" -> System.out.print(String.join("\n", EventBusOracle.ids()) + "\n");
+      case "event-bus-all" -> EventBusOracle.ids().forEach(id -> System.out.println(EventBusOracle.line(id)));
+      case "event-bus-case" -> System.out.println(EventBusOracle.line(oneLine()));
       case "scheduler-ids" -> System.out.print(String.join("\n", SchedulerOracle.ids()) + "\n");
       case "scheduler-all" -> { SchedulerOracle.ids().forEach(id -> System.out.println(SchedulerOracle.line(id))); System.out.flush(); System.exit(0); }
       case "scheduler-case" -> { System.out.println(SchedulerOracle.line(oneLine())); System.out.flush(); System.exit(0); }

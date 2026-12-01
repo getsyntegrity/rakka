@@ -1,6 +1,6 @@
 # Phase 200: system and actor life cycle
 
-Closures under Q-X-25. Independent review: pending (coordinator). Source paths are under
+Closures under Q-X-25. Independent review: PASS (2026-11-30). Source paths are under
 `actor/src/main/scala/org/apache/pekko/`. Expected values: Pekko 2.0.0 through `oracle/run.sh lifecycle` (JDK 17).
 
 ## Slice 1: AC-SYS-005, AC-SYS-006
@@ -25,6 +25,10 @@ termination callbacks (before: when the root guardian stopped), and so is the de
 completes after both.
 
 Mutants registered, not run (Q-X-23): `termination-callbacks-run-in-registration-order`, `termination-callbacks-are-dropped`, `default-dispatcher-shut-before-the-callbacks`.
+
+At integration (2026-11-30) the full replay gate rejected `sl-callbacks-failing`: the intended panic of the failing
+callback was written to standard error by the Rust runtime, and the in-process replay compares standard output only.
+The harness now keeps that one report off standard error; other panics are still reported.
 
 ## Slice 2: AC-CELL-001 (closes), AC-CELL-018 (stays partial)
 

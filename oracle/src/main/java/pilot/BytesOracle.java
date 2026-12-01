@@ -322,6 +322,12 @@ public final class BytesOracle {
         case "bytesr": builder.putBytes(hex(t[1]), Integer.parseInt(t[2]), Integer.parseInt(t[3])); return "ok";
         case "append": builder.append(rope(t, 1)); return "ok";
         case "addall": builder.addAll(ByteString.fromArray(hex(t[1]))); return "ok";
+        // an array-backed sequence that is no ByteString: `addAll` of an `ArraySeq.ofByte`
+        case "addarray": {
+          Object bytes = scala.collection.immutable.ArraySeq$.MODULE$.unsafeWrapArray(hex(t[1]));
+          builder.addAll((scala.collection.IterableOnce<Object>) bytes);
+          return "ok";
+        }
         case "shorts": {
           short[] xs = new short[t.length - 2];
           for (int i = 0; i < xs.length; i++) xs[i] = (short) Integer.parseInt(t[2 + i]);
