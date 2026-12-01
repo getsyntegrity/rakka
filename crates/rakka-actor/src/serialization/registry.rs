@@ -23,6 +23,7 @@ pub struct Serialization {
     /// Subclasses before their superclasses.
     pub(super) bindings: Vec<Binding>,
     by_identifier: BTreeMap<i32, Arc<dyn Serializer>>,
+    pub(super) max_nesting_depth: i32,
     /// The serializer of each class asked for or bound.
     pub(super) by_class: Mutex<HashMap<String, Arc<dyn Serializer>>>,
     pub(super) warning_listener: Option<Box<WarningListener>>,
@@ -37,6 +38,7 @@ impl Serialization {
         types: MessageTypes,
         factories: &FactoryRegistry<SerializerFactory>,
     ) -> Result<Self, SerializationError> {
+        let max_nesting_depth = config.get_int("pekko.actor.serialization-max-nesting-depth")?;
         let types = Arc::new(types);
         let details = match setup.get::<SerializationSetup>() {
             Some(setup) => (setup.create_serializers)(&SerializerContext {
@@ -111,6 +113,7 @@ impl Serialization {
             by_class: Mutex::new(by_class),
             warning_listener: None,
             by_identifier,
+            max_nesting_depth,
             types,
         })
     }
