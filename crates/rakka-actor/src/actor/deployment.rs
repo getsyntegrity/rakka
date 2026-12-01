@@ -3,27 +3,41 @@
 
 use std::sync::Arc;
 
+use crate::actor::cell::DEFAULT_DISPATCHER_ID;
 use crate::actor::deploy::Deploy;
 use crate::actor::system::{ActorSystem, SystemInner};
 use crate::config::Config;
 use crate::dispatch::dispatcher::Dispatcher;
-use crate::dispatch::dispatchers::{DispatcherError, Found};
+use crate::dispatch::dispatchers::{DispatcherError, Found, names_mailbox_type};
 use crate::dispatch::queue_semantics::MessageQueueSemantics;
 
-/// The dispatcher of an actor about to be made, and what it requires of the actor's mailbox.
+/// `Deploy.DispatcherSameAsParent`.
+const SAME_AS_PARENT: &str = "..";
+
+/// The dispatcher of an actor about to be made, and what it says about the actor's mailbox.
 pub(crate) struct Selected {
     pub(crate) dispatcher: Arc<Dispatcher>,
     pub(crate) mailbox_requirement: Option<MessageQueueSemantics>,
+    /// The id of the section of the dispatcher.
+    pub(crate) section: Arc<str>,
+    /// The section is also the mailbox of an actor that selects none.
+    pub(crate) has_mailbox_type: bool,
 }
 
-/// `props.dispatcher` once the deployment is applied: what the deployment says wins over what the props carry.
-/// `None` is the default dispatcher.
+/// `props.dispatcher` once the deployment is applied: what the deployment says wins over what the props carry, and `..`
+/// is the dispatcher of the parent, which is only asked for then. `None` is the default dispatcher, not named.
 pub(crate) fn dispatcher_id(
     deploy: Option<&Deploy>,
     carried: Option<Arc<str>>,
+    parent: impl FnOnce() -> Option<Arc<str>>,
 ) -> Option<Arc<str>> {
     let given = deploy.map(Deploy::dispatcher).filter(|id| !id.is_empty());
-    given.map(Arc::from).or(carried)
+    match given.map(Arc::from).or(carried) {
+        Some(id) if &*id == SAME_AS_PARENT => {
+            Some(parent().unwrap_or_else(|| DEFAULT_DISPATCHER_ID.into()))
+        }
+        other => other,
+    }
 }
 
 /// The dispatcher `id` names in `system`. One made now is shut down when the system terminates.
@@ -31,12 +45,14 @@ pub(crate) fn select_dispatcher(
     system: &Arc<SystemInner>,
     id: Option<&str>,
 ) -> Result<Selected, DispatcherError> {
-    let default = || Selected {
+    let default = |has_mailbox_type| Selected {
         dispatcher: system.dispatcher.clone(),
         mailbox_requirement: system.settings.mailbox_requirement,
+        section: DEFAULT_DISPATCHER_ID.into(),
+        has_mailbox_type,
     };
     let Some(id) = id else {
-        return Ok(default());
+        return Ok(default(false));
     };
     // a system made without a configuration has the dispatchers of the reference
     let reference;
@@ -54,7 +70,11 @@ pub(crate) fn select_dispatcher(
         made_now,
     } = found
     else {
-        return Ok(default());
+        // a deployment that names the default dispatcher takes the `mailbox-type` of its section too
+        let section = config.get_config(DEFAULT_DISPATCHER_ID);
+        return Ok(default(
+            section.is_ok_and(|section| names_mailbox_type(&section)),
+        ));
     };
     if made_now {
         let pool = configured.dispatcher.clone();
@@ -68,6 +88,8 @@ pub(crate) fn select_dispatcher(
     Ok(Selected {
         dispatcher: configured.dispatcher.clone(),
         mailbox_requirement: configured.mailbox_requirement,
+        section: configured.id.clone(),
+        has_mailbox_type: configured.has_mailbox_type,
     })
 }
 
