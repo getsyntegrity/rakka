@@ -8,7 +8,10 @@ use std::fmt;
 use crate::actor::cell::DEFAULT_DISPATCHER_ID;
 use crate::actor::system::{self, ActorSystem, check_name};
 use crate::actor::{ActorError, DeployerError, ErrorClass};
-use crate::config::{Config, Settings, SettingsError, amend_slf4j_config};
+use crate::config::{
+    ClassNotFoundError, Config, LOCAL_ACTOR_REF_PROVIDER, ProviderSelection, Settings,
+    SettingsError, amend_slf4j_config,
+};
 use crate::dispatch::configured::{available_processors, check_requirement_table, read_dispatcher};
 use crate::dispatch::mailboxes::{MailboxSelectionError, Mailboxes};
 
@@ -21,6 +24,8 @@ pub enum CreateError {
     Settings(SettingsError),
     /// A deployment of `pekko.actor.deployment`.
     Deployer(DeployerError),
+    /// `pekko.actor.provider` names a provider other than the local one.
+    ClassNotFound(ClassNotFoundError),
 }
 
 impl CreateError {
@@ -30,6 +35,7 @@ impl CreateError {
             Self::Actor(e) => e.class().java_name().rsplit('.').next().unwrap_or_default(),
             Self::Settings(e) => e.java_name(),
             Self::Deployer(e) => e.simple_class_name(),
+            Self::ClassNotFound(_) => "ClassNotFoundException",
         }
     }
 
@@ -39,6 +45,7 @@ impl CreateError {
             Self::Actor(e) => e.message(),
             Self::Settings(e) => e.message(),
             Self::Deployer(e) => e.message(),
+            Self::ClassNotFound(e) => e.message(),
         }
     }
 }
@@ -50,6 +57,16 @@ impl fmt::Display for CreateError {
 }
 
 impl Error for CreateError {}
+
+/// The only provider is the local one. Pekko without the module of another provider on its class path throws this too;
+/// with it, it would start a remote or cluster system, which rakka does not have: a temporary refusal (Q-CFG-31,
+/// proposed), never a local system in its place.
+fn check_provider(selection: &ProviderSelection) -> Result<(), CreateError> {
+    match selection.fqcn() {
+        LOCAL_ACTOR_REF_PROVIDER => Ok(()),
+        other => Err(CreateError::ClassNotFound(ClassNotFoundError::new(other))),
+    }
+}
 
 /// `runtime` with what `pekko.actor.default-dispatcher` asks for.
 fn with_default_dispatcher(
@@ -120,9 +137,11 @@ impl ActorSystem {
     ///
     /// rakka has no `Slf4jLogger`, so it is not on the classpath of `amendSlf4jConfig`.
     ///
-    /// Limits: nothing resolves these names yet, so configurations Pekko rejects at start-up are accepted:
-    /// `pekko.actor.provider = remote` (or another provider; the system is local) and class names that do not exist in
-    /// `pekko.logging-filter`, `pekko.scheduler.implementation`, `pekko.loggers` and `pekko.library-extensions`.
+    /// A `pekko.actor.provider` other than `local` (or its class name) is [`CreateError::ClassNotFound`]: rakka has no
+    /// remote or cluster provider, and no way to register one.
+    ///
+    /// Limits: nothing resolves these names yet, so configurations Pekko rejects at start-up are accepted: class names
+    /// that do not exist in `pekko.logging-filter`, `pekko.scheduler.implementation`, `pekko.loggers` and `pekko.library-extensions`.
     /// A `guardian-supervisor-strategy` name is looked up among Pekko's two strategies only, and an unknown one is a
     /// `ConfigurationException` where Pekko throws `ClassNotFoundException` (Q-CFG-31, proposed).
     pub fn create_from_config(name: &str, config: Config) -> Result<ActorSystem, CreateError> {
@@ -132,6 +151,7 @@ impl ActorSystem {
         let config =
             amend_slf4j_config(&config, |_| false).map_err(|e| CreateError::Settings(e.into()))?;
         let settings = Settings::new(name, config).map_err(CreateError::Settings)?;
+        check_provider(&settings.provider_selection)?;
         let runtime = system::Settings::from_config(&settings).map_err(CreateError::Deployer)?;
         let runtime = with_default_dispatcher(runtime, &settings).map_err(CreateError::Settings)?;
         let runtime = with_configured_mailboxes(runtime, &settings)?;
