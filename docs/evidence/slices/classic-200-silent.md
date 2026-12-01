@@ -105,3 +105,29 @@ API change (incompatible): `actor::CreateError` gains the variant `ClassNotFound
 matches must add it.
 
 Mutant registered, not run: `any-provider-yields-a-local-system`.
+
+## 14 and 15: a deployed dispatcher (AC-DSP-004, AC-DSP-007, AC-SYS-016, `partial`)
+
+| Clause | Pekko | Rakka | Tests (`tests/classic_deployed_dispatcher.rs`) |
+|---|---|---|---|
+| the deployment's dispatcher wins; the actor runs on its pool | `actor/ActorRefProvider.scala:691-708` | `actor/deployment.rs`, `actor/cell.rs` | `a_deployed_actor_runs_on_..` |
+| `..` is the parent's dispatcher, the default one under a guardian | `ActorRefProvider.scala:686-700`, `Deployer.scala:36` | `deployment.rs` `dispatcher_id` | `two_dots_..` |
+| an unconfigured id: `Dispatcher [x] not configured for path y`, before any lookup; the name is free again | `ActorRefProvider.scala:710-711` | `cell.rs` | `a_dispatcher_that_is_not_configured_..` |
+| aliases (depth 20); a lookup failure is the cause of the configuration problem | `dispatch/Dispatchers.scala:158-189`, `ActorRefProvider.scala:713-720` | `dispatch/dispatchers.rs` | `a_lookup_or_mailbox_failure_..` |
+| the section's `mailbox-type` serves an actor that selects no mailbox; requirement failures name the section, not the alias | `dispatch/Mailboxes.scala` `getMailboxType` | `cell.rs`, `actor/props.rs` | same |
+| a replacement for a cell that could not be made runs on the default dispatcher | `actor/RepointableActorRef.scala:118-120` | `cell.rs` `new_with_failure` | unchanged |
+
+RED 14: `cargo test -p rakka-actor --test classic_deployed_dispatcher` before the production code: 3 failed (every
+actor on the default pool; unconfigured ids created an actor). RED 15: `two_dots_..` failed with `Dispatcher [..] not
+configured`, and `a_lookup_or_mailbox_failure_..` created the actor whose section names an unknown mailbox type.
+GREEN: 4 passed. Expected texts: Pekko 2.0.0 through `oracle/run.sh silent`, recorded in the next branch.
+
+Cost: the parent's props are read only for a child deployed on `..`; the configuration is borrowed, and a dispatcher
+already made is found by its id.
+
+Explicit failures (temporary): a dispatcher that rakka cannot build (section 3) is the cause of the configuration
+problem. Behaviour change: such deployments were ignored before. No public API change. A pool made for a deployment is
+shut down by a termination callback.
+
+Mutants registered, not run: `deployed-dispatcher-is-ignored`, `same-as-parent-is-the-default-dispatcher`,
+`dispatcher-mailbox-type-is-ignored`.

@@ -498,6 +498,14 @@ impl ActorCell {
         drop_guarded(released);
     }
 
+    /// `props.dispatcher` of this actor when a deployment gave it one, for a child deployed on `..`.
+    fn deployed_dispatcher_id(&self) -> Option<Arc<str>> {
+        self.props
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .dispatcher_id()
+    }
+
     /// `context.dispatcher`.
     pub(crate) fn dispatcher(&self) -> Arc<Dispatcher> {
         self.dispatcher.clone()
@@ -1747,7 +1755,9 @@ impl ActorCell {
         // reserved already
         let replaced_mailbox = props.mailbox_type();
         let deploy = self.system.settings.deployer.lookup_path(&path);
-        let dispatcher = dispatcher_id(deploy.as_ref(), props.dispatcher_id());
+        let dispatcher = dispatcher_id(deploy.as_ref(), props.dispatcher_id(), || {
+            self.deployed_dispatcher_id()
+        });
         let props = props.deployed_over(deploy.as_ref());
         drop_guarded(replaced_mailbox);
         let dispatcher_name = dispatcher.as_deref().unwrap_or(DEFAULT_DISPATCHER_ID);
@@ -1774,10 +1784,14 @@ impl ActorCell {
                 ));
             }
         };
-        let props = props.with_dispatcher(dispatcher.clone().map(|id| DeployedDispatcher {
+        let mut props = props.with_dispatcher(dispatcher.clone().map(|id| DeployedDispatcher {
             id,
+            section: selected.section.clone(),
             dispatcher: selected.dispatcher.clone(),
         }));
+        if selected.has_mailbox_type {
+            props = props.with_mailbox_of_dispatcher(&selected.section);
+        }
         // selecting asks the user's mailbox type what it produces, so it can throw as well as refuse
         // AssertUnwindSafe: `props` is moved in and gone if it throws; the registered mailboxes are only read, and the one thing
         // changed so far, the reservation of the name, is undone by `configuration_failure`. No lock is held.

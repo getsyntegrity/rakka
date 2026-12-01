@@ -2349,14 +2349,14 @@ MUTANTS = {
     ),
     "mailbox-dispatcher-requirement-not-verified": (
         "src/actor/props.rs",
-        "        check(\n            dispatcher_requirement,\n            format!(\"dispatcher [{DEFAULT_DISPATCHER_ID}]\"),\n        )?;\n",
+        "        check(dispatcher_requirement, format!(\"dispatcher [{dispatcher}]\"))?;\n",
         "",
         "the requirement of the dispatcher is not verified against the queue the selected type promises",
     ),
     "mailbox-requirement-verified-actor-first": (
         "src/actor/props.rs",
-        "        check(\n            dispatcher_requirement,\n            format!(\"dispatcher [{DEFAULT_DISPATCHER_ID}]\"),\n        )?;\n        check(\n            self.required_queue,\n            format!(\"actor class [class {}]\", self.actor_class),\n        )",
-        "        check(\n            self.required_queue,\n            format!(\"actor class [class {}]\", self.actor_class),\n        )?;\n        check(\n            dispatcher_requirement,\n            format!(\"dispatcher [{DEFAULT_DISPATCHER_ID}]\"),\n        )",
+        "        check(dispatcher_requirement, format!(\"dispatcher [{dispatcher}]\"))?;\n        check(\n            self.required_queue,\n            format!(\"actor class [class {}]\", self.actor_class),\n        )",
+        "        check(\n            self.required_queue,\n            format!(\"actor class [class {}]\", self.actor_class),\n        )?;\n        check(dispatcher_requirement, format!(\"dispatcher [{dispatcher}]\"))",
         "the requirement of the actor is reported before that of the dispatcher",
     ),
     "mailbox-failed-binding-has-no-dispatcher-fallback": (
@@ -3260,6 +3260,16 @@ MUTANTS = {
         'given.map(Arc::from).or(carried)',
         'given.map(|_| ()).and(None::<Arc<str>>).or(carried)',
         'an actor deployed on a dispatcher runs on the default one (classic_deployed_dispatcher)'),
+    'same-as-parent-is-the-default-dispatcher': (
+        'src/actor/deployment.rs',
+        'Some(parent().unwrap_or_else(|| DEFAULT_DISPATCHER_ID.into()))',
+        'Some(DEFAULT_DISPATCHER_ID.into())',
+        'a child deployed on `..` runs on the default dispatcher, not its parent\'s (classic_deployed_dispatcher)'),
+    'dispatcher-mailbox-type-is-ignored': (
+        'src/actor/cell.rs',
+        'if selected.has_mailbox_type {',
+        'if false {',
+        'the mailbox-type of a dispatcher section is ignored (classic_deployed_dispatcher)'),
     'system-actor-is-made-under-user': (
         'src/actor/system.rs',
         '.system_guardian\n            .get()\n            .expect("initialised")\n            .attach_child',
