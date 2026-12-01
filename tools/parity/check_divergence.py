@@ -3558,6 +3558,7 @@ UNIT_MUTANTS = {
     "death-watch-walks-newest-first": ("actor::cell::death_notification_tests", "watchers_are_notified_and_watched_actors_unwatched_in_registration_order"),
     "remote-watchers-are-told-last": ("actor::cell::death_notification_tests", "watchers_that_are_not_local_are_notified_first"),
     "window-is-not-capped": ("actor::supervision::tests", "the_window_is_whole_milliseconds_capped_at_the_largest_jvm_int"),
+    "dropped-messages-are-not-among-all-dead-letters": ("test:classic_dropped", "a_dropped_message_reaches_its_own_channel_and_all_dead_letters"),
     "fixed-rate-does-not-make-up-for-lateness": ("actor::scheduler_tests", "a_fixed_rate_makes_up_for_the_sends_missed_while_the_timer_overslept"),
     "repeated-watch-is-logged-again": ("actor::watch_protocol_tests", "a_watcher_is_added_and_removed_once_and_only_that_change_is_logged"),
     "scanning-bus-holds-the-same-subscription-twice": ("event::bus::tests", "subscriptions_that_compare_equal_are_one_and_keep_the_first"),
