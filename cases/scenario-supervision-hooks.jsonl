@@ -1,0 +1,3 @@
+{"name": "sup-hooks-sender", "args": ["supervision"], "stdin": "hooks-sender"}
+{"name": "sup-hooks-order", "args": ["supervision"], "stdin": "hooks-order"}
+{"name": "sup-hooks-escalate-and-throw", "args": ["supervision"], "stdin": "hooks-escalate-and-throw"}

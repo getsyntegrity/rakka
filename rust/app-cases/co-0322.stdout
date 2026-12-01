@@ -1,0 +1,1 @@
+memory | x = true -> ERR BadValue [String: 1: Invalid value at 'x': No number in size-in-bytes value 'true']

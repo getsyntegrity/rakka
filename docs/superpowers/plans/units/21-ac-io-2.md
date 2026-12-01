@@ -14,7 +14,7 @@ Entra: las filas listadas en la tabla de trazabilidad (inventario `docs/inventor
 Decisiones:
 
 - Bloqueantes: ninguna.
-- Propuestas aún sin decisión del Owner: `Q-IO-1`, `Q-IO-3`, `Q-IO-4`.
+- Propuestas aún sin decisión del Owner: `Q-IO-1`, `Q-IO-3`, `Q-IO-4`, `Q-UTIL-31`.
 - Regla: una fila con decisión abierta se implementa hasta donde el contrato no depende de ella y queda `partial`; nunca se cierra sobre una recomendación no aceptada.
 
 ## Estrategia de oráculo y procedencia
@@ -39,7 +39,7 @@ Filas: AC-IO-009.8, AC-IO-010, AC-IO-011, AC-IO-012, AC-IO-013. Contratos y aser
 | AC-IO-009.8 | AsyncDnsManager y adaptación del protocolo antiguo Dns.Resolve a Dns.Resolved;… | `AsyncDnsManager` actor | actor-tests/src/test/scala/org/apache/pekko/io/dns/internal/AsyncDnsManagerSpec.scala:23-… | Q-IO-4 |
 | AC-IO-010 | BufferPool / DirectByteBufferPool: pool de buffers directos con límite | `BufferPool` con `Vec<BytesMut>` | derivada del código (ver bloque de contrato) | Q-IO-3 |
 | AC-IO-011 | pekko.io.pinned-dispatcher y deployments /IO-DNS/inet-address,… | `pinned-dispatcher` config + deployments | derivada del código (ver bloque de contrato) | Q-IO-1 |
-| AC-IO-012 | UnsynchronizedByteArrayInputStream (java io): InputStream sobre byte[] sin… | `std::io::Cursor<&[u8]>` | actor-tests/src/test/scala/org/apache/pekko/io/UnsynchronizedByteArrayInputStreamSpec.sca… | - |
+| AC-IO-012 | UnsynchronizedByteArrayInputStream (java io): InputStream sobre byte[] sin… | `std::io::Cursor<&[u8]>` | actor-tests/src/test/scala/org/apache/pekko/io/UnsynchronizedByteArrayInputStreamSpec.sca… | Q-UTIL-31 |
 | AC-IO-013 | ByteBufferCleaner (java io): liberación explícita de ByteBuffer directo… | n/a: `Drop` | actor-tests/src/test/scala/org/apache/pekko/io/ByteBufferCleanerSpec.scala:28-33 | Q-IO-3 |
 
 ## Gates y criterio de cierre

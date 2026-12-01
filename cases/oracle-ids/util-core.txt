@@ -85,6 +85,8 @@ EX-03 PekkoException(boom, cause)
 EX-04 ConfigurationException(bad)
 EX-05 ConfigurationException(bad, cause)
 EX-06 PekkoException(msg, null)
+EX-07 PekkoException chain of 200000 causes
+EX-08 ConfigurationException chain of 200000 causes
 EX-SUB ConfigurationException isA PekkoException
 EX-NULL PekkoException(null)
 TO-06N eq Timeout(-1000 ms) Timeout(-1 s)
@@ -556,6 +558,10 @@ ST-07 seeded script 7 over every operation of the unsynchronized stream
 ST-08 seeded script 11 over every operation of the unsynchronized stream
 ST-09 seeded script 13 over every operation of the unsynchronized stream
 ST-10 seeded script 17 over every operation of the unsynchronized stream
+BU-09 a negative putLongPart takes bytes back
+BU-10 taking back past what was written breaks result
+BU-11 bytes already handed to a result are not taken back
+BU-12 an array added in one go is its own segment
 BS-APPLY-1C apply out of range on a compact value
 IT-CAT ++ of iterators over different arrays
 BS-HEAD-EMPTY head of the empty ByteString
@@ -597,3 +603,5 @@ TO-NEG-CREATE-04 create(ofSeconds(-9223372037))
 TO-NEG-CREATE-05 create(ofSeconds(Long.MIN_VALUE))
 TO-NEG-CREATE-06 create(ofSeconds(Long.MIN_VALUE, 1))
 EM-01 ErrorMessages.RemoteDeploymentConfigErrorPrefix
+MB-DL-01 drop to deadLetters
+MB-DL-02 drop to an actor

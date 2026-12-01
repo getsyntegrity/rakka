@@ -356,6 +356,10 @@ impl RepointableActorRef {
 }
 
 impl InternalActorRef for RepointableActorRef {
+    fn java_class(&self) -> &'static str {
+        "org.apache.pekko.actor.RepointableActorRef"
+    }
+
     fn path(&self) -> &ActorPath {
         &self.path
     }
