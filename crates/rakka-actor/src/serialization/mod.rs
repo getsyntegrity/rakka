@@ -11,6 +11,7 @@ mod factories;
 mod message_types;
 mod primitive;
 mod registry;
+mod resolution;
 mod serializer;
 mod setup;
 

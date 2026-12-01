@@ -1,8 +1,8 @@
 // Derived from Apache Pekko 2.0.0 actor/src/main/scala/org/apache/pekko/serialization/Serialization.scala (Apache-2.0).
 //! `Serialization`: the serializers and bindings of a system, from the configuration and the setup.
 
-use std::collections::BTreeMap;
-use std::sync::Arc;
+use std::collections::{BTreeMap, HashMap};
+use std::sync::{Arc, Mutex};
 
 use super::serializer::path_element;
 use super::{
@@ -13,14 +13,19 @@ use crate::config::{ActorSystemSetup, Config, FactoryRegistry};
 use crate::util::scala_hash_order::iteration_order;
 
 /// A class name and the serializer bound to it.
-type Binding = (String, Arc<dyn Serializer>);
+pub(super) type Binding = (String, Arc<dyn Serializer>);
+
+type WarningListener = dyn Fn(&str) + Send + Sync;
 
 /// The serializers of a system and the classes they are bound to.
 pub struct Serialization {
     types: Arc<MessageTypes>,
     /// Subclasses before their superclasses.
-    bindings: Vec<Binding>,
+    pub(super) bindings: Vec<Binding>,
     by_identifier: BTreeMap<i32, Arc<dyn Serializer>>,
+    /// The serializer of each class asked for or bound.
+    pub(super) by_class: Mutex<HashMap<String, Arc<dyn Serializer>>>,
+    pub(super) warning_listener: Option<Box<WarningListener>>,
 }
 
 impl Serialization {
@@ -99,11 +104,24 @@ impl Serialization {
         }
 
         let by_identifier = index_by_identifier(&serializers)?;
+        let bindings = subclasses_first(bound, &types);
+        let by_class = bindings.iter().cloned().collect();
         Ok(Self {
-            bindings: subclasses_first(bound, &types),
+            bindings,
+            by_class: Mutex::new(by_class),
+            warning_listener: None,
             by_identifier,
             types,
         })
+    }
+
+    /// Where the warnings of this module go; they are dropped otherwise.
+    pub fn with_warning_listener(
+        mut self,
+        listener: impl Fn(&str) + Send + Sync + 'static,
+    ) -> Self {
+        self.warning_listener = Some(Box::new(listener));
+        self
     }
 
     /// The bindings, subclasses before their superclasses.
@@ -192,7 +210,7 @@ pub(super) mod tests {
 
     use super::*;
     use crate::actor::props::AnyMessage;
-    use crate::serialization::serializer_factories;
+    use crate::serialization::{SerializationSetup, SerializerDetails, serializer_factories};
 
     /// A serializer with a chosen identifier and name, standing for a user's.
     pub(in crate::serialization) struct Named(pub i32, pub &'static str);
@@ -320,5 +338,28 @@ pub(super) mod tests {
             "{message}"
         );
         assert!(message.contains("] is not unique. It is also used by ["));
+    }
+
+    // SerializationSetupSpec.scala:101-122; Serialization.scala:434-476
+    #[test]
+    fn a_setup_adds_serializers_that_the_configuration_may_name() {
+        let mut types = MessageTypes::new();
+        types.declare("Programmatic", &[]).unwrap();
+        types.declare("Configured", &[]).unwrap();
+        let setup = ActorSystemSetup::empty().with_setup(SerializationSetup::new(|context| {
+            assert_eq!(context.binding_name, "");
+            let serializer: Arc<dyn Serializer> = Arc::new(Named(200, "Code"));
+            vec![SerializerDetails::new(
+                "test",
+                serializer,
+                &["Programmatic", "java.lang.String"],
+            )]
+        }));
+        let overrides = "pekko.actor.serialization-bindings { Configured = test }";
+        let serialization = load(overrides, &setup, types, &[]).unwrap();
+        for class in ["Programmatic", "Configured", "java.lang.String"] {
+            assert_eq!(bound_to(&serialization, class), Some("Code"), "{class}");
+        }
+        assert!(serialization.serializer_by_identifier(200).is_some());
     }
 }
