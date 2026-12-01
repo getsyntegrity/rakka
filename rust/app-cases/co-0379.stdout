@@ -1,0 +1,1 @@
+bytes | x = "189985e-1000000000000 B" -> ERR BadValue [String: 1: Invalid value at 'x': Could not parse size-in-bytes number '189985e-1000000000000']
