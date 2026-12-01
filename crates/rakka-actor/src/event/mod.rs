@@ -7,6 +7,7 @@ mod bus;
 pub use bus::{EventBus, ScanningBus, ScanningClassification, compare_actor_subscribers};
 
 mod logging;
+pub(crate) mod unhandled_forwarder;
 
 pub use logging::{LogLevel, LoggingAdapter, format_log_template};
 
@@ -225,7 +226,8 @@ impl EventStream {
         self.deliver(&channels, Arc::new(d));
     }
 
-    pub(crate) fn publish_unhandled(&self, u: UnhandledMessage) {
+    /// `eventStream.publish(UnhandledMessage(..))`, which `unhandled` calls.
+    pub fn publish_unhandled(&self, u: UnhandledMessage) {
         let channels = [Channel::UnhandledMessage, Channel::AllDeadLetters];
         self.deliver(&channels, Arc::new(u));
     }
