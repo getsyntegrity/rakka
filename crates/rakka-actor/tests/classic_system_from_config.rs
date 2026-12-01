@@ -102,6 +102,30 @@ fn the_deadline_and_the_mailbox_requirement_of_the_default_dispatcher_reach_the_
     );
 }
 
+#[test]
+fn a_requirement_class_pekko_does_not_have_does_not_start_the_system() {
+    let key = "pekko.actor.mailbox.requirements";
+    let class = "org.apache.pekko.dispatch.NoSuchSemantics";
+    let error = rejection("sys", &format!("{key}.\"{class}\" = some-mailbox"));
+    assert_eq!(
+        error.to_string(),
+        format!(
+            "ConfigurationException: Type [{class}] specified as pekko.actor.mailbox.requirement [some-mailbox] \
+             in config can't be loaded due to [{class}]"
+        )
+    );
+    // an unquoted class name nests: its first part is a key that names no class
+    let nested = rejection("sys", &format!("{key}.app.Semantics = some-mailbox"));
+    assert!(
+        nested
+            .message()
+            .starts_with("Type [app] specified as pekko.actor.mailbox.requirement"),
+        "{nested}"
+    );
+    // a name of the application cannot be checked: rakka has no class loader (Q-MBX-20, proposed)
+    create("sys", &format!("{key}.\"app.Semantics\" = some-mailbox")).expect("accepted");
+}
+
 // `amendSlf4jConfig` runs before the settings are read; rakka has no `Slf4jLogger`, so `use-slf4j` alone changes nothing.
 #[test]
 fn the_slf4j_config_is_amended_before_the_settings_are_read() {

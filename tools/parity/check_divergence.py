@@ -1414,8 +1414,8 @@ MUTANTS = {
     # --- mailbox selection by id (killed by MBX-ID-01..03) ---
     "mailbox-id-selection-ignored": (
         "src/actor/props.rs",
-        "                    (Some(_), _, _) => mailboxes.lookup(self.mailbox_id())?,",
-        "                    (Some(_), _, _) => {\n                        mailboxes.lookup(self.mailbox_id())?;\n                        mailboxes.lookup(Mailboxes::DEFAULT_MAILBOX_ID)?\n                    }",
+        "                    (Some(_), _, _) => mailboxes.select(self.mailbox_id())?,",
+        "                    (Some(_), _, _) => {\n                        mailboxes.select(self.mailbox_id())?;\n                        mailboxes.select(Mailboxes::DEFAULT_MAILBOX_ID)?\n                    }",
         "the id is looked up (so an unknown id still fails) but the actor keeps the default mailbox instead of the selected one (MBX-ID-01)",
     ),
     # --- mailbox registered as the default (killed by MBX-CFG-02) ---
@@ -1439,7 +1439,7 @@ MUTANTS = {
     ),
     "mailbox-unknown-id-is-accepted": (
         "src/dispatch/mailboxes.rs",
-        "        self.registered.get(id).cloned().ok_or_else(|| {\n            ConfigurationException::new(format!(\"Mailbox Type [{id}] not configured\"))\n        })",
+        "        self.registered.get(id).cloned().ok_or_else(|| {\n            ConfigurationException::new(format!(\"Mailbox Type [{id}] not configured\")).into()\n        })",
         "        Ok(self.registered.get(id).cloned().unwrap_or_else(|| Arc::new(UnboundedMailbox)))",
         "an id nobody registered silently resolves to the default mailbox, so a typo in the id is never reported (MBX-ID-02)",
     ),
@@ -1488,20 +1488,20 @@ MUTANTS = {
     # --- mailbox selected by the queue semantics an actor requires (killed by MBX-REQ-01..03, or by the unit test where noted) ---
     "mailbox-actor-requirement-ignored": (
         "src/actor/props.rs",
-        "                    (None, Some(semantics), _) => mailboxes\n                        .lookup_by_queue_type(semantics)\n                        .or_else(dispatcher_requirement_as_fallback)?,",
-        "                    (None, Some(_), _) => mailboxes.lookup(self.mailbox_id())?,",
+        "                    (None, Some(semantics), _) => mailboxes\n                        .select_by_queue_type(semantics)\n                        .or_else(dispatcher_requirement_as_fallback)?,",
+        "                    (None, Some(_), _) => mailboxes.select(self.mailbox_id())?,",
         "the queue semantics the actor requires is ignored: the actor gets the default mailbox (MBX-REQ-01)",
     ),
     "mailbox-requirement-beats-the-selected-id": (
         "src/actor/props.rs",
-        "                    (Some(_), _, _) => mailboxes.lookup(self.mailbox_id())?,\n                    (None, Some(semantics), _) => mailboxes\n                        .lookup_by_queue_type(semantics)\n                        .or_else(dispatcher_requirement_as_fallback)?,",
-        "                    (_, Some(semantics), _) => mailboxes\n                        .lookup_by_queue_type(semantics)\n                        .or_else(dispatcher_requirement_as_fallback)?,\n                    (Some(_), None, _) => mailboxes.lookup(self.mailbox_id())?,",
+        "                    (Some(_), _, _) => mailboxes.select(self.mailbox_id())?,\n                    (None, Some(semantics), _) => mailboxes\n                        .select_by_queue_type(semantics)\n                        .or_else(dispatcher_requirement_as_fallback)?,",
+        "                    (_, Some(semantics), _) => mailboxes\n                        .select_by_queue_type(semantics)\n                        .or_else(dispatcher_requirement_as_fallback)?,\n                    (Some(_), None, _) => mailboxes.select(self.mailbox_id())?,",
         "the precedence is inverted: the requirement of the actor decides the mailbox even when the props or the deployment selected one (MBX-REQ-03)",
     ),
     "mailbox-requirement-binding-ignored": (
         "src/dispatch/mailboxes.rs",
-        "            Some(mailbox_id) => self.lookup(mailbox_id),",
-        "            Some(_) => self.lookup(Self::UNBOUNDED_QUEUE_BASED_ID),",
+        "            Some(mailbox_id) => self.select(&mailbox_id),",
+        "            Some(_) => self.select(Self::UNBOUNDED_QUEUE_BASED_ID),",
         "every requirement resolves to the mailbox bound to the unbounded semantics, whatever the configuration binds (MBX-REQ-01)",
     ),
     "mailbox-requirement-applied-to-every-actor": (
@@ -1512,8 +1512,8 @@ MUTANTS = {
     ),
     "mailbox-requirement-without-binding-uses-the-default": (
         "src/dispatch/mailboxes.rs",
-        "            None => Err(ConfigurationException::new(format!(\n                \"Mailbox Mapping for [{semantics}] not configured\"\n            ))),",
-        "            None => self.lookup(Self::DEFAULT_MAILBOX_ID),",
+        "            None => Err(ConfigurationException::new(format!(\n                \"Mailbox Mapping for [{semantics}] not configured\"\n            ))\n            .into()),",
+        "            None => self.select(Self::DEFAULT_MAILBOX_ID),",
         "a requirement nobody bound is served by the default mailbox, so the missing configuration is never reported (MBX-REQ-02)",
     ),
     "mailbox-requirement-error-names-the-class-without-its-kind": (
@@ -1524,14 +1524,14 @@ MUTANTS = {
     ),
     "mailbox-dispatcher-requirement-ignored": (
         "src/actor/props.rs",
-        "                    (None, None, Some(semantics)) => mailboxes.lookup_by_queue_type(semantics)?,",
-        "                    (None, None, Some(_)) => mailboxes.lookup(self.mailbox_id())?,",
+        "                    (None, None, Some(semantics)) => mailboxes.select_by_queue_type(semantics)?,",
+        "                    (None, None, Some(_)) => mailboxes.select(self.mailbox_id())?,",
         "the semantics the dispatcher requires is ignored: an actor that requires nothing gets the default mailbox (MBX-REQ-04)",
     ),
     "mailbox-dispatcher-requirement-beats-the-actor": (
         "src/actor/props.rs",
-        "                    (None, Some(semantics), _) => mailboxes\n                        .lookup_by_queue_type(semantics)\n                        .or_else(dispatcher_requirement_as_fallback)?,",
-        "                    (None, Some(semantics), _) => mailboxes\n                        .lookup_by_queue_type(dispatcher_requirement.unwrap_or(semantics))?,",
+        "                    (None, Some(semantics), _) => mailboxes\n                        .select_by_queue_type(semantics)\n                        .or_else(dispatcher_requirement_as_fallback)?,",
+        "                    (None, Some(semantics), _) => mailboxes\n                        .select_by_queue_type(dispatcher_requirement.unwrap_or(semantics))?,",
         "the requirement of the dispatcher is consulted before the one of the actor (MBX-REQ-04)",
     ),
     "mailbox-dispatcher-requirement-is-not-the-fallback": (
@@ -1542,8 +1542,8 @@ MUTANTS = {
     ),
     "mailbox-dispatcher-requirement-beats-the-selected-id": (
         "src/actor/props.rs",
-        "                    (Some(_), _, _) => mailboxes.lookup(self.mailbox_id())?,",
-        "                    (Some(_), _, Some(semantics)) => mailboxes.lookup_by_queue_type(semantics)?,\n                    (Some(_), _, None) => mailboxes.lookup(self.mailbox_id())?,",
+        "                    (Some(_), _, _) => mailboxes.select(self.mailbox_id())?,",
+        "                    (Some(_), _, Some(semantics)) => mailboxes.select_by_queue_type(semantics)?,\n                    (Some(_), _, None) => mailboxes.select(self.mailbox_id())?,",
         "the requirement of the dispatcher decides the mailbox even when the props or the deployment selected one (MBX-REQ-04)",
     ),
     "mailbox-dispatcher-any-queue-counts-as-a-requirement": (
@@ -2380,8 +2380,8 @@ MUTANTS = {
     # --- killed by MBX-CMP-01 (the oracle's text of the verification failure) ---
     "mailbox-incompatible-queue-is-a-configuration-cause": (
         "src/dispatch/mailboxes.rs",
-        "            Self::IncompatibleQueue(_) => ErrorClass::IllegalArgument,",
-        "            Self::IncompatibleQueue(_) => ErrorClass::Configuration,",
+        "            Self::IncompatibleQueue(_) | Self::CannotInstantiate(_) => ErrorClass::IllegalArgument,",
+        "            Self::IncompatibleQueue(_) | Self::CannotInstantiate(_) => ErrorClass::Configuration,",
         "the cause of the failure is reported as a ConfigurationException instead of an IllegalArgumentException (MBX-CMP-01)",
     ),
     "mailbox-plain-queue-is-printed-as-a-class": (
@@ -3240,6 +3240,16 @@ MUTANTS = {
         'throughput: dispatcher.throughput,',
         'throughput: runtime.throughput,',
         'create_from_config keeps the throughput of five (si-default-dispatcher)'),
+    'configured-mailbox-id-is-not-read': (
+        'src/dispatch/mailboxes.rs',
+        'return configured_mailbox_type(config, id);',
+        'let _ = config;',
+        'a mailbox id of the configuration is not configured (si-config-mailboxes)'),
+    'configured-requirement-table-is-not-read': (
+        'src/dispatch/mailboxes.rs',
+        '.or_else(configured)',
+        '.or_else(|| None::<String>)',
+        'pekko.actor.mailbox.requirements is ignored (dispatch::configured tests)'),
     'system-actor-is-made-under-user': (
         'src/actor/system.rs',
         '.system_guardian\n            .get()\n            .expect("initialised")\n            .attach_child',
