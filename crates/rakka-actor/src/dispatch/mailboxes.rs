@@ -7,6 +7,8 @@ use std::sync::Arc;
 
 use crate::ConfigurationException;
 use crate::actor::{ErrorClass, IllegalArgumentError};
+use crate::config::Config;
+use crate::dispatch::configured::configured_mailbox_type;
 use crate::dispatch::message_queue::{MailboxType, UnboundedMailbox};
 use crate::dispatch::queue_semantics::MessageQueueSemantics;
 
@@ -17,13 +19,15 @@ pub(crate) enum MailboxSelectionError {
     Configuration(ConfigurationException),
     /// `verifyRequirements`: the queue the selected type produces does not satisfy a requirement (`IllegalArgumentException`).
     IncompatibleQueue(IllegalArgumentError),
+    /// A configured `mailbox-type` that cannot be made (`IllegalArgumentException`).
+    CannotInstantiate(IllegalArgumentError),
 }
 
 impl MailboxSelectionError {
     pub(crate) fn message(&self) -> &str {
         match self {
             Self::Configuration(error) => error.message(),
-            Self::IncompatibleQueue(error) => error.message(),
+            Self::IncompatibleQueue(error) | Self::CannotInstantiate(error) => error.message(),
         }
     }
 
@@ -31,7 +35,7 @@ impl MailboxSelectionError {
     pub(crate) fn to_string_like_throwable(&self) -> String {
         let class = match self {
             Self::Configuration(_) => ErrorClass::Configuration,
-            Self::IncompatibleQueue(_) => ErrorClass::IllegalArgument,
+            Self::IncompatibleQueue(_) | Self::CannotInstantiate(_) => ErrorClass::IllegalArgument,
         };
         format!("{}: {}", class.java_name(), self.message())
     }
@@ -48,6 +52,8 @@ impl From<ConfigurationException> for MailboxSelectionError {
 pub struct Mailboxes {
     registered: BTreeMap<String, Arc<dyn MailboxType>>,
     requirements: BTreeMap<MessageQueueSemantics, String>,
+    /// The configuration that ids and requirements not registered here are looked up in.
+    configured: Option<Arc<Config>>,
 }
 
 impl Mailboxes {
@@ -64,6 +70,16 @@ impl Mailboxes {
     /// [`DEFAULT_MAILBOX_ID`](Self::DEFAULT_MAILBOX_ID), both the unbounded FIFO mailbox.
     pub fn new() -> Mailboxes {
         Mailboxes::default()
+    }
+
+    /// The mailboxes of a system made from `config`, as Pekko reads them: an id is a section with a `mailbox-type`, and
+    /// `pekko.actor.mailbox.requirements` names the id of a requirement. What is registered or bound by hand wins.
+    pub(crate) fn from_config(config: Config) -> Mailboxes {
+        Mailboxes {
+            registered: BTreeMap::new(),
+            requirements: BTreeMap::new(),
+            configured: Some(Arc::new(config)),
+        }
     }
 
     /// Makes `id` resolve to `mailbox_type`; returns the type it replaces. `unbounded` always resolves to `UnboundedMailbox`
@@ -91,22 +107,57 @@ impl Mailboxes {
         &self,
         semantics: MessageQueueSemantics,
     ) -> Result<Arc<dyn MailboxType>, ConfigurationException> {
-        match self.requirements.get(&semantics) {
-            Some(mailbox_id) => self.lookup(mailbox_id),
+        let selected = self.select_by_queue_type(semantics);
+        selected.map_err(|error| ConfigurationException::new(error.message()))
+    }
+
+    /// [`lookup_by_queue_type`](Self::lookup_by_queue_type) with the class of the failure.
+    pub(crate) fn select_by_queue_type(
+        &self,
+        semantics: MessageQueueSemantics,
+    ) -> Result<Arc<dyn MailboxType>, MailboxSelectionError> {
+        let configured = || {
+            let name = semantics.class_name();
+            let key = format!("pekko.actor.mailbox.requirements.\"{name}\"");
+            self.configured.as_ref()?.get_string(&key).ok()
+        };
+        match self
+            .requirements
+            .get(&semantics)
+            .cloned()
+            .or_else(configured)
+        {
+            Some(mailbox_id) => self.select(&mailbox_id),
             None => Err(ConfigurationException::new(format!(
                 "Mailbox Mapping for [{semantics}] not configured"
-            ))),
+            ))
+            .into()),
         }
     }
 
     /// `Mailboxes.lookup(id)`.
+    ///
+    /// In a system made from a configuration, an id that is not registered is read from it. A configured mailbox type
+    /// that rakka does not have is an error.
     pub fn lookup(&self, id: &str) -> Result<Arc<dyn MailboxType>, ConfigurationException> {
+        let selected = self.select(id);
+        selected.map_err(|error| ConfigurationException::new(error.message()))
+    }
+
+    /// [`lookup`](Self::lookup) with the class of the failure.
+    pub(crate) fn select(&self, id: &str) -> Result<Arc<dyn MailboxType>, MailboxSelectionError> {
+        if let Some(config) = &self.configured
+            && id != Self::UNBOUNDED_MAILBOX_ID
+            && !self.registered.contains_key(id)
+        {
+            return configured_mailbox_type(config, id);
+        }
         let overridable = id == Self::DEFAULT_MAILBOX_ID || id == Self::UNBOUNDED_QUEUE_BASED_ID;
         if id == Self::UNBOUNDED_MAILBOX_ID || (overridable && !self.registered.contains_key(id)) {
             return Ok(Arc::new(UnboundedMailbox));
         }
         self.registered.get(id).cloned().ok_or_else(|| {
-            ConfigurationException::new(format!("Mailbox Type [{id}] not configured"))
+            ConfigurationException::new(format!("Mailbox Type [{id}] not configured")).into()
         })
     }
 }
@@ -123,6 +174,7 @@ impl Default for Mailboxes {
                 ]
                 .map(|semantics| (semantics, Self::UNBOUNDED_QUEUE_BASED_ID.to_owned())),
             ),
+            configured: None,
         }
     }
 }

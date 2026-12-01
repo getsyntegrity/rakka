@@ -229,3 +229,4 @@ slice/classic-200-serialization-11	-	538	serializer-bindings-put-supertypes-firs
 slice/classic-200-silent-7	-	543	watch-of-a-missed-selection-is-ignored	none	543 not run (Q-X-23); selection.rs changed	PENDING
 slice/classic-200-silent-8	-	545	create-by-name-reads-no-configuration; unreadable-application-conf-is-empty	none	545 not run (Q-X-23); system.rs, system_from_config.rs, config/mod.rs changed	PENDING
 slice/classic-200-silent-9	-	547	configured-parallelism-is-ignored; configured-throughput-is-ignored	none	547 not run (Q-X-23); system.rs (doc), system_from_config.rs, new dispatch/configured.rs	PENDING
+slice/classic-200-silent-11	-	549	configured-mailbox-id-is-not-read; configured-requirement-table-is-not-read	none	549 not run (Q-X-23); mailboxes.rs, props.rs, system_from_config.rs, dispatch/configured.rs changed	PENDING
