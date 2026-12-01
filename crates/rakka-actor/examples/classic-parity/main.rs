@@ -36,6 +36,7 @@ mod refusing;
 mod scenario;
 mod scheduler_cases;
 mod serialization_cases;
+mod silent_cases;
 mod structures_cases;
 mod supervision_cases;
 mod supervision_hooks_cases;
@@ -141,6 +142,15 @@ fn main() -> ExitCode {
             }
         },
         "lifecycle" => match lifecycle_cases::run(&input) {
+            Ok(line) => {
+                writeln!(out, "{line}").ok();
+            }
+            Err(e) => {
+                eprintln!("{e}");
+                return ExitCode::from(2);
+            }
+        },
+        "silent" => match silent_cases::run(&input) {
             Ok(line) => {
                 writeln!(out, "{line}").ok();
             }
