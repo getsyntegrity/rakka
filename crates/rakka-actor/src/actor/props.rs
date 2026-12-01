@@ -14,6 +14,7 @@ use crate::actor::fault::{Throwable, throw};
 pub use crate::actor::receive_timeout::ReceiveTimeout;
 use crate::actor::supervision::{OneForOneStrategy, SupervisorStrategy};
 use crate::actor::watching::CustomTermination;
+use crate::dispatch::dispatcher::Dispatcher;
 use crate::dispatch::mailboxes::{MailboxSelectionError, Mailboxes};
 use crate::dispatch::message_queue::{MailboxType, MessageQueue, UnboundedMailbox};
 use crate::dispatch::queue_semantics::{MessageQueueSemantics, ProducedQueue};
@@ -190,6 +191,13 @@ struct Terminating;
 
 impl Actor for Terminating {}
 
+/// `props.deploy.dispatcher` of a deployed actor, and the dispatcher it stands for.
+#[derive(Clone)]
+pub(crate) struct DeployedDispatcher {
+    pub(crate) id: Arc<str>,
+    pub(crate) dispatcher: Arc<Dispatcher>,
+}
+
 /// `org.apache.pekko.actor.Props`: how to create an actor instance.
 #[derive(Clone)]
 pub struct Props {
@@ -202,6 +210,8 @@ pub struct Props {
     required_queue: Option<MessageQueueSemantics>,
     /// The class of the actor, which `verifyRequirements` names when its queue does not fit.
     actor_class: &'static str,
+    /// The dispatcher a deployment gave; `None` is the default one. Boxed: few actors have one.
+    deployed_dispatcher: Option<Box<DeployedDispatcher>>,
 }
 
 impl Props {
@@ -226,6 +236,7 @@ impl Props {
             mailbox_id: None,
             required_queue: A::required_message_queue(),
             actor_class: std::any::type_name::<A>(),
+            deployed_dispatcher: None,
         }
     }
 
@@ -278,6 +289,23 @@ impl Props {
         self.mailbox_id
             .as_deref()
             .unwrap_or(Mailboxes::DEFAULT_MAILBOX_ID)
+    }
+
+    /// The id of the dispatcher a deployment gave these props.
+    pub(crate) fn dispatcher_id(&self) -> Option<Arc<str>> {
+        self.deployed_dispatcher.as_ref().map(|d| d.id.clone())
+    }
+
+    /// `props.withDispatcher(id)`, with the dispatcher the id was looked up to.
+    pub(crate) fn with_dispatcher(mut self, deployed: Option<DeployedDispatcher>) -> Props {
+        self.deployed_dispatcher = deployed.map(Box::new);
+        self
+    }
+
+    /// The dispatcher of the actor these props make: the one a deployment gave them, else `default`.
+    pub(crate) fn dispatcher_or(&self, default: &Arc<Dispatcher>) -> Arc<Dispatcher> {
+        let deployed = self.deployed_dispatcher.as_ref();
+        deployed.map_or_else(|| default.clone(), |d| d.dispatcher.clone())
     }
 
     /// `ActorRefProvider.actorOf` (`:692-701`): the mailbox of the deployment found for the path overrides the one of the props

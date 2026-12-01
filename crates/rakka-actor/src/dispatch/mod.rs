@@ -7,6 +7,7 @@ pub(crate) mod dead_letter_mailbox;
 mod default_mailbox_tests;
 pub mod deque_mailbox;
 pub(crate) mod dispatcher;
+pub(crate) mod dispatchers;
 #[cfg(test)]
 mod executor_rejection_tests;
 pub(crate) mod mailbox_close;

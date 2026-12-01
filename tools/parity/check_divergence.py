@@ -1445,8 +1445,8 @@ MUTANTS = {
     ),
     "mailbox-invalid-id-falls-back-to-the-default-and-creates-the-actor": (
         "src/actor/cell.rs",
-        "            props.resolve_mailbox(\n                &self.system.settings.mailboxes,\n                self.system.settings.mailbox_requirement,\n            )\n",
-        "            let fallback = props.clone();\n            props.resolve_mailbox(\n                &self.system.settings.mailboxes,\n                self.system.settings.mailbox_requirement,\n            )\n            .or(Ok::<_, crate::dispatch::mailboxes::MailboxSelectionError>(fallback))\n",
+        "            props.resolve_mailbox(\n                &self.system.settings.mailboxes,\n                selected.mailbox_requirement,\n            )\n",
+        "            let fallback = props.clone();\n            props.resolve_mailbox(\n                &self.system.settings.mailboxes,\n                selected.mailbox_requirement,\n            )\n            .or(Ok::<_, crate::dispatch::mailboxes::MailboxSelectionError>(fallback))\n",
         "the creation goes on with the default mailbox after the selected id could not be resolved: the actor exists although the selection was invalid (MBX-ID-02)",
     ),
     "mailbox-invalid-id-keeps-the-name-reserved": (
@@ -3255,6 +3255,11 @@ MUTANTS = {
         'check_provider(&settings.provider_selection)?;',
         'let _ = check_provider(&settings.provider_selection);',
         'a remote, cluster or unknown provider silently starts a local system (si-provider)'),
+    'deployed-dispatcher-is-ignored': (
+        'src/actor/deployment.rs',
+        'given.map(Arc::from).or(carried)',
+        'given.map(|_| ()).and(None::<Arc<str>>).or(carried)',
+        'an actor deployed on a dispatcher runs on the default one (classic_deployed_dispatcher)'),
     'system-actor-is-made-under-user': (
         'src/actor/system.rs',
         '.system_guardian\n            .get()\n            .expect("initialised")\n            .attach_child',

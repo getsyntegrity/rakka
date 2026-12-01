@@ -10,6 +10,7 @@ pub(crate) mod cell;
 pub(crate) mod children;
 mod deploy;
 mod deployer;
+mod deployment;
 mod errors;
 pub mod execution_context;
 pub mod fault;
