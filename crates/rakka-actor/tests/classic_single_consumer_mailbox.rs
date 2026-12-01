@@ -13,7 +13,7 @@ use common::RunningSystem;
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::mpsc::{Sender, channel};
+use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
 use std::time::{Duration, Instant};
 
 use rakka_actor::actor::ActorRef;
@@ -25,9 +25,92 @@ use rakka_actor::dispatch::single_consumer_mailbox::SingleConsumerOnlyUnboundedM
 
 const TOTAL: usize = 2_000_000;
 
-/// How often the delivery count is sampled; the test fails when a sample did not grow, so a hang is reported about one to two
-/// periods after the last delivery. There is no upper bound on the whole run.
-const NO_PROGRESS_LIMIT: Duration = Duration::from_secs(10);
+/// How often the delivery count is sampled; a sample that did not grow means the ping pong stalled, which is reported about
+/// one to two periods after the last delivery.
+const SAMPLE_PERIOD: Duration = Duration::from_secs(10);
+
+/// Absolute bound on one scenario. It is not the spec's 30 s: it only stops a degraded run that still delivers (the `test` and
+/// `coverage` gates set no timeout of their own) and reports it as a timeout, never as a pass. The 30 s are measured apart.
+const MAX_DURATION: Duration = Duration::from_secs(120);
+
+/// What one sample of a running ping pong says.
+#[derive(Debug, PartialEq, Eq)]
+enum Watch {
+    Running,
+    NoProgress { delivered: usize },
+    TimedOut { delivered: usize },
+}
+
+/// Why a ping pong run failed.
+#[derive(Debug, PartialEq, Eq)]
+enum Failure {
+    NoProgress { delivered: usize },
+    TimedOut { delivered: usize },
+    Incomplete { delivered: usize },
+    RunnerLost,
+}
+
+impl std::fmt::Display for Failure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Failure::NoProgress { delivered } => {
+                write!(
+                    f,
+                    "ping pong made no progress after {delivered} of {TOTAL} pings"
+                )
+            }
+            Failure::TimedOut { delivered } => {
+                write!(f, "ping pong timed out after {delivered} of {TOTAL} pings")
+            }
+            Failure::Incomplete { delivered } => {
+                write!(
+                    f,
+                    "runner stopped with {delivered} deliveries instead of {TOTAL}"
+                )
+            }
+            Failure::RunnerLost => write!(f, "the runner was dropped without stopping"),
+        }
+    }
+}
+
+/// Judges the delivery count sampled while the runner has not stopped yet.
+struct ProgressWatch {
+    max_duration: Duration,
+    previous: usize,
+}
+
+impl ProgressWatch {
+    fn new(max_duration: Duration) -> Self {
+        Self {
+            max_duration,
+            previous: 0,
+        }
+    }
+
+    /// A run that reached the maximum duration timed out whatever it delivered; otherwise the count must have grown since the
+    /// previous sample.
+    fn sample(&mut self, delivered: usize, elapsed: Duration) -> Watch {
+        if elapsed >= self.max_duration {
+            return Watch::TimedOut { delivered };
+        }
+        let grew = delivered > self.previous;
+        self.previous = delivered;
+        if grew {
+            Watch::Running
+        } else {
+            Watch::NoProgress { delivered }
+        }
+    }
+}
+
+/// The runner stopped: every ping must have been delivered, no more and no fewer.
+fn check_finished(delivered: usize) -> Result<(), Failure> {
+    if delivered == TOTAL {
+        Ok(())
+    } else {
+        Err(Failure::Incomplete { delivered })
+    }
+}
 
 struct Ping;
 
@@ -109,14 +192,26 @@ fn pathological_ping_pong(name: &str, select_mailbox: impl Fn(Props) -> Props) -
     let runner = system.actor_of_named(runner_props, "runner").unwrap();
     let started = Instant::now();
     runner.tell(Ping, None);
-    let mut seen = 0;
-    while runner_stopped.recv_timeout(NO_PROGRESS_LIMIT).is_err() {
-        let now = delivered.load(Ordering::Relaxed);
-        assert!(now > seen, "ping pong hung after {now} of {TOTAL} pings");
-        seen = now;
-    }
+    let mut watch = ProgressWatch::new(MAX_DURATION);
+    let outcome = loop {
+        match runner_stopped.recv_timeout(SAMPLE_PERIOD) {
+            Ok(()) => break check_finished(delivered.load(Ordering::Relaxed)),
+            Err(RecvTimeoutError::Disconnected) => break Err(Failure::RunnerLost),
+            Err(RecvTimeoutError::Timeout) => {
+                match watch.sample(delivered.load(Ordering::Relaxed), started.elapsed()) {
+                    Watch::Running => {}
+                    Watch::NoProgress { delivered } => {
+                        break Err(Failure::NoProgress { delivered });
+                    }
+                    Watch::TimedOut { delivered } => break Err(Failure::TimedOut { delivered }),
+                }
+            }
+        }
+    };
     let elapsed = started.elapsed();
-    assert_eq!(delivered.load(Ordering::Relaxed), TOTAL);
+    if let Err(failure) = outcome {
+        panic!("{name}: {failure} ({elapsed:?})");
+    }
     eprintln!("{name}: {TOTAL} pings in {elapsed:?}");
     elapsed
 }
@@ -157,4 +252,83 @@ fn throughput_of_the_unbounded_ping_pong_is_within_the_thirty_seconds_of_the_spe
 fn throughput_of_the_bounded_ping_pong_is_within_the_thirty_seconds_of_the_spec() {
     let elapsed = bounded_ping_pong("mbxsc-bounded-timed");
     assert!(elapsed < SPEC_TIME_LIMIT, "took {elapsed:?}");
+}
+
+#[cfg(test)]
+mod progress_watch {
+    use super::*;
+
+    const LIMIT: Duration = Duration::from_secs(100);
+
+    fn watch() -> ProgressWatch {
+        ProgressWatch::new(LIMIT)
+    }
+
+    #[test]
+    fn a_growing_delivery_count_keeps_the_run_going() {
+        let mut watch = watch();
+        assert_eq!(watch.sample(10, Duration::from_secs(10)), Watch::Running);
+        assert_eq!(watch.sample(11, Duration::from_secs(20)), Watch::Running);
+    }
+
+    #[test]
+    fn a_slow_run_that_still_delivers_is_not_a_failure() {
+        let mut watch = watch();
+        let just_before_the_limit = LIMIT - Duration::from_secs(1);
+        assert_eq!(watch.sample(1, just_before_the_limit), Watch::Running);
+    }
+
+    #[test]
+    fn a_count_that_did_not_grow_is_no_progress() {
+        let mut watch = watch();
+        watch.sample(5, Duration::from_secs(10));
+        assert_eq!(
+            watch.sample(5, Duration::from_secs(20)),
+            Watch::NoProgress { delivered: 5 }
+        );
+    }
+
+    #[test]
+    fn no_delivery_at_all_is_no_progress() {
+        assert_eq!(
+            watch().sample(0, Duration::from_secs(10)),
+            Watch::NoProgress { delivered: 0 }
+        );
+    }
+
+    #[test]
+    fn a_run_that_reaches_the_limit_times_out_even_while_it_delivers() {
+        let mut watch = watch();
+        assert_eq!(watch.sample(7, LIMIT), Watch::TimedOut { delivered: 7 });
+    }
+
+    #[test]
+    fn a_run_that_reaches_the_limit_without_delivering_times_out_rather_than_stalls() {
+        assert_eq!(watch().sample(0, LIMIT), Watch::TimedOut { delivered: 0 });
+    }
+
+    #[test]
+    fn every_ping_delivered_and_the_runner_stopped_is_accepted() {
+        assert_eq!(check_finished(TOTAL), Ok(()));
+    }
+
+    #[test]
+    fn a_runner_that_stopped_with_missing_deliveries_is_rejected() {
+        assert_eq!(
+            check_finished(TOTAL - 1),
+            Err(Failure::Incomplete {
+                delivered: TOTAL - 1
+            })
+        );
+    }
+
+    #[test]
+    fn more_deliveries_than_pings_is_rejected() {
+        assert_eq!(
+            check_finished(TOTAL + 1),
+            Err(Failure::Incomplete {
+                delivered: TOTAL + 1
+            })
+        );
+    }
 }
