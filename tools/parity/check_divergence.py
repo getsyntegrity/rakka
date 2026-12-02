@@ -2582,7 +2582,7 @@ MUTANTS = {
     ),
     "scheduled-delay-is-not-rounded-up": (
         "src/actor/scheduler.rs",
-        "    round_up(delay_nanos, TICK_NANOS)\n}",
+        "    round_up(delay_nanos, tick_nanos)\n}",
         "    delay_nanos\n}",
         "a delay is not rounded up to the tick, so one just above the largest is accepted instead of rejected",
     ),
