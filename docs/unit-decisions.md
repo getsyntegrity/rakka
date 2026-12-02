@@ -13,7 +13,7 @@
 
 ## P01 PATH
 
-16 filas; 13 decisiones distintas en sus filas: 12 respondidas, 0 bloqueantes, 1 propuestas.
+16 filas; 13 decisiones distintas en sus filas: 13 respondidas, 0 bloqueantes, 0 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -25,11 +25,11 @@
 | Q-PATH-6 | accepted_with_changes (2026-11-18): aceptar (b): reescritura en sala limpia de uri.rs y jstring.rs desde RFC 2396/3986/3629 y los casos grabados, por un agente que no lee los archivos actuales… | 7: AC-PATH-002, AC-PATH-004, AC-PATH-005, AC-PATH-006, AC-PATH-007, AC-PATH-011 … (+1) | Bloquea: publicación de uri.rs/jstring.rs; puede avanzar: el resto de PATH. | — | `classic-foundation` |
 | Q-PATH-7 | accepted_with_changes (2026-11-29): «Autorizo modificar la firma pública cuando sea necesario para distinguir los errores de formato numérico, utilizando tipos de error idiomáticos de Rust.… | 3: AC-PATH-004, AC-PATH-005, AC-PATH-006 | — | — | `classic-foundation` |
 | Q-PATH-8 | accepted_with_changes (2026-11-30): Superficie pública del extractor. Decisión semántica (2026-11-29): «Autorizo una superficie pública idiomática en Rust que preserve el comportamiento… | 1: AC-PATH-006 | — | — | `classic-foundation` |
+| Q-REF-8 | accepted (2026-12-02): Opción B, adaptación idiomática autorizada. Se restablece la paridad de Pekko para un #uid no numérico en un ActorSelection: una referencia mal formada se… | 1: AC-PATH-016 | Bloquea el cierre de AC-REF-011. | — | `classic-cell` |
 | Q-UTIL-14 | accepted (2026-11-18): aceptar (a) para FrequencySketch, incluida la validación de desbordamiento de 2.0.0, y (b) para el resto. | 2: AC-PATH-001, AC-PATH-014 | Bloquea: AC-UTIL-017.1 (impl exacta); puede avanzar: el resto de AC-UTIL-017.* y AC-UTIL-006.*. | — | `classic-foundation` |
 | Q-X-17 | accepted (2026-11-18): aceptar: el dominio de entrada de la API pública es &str; las entradas con sustitutos UTF-16 sueltos (representables en Java, no en Rust) quedan fuera de… | 1: AC-PATH-008 | — | — | `transversal` |
 | Q-X-26 | accepted_with_changes (2026-11-29): CMPA-17 y comportamientos exclusivamente remotos: identificar antes su contrato responsable; no se eliminan. «Autorizo trasladar las aserciones de Ask a su… | 1: AC-PATH-002 | — | — | `classic-foundation` |
 | Q-X-28 | accepted_with_changes (2026-11-30): Criterio estricto para las siete filas con reserva (auditoría 2026-11-30). «Confirmo el criterio estricto de aceptación, sin congelar ni ralentizar la… | 1: AC-PATH-016 | — | — | `classic-foundation` |
-| Q-REF-8 | propuesta | 1: AC-PATH-016 | Bloquea el cierre de AC-REF-011. | — | `classic-cell` |
 
 ## P02 UTIL-NUCLEO
 
@@ -528,16 +528,16 @@
 
 ## P29 REF-SELECCION
 
-6 filas; 7 decisiones distintas en sus filas: 4 respondidas, 0 bloqueantes, 3 propuestas.
+6 filas; 7 decisiones distintas en sus filas: 5 respondidas, 0 bloqueantes, 2 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
 | Q-REF-10 | accepted_with_changes (2026-11-30): «Apruebo las cuatro recomendaciones.» Opción (b). «Publicar SuppressedDeadLetter cuando corresponda. Reutilizá el tipo existente y preservá las condiciones… | 1: AC-REF-014 | Bloquea el cierre de AC-REF-014, AC-CELL-011 y AC-REF-016. | — | `classic-cell` |
 | Q-REF-11 | accepted (2026-12-02): «Autorizo la adaptación idiomática de Rust que usa una pila explícita para resolver rutas profundas con comodines. No debe reproducirse StackOverflowError ni… | 1: AC-REF-014 | Bloquea el cierre de AC-REF-014. | — | `classic-cell` |
+| Q-REF-8 | accepted (2026-12-02): Opción B, adaptación idiomática autorizada. Se restablece la paridad de Pekko para un #uid no numérico en un ActorSelection: una referencia mal formada se… | 2: AC-REF-011, AC-REF-014 | Bloquea el cierre de AC-REF-011. | — | `classic-cell` |
 | Q-X-25 | accepted (2026-11-29): Cierre por dependencias semánticas específicas, generalizado a todo el inventario Classic. «Generalizo este criterio a todo el inventario Classic. Un contrato… | 1: AC-REF-026 | — | — | `classic-foundation` |
 | Q-X-3 | accepted (2026-11-18): aceptar (A). | 1: AC-REF-011 | — | — | `transversal` |
 | Q-REF-7 | propuesta | 1: AC-REF-013 | Bloquea el cierre de AC-REF-013. | — | `classic-cell` |
-| Q-REF-8 | propuesta | 2: AC-REF-011, AC-REF-014 | Bloquea el cierre de AC-REF-011. | — | `classic-cell` |
 | Q-REF-9 | propuesta | 1: AC-REF-014 | Bloquea el cierre de AC-REF-014 y AC-REF-013. | — | `classic-cell` |
 
 ## P30 EXT
@@ -1213,4 +1213,4 @@ Una agrupación (estado `group`) no admite respuesta ni impide cerrar. Estas fil
 
 ## Totales
 
-Total de pares unidad–decisión: 656 (361 respondidas, 0 bloqueantes, 295 propuestas).
+Total de pares unidad–decisión: 656 (363 respondidas, 0 bloqueantes, 293 propuestas).
