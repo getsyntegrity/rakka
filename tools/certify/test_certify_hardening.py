@@ -42,7 +42,7 @@ class ResumedChain(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             _, second = self.cyclic_pair(tmp)
             problems = []
-            rows = c.carried_rows(second, problems=problems)
+            rows = c.carried_rows(second, problems=problems, root=tmp)
             self.assertEqual(sorted(r["name"] for r in rows), ["a-mutant", "b-mutant"])
             self.assertTrue(any("cycle" in p for p in problems), problems)
 
