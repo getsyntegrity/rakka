@@ -19,7 +19,7 @@ Filas ya `done` en esta unidad (no se reabren): AC-SCH-004, AC-SCH-005.
 Decisiones:
 
 - Bloqueantes: ninguna.
-- Propuestas aún sin decisión del Owner: `Q-SCH-3`, `Q-SCH-5`.
+- Propuestas aún sin decisión del Owner: `Q-SCH-3`, `Q-SCH-5`, `Q-SCH-6`.
 - Regla: una fila con decisión abierta se implementa hasta donde el contrato no depende de ella y queda `partial`; nunca se cierra sobre una recomendación no aceptada.
 
 ## Estrategia de oráculo y procedencia
@@ -64,7 +64,7 @@ Filas: AC-SCH-013, AC-SCH-014, AC-SCH-015. Contratos y aserciones: `docs/invento
 | AC-SCH-003 | scheduleAtFixedRate | `tokio::time::interval` con `MissedTickBehavior::Burst` | actor-tests/src/test/scala/org/apache/pekko/actor/SchedulerSpec.scala:423-449,704-722 | Q-SCH-1, Q-SCH-4, Q-SCH-5 |
 | AC-SCH-006 | SchedulerTask.cancelled() callback | trait opcional `on_cancel` | actor-tests/src/test/scala/org/apache/pekko/actor/SchedulerSpec.scala:137-146,351-369 | - |
 | AC-SCH-007 | Tarea periódica a actor se detiene si el receptor terminó o si la tarea lanza | chequear `is_terminated()` antes de reenviar | actor-tests/src/test/scala/org/apache/pekko/actor/SchedulerSpec.scala:255-317 | - |
-| AC-SCH-008.1 | LARS: validación de tick-duration, ticks-per-wheel, shutdown-timeout y… | `SchedulerSettings::from_config` con los mismos mensajes y cfg!(windows) | actor-tests/src/test/scala/org/apache/pekko/actor/SchedulerSpec.scala:864-878 | Q-SCH-1, Q-X-4 |
+| AC-SCH-008.1 | LARS: validación de tick-duration, ticks-per-wheel, shutdown-timeout y… | `SchedulerSettings::from_config` con los mismos mensajes y cfg!(windows) | actor-tests/src/test/scala/org/apache/pekko/actor/SchedulerSpec.scala:864-878 | Q-SCH-1, Q-SCH-6, Q-X-4 |
 | AC-SCH-008.2 | LARS: redondeo al tick (roundUp), retardos <= 0, límite de retardo y de… | funciones puras round_up, check_period, check_max_delay con los mismos mensajes | actor-tests/src/test/scala/org/apache/pekko/actor/SchedulerSpec.scala:480-487 ;… | Q-SCH-1, Q-X-4 |
 | AC-SCH-008.3 | LARS: mecánica de la rueda (buckets, vueltas, tick y reloj que dan la vuelta,… | `WheelScheduler<Clock, Waiter>` con rueda portada y reloj/espera inyectables | actor-tests/src/test/scala/org/apache/pekko/actor/SchedulerSpec.scala:489-663 ;… | Q-SCH-1, Q-X-4 |
 | AC-SCH-009 | close() del scheduler: ejecuta TaskRunOnClose, rechaza nuevas tareas con… | - | actor-tests/src/test/scala/org/apache/pekko/actor/SchedulerSpec.scala:665-701 | Q-SCH-1 |
