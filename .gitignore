@@ -5,3 +5,6 @@
 oracle/target/
 __pycache__/
 /.gates
+/tools/certify/gate-runs/
+/tools/certify/post-merge/
+/tools/certify/runs/
