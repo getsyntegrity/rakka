@@ -10,7 +10,7 @@ from decision_consistency import AUDIT, BASELINE, clause_hash, problems
 
 REGISTER_HEADER = "id\ttitle\tstatus\trecommendation\taffected_rows\tunits\tsource\tdecided_on\tdecided_by\tdecision\n"
 INVENTORY_HEADER = "id\tunit\tfeature\tvisibility\tcontract\tevidence\ttests\tdepends_on\trust_equivalent\tscenarios\tanalysis\timpl\tvalidation\tnotes\n"
-BASELINE_HEADER = "decision_id\tlocation\trule\tclause_hash\tfinding\tauthorization\treason\n"
+BASELINE_HEADER = "decision_id\tlocation\trule\tclause_hash\toccurrences\tfinding\tauthorization\treason\n"
 AUDIT_HEADER = "decision_id\tverdict\tevidence\taudit\n"
 CLAIM = "(a), implementada provisionalmente"
 
@@ -37,7 +37,7 @@ class DecisionConsistency(unittest.TestCase):
         for path, text in (code or {}).items():
             self.put(path, text)
         self.put(BASELINE, BASELINE_HEADER + "".join(
-            f"{i}\t{where}\t{rule}\t{clause_hash(clause)}\taudit-2026-12-02:{i}\tauthorized-2026-12-02\tunder audit\n" for i, where, rule, clause in baseline))
+            f"{i}\t{where}\t{rule}\t{clause_hash(clause)}\t{(count or [1])[0]}\taudit-2026-12-02:{i}\tauthorized-2026-12-02\tunder audit\n" for i, where, rule, clause, *count in baseline))
         return problems(self.root)
 
     # (a) pending proposal: legitimate
@@ -125,6 +125,10 @@ class DecisionConsistency(unittest.TestCase):
                 report = self.corpus([("Q-A-1", "proposed", "(a)")], code={"crates/x/src/a.rs": f"// Q-A-1 {text}\n"})
                 self.assertEqual(1, len(report.new))
 
+    def test_a_decision_id_split_across_a_line_break_is_still_recognized(self):
+        report = self.corpus([("Q-A-1", "proposed", "(a)")], code={"crates/x/src/a.rs": "// Q-A-\n// 1 implementada provisionalmente\n"})
+        self.assertEqual(1, len(report.new))
+
     def test_a_non_claims_with_the_word_provisional_pass(self):
         for text in ("Texto provisional del contrato", "documentada provisionalmente, sin codigo", "decision provisional; implementada solo cuando el Owner responda"):
             with self.subTest(text=text): self.assertEqual([], self.violations(text))
@@ -172,9 +176,29 @@ class DecisionConsistency(unittest.TestCase):
                              baseline=[("Q-A-1", self.REGISTER_A1, "provisional-claim", CLAIM + ".")])
         self.assertEqual(1, len(report.new))
 
+    NOTES = "AC-A-001"
+    TWICE = "Q-A-1 implementada provisionalmente. Q-A-1 implementada provisionalmente."
+    NOTES_AT = "actor-classic.tsv#AC-A-001.notes"
+
+    def test_verbatim_duplicate_of_a_baselined_clause_in_the_same_row_is_new(self):
+        report = self.corpus([("Q-A-1", "proposed", "(a)")], rows=[(self.NOTES, "partial", self.TWICE)],
+                             baseline=[("Q-A-1", self.NOTES_AT, "provisional-claim", "Q-A-1 implementada provisionalmente")])
+        self.assertEqual((1, 1), (len(report.known), len(report.new)))
+        self.assertIn("occurrence 2 of 2, baselined 1", report.new[0])
+
+    def test_baseline_declaring_the_observed_occurrence_count_passes(self):
+        report = self.corpus([("Q-A-1", "proposed", "(a)")], rows=[(self.NOTES, "partial", self.TWICE)],
+                             baseline=[("Q-A-1", self.NOTES_AT, "provisional-claim", "Q-A-1 implementada provisionalmente", 2)])
+        self.assertEqual(([], 2, []), (report.new, len(report.known), report.stale))
+
+    def test_baseline_declaring_more_occurrences_than_exist_is_stale(self):
+        report = self.corpus([("Q-A-1", "proposed", "(a)")], rows=[(self.NOTES, "partial", "Q-A-1 implementada provisionalmente.")],
+                             baseline=[("Q-A-1", self.NOTES_AT, "provisional-claim", "Q-A-1 implementada provisionalmente", 2)])
+        self.assertEqual((0, 1), (len(report.new), len(report.stale)))
+
     def test_wildcard_entry_is_malformed_and_hides_nothing(self):
         self.corpus([("Q-A-1", "proposed", CLAIM)])
-        self.put(BASELINE, BASELINE_HEADER + "*\t*\tprovisional-claim\t*\taudit-2026-12-02:Q-A-1\tauthorized-2026-12-02\tunder audit\nQ-A-*\t*\t*\t*\taudit-2026-12-02:Q-A-1\tauthorized-2026-12-02\tunder audit\n")
+        self.put(BASELINE, BASELINE_HEADER + "*\t*\tprovisional-claim\t*\t1\taudit-2026-12-02:Q-A-1\tauthorized-2026-12-02\tunder audit\nQ-A-*\t*\t*\t*\t1\taudit-2026-12-02:Q-A-1\tauthorized-2026-12-02\tunder audit\n")
         report = problems(self.root)
         self.assertEqual(1, len(report.new))
         self.assertEqual(2, sum("wildcard" in m for m in report.malformed))
@@ -189,8 +213,8 @@ class DecisionConsistency(unittest.TestCase):
 
     def test_incomplete_and_duplicate_entries_are_malformed(self):
         self.corpus([("Q-A-1", "accepted", "(a)")])
-        row = f"Q-A-1\t{self.REGISTER_A1}\tprovisional-claim\t{clause_hash(CLAIM)}\tAUDIT\tunder audit\n"
-        self.put(BASELINE, BASELINE_HEADER + f"Q-A-1\t{self.REGISTER_A1}\tprovisional-claim\t{clause_hash(CLAIM)}\t\tunder audit\n" + row + row)
+        row = f"Q-A-1\t{self.REGISTER_A1}\tprovisional-claim\t{clause_hash(CLAIM)}\t1\tAUDIT\tunder audit\n"
+        self.put(BASELINE, BASELINE_HEADER + f"Q-A-1\t{self.REGISTER_A1}\tprovisional-claim\t{clause_hash(CLAIM)}\t1\t\tunder audit\n" + row + row)
         report = problems(self.root)
         self.assertTrue(any("missing or empty" in m for m in report.malformed))
         self.assertTrue(any("duplicate" in m for m in report.malformed))
