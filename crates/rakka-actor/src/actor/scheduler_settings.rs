@@ -2,10 +2,8 @@
 //! `pekko.scheduler.*` as `LightArrayRevolverScheduler` reads and validates it (AC-SCH-008.1): `WheelSize`, `TickDuration`,
 //! `ShutdownTimeout` and `maxFrequency`. A pure function of a `Config` and of the platform, so it is tested without a system.
 
-// Read by the system once the next change wires it into `ActorSystem::create_from_config`.
+// Not read by the system yet: remove this attribute in the wiring PR (PR-2), which reads it in `ActorSystem::create_from_config`.
 #![cfg_attr(not(test), allow(dead_code))]
-
-use std::time::Duration;
 
 use crate::actor::errors::IllegalArgumentError;
 use crate::config::{Config, ConfigError};
@@ -39,8 +37,8 @@ pub(crate) struct SchedulerSettings {
     pub(crate) tick_nanos: i64,
     /// `WheelSize` (`ticks-per-wheel`).
     pub(crate) ticks_per_wheel: i32,
-    /// `ShutdownTimeout`.
-    pub(crate) shutdown_timeout: Duration,
+    /// `ShutdownTimeout`, in nanoseconds, read in whole milliseconds. It may be negative, as Pekko's `FiniteDuration` may.
+    pub(crate) shutdown_timeout_nanos: i64,
     /// The warning the scheduler logs when it adjusts `tick-duration` (`error-on-tick-duration-verification-failed = off`).
     pub(crate) tick_adjustment_warning: Option<String>,
 }
@@ -62,10 +60,7 @@ impl SchedulerSettings {
         Ok(SchedulerSettings {
             tick_nanos,
             ticks_per_wheel,
-            // a negative timeout waits for nothing
-            shutdown_timeout: Duration::from_nanos(
-                u64::try_from(shutdown_timeout.as_nanos()).unwrap_or(0),
-            ),
+            shutdown_timeout_nanos: shutdown_timeout.as_nanos(),
             tick_adjustment_warning,
         })
     }
@@ -123,7 +118,7 @@ mod tests {
         let settings = settings_with("", false).unwrap();
         assert_eq!(settings.tick_nanos, TEN_MS);
         assert_eq!(settings.ticks_per_wheel, 512);
-        assert_eq!(settings.shutdown_timeout, Duration::from_secs(5));
+        assert_eq!(settings.shutdown_timeout_nanos, 5_000_000_000);
         assert_eq!(settings.tick_adjustment_warning, None);
     }
 
@@ -202,13 +197,13 @@ mod tests {
     #[test]
     fn the_shutdown_timeout_is_read_in_whole_milliseconds() {
         let settings = settings_with("pekko.scheduler.shutdown-timeout = 2500us", false).unwrap();
-        assert_eq!(settings.shutdown_timeout, Duration::from_millis(2));
+        assert_eq!(settings.shutdown_timeout_nanos, 2_000_000);
     }
 
     #[test]
-    fn a_negative_shutdown_timeout_waits_for_nothing() {
+    fn a_negative_shutdown_timeout_is_kept_as_pekko_keeps_it() {
         let settings = settings_with("pekko.scheduler.shutdown-timeout = -1s", false).unwrap();
-        assert_eq!(settings.shutdown_timeout, Duration::ZERO);
+        assert_eq!(settings.shutdown_timeout_nanos, -1_000_000_000);
     }
 
     #[test]
