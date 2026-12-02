@@ -1,0 +1,11 @@
+decision_id	verdict	evidence	audit
+Q-CELL-12	UNAUTHORIZED-DIVERGENCE (narrow) + user marker PENDING-IMPLEMENTATION	Pekko dungeon/ReceiveTimeout.scala:36-72 vs receive_timeout.rs:23-26,102-109	AUDIT-A
+Q-EVT-9	UNAUTHORIZED-DIVERGENCE (invented public API: per-system TypeId registration)	Pekko ActorRef.scala:573,681,688-695 vs event/mod.rs:167-181; system.rs:248,288	AUDIT-A
+Q-MBX-17	UNAUTHORIZED-DIVERGENCE (swallows every unwind on send; Pekko only InterruptedException and NonFatal)	Pekko dungeon/Dispatch.scala:136-148 vs cell.rs:706-788	AUDIT-A
+Q-MBX-20	UNAUTHORIZED-DIVERGENCE (unknown application class accepted; Pekko throws ConfigurationException)	Pekko dispatch/Mailboxes.scala:76-98 vs dispatch/configured.rs:181-216	AUDIT-A
+Q-SCH-5	UNAUTHORIZED-DIVERGENCE (representation: negative delay and implicit ExecutionContext not expressible)	Pekko Scheduler.scala:355-372 vs scheduler.rs:275-330,406-425	AUDIT-A
+Q-SER-8	UNAUTHORIZED-DIVERGENCE (minor: error text for arbitrary object)	Pekko PrimitiveSerializers.scala:179-205 vs boolean.rs:33-44	AUDIT-B
+Q-SUP-10	UNAUTHORIZED-DIVERGENCE (sin respaldo del Owner)	Pekko Actor.scala:224-236 vs fault.rs:86-87	AUDIT-B
+Q-SUP-14	UNAUTHORIZED-DIVERGENCE (log text only)	Pekko Logging.scala:1165-1174 vs cell.rs:232-246	AUDIT-B
+Q-SUP-4	PASS (Rust-only API shape; JVM has no equivalent; wording only)	fault.rs:464 iterative Drop; tests/classic_long_cause_chains.rs	AUDIT-B
+Q-SUP-5	UNAUTHORIZED-DIVERGENCE	Pekko FaultHandling.scala:210-223,269-300 vs fault.rs:155-181	AUDIT-B
