@@ -1,12 +1,12 @@
 # Spec 01 — AC-PATH (1/1)
 
-**Estado:** pendiente de decisiones propuestas. **Filas:** 4. **Tareas:** 1 (máximo 5). **Ejecutar con:** `superpowers:test-driven-development` por comportamiento y `superpowers:verification-before-completion` al cerrar.
+**Estado:** pendiente de decisiones propuestas. **Filas:** 3. **Tareas:** 1 (máximo 5). **Ejecutar con:** `superpowers:test-driven-development` por comportamiento y `superpowers:verification-before-completion` al cerrar.
 
 ## Alcance y exclusiones
 
 Entra: las filas listadas en la tabla de trazabilidad (inventario `docs/inventory/actor-classic.tsv`). Exclusiones: ninguna fila se excluye; lo que no figura acá pertenece a otra spec (ver `docs/implementation-order.md`). Una exclusión sólo puede venir de una autorización explícita del Owner registrada en `docs/decisions.md`.
 
-Filas ya `done` en esta unidad (no se reabren): AC-PATH-001, AC-PATH-003, AC-PATH-004, AC-PATH-005, AC-PATH-007, AC-PATH-008, AC-PATH-009, AC-PATH-010, AC-PATH-011, AC-PATH-012, AC-PATH-013, AC-PATH-014.
+Filas ya `done` en esta unidad (no se reabren): AC-PATH-001, AC-PATH-003, AC-PATH-004, AC-PATH-005, AC-PATH-006, AC-PATH-007, AC-PATH-008, AC-PATH-009, AC-PATH-010, AC-PATH-011, AC-PATH-012, AC-PATH-013, AC-PATH-014.
 
 ## Prerrequisitos
 
@@ -24,9 +24,9 @@ casos rust-anything contra Pekko 2.0.0 (JDK 17): `oracle/` (comando `path-addres
 
 ## Tareas
 
-### Tarea 1: Orden de Address (addressOrdering) (+3 filas)
+### Tarea 1: Orden de Address (addressOrdering) (+2 filas)
 
-Filas: AC-PATH-002, AC-PATH-006, AC-PATH-015, AC-PATH-016. Contratos y aserciones: `docs/inventory/contracts/classic-foundation.md` (bloque de cada fila; sección **Aserciones**).
+Filas: AC-PATH-002, AC-PATH-015, AC-PATH-016. Contratos y aserciones: `docs/inventory/contracts/classic-foundation.md` (bloque de cada fila; sección **Aserciones**).
 
 1. **RED:** por cada aserción `A#` de las filas, escribir el test que la expresa con la interfaz pública y observar que falla por la razón correcta; guardar comando y salida del fallo en la descripción del PR.
 2. **GREEN:** el mínimo código de producción que lo hace pasar; guardar la salida verde.
@@ -38,7 +38,6 @@ Filas: AC-PATH-002, AC-PATH-006, AC-PATH-015, AC-PATH-016. Contratos y asercione
 | Fila | Comportamiento | Equivalente Rust propuesto | Validación (fuente) | Decisiones |
 |---|---|---|---|---|
 | AC-PATH-002 | Orden de Address (addressOrdering) | `Address::pekko_compare(&self, &Address) -> Ordering` (sin `impl Ord`) | actor-tests/src/test/scala/org/apache/pekko/actor/AddressSpec.scala:26-37 | Q-PATH-1, Q-PATH-6, Q-X-26 |
-| AC-PATH-006 | ActorPathExtractor (Address + elementos desde URI absoluta) | `rakka_actor::actor::actor_path_extractor(&str) -> Result<Option<(Address,… | actor-tests/src/test/scala/org/apache/pekko/actor/ActorPathSpec.scala:26-49 | Q-PATH-6, Q-PATH-7, Q-PATH-8 |
 | AC-PATH-015 | Paths especiales del proveedor local: "/", "/user", "/system", "/deadLetters",… | constantes en `provider::local` | actor-tests/src/test/scala/org/apache/pekko/pattern/AskSpec.scala:248 ;… | - |
 | AC-PATH-016 | ChildActorPath: validación del nombre en el constructor (`/` y `#` prohibidos) | `ActorPath::child_with_uid(&self, name, uid) -> Result<ActorPath, IllegalArgumentError>`… | derivada del código (ver bloque de contrato) | Q-REF-8, Q-X-28 |
 
