@@ -216,9 +216,36 @@ def cmd_start(args, resuming=False):
 IDENTITY_KEYS = ("sha", "engine_id", "worktree")
 
 
+def same_identity(key, value, expected):
+    """A worktree is the same directory when its real path is (a symlinked path is not another worktree); sha and engine identity compare as they are, a missing value never matches."""
+    if key == "worktree" and isinstance(value, str) and isinstance(expected, str):
+        return os.path.realpath(value) == os.path.realpath(expected)
+    return value is not None and value == expected
+
+
 def inside(root, path):
     root, path = os.path.realpath(root), os.path.realpath(path)
     return path.startswith(root + os.sep)
+
+
+def read_result_rows(path, skipped):
+    """The rows of one results.jsonl. A line that is not valid UTF-8, is blank, is not JSON, or is not an object with a text name and a text outcome is appended to `skipped` and never raises."""
+    rows = []
+    try:
+        with open(path, "rb") as f:
+            for line in f:
+                try:
+                    row = json.loads(line.decode("utf-8"))
+                except ValueError:                  # not UTF-8, not JSON, or a blank line (a line cut by a kill is one of these)
+                    skipped.append(line.decode("utf-8", "replace"))
+                    continue
+                if isinstance(row, dict) and isinstance(row.get("name"), str) and isinstance(row.get("outcome"), str):
+                    rows.append(row)
+                else:
+                    skipped.append(line.decode("utf-8", "replace"))
+    except OSError:
+        pass
+    return rows
 
 
 def carried_rows(evidence, seen=None, problems=None, skipped=None, expected=None, root=None):
@@ -243,19 +270,10 @@ def carried_rows(evidence, seen=None, problems=None, skipped=None, expected=None
     if state is None:
         problems.append(f"resumed chain broken: state.json missing or unreadable in {evidence}")
     for key in IDENTITY_KEYS:
-        if state is not None and expected and state.get(key) != expected.get(key):
+        if state is not None and expected and not same_identity(key, state.get(key), expected.get(key)):
             problems.append(f"resumed chain link {evidence} has another {key}: {state.get(key)!r}, expected {expected.get(key)!r}")
     rows = carried_rows((state or {}).get("resumed_from"), seen, problems, skipped, expected, root)
-    try:
-        with open(os.path.join(evidence, "results.jsonl")) as f:
-            for line in f:
-                try:
-                    rows.append(json.loads(line))
-                except ValueError:
-                    skipped.append(line)        # a line cut by the kill: tolerated here, counted, and the final report is never CERTIFIED
-    except OSError:
-        pass
-    return rows
+    return rows + read_result_rows(os.path.join(evidence, "results.jsonl"), skipped)      # an unreadable line is tolerated here (the resume re-runs it), counted, and the final report is never CERTIFIED
 
 
 class Supervisor:
@@ -492,23 +510,19 @@ def cmd_status(args):
         print("WARNING  supervisor is gone without a final state (killed/rebooted): `resume` recovers safely from the checkpoints")
     if state.get("failure") or state.get("abort_reason"):
         print("failure  " + str(state.get("failure") or state.get("abort_reason")))
-    rows = []
-    try:
-        rows = [json.loads(l) for l in open(os.path.join(evidence, "results.jsonl"))]
-    except (OSError, ValueError):
-        pass
+    rows = read_result_rows(os.path.join(evidence, "results.jsonl"), [])
     total = state.get("total") or 0
     counts = tally(rows)
     print(f"mutants  processed {len(rows)}/{total}  pending {max(0, total - len(rows))}   " + "  ".join(f"{k} {v}" for k, v in counts.items() if v))
     if state.get("campaign_epoch") and state["status"] == "RUNNING":
         print(f"elapsed  {round((time.time() - state['campaign_epoch']) / 60)} min in the campaign ({round((time.time() - state['started_epoch']) / 60)} min total)")
-    per = pace([r["time"] for r in rows])
+    per = pace([r["time"] for r in rows if isinstance(r.get("time"), (int, float))])
     if per:
         print(f"pace     {per:.0f} s/mutant over the last 10; ETA {max(0, total - len(rows)) * per / 3600:.1f} h (an estimate: the mix of fast-kill and full replay varies)")
     elif rows:
         print("pace     not enough samples for an estimate")
     if rows:
-        print(f"last     {rows[-1]['name']} {rows[-1]['outcome']} at {time.strftime('%H:%M:%S', time.localtime(rows[-1]['time']))}")
+        print(f"last     {rows[-1]['name']} {rows[-1]['outcome']} at {time.strftime('%H:%M:%S', time.localtime(rows[-1]['time'])) if isinstance(rows[-1].get('time'), (int, float)) else '?'}")
     try:
         wt = state["worktree"]
         print(f"resource load {os.getloadavg()[0]:.1f}  free disk {shutil.disk_usage(wt).free / 2**30:.0f} GiB")
