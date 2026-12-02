@@ -15,6 +15,8 @@ A row is selectable when ALL hold (a failing row is reported with every reason, 
      Row level, from `depends_on` (a decomposed parent means all its children): each depended-on row must be `done`. A
      dependency that is pending, partial, removed_upstream or absent from the inventory is NOT satisfied, and neither is one that
      is merely selectable or part of a dependency cycle (cycles are handled in a later change: such rows stay excluded).
+     Any `depends_on` token (split on , and ;) that is not `-` and not a bare row id (module prefix such as AC-CELL, wildcard,
+     Q-id, parenthetical) is reported as `unparsed_dependency:<token>` and the row is excluded: it is never read as satisfied.
      Unit level (--unit-deps strict, the default): every unit declared in docs/unit-plan.md as a dependency of the row's unit
      must have all its rows done or removed_upstream. `advisory` skips this check; making it the default is an Owner decision.
   4. The inventory `evidence` has a `path:line` citation and the contract document named in the contract map exists.
@@ -29,7 +31,6 @@ CLOSED = ("done", "removed_upstream")
 SATISFYING_STATUS = ("accepted", "accepted_with_changes", "rejected", "group")
 CITATION = re.compile(r"[\w./$-]+\.\w+:\d+")
 DECISION_ID = re.compile(r"Q-(?:T-)?[A-Z]+-\d+")
-ALIASES = {"Q-CFG-1": "Q-X-1", "Q-CFG-2": "Q-X-2"}
 SCHEMA = 1
 SIZE_CHECK = "the 400-line fit is a human check"
 
@@ -59,11 +60,17 @@ def select(root, active, unit_deps):
     closed_units = {unit for unit, rows in rows_of_unit.items() if all(inventory.get(r, {}).get("impl") in CLOSED for r in rows)}
 
     def depended_on(row_id):
-        found = set()
-        for ref in re.findall(plan.ROW_ID, inventory[row_id]["depends_on"]):
-            found.update(children[ref] if ref in children else [ref])
+        """Row ids referenced by `depends_on` and the tokens that are neither `-` nor a bare row id (never read as satisfied)."""
+        found, unparsed = set(), []
+        for token in (t.strip() for t in re.split(r"[,;]", inventory[row_id]["depends_on"])):
+            if token in ("", "-"):
+                continue
+            if re.fullmatch(plan.ROW_ID, token):
+                found.update(children[token] if token in children else [token])
+            else:
+                unparsed.append(token)
         found.discard(row_id)
-        return sorted(found)
+        return sorted(found), sorted(set(unparsed))
 
     reasons, dependencies = {}, {}
     for row_id in sorted(inventory):
@@ -72,7 +79,7 @@ def select(root, active, unit_deps):
             found.append(row["impl"])
         if unit is None:
             found.append("no_unit")
-        for decision in sorted({ALIASES.get(q, q) for q in DECISION_ID.findall(mapped.get(row_id, {}).get("decisions", ""))}):
+        for decision in sorted({plan.ALIASES.get(q, q) for q in DECISION_ID.findall(mapped.get(row_id, {}).get("decisions", ""))}):
             if register.get(decision) not in SATISFYING_STATUS:
                 found.append(f"open_decision:{decision}")
         if not CITATION.search(row["evidence"]):
@@ -84,9 +91,11 @@ def select(root, active, unit_deps):
             found.append("active_overlap")
         if unit_deps == "strict" and unit in unit_dependencies:
             found += [f"unit_dependency_incomplete:{u}" for u in sorted(unit_dependencies[unit]) if u not in closed_units]
-        dependencies[row_id] = [(dep, "done" if inventory.get(dep, {}).get("impl") == "done" else "unsatisfied") for dep in depended_on(row_id)]
+        referenced, unparsed = depended_on(row_id)
+        dependencies[row_id] = [(dep, "done" if inventory.get(dep, {}).get("impl") == "done" else "unsatisfied") for dep in referenced]
         if row["impl"] not in CLOSED:
             found += [f"unsatisfied_dependency:{dep}" for dep, kind in dependencies[row_id] if kind != "done"]
+            found += [f"unparsed_dependency:{token}" for token in unparsed]
         reasons[row_id] = found
     selectable = sorted(r for r in inventory if not reasons[r])
     groups = collections.defaultdict(list)

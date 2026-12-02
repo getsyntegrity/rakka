@@ -190,6 +190,22 @@ class SelectSlices(unittest.TestCase):
         repo.run("--unit-deps", "lax")
         self.assertNotEqual(0, repo.returncode)
 
+    def test_depends_on_tokens_that_are_not_row_ids_make_the_row_unselectable(self):
+        for token in ("AC-CELL", "AC-DSP-*", "Q-X-5", "AC-UTIL (ByteString)", "AC-CFG-006 (getBytes)"):
+            with self.subTest(token=token):
+                data, slices = Repo(self).row("AC-X-001", depends=token).selected()
+                self.assertEqual([], slices)
+                self.assertEqual([f"unparsed_dependency:{token}"], data["excluded"]["rows"]["AC-X-001"])
+
+    def test_every_unparsed_token_is_listed_next_to_a_valid_row_id(self):
+        repo = Repo(self).row("AC-X-001", impl="done").row("AC-X-002", depends="AC-X-001, AC-CELL; AC-SYS")
+        data, _ = repo.selected()
+        self.assertEqual(["unparsed_dependency:AC-CELL", "unparsed_dependency:AC-SYS"], data["excluded"]["rows"]["AC-X-002"])
+
+    def test_decision_alias_maps_to_the_register_id(self):
+        repo = Repo(self).decision("Q-X-1", "accepted").row("AC-X-001", decisions="Q-CFG-1")
+        self.assertEqual([["AC-X-001"]], repo.selected()[1])
+
 
 if __name__ == "__main__":
     unittest.main()
