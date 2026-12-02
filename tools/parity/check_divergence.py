@@ -3901,23 +3901,33 @@ def run_mutant(scratch, name, rel, old, new, why):
             publish_fast_kill_report(name, kill)
             return DETECTED, None, None, (f"fast-kill: case {kill.case} confirmed by a single-case replay; "
                                           "the unmutated build matches Pekko on it, the mutant does not")
-    return full_replay_verdict(binary, name)
+    return full_replay_verdict(binary, name, control=control_binary_for_fast_kill())
 
 
-def full_replay_verdict(binary, name):
-    """The verdict of a mutant from the full recorded replay: -> (outcome, passed, total, line)."""
+def full_replay_verdict(binary, name, control=None):
+    """The verdict of a mutant from the full recorded replay: -> (outcome, passed, total, line).
+    With `control` (the unmutated build) the evaluation is in CERTIFICATION mode: it stops at the first failing case whose divergence is demonstrated
+    to be caused by the mutation (replay_lib.diverges_only_in_mutant) instead of classifying every failing case. The replay itself still runs in full;
+    the killers file then holds only the confirmed case, and the verdict path and line say how many failing cases were examined.
+    Without `control` the evaluation is exhaustive."""
     try:
         replay_result = replay(binary)
     except subprocess.TimeoutExpired:
         return TIMEOUT, None, None, "rust-anything replay"
     except replay_lib.ReplayLockTimeout:
         return BUDGET_EXHAUSTED, None, None, BUDGET_EXHAUSTED_LINE
-    evaluation = replay_lib.evaluate(binary, replay_result)
+    if control:
+        evaluation = replay_lib.evaluate(binary, replay_result, confirm_cause=lambda case: replay_lib.diverges_only_in_mutant(binary, control, case))
+    else:
+        evaluation = replay_lib.evaluate(binary, replay_result)
     outcome = classify_evaluation(evaluation)
     # the report of THIS replay (read under the checkout lock), never the shared file as it is now; a verdict always rewrites it, so that an
     # earlier report can never sit under a verdict path that no longer applies
     scope = "output rejected" if replay_result.passed is None else f"{replay_result.total} cases"
-    publish_mutant_report(name, f"full replay ({scope}); outcome {outcome[0]}",
+    stopped = evaluation.get("early_stop")
+    how = "full-replay" if stopped else "full replay"
+    early = f" (early stop after {stopped[0]} of {stopped[1]} failing cases)" if stopped else ""
+    publish_mutant_report(name, f"{how}{early} ({scope}); outcome {outcome[0]}",
                           replay_result.report_text if replay_result.report_text is not None else "(this replay produced no report)\n")
     # the history is seeded only by a confirmed detection and holds only the cases that count (not NOT_APPLICABLE, not NA:Q-CFG-30); a survivor has none; a replay that
     # could not be understood (an infrastructure failure) leaves the history as it was

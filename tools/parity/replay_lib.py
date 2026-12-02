@@ -444,10 +444,30 @@ def diverges_only_in_mutant(mutant_binary, control_binary, case, cases_dir=None,
     return control_always_matches and mutant_always_diverges_the_same_way
 
 
-def evaluate(binary, result):
+def first_confirmed_divergence(binary, failing, na, approved_marks, confirm_cause, outputs):
+    """CERTIFICATION mode: walks `failing` in replay order and -> (the first case that is not NOT_APPLICABLE, not an approved difference and not
+    NA:Q-CFG-30 and whose causality `confirm_cause(case)` demonstrates, how many failing cases were examined); (None, examined) when none does. A case whose
+    confirmation fails (including a timeout or an error, which is reported as False) is never a detection: the walk goes on."""
+    for examined, case in enumerate(failing, start=1):
+        if case in na:
+            continue
+        if case in approved_marks and is_approved_output(binary, case, approved_marks[case]):
+            continue
+        if na_q_cfg_30.is_q_cfg_30(*outputs(case)):
+            continue
+        if confirm_cause(case):
+            return case, examined
+    return None, len(failing)
+
+
+def evaluate(binary, result, confirm_cause=None):
     """-> dict(ok, line, applicable_failing, na_problems, passed, total, na_q_cfg_30, other_na). `ok` means every
     applicable case matches Pekko, every NOT_APPLICABLE case is rejected explicitly, and what is left over is only
-    NA:Q-CFG-30 (reported apart: not a pass, not a divergence)."""
+    NA:Q-CFG-30 (reported apart: not a pass, not a divergence).
+    `confirm_cause` (case -> bool) switches on the CERTIFICATION mode of a mutant, opt-in: the evaluation stops at the first failing case whose
+    causality it confirms and returns `early_stop=(examined, failing)` with `applicable_failing` holding only that confirmed case (the counts
+    of the line are then NOT the full divergence count); when no case is confirmed the evaluation is the exhaustive one. Without it (the diagnostic
+    replay.py and the control) the evaluation is always exhaustive."""
     if result.passed is None:
         reason = result.problem or "output not understood"
         tail = (result.stdout.strip() or result.stderr.strip())[-200:]
@@ -457,14 +477,29 @@ def evaluate(binary, result):
     na = load_not_applicable()
     failing = result.failures if passed < total else []
     unexplained = [c for c in failing if c not in na]
-    na_q_cfg_30_cases = [c for c in unexplained if na_q_cfg_30.is_q_cfg_30(*case_outputs(binary, c))]
-    approved, problems = judge_approved_differences(binary, load_approved_differences(), failing)
+    outputs_by_case = {}
+
+    def outputs(case):   # one execution of the binary per case, however many times it is asked
+        if case not in outputs_by_case:
+            outputs_by_case[case] = case_outputs(binary, case)
+        return outputs_by_case[case]
+    approved_marks = load_approved_differences()
+    confirmed_case, examined = (None, 0)
+    if confirm_cause is not None:
+        confirmed_case, examined = first_confirmed_divergence(binary, failing, na, approved_marks, confirm_cause, outputs)
+    na_q_cfg_30_cases = [c for c in unexplained if na_q_cfg_30.is_q_cfg_30(*outputs(c))] if confirmed_case is None else []
+    approved, problems = judge_approved_differences(binary, approved_marks, failing)
     applicable_failing = [c for c in unexplained if c not in na_q_cfg_30_cases and c not in approved]
     for case in na:
         if case not in failing:
             problems.append(f"{case}: listed as NOT_APPLICABLE but the replay matches it (stale list)")
         if not rejects_explicitly(binary, case):
             problems.append(f"{case}: the harness did not reject the out-of-domain input explicitly")
+    if confirmed_case is not None:
+        line = (f"early stop after {examined} of {len(failing)} failing cases: case {confirmed_case} diverges only in the mutant "
+                f"(the unmutated build matches Pekko); the other failing cases were not classified")
+        return dict(ok=False, line=line, applicable_failing=[confirmed_case], na_problems=problems, passed=None, total=None,
+                    na_q_cfg_30=[], other_na=len(na), approved=[], early_stop=(examined, len(failing)))
     applicable_total = total - len(na) - len(na_q_cfg_30_cases) - len(approved)
     applicable_passed = applicable_total - len(applicable_failing)
     apart = f" + {len(approved)} approved difference" if approved else ""
