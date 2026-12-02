@@ -11,8 +11,8 @@ Rules, each keyed by (decision id, rule):
       unanswered decision (AGENTS.md: an open Q keeps the row partial). A `done` row that merely cites a proposal is fine.
   unknown-id-in-code: a decision id in crates/** that the register does not define.
 Known violations are listed in docs/decisions/consistency-baseline.tsv, a TEMPORARY exception that is NOT an approved decision.
-Each entry matches exactly one occurrence: decision id + location + rule + hash of the normalized offending clause, with the audit
-finding it is linked to; no wildcards. A second occurrence, a different location or a reworded clause under the same id is new
+Each entry matches the declared number of occurrences (`occurrences`, normally 1) of one clause: decision id + location + rule + hash of the normalized offending clause, with the audit
+finding it is linked to; no wildcards. One occurrence more than declared, a different location or a reworded clause under the same id is new
 and fails; an entry whose violation disappeared is stale and fails. Additions need explicit Owner authorization; removal only
 through verified corrections."""
 import csv, glob, hashlib, os, re, collections, unicodedata
@@ -29,16 +29,16 @@ ACCEPTED_NEXT = r"\W{0,3}(?:aceptad[ao]s?|adoptad[ao]s?|accepted|adopted)\b"
 IDS = DECISION_ID.pattern
 OPEN_QUESTION = re.compile(rf"(?:\bq\s*:|pendiente de|bloquead[ao] por|blocked by|pending on)\s*((?:{IDS})(?:[\s,;y]+(?:{IDS}))*)", re.I)
 CLAUSE_SPLIT = re.compile(r"(?<=[.;])\s+")
-BASELINE_COLUMNS = ["decision_id", "location", "rule", "clause_hash", "finding", "authorization", "reason"]
+BASELINE_COLUMNS = ["decision_id", "location", "rule", "clause_hash", "occurrences", "finding", "authorization", "reason"]
 Report = collections.namedtuple("Report", "new known stale malformed debt")
 
 
 def normalize(text):
     """Accents stripped, casefolded, hyphenated line breaks joined, any whitespace (including newlines) collapsed to one space."""
-    text = re.sub(r"-\s*\n\s*(?://+[/!]?\s*)?", "", text)
+    text = re.sub(r"-\s*\n\s*(?://+[/!]?\s*)?(?=[^\W\d_])", "", text)
     text = re.sub(r"\n\s*//+[/!]?", " ", text)
     text = "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
-    return " ".join(text.casefold().split())
+    return re.sub(r"(\bq(?:-t)?-[a-z]+-)\s+(?=\d)", r"\1", " ".join(text.casefold().split()))
 
 
 def clause_hash(clause):
@@ -79,8 +79,8 @@ def problems(root):
     join = lambda *p: os.path.join(root, *p)
     register = {x[0]: x for x in _rows(join("docs/decisions/register.tsv")) if len(x) >= 5}
     unanswered = {i for i, x in register.items() if x[2] not in ANSWERED + ("group",)}
-    found = collections.OrderedDict()
-    def add(q, rule, where, clause): found[(q, where, rule, clause_hash(clause))] = normalize(clause)[:80]
+    found = collections.OrderedDict()   # key -> [number of occurrences, snippet]
+    def add(q, rule, where, clause): found.setdefault((q, where, rule, clause_hash(clause)), [0, normalize(clause)[:80]])[0] += 1
     for i, x in register.items():
         if i in unanswered:
             for q, rule, where, clause in _clause_violations(". ".join(x[1:2] + x[3:]), unanswered, f"docs/decisions/register.tsv#{i}", own_id=i): add(q, rule, where, clause)
@@ -114,10 +114,12 @@ def problems(root):
         if entry["finding"] != f"audit-2026-12-02:{entry['decision_id']}" or entry["decision_id"] not in audited:
             malformed.append(f"{BASELINE}: {name} finding {entry['finding']!r} does not resolve to a row of {AUDIT}")
         if key in baseline: malformed.append(f"{BASELINE}: duplicate entry {name}")
-        baseline[key] = entry["authorization"]
+        if not entry["occurrences"].isdigit() or int(entry["occurrences"]) < 1: malformed.append(f"{BASELINE}: {name} occurrences must be a positive integer")
+        baseline[key] = (entry["authorization"], int(entry["occurrences"]) if entry["occurrences"].isdigit() else 0)
     fmt = lambda key, snippet="": f"{key[0]}\t{key[2]} | {key[1]} | {key[3]} {snippet}".rstrip()
-    new = [fmt(k, s) for k, s in found.items() if k not in baseline]
-    known = [fmt(k, s) for k, s in found.items() if k in baseline]
-    stale = [fmt(k) for k in baseline if k not in found]
-    debt = [fmt(k) for k in baseline if k in found and baseline[k].startswith("temporary-debt")]
+    allowed = lambda k: baseline.get(k, ("", 0))[1]
+    new = [fmt(k, snippet) + (f" [occurrence {n} of {n}, baselined {allowed(k)}]" if allowed(k) else "") for k, (n, snippet) in found.items() if n > allowed(k)]
+    known = [fmt(k, snippet) for k, (n, snippet) in found.items() for _ in range(min(n, allowed(k)))]
+    stale = [fmt(k) + f" [baselined {allowed(k)}, found {found.get(k, [0])[0]}]" for k in baseline if found.get(k, [0])[0] < allowed(k)]
+    debt = [fmt(k) for k in baseline if k in found and baseline[k][0].startswith("temporary-debt")]
     return Report(new, known, stale, malformed, debt)

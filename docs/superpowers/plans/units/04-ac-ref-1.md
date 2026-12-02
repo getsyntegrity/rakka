@@ -22,7 +22,7 @@ Filas ya `done` en esta unidad (no se reabren): AC-REF-009.1, AC-REF-009.2, AC-R
 Decisiones:
 
 - Bloqueantes: ninguna.
-- Propuestas aún sin decisión del Owner: `Q-EVT-9`, `Q-MBX-11`, `Q-REF-1`, `Q-REF-11`, `Q-REF-13`, `Q-REF-2`, `Q-REF-3`, `Q-REF-4`, `Q-REF-5`, `Q-REF-6`, `Q-REF-7`, `Q-REF-8`, `Q-REF-9`.
+- Propuestas aún sin decisión del Owner: `Q-EVT-9`, `Q-MBX-11`, `Q-REF-1`, `Q-REF-13`, `Q-REF-2`, `Q-REF-3`, `Q-REF-4`, `Q-REF-5`, `Q-REF-6`, `Q-REF-7`, `Q-REF-8`, `Q-REF-9`.
 - Regla: una fila con decisión abierta se implementa hasta donde el contrato no depende de ella y queda `partial`; nunca se cierra sobre una recomendación no aceptada.
 
 ## Estrategia de oráculo y procedencia

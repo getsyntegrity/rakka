@@ -64,7 +64,7 @@ Filas: AC-SCH-013, AC-SCH-014, AC-SCH-015. Contratos y aserciones: `docs/invento
 | AC-SCH-003 | scheduleAtFixedRate | `tokio::time::interval` con `MissedTickBehavior::Burst` | actor-tests/src/test/scala/org/apache/pekko/actor/SchedulerSpec.scala:423-449,704-722 | Q-SCH-1, Q-SCH-4, Q-SCH-5 |
 | AC-SCH-006 | SchedulerTask.cancelled() callback | trait opcional `on_cancel` | actor-tests/src/test/scala/org/apache/pekko/actor/SchedulerSpec.scala:137-146,351-369 | - |
 | AC-SCH-007 | Tarea periódica a actor se detiene si el receptor terminó o si la tarea lanza | chequear `is_terminated()` antes de reenviar | actor-tests/src/test/scala/org/apache/pekko/actor/SchedulerSpec.scala:255-317 | - |
-| AC-SCH-008.1 | LARS: validación de tick-duration, ticks-per-wheel, shutdown-timeout y… | `SchedulerSettings::from_config` con los mismos mensajes y cfg!(windows) | actor-tests/src/test/scala/org/apache/pekko/actor/SchedulerSpec.scala:864-878 | Q-SCH-1, Q-X-4 |
+| AC-SCH-008.1 | LARS: validación de tick-duration, ticks-per-wheel, shutdown-timeout y… | `SchedulerSettings::from_config` con los mismos mensajes y cfg!(windows) | actor-tests/src/test/scala/org/apache/pekko/actor/SchedulerSpec.scala:864-878 | Q-SCH-1, Q-SCH-6, Q-SCH-7, Q-X-4 |
 | AC-SCH-008.2 | LARS: redondeo al tick (roundUp), retardos <= 0, límite de retardo y de… | funciones puras round_up, check_period, check_max_delay con los mismos mensajes | actor-tests/src/test/scala/org/apache/pekko/actor/SchedulerSpec.scala:480-487 ;… | Q-SCH-1, Q-X-4 |
 | AC-SCH-008.3 | LARS: mecánica de la rueda (buckets, vueltas, tick y reloj que dan la vuelta,… | `WheelScheduler<Clock, Waiter>` con rueda portada y reloj/espera inyectables | actor-tests/src/test/scala/org/apache/pekko/actor/SchedulerSpec.scala:489-663 ;… | Q-SCH-1, Q-X-4 |
 | AC-SCH-009 | close() del scheduler: ejecuta TaskRunOnClose, rechaza nuevas tareas con… | - | actor-tests/src/test/scala/org/apache/pekko/actor/SchedulerSpec.scala:665-701 | Q-SCH-1 |
@@ -72,7 +72,7 @@ Filas: AC-SCH-013, AC-SCH-014, AC-SCH-015. Contratos y aserciones: `docs/invento
 | AC-SCH-011 | Timers / TimerScheduler: startSingleTimer, startTimerWithFixedDelay,… | `ctx.timers()` con `HashMap<Key, (gen, Cancellable)>` | actor-tests/src/test/scala/org/apache/pekko/actor/TimerSpec.scala:201-307 | Q-SCH-3 |
 | AC-SCH-012 | Mensajes de timer: AutoReceivedMessage y NotInfluenceReceiveTimeout | - | actor-tests/src/test/scala/org/apache/pekko/actor/TimerSpec.scala:309-315 ;… | Q-SCH-3 |
 | AC-SCH-013 | Timers combinados con Stash | - | actor-tests/src/test/scala/org/apache/pekko/actor/TimerSpec.scala:423-452 | Q-SCH-3 |
-| AC-SCH-014 | scheduler.shutdown-timeout (espera de parada del hilo del scheduler) | parámetro de cierre del scheduler | derivada del código (ver bloque de contrato) | Q-SCH-1 |
+| AC-SCH-014 | scheduler.shutdown-timeout (espera de parada del hilo del scheduler) | parámetro de cierre del scheduler | derivada del código (ver bloque de contrato) | Q-SCH-1, Q-SCH-7 |
 | AC-SCH-015 | Recuperación del hilo del timer ante excepción (LARS) | supervisión del hilo/tarea del reloj | derivada del código (ver bloque de contrato) | Q-X-5 |
 
 ## Gates y criterio de cierre

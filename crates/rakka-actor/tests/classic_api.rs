@@ -165,6 +165,52 @@ fn dead_letters_subscribed_to_dead_letters_does_not_publish_them_again() {
     assert_eq!(texts, ["first", "second"]);
 }
 
+/// Q-REF-12 (authorized adaptation): the filter is by event type for the own `deadLetters` only. Characterization: it passes
+/// on first run, as the filter already exists; it pins that the other subscriptions are untouched, whatever the order.
+#[test]
+fn the_dead_letters_filter_leaves_other_subscribers_and_other_events_alone() {
+    let sys = RunningSystem::create("t-dl-filter");
+    let (first, first_got) = collector::<DeadLetter>(&sys, "first");
+    let (second, second_got) = collector::<DeadLetter>(&sys, "second");
+    let (unhandled, unhandled_got) = collector::<UnhandledMessage>(&sys, "unhandled");
+    // subscribers before and after `deadLetters`, which is subscribed through the `AllDeadLetters` channel (a collector of only
+    // `DeadLetter` leaves the other `AllDeadLetters` events unhandled, which would publish them again)
+    sys.event_stream().subscribe(&first, Channel::DeadLetter);
+    sys.event_stream()
+        .subscribe(&sys.dead_letters(), Channel::AllDeadLetters);
+    sys.event_stream().subscribe(&second, Channel::DeadLetter);
+    sys.event_stream()
+        .subscribe(&unhandled, Channel::UnhandledMessage);
+    sys.dead_letters().tell("one".to_string(), None);
+    sys.dead_letters().tell("two".to_string(), None);
+    wait_until("both dead letters at both", || {
+        first_got.lock().unwrap().len() >= 2 && second_got.lock().unwrap().len() >= 2
+    });
+    // an event that is no `DeadLetter` still reaches the other subscribers and `deadLetters`, which wraps it once
+    let event = UnhandledMessage {
+        message: Arc::new("lost".to_string()),
+        sender: sys.dead_letters(),
+        recipient: sys.dead_letters(),
+    };
+    sys.event_stream().publish_unhandled(event);
+    wait_until("unhandled event at its subscriber", || {
+        unhandled_got.lock().unwrap().len() == 1
+    });
+    wait_until("unhandled event wrapped by deadLetters", || {
+        first_got.lock().unwrap().len() >= 3 && second_got.lock().unwrap().len() >= 3
+    });
+    settle_for_absence();
+    let texts = |got: &Arc<Mutex<Vec<DeadLetter>>>| -> Vec<String> {
+        let got = got.lock().unwrap();
+        let text = |d: &DeadLetter| d.message.downcast_ref::<String>().cloned();
+        got.iter().filter_map(text).collect()
+    };
+    assert_eq!(texts(&first_got), ["one", "two"]);
+    assert_eq!(texts(&second_got), ["one", "two"]);
+    assert_eq!(first_got.lock().unwrap().len(), 3, "the wrapped event once");
+    assert_eq!(unhandled_got.lock().unwrap().len(), 1);
+}
+
 #[test]
 fn dead_letters_republishes_a_dead_letter_as_is_and_ignores_suppressed_messages() {
     let sys = RunningSystem::create("t-dl");

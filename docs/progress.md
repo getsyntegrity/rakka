@@ -7,16 +7,16 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 
 | Módulo | En alcance | done | partial | pending | removed_upstream | excluded | % done | % done + partial |
 |---|---|---|---|---|---|---|---|---|
-| Classic (`rakka-actor`) | 520 | 104 | 133 | 277 | 6 | 5 | 20.0 % | 45.6 % |
+| Classic (`rakka-actor`) | 520 | 105 | 132 | 277 | 6 | 5 | 20.2 % | 45.6 % |
 | Typed (`rakka-actor-typed`) | 260 | 0 | 0 | 260 | 0 | 0 | 0.0 % | 0.0 % |
-| **Total** | 780 | 104 | 133 | 537 | 6 | 5 | 13.3 % | 30.4 % |
+| **Total** | 780 | 105 | 132 | 537 | 6 | 5 | 13.5 % | 30.4 % |
 
 ## Por ola
 
 | Ola | En alcance | done | partial | pending | removed_upstream | excluded | % done | % done + partial |
 |---|---|---|---|---|---|---|---|---|
 | 0 - valores sin runtime | 57 | 40 | 16 | 1 | 0 | 4 | 70.2 % | 98.2 % |
-| 1 - configuracion, eventos y scheduler | 69 | 19 | 37 | 13 | 0 | 1 | 27.5 % | 81.2 % |
+| 1 - configuracion, eventos y scheduler | 69 | 20 | 36 | 13 | 0 | 1 | 29.0 % | 81.2 % |
 | 2 - nucleo del runtime Classic | 134 | 37 | 51 | 46 | 0 | 0 | 27.6 % | 65.7 % |
 | 3 - sistema, proveedor, referencias y extensiones | 45 | 4 | 18 | 23 | 0 | 0 | 8.9 % | 48.9 % |
 | 4 - patrones, routers y logging | 81 | 0 | 0 | 80 | 1 | 0 | 0.0 % | 0.0 % |
@@ -30,7 +30,7 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 
 | Unidad | Ola | En alcance | done | partial | pending | removed_upstream | excluded | % done | % done + partial | Áreas comparadas |
 |---|---|---|---|---|---|---|---|---|---|---|
-| P01 PATH | 1 | 16 | 12 | 4 | 0 | 0 | 0 | 75.0 % | 100.0 % | sí |
+| P01 PATH | 1 | 16 | 13 | 3 | 0 | 0 | 0 | 81.2 % | 100.0 % | sí |
 | P02 UTIL-NUCLEO | 0 | 8 | 5 | 3 | 0 | 0 | 1 | 62.5 % | 100.0 % | sí |
 | P03 UTIL-ESTRUCTURAS | 0 | 16 | 14 | 2 | 0 | 0 | 0 | 87.5 % | 100.0 % | sí |
 | P04 UTIL-BYTES | 0 | 9 | 2 | 7 | 0 | 0 | 0 | 22.2 % | 100.0 % | sí |
@@ -134,7 +134,7 @@ Un área figura como comparada cuando se contrastaron las aserciones de cada una
 | AC-IO | 35 | 0 | 1 | 34 | 0 | 0 | 0.0 % | 2.9 % | no |
 | AC-JAPI | 21 | 0 | 0 | 17 | 4 | 0 | 0.0 % | 0.0 % | no |
 | AC-MBX | 23 | 2 | 9 | 12 | 0 | 0 | 8.7 % | 47.8 % | sí |
-| AC-PATH | 16 | 12 | 4 | 0 | 0 | 0 | 75.0 % | 100.0 % | sí |
+| AC-PATH | 16 | 13 | 3 | 0 | 0 | 0 | 81.2 % | 100.0 % | sí |
 | AC-REF | 32 | 4 | 14 | 14 | 0 | 0 | 12.5 % | 56.2 % | sí |
 | AC-RT | 22 | 0 | 0 | 22 | 0 | 0 | 0.0 % | 0.0 % | no |
 | AC-SCH | 16 | 1 | 7 | 8 | 0 | 1 | 6.2 % | 50.0 % | no |
@@ -181,11 +181,11 @@ Cada fila del inventario figura en exactamente una categoría; las excluidas est
 
 | Categoría | Classic | Typed | Total |
 |---|---|---|---|
-| Done con implementación propia (migradas) | 97 | 0 | 97 |
+| Done con implementación propia (migradas) | 98 | 0 | 98 |
 | Done sin implementación propia: eliminado en 2.0.0 | 4 | 0 | 4 |
 | Done sin implementación propia: equivalencia documentada | 3 | 0 | 3 |
 | Retiradas en upstream (no cuentan como done) | 6 | 0 | 6 |
-| Parciales | 133 | 0 | 133 |
+| Parciales | 132 | 0 | 132 |
 | Pendientes | 277 | 260 | 537 |
 | Excluidas por el Owner (no aplicables) | 5 | 0 | 5 |
 

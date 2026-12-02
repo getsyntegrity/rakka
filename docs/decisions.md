@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 326 decisiones: 0 bloqueantes, 200 propuestas, 82 aceptadas, 41 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 328 decisiones: 0 bloqueantes, 198 propuestas, 86 aceptadas, 41 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -1097,26 +1097,6 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Recomendación:** (a). Consecuencia: tell no falla donde Pekko lanza NullPointerException. Bloquea el cierre de AC-REF-014 y AC-REF-013.
 - **Filas afectadas:** AC-REF-014
 - **Unidades afectadas:** REF
-- **Origen:** classic-cell
-
-### Q-REF-11 — ActorSelection con muchos niveles con comodin
-
-- **Estado:** propuesta (sin decisión del Owner)
-- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/ActorSelection.scala:208-271 ; deliverSelection recursa por cada coincidencia no final
-- **Alternativas:** (a) pila propia: la entrega termina (conducta actual) / (b) fallar al superar una profundidad fija (panic o Result)
-- **Recomendación:** (a). Consecuencia: donde Pekko lanza StackOverflowError, el mensaje se entrega. Bloquea el cierre de AC-REF-014.
-- **Filas afectadas:** AC-REF-014
-- **Unidades afectadas:** REF
-- **Origen:** classic-cell
-
-### Q-REF-12 — deadLetters suscrito al canal DeadLetter de su propio event stream
-
-- **Estado:** propuesta (sin decisión del Owner)
-- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/ActorRef.scala:708-715 ; event/EventStream.scala:51-54 ; sonda 2.0.0: StackOverflowError desde tell; las copias a los demás suscriptores dependen del orden de suscripción (2193 si se suscriben antes de deadLetters, 0 si después)
-- **Alternativas:** (a) no entregar al deadLetters del mismo stream ningun evento DeadLetter, por cualquier canal (DeadLetter o AllDeadLetters): se filtra por el tipo del evento, no por el canal; los demas reciben cada DeadLetter una vez (conducta actual) / (b) recursar hasta una profundidad fija / (c) rechazar la suscripción
-- **Recomendación:** (a). Consecuencia: no hay StackOverflowError ni copias repetidas; recursar en Rust abortaría el proceso. Dos sistemas que se suscriban mutuamente sus deadLetters siguen recursando. Bloquea el cierre de AC-EVT-006.
-- **Filas afectadas:** AC-EVT-006
-- **Unidades afectadas:** EVT
 - **Origen:** classic-cell
 
 ### Q-REF-13 — Cómo se acredita child/getChild/findChild/children donde la API de Rakka no deja observar lo mismo que Pekko
@@ -2805,6 +2785,28 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Origen:** classic-cell
 - **Respuesta del Owner:** «Apruebo las cuatro recomendaciones.» Opción (b). «Publicar SuppressedDeadLetter cuando corresponda. Reutilizá el tipo existente y preservá las condiciones exactas de publicación de Pekko, evitando eventos duplicados.» Registrada en representación del Owner por su instrucción: «Registrá las cuatro decisiones en owner-decisions.tsv». (Owner (instrucción en la sesión), 2026-11-30)
 
+### Q-REF-11 — ActorSelection con muchos niveles con comodin
+
+- **Estado:** aceptada
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/ActorSelection.scala:208-271 ; deliverSelection recursa por cada coincidencia no final
+- **Alternativas:** (a) pila propia: la entrega termina (conducta actual) / (b) fallar al superar una profundidad fija (panic o Result)
+- **Recomendación:** (a). Consecuencia: donde Pekko lanza StackOverflowError, el mensaje se entrega. Bloquea el cierre de AC-REF-014.
+- **Filas afectadas:** AC-REF-014
+- **Unidades afectadas:** REF
+- **Origen:** classic-cell
+- **Respuesta del Owner:** «Autorizo la adaptación idiomática de Rust que usa una pila explícita para resolver rutas profundas con comodines. No debe reproducirse StackOverflowError ni introducirse recursión que pueda abortar el proceso. Debe preservarse la selección y entrega para rutas válidas; verificá el orden de resolución, las coincidencias, la entrega, el uso de memoria, la complejidad computacional y el comportamiento con rutas profundas. Mantené la prueba de 20.000 niveles y su evidencia; registrá la diferencia observable como adaptación autorizada.» Diferencia autorizada: donde Pekko 2.0.0 lanza StackOverflowError desde tell (deliverSelection recursa por coincidencia no final, ActorSelection.scala:208-271), Rakka recorre con una pila explícita y entrega el mensaje. (Owner (instrucción en la sesión), 2026-12-02)
+
+### Q-REF-12 — deadLetters suscrito al canal DeadLetter de su propio event stream
+
+- **Estado:** aceptada
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/ActorRef.scala:708-715 ; event/EventStream.scala:51-54 ; sonda 2.0.0: StackOverflowError desde tell; las copias a los demás suscriptores dependen del orden de suscripción (2193 si se suscriben antes de deadLetters, 0 si después)
+- **Alternativas:** (a) no entregar al deadLetters del mismo stream ningun evento DeadLetter, por cualquier canal (DeadLetter o AllDeadLetters): se filtra por el tipo del evento, no por el canal; los demas reciben cada DeadLetter una vez (conducta actual) / (b) recursar hasta una profundidad fija / (c) rechazar la suscripción
+- **Recomendación:** (a). Consecuencia: no hay StackOverflowError ni copias repetidas; recursar en Rust abortaría el proceso. Dos sistemas que se suscriban mutuamente sus deadLetters siguen recursando. Bloquea el cierre de AC-EVT-006.
+- **Filas afectadas:** AC-EVT-006
+- **Unidades afectadas:** EVT
+- **Origen:** classic-cell
+- **Respuesta del Owner:** «Autorizo evitar la publicación recursiva de DeadLetters en su propio canal. No debe reproducirse el ciclo infinito ni el desbordamiento de pila; debe preservarse la entrega a los demás suscriptores legítimos; verificá que el filtro no suprima eventos válidos ni altere otras suscripciones; coordiná con AC-EVT-006 (pendiente); registrá la diferencia observable como adaptación autorizada.» Diferencia autorizada: donde Pekko 2.0.0 reenvía el DeadLetter desde deadLetters a sí mismo hasta StackOverflowError (ActorRef.scala:708-715; EventStream.scala:51-54), Rakka no entrega ningún evento DeadLetter al deadLetters del mismo stream y los demás suscriptores reciben una copia. AC-EVT-006 sigue pendiente. (Owner (instrucción en la sesión), 2026-12-02)
+
 ### Q-REF-14 — actorOf con nombre null
 
 - **Estado:** aceptada con cambios
@@ -2870,6 +2872,28 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Unidades afectadas:** SCH
 - **Origen:** classic-dispatch
 - **Respuesta del Owner:** rechazar (a) (alias deprecado). Elegido (b): sólo schedule_at_fixed_rate, como en 2.0.0. Autoriza la exclusión del alias `schedule` deprecado. (Owner (respuesta al lote 01), 2026-11-18)
+
+### Q-SCH-6 — Rueda del scheduler: `ticks-per-wheel` de 0 o menos
+
+- **Estado:** aceptada
+- **Evidencia:** LightArrayRevolverScheduler.scala:57-60,181,271,308-326,341; oráculo Pekko 2.0.0 (SCH-CF-03/04, slices/logs/p12a-pr2-broken-wheel-oracle.txt): con `ticks-per-wheel` 0 o Int.MinValue el scheduler se construye, el ActorSystem arranca, las tareas con retardo 0 corren, las de retardo positivo no corren nunca y el hilo del timer falla con ArrayIndexOutOfBoundsException (:341) y se reinicia sin fin (:308-326)
+- **Alternativas:** (a) rechazar `ticks-per-wheel <= 0` al crear el sistema; (b) paridad literal con Pekko (requiere AC-SCH-015 y reproduce el ciclo de fallos y reinicios); (c) paridad con reinicios limitados
+- **Recomendación:** ACEPTADA (a) por el Owner 2026-12-02 (instrucción en la sesión). Pekko observado: acepta 0 e Int.MinValue y queda con un scheduler parcialmente inoperante. Rakka: `SchedulerSettings::from_config` rechaza `ticks-per-wheel <= 0` (0, i32::MIN y los demás negativos que pasarían la potencia de dos) con `IllegalArgumentException` `requirement failed: ticks-per-wheel must be greater than 0, but is [<valor>]`, antes de construir la rueda o arrancar el hilo; los demás negativos conservan el mensaje de potencia de dos de Pekko. Sin conversión silenciosa. Justificación: evitar un scheduler inoperante, el ciclo de fallos y reinicios, panics accidentales y detectar el error al configurar. Contratos: AC-SCH-008.1; AC-SCH-015 sigue siendo un contrato independiente. Pruebas: scheduler_settings.rs `a_wheel_without_buckets_is_rejected_before_it_is_built`; tests/classic_scheduler_settings.rs `settings_that_leave_pekko_with_a_broken_scheduler_stop_the_system_from_starting`. Las filas de cases/approved-differences.tsv y las grabaciones del oráculo se añaden en el PR siguiente (3/3). La advertencia del ajuste de `tick-duration` se calcula pero no se registra aún (sin logger): no es parte de esta decisión
+- **Filas afectadas:** AC-SCH-008.1
+- **Unidades afectadas:** SCH
+- **Origen:** classic-dispatch
+- **Respuesta del Owner:** Opción (a): se rechaza ticks-per-wheel <= 0 durante la validación de la configuración, antes de construir la rueda o iniciar el hilo del temporizador. Divergencia de Pekko 2.0.0 explícitamente autorizada por el Owner (Pekko acepta 0 e Int.MinValue y falla después en el hilo temporizador con ArrayIndexOutOfBoundsException, evidencia del oráculo en slices/logs/p12a-pr2-broken-wheel-oracle.txt). El error nombra la clave y el valor; no hay conversión silenciosa. Las grabaciones originales de Pekko se conservan y se distinguen como diferencia aprobada. (Owner (instrucción en la sesión), 2026-12-02)
+
+### Q-SCH-7 — Scheduler: `shutdown-timeout` negativo
+
+- **Estado:** aceptada
+- **Evidencia:** LightArrayRevolverScheduler.scala:81,181; oráculo Pekko 2.0.0 (SCH-CF-05)
+- **Alternativas:** (a) rechazar `shutdown-timeout` negativo al leer la configuración; (b) conservarlo como Pekko y fallar en `close()`; (c) recortarlo a cero
+- **Recomendación:** ACEPTADA (a) por el Owner 2026-12-02 (instrucción en la sesión). Pekko observado: acepta el valor negativo, el sistema arranca y `close()` falla con `TimeoutException` `Future timed out after [-1000 milliseconds]` (:181). Rakka: `SchedulerSettings::from_config` rechaza `shutdown-timeout` negativo con `IllegalArgumentException` `requirement failed: shutdown-timeout must not be negative, but is [<ms>] ms`; no se recorta a cero y el cero y los valores positivos no cambian. Justificación: detectar al configurar un valor que Pekko sólo falla al cerrar. Contratos: AC-SCH-008.1, AC-SCH-014. Pruebas: scheduler_settings.rs `a_negative_shutdown_timeout_is_rejected_not_clamped`; tests/classic_scheduler_settings.rs (mismo caso que Q-SCH-6). Las filas de cases/approved-differences.tsv y las grabaciones del oráculo se añaden en el PR siguiente (3/3)
+- **Filas afectadas:** AC-SCH-008.1,AC-SCH-014
+- **Unidades afectadas:** SCH
+- **Origen:** classic-dispatch
+- **Respuesta del Owner:** Se rechaza un shutdown-timeout negativo durante la validación de la configuración. Adaptación independiente de Q-SCH-6, explícitamente autorizada por el Owner (Pekko lo acepta y close() falla después con TimeoutException 'Future timed out after [-1000 milliseconds]'). El error nombra la clave y el valor; no hay conversión silenciosa. (Owner (instrucción en la sesión), 2026-12-02)
 
 ### Q-SER-1 — Resolución de bindings y manifests sin jerarquía de clases JVM
 
