@@ -104,10 +104,10 @@ def engine_summary(text):
     return None if not m else {"detected": int(m[1]), "total": int(m[2]), "undetected": int(m[3]), "errors": int(m[4]), "pending": int(m[5]), "control": m[6]}
 
 
-def final_verdict(end_reason, engine_code, summary, rows, registered, smoke_ok):
+def final_verdict(end_reason, engine_code, summary, rows, registered, smoke_ok, chain_problems=()):
     """CERTIFIED only when every registered mutant has a row, every row is DETECTED, the engine exited 0, its summary agrees (control CLEAN, all detected, zero undetected,
     errors and pending) and the smoke passed (smoke_ok must be True: False or None, no smoke result, is never enough).
-    The catalog `registered` is the mutant registry the preflight records as registry.json; the rows must be exactly that set: none missing, none extra, none duplicated. The rows, not the summary text, decide: any unresolved or missing row, or rows and summary that disagree, is never CERTIFIED."""
+    The catalog `registered` is the mutant registry the preflight records as registry.json; the rows must be exactly that set: none missing, none extra, none duplicated, and the chain of resumed runs they come from is intact (`chain_problems` empty). The rows, not the summary text, decide: any unresolved or missing row, or rows and summary that disagree, is never CERTIFIED."""
     if end_reason in ("PREFLIGHT_FAILED", "ENGINE_VALIDATION_FAILED", "SMOKE_FAILED", "ABORTED_INFRASTRUCTURE", "CANCELLED_BEFORE_CAMPAIGN"):
         return end_reason
     verdict = ENGINE_VERDICTS.get(engine_code, "ERROR")
@@ -118,7 +118,7 @@ def final_verdict(end_reason, engine_code, summary, rows, registered, smoke_ok):
     rows_agree = bool(registered) and len(rows) == len(outcome_of) and set(outcome_of) == set(registered) and all(outcome == "DETECTED" for outcome in outcome_of.values())
     summary_agrees = bool(summary) and summary["control"] == "CLEAN" and summary["detected"] == total == summary["total"] \
         and summary["undetected"] == summary["errors"] == summary["pending"] == 0
-    return "CERTIFIED" if smoke_ok is True and rows_agree and summary_agrees else "INCONSISTENT"
+    return "CERTIFIED" if smoke_ok is True and rows_agree and summary_agrees and not chain_problems else "INCONSISTENT"
 
 
 def verdict_exit_code(verdict):
