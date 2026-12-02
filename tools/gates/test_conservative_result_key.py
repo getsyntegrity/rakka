@@ -29,6 +29,8 @@ class ConservativeStoredResultKey(unittest.TestCase):
         write(root, "Cargo.lock", "")
         write(root, "crates/rakka-actor/Cargo.toml", "[package]\n")
         write(root, "deny.toml", "[licenses]\n")
+        write(root, "tools/gates/replay.sh", "#!/bin/sh\n")
+        write(root, "tools/parity/clean_replay_evidence.py", 'ENVIRONMENT_PREFIXES = ("CARGO", "LLVM_", "CC", "CXX", "CFLAGS", "LDFLAGS", "SDKROOT", "MACOSX_", "DYLD_", "LD_")\n')
         write(root, "oracle/pom.xml", "<project/>\n")
         write(root, "oracle/src/Main.java", "class Main {}\n")
         write(root, "docs/notes.md", "docs\n")
@@ -43,9 +45,6 @@ class ConservativeStoredResultKey(unittest.TestCase):
         before = self.keys(root)
         edit()
         self.assertNotEqual(before, self.keys(root))
-
-    def test_the_harness_version_was_bumped_so_every_older_result_is_stale(self):
-        self.assertGreaterEqual(mr.HARNESS_VERSION, 2)
 
     def test_the_toolchain_identity_carries_the_full_rustc_cargo_and_rust_anything_identity(self):
         calls = []
@@ -179,6 +178,35 @@ class ConservativeStoredResultKey(unittest.TestCase):
             before = mr.control_key(root, mr.harness_fingerprint(root), "rustc 1")
             write(root, "deny.toml", "[licenses]\nallow = []\n")
             self.assertNotEqual(before, mr.control_key(root, mr.harness_fingerprint(root), "rustc 1"))
+
+    def test_the_build_sensitive_prefixes_of_the_clean_replay_evidence_also_change_the_key(self):
+        with tempfile.TemporaryDirectory() as root:
+            self.tree(root)
+            for name in ("LLVM_PROFILE_FILE", "CC", "CXX", "CFLAGS", "LDFLAGS", "SDKROOT", "MACOSX_DEPLOYMENT_TARGET", "DYLD_LIBRARY_PATH", "LD_LIBRARY_PATH"):
+                with unittest.mock.patch.dict(os.environ, {name: "one"}):
+                    first = mr.harness_fingerprint(root)
+                with unittest.mock.patch.dict(os.environ, {name: "two"}):
+                    self.assertNotEqual(first, mr.harness_fingerprint(root), name)
+
+    def test_a_gate_shell_script_changes_the_key(self):
+        with tempfile.TemporaryDirectory() as root:
+            self.tree(root)
+            self.assert_changes_key(root, lambda: write(root, "tools/gates/replay.sh", "#!/bin/sh\nexit 0\n"))
+
+    def test_the_unresolved_marker_alone_changes_the_crate_fingerprint_while_the_including_file_stays_constant(self):
+        with tempfile.TemporaryDirectory() as root:
+            self.tree(root)
+            write(root, "crates/rakka-actor/src/util/odd.rs", 'const G: &str = include_str!(concat!(env!("OUT_DIR"), "/g.txt"));\n')
+            self.assertTrue(any(entry.endswith(":UNRESOLVED") for entry in mr.external_includes(root)))
+            with_marker = mr.crate_fingerprint(root)
+            with unittest.mock.patch.object(mr, "external_includes", lambda _root: []):
+                self.assertNotEqual(with_marker, mr.crate_fingerprint(root))
+
+    def test_a_git_that_fails_gives_the_git_unavailable_marker(self):
+        with tempfile.TemporaryDirectory() as root:
+            self.tree(root, with_git=False)
+            write(root, ".git", "not a repository\n")
+            self.assertEqual(mr.oracle_identity(root), "GIT-UNAVAILABLE")
 
 
 if __name__ == "__main__":

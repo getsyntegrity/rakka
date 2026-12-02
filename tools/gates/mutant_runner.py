@@ -252,16 +252,17 @@ def harness_fingerprint(root, environment=None):
     for limit in verdict_limits(root):
         digest.update(f"limit:{limit};".encode())
     digest.update(f"oracle:{oracle_identity(root)};".encode())
-    digest.update(f"environment:{environment_identity(os.environ if environment is None else environment)};".encode())
+    digest.update(f"environment:{environment_identity(os.environ if environment is None else environment, environment_prefixes(root))};".encode())
     return digest.hexdigest()
 
 
 def gate_sources(root):
-    """Python that decides gate verdicts: tools/gates/*.py except the tests (tools/parity is hashed whole by the caller)."""
+    """Python and shell that decide gate verdicts: tools/gates/*.py and *.sh except the tests (tools/parity, coverage.sh included, is hashed whole by the caller).
+    crates/rakka-actor-typed is deliberately NOT in the key: rakka-actor does not depend on it and no mutant build or replay compiles it."""
     directory = os.path.join(root, "tools", "gates")
     if not os.path.isdir(directory):
         return []
-    return [f"tools/gates/{name}" for name in sorted(os.listdir(directory)) if name.endswith(".py") and not name.startswith("test_")]
+    return [f"tools/gates/{name}" for name in sorted(os.listdir(directory)) if name.endswith((".py", ".sh")) and not name.startswith("test_")]
 
 
 def build_configuration_files(root):
@@ -315,16 +316,28 @@ def oracle_identity(root):
     return digest.hexdigest()
 
 
-ENVIRONMENT_PREFIXES = ("RUST", "CARGO", "RAKKA", "JAVA", "JDK")
+OWN_ENVIRONMENT_PREFIXES = ("RUST", "CARGO", "RAKKA", "JAVA", "JDK")
 
 
-def environment_identity(environment):
+def environment_prefixes(root):
+    """Our prefixes plus the build-sensitive ones tools/parity/clean_replay_evidence.py lists (read from its source, not copied); a marker if unreadable."""
+    try:
+        with open(os.path.join(root, "tools", "parity", "clean_replay_evidence.py"), encoding="utf-8") as source:
+            for node in ast.walk(ast.parse(source.read())):
+                if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "ENVIRONMENT_PREFIXES" for t in node.targets):
+                    return OWN_ENVIRONMENT_PREFIXES + tuple(ast.literal_eval(node.value))
+    except (OSError, SyntaxError, ValueError):
+        pass
+    return OWN_ENVIRONMENT_PREFIXES + ("UNREADABLE-PREFIX-LIST",)
+
+
+def environment_identity(environment, prefixes=OWN_ENVIRONMENT_PREFIXES):
     """Names and hashed values (never plain values) of the variables that can change a build or a test. Cargo sets CARGO_PKG_* itself and two
     RAKKA variables are per-run bookkeeping of the gates, not inputs."""
     ignored = {gates.RUN_ID_ENV, REPLAY_DEADLINE_ENV}
     entries = [f"{name}={hashlib.sha256(value.encode()).hexdigest()}" for name, value in sorted(environment.items())
-               if name.startswith(ENVIRONMENT_PREFIXES) and not name.startswith("CARGO_PKG_") and name not in ignored]
-    return ";".join(entries)
+               if name.startswith(tuple(prefixes)) and not name.startswith("CARGO_PKG_") and name not in ignored]
+    return ";".join(entries) + (";prefixes-unreadable" if "UNREADABLE-PREFIX-LIST" in prefixes else "")
 
 
 def tool_output(command):
