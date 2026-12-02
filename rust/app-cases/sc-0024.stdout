@@ -1,0 +1,1 @@
+SCH-CF-05 a negative shutdown-timeout -> scheduler=built | zero=ran | delayed=ran | timerThreadsStarted>1=false | close=ERR TimeoutException [Future timed out after [-1000 milliseconds]] | system=started | systemTask=ran | terminate=ok

@@ -11,6 +11,7 @@ use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
 use rakka_actor::actor::scheduler::Cancellable;
 use rakka_actor::actor::system::ActorSystem;
 use rakka_actor::actor::{ActorError, ActorRef};
+use rakka_actor::config::Config;
 use rakka_actor::event::{Channel, DeadLetter};
 
 /// Oracle cases Rust does not produce, with the reason.
@@ -395,6 +396,78 @@ fn rate_cancelled_after_the_initial_delay() -> String {
     format!("{first} | {after} | next={}", env.next())
 }
 
+/// `wheelFrom`: the scheduler of a system built with the given `pekko.scheduler` overrides: its `maxFrequency` and the outcome
+/// of a delay of 2147484 seconds, or the error that stops the system from starting.
+fn wheel_from(overrides: &str) -> String {
+    let config = Config::parse_string(overrides).expect("overrides parse");
+    let sys = match ActorSystem::create_from_config("wheel", config) {
+        Ok(sys) => sys,
+        Err(error) => return format!("ERR {} [{}]", error.simple_class_name(), error.message()),
+    };
+    let far = Duration::from_secs(2_147_484);
+    let far = match sys
+        .scheduler()
+        .schedule_once(far, &sys.dead_letters(), "far", None)
+    {
+        Ok(task) if task.cancel() => "ok".to_string(),
+        Ok(_) => "not cancelled".to_string(),
+        Err(error) => {
+            let class = error.class().java_name().rsplit('.').next().unwrap();
+            format!("ERR {class} [{}]", error.message())
+        }
+    };
+    let line = format!(
+        "maxFrequency={:?} far={far}",
+        sys.scheduler().max_frequency()
+    );
+    sys.terminate().wait(WAIT);
+    line
+}
+
+fn wheel_table(rows: &[(&str, &str)]) -> String {
+    let row = |(label, overrides): &(&str, &str)| format!("{label} => {}", wheel_from(overrides));
+    rows.iter().map(row).collect::<Vec<_>>().join(" | ")
+}
+
+fn wheel_ticks_per_wheel() -> String {
+    wheel_table(&[
+        ("default", ""),
+        ("3", "pekko.scheduler.ticks-per-wheel = 3"),
+        ("1024", "pekko.scheduler.ticks-per-wheel = 1024"),
+        ("6", "pekko.scheduler.ticks-per-wheel = 6"),
+        ("-3", "pekko.scheduler.ticks-per-wheel = -3"),
+    ])
+}
+
+fn wheel_tick_duration() -> String {
+    let adjusted = "pekko.scheduler.tick-duration = 1ns\n\
+                    pekko.scheduler.error-on-tick-duration-verification-failed = off";
+    wheel_table(&[
+        ("1ms", "pekko.scheduler.tick-duration = 1ms"),
+        ("20ms", "pekko.scheduler.tick-duration = 20ms"),
+        ("1500us", "pekko.scheduler.tick-duration = 1500us"),
+        ("1ns on", "pekko.scheduler.tick-duration = 1ns"),
+        ("1ns off", adjusted),
+        ("999us on", "pekko.scheduler.tick-duration = 999us"),
+    ])
+}
+
+/// What the settings do to a system whose scheduler Pekko builds and cannot run with: Rakka refuses to start (Q-SCH-6, Q-SCH-7).
+fn broken_wheel(overrides: &str) -> String {
+    let config = Config::parse_string(overrides).expect("overrides parse");
+    match ActorSystem::create_from_config("broken", config) {
+        Ok(sys) => {
+            sys.terminate().wait(WAIT);
+            "system=started".to_string()
+        }
+        Err(error) => format!(
+            "system=ERR {} [{}]",
+            error.simple_class_name(),
+            error.message()
+        ),
+    }
+}
+
 type Case = (&'static str, fn() -> String);
 
 const CASES: &[Case] = &[
@@ -470,6 +543,23 @@ const CASES: &[Case] = &[
         "SCH-FR-06 at a fixed rate: a target that stops between two sends gets one more and the repetition ends uncancelled",
         || at_rate(repetition_to_a_target_that_stops),
     ),
+    (
+        "SCH-CF-01 ticks-per-wheel must be a power of two",
+        wheel_ticks_per_wheel,
+    ),
+    (
+        "SCH-CF-02 tick-duration is read in whole milliseconds, with a minimum of 1 ms that is an error or is adjusted",
+        wheel_tick_duration,
+    ),
+    ("SCH-CF-03 ticks-per-wheel of 0", || {
+        broken_wheel("pekko.scheduler.ticks-per-wheel = 0")
+    }),
+    ("SCH-CF-04 ticks-per-wheel of Int.MinValue", || {
+        broken_wheel("pekko.scheduler.ticks-per-wheel = -2147483648")
+    }),
+    ("SCH-CF-05 a negative shutdown-timeout", || {
+        broken_wheel("pekko.scheduler.shutdown-timeout = -1s")
+    }),
     (
         "SCH-CA-01 Cancellable.alreadyCancelled is cancelled, and cancelling it never succeeds",
         already_cancelled,
