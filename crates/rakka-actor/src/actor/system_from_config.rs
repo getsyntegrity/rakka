@@ -124,7 +124,6 @@ fn with_scheduler_wheel(
         })?;
     Ok(system::Settings {
         scheduler_tick_duration: Duration::from_nanos(wheel.tick_nanos.unsigned_abs()),
-        // a `u32` fits a `usize` on every target that has threads
         scheduler_ticks_per_wheel: wheel.ticks_per_wheel as usize,
         ..runtime
     })
