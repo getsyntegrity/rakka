@@ -148,6 +148,11 @@ struct Fixture {
 
 impl Fixture {
     fn new(start: i64, start_tick: i32, ticks_per_wheel: usize) -> Fixture {
+        Fixture::with_tick(start, start_tick, ticks_per_wheel, STEP)
+    }
+
+    /// A scheduler whose `tick-duration` is `tick`.
+    fn with_tick(start: i64, start_tick: i32, ticks_per_wheel: usize, tick: Duration) -> Fixture {
         let (driver, time) = Driver::new(start);
         let clock: Arc<dyn Clock> = time.clone();
         let turns = TurnPolicy::new(1, Duration::ZERO);
@@ -155,6 +160,7 @@ impl Fixture {
         let hooks = TimerHooks {
             start_tick,
             ticks_per_wheel,
+            tick_nanos: nanos(tick),
             ..TimerHooks::new(time.clone(), time)
         };
         let scheduler = Scheduler::start("manual", dispatcher, hooks);
@@ -489,4 +495,62 @@ fn the_scheduler_of_a_system_runs_on_the_clock_and_waiter_injected_into_it() {
     assert_eq!(rx.try_recv(), Err(TryRecvError::Empty));
     driver.wake_up_expecting(STEP * 3, STEP);
     assert_eq!(rx.recv_timeout(WAIT), Ok("hello"));
+}
+
+/// The wake-ups of one tick each after which `delay` has been delivered, counting from the first.
+fn ticks_until_delivered(tick: Duration, delay: Duration) -> usize {
+    let fixture = Fixture::with_tick(0, 0, 32, tick);
+    fixture.schedule(delay, "hello");
+    (1..=8)
+        .find(|_| {
+            fixture.driver.wake_up_expecting(tick, tick);
+            fixture.received.try_iter().count() == 1
+        })
+        .expect("delivered within eight ticks")
+}
+
+#[test]
+fn a_delay_is_rounded_up_to_the_configured_tick_duration() {
+    // AC-SCH-008.2: 1.5 ticks is two ticks, whatever the tick (`roundUp`)
+    let two_ticks = ticks_until_delivered(STEP, STEP * 2);
+    assert_eq!(ticks_until_delivered(STEP, STEP * 3 / 2), two_ticks);
+    let tick = Duration::from_millis(20);
+    assert_eq!(
+        ticks_until_delivered(tick, Duration::from_millis(25)),
+        two_ticks
+    );
+    assert_eq!(
+        ticks_until_delivered(tick, Duration::from_millis(40)),
+        two_ticks
+    );
+    let tick = Duration::from_millis(1);
+    assert_eq!(
+        ticks_until_delivered(tick, Duration::from_micros(1500)),
+        two_ticks
+    );
+}
+
+#[test]
+fn the_longest_delay_is_int_max_ticks_of_the_configured_tick_duration() {
+    // `checkMaxDelay`: 1 ms ticks reach 2147483 s (`tickNanos * Int.MaxValue / 1e9 - 1`), 10 ms ticks ten times as far
+    let fixture = Fixture::with_tick(0, 0, 32, Duration::from_millis(1));
+    let schedule = |seconds| {
+        fixture
+            .scheduler
+            .schedule_once(Duration::from_secs(seconds), &fixture.target, "late", None)
+    };
+    assert!(schedule(2_147_483).is_ok());
+    let error = schedule(2_147_484).unwrap_err();
+    assert_eq!(
+        error.message(),
+        "Task scheduled with [2147484] seconds delay, which is too far in future, maximum delay is [2147482] seconds"
+    );
+}
+
+#[test]
+fn the_maximum_frequency_is_one_second_over_the_tick_duration() {
+    let frequency = |tick| Fixture::with_tick(0, 0, 32, tick).scheduler.max_frequency();
+    assert_eq!(frequency(STEP), 100.0);
+    assert_eq!(frequency(Duration::from_millis(20)), 50.0);
+    assert_eq!(frequency(Duration::from_millis(1)), 1000.0);
 }

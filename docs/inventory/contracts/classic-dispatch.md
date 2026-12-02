@@ -1224,7 +1224,7 @@ Fila descompuesta: la validación de configuración es AC-SCH-008.1, el redondeo
 
 **Dependencias.** AC-UTIL-002.3 (`requiring`), AC-UTIL-002.4, AC-UTIL-026 (`isWindows`), AC-CFG-001.
 
-**Equivalente Rust propuesto.** `SchedulerSettings::from_config(&Config) -> Result<_, ConfigError>` con los mismos mensajes y la rama de Windows detrás de `cfg!(windows)`; mismo truncamiento a milisegundos. Sin diferencias observables: el borde `ticks-per-wheel = 0` / `Int.MinValue` pasa la validación igual que en Pekko. Propuesta pendiente del Owner (Q-SCH-6): rechazar `<= 0`, porque la rueda no puede indexar 0 buckets; hasta que se decida el código sigue a Pekko. `maxFrequency` se agrega con el cableado del tick (PR siguiente).
+**Equivalente Rust propuesto.** `SchedulerSettings::from_config(&Config) -> Result<_, ConfigError>` con los mismos mensajes y la rama de Windows detrás de `cfg!(windows)`; mismo truncamiento a milisegundos. Diferencias autorizadas por el Owner (2026-12-02): `ticks-per-wheel <= 0` (0, Int.MinValue) se rechaza con `requirement failed: ticks-per-wheel must be greater than 0` (Q-SCH-6; Pekko lo acepta y queda con un scheduler que no ejecuta tareas con retardo positivo) y `shutdown-timeout` negativo se rechaza con `requirement failed: shutdown-timeout must not be negative` (Q-SCH-7; Pekko lo acepta y `close()` falla). `maxFrequency` es `Scheduler::max_frequency`.
 
 **Aserciones.**
 - A1 `SchedulerSpec.scala:859-873`: con `tick-duration = 1ns` y `error-on-tick-duration-verification-failed = off`, `TickDuration == 1.millis` (10 ms en Windows).

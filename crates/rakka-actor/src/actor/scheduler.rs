@@ -1,7 +1,7 @@
 // Derived from Apache Pekko 2.0.0 actor/src/main/scala/org/apache/pekko/actor/Scheduler.scala, actor/src/main/scala/org/apache/pekko/actor/LightArrayRevolverScheduler.scala and actor/src/main/scala/org/apache/pekko/actor/ActorSystem.scala (Apache-2.0).
 //! `system.scheduler`: scheduling of messages, once, with a fixed delay or at a fixed rate, on the revolving wheel driven by
 //! one thread per actor system. Not here yet: tasks that are not messages (`Runnable`, `SchedulerTask`, `TaskRunOnClose`), the
-//! `pekko.scheduler.*` settings and `shutdown-timeout`, a pluggable implementation and the recovery of the timer thread.
+//! `shutdown-timeout` wait, a pluggable implementation and the recovery of the timer thread.
 //!
 //! Q-SCH-1 (a): the timer thread takes its time from the system's `Clock` (`NanoClock` in production) and waits through a
 //! `Waiter` ([`TimerHooks`]). Both seams are internal: replacing the scheduler from outside the crate is AC-SCH-010.
@@ -22,7 +22,7 @@ use crate::actor::timer_wheel::{Entry, TimerTask, Wheel, round_up};
 use crate::dispatch::dispatcher::Dispatcher;
 use crate::util::clock::Clock;
 
-/// `pekko.scheduler.tick-duration` (10 ms) and `ticks-per-wheel` (512), the `reference.conf` defaults.
+/// `pekko.scheduler.tick-duration` (10 ms) and `ticks-per-wheel` (512), the `reference.conf` defaults of [`TimerHooks::new`].
 const TICK_NANOS: i64 = 10_000_000;
 const TICKS_PER_WHEEL: usize = 512;
 
@@ -47,6 +47,8 @@ pub(crate) struct TimerHooks {
     pub(crate) waiter: Arc<dyn Waiter>,
     pub(crate) start_tick: i32,
     pub(crate) ticks_per_wheel: usize,
+    /// `TickDuration`, in nanoseconds.
+    pub(crate) tick_nanos: i64,
 }
 
 impl TimerHooks {
@@ -57,6 +59,7 @@ impl TimerHooks {
             waiter,
             start_tick: 0,
             ticks_per_wheel: TICKS_PER_WHEEL,
+            tick_nanos: TICK_NANOS,
         }
     }
 }
@@ -93,6 +96,7 @@ enum Pace {
     /// `scheduleAtFixedRate`: one send every interval counted from when the first was due, making up for what was late.
     FixedRate {
         interval_nanos: i64,
+        tick_nanos: i64,
         /// The clock reading at which the latest send was due.
         due: AtomicI64,
         clock: Arc<dyn Clock>,
@@ -106,6 +110,7 @@ impl Pace {
             Pace::FixedDelay { ticks } => *ticks,
             Pace::FixedRate {
                 interval_nanos,
+                tick_nanos,
                 due,
                 clock,
             } => {
@@ -114,7 +119,7 @@ impl Pace {
                 let drift = clock.current_time().wrapping_sub(was_due);
                 // not rounded up to the tick: less than a tick is zero ticks, sent when the timer next looks at its queue
                 let wait = interval_nanos.wrapping_sub(drift).max(1);
-                i32::try_from(wait / TICK_NANOS).unwrap_or(i32::MAX)
+                i32::try_from(wait / tick_nanos).unwrap_or(i32::MAX)
             }
         }
     }
@@ -245,6 +250,8 @@ pub struct Scheduler {
     queue: Arc<Mutex<Queue>>,
     dispatcher: Arc<Dispatcher>,
     clock: Arc<dyn Clock>,
+    /// `TickDuration`, in nanoseconds.
+    tick_nanos: i64,
     thread: Mutex<Option<JoinHandle<()>>>,
 }
 
@@ -256,7 +263,7 @@ impl Scheduler {
     ) -> Scheduler {
         let queue = Arc::new(Mutex::new(Queue::default()));
         let (timer_queue, timer_dispatcher) = (queue.clone(), dispatcher.clone());
-        let clock = hooks.clock.clone();
+        let (clock, tick_nanos) = (hooks.clock.clone(), hooks.tick_nanos);
         let thread = thread::Builder::new()
             .name(format!("{system_name}-scheduler-1"))
             .spawn(move || run_timer(&timer_queue, &timer_dispatcher, &hooks))
@@ -265,11 +272,17 @@ impl Scheduler {
             queue,
             dispatcher,
             clock,
+            tick_nanos,
             thread: Mutex::new(Some(thread)),
         }
     }
 
-    /// `scheduleOnce(delay, receiver, message)`: `target ! message` once, after `delay` rounded up to the next tick of 10 ms,
+    /// `maxFrequency`: the most sends per second the wheel can make, one per tick (`1.second / TickDuration`).
+    pub fn max_frequency(&self) -> f64 {
+        1_000_000_000.0 / self.tick_nanos as f64
+    }
+
+    /// `scheduleOnce(delay, receiver, message)`: `target ! message` once, after `delay` rounded up to the next tick (`tick-duration`),
     /// never earlier. A zero delay sends at once. Fails with `IllegalStateException` once the system has terminated, and
     /// with `IllegalArgumentException` for a delay of more than `Int.MaxValue` ticks.
     pub fn schedule_once<M: Any + Send + Sync>(
@@ -299,7 +312,7 @@ impl Scheduler {
         message: M,
         sender: Option<&ActorRef>,
     ) -> Result<Cancellable, ActorError> {
-        let ticks = period_ticks(delay)?;
+        let ticks = period_ticks(delay, self.tick_nanos)?;
         let delivery = Delivery::new(target, message, sender, None);
         self.repeat(Pace::FixedDelay { ticks }, initial_delay, delivery)
     }
@@ -315,12 +328,13 @@ impl Scheduler {
         message: M,
         sender: Option<&ActorRef>,
     ) -> Result<Cancellable, ActorError> {
-        period_ticks(interval)?;
+        period_ticks(interval, self.tick_nanos)?;
         // both fit: the interval has at most `Int.MaxValue` ticks, and an initial delay too far is refused below
         let nanos = |delay: Duration| i64::try_from(delay.as_nanos()).unwrap_or(i64::MAX);
         let first_due = self.clock.current_time().wrapping_add(nanos(initial_delay));
         let pace = Pace::FixedRate {
             interval_nanos: nanos(interval),
+            tick_nanos: self.tick_nanos,
             due: AtomicI64::new(first_due),
             clock: self.clock.clone(),
         };
@@ -351,7 +365,7 @@ impl Scheduler {
         delay: Duration,
         delivery: Delivery,
     ) -> Result<Option<Arc<TimerTask<Delivery>>>, ActorError> {
-        let delay_nanos = rounded_nanos(delay);
+        let delay_nanos = rounded_nanos(delay, self.tick_nanos);
         let mut queue = self.queue.lock().unwrap();
         if queue.closed {
             return Err(ActorError::new(
@@ -364,8 +378,8 @@ impl Scheduler {
             deliver(&self.dispatcher, delivery);
             return Ok(None);
         }
-        let Ok(ticks) = i32::try_from(delay_nanos / TICK_NANOS) else {
-            return Err(too_far(delay_nanos));
+        let Ok(ticks) = i32::try_from(delay_nanos / self.tick_nanos) else {
+            return Err(too_far(delay_nanos, self.tick_nanos));
         };
         let repeat = delivery.repeat.clone();
         let task = TimerTask::new(delivery);
@@ -392,28 +406,28 @@ impl Scheduler {
 }
 
 /// `checkPeriod`, then `checkMaxDelay`: the ticks of a period rounded up.
-fn period_ticks(period: Duration) -> Result<i32, ActorError> {
+fn period_ticks(period: Duration, tick_nanos: i64) -> Result<i32, ActorError> {
     if period.is_zero() {
         return Err(ActorError::new(
             ErrorClass::IllegalArgument,
             "Task scheduled with [0] seconds delay, which means creating an infinite loop. The expected delay must be greater than 0.",
         ));
     }
-    let nanos = rounded_nanos(period);
-    i32::try_from(nanos / TICK_NANOS).map_err(|_| too_far(nanos))
+    let nanos = rounded_nanos(period, tick_nanos);
+    i32::try_from(nanos / tick_nanos).map_err(|_| too_far(nanos, tick_nanos))
 }
 
 /// `roundUp` of a delay, saturated to the `Long` nanoseconds of Pekko.
-fn rounded_nanos(delay: Duration) -> i64 {
+fn rounded_nanos(delay: Duration, tick_nanos: i64) -> i64 {
     let delay_nanos = i64::try_from(delay.as_nanos()).unwrap_or(i64::MAX);
-    round_up(delay_nanos, TICK_NANOS)
+    round_up(delay_nanos, tick_nanos)
 }
 
 /// `checkMaxDelay`.
-fn too_far(delay_nanos: i64) -> ActorError {
+fn too_far(delay_nanos: i64, tick_nanos: i64) -> ActorError {
     const NANOS_PER_SECOND: i64 = 1_000_000_000;
     let seconds = delay_nanos / NANOS_PER_SECOND;
-    let maximum = TICK_NANOS * i64::from(i32::MAX) / NANOS_PER_SECOND - 1;
+    let maximum = tick_nanos * i64::from(i32::MAX) / NANOS_PER_SECOND - 1;
     ActorError::new(
         ErrorClass::IllegalArgument,
         format!(
@@ -427,7 +441,7 @@ fn run_timer(queue: &Mutex<Queue>, dispatcher: &Dispatcher, hooks: &TimerHooks) 
     let clock = &*hooks.clock;
     let mut wheel = Wheel::new(
         clock.current_time(),
-        TICK_NANOS,
+        hooks.tick_nanos,
         hooks.ticks_per_wheel,
         hooks.start_tick,
     );

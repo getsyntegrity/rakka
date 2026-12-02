@@ -2,9 +2,6 @@
 //! `pekko.scheduler.*` as `LightArrayRevolverScheduler` reads and validates it (AC-SCH-008.1): `WheelSize`, `TickDuration`,
 //! `ShutdownTimeout` and `maxFrequency`. A pure function of a `Config` and of the platform, so it is tested without a system.
 
-// Not read by the system yet: remove this attribute in the wiring PR (PR-2), which reads it in `ActorSystem::create_from_config`.
-#![cfg_attr(not(test), allow(dead_code))]
-
 use crate::actor::errors::IllegalArgumentError;
 use crate::config::{Config, ConfigError};
 use crate::util::helpers::Requiring;
@@ -36,8 +33,8 @@ pub(crate) struct SchedulerSettings {
     /// `TickDuration`, in nanoseconds: read in whole milliseconds, at least 1 ms (10 ms on Windows).
     pub(crate) tick_nanos: i64,
     /// `WheelSize` (`ticks-per-wheel`).
-    pub(crate) ticks_per_wheel: i32,
-    /// `ShutdownTimeout`, in nanoseconds, read in whole milliseconds. It may be negative, as Pekko's `FiniteDuration` may.
+    pub(crate) ticks_per_wheel: u32,
+    /// `ShutdownTimeout`, in nanoseconds, read in whole milliseconds. Never negative (Q-SCH-7).
     pub(crate) shutdown_timeout_nanos: i64,
     /// The warning the scheduler logs when it adjusts `tick-duration` (`error-on-tick-duration-verification-failed = off`).
     pub(crate) tick_adjustment_warning: Option<String>,
@@ -54,13 +51,20 @@ impl SchedulerSettings {
             .requiring_with(
                 |ticks| ticks & ticks.wrapping_sub(1) == 0,
                 "ticks-per-wheel must be a power of 2",
-            )?;
+            )?
+            // Q-SCH-6 (Owner): Pekko lets 0 and Int.MinValue through and ends with a wheel that runs no delayed task
+            .requiring_with(|ticks| *ticks > 0, "ticks-per-wheel must be greater than 0")?
+            .unsigned_abs();
         let (tick_nanos, tick_adjustment_warning) = tick_duration(config, is_windows)?;
-        let shutdown_timeout = config.get_millis_duration("pekko.scheduler.shutdown-timeout")?;
+        let shutdown_timeout = config
+            .get_millis_duration("pekko.scheduler.shutdown-timeout")?
+            .as_nanos()
+            // Q-SCH-7 (Owner): Pekko keeps a negative timeout and `close()` then fails with a `TimeoutException`
+            .requiring_with(|nanos| *nanos >= 0, "shutdown-timeout must not be negative")?;
         Ok(SchedulerSettings {
             tick_nanos,
             ticks_per_wheel,
-            shutdown_timeout_nanos: shutdown_timeout.as_nanos(),
+            shutdown_timeout_nanos: shutdown_timeout,
             tick_adjustment_warning,
         })
     }
@@ -133,14 +137,23 @@ mod tests {
         assert_eq!(settings.ticks_per_wheel, 1024);
     }
 
+    /// Q-SCH-6 (accepted by the Owner): Pekko lets 0 and Int.MinValue through the power-of-two check and ends with a scheduler
+    /// that never runs a delayed task; Rakka rejects them before the wheel is built. The other negatives keep Pekko's message.
     #[test]
-    fn the_validation_of_ticks_per_wheel_lets_zero_and_int_min_value_through() {
-        // `(ticks & (ticks - 1)) == 0` holds for both (characterisation, AC-SCH-008.1)
-        for accepted in ["0", "-2147483648"] {
-            let text = format!("pekko.scheduler.ticks-per-wheel = {accepted}");
-            assert!(settings_with(&text, false).is_ok(), "{accepted}");
+    fn a_wheel_without_buckets_is_rejected_before_it_is_built() {
+        for rejected in ["0", "-2147483648"] {
+            let text = format!("pekko.scheduler.ticks-per-wheel = {rejected}");
+            let error = settings_with(&text, false).unwrap_err();
+            assert_eq!(
+                error, "requirement failed: ticks-per-wheel must be greater than 0",
+                "{rejected}"
+            );
         }
-        assert!(settings_with("pekko.scheduler.ticks-per-wheel = -3", false).is_err());
+        let error = settings_with("pekko.scheduler.ticks-per-wheel = -3", false).unwrap_err();
+        assert_eq!(
+            error,
+            "requirement failed: ticks-per-wheel must be a power of 2"
+        );
     }
 
     #[test]
@@ -200,10 +213,17 @@ mod tests {
         assert_eq!(settings.shutdown_timeout_nanos, 2_000_000);
     }
 
+    /// Q-SCH-7 (accepted by the Owner): Pekko keeps a negative timeout and `close()` then fails with a `TimeoutException`;
+    /// Rakka rejects it when the settings are read. It is not clamped to zero.
     #[test]
-    fn a_negative_shutdown_timeout_is_kept_as_pekko_keeps_it() {
-        let settings = settings_with("pekko.scheduler.shutdown-timeout = -1s", false).unwrap();
-        assert_eq!(settings.shutdown_timeout_nanos, -1_000_000_000);
+    fn a_negative_shutdown_timeout_is_rejected_not_clamped() {
+        let error = settings_with("pekko.scheduler.shutdown-timeout = -1s", false).unwrap_err();
+        assert_eq!(
+            error,
+            "requirement failed: shutdown-timeout must not be negative"
+        );
+        let settings = settings_with("pekko.scheduler.shutdown-timeout = 0s", false).unwrap();
+        assert_eq!(settings.shutdown_timeout_nanos, 0);
     }
 
     #[test]
@@ -220,17 +240,10 @@ mod tests {
         }
     }
 
-    /// The temporary `dead_code` allowance exists only while the system does not read these settings. The wiring PR (PR-2)
-    /// makes `system_from_config.rs` use them, and this test then fails until the attribute is removed.
+    /// The module was hidden from `dead_code` while it was not wired. It is wired now: nothing may hide unused code again.
     #[test]
-    fn the_dead_code_allowance_is_removed_once_the_system_reads_the_settings() {
+    fn the_settings_do_not_hide_unused_code_from_the_compiler() {
         let allowance = concat!("allow(", "dead_code)");
-        let this_module = include_str!("scheduler_settings.rs");
-        let system_reads_settings =
-            include_str!("system_from_config.rs").contains("SchedulerSettings");
-        assert!(
-            !(system_reads_settings && this_module.contains(allowance)),
-            "remove the dead_code allowance of scheduler_settings.rs: the system reads the settings now"
-        );
+        assert!(!include_str!("scheduler_settings.rs").contains(allowance));
     }
 }
