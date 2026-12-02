@@ -34,6 +34,7 @@ pub(crate) mod repointable;
 #[cfg(test)]
 mod restart_send_tests;
 pub mod scheduler;
+pub(crate) mod scheduler_settings;
 #[cfg(test)]
 mod scheduler_tests;
 pub mod selection;

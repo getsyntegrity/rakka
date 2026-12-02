@@ -2542,6 +2542,8 @@ sc-0016	scheduler	SCH-FR-03 at a fixed rate: an initial delay of zero sends at o
 sc-0017	scheduler	SCH-FR-04 at a fixed rate: the interval is checked as the delay of a fixed-delay repetition
 sc-0018	scheduler	SCH-FR-05 at a fixed rate: a repetition cancelled after the initial delay has sent once and sends no more
 sc-0019	scheduler	SCH-FR-06 at a fixed rate: a target that stops between two sends gets one more and the repetition ends uncancelled
+sc-0020	scheduler	SCH-CF-01 ticks-per-wheel must be a power of two
+sc-0021	scheduler	SCH-CF-02 tick-duration is read in whole milliseconds, with a minimum of 1 ms that is an error or is adjusted
 se-0001	serialization	LONG-0
 se-0002	serialization	LONG-1
 se-0003	serialization	LONG--1
