@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The `python-tests` gate of the PR tier: the Python tests of tools/gates, tools/package and tools/parity.
+"""The `python-tests` gate of the PR tier: the Python tests of tools/gates, tools/package, tools/parity and tools/certify.
 
   python3.12 tools/gates/python_tests.py        (not with -I: the test modules import their neighbours from the working directory)
 
@@ -12,7 +12,7 @@ import os, subprocess, sys
 
 import gates
 
-SUITES = ("tools/gates", "tools/package/tests", "tools/parity")
+SUITES = ("tools/gates", "tools/package/tests", "tools/parity", "tools/certify")
 EXCLUDED = {
     "tools/parity/test_tool_mutant_isolation.py": "runs check_divergence.run_tool_mutant, the tool-mutant execution itself",
     "tools/parity/test_hermetic_builds_integration.py": "builds deliberately broken copies of the crate through the mutation harness with real cargo",
