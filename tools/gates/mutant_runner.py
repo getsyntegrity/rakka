@@ -10,7 +10,10 @@ no early exit), i.e. ~7.5 h for the 206 mutants. This runner keeps every guarant
     kills the whole group and leaves the results already written.
   * Results are checkpointed per mutant in .gates/mutants/ under a key of: mutant patch, a conservative fingerprint of the
     WHOLE crate (every file of crates/rakka-actor except target/, plus the root Cargo.toml and Cargo.lock), harness fingerprint (corpus,
-    recordings, this runner, check_divergence logic), configuration and rustc version. The import graph only orders the work.
+    recordings, this runner and the other gate sources, check_divergence logic, verdict timeouts, deny.toml, cargo/rust-toolchain pins,
+    oracle sources and the pinned upstream commit, build/test environment variables by hashed value), configuration and the full toolchain
+    identity (rustc -vV, cargo -V, rust-anything version and executable). Files the crate includes from outside its directory are part of the
+    crate state; an include that cannot be resolved changes the key. Conservative on purpose: anything uncertain invalidates. The import graph only orders the work.
     The key is re-checked before a cached DETECTED is accepted and before/after each mutant; the control must still match the state
     the verdict is issued on; otherwise INPUTS_CHANGED (error, never PASS). Only DETECTED results are reused; misses and errors are retried.
   * Each run writes its result files and logs into its own directory (.gates/mutants/runs/<stamp>-<pid>-<random>/), so two runs of the
@@ -26,6 +29,7 @@ Derived-from: none (project tooling, Apache-2.0).
 """
 import ast, contextlib, fcntl, hashlib, json, os, re, shutil, signal, subprocess, sys, tempfile, time, traceback
 
+import gates
 from gates import UsageError, changed_files
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -33,7 +37,7 @@ STORE_DIR = os.path.join(ROOT, ".gates", "mutants")
 DEFAULT_BASE = "origin/feat/pekko-rust-pilot-migration"
 DEFAULT_MAX_MUTANTS = 40
 DEFAULT_MAX_MINUTES = 30
-HARNESS_VERSION = 1       # bump when the semantics of this runner change: it invalidates every stored result
+HARNESS_VERSION = 2      # bump when the semantics of this runner change: it invalidates every stored result
 PER_MUTANT_TIMEOUT = 1800
 BUDGET_EXHAUSTED_EXIT = 75                 # a child's exit code: the budget ended while it waited for the replay lock (== replay_lib.EXIT_BUDGET_EXHAUSTED)
 REPLAY_DEADLINE_ENV = "RAKKA_REPLAY_DEADLINE"
@@ -142,7 +146,73 @@ def crate_fingerprint(root):
             digest.update(f"{os.path.relpath(path, root)}:{file_digest(path)};".encode())
     for build_input in ("Cargo.toml", "Cargo.lock"):
         digest.update(f"{build_input}:{file_digest(os.path.join(root, build_input))};".encode())
+    for included in external_includes(root):
+        digest.update(f"include:{included};".encode())
     return digest.hexdigest()
+
+
+INCLUDE_MACRO = re.compile(r"\binclude(?:_str|_bytes)?!\s*\(")
+STRING_LITERAL = r'"[^"\\]*"'
+MANIFEST_DIR = r'env!\("CARGO_MANIFEST_DIR"\)'
+
+
+def macro_argument(text, start):
+    """The text between the parenthesis opened just before `start` and its match, or None when it never closes."""
+    depth, in_string = 1, False
+    for position in range(start, len(text)):
+        character = text[position]
+        if character == '"':
+            in_string = not in_string
+        elif not in_string and character == "(":
+            depth += 1
+        elif not in_string and character == ")":
+            depth -= 1
+            if depth == 0:
+                return text[start:position]
+    return None
+
+
+def resolve_include(argument, source_file, crate_directory):
+    """Path an include argument names: a plain literal (relative to the including file) or concat!(env!("CARGO_MANIFEST_DIR"), "literal", ...).
+    None when it is anything else."""
+    compact = re.sub(r"\s+", "", argument or "")
+    plain = re.fullmatch(f"({STRING_LITERAL})", compact)
+    if plain:
+        return os.path.normpath(os.path.join(os.path.dirname(source_file), plain.group(1)[1:-1]))
+    concatenated = re.fullmatch(r"concat!\((.*)\)", compact)
+    if concatenated:
+        pieces = re.findall(f'{STRING_LITERAL}|{MANIFEST_DIR}', concatenated.group(1))
+        if ",".join(pieces) != concatenated.group(1).rstrip(","):
+            return None
+        return os.path.normpath("".join(crate_directory if piece.startswith("env!") else piece[1:-1] for piece in pieces))
+    return None
+
+
+def external_includes(root):
+    """One entry per include!/include_str!/include_bytes! of the crate's Rust files: the content digest of the file it names, or a marker when the
+    path cannot be resolved or read. Files inside the crate are hashed anyway; the ones outside (cases/, rust/app-cases/) only count through here."""
+    crate_directory = os.path.normpath(os.path.join(root, CRATE))
+    entries = []
+    for directory, subdirs, names in os.walk(crate_directory):
+        subdirs[:] = sorted(d for d in subdirs if d != "target")
+        for filename in sorted(names):
+            if not filename.endswith(".rs"):
+                continue
+            source_file = os.path.join(directory, filename)
+            relative = os.path.relpath(source_file, root)
+            try:
+                with open(source_file, encoding="utf-8", errors="replace") as source:
+                    text = source.read()
+            except OSError:
+                entries.append(f"{relative}:unreadable")
+                continue
+            for match in INCLUDE_MACRO.finditer(text):
+                target = resolve_include(macro_argument(text, match.end()), source_file, crate_directory)
+                if target is None:
+                    entries.append(f"{relative}@{match.start()}:UNRESOLVED")
+                else:
+                    entries.append(f"{relative}->{os.path.relpath(target, root)}:{file_digest(target)}")
+    return entries
 
 
 _LOGIC_DIGEST_CACHE = {}
@@ -162,7 +232,7 @@ def divergence_logic_digest(path):
     return _LOGIC_DIGEST_CACHE[content_digest]
 
 
-def harness_fingerprint(root):
+def harness_fingerprint(root, environment=None):
     digest = hashlib.sha256(f"v{HARNESS_VERSION};".encode())
     roots = ["cases", "rust/app-cases", "tools/parity", "tools/gates/mutant_runner.py", "Cargo.toml", "Cargo.lock", CRATE + "Cargo.toml", CRATE + "examples"]
     for entry in roots:
@@ -175,7 +245,116 @@ def harness_fingerprint(root):
                 continue
             digest.update(f"{name}:{file_digest(path)};".encode())
     digest.update(divergence_logic_digest(os.path.join(root, "tools/parity/check_divergence.py")).encode())
+    for gate_source in gate_sources(root):
+        digest.update(f"gate:{gate_source}:{file_digest(os.path.join(root, gate_source))};".encode())
+    for pin in build_configuration_files(root):
+        digest.update(f"pin:{pin}:{file_digest(os.path.join(root, pin))};".encode())
+    for limit in verdict_limits(root):
+        digest.update(f"limit:{limit};".encode())
+    digest.update(f"oracle:{oracle_identity(root)};".encode())
+    digest.update(f"environment:{environment_identity(os.environ if environment is None else environment, environment_prefixes(root))};".encode())
     return digest.hexdigest()
+
+
+def gate_sources(root):
+    """Python and shell that decide gate verdicts: tools/gates/*.py and *.sh except the tests (tools/parity, coverage.sh included, is hashed whole by the caller).
+    crates/rakka-actor-typed is deliberately NOT in the key: rakka-actor does not depend on it and no mutant build or replay compiles it."""
+    directory = os.path.join(root, "tools", "gates")
+    if not os.path.isdir(directory):
+        return []
+    return [f"tools/gates/{name}" for name in sorted(os.listdir(directory)) if name.endswith((".py", ".sh")) and not name.startswith("test_")]
+
+
+def build_configuration_files(root):
+    """deny.toml plus any cargo configuration or toolchain pin, at the root or in the crate (none exist today; one that appears must invalidate)."""
+    found = ["deny.toml"]   # absent digests as "absent": still a state
+    for base in ("", CRATE):
+        directory = os.path.join(root, base)
+        if os.path.isdir(directory):
+            found.extend(base + name for name in sorted(os.listdir(directory)) if name.startswith("rust-toolchain"))
+        cargo_directory = os.path.join(directory, ".cargo")
+        if os.path.isdir(cargo_directory):
+            found.extend(base + ".cargo/" + name for name in sorted(os.listdir(cargo_directory)) if name.startswith("config"))
+    return found
+
+
+LIMIT_NAME = re.compile(r"TIMEOUT|RUNS|LIMIT|DEADLINE|SECONDS|ATTEMPTS|RETRIES")
+
+
+def verdict_limits(root):
+    """Timeouts and counts that can flip a verdict, READ from the sources (never duplicated here): module-level constants whose name says so and
+    every numeric `timeout=` argument of tools/parity/check_divergence.py and replay_lib.py. A file that cannot be parsed yields a marker."""
+    limits = []
+    for name in ("check_divergence.py", "replay_lib.py"):
+        try:
+            with open(os.path.join(root, "tools", "parity", name), encoding="utf-8") as source:
+                tree = ast.parse(source.read())
+        except (OSError, SyntaxError, ValueError):
+            limits.append(f"{name}:UNREADABLE")
+            continue
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant) and isinstance(node.value.value, (int, float)):
+                limits.extend(f"{name}:{target.id}={node.value.value}" for target in node.targets if isinstance(target, ast.Name) and LIMIT_NAME.search(target.id))
+            elif isinstance(node, ast.keyword) and node.arg == "timeout" and isinstance(node.value, ast.Constant):
+                limits.append(f"{name}:timeout={node.value.value}")
+    return sorted(limits)
+
+
+def oracle_identity(root):
+    """Identity of the oracle: content of every tracked file under oracle/ and the pinned upstream/pekko commit (the gitlink recorded in HEAD).
+    No network. Without a usable git checkout (archive, bare copy) an explicit NO-GIT marker is used, which differs from any real identity."""
+    if not os.path.exists(os.path.join(root, ".git")):
+        return "NO-GIT"
+    try:
+        tracked = subprocess.run(["git", "-C", root, "ls-files", "-z", "--", "oracle"], capture_output=True, check=True).stdout.decode().split("\0")
+        pinned = subprocess.run(["git", "-C", root, "ls-tree", "HEAD", "upstream/pekko"], capture_output=True, check=True, text=True).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return "GIT-UNAVAILABLE"
+    digest = hashlib.sha256(f"upstream:{pinned};".encode())
+    for path in sorted(name for name in tracked if name):
+        digest.update(f"{path}:{file_digest(os.path.join(root, path))};".encode())
+    return digest.hexdigest()
+
+
+OWN_ENVIRONMENT_PREFIXES = ("RUST", "CARGO", "RAKKA", "JAVA", "JDK")
+
+
+def environment_prefixes(root):
+    """Our prefixes plus the build-sensitive ones tools/parity/clean_replay_evidence.py lists (read from its source, not copied); a marker if unreadable."""
+    try:
+        with open(os.path.join(root, "tools", "parity", "clean_replay_evidence.py"), encoding="utf-8") as source:
+            for node in ast.walk(ast.parse(source.read())):
+                if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "ENVIRONMENT_PREFIXES" for t in node.targets):
+                    return OWN_ENVIRONMENT_PREFIXES + tuple(ast.literal_eval(node.value))
+    except (OSError, SyntaxError, ValueError):
+        pass
+    return OWN_ENVIRONMENT_PREFIXES + ("UNREADABLE-PREFIX-LIST",)
+
+
+def environment_identity(environment, prefixes=OWN_ENVIRONMENT_PREFIXES):
+    """Names and hashed values (never plain values) of the variables that can change a build or a test. Cargo sets CARGO_PKG_* itself and two
+    RAKKA variables are per-run bookkeeping of the gates, not inputs."""
+    ignored = {gates.RUN_ID_ENV, REPLAY_DEADLINE_ENV}
+    entries = [f"{name}={hashlib.sha256(value.encode()).hexdigest()}" for name, value in sorted(environment.items())
+               if name.startswith(tuple(prefixes)) and not name.startswith("CARGO_PKG_") and name not in ignored]
+    return ";".join(entries) + (";prefixes-unreadable" if "UNREADABLE-PREFIX-LIST" in prefixes else "")
+
+
+def tool_output(command):
+    """Standard output of a version command, or a fixed marker when the tool is missing or fails (never a crash)."""
+    try:
+        completed = subprocess.run(command, capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return "UNAVAILABLE"
+    return completed.stdout.strip() if completed.returncode == 0 else "UNAVAILABLE"
+
+
+def toolchain_identity():
+    """Full rustc (host triple, commit hash), cargo and rust-anything versions, plus the content hash of the rust-anything executable PATH resolves."""
+    executable = shutil.which("rust-anything")
+    executable_digest = file_digest(executable) if executable else "NO-EXECUTABLE"
+    return "\n".join([tool_output(["rustc", "-vV"]), tool_output(["cargo", "-V"]), tool_output(["rust-anything", "--version"]),
+                      f"rust-anything-sha256={executable_digest}"])
 
 
 def mutant_key(name, patch, crate_state, harness, config, toolchain):
@@ -558,7 +737,7 @@ def main(argv):
     edges = import_edges(ROOT)
     stale = find_stale_patterns(cd.MUTANTS, ROOT) + find_stale_patterns(cd.TOOL_MUTANTS, ROOT, "tools/parity/")
     ordered = order_mutants([name for name in all_mutants if name not in stale], files, git_changed(option(argv, "--base", DEFAULT_BASE, str)), edges)
-    toolchain = subprocess.run(["rustc", "-V"], capture_output=True, text=True).stdout.strip()
+    toolchain = toolchain_identity()
     harness = harness_fingerprint(ROOT)
     crate_state = crate_fingerprint(ROOT)
     keys = {name: mutant_key(name, all_mutants[name][:3], crate_state, harness, {"fast_kill": fast_kill}, toolchain) for name in all_mutants}
