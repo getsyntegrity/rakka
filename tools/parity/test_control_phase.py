@@ -54,12 +54,13 @@ class BudgetExhaustedWhileWaitingForTheReplayLock(unittest.TestCase):
         self.assertIn("budget", line)
 
     def test_the_final_exit_code_is_the_budget_code_when_the_budget_ran_out_and_otherwise_unchanged(self):
-        counts = {cd.UNDETECTED: 0, cd.PATCH_ERROR: 0, cd.BUILD_ERROR: 0, cd.HARNESS_ERROR: 0, cd.TIMEOUT: 0}
+        counts = {cd.UNDETECTED: 0, cd.PATCH_ERROR: 0, cd.BUILD_ERROR: 0, cd.HARNESS_ERROR: 0, cd.TIMEOUT: 0, cd.INDETERMINATE: 0}
         exit_code = lambda **kw: cd.final_exit_code(**{"counts": counts, "sizes": {2821}, "control_ok": True, "replayed_cases": 2821, "budget_exhausted": False, **kw})
         self.assertEqual(exit_code(), 0)
         self.assertEqual(exit_code(budget_exhausted=True), cd.replay_lib.EXIT_BUDGET_EXHAUSTED)
         self.assertEqual(exit_code(counts={**counts, cd.UNDETECTED: 1}), 1)
         self.assertEqual(exit_code(counts={**counts, cd.HARNESS_ERROR: 1}), 2)
+        self.assertEqual(exit_code(counts={**counts, cd.INDETERMINATE: 1}), 2)
         self.assertEqual(exit_code(control_ok=False, replayed_cases=None), 2)
         self.assertEqual(exit_code(control_ok=False), 1)
         self.assertEqual(exit_code(sizes={1, 2}), 2)

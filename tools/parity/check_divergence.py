@@ -3616,6 +3616,8 @@ BUDGET_EXHAUSTED = "BUDGET_EXHAUSTED"    # the run's budget ended while waiting 
 BUDGET_EXHAUSTED_LINE = "BUDGET_EXHAUSTED: the run budget ended while waiting for the replay lock"
 DETECTED, UNDETECTED, PATCH_ERROR, BUILD_ERROR, HARNESS_ERROR, TIMEOUT = (
     "DETECTED", "UNDETECTED", "PATCH_ERROR", "BUILD_ERROR", "HARNESS_ERROR", "TIMEOUT")
+INDETERMINATE = "INDETERMINATE"   # the test binary aborted and the per-test runs cannot attribute it to the expected test: an error, never a detection
+OUTCOMES = (DETECTED, UNDETECTED, PATCH_ERROR, BUILD_ERROR, HARNESS_ERROR, TIMEOUT, INDETERMINATE)
 
 
 def replay(binary):
@@ -3813,28 +3815,129 @@ UNIT_MUTANTS = {
 }
 
 
+ProcessResult = collections.namedtuple("ProcessResult", "returncode stdout stderr timed_out")
+PER_TEST_TIMEOUT = 300   # seconds for one test run alone in its own process
+
+
+def run_process(command, cwd):
+    try:
+        completed = sh(command, timeout=PER_TEST_TIMEOUT, cwd=cwd)
+    except subprocess.TimeoutExpired:
+        return ProcessResult(None, "", "", True)
+    return ProcessResult(completed.returncode, completed.stdout, completed.stderr, False)
+
+
+def terminated_by_signal(result):
+    """The test binary was killed (SIGABRT after a panic in a destructor during unwinding): directly (negative code) or as cargo reports it ("signal: 6")."""
+    return (result.returncode is not None and result.returncode < 0) or re.search(r"\(signal: \d+", result.stderr) is not None
+
+
+def listed_tests(listing):
+    """The test names of `<binary> --list` (`name: test` lines)."""
+    return [line[:-len(": test")] for line in listing.stdout.splitlines() if line.endswith(": test")]
+
+
+def test_binary(cargo_run, module):
+    """The test executable that a `cargo test --message-format=json` run built for `module` (`test:<file>` or a lib module), or None."""
+    for line in cargo_run.stdout.splitlines():
+        try:
+            artifact = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(artifact, dict) or artifact.get("reason") != "compiler-artifact" or not artifact.get("executable") or not artifact.get("profile", {}).get("test"):
+            continue
+        target = artifact["target"]
+        if (module.startswith("test:") and target["name"] == module[5:]) or (not module.startswith("test:") and "lib" in target["kind"]):
+            return artifact["executable"]
+    return None
+
+
+def single_test_outcome(result):
+    """How one test ran alone in its own process: passed, failed, aborted (killed by a signal), timeout, vacuous (it did not report `running 1 test`, so nothing ran)
+    or other (an exit without a signal, an ignored test: it proves nothing)."""
+    if result.timed_out:
+        return "timeout"
+    if "running 1 test" not in result.stdout:
+        return "vacuous"
+    if result.returncode == 0 and "test result: ok. 1 passed" in result.stdout:
+        return "passed"
+    if "test result: FAILED" in result.stdout:
+        return "failed"
+    return "aborted" if terminated_by_signal(result) else "other"
+
+
+def listed_name(expected_test, listed):
+    """The listed test the expected one is: an exact match, else the only listed `<module>::tests::<name>` that ends in it (a lib-module mutant names its test bare); None if absent or ambiguous."""
+    if expected_test in listed:
+        return expected_test
+    candidates = [name for name in listed if name.endswith("::" + expected_test)]
+    return candidates[0] if len(candidates) == 1 else None
+
+
+def classify_per_test(expected_test, control_tests, mutant_tests):
+    """-> (outcome, detail) from the results of every test of the binary run alone, on the control and on the mutant (name -> ProcessResult)."""
+    outcomes = {which: {test: single_test_outcome(result) for test, result in tests.items()} for which, tests in (("control", control_tests), ("mutant", mutant_tests))}
+    if "timeout" in {o for each in outcomes.values() for o in each.values()}:
+        return TIMEOUT, "a test run alone timed out"
+    if not outcomes["control"]:
+        return HARNESS_ERROR, "no test of the control binary could be listed to run alone"
+    not_passing = sorted(test for test, outcome in outcomes["control"].items() if outcome != "passed")
+    if not_passing:
+        return HARNESS_ERROR, "the control does not pass every test alone: " + ", ".join(not_passing)
+    in_control, in_mutant = listed_name(expected_test, outcomes["control"]), listed_name(expected_test, outcomes["mutant"])
+    if in_control is None or in_control != in_mutant:
+        return HARNESS_ERROR, f"the expected test {expected_test} is not (exactly once) among the tests of the binary"
+    expected_test = in_control
+    mutant = outcomes["mutant"]
+    aborted = sorted(test for test, outcome in mutant.items() if outcome == "aborted")
+    if len(mutant) > 1 and len(aborted) == len(mutant):
+        return INDETERMINATE, "every test of the mutant aborts alone"
+    if mutant[expected_test] in ("failed", "aborted"):
+        return DETECTED, f"abnormal termination ({', '.join(aborted) or 'none'} aborted alone); the control passes every test alone and {expected_test} {mutant[expected_test]} alone on the mutant"
+    return INDETERMINATE, f"the binary aborts ({', '.join(aborted) or 'none alone'}) but the expected test {expected_test} is {mutant[expected_test]} alone on the mutant"
+
+
+def classify_unit_run(expected_test, control, mutant, each_test_alone):
+    """-> (outcome, detail) for the unit tests of a module run on the unmutated tree (`control`) and on the mutated copy (`mutant`), both ProcessResult.
+    `each_test_alone(which)` (which = "control" | "mutant") runs every test of that binary in its own process; it is called only when the mutant's binary was killed by a signal."""
+    if control.timed_out or mutant.timed_out:
+        return TIMEOUT, "cargo test"
+    if control.returncode != 0:
+        return HARNESS_ERROR, "the unit tests fail on the unmutated tree"
+    summary = next((l for l in mutant.stdout.splitlines() if l.startswith("test result:")), "(no test result)")
+    if mutant.returncode == 0:
+        return UNDETECTED, summary
+    if "test result:" not in mutant.stdout:
+        if terminated_by_signal(mutant):
+            return classify_per_test(expected_test, each_test_alone("control"), each_test_alone("mutant"))
+        return classify_cargo_failure(mutant)
+    if "test result: FAILED" in mutant.stdout and f"{expected_test} ... FAILED" in mutant.stdout:
+        return DETECTED, summary
+    return HARNESS_ERROR, "failed, but not the expected test: " + summary
+
+
 def run_unit_mutant(scratch, name, work):
     """Runs the unit tests of the module (or, as `test:<file>`, the integration test file) on the mutated copy. DETECTED needs the expected test to fail (a compile error or
     some other failing test is not enough) and the same tests to pass on the unmutated tree (the control)."""
     module, expected_test = UNIT_MUTANTS[name]
+    crate_directories = {"control": os.path.join(ROOT, "crates", "rakka-actor"), "mutant": work}
     def cargo_test(manifest, target):
-        return sh(hermetic(["cargo", "test", "--manifest-path", manifest, "--target-dir", target, *(["--test", module[5:]] if module.startswith("test:") else ["--lib", module])]), timeout=BUILD_TIMEOUT)
-    try:
-        control = cargo_test(os.path.join(ROOT, "crates", "rakka-actor", "Cargo.toml"), os.path.join(scratch, "target-control-" + name))
-        r = cargo_test(os.path.join(work, "Cargo.toml"), os.path.join(scratch, "target-" + name))
-    except subprocess.TimeoutExpired:
-        return TIMEOUT, None, None, "cargo test"
-    if control.returncode != 0:
-        return HARNESS_ERROR, None, None, "the unit tests fail on the unmutated tree"
-    summary = next((l for l in r.stdout.splitlines() if l.startswith("test result:")), "(no test result)")
-    kind, detail = classify_cargo_failure(r) if r.returncode != 0 and "test result:" not in r.stdout else (None, None)
-    if kind is not None:
-        return kind, None, None, detail
-    if r.returncode == 0:
-        return UNDETECTED, None, None, summary
-    if "test result: FAILED" in r.stdout and f"{expected_test} ... FAILED" in r.stdout:
-        return DETECTED, None, None, summary
-    return HARNESS_ERROR, None, None, "failed, but not the expected test: " + summary
+        try:
+            completed = sh(hermetic(["cargo", "test", "--manifest-path", manifest, "--target-dir", target, *(["--test", module[5:]] if module.startswith("test:") else ["--lib", module])]), timeout=BUILD_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            return ProcessResult(None, "", "", True)
+        return ProcessResult(completed.returncode, completed.stdout, completed.stderr, False)
+    control = cargo_test(os.path.join(crate_directories["control"], "Cargo.toml"), os.path.join(scratch, "target-control-" + name))
+    r = cargo_test(os.path.join(work, "Cargo.toml"), os.path.join(scratch, "target-" + name))
+    def each_test_alone(which):
+        binary = test_binary(control if which == "control" else r, module)
+        if binary is None:
+            return {}
+        in_crate = {"cwd": crate_directories[which]}
+        listed = run_process([binary, "--list", "--format", "terse"], **in_crate)
+        return {test: run_process([binary, "--exact", test, "--test-threads=1"], **in_crate) for test in listed_tests(listed)}
+    outcome, detail = classify_unit_run(expected_test, control, r, each_test_alone)
+    return outcome, None, None, detail
 
 
 def prepare_scratch_workspace(ws):
@@ -4204,7 +4307,7 @@ def final_exit_code(counts, sizes, control_ok, replayed_cases, budget_exhausted)
     2 for an invalid experiment, 1 for a surviving mutant or a diverging control, 0 otherwise."""
     if budget_exhausted:
         return replay_lib.EXIT_BUDGET_EXHAUSTED
-    errors = counts[PATCH_ERROR] + counts[BUILD_ERROR] + counts[HARNESS_ERROR] + counts[TIMEOUT]
+    errors = counts[PATCH_ERROR] + counts[BUILD_ERROR] + counts[HARNESS_ERROR] + counts[TIMEOUT] + counts[INDETERMINATE]
     if errors or len(sizes) > 1 or control_exit_code(control_ok, replayed_cases) == 2:
         return 2
     return 0 if counts[UNDETECTED] == 0 and control_ok else 1
@@ -4299,7 +4402,7 @@ def main():
     rows += [f"| {n} | {o} | {f'{p}/{t}' if p is not None else '-'} |" for n, (o, p, t, _l) in results.items()]
     rows.append(f"| control (unmodified) | {'CLEAN' if control_ok else 'FAILED'} | {f'{control_passed}/{control_total}' if control_passed is not None else '-'} |")
     table = "\n".join(rows)
-    counts = {k: sum(1 for r in results.values() if r[0] == k) for k in (DETECTED, UNDETECTED, PATCH_ERROR, BUILD_ERROR, HARNESS_ERROR, TIMEOUT)}
+    counts = {k: sum(1 for r in results.values() if r[0] == k) for k in OUTCOMES}
     print("\n" + table + f"\n\ncorpus sizes seen: {sorted(sizes)}  outcomes: {counts}  detected {counts[DETECTED]}/{len(results)}")
     if result_json:
         with open(result_json, "w") as result_file:
