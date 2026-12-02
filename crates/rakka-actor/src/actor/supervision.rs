@@ -548,6 +548,18 @@ mod tests {
         }
     }
 
+    /// `maxNrOfRetriesCount += 1` is a JVM `Int` (`FaultHandling.scala:59`): at the largest limit, without a window, the count wraps
+    /// instead of failing, and the restart is still granted.
+    #[test]
+    fn the_count_of_the_largest_limit_wraps_as_a_jvm_int() {
+        let mut count = RestartCount {
+            count: i32::MAX,
+            window_start: None,
+        };
+        assert!(count.request_at(i32::MAX, None, Instant::now()));
+        assert_eq!(count.count, i32::MIN);
+    }
+
     /// `maxNrOfRetriesCount + 1` is a JVM `Int` inside a window too.
     #[test]
     fn the_count_inside_a_window_wraps_as_a_jvm_int() {
