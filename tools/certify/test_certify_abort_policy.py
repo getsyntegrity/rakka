@@ -77,20 +77,33 @@ def stage_run(tmp, label, steps, exit_code, summary="", registry=None, resumed_f
     json.dump({"steps": steps, "exit": exit_code, "summary": summary}, open(os.path.join(tmp, label, "plan.json"), "w"))
     c.save(os.path.join(evidence, "state.json"), {"worktree": wt, "sha": "s" * 40, "pekko": "p", "engine_id": "e", "rustc": "r", "total": 3, "stages": {"C": "passed"}, "resumed_from": resumed_from})
     c.save(os.path.join(evidence, "registry.json"), registry or {n: f"crates/rakka-actor/src/x/{n}.rs" for n in sorted(NAMES)})
+    share_worktree(resumed_from, wt)
     return evidence
+
+
+def share_worktree(evidence, worktree, seen=None):
+    """A resumed chain belongs to one worktree (resume_compatible): give every earlier link of the chain the worktree of the run that resumes it."""
+    seen = seen if seen is not None else set()
+    state = c.load(os.path.join(evidence, "state.json")) if evidence and evidence not in seen else None
+    if state is not None:
+        seen.add(evidence)
+        state["worktree"] = worktree
+        c.save(os.path.join(evidence, "state.json"), state)
+        share_worktree(state.get("resumed_from"), worktree, seen)
 
 
 def drive(evidence):
     """stage_d + report exactly as Supervisor.main does."""
-    old = c.POLL_SECONDS
+    old, old_root = c.POLL_SECONDS, c.EVIDENCE_ROOT
     c.POLL_SECONDS = 0.02
+    c.EVIDENCE_ROOT = os.path.dirname(os.path.dirname(evidence))     # every run of a test lives under its temporary directory: that is the evidence root
     try:
         s = c.Supervisor(evidence)
         code, aborted = s.stage_d()
         end_reason = "ABORTED_INFRASTRUCTURE" if aborted else "CAMPAIGN"
         return s, code, aborted, s.report(end_reason, code, aborted)
     finally:
-        c.POLL_SECONDS = old
+        c.POLL_SECONDS, c.EVIDENCE_ROOT = old, old_root
 
 
 def step(name, outcome, line="", pause=0):

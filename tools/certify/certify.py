@@ -208,12 +208,27 @@ def cmd_start(args, resuming=False):
     return 0
 
 
-def carried_rows(evidence, seen=None, problems=None):
+IDENTITY_KEYS = ("sha", "engine_id", "worktree")
+
+
+def inside(root, path):
+    root, path = os.path.realpath(root), os.path.realpath(path)
+    return path.startswith(root + os.sep)
+
+
+def carried_rows(evidence, seen=None, problems=None, skipped=None, expected=None, root=None):
     """The per-mutant rows (results.jsonl, appended after each mutant) of a run and of the chain of runs it resumed, oldest first; a later row of the same mutant wins.
-    A broken chain (a cycle, or a run whose state.json is missing or unreadable) is described in `problems`: the rows found are still returned, but the report can never certify."""
+    A broken chain is described in `problems`: the rows found are still returned, but the report can never certify. Broken means a cycle, a run whose state.json is missing or
+    unreadable, a link outside `root` (EVIDENCE_ROOT by default), or a link whose sha, engine_id or worktree differs from `expected` (the identity of the resuming run).
+    A results line that cannot be read (cut by a kill) is tolerated so a resume can re-run that mutant, but it is appended to `skipped`: the final report counts it and cannot certify."""
     seen = seen if seen is not None else set()
     problems = problems if problems is not None else []
+    skipped = skipped if skipped is not None else []
+    root = root or EVIDENCE_ROOT
     if not evidence:
+        return []
+    if not inside(root, evidence):
+        problems.append(f"resumed chain leaves the evidence root: {evidence}")
         return []
     if evidence in seen:
         problems.append(f"resumed chain has a cycle at {evidence}")
@@ -222,14 +237,17 @@ def carried_rows(evidence, seen=None, problems=None):
     state = load(os.path.join(evidence, "state.json"))
     if state is None:
         problems.append(f"resumed chain broken: state.json missing or unreadable in {evidence}")
-    rows = carried_rows((state or {}).get("resumed_from"), seen, problems)
+    for key in IDENTITY_KEYS:
+        if state is not None and expected and state.get(key) != expected.get(key):
+            problems.append(f"resumed chain link {evidence} has another {key}: {state.get(key)!r}, expected {expected.get(key)!r}")
+    rows = carried_rows((state or {}).get("resumed_from"), seen, problems, skipped, expected, root)
     try:
         with open(os.path.join(evidence, "results.jsonl")) as f:
             for line in f:
                 try:
                     rows.append(json.loads(line))
                 except ValueError:
-                    continue                    # a line cut by the kill: that mutant is simply missing, so it can never be certified
+                    skipped.append(line)        # a line cut by the kill: tolerated here, counted, and the final report is never CERTIFIED
     except OSError:
         pass
     return rows
@@ -246,7 +264,8 @@ class Supervisor:
         self.cancelled = False
         self.rows = []              # one per finished mutant in the campaign: name, outcome, line, family, time
         self.chain_problems = []
-        self.carried = carried_rows(self.state.get("resumed_from"), {evidence}, self.chain_problems)   # rows recorded by the interrupted runs this one resumes; a re-run of the same mutant supersedes them
+        self.skipped_lines = []
+        self.carried = carried_rows(self.state.get("resumed_from"), {evidence}, self.chain_problems, self.skipped_lines, {k: self.state.get(k) for k in IDENTITY_KEYS})   # rows recorded by the interrupted runs this one resumes; a re-run of the same mutant supersedes them
         self.start_epoch = time.time()
 
     def set(self, **kw):
@@ -364,7 +383,10 @@ class Supervisor:
         if run_dir[0] is None and os.path.isdir(runs_dir) and set(os.listdir(runs_dir)) - before:
             run_dir[0] = os.path.join(runs_dir, sorted(set(os.listdir(runs_dir)) - before)[-1])    # an engine that finished between two polls
         if run_dir[0]:
-            self.read_new_results(run_dir[0], seen)
+            if infra is None:
+                infra = self.read_new_results(run_dir[0], seen)          # the same path as the polling read: an infrastructure row seen only now still aborts
+                if infra:
+                    self.set(abort_reason=f"infrastructure failure proven by {infra[0]}: {infra[1][0]}: {(infra[1][3] or '')[:300]}")
             shutil.copytree(run_dir[0], os.path.join(self.evidence, "engine-run"), dirs_exist_ok=True)
         return self.current.returncode, bool(infra)
 
@@ -387,14 +409,15 @@ class Supervisor:
         carried = [row for row in {row["name"]: row for row in self.carried}.values() if row["name"] not in ran_now]   # latest result of each mutant of the resumed runs, unless re-run now
         merged = carried + self.rows                     # duplicates inside this run stay visible: the verdict rejects them
         smoke_ok = self.state.get("stages", {}).get("C") == "passed"
-        verdict = final_verdict(end_reason, engine_code, summary, merged, set(self.registry), smoke_ok, self.chain_problems)
+        verdict = final_verdict(end_reason, engine_code, summary, merged, set(self.registry), smoke_ok, self.chain_problems, len(self.skipped_lines))
+        reason = f"unreadable result rows: {len(self.skipped_lines)}" if self.skipped_lines and verdict == "INCONSISTENT" else None
         if self.cancelled and verdict == "CERTIFIED":
             verdict = "CANCELLED"                          # the supervisor was told to stop: a verdict reached while stopping is never CERTIFIED
         wall = round(time.time() - self.start_epoch) if self.state.get("campaign_epoch") else 0
         data = {"verdict": verdict, "sha": self.state["sha"], "pekko": self.state["pekko"], "engine_id": self.state["engine_id"], "rustc": self.state["rustc"],
                 "worktree": self.wt, "total_mutants": total, "counts_this_run": counts, "reused_fresh_detected": reused, "not_run": not_run,
                 "smoke_ok": smoke_ok, "engine_exit": engine_code, "engine_summary": summary, "smoke": self.state.get("smoke"), "failure": self.state.get("failure") or self.state.get("abort_reason"),
-                "duration_seconds_campaign": wall, "durations_by_family": durations(self.rows), "resumed_from": self.state.get("resumed_from"), "chain_problems": self.chain_problems,
+                "duration_seconds_campaign": wall, "durations_by_family": durations(self.rows), "resumed_from": self.state.get("resumed_from"), "chain_problems": self.chain_problems, "inconsistent_reason": reason,
                 "reused_provenance": ("checkpoints of an earlier run with the same sha, engine identity and worktree: " + str(self.state.get("resumed_from"))) if reused else "none",
                 "logs": {"supervisor": "supervisor.log", "engine": "engine.log", "per_mutant": "engine-run/<mutant>.log", "stages": "stage-b-*.log, smoke/*.log"},
                 "errors": [r for r in merged if r["outcome"] != "DETECTED"][:50],
@@ -402,7 +425,7 @@ class Supervisor:
         save(os.path.join(self.evidence, "report.json"), data)
         with open(os.path.join(self.evidence, "report.md"), "w") as f:
             f.write(f"# Certification report: {verdict}\n\n- SHA: `{data['sha']}` (Pekko `{data['pekko']}`)\n- Engine identity: `{data['engine_id']}` ({data['rustc']})\n"
-                    f"- Registered mutants: {total}\n- Smoke passed: {smoke_ok}\n- Q-X-23: {data['q_x_23']}\n- Duration of the campaign: {wall} s\n- Failure/abort: {data['failure'] or 'none'}\n\n"
+                    f"- Registered mutants: {total}\n- Smoke passed: {smoke_ok}\n- Q-X-23: {data['q_x_23']}\n- Duration of the campaign: {wall} s\n- Failure/abort: {data['failure'] or 'none'}\n- Inconsistent reason: {reason or 'none'}\n\n"
                     "| outcome | count (this run) |\n|---|---|\n" + "".join(f"| {k} | {v} |\n" for k, v in counts.items()) +
                     f"| REUSED fresh DETECTED | {reused} |\n| NOT RUN | {not_run} |\n\nReused evidence: {data['reused_provenance']}\n\n"
                     "## Duration by family\n\n| family | mutants | seconds | s/mutant |\n|---|---|---|---|\n" +
