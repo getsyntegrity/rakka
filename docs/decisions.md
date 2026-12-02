@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 327 decisiones: 0 bloqueantes, 198 propuestas, 85 aceptadas, 41 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 328 decisiones: 0 bloqueantes, 197 propuestas, 87 aceptadas, 41 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -1196,16 +1196,6 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Alternativas:** (a) `std::time::Duration` y sin parámetro de executor: el envío corre en el dispatcher por defecto; (b) duración con signo (i64 nanosegundos, como `Timeout`, Q-UTIL-1); (c) parámetro de executor explícito
 - **Recomendación:** (a), implementada provisionalmente: un retardo negativo no se puede expresar (en `scheduleOnce` y en el retardo inicial Pekko lo trata como cero; como `delay` de `scheduleWithFixedDelay` lanza `IllegalArgumentException`); el port aún no expone ningún ExecutionContext. Un retardo de más de i64::MAX ns (inexpresable en Pekko) se rechaza como demasiado lejano, con los segundos saturados en el texto. [2026-11-29, alcance ampliado] La misma forma tiene `schedule_at_fixed_rate` (AC-SCH-003): un intervalo o retardo inicial negativo no se puede expresar (un intervalo negativo es en Pekko `IllegalArgumentException`) y no hay parámetro de executor
 - **Filas afectadas:** AC-SCH-001,AC-SCH-003
-- **Unidades afectadas:** SCH
-- **Origen:** classic-dispatch
-
-### Q-SCH-6 — Rueda del scheduler: `ticks-per-wheel` de 0 o menos y advertencia del ajuste de `tick-duration`
-
-- **Estado:** propuesta (sin decisión del Owner)
-- **Evidencia:** LightArrayRevolverScheduler.scala:57-60,70-86 (la validación `(ticks & (ticks - 1)) == 0` deja pasar 0 y Int.MinValue; el ajuste de `tick-duration` emite `log.warning`)
-- **Alternativas:** (a) rechazar `ticks-per-wheel <= 0` al crear el sistema con `IllegalArgumentException`; (b) mantener el comportamiento de Pekko (aceptarlo y fallar después, en Pekko con `NegativeArraySizeException` para Int.MinValue); y para la advertencia: (a) conservarla en el valor validado sin registrarla hasta tener el logger del sistema, (b) publicarla en el EventStream al crear
-- **Recomendación:** Propuesta: (a) rechazar `ticks-per-wheel <= 0` porque la rueda no puede indexar 0 buckets. Estado actual del código: SIGUE a Pekko, que acepta 0 e Int.MinValue (`SchedulerSettings::from_config`, `scheduler_settings.rs`, caracterizado por una prueba); nada se rechaza provisionalmente. Si se acepta (a), cambia la validación de `ticks-per-wheel` en `SchedulerSettings::from_config`, con el texto que decida el Owner, y la prueba que hoy acepta 0 e Int.MinValue. La advertencia `requirement failed: minimum supported ... adjusted to ...` se calcula y se prueba pero todavía no se registra en ningún log (propuesta (a))
-- **Filas afectadas:** AC-SCH-008.1
 - **Unidades afectadas:** SCH
 - **Origen:** classic-dispatch
 
@@ -2883,6 +2873,28 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Unidades afectadas:** SCH
 - **Origen:** classic-dispatch
 - **Respuesta del Owner:** rechazar (a) (alias deprecado). Elegido (b): sólo schedule_at_fixed_rate, como en 2.0.0. Autoriza la exclusión del alias `schedule` deprecado. (Owner (respuesta al lote 01), 2026-11-18)
+
+### Q-SCH-6 — Rueda del scheduler: `ticks-per-wheel` de 0 o menos
+
+- **Estado:** aceptada
+- **Evidencia:** LightArrayRevolverScheduler.scala:57-60,181,271,308-326,341; oráculo Pekko 2.0.0 (SCH-CF-03/04, slices/logs/p12a-pr2-broken-wheel-oracle.txt): con `ticks-per-wheel` 0 o Int.MinValue el scheduler se construye, el ActorSystem arranca, las tareas con retardo 0 corren, las de retardo positivo no corren nunca y el hilo del timer falla con ArrayIndexOutOfBoundsException (:341) y se reinicia sin fin (:308-326)
+- **Alternativas:** (a) rechazar `ticks-per-wheel <= 0` al crear el sistema; (b) paridad literal con Pekko (requiere AC-SCH-015 y reproduce el ciclo de fallos y reinicios); (c) paridad con reinicios limitados
+- **Recomendación:** ACEPTADA (a) por el Owner 2026-12-02 (instrucción en la sesión). Pekko observado: acepta 0 e Int.MinValue y queda con un scheduler parcialmente inoperante. Rakka: `SchedulerSettings::from_config` rechaza `ticks-per-wheel <= 0` (0, i32::MIN y los demás negativos que pasarían la potencia de dos) con `IllegalArgumentException` `requirement failed: ticks-per-wheel must be greater than 0, but is [<valor>]`, antes de construir la rueda o arrancar el hilo; los demás negativos conservan el mensaje de potencia de dos de Pekko. Sin conversión silenciosa. Justificación: evitar un scheduler inoperante, el ciclo de fallos y reinicios, panics accidentales y detectar el error al configurar. Contratos: AC-SCH-008.1; AC-SCH-015 sigue siendo un contrato independiente. Pruebas: scheduler_settings.rs `a_wheel_without_buckets_is_rejected_before_it_is_built`; tests/classic_scheduler_settings.rs `settings_that_leave_pekko_with_a_broken_scheduler_stop_the_system_from_starting`. Las filas de cases/approved-differences.tsv y las grabaciones del oráculo se añaden en el PR siguiente (3/3). La advertencia del ajuste de `tick-duration` se calcula pero no se registra aún (sin logger): no es parte de esta decisión
+- **Filas afectadas:** AC-SCH-008.1
+- **Unidades afectadas:** SCH
+- **Origen:** classic-dispatch
+- **Respuesta del Owner:** Opción (a): se rechaza ticks-per-wheel <= 0 durante la validación de la configuración, antes de construir la rueda o iniciar el hilo del temporizador. Divergencia de Pekko 2.0.0 explícitamente autorizada por el Owner (Pekko acepta 0 e Int.MinValue y falla después en el hilo temporizador con ArrayIndexOutOfBoundsException, evidencia del oráculo en slices/logs/p12a-pr2-broken-wheel-oracle.txt). El error nombra la clave y el valor; no hay conversión silenciosa. Las grabaciones originales de Pekko se conservan y se distinguen como diferencia aprobada. (Owner (instrucción en la sesión), 2026-12-02)
+
+### Q-SCH-7 — Scheduler: `shutdown-timeout` negativo
+
+- **Estado:** aceptada
+- **Evidencia:** LightArrayRevolverScheduler.scala:81,181; oráculo Pekko 2.0.0 (SCH-CF-05)
+- **Alternativas:** (a) rechazar `shutdown-timeout` negativo al leer la configuración; (b) conservarlo como Pekko y fallar en `close()`; (c) recortarlo a cero
+- **Recomendación:** ACEPTADA (a) por el Owner 2026-12-02 (instrucción en la sesión). Pekko observado: acepta el valor negativo, el sistema arranca y `close()` falla con `TimeoutException` `Future timed out after [-1000 milliseconds]` (:181). Rakka: `SchedulerSettings::from_config` rechaza `shutdown-timeout` negativo con `IllegalArgumentException` `requirement failed: shutdown-timeout must not be negative, but is [<ms>] ms`; no se recorta a cero y el cero y los valores positivos no cambian. Justificación: detectar al configurar un valor que Pekko sólo falla al cerrar. Contratos: AC-SCH-008.1, AC-SCH-014. Pruebas: scheduler_settings.rs `a_negative_shutdown_timeout_is_rejected_not_clamped`; tests/classic_scheduler_settings.rs (mismo caso que Q-SCH-6). Las filas de cases/approved-differences.tsv y las grabaciones del oráculo se añaden en el PR siguiente (3/3)
+- **Filas afectadas:** AC-SCH-008.1,AC-SCH-014
+- **Unidades afectadas:** SCH
+- **Origen:** classic-dispatch
+- **Respuesta del Owner:** Se rechaza un shutdown-timeout negativo durante la validación de la configuración. Adaptación independiente de Q-SCH-6, explícitamente autorizada por el Owner (Pekko lo acepta y close() falla después con TimeoutException 'Future timed out after [-1000 milliseconds]'). El error nombra la clave y el valor; no hay conversión silenciosa. (Owner (instrucción en la sesión), 2026-12-02)
 
 ### Q-SER-1 — Resolución de bindings y manifests sin jerarquía de clases JVM
 

@@ -4,8 +4,10 @@
 
 use std::error::Error;
 use std::fmt;
+use std::time::Duration;
 
 use crate::actor::cell::DEFAULT_DISPATCHER_ID;
+use crate::actor::scheduler_settings::{SchedulerSettings, SchedulerSettingsError};
 use crate::actor::system::{self, ActorSystem, check_name};
 use crate::actor::{ActorError, DeployerError, ErrorClass};
 use crate::config::{
@@ -14,6 +16,7 @@ use crate::config::{
 };
 use crate::dispatch::configured::{available_processors, check_requirement_table, read_dispatcher};
 use crate::dispatch::mailboxes::{MailboxSelectionError, Mailboxes};
+use crate::util::helpers::IS_WINDOWS;
 
 /// Why [`ActorSystem::create_from_config`] did not create the system.
 #[derive(Clone, Debug)]
@@ -106,6 +109,26 @@ fn with_configured_mailboxes(
     })
 }
 
+/// The wheel of the scheduler: `pekko.scheduler.tick-duration` and `ticks-per-wheel`, validated as
+/// `LightArrayRevolverScheduler` does (AC-SCH-008.1). `shutdown-timeout` is validated and not used yet (AC-SCH-014).
+/// A wheel without buckets (`ticks-per-wheel` of 0 or less) and a negative `shutdown-timeout` are refused by the settings
+/// (Q-SCH-6, Q-SCH-7: authorised divergences from Pekko).
+fn with_scheduler_wheel(
+    runtime: system::Settings,
+    settings: &Settings,
+) -> Result<system::Settings, CreateError> {
+    let wheel =
+        SchedulerSettings::from_config(settings.config(), IS_WINDOWS).map_err(|e| match e {
+            SchedulerSettingsError::Config(error) => CreateError::Settings(error.into()),
+            SchedulerSettingsError::IllegalArgument(error) => CreateError::Actor(error.into()),
+        })?;
+    Ok(system::Settings {
+        scheduler_tick_duration: Duration::from_nanos(wheel.tick_nanos.unsigned_abs()),
+        scheduler_ticks_per_wheel: wheel.ticks_per_wheel as usize,
+        ..runtime
+    })
+}
+
 impl ActorSystem {
     /// `ActorSystem(name)`: [`create_from_config`](Self::create_from_config) over what [`Config::load`] reads, that is
     /// `application.conf` of the working directory (none is an empty one) over the embedded reference configuration. A
@@ -155,6 +178,7 @@ impl ActorSystem {
         let runtime = system::Settings::from_config(&settings).map_err(CreateError::Deployer)?;
         let runtime = with_default_dispatcher(runtime, &settings).map_err(CreateError::Settings)?;
         let runtime = with_configured_mailboxes(runtime, &settings)?;
+        let runtime = with_scheduler_wheel(runtime, &settings)?;
         let system = Self::create_with_settings(name, runtime).map_err(CreateError::Actor)?;
         // No other handle of the system exists yet, so this is the only write.
         system.0.config_settings.get_or_init(|| Box::new(settings));
