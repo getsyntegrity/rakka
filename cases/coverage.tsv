@@ -3228,6 +3228,8 @@ selw-identify	scenario-actor-selection	AC-REF-013,AC-REF-014	cited
 sel-numeric-error	scenario-actor-selection	AC-PATH-005,AC-REF-011	cited
 sel-numeric-context	scenario-actor-selection	AC-PATH-005,AC-REF-011	cited
 sel-invalid-uri	scenario-actor-selection	AC-PATH-006,AC-REF-011	cited
+sel-malformed-uid	scenario-actor-selection	AC-REF-011	cited
+sel-malformed-uid-context	scenario-actor-selection	AC-REF-011	cited
 tc-prestart	scenario-throwable-cause	AC-CELL-002.2,AC-SUP-018	cited
 tc-prestart-nested	scenario-throwable-cause	AC-CELL-002.2,AC-SUP-018	cited
 tc-prestart-invocation	scenario-throwable-cause	AC-CELL-002.2,AC-SUP-018	cited
