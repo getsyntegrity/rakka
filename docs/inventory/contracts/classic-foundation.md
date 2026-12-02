@@ -3920,7 +3920,7 @@ Desviación deliberada de la correspondencia: ningún elemento interno cambia de
 
 ## AC-PATH-006 — ActorPathExtractor (Address + elementos desde URI absoluta)
 
-*unidad PATH · visibilidad public · analysis=extracted · impl=partial · validation=oracle+spec*
+*unidad PATH · visibilidad public · analysis=extracted · impl=done · validation=oracle+spec*
 
 **Contrato observable.** `ActorPathExtractor.unapply(addr)` extrae `(Address, elementos)` de una URI absoluta de actor; None ante URISyntaxException, path nulo o dirección inválida. La `NumberFormatException` de un octeto IPv4 embebido fuera de rango en un literal IPv6 escapa.
 
@@ -3936,7 +3936,7 @@ Desviación deliberada de la correspondencia: ningún elemento interno cambia de
 
 **Dependencias.** AC-PATH-004, AC-PATH-005 (PathUtils).
 
-**Equivalente Rust propuesto y diferencias observables.** `actor_path_extractor(&str) -> Result<Option<(Address, Vec<String>)>, NumberFormatError>`, pública; la usan `actorSelection` y `ActorPath::from_string`. El registro de la respuesta del Owner a Q-PATH-8 está pendiente (la decisión sigue proposed).
+**Equivalente Rust propuesto y diferencias observables.** `actor_path_extractor(&str) -> Result<Option<(Address, Vec<String>)>, NumberFormatError>`, pública; la usan `actorSelection` y `ActorPath::from_string`. Q-PATH-8 registrada (accepted_with_changes, 2026-11-30): superficie pública idiomática; `from_string` no cumple el contrato del extractor, por eso se publica `actor_path_extractor`.
 
 **Aserciones.**
 - A1 `pekko://my_sys@host:1234/some/ref` -> Address + [some, ref]: observado vía `fromString(...).toString`: ActorPathSpec.scala:30-33 (oráculo SPEC-APS-32).

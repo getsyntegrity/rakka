@@ -29,7 +29,7 @@ Fases: 1 valores sin concurrencia (PATH, UTIL, CFG); 2 runtime Classic (REF, MBX
 <!-- BEGIN GENERATED UNIT TABLE -->
 | Unidad | Filas pendientes | Specs (orden de ejecución) |
 |---|---|---|
-| AC-PATH | 4 | 01 |
+| AC-PATH | 3 | 01 |
 | AC-UTIL | 24 | 02 |
 | AC-CFG | 26 | 03 |
 | AC-REF | 28 | 04 |

@@ -6,7 +6,7 @@ Orden de ejecución, dependencias resueltas y estado. Regenerar con `python3 -I 
 
 | # | Spec | Filas | Tareas | Estado | Depende de |
 |---|---|---|---|---|---|
-| 01 | [AC-PATH-1](01-ac-path-1.md) | 4 | 1 | pendiente de decisiones | 02 |
+| 01 | [AC-PATH-1](01-ac-path-1.md) | 3 | 1 | pendiente de decisiones | 02 |
 | 02 | [AC-UTIL-1](02-ac-util-1.md) | 24 | 4 | pendiente de decisiones | 03, 19, 08, 05, 14, 07 |
 | 03 | [AC-CFG-1](03-ac-cfg-1.md) | 26 | 5 | pendiente de decisiones | 08, 14, 11, 18, 04, 12, 19, 17 |
 | 04 | [AC-REF-1](04-ac-ref-1.md) | 28 | 5 | pendiente de decisiones | 05, 10, 03, 15, 08, 11, 01, 19 |
