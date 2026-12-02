@@ -219,4 +219,18 @@ mod tests {
             assert!(error.starts_with("config: "), "{key}: {error}");
         }
     }
+
+    /// The temporary `dead_code` allowance exists only while the system does not read these settings. The wiring PR (PR-2)
+    /// makes `system_from_config.rs` use them, and this test then fails until the attribute is removed.
+    #[test]
+    fn the_dead_code_allowance_is_removed_once_the_system_reads_the_settings() {
+        let allowance = concat!("allow(", "dead_code)");
+        let this_module = include_str!("scheduler_settings.rs");
+        let system_reads_settings =
+            include_str!("system_from_config.rs").contains("SchedulerSettings");
+        assert!(
+            !(system_reads_settings && this_module.contains(allowance)),
+            "remove the dead_code allowance of scheduler_settings.rs: the system reads the settings now"
+        );
+    }
 }
