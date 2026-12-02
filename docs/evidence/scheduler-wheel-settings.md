@@ -11,7 +11,7 @@ el valor. No hay conversión ni recorte silencioso. La recuperación del hilo de
 - `ticks-per-wheel = 0` y `-2147483648` (`(t & (t - 1)) == 0` los deja pasar): la rueda queda sin buckets, el hilo del timer falla
   con `ArrayIndexOutOfBoundsException` en `LightArrayRevolverScheduler.scala:341` y se reinicia sin fin (`:308-326`). La tarea sin
   retardo se ejecuta, la de 50 ms nunca; el sistema arranca y termina.
-- `shutdown-timeout = -1s`: las tareas se ejecutan; `close()` falla con `TimeoutException` (`:181`).
+- `shutdown-timeout = -1s`: las tareas se ejecutan; `close()` falla con `TimeoutException` (`:188-199`, `Await.result` con el timeout negativo).
 - La sonda no escribe el stderr del hilo (en el oráculo no oculto son unos 45 MB en 3 s): las grabaciones no tienen stderr.
 
 ## Comportamiento autorizado de Rakka
