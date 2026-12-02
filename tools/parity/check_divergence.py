@@ -3642,6 +3642,11 @@ def classify_evaluation(ev):
 # Mutants that the replay cannot see because they need an interleaving of two threads: they are killed by a deterministic
 # unit test (no threads, no sleeps) that the harness runs instead of the replay.
 UNIT_MUTANTS = {
+    # Redaction of secrets is an approved difference (Q-CFG-37/39) that the Pekko oracle cannot see, so the replay cannot detect these.
+    "redaction-debug-prints-environment-values": ("config::tests", "debug_of_a_config_and_its_values_hides_environment_values"),
+    "redaction-deploy-debug-prints-configured-strings": ("config::tests", "debug_of_a_deploy_hides_environment_values_read_from_its_config"),
+    "redaction-deploy-fallback-drops-the-environment-mark": ("config::tests", "a_deploy_keeps_the_environment_mark_of_the_values_it_takes_from_its_fallback"),
+    "redaction-slf4j-amend-drops-the-environment-mark": ("config::tests", "adding_the_slf4j_logger_keeps_environment_loggers_hidden"),
     "corrupted-builder-accepts-writes": ("util::byte_string::tests", "taking_back_more_than_was_written_corrupts_the_builder_until_it_is_cleared"),
     "cause-chain-debug-does-not-close-the-nesting": ("pekko_exception::tests", "debug_names_each_exception_with_its_message_and_cause"),
     "fixed-rate-takes-the-queue-only-once": ("actor::scheduler_tests", "a_fixed_rate_makes_up_for_the_sends_missed_while_the_timer_overslept"),
