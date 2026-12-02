@@ -2,7 +2,10 @@
 import hashlib, json, os, re, subprocess
 
 INFRA_BUILD_ERROR = re.compile(r"couldn't read `[^`]*`: No such file or directory|failed to (?:read|load) (?:manifest|lock)|Cargo\.lock.*(?:missing|needs to be updated)|no matching package")
-OUTCOMES = ("DETECTED", "UNDETECTED", "BUILD_ERROR", "PATCH_ERROR", "HARNESS_ERROR", "TIMEOUT")
+# Fixed messages the engine (tools/parity/check_divergence.py) emits as HARNESS_ERROR only when the UNMUTATED control or the scratch workspace is at fault, never the mutant.
+INFRA_HARNESS_ERROR = re.compile(r"^(?:the authoritative Cargo\.lock is missing|the cases directory is missing|the unit tests fail on the unmutated tree"
+                                 r"|the control does not pass every test alone|no test of the control binary could be listed to run alone)")
+OUTCOMES = ("DETECTED", "UNDETECTED", "BUILD_ERROR", "PATCH_ERROR", "HARNESS_ERROR", "TIMEOUT", "INDETERMINATE")
 ENGINE_VERDICTS = {0: "PASS", 1: "FAIL", 2: "ERROR", 3: "INCOMPLETE", 143: "CANCELLED", -15: "CANCELLED"}
 
 
@@ -65,10 +68,15 @@ def parse_options(args):
 # ---------- pure logic (unit tested in test_certify.py) ----------
 
 def is_infrastructure(outcome, line):
-    """True only for what the supervisor can PROVE is the harness and not the mutant; anything else stays a recorded per-mutant result."""
+    """True only for PROVEN infrastructure failure: the result text itself carries mechanical evidence that the harness, not the mutant, failed. Nothing is inferred.
+    A BUILD_ERROR or HARNESS_ERROR whose text matches INFRA_BUILD_ERROR: cargo itself could not read a file, manifest or lock, or the lock does not fit (no mutant source involved).
+    A HARNESS_ERROR whose text starts with one of INFRA_HARNESS_ERROR: fixed engine messages about a missing authoritative Cargo.lock or cases directory in the scratch workspace,
+    or about the unmutated control failing (a control failure cannot be caused by a mutant). Everything else (any other HARNESS_ERROR, an ordinary BUILD_ERROR, PATCH_ERROR,
+    TIMEOUT, INDETERMINATE, a test binary that aborts) is a result of that mutant: it is recorded and the campaign continues, but it can never be certified."""
+    text = line or ""
     if outcome == "HARNESS_ERROR":
-        return True
-    return outcome == "BUILD_ERROR" and bool(INFRA_BUILD_ERROR.search(line or ""))
+        return bool(INFRA_HARNESS_ERROR.match(text) or INFRA_BUILD_ERROR.search(text))
+    return outcome == "BUILD_ERROR" and bool(INFRA_BUILD_ERROR.search(text))
 
 
 def family_of(path):
@@ -96,17 +104,25 @@ def engine_summary(text):
     return None if not m else {"detected": int(m[1]), "total": int(m[2]), "undetected": int(m[3]), "errors": int(m[4]), "pending": int(m[5]), "control": m[6]}
 
 
-def final_verdict(end_reason, engine_code, summary, counts, total, smoke_ok=True):
-    """PASS only with every registered mutant fresh DETECTED, a CLEAN control and nothing else; anything doubtful is never a PASS."""
+def final_verdict(end_reason, engine_code, summary, rows, registered, smoke_ok):
+    """CERTIFIED only when every registered mutant has a row, every row is DETECTED, the engine exited 0, its summary agrees (control CLEAN, all detected, zero undetected,
+    errors and pending) and the smoke passed (smoke_ok must be True: False or None, no smoke result, is never enough).
+    The catalog `registered` is the mutant registry the preflight records as registry.json; the rows must be exactly that set: none missing, none extra, none duplicated. The rows, not the summary text, decide: any unresolved or missing row, or rows and summary that disagree, is never CERTIFIED."""
     if end_reason in ("PREFLIGHT_FAILED", "ENGINE_VALIDATION_FAILED", "SMOKE_FAILED", "ABORTED_INFRASTRUCTURE", "CANCELLED_BEFORE_CAMPAIGN"):
         return end_reason
     verdict = ENGINE_VERDICTS.get(engine_code, "ERROR")
     if verdict != "PASS":
         return verdict
-    if not (smoke_ok and summary and summary["control"] == "CLEAN" and summary["detected"] == total == summary["total"]
-            and summary["undetected"] == summary["errors"] == summary["pending"] == 0 and counts["DETECTED"] <= total):
-        return "INCONSISTENT"
-    return "PASS"
+    total = len(registered)
+    outcome_of = {row["name"]: row["outcome"] for row in rows}
+    rows_agree = bool(registered) and len(rows) == len(outcome_of) and set(outcome_of) == set(registered) and all(outcome == "DETECTED" for outcome in outcome_of.values())
+    summary_agrees = bool(summary) and summary["control"] == "CLEAN" and summary["detected"] == total == summary["total"] \
+        and summary["undetected"] == summary["errors"] == summary["pending"] == 0
+    return "CERTIFIED" if smoke_ok is True and rows_agree and summary_agrees else "INCONSISTENT"
+
+
+def verdict_exit_code(verdict):
+    return 0 if verdict == "CERTIFIED" else 1
 
 
 def pace(times, window=10):

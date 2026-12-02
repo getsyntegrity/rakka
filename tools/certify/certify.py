@@ -25,7 +25,7 @@ import fcntl, json, os, shutil, signal, subprocess, sys, threading, time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # the supervisor is started with `python3.12 -I`, which drops the script directory from sys.path
 from certify_logic import (alive, durations, engine_summary, family_of, final_verdict, is_infrastructure, load, pace, parse_options, resume_compatible,
-                           run, save, sha256_files, tail, tally)
+                           run, save, sha256_files, tail, tally, verdict_exit_code)
 
 # Run evidence lives under BASE/runs. RAKKA_CERTIFICATION_HOME moves it out of the repository; unset, BASE is the directory of this file (the original behaviour).
 BASE = os.environ.get("RAKKA_CERTIFICATION_HOME") or os.path.dirname(os.path.abspath(__file__))
@@ -208,6 +208,25 @@ def cmd_start(args, resuming=False):
     return 0
 
 
+def carried_rows(evidence, seen=None):
+    """The per-mutant rows (results.jsonl, appended after each mutant) of a run and of the chain of runs it resumed, oldest first; a later row of the same mutant wins."""
+    seen = seen if seen is not None else set()
+    if not evidence or evidence in seen:
+        return []
+    seen.add(evidence)
+    rows = carried_rows((load(os.path.join(evidence, "state.json")) or {}).get("resumed_from"), seen)
+    try:
+        with open(os.path.join(evidence, "results.jsonl")) as f:
+            for line in f:
+                try:
+                    rows.append(json.loads(line))
+                except ValueError:
+                    continue                    # a line cut by the kill: that mutant is simply missing, so it can never be certified
+    except OSError:
+        pass
+    return rows
+
+
 class Supervisor:
     def __init__(self, evidence):
         self.evidence = evidence
@@ -218,6 +237,7 @@ class Supervisor:
         self.current = None
         self.cancelled = False
         self.rows = []              # one per finished mutant in the campaign: name, outcome, line, family, time
+        self.carried = carried_rows(self.state.get("resumed_from"))   # rows recorded by the interrupted runs this one resumes; a re-run of the same mutant supersedes them
         self.start_epoch = time.time()
 
     def set(self, **kw):
@@ -332,6 +352,8 @@ class Supervisor:
                     self.on_term()
             time.sleep(POLL_SECONDS)
         stop.set()
+        if run_dir[0] is None and os.path.isdir(runs_dir) and set(os.listdir(runs_dir)) - before:
+            run_dir[0] = os.path.join(runs_dir, sorted(set(os.listdir(runs_dir)) - before)[-1])    # an engine that finished between two polls
         if run_dir[0]:
             self.read_new_results(run_dir[0], seen)
             shutil.copytree(run_dir[0], os.path.join(self.evidence, "engine-run"), dirs_exist_ok=True)
@@ -352,20 +374,24 @@ class Supervisor:
         counts, total = tally(self.rows), self.state["total"]
         reused = max(0, summary["detected"] - counts["DETECTED"]) if summary else 0
         not_run = max(0, total - len(self.rows) - reused)
-        verdict = final_verdict(end_reason, engine_code, summary, counts, total)
+        ran_now = {row["name"] for row in self.rows}
+        carried = [row for row in {row["name"]: row for row in self.carried}.values() if row["name"] not in ran_now]   # latest result of each mutant of the resumed runs, unless re-run now
+        merged = carried + self.rows                     # duplicates inside this run stay visible: the verdict rejects them
+        smoke_ok = self.state.get("stages", {}).get("C") == "passed"
+        verdict = final_verdict(end_reason, engine_code, summary, merged, set(self.registry), smoke_ok)
         wall = round(time.time() - self.start_epoch) if self.state.get("campaign_epoch") else 0
         data = {"verdict": verdict, "sha": self.state["sha"], "pekko": self.state["pekko"], "engine_id": self.state["engine_id"], "rustc": self.state["rustc"],
                 "worktree": self.wt, "total_mutants": total, "counts_this_run": counts, "reused_fresh_detected": reused, "not_run": not_run,
-                "engine_exit": engine_code, "engine_summary": summary, "smoke": self.state.get("smoke"), "failure": self.state.get("failure") or self.state.get("abort_reason"),
+                "smoke_ok": smoke_ok, "engine_exit": engine_code, "engine_summary": summary, "smoke": self.state.get("smoke"), "failure": self.state.get("failure") or self.state.get("abort_reason"),
                 "duration_seconds_campaign": wall, "durations_by_family": durations(self.rows), "resumed_from": self.state.get("resumed_from"),
                 "reused_provenance": ("checkpoints of an earlier run with the same sha, engine identity and worktree: " + str(self.state.get("resumed_from"))) if reused else "none",
                 "logs": {"supervisor": "supervisor.log", "engine": "engine.log", "per_mutant": "engine-run/<mutant>.log", "stages": "stage-b-*.log, smoke/*.log"},
-                "errors": [r for r in self.rows if r["outcome"] not in ("DETECTED",)][:50],
+                "errors": [r for r in merged if r["outcome"] != "DETECTED"][:50],
                 "q_x_23": "OPEN. This report never closes it; closing needs the Owner."}
         save(os.path.join(self.evidence, "report.json"), data)
         with open(os.path.join(self.evidence, "report.md"), "w") as f:
             f.write(f"# Certification report: {verdict}\n\n- SHA: `{data['sha']}` (Pekko `{data['pekko']}`)\n- Engine identity: `{data['engine_id']}` ({data['rustc']})\n"
-                    f"- Registered mutants: {total}\n- Q-X-23: {data['q_x_23']}\n- Duration of the campaign: {wall} s\n- Failure/abort: {data['failure'] or 'none'}\n\n"
+                    f"- Registered mutants: {total}\n- Smoke passed: {smoke_ok}\n- Q-X-23: {data['q_x_23']}\n- Duration of the campaign: {wall} s\n- Failure/abort: {data['failure'] or 'none'}\n\n"
                     "| outcome | count (this run) |\n|---|---|\n" + "".join(f"| {k} | {v} |\n" for k, v in counts.items()) +
                     f"| REUSED fresh DETECTED | {reused} |\n| NOT RUN | {not_run} |\n\nReused evidence: {data['reused_provenance']}\n\n"
                     "## Duration by family\n\n| family | mutants | seconds | s/mutant |\n|---|---|---|---|\n" +
@@ -401,7 +427,7 @@ class Supervisor:
             f.write(git(self.wt, "status", "--porcelain=v1").stdout + "HEAD " + git(self.wt, "rev-parse", "HEAD").stdout)
         self.set(status="FINISHED", verdict=final, exit_code=code, finished=time.strftime("%Y-%m-%dT%H:%M:%S"))
         print(f"{final}; engine exit {code}")      # Q-X-23 is never closed here
-        return 0
+        return verdict_exit_code(final)
 
 
 def cmd_run(args):
