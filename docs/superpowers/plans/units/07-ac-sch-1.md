@@ -19,7 +19,7 @@ Filas ya `done` en esta unidad (no se reabren): AC-SCH-004, AC-SCH-005.
 Decisiones:
 
 - Bloqueantes: ninguna.
-- Propuestas aún sin decisión del Owner: `Q-SCH-3`, `Q-SCH-5`.
+- Propuestas aún sin decisión del Owner: `Q-SCH-3`, `Q-SCH-5`, `Q-SCH-6`, `Q-SCH-7`.
 - Regla: una fila con decisión abierta se implementa hasta donde el contrato no depende de ella y queda `partial`; nunca se cierra sobre una recomendación no aceptada.
 
 ## Estrategia de oráculo y procedencia

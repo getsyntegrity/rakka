@@ -49,15 +49,15 @@ fn settings_that_leave_pekko_with_a_broken_scheduler_stop_the_system_from_starti
     let cases = [
         (
             "pekko.scheduler.ticks-per-wheel = 0",
-            "requirement failed: ticks-per-wheel must be greater than 0",
+            "requirement failed: ticks-per-wheel must be greater than 0, but is [0]",
         ),
         (
             "pekko.scheduler.ticks-per-wheel = -2147483648",
-            "requirement failed: ticks-per-wheel must be greater than 0",
+            "requirement failed: ticks-per-wheel must be greater than 0, but is [-2147483648]",
         ),
         (
             "pekko.scheduler.shutdown-timeout = -1s",
-            "requirement failed: shutdown-timeout must not be negative",
+            "requirement failed: shutdown-timeout must not be negative, but is [-1000] ms",
         ),
     ];
     for (overrides, message) in cases {

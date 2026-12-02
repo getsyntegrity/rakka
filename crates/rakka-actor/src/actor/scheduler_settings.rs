@@ -46,21 +46,31 @@ impl SchedulerSettings {
         config: &Config,
         is_windows: bool,
     ) -> Result<SchedulerSettings, SchedulerSettingsError> {
-        let ticks_per_wheel = config
+        let ticks = config
             .get_int("pekko.scheduler.ticks-per-wheel")?
             .requiring_with(
                 |ticks| ticks & ticks.wrapping_sub(1) == 0,
                 "ticks-per-wheel must be a power of 2",
+            )?;
+        // Q-SCH-6 (Owner): Pekko lets 0 and Int.MinValue through and ends with a wheel that runs no delayed task
+        let ticks_per_wheel = ticks
+            .requiring(
+                ticks > 0,
+                format!("ticks-per-wheel must be greater than 0, but is [{ticks}]"),
             )?
-            // Q-SCH-6 (Owner): Pekko lets 0 and Int.MinValue through and ends with a wheel that runs no delayed task
-            .requiring_with(|ticks| *ticks > 0, "ticks-per-wheel must be greater than 0")?
             .unsigned_abs();
         let (tick_nanos, tick_adjustment_warning) = tick_duration(config, is_windows)?;
-        let shutdown_timeout = config
+        let timeout_nanos = config
             .get_millis_duration("pekko.scheduler.shutdown-timeout")?
-            .as_nanos()
-            // Q-SCH-7 (Owner): Pekko keeps a negative timeout and `close()` then fails with a `TimeoutException`
-            .requiring_with(|nanos| *nanos >= 0, "shutdown-timeout must not be negative")?;
+            .as_nanos();
+        // Q-SCH-7 (Owner): Pekko keeps a negative timeout and `close()` then fails with a `TimeoutException`
+        let shutdown_timeout = timeout_nanos.requiring(
+            timeout_nanos >= 0,
+            format!(
+                "shutdown-timeout must not be negative, but is [{}] ms",
+                timeout_nanos / 1_000_000
+            ),
+        )?;
         Ok(SchedulerSettings {
             tick_nanos,
             ticks_per_wheel,
@@ -144,10 +154,10 @@ mod tests {
         for rejected in ["0", "-2147483648"] {
             let text = format!("pekko.scheduler.ticks-per-wheel = {rejected}");
             let error = settings_with(&text, false).unwrap_err();
-            assert_eq!(
-                error, "requirement failed: ticks-per-wheel must be greater than 0",
-                "{rejected}"
+            let expected = format!(
+                "requirement failed: ticks-per-wheel must be greater than 0, but is [{rejected}]"
             );
+            assert_eq!(error, expected);
         }
         let error = settings_with("pekko.scheduler.ticks-per-wheel = -3", false).unwrap_err();
         assert_eq!(
@@ -220,7 +230,7 @@ mod tests {
         let error = settings_with("pekko.scheduler.shutdown-timeout = -1s", false).unwrap_err();
         assert_eq!(
             error,
-            "requirement failed: shutdown-timeout must not be negative"
+            "requirement failed: shutdown-timeout must not be negative, but is [-1000] ms"
         );
         let settings = settings_with("pekko.scheduler.shutdown-timeout = 0s", false).unwrap();
         assert_eq!(settings.shutdown_timeout_nanos, 0);
