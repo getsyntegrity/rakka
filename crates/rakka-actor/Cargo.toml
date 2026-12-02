@@ -8,3 +8,8 @@ license.workspace = true
 
 [dependencies]
 bytes = "1"
+tracing = { version = "0.1", default-features = false }
+
+[dev-dependencies]
+# `std` only for the tests: it gives `tracing::subscriber::with_default`, to observe the diagnostic
+tracing = { version = "0.1", default-features = false, features = ["std"] }
