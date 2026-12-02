@@ -54,6 +54,15 @@ def sha256_files(root, paths):
     return digest.hexdigest()
 
 
+def sha256_file(path):
+    """Hex sha256 of the bytes of a file, or None when it cannot be read."""
+    try:
+        with open(path, "rb") as f:
+            return hashlib.sha256(f.read()).hexdigest()
+    except OSError:
+        return None
+
+
 def parse_options(args):
     options, rest = {}, []
     it = iter(args)
@@ -104,7 +113,23 @@ def engine_summary(text):
     return None if not m else {"detected": int(m[1]), "total": int(m[2]), "undetected": int(m[3]), "errors": int(m[4]), "pending": int(m[5]), "control": m[6]}
 
 
-def final_verdict(end_reason, engine_code, summary, rows, registered, smoke_ok, chain_problems=(), unreadable_rows=0):
+def registry_problems(recorded_sha256, current_sha256, registered, engine_ids):
+    """Why registry.json cannot be trusted at report time: unreadable now, no hash recorded at start, changed since start, the engine's mutant list unreadable, or its ids differ."""
+    if current_sha256 is None:
+        return ["registry.json is unreadable at report time"]
+    problems = []
+    if recorded_sha256 is None:
+        problems.append("state.json records no registry sha256 at start")
+    elif recorded_sha256 != current_sha256:
+        problems.append("registry.json changed since the start of the run (sha256 differs from the one in state.json)")
+    if engine_ids is None:
+        problems.append("the engine's mutant list cannot be read")
+    elif set(registered) != set(engine_ids):
+        problems.append(f"registry ids differ from the engine's mutant list: only in the registry: {sorted(set(registered) - set(engine_ids))}, only in the engine: {sorted(set(engine_ids) - set(registered))}")
+    return problems
+
+
+def final_verdict(end_reason, engine_code, summary, rows, registered, smoke_ok, chain_problems=(), unreadable_rows=0, registry_issues=()):
     """CERTIFIED only when every registered mutant has a row, every row is DETECTED, the engine exited 0, its summary agrees (control CLEAN, all detected, zero undetected,
     errors and pending) and the smoke passed (smoke_ok must be True: False or None, no smoke result, is never enough).
     The catalog `registered` is the mutant registry the preflight records as registry.json; the rows must be exactly that set: none missing, none extra, none duplicated, and the chain of resumed runs they come from is intact (`chain_problems` empty; every link has the sha, engine identity and worktree of the run and lies inside the evidence root) and no results line was unreadable (`unreadable_rows` is 0). The rows, not the summary text, decide: any unresolved or missing row, or rows and summary that disagree, is never CERTIFIED."""
@@ -118,7 +143,7 @@ def final_verdict(end_reason, engine_code, summary, rows, registered, smoke_ok, 
     rows_agree = bool(registered) and len(rows) == len(outcome_of) and set(outcome_of) == set(registered) and all(outcome == "DETECTED" for outcome in outcome_of.values())
     summary_agrees = bool(summary) and summary["control"] == "CLEAN" and summary["detected"] == total == summary["total"] \
         and summary["undetected"] == summary["errors"] == summary["pending"] == 0
-    return "CERTIFIED" if smoke_ok is True and rows_agree and summary_agrees and not chain_problems and not unreadable_rows else "INCONSISTENT"
+    return "CERTIFIED" if smoke_ok is True and rows_agree and summary_agrees and not chain_problems and not unreadable_rows and not registry_issues else "INCONSISTENT"
 
 
 def verdict_exit_code(verdict):
