@@ -67,6 +67,7 @@ fail.extend(f"decision-consistency: stale baseline entry (violation gone; remove
 print(f"decision_consistency known={len(consistency.known)} new={len(consistency.new)} stale={len(consistency.stale)} "
       f"(baseline {BASELINE}: temporary exception, not an approved decision; additions need explicit Owner authorization)")
 for m in consistency.known: print("KNOWN decision-consistency:", m)
+for m in consistency.debt: print("TEMPORARY TECHNICAL DEBT (not an authorization of the divergence, does not certify the behaviour; remove when the decision is resolved):", m)
 # AC-UTIL-019: the sources declare the API markers recorded in docs/evidence/api-markers-util-019.tsv
 from api_markers import problems as api_marker_problems
 fail.extend("api-markers: " + p for p in api_marker_problems(ROOT))

@@ -1,14 +1,14 @@
-# TEMPORARY exception list; it is NOT an approved decision. Each line tolerates exactly one known occurrence (decision id + location + rule + hash of the normalized clause) of an unanswered decision worded as provisionally implemented, pending the Owner's per-decision verdict from the audits of 2026-12-02.
+# TEMPORARY exception list; it is NOT an approved decision. Each line tolerates exactly one known occurrence (decision id + location + rule + hash of the normalized clause) of an unanswered decision worded as provisionally implemented, pending the Owner's per-decision verdict from the audits of 2026-12-02. Entry authorization: authorized-2026-12-02 = Owner authorized the temporary exception; temporary-debt-2026-12-02 = pending technical debt, NOT an authorization of the divergence and it does not certify the behaviour (remove when the decision is resolved and the contract reconciled).
 # Adding a line requires explicit Owner authorization; lines leave only through verified corrections (a line whose violation is gone fails the check as stale). No wildcards.
-decision_id	location	rule	clause_hash	finding	reason
-Q-CELL-12	docs/decisions/register.tsv#Q-CELL-12	provisional-claim	09de9519b71b	AUDIT-2026-12-02:Q-CELL-12	under audit
-Q-EVT-9	docs/decisions/register.tsv#Q-EVT-9	provisional-claim	76d3493729df	AUDIT-2026-12-02:Q-EVT-9	under audit
-Q-MBX-17	docs/decisions/register.tsv#Q-MBX-17	provisional-claim	f7a8f8cd0b0b	AUDIT-2026-12-02:Q-MBX-17	under audit
-Q-MBX-20	docs/decisions/register.tsv#Q-MBX-20	provisional-claim	daf694d78b6c	AUDIT-2026-12-02:Q-MBX-20	under audit
-Q-SCH-5	docs/decisions/register.tsv#Q-SCH-5	provisional-claim	76d3493729df	AUDIT-2026-12-02:Q-SCH-5	under audit
-Q-SER-8	docs/decisions/register.tsv#Q-SER-8	provisional-claim	e010e0fb8b12	AUDIT-2026-12-02:Q-SER-8	under audit
-Q-SUP-10	docs/decisions/register.tsv#Q-SUP-10	provisional-claim	965aacd2df74	AUDIT-2026-12-02:Q-SUP-10	under audit
-Q-SUP-14	docs/decisions/register.tsv#Q-SUP-14	provisional-claim	76d3493729df	AUDIT-2026-12-02:Q-SUP-14	under audit
-Q-SUP-4	docs/decisions/register.tsv#Q-SUP-4	provisional-claim	76d3493729df	AUDIT-2026-12-02:Q-SUP-4	under audit
-Q-SUP-5	docs/decisions/register.tsv#Q-SUP-5	provisional-claim	76d3493729df	AUDIT-2026-12-02:Q-SUP-5	under audit
-Q-EVT-9	actor-classic.tsv#AC-REF-016.notes	provisional-claim	38f794692fab	AUDIT-2026-12-02:Q-EVT-9	under audit
+decision_id	location	rule	clause_hash	finding	authorization	reason
+Q-CELL-12	docs/decisions/register.tsv#Q-CELL-12	provisional-claim	6139302f889a	audit-2026-12-02:Q-CELL-12	authorized-2026-12-02	under audit
+Q-EVT-9	docs/decisions/register.tsv#Q-EVT-9	provisional-claim	58fcb86b947a	audit-2026-12-02:Q-EVT-9	authorized-2026-12-02	under audit
+Q-MBX-17	docs/decisions/register.tsv#Q-MBX-17	provisional-claim	e010e0fb8b12	audit-2026-12-02:Q-MBX-17	authorized-2026-12-02	under audit
+Q-MBX-20	docs/decisions/register.tsv#Q-MBX-20	provisional-claim	0aeda2c4a440	audit-2026-12-02:Q-MBX-20	authorized-2026-12-02	under audit
+Q-SCH-5	docs/decisions/register.tsv#Q-SCH-5	provisional-claim	ff34e199c7d3	audit-2026-12-02:Q-SCH-5	authorized-2026-12-02	under audit
+Q-SUP-10	docs/decisions/register.tsv#Q-SUP-10	provisional-claim	93875e73f8d1	audit-2026-12-02:Q-SUP-10	authorized-2026-12-02	under audit
+Q-SUP-14	docs/decisions/register.tsv#Q-SUP-14	provisional-claim	3d9ce78ab19d	audit-2026-12-02:Q-SUP-14	authorized-2026-12-02	under audit
+Q-SUP-4	docs/decisions/register.tsv#Q-SUP-4	provisional-claim	2d01ba9156bd	audit-2026-12-02:Q-SUP-4	authorized-2026-12-02	under audit
+Q-SUP-5	docs/decisions/register.tsv#Q-SUP-5	provisional-claim	8dbdb4c2c95c	audit-2026-12-02:Q-SUP-5	authorized-2026-12-02	under audit
+Q-EVT-9	actor-classic.tsv#AC-REF-016.notes	provisional-claim	75d4d471a54f	audit-2026-12-02:Q-EVT-9	temporary-debt-2026-12-02	under audit
+Q-SER-8	docs/decisions/register.tsv#Q-SER-8	provisional-claim	e010e0fb8b12	audit-2026-12-02:Q-SER-8	authorized-2026-12-02	under audit

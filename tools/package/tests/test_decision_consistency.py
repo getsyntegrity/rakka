@@ -6,11 +6,12 @@ import os, subprocess, sys, tempfile, unittest, shutil
 from package_sandbox import PackageSandbox
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from decision_consistency import BASELINE, clause_hash, problems
+from decision_consistency import AUDIT, BASELINE, clause_hash, problems
 
 REGISTER_HEADER = "id\ttitle\tstatus\trecommendation\taffected_rows\tunits\tsource\tdecided_on\tdecided_by\tdecision\n"
 INVENTORY_HEADER = "id\tunit\tfeature\tvisibility\tcontract\tevidence\ttests\tdepends_on\trust_equivalent\tscenarios\tanalysis\timpl\tvalidation\tnotes\n"
-BASELINE_HEADER = "decision_id\tlocation\trule\tclause_hash\tfinding\treason\n"
+BASELINE_HEADER = "decision_id\tlocation\trule\tclause_hash\tfinding\tauthorization\treason\n"
+AUDIT_HEADER = "decision_id\tverdict\tevidence\taudit\n"
 CLAIM = "(a), implementada provisionalmente"
 
 
@@ -28,14 +29,15 @@ class DecisionConsistency(unittest.TestCase):
     def corpus(self, decisions, rows=(), code=None, baseline=()):
         """decisions: (id, status, recommendation); rows: (id, impl, notes); baseline: (id, location, rule, clause)."""
         self.put("docs/decisions/register.tsv", REGISTER_HEADER + "".join(
-            f"{i}\ttitle\t{status}\t{text}\trows\tU\tsrc\t\t\t\n" for i, status, text in decisions))
+            f"{d[0]}\ttitle\t{d[1]}\t{d[2]}\t{d[3] if len(d) > 3 else 'rows'}\tU\tsrc\t\t\t\n" for d in decisions))
+        self.put(AUDIT, AUDIT_HEADER + "".join(f"{i}\tUNAUTHORIZED-DIVERGENCE\tfile.rs:1\tAUDIT-A\n" for i in {b[0] for b in baseline}))
         self.put("docs/inventory/actor-classic.tsv", INVENTORY_HEADER + "".join(
             f"{i}\tU\tf\tpublic\tc\te\tt\t-\t-\ts\textracted\t{impl}\tvalidated\t{notes}\n" for i, impl, notes in rows))
         self.put("docs/inventory/actor-typed.tsv", INVENTORY_HEADER)
         for path, text in (code or {}).items():
             self.put(path, text)
         self.put(BASELINE, BASELINE_HEADER + "".join(
-            f"{i}\t{where}\t{rule}\t{clause_hash(clause)}\tAUDIT-2026-12-02:{i}\tunder audit\n" for i, where, rule, clause in baseline))
+            f"{i}\t{where}\t{rule}\t{clause_hash(clause)}\taudit-2026-12-02:{i}\tauthorized-2026-12-02\tunder audit\n" for i, where, rule, clause in baseline))
         return problems(self.root)
 
     # (a) pending proposal: legitimate
@@ -121,6 +123,69 @@ class DecisionConsistency(unittest.TestCase):
         report = self.corpus([("Q-X-1", "accepted", "(a)")], code={"crates/x/src/a.rs": "// Q-X-1 and the alias Q-CFG-1\n"})
         self.assertEqual([], report.new)
 
+    # A. wording is normalized: accents, case, spacing, line breaks, order and synonyms
+    def violations(self, text, status="proposed"):
+        return self.corpus([("Q-A-1", status, text)]).new
+
+    def test_a_variants_of_the_provisional_implementation_claim_fail(self):
+        for text in ("Provisionalmente   IMPLEMENTADA", "se implementa provisionalmente", "queda implementada de forma provisional",
+                     "con carácter provisional, implementada", "Implementación provisional del retardo", "(a), implementada  provisionalmente"):
+            with self.subTest(text=text): self.assertEqual(1, len(self.violations(text)))
+
+    def test_a_claim_split_by_a_line_break_or_hyphenation_in_a_comment_fails(self):
+        for text in ("implementada\nprovisionalmente", "implementada provi-\nsionalmente", "implementada\n// provisionalmente"):
+            with self.subTest(text=text):
+                report = self.corpus([("Q-A-1", "proposed", "(a)")], code={"crates/x/src/a.rs": f"// Q-A-1 {text}\n"})
+                self.assertEqual(1, len(report.new))
+
+    def test_a_non_claims_with_the_word_provisional_pass(self):
+        for text in ("Texto provisional del contrato", "documentada provisionalmente, sin codigo", "decision provisional; implementada solo cuando el Owner responda"):
+            with self.subTest(text=text): self.assertEqual([], self.violations(text))
+
+    # B. the follows-Pekko exemption must be affirmative and about the same clause
+    def test_b_negated_or_diverging_pekko_statement_does_not_exempt(self):
+        for text in ("implementada provisionalmente: no sigue a Pekko", "implementada provisionalmente: difiere de Pekko en el texto",
+                     "Implementada provisionalmente: NO sigue Pekko"):
+            with self.subTest(text=text): self.assertEqual(1, len(self.violations(text)))
+
+    def test_b_unrelated_follows_pekko_in_the_next_clause_does_not_exempt(self):
+        self.assertEqual(1, len(self.violations("(a), implementada provisionalmente. Otra parte: nada difiere de Pekko.")))
+
+    def test_b_affirmative_follows_pekko_in_the_same_clause_exempts(self):
+        for text in ("implementada provisionalmente: sigue a Pekko", "implementada provisionalmente, nada difiere de Pekko", "implemented provisionally; follows Pekko"):
+            with self.subTest(text=text): self.assertEqual([], self.violations(text.replace("; ", ", ") if ";" in text else text))
+
+    # C. done rows and unanswered decisions
+    def test_c_marker_is_tolerant_and_pending_wordings_count(self):
+        for note in ("Q : Q-A-1 abierta", "q: q-a-1", "Falta: pendiente de Q-A-1", "Bloqueado por Q-A-1", "blocked by Q-A-1"):
+            with self.subTest(note=note):
+                self.assertEqual(["Q-A-1\tdone-depends"], [p.split(" | ")[0] for p in self.corpus([("Q-A-1", "proposed", "(a)")], rows=[("AC-A-001", "done", note)]).new])
+
+    def test_c_done_row_listed_in_affected_rows_of_an_unanswered_decision_fails(self):
+        decisions = [("Q-A-1", "proposed", "(a)", "AC-A-001 ; AC-A-002")]
+        report = self.corpus(decisions, rows=[("AC-A-001", "done", "Contrato cubierto."), ("AC-A-002", "partial", "x"), ("AC-A-003", "done", "y")])
+        self.assertEqual(["Q-A-1\tdone-affected"], [p.split(" | ")[0] for p in report.new])
+
+    def test_c_parent_row_in_affected_rows_covers_its_done_children(self):
+        report = self.corpus([("Q-A-1", "proposed", "(a)", "AC-A-001")], rows=[("AC-A-001.1", "done", "ok")])
+        self.assertEqual(1, len(report.new))
+
+    def test_c_done_row_stating_it_keeps_pekko_semantics_for_that_decision_passes(self):
+        decisions = [("Q-A-1", "proposed", "(a)", "AC-A-001"), ("Q-A-2", "proposed", "(a)", "AC-A-001")]
+        passing = self.corpus(decisions[:1], rows=[("AC-A-001", "done", "Q-A-1 (propuesta): el codigo sigue a Pekko, sin cambios.")])
+        self.assertEqual([], passing.new)
+        other_id = self.corpus(decisions, rows=[("AC-A-001", "done", "Q-A-1 (propuesta): sigue a Pekko.")])
+        self.assertEqual(["Q-A-2\tdone-affected"], [p.split(" | ")[0] for p in other_id.new])
+        negated = self.corpus(decisions[:1], rows=[("AC-A-001", "done", "Q-A-1 (propuesta): no sigue a Pekko.")])
+        self.assertEqual(1, len(negated.new))
+
+    def test_c_documentary_references_from_done_rows_keep_passing(self):
+        notes = ("Instanciar fuera de actorOf es AC-REF-006 (Q-A-1).", "Las diferencias de logging no se excluyen (Q-A-1, propuesta).",
+                 "Q-A-1, citada en notas anteriores, solo atañe al log.", "Q-A-1 sigue propuesta.")
+        for note in notes:
+            with self.subTest(note=note):
+                self.assertEqual([], self.corpus([("Q-A-1", "proposed", "(a)", "AC-OTHER")], rows=[("AC-A-001", "done", note)]).new)
+
     # baseline: a temporary exception for exactly one occurrence; it never hides anything else
     REGISTER_A1 = "docs/decisions/register.tsv#Q-A-1"
 
@@ -153,7 +218,7 @@ class DecisionConsistency(unittest.TestCase):
 
     def test_wildcard_entry_is_malformed_and_hides_nothing(self):
         self.corpus([("Q-A-1", "proposed", CLAIM)])
-        self.put(BASELINE, BASELINE_HEADER + "*\t*\tprovisional-claim\t*\tAUDIT\tunder audit\nQ-A-*\t*\t*\t*\tAUDIT\tunder audit\n")
+        self.put(BASELINE, BASELINE_HEADER + "*\t*\tprovisional-claim\t*\taudit-2026-12-02:Q-A-1\tauthorized-2026-12-02\tunder audit\nQ-A-*\t*\t*\t*\taudit-2026-12-02:Q-A-1\tauthorized-2026-12-02\tunder audit\n")
         report = problems(self.root)
         self.assertEqual(1, len(report.new))
         self.assertEqual(2, sum("wildcard" in m for m in report.malformed))
@@ -173,6 +238,23 @@ class DecisionConsistency(unittest.TestCase):
         report = problems(self.root)
         self.assertTrue(any("missing or empty" in m for m in report.malformed))
         self.assertTrue(any("duplicate" in m for m in report.malformed))
+
+    # D. baseline findings must resolve in the audit file; unconfirmed entries are announced
+    def test_d_finding_without_a_row_in_the_audit_file_fails(self):
+        self.corpus([("Q-A-1", "proposed", CLAIM)], baseline=[("Q-A-1", self.REGISTER_A1, "provisional-claim", CLAIM)])
+        self.put(AUDIT, AUDIT_HEADER)
+        self.assertTrue(any("does not resolve" in m for m in problems(self.root).malformed))
+
+    def test_d_unknown_authorization_value_is_malformed(self):
+        self.corpus([("Q-A-1", "proposed", CLAIM)], baseline=[("Q-A-1", self.REGISTER_A1, "provisional-claim", CLAIM)])
+        self.put(BASELINE, open(os.path.join(self.root, BASELINE)).read().replace("authorized-2026-12-02", "maybe"))
+        self.assertTrue(any("authorization" in m for m in problems(self.root).malformed))
+
+    def test_d_pending_confirmation_is_reported_as_temporary_debt(self):
+        self.corpus([("Q-A-1", "proposed", CLAIM)], baseline=[("Q-A-1", self.REGISTER_A1, "provisional-claim", CLAIM)])
+        self.put(BASELINE, open(os.path.join(self.root, BASELINE)).read().replace("authorized-2026-12-02", "temporary-debt-2026-12-02"))
+        report = problems(self.root)
+        self.assertEqual((0, 1), (len(report.new), len(report.debt)))
 
 
 class DecisionConsistencyInPackageCheck(PackageSandbox):
