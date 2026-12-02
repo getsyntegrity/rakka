@@ -32,7 +32,7 @@ class PreflightHalf(unittest.TestCase):
                 certify.EVIDENCE_ROOT = original
 
     def test_the_module_imports_under_isolated_mode_as_the_supervisor_relaunch_does(self):
-        done = subprocess.run(["python3.12", "-I", "-B", "-c", LOAD_PROBE + "print(m.is_infrastructure('HARNESS_ERROR',''))", os.path.join(HERE, "certify.py")],
+        done = subprocess.run(["python3.12", "-I", "-B", "-c", LOAD_PROBE + "print(m.is_infrastructure('HARNESS_ERROR','the cases directory is missing: x'))", os.path.join(HERE, "certify.py")],
                               capture_output=True, text=True, cwd=tempfile.gettempdir())
         self.assertEqual((done.returncode, done.stdout.strip()), (0, "True"), done.stderr)
 

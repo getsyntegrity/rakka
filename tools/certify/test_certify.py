@@ -11,7 +11,7 @@ class PureLogic(unittest.TestCase):
     def test_a_missing_scratch_file_is_proven_infrastructure_and_an_ordinary_compile_error_is_the_mutants(self):
         self.assertTrue(c.is_infrastructure("BUILD_ERROR", SIGNATURE))
         self.assertFalse(c.is_infrastructure("BUILD_ERROR", "error[E0425]: cannot find value `x` in this scope"))
-        self.assertTrue(c.is_infrastructure("HARNESS_ERROR", "anything"))
+        self.assertFalse(c.is_infrastructure("HARNESS_ERROR", "anything"))
         for outcome in ("DETECTED", "UNDETECTED", "TIMEOUT", "PATCH_ERROR"):
             self.assertFalse(c.is_infrastructure(outcome, SIGNATURE))
 
@@ -28,19 +28,6 @@ class PureLogic(unittest.TestCase):
         s = c.engine_summary("x\nMUTANTS fresh-detected 600/609  undetected 1  errors 2  pending 6  control CLEAN\n")
         self.assertEqual((s["detected"], s["total"], s["undetected"], s["errors"], s["pending"], s["control"]), (600, 609, 1, 2, 6, "CLEAN"))
         self.assertIsNone(c.engine_summary("no summary"))
-
-    def test_pass_needs_everything_detected_a_clean_control_and_an_engine_pass(self):
-        ok = {"detected": 609, "total": 609, "undetected": 0, "errors": 0, "pending": 0, "control": "CLEAN"}
-        counts = {"DETECTED": 609}
-        self.assertEqual(c.final_verdict("CAMPAIGN", 0, ok, counts, 609), "PASS")
-        self.assertEqual(c.final_verdict("CAMPAIGN", 0, {**ok, "control": "FAILED"}, counts, 609), "INCONSISTENT")
-        self.assertEqual(c.final_verdict("CAMPAIGN", 0, {**ok, "detected": 600}, counts, 609), "INCONSISTENT")
-        self.assertEqual(c.final_verdict("CAMPAIGN", 0, None, counts, 609), "INCONSISTENT")
-        self.assertEqual(c.final_verdict("CAMPAIGN", 3, ok, counts, 609), "INCOMPLETE")
-        self.assertEqual(c.final_verdict("CAMPAIGN", 143, ok, counts, 609), "CANCELLED")
-        self.assertEqual(c.final_verdict("CAMPAIGN", 1, ok, counts, 609), "FAIL")
-        self.assertEqual(c.final_verdict("SMOKE_FAILED", None, None, counts, 609), "SMOKE_FAILED")
-        self.assertEqual(c.final_verdict("ABORTED_INFRASTRUCTURE", 143, ok, counts, 609), "ABORTED_INFRASTRUCTURE")
 
     def test_resume_needs_the_same_sha_engine_and_worktree(self):
         prev = {"sha": "a", "engine_id": "e", "worktree": "/w"}

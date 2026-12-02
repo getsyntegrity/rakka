@@ -14,6 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _common as c
 
 BASE = os.path.dirname(os.path.abspath(__file__))
+LOG_ROOT = os.path.join(os.environ.get("RAKKA_CERTIFICATION_HOME") or BASE, "post-merge")   # same pattern as certify.py; unset, the original location
 HOME = os.path.expanduser("~")
 
 
@@ -50,7 +51,7 @@ def main(argv):
     if not ok:
         print(f"FAIL {why}\nthe worktree {worktree} is kept for inspection; NOT LAUNCHED")
         return 1
-    log = os.path.join(BASE, "post-merge")
+    log = LOG_ROOT
     os.makedirs(log, exist_ok=True)
     out = c.run(["python3.12", "-B", os.path.join(BASE, "certify.py"), "start", "--worktree", worktree, "--sha", sha])
     open(os.path.join(log, f"{sha[:12]}-{c.stamp()}.log"), "w").write(out.stdout + out.stderr)
