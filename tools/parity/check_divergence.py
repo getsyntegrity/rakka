@@ -3848,14 +3848,25 @@ def test_binary(cargo_run, module):
 
 
 def single_test_outcome(result):
-    """How one test ran alone in its own process: passed, failed, aborted, timeout, or vacuous (it did not report `running 1 test`, so nothing ran)."""
+    """How one test ran alone in its own process: passed, failed, aborted (killed by a signal), timeout, vacuous (it did not report `running 1 test`, so nothing ran)
+    or other (an exit without a signal, an ignored test: it proves nothing)."""
     if result.timed_out:
         return "timeout"
     if "running 1 test" not in result.stdout:
         return "vacuous"
     if result.returncode == 0 and "test result: ok. 1 passed" in result.stdout:
         return "passed"
-    return "failed" if "test result: FAILED" in result.stdout else "aborted"
+    if "test result: FAILED" in result.stdout:
+        return "failed"
+    return "aborted" if terminated_by_signal(result) else "other"
+
+
+def listed_name(expected_test, listed):
+    """The listed test the expected one is: an exact match, else the only listed `<module>::tests::<name>` that ends in it (a lib-module mutant names its test bare); None if absent or ambiguous."""
+    if expected_test in listed:
+        return expected_test
+    candidates = [name for name in listed if name.endswith("::" + expected_test)]
+    return candidates[0] if len(candidates) == 1 else None
 
 
 def classify_per_test(expected_test, control_tests, mutant_tests):
@@ -3868,8 +3879,10 @@ def classify_per_test(expected_test, control_tests, mutant_tests):
     not_passing = sorted(test for test, outcome in outcomes["control"].items() if outcome != "passed")
     if not_passing:
         return HARNESS_ERROR, "the control does not pass every test alone: " + ", ".join(not_passing)
-    if expected_test not in outcomes["control"] or expected_test not in outcomes["mutant"]:
-        return HARNESS_ERROR, f"the expected test {expected_test} is not among the tests of the binary"
+    in_control, in_mutant = listed_name(expected_test, outcomes["control"]), listed_name(expected_test, outcomes["mutant"])
+    if in_control is None or in_control != in_mutant:
+        return HARNESS_ERROR, f"the expected test {expected_test} is not (exactly once) among the tests of the binary"
+    expected_test = in_control
     mutant = outcomes["mutant"]
     aborted = sorted(test for test, outcome in mutant.items() if outcome == "aborted")
     if len(mutant) > 1 and len(aborted) == len(mutant):

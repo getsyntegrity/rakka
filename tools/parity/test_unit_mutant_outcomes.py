@@ -114,6 +114,47 @@ class AbnormalTerminationPerTest(unittest.TestCase):
         self.assertEqual(self.classify(every_test_passes(*self.ALL), {EXPECTED: hung, ABORTING: ABORTS_ALONE})[0], cd.TIMEOUT)
 
 
+class OnlyASignalIsAnAbort(unittest.TestCase):
+    ALL = (EXPECTED, ABORTING, BYSTANDER)
+    EXITS_WITHOUT_SIGNAL = run(1, "running 1 test\n", "error: something else ended the process\n")
+    IGNORED = run(0, "running 1 test\ntest x ... ignored\n\ntest result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 9 filtered out\n")
+
+    def classify(self, expected_alone):
+        mutant_tests = {EXPECTED: expected_alone, ABORTING: ABORTS_ALONE, BYSTANDER: PASSES_ALONE}
+        return cd.classify_unit_run(EXPECTED, PASSING_BINARY, ABORTED_BINARY, per_test(every_test_passes(*self.ALL), mutant_tests))
+
+    def test_an_exit_without_a_signal_or_an_ignored_expected_test_is_never_a_detection(self):
+        for other in (self.EXITS_WITHOUT_SIGNAL, self.IGNORED):
+            self.assertEqual(cd.single_test_outcome(other), "other")
+            self.assertEqual(self.classify(other)[0], cd.INDETERMINATE)
+
+    def test_only_a_signal_makes_a_single_test_run_aborted(self):
+        self.assertEqual(cd.single_test_outcome(ABORTS_ALONE), "aborted")
+        self.assertEqual(cd.single_test_outcome(run(1, "running 1 test\n")), "other")
+
+    def test_a_control_test_that_exits_without_a_signal_or_is_ignored_is_a_harness_error(self):
+        for other in (self.EXITS_WITHOUT_SIGNAL, self.IGNORED):
+            outcome, _ = cd.classify_unit_run(EXPECTED, PASSING_BINARY, ABORTED_BINARY, per_test({**every_test_passes(*self.ALL), BYSTANDER: other}, {EXPECTED: FAILS_ALONE}))
+            self.assertEqual(outcome, cd.HARNESS_ERROR)
+
+
+class LibModuleExpectedName(unittest.TestCase):
+    """A lib-module mutant names its expected test bare, while `--list` reports the full path `module::tests::name`."""
+    BARE = "the_count_wraps"
+    FULL = "actor::supervision::tests::the_count_wraps"
+
+    def classify(self, names, mutant_tests):
+        return cd.classify_per_test(self.BARE, every_test_passes(*names), mutant_tests)
+
+    def test_a_bare_expected_name_matches_the_one_listed_test_ending_in_it(self):
+        self.assertEqual(self.classify((self.FULL, "actor::supervision::tests::other"), {self.FULL: FAILS_ALONE, "actor::supervision::tests::other": ABORTS_ALONE})[0], cd.DETECTED)
+
+    def test_an_ambiguous_or_absent_bare_name_is_a_harness_error_never_a_detection(self):
+        ambiguous = (self.FULL, "actor::other::tests::the_count_wraps")
+        self.assertEqual(self.classify(ambiguous, {name: FAILS_ALONE for name in ambiguous})[0], cd.HARNESS_ERROR)
+        self.assertEqual(self.classify(("actor::supervision::tests::unrelated",), {"actor::supervision::tests::unrelated": FAILS_ALONE})[0], cd.HARNESS_ERROR)
+
+
 class OutcomeEnumeration(unittest.TestCase):
     def test_an_indeterminate_mutant_is_an_error_exit_never_a_detection(self):
         counts = {cd.UNDETECTED: 0, cd.PATCH_ERROR: 0, cd.BUILD_ERROR: 0, cd.HARNESS_ERROR: 0, cd.TIMEOUT: 0, cd.INDETERMINATE: 1}
