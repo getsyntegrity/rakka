@@ -75,8 +75,11 @@ def stage_run(tmp, label, steps, exit_code, summary="", registry=None, resumed_f
     os.makedirs(os.path.join(evidence, "preserved"))
     open(os.path.join(wt, "tools", "gates", "mutant_runner.py"), "w").write(STUB_ENGINE)
     json.dump({"steps": steps, "exit": exit_code, "summary": summary}, open(os.path.join(tmp, label, "plan.json"), "w"))
-    c.save(os.path.join(evidence, "state.json"), {"worktree": wt, "sha": "s" * 40, "pekko": "p", "engine_id": "e", "rustc": "r", "total": 3, "stages": {"C": "passed"}, "resumed_from": resumed_from})
-    c.save(os.path.join(evidence, "registry.json"), registry or {n: f"crates/rakka-actor/src/x/{n}.rs" for n in sorted(NAMES)})
+    registry = registry or {n: f"crates/rakka-actor/src/x/{n}.rs" for n in sorted(NAMES)}
+    c.save(os.path.join(evidence, "registry.json"), registry)
+    write_engine_catalog(wt, registry)
+    c.save(os.path.join(evidence, "state.json"), {"worktree": wt, "sha": "s" * 40, "pekko": "p", "engine_id": "e", "rustc": "r", "total": 3, "stages": {"C": "passed"}, "resumed_from": resumed_from,
+                                                  "registry_sha256": logic.sha256_file(os.path.join(evidence, "registry.json"))})
     share_worktree(resumed_from, wt)
     return evidence
 
@@ -90,6 +93,13 @@ def share_worktree(evidence, worktree, seen=None):
         state["worktree"] = worktree
         c.save(os.path.join(evidence, "state.json"), state)
         share_worktree(state.get("resumed_from"), worktree, seen)
+
+
+def write_engine_catalog(worktree, ids):
+    """The engine's own mutant list as the supervisor reads it (MUTANTS, TOOL_MUTANTS, UNIT_MUTANTS of the parity engine module): a stub module with the given ids."""
+    os.makedirs(os.path.join(worktree, "tools", "parity"), exist_ok=True)
+    with open(os.path.join(worktree, "tools", "parity", "check_divergence.py"), "w") as f:
+        f.write(f"MUTANTS = {{name: ('src/x/' + name + '.rs',) for name in {sorted(ids)!r}}}\nTOOL_MUTANTS = {{}}\nUNIT_MUTANTS = []\n")
 
 
 def drive(evidence):
