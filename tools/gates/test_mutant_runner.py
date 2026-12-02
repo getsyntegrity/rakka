@@ -128,7 +128,9 @@ class EvidenceInvalidation(unittest.TestCase):
             store.put("k1", {"outcome": "DETECTED"})
             store.put("k2", {"outcome": "BUILD_ERROR"})
             store.put("k3", {"outcome": "UNDETECTED"})
+            store.put("k4", {"outcome": "INDETERMINATE"})
             self.assertTrue(store.is_fresh("k1"))
+            self.assertFalse(store.is_fresh("k4"))
             self.assertFalse(store.is_fresh("k2"))
             self.assertFalse(store.is_fresh("k3"))
             self.assertFalse(store.is_fresh("missing"))
@@ -159,6 +161,16 @@ class BudgetAndAuthorization(unittest.TestCase):
         clock = kw.pop("clock", lambda: 0.0)
         report = mr.run_plan([(n, "other") for n in names], {n: "key-" + n for n in names}, store, execute, clock=clock, **kw)
         return ran, report
+
+    def test_an_indeterminate_mutant_is_an_error_that_is_never_reused_as_detected(self):
+        with tempfile.TemporaryDirectory() as root:
+            store = mr.ResultStore(root)
+            execute = lambda name: {"outcome": "INDETERMINATE", "seconds": 1.0}
+            for _ in range(2):   # the second run executes it again: nothing stored for it counts as proof
+                report = mr.run_plan([("a", "other")], {"a": "key-a"}, store, execute, clock=lambda: 0.0, max_mutants=None, max_seconds=None)
+                self.assertEqual((report["outcomes"]["a"], report["ran"], report["fresh_before"]), ("INDETERMINATE", 1, 0))
+            errors = [n for n, o in report["outcomes"].items() if o not in ("DETECTED", "UNDETECTED")]
+            self.assertEqual(mr.exit_code(undetected=[], errors=errors, pending=[], control="CLEAN"), 2)
 
     def test_count_budget_stops_and_reports_pending(self):
         with tempfile.TemporaryDirectory() as root:

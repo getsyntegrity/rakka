@@ -1,0 +1,5 @@
+thread caused non-unwinding panic. aborting.
+error: test failed, to rerun pass `--test classic_panicking_drop`
+
+Caused by:
+  process didn't exit successfully: `<scratch>/mutant/crates/rakka-actor/../../../target-mutant-1/debug/build/rakka-actor/c7d051a32aaf204d/out/classic_panicking_drop-c7d051a32aaf204d` (signal: 6, SIGABRT: process abort signal)

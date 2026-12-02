@@ -1,0 +1,2 @@
+running 10 tests
+test an_instance_whose_drop_panics_after_a_failed_start_is_still_decided_about ... FAILED
