@@ -103,6 +103,10 @@ pub struct Settings {
     /// `pekko.actor.debug.unhandled`: every `UnhandledMessage` is also published as a
     /// [`DebugEvent`](crate::event::DebugEvent).
     pub debug_unhandled: bool,
+    /// `pekko.scheduler.tick-duration` (`TickDuration` of the scheduler): the delays of the scheduler are multiples of it.
+    pub scheduler_tick_duration: Duration,
+    /// `pekko.scheduler.ticks-per-wheel` (`WheelSize` of the scheduler): a power of two, more than zero.
+    pub scheduler_ticks_per_wheel: usize,
 }
 
 impl Settings {
@@ -139,6 +143,8 @@ impl Default for Settings {
             supervisor_strategies: SupervisorStrategies::default(),
             debug_lifecycle: false,
             debug_unhandled: false,
+            scheduler_tick_duration: Duration::from_millis(10),
+            scheduler_ticks_per_wheel: 512,
         }
     }
 }
@@ -577,11 +583,13 @@ impl ActorSystem {
         let internal = format!("{name}-internal");
         let internal_dispatcher = Dispatcher::start_with(&internal, 4, turn_policy, clock.clone())
             .map_err(|e| no_threads("pekko.actor.internal-dispatcher", &e))?;
-        let scheduler = Arc::new(Scheduler::start(
-            name,
-            dispatcher.clone(),
-            TimerHooks::new(clock, waiter),
-        ));
+        let hooks = TimerHooks {
+            tick_nanos: i64::try_from(settings.scheduler_tick_duration.as_nanos())
+                .unwrap_or(i64::MAX),
+            ticks_per_wheel: settings.scheduler_ticks_per_wheel,
+            ..TimerHooks::new(clock, waiter)
+        };
+        let scheduler = Arc::new(Scheduler::start(name, dispatcher.clone(), hooks));
         let termination =
             TerminationCallbacks::new(dispatcher.clone(), scheduler.clone(), events.clone());
         let dead_letters = ActorRef(Arc::new_cyclic(|me| DeadLetters {
