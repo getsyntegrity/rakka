@@ -17,7 +17,8 @@ use std::time::Duration;
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
 use rakka_actor::event::{
-    EventBus, ScanningBus, ScanningClassification, compare_actor_subscribers,
+    EventBus, LookupBus, LookupClassification, ScanningBus, ScanningClassification,
+    compare_actor_subscribers,
 };
 use rakka_actor::util::helpers::compare_identity_hash;
 
@@ -201,6 +202,79 @@ fn scanning_event_bus_with_actors_passes_the_suite_of_event_bus_spec() {
     let (test_actor, received) = channel();
     event_bus_suite(
         &ScanningBus::new(Actors),
+        |n| n.to_string(),
+        || {
+            let pipe = test_actor.clone();
+            let props = Props::new(move || Forwarder(pipe.clone()));
+            system.actor_of(props).unwrap()
+        },
+        |subscribers| drain_actors(&received, subscribers),
+    );
+}
+
+/// `MyLookupEventBus` (`LookupEventBusSpec`, AC-EVT-002, spec lines 331-360): an event is classified by its text. The
+/// subscribers are procedures or actors, as in the scanning ports above.
+struct LookupOfEvents<S> {
+    compare: fn(&S, &S) -> Ordering,
+    deliver: fn(&i32, &S),
+}
+
+impl<S> LookupClassification for LookupOfEvents<S> {
+    type Event = i32;
+    type Classifier = String;
+    type Subscriber = S;
+
+    fn map_size(&self) -> usize {
+        32
+    }
+
+    fn compare_subscribers(&self, a: &S, b: &S) -> Ordering {
+        (self.compare)(a, b)
+    }
+
+    fn classify(&self, event: &i32) -> String {
+        event.to_string()
+    }
+
+    fn publish_to(&self, event: &i32, subscriber: &S) {
+        (self.deliver)(event, subscriber);
+    }
+}
+
+const LOOKUP_OF_PROCEDURES: LookupOfEvents<Procedure> = LookupOfEvents {
+    compare: |a, b| compare_identity_hash(&**a, &**b),
+    deliver: |event, procedure| procedure(*event),
+};
+
+const LOOKUP_OF_ACTORS: LookupOfEvents<ActorRef> = LookupOfEvents {
+    compare: compare_actor_subscribers,
+    deliver: |event, actor| actor.tell(*event, None),
+};
+
+#[test]
+fn lookup_event_bus_with_procedures_passes_the_suite_of_event_bus_spec() {
+    let (test_actor, received) = channel();
+    event_bus_suite(
+        &LookupBus::new(LOOKUP_OF_PROCEDURES),
+        |n| n.to_string(),
+        || -> Procedure {
+            let pipe = test_actor.clone();
+            Arc::new(move |n| pipe.send(n).unwrap())
+        },
+        |_| {
+            let mut events: Vec<i32> = received.try_iter().collect();
+            events.sort_unstable();
+            events
+        },
+    );
+}
+
+#[test]
+fn lookup_event_bus_with_actors_passes_the_suite_of_event_bus_spec() {
+    let system = RunningSystem::create("lookup-event-bus");
+    let (test_actor, received) = channel();
+    event_bus_suite(
+        &LookupBus::new(LOOKUP_OF_ACTORS),
         |n| n.to_string(),
         || {
             let pipe = test_actor.clone();
