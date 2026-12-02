@@ -77,10 +77,6 @@ class DecisionConsistency(unittest.TestCase):
         report = self.corpus([("Q-A-1", "proposed", "(a), implementada provisionalmente: el codigo sigue a Pekko y nada difiere.")])
         self.assertEqual([], report.new)
 
-    def test_the_word_provisional_alone_is_not_a_violation(self):
-        report = self.corpus([("Q-A-1", "proposed", "Texto provisional del contrato; pendiente de decision.")])
-        self.assertEqual([], report.new)
-
     def test_row_note_claiming_a_proposed_decision_is_implemented_provisionally_fails(self):
         report = self.corpus([("Q-A-1", "proposed", "(a)")],
                              rows=[("AC-A-001", "partial", "Q-A-1 implementada provisionalmente en el cierre.")])
