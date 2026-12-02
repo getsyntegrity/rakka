@@ -46,6 +46,9 @@ class ConservativeStoredResultKey(unittest.TestCase):
         edit()
         self.assertNotEqual(before, self.keys(root))
 
+    def test_the_harness_version_was_bumped_so_every_older_result_is_stale(self):
+        self.assertGreaterEqual(mr.HARNESS_VERSION, 2)
+
     def test_the_toolchain_identity_carries_the_full_rustc_cargo_and_rust_anything_identity(self):
         calls = []
 
