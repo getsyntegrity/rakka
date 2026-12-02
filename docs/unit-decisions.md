@@ -207,7 +207,7 @@
 
 ## P12 SCH-RUEDA
 
-13 filas; 8 decisiones distintas en sus filas: 7 respondidas, 0 bloqueantes, 1 propuestas.
+13 filas; 9 decisiones distintas en sus filas: 7 respondidas, 0 bloqueantes, 2 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -219,6 +219,7 @@
 | Q-X-4 | accepted_with_changes (2026-11-18): aceptar (A). virtualize y virtual-thread-start-number se aceptan y se ignoran con un warning. minimum-runnable sigue el default de 2.0.0 (-1). | 3: AC-SCH-008.1, AC-SCH-008.2, AC-SCH-008.3 | — | — | `transversal` |
 | Q-X-5 | accepted_with_changes (2026-11-18): aceptar (A). Documentar que con panic=abort no hay supervisión de panics. | 1: AC-SCH-015 | — | — | `transversal` |
 | Q-SCH-5 | propuesta | 3: AC-SCH-001, AC-SCH-002, AC-SCH-003 | — | — | `classic-dispatch` |
+| Q-SCH-6 | propuesta | 1: AC-SCH-008.1 | — | — | `classic-dispatch` |
 
 ## P13 MBX-COLAS
 
@@ -1212,4 +1213,4 @@ Una agrupación (estado `group`) no admite respuesta ni impide cerrar. Estas fil
 
 ## Totales
 
-Total de pares unidad–decisión: 655 (359 respondidas, 0 bloqueantes, 296 propuestas).
+Total de pares unidad–decisión: 656 (359 respondidas, 0 bloqueantes, 297 propuestas).

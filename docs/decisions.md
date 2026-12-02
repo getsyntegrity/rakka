@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 326 decisiones: 0 bloqueantes, 200 propuestas, 82 aceptadas, 41 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 327 decisiones: 0 bloqueantes, 201 propuestas, 82 aceptadas, 41 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -1226,6 +1226,16 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Alternativas:** (a) `std::time::Duration` y sin parámetro de executor: el envío corre en el dispatcher por defecto; (b) duración con signo (i64 nanosegundos, como `Timeout`, Q-UTIL-1); (c) parámetro de executor explícito
 - **Recomendación:** (a), implementada provisionalmente: un retardo negativo no se puede expresar (en `scheduleOnce` y en el retardo inicial Pekko lo trata como cero; como `delay` de `scheduleWithFixedDelay` lanza `IllegalArgumentException`); el port aún no expone ningún ExecutionContext. Un retardo de más de i64::MAX ns (inexpresable en Pekko) se rechaza como demasiado lejano, con los segundos saturados en el texto. [2026-11-29, alcance ampliado] La misma forma tiene `schedule_at_fixed_rate` (AC-SCH-003): un intervalo o retardo inicial negativo no se puede expresar (un intervalo negativo es en Pekko `IllegalArgumentException`) y no hay parámetro de executor
 - **Filas afectadas:** AC-SCH-001,AC-SCH-003
+- **Unidades afectadas:** SCH
+- **Origen:** classic-dispatch
+
+### Q-SCH-6 — Rueda del scheduler: `ticks-per-wheel` de 0 o menos y advertencia del ajuste de `tick-duration`
+
+- **Estado:** propuesta (sin decisión del Owner)
+- **Evidencia:** LightArrayRevolverScheduler.scala:57-60,70-86 (la validación `(ticks & (ticks - 1)) == 0` deja pasar 0 y Int.MinValue; el ajuste de `tick-duration` emite `log.warning`)
+- **Alternativas:** (a) rechazar `ticks-per-wheel <= 0` al crear el sistema con `IllegalArgumentException`; (b) aceptarlo como Pekko y fallar después en el hilo del timer; y para la advertencia: (a) conservarla en el valor validado sin registrarla hasta tener el logger del sistema, (b) publicarla en el EventStream al crear
+- **Recomendación:** (a) en ambos, implementada provisionalmente: un `ticks-per-wheel` de 0 o menos (que Pekko deja pasar, y la rueda no puede indexar) se rechaza al crear con el texto `ticks-per-wheel must be greater than 0`, sin prefijo `requirement failed:`; la advertencia `requirement failed: minimum supported ... adjusted to ...` se calcula y se prueba pero todavía no se registra en ningún log. `shutdown-timeout` se valida y se lee, y se aplica en AC-SCH-014
+- **Filas afectadas:** AC-SCH-008.1
 - **Unidades afectadas:** SCH
 - **Origen:** classic-dispatch
 
