@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""A `proposed` decision is never shown as an authorized or provisionally implemented divergence (a claim of a divergence nobody
-authorized), and a `done` row never depends on an unanswered decision. A pending proposal, a documentary reference to it and
-an answered decision stay legitimate. Fixtures only: the real corpus is exercised by one sandbox test at the end."""
+"""A `proposed` decision is never shown as an authorized or provisionally implemented divergence; a pending proposal, a documentary
+reference to it and an answered decision stay legitimate; a baseline entry never hides another occurrence. Fixtures only: the real
+corpus is exercised by one sandbox test at the end."""
 import os, subprocess, sys, tempfile, unittest, shutil
 from package_sandbox import PackageSandbox
 
@@ -176,23 +176,22 @@ class DecisionConsistency(unittest.TestCase):
                              baseline=[("Q-A-1", self.REGISTER_A1, "provisional-claim", CLAIM + ".")])
         self.assertEqual(1, len(report.new))
 
-    NOTES = "AC-A-001"
     TWICE = "Q-A-1 implementada provisionalmente. Q-A-1 implementada provisionalmente."
     NOTES_AT = "actor-classic.tsv#AC-A-001.notes"
 
     def test_verbatim_duplicate_of_a_baselined_clause_in_the_same_row_is_new(self):
-        report = self.corpus([("Q-A-1", "proposed", "(a)")], rows=[(self.NOTES, "partial", self.TWICE)],
+        report = self.corpus([("Q-A-1", "proposed", "(a)")], rows=[("AC-A-001", "partial", self.TWICE)],
                              baseline=[("Q-A-1", self.NOTES_AT, "provisional-claim", "Q-A-1 implementada provisionalmente")])
         self.assertEqual((1, 1), (len(report.known), len(report.new)))
         self.assertIn("occurrence 2 of 2, baselined 1", report.new[0])
 
     def test_baseline_declaring_the_observed_occurrence_count_passes(self):
-        report = self.corpus([("Q-A-1", "proposed", "(a)")], rows=[(self.NOTES, "partial", self.TWICE)],
+        report = self.corpus([("Q-A-1", "proposed", "(a)")], rows=[("AC-A-001", "partial", self.TWICE)],
                              baseline=[("Q-A-1", self.NOTES_AT, "provisional-claim", "Q-A-1 implementada provisionalmente", 2)])
         self.assertEqual(([], 2, []), (report.new, len(report.known), report.stale))
 
     def test_baseline_declaring_more_occurrences_than_exist_is_stale(self):
-        report = self.corpus([("Q-A-1", "proposed", "(a)")], rows=[(self.NOTES, "partial", "Q-A-1 implementada provisionalmente.")],
+        report = self.corpus([("Q-A-1", "proposed", "(a)")], rows=[("AC-A-001", "partial", "Q-A-1 implementada provisionalmente")],
                              baseline=[("Q-A-1", self.NOTES_AT, "provisional-claim", "Q-A-1 implementada provisionalmente", 2)])
         self.assertEqual((0, 1), (len(report.new), len(report.stale)))
 
