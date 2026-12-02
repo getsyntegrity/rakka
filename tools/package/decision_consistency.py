@@ -3,7 +3,7 @@
 A decision is answered when its status is accepted, accepted_with_changes or rejected; anything else (proposed, blocking) is unanswered.
 Rules, each keyed by (decision id, rule):
   provisional-claim: text of an unanswered decision says it is implemented provisionally, i.e. a divergence nobody authorized,
-      unless that clause or the next one says the code follows Pekko and nothing differs. The word "provisional" alone is fine.
+      unless that same clause affirmatively says the code follows Pekko (a negated statement does not exempt). The word "provisional" alone is fine.
   accepted-claim: an unanswered id is directly followed by accepted/adopted wording ("Q-X-1 (aceptada"). A plain reference is fine.
   unknown-id-in-code: a decision id in crates/** that the register does not define.
 Known violations are listed in docs/decisions/consistency-baseline.tsv, a TEMPORARY exception that is NOT an approved decision.
