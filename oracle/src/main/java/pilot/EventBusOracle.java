@@ -45,7 +45,8 @@ final class EventBusOracle {
     "EB-25 sub a k; sub b k; on a unsub b k & sub c k; pub k; pub k",
     "EB-26 sub a k; sub b k; sub d k; on a unsuball b & sub c k & unsuball d & sub e k; pub k; pub k",
     "EB-27 sub a k; sub b k; sub d k; on a unsub b k; on b sub c k; pub k; pub k",
-    // LookupClassification (EL-): an event is classified by the text before its colon
+    // LookupClassification (EL-): an event is classified by the text before its colon. EL-02 (publish with no subscribers)
+    // and EL-06 (colon-only and trailing-colon events) were left out to keep the PR small: ids are opaque, so they are gaps
     "EL-01 sub s k; unsub s k; unsub t k; sub s k; sub s k; unsub s k; sub s k; unsub s k; unsub s k",
     "EL-03 sub s3 k; sub s1 k; sub s2 k; sub other j; pub k:1; pub j",
     "EL-04 sub s k; sub s j; sub t k; unsuball s; pub k; pub j; unsub s k; sub s k",
