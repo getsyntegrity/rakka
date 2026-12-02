@@ -10,9 +10,11 @@ pub use bus::{
 };
 
 mod logging;
+mod marker;
 pub(crate) mod unhandled_forwarder;
 
 pub use logging::{LogLevel, LoggingAdapter, format_log_template};
+pub use marker::{LogMarker, MarkerLoggingAdapter, actor_log_marker_dead_letter};
 
 use std::any::{Any, TypeId};
 use std::cell::Cell;
