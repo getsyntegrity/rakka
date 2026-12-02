@@ -1549,11 +1549,11 @@ Resumen (cierre documental 2026-10-31): 79 filas, todas `extracted` (las 15 `lis
 - A1. ThreadLocalRandom y SecureRandom devuelven valores dentro de [Short.MinValue, Short.MaxValue] — IdGeneratorSpec.scala:25-37
 - A2. Política enhanced-double-hash-random (algoritmo) — derivada del código IdGenerator.scala:68-92; no afirmada por spec
 
-**Oráculo.** No aplica: aleatorio.
+**Oráculo.** Thread-local y secure-random: no aplica (aleatorios; solo rango, por pruebas unitarias con entropía inyectada). enhanced-double-hash: determinista dado el par (index, increment) que da `seed.nextLong`; se compara la secuencia completa contra el `EnhancedDoubleHashGenerator` real de Pekko sembrado con `java.util.Random` (PR de oráculo pendiente).
 
-**Decisiones.** -
+**Decisiones.** Q-IO-7
 
-**Estado.** analysis=extracted; impl=pending; validation=pending.
+**Estado.** analysis=extracted; impl=partial; validation=partial.
 
 ### AC-IO-009.8 — AsyncDnsManager y adaptación del protocolo antiguo Dns.Resolve a Dns.Resolved; GetCache; limpieza periódica
 

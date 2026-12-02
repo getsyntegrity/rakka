@@ -18,7 +18,7 @@ Entra: las filas listadas en la tabla de trazabilidad (inventario `docs/inventor
 Decisiones:
 
 - Bloqueantes: ninguna.
-- Propuestas aún sin decisión del Owner: `Q-IO-1`, `Q-IO-2`, `Q-IO-3`, `Q-IO-4`, `Q-IO-5`, `Q-IO-6`.
+- Propuestas aún sin decisión del Owner: `Q-IO-1`, `Q-IO-2`, `Q-IO-3`, `Q-IO-4`, `Q-IO-5`, `Q-IO-6`, `Q-IO-7`.
 - Regla: una fila con decisión abierta se implementa hasta donde el contrato no depende de ella y queda `partial`; nunca se cierra sobre una recomendación no aceptada.
 
 ## Estrategia de oráculo y procedencia
@@ -105,7 +105,7 @@ Filas: AC-IO-009.2, AC-IO-009.3, AC-IO-009.4, AC-IO-009.5, AC-IO-009.6, AC-IO-00
 | AC-IO-009.4 | TcpDnsClient: DNS sobre TCP con prefijo de longitud de 2 bytes, reconexión,… | `TcpDnsClient` actor | actor-tests/src/test/scala/org/apache/pekko/io/dns/internal/TcpDnsClientSpec.scala:61-160 | - |
 | AC-IO-009.5 | Códec DNS: Message/MessageFlags/OpCode/ResponseCode, Question, DomainName… | `DnsMessage::{write, parse}`, `DomainName::{write, parse}` | actor-tests/src/test/scala/org/apache/pekko/io/dns/internal/DomainNameSpec.scala:33-65 ;… | - |
 | AC-IO-009.6 | ResolvConfParser: search/domain/options ndots de /etc/resolv.conf | `ResolvConf::parse_lines` | actor-tests/src/test/scala/org/apache/pekko/io/dns/internal/ResolvConfParserSpec.scala:27… | Q-IO-6 |
-| AC-IO-009.7 | IdGenerator: políticas thread-local-random, secure-random,… | `DnsIdGenerator` | actor-tests/src/test/scala/org/apache/pekko/io/dns/IdGeneratorSpec.scala:26-38 | - |
+| AC-IO-009.7 | IdGenerator: políticas thread-local-random, secure-random,… | `rakka_actor::io::dns::id_generator` (`DnsIdGenerator`, `EntropySource`) | actor-tests/src/test/scala/org/apache/pekko/io/dns/IdGeneratorSpec.scala:26-38 | Q-IO-7 |
 
 ## Gates y criterio de cierre
 

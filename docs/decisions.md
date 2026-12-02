@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 328 decisiones: 0 bloqueantes, 198 propuestas, 86 aceptadas, 41 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 329 decisiones: 0 bloqueantes, 199 propuestas, 86 aceptadas, 41 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -866,6 +866,16 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Alternativas:** (a) Leer líneas nameserver de /etc/resolv.conf (Unix) y APIs del SO en Windows/macOS; (b) exigir nameservers explícitos (error IllegalState con el mismo texto); (c) crate externo (hickory/resolv-conf)
 - **Recomendación:** (a) en Unix con (b) como error cuando la lista queda vacía, con el mismo texto de IllegalStateException; Windows/macOS: pendiente de decisión del Owner. Pekko no lee "nameserver" del archivo, por lo que es una ampliación observable | Clasificación (cierre documental 2026-10-31): divergencia funcional (ampliación observable: leer nameserver de /etc/resolv.conf).
 - **Filas afectadas:** AC-IO-009.1; AC-IO-009.2; AC-IO-009.6
+- **Unidades afectadas:** IO
+- **Origen:** classic-io-ser
+
+### Q-IO-7 — IdGenerator DNS: entropía del SO con fallo propagado como Result, y ThreadLocalRandom servido por la misma entropía
+
+- **Estado:** propuesta (sin decisión del Owner)
+- **Evidencia:** IdGenerator.scala:34-95 (nextId(): Short no falla; ThreadLocalRandom/SecureRandom de la JVM); IdGeneratorSpec.scala:26-38 (solo rango)
+- **Alternativas:** (a) EntropySource inyectable; OsEntropy con getrandom; thread-local-random y secure-random usan la entropía del SO y next_id devuelve Result<u16, EntropyError>; enhanced-double-hash con inicialización fallible y next_id infalible tras sembrar; (b) PRNG propio por hilo sin Result (descartada: no se implementa un CSPRNG ni un fallback débil); (c) sin entropía del SO
+- **Recomendación:** (a), autorizada directamente por el Owner el 2026-12-02 (falta su registro en owner-decisions.tsv). Diferencias observables: Rakka puede devolver EntropyError (Pekko nunca falla); thread-local-random cuesta una llamada al SO por id y no es un PRNG por hilo. El contrato de Pekko (rango, seguridad entre hilos) se conserva. enhanced-double-hash no es criptográfico aunque su semilla lo sea.
+- **Filas afectadas:** AC-IO-009.7
 - **Unidades afectadas:** IO
 - **Origen:** classic-io-ser
 
