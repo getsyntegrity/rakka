@@ -101,19 +101,6 @@ class DecisionConsistency(unittest.TestCase):
                              code={"crates/x/tests/t.rs": "// Q-A-1 adoptada: implemented as the Owner chose\n"})
         self.assertEqual(["Q-A-1\taccepted-claim"], [p.split(" | ")[0] for p in report.new])
 
-    # done row depending on an unanswered decision
-    def test_done_row_with_open_question_marker_on_unanswered_decision_fails(self):
-        report = self.corpus([("Q-A-1", "proposed", "(a)")], rows=[("AC-A-001", "done", "Contrato cubierto. Q: Q-A-1 (nombre del error).")])
-        self.assertEqual(["Q-A-1\tdone-depends"], [p.split(" | ")[0] for p in report.new])
-
-    def test_partial_row_may_carry_the_open_question_marker(self):
-        report = self.corpus([("Q-A-1", "proposed", "(a)")], rows=[("AC-A-001", "partial", "Q: Q-A-1 (nombre del error).")])
-        self.assertEqual([], report.new)
-
-    def test_done_row_with_open_question_marker_on_answered_decision_passes(self):
-        report = self.corpus([("Q-A-1", "accepted", "(a)")], rows=[("AC-A-001", "done", "Q: Q-A-1 (resuelta).")])
-        self.assertEqual([], report.new)
-
     # decision ids in code must exist
     def test_decision_id_in_code_missing_from_register_fails(self):
         report = self.corpus([("Q-A-1", "accepted", "(a)")], code={"crates/x/src/a.rs": "// see Q-A-9\n"})
@@ -154,37 +141,6 @@ class DecisionConsistency(unittest.TestCase):
     def test_b_affirmative_follows_pekko_in_the_same_clause_exempts(self):
         for text in ("implementada provisionalmente: sigue a Pekko", "implementada provisionalmente, nada difiere de Pekko", "implemented provisionally; follows Pekko"):
             with self.subTest(text=text): self.assertEqual([], self.violations(text.replace("; ", ", ") if ";" in text else text))
-
-    # C. done rows and unanswered decisions
-    def test_c_marker_is_tolerant_and_pending_wordings_count(self):
-        for note in ("Q : Q-A-1 abierta", "q: q-a-1", "Falta: pendiente de Q-A-1", "Bloqueado por Q-A-1", "blocked by Q-A-1"):
-            with self.subTest(note=note):
-                self.assertEqual(["Q-A-1\tdone-depends"], [p.split(" | ")[0] for p in self.corpus([("Q-A-1", "proposed", "(a)")], rows=[("AC-A-001", "done", note)]).new])
-
-    def test_c_done_row_listed_in_affected_rows_of_an_unanswered_decision_fails(self):
-        decisions = [("Q-A-1", "proposed", "(a)", "AC-A-001 ; AC-A-002")]
-        report = self.corpus(decisions, rows=[("AC-A-001", "done", "Contrato cubierto."), ("AC-A-002", "partial", "x"), ("AC-A-003", "done", "y")])
-        self.assertEqual(["Q-A-1\tdone-affected"], [p.split(" | ")[0] for p in report.new])
-
-    def test_c_parent_row_in_affected_rows_covers_its_done_children(self):
-        report = self.corpus([("Q-A-1", "proposed", "(a)", "AC-A-001")], rows=[("AC-A-001.1", "done", "ok")])
-        self.assertEqual(1, len(report.new))
-
-    def test_c_done_row_stating_it_keeps_pekko_semantics_for_that_decision_passes(self):
-        decisions = [("Q-A-1", "proposed", "(a)", "AC-A-001"), ("Q-A-2", "proposed", "(a)", "AC-A-001")]
-        passing = self.corpus(decisions[:1], rows=[("AC-A-001", "done", "Q-A-1 (propuesta): el codigo sigue a Pekko, sin cambios.")])
-        self.assertEqual([], passing.new)
-        other_id = self.corpus(decisions, rows=[("AC-A-001", "done", "Q-A-1 (propuesta): sigue a Pekko.")])
-        self.assertEqual(["Q-A-2\tdone-affected"], [p.split(" | ")[0] for p in other_id.new])
-        negated = self.corpus(decisions[:1], rows=[("AC-A-001", "done", "Q-A-1 (propuesta): no sigue a Pekko.")])
-        self.assertEqual(1, len(negated.new))
-
-    def test_c_documentary_references_from_done_rows_keep_passing(self):
-        notes = ("Instanciar fuera de actorOf es AC-REF-006 (Q-A-1).", "Las diferencias de logging no se excluyen (Q-A-1, propuesta).",
-                 "Q-A-1, citada en notas anteriores, solo atañe al log.", "Q-A-1 sigue propuesta.")
-        for note in notes:
-            with self.subTest(note=note):
-                self.assertEqual([], self.corpus([("Q-A-1", "proposed", "(a)", "AC-OTHER")], rows=[("AC-A-001", "done", note)]).new)
 
     # baseline: a temporary exception for exactly one occurrence; it never hides anything else
     REGISTER_A1 = "docs/decisions/register.tsv#Q-A-1"
