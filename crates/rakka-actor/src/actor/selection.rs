@@ -2,8 +2,9 @@
 //! `ActorSelection`: a path into the actor tree, looked up each time a message is sent through it.
 //!
 //! An element with `*` or `?` is a pattern over the names of the children. In a string path `?` starts the URI query, which is
-//! dropped, so only `*` can be written there. Not ported yet: `resolveOne`, `actorSelection(ActorPath)` and `/temp`. A `#uid` that is no number throws in Pekko and matches nothing here
-//! (Q-REF-8, open).
+//! dropped, so only `*` can be written there. Not ported yet: `resolveOne`, `actorSelection(ActorPath)` and `/temp`. A `#uid` that
+//! is no number throws from `tell` in Pekko; here `try_tell` returns the error and `tell` reports it with `tracing`, delivering
+//! nothing in both (Q-REF-8, authorized by the Owner).
 
 use std::fmt;
 use std::hash::{Hash, Hasher};
@@ -14,7 +15,7 @@ use crate::actor::path::split_name_and_uid;
 use crate::actor::props::{ActorContext, ActorIdentity, AnyMessage, Identify};
 use crate::actor::system::SystemInner;
 use crate::actor::{
-    ActorPath, NumberFormatError, actor_path_extractor, relative_actor_path_elements,
+    ActorPath, ChildError, NumberFormatError, actor_path_extractor, relative_actor_path_elements,
 };
 use crate::dispatch::sysmsg::SystemMessage;
 use crate::event::{DeadLetter, SuppressedDeadLetter};
@@ -128,12 +129,38 @@ impl ActorSelection {
     }
 
     /// `selection.tell(msg, sender)`; without a sender the receiver sees `deadLetters`.
+    ///
+    /// A `#uid` that is no number makes Pekko throw a `NumberFormatException` from `tell`. Here the message is then not
+    /// delivered, no dead letter is published, and a `tracing` warning (target `rakka_actor::actor::selection`) reports the
+    /// error; use [`ActorSelection::try_tell`] to receive the error and handle it (Q-REF-8).
     pub fn tell<M: std::any::Any + Send + Sync>(&self, msg: M, sender: Option<&ActorRef>) {
         self.tell_any(Arc::new(msg), sender.cloned());
     }
 
     /// Type-erased [`ActorSelection::tell`].
     pub fn tell_any(&self, msg: AnyMessage, sender: Option<ActorRef>) {
+        if let Err(error) = self.try_tell_any(msg, sender) {
+            self.report_malformed_uid(&error);
+        }
+    }
+
+    /// Like [`ActorSelection::tell`], but returns the `NumberFormatException` of a `#uid` that is no `int` to the caller, who can
+    /// recover from it (Q-REF-8). The error is what Pekko throws from `tell`; the selection itself is created without it, as the
+    /// uid is read only when sending. A recipient that does not exist is no error: the message is a dead letter, as with `tell`.
+    pub fn try_tell<M: std::any::Any + Send + Sync>(
+        &self,
+        msg: M,
+        sender: Option<&ActorRef>,
+    ) -> Result<(), NumberFormatError> {
+        self.try_tell_any(Arc::new(msg), sender.cloned())
+    }
+
+    /// Type-erased [`ActorSelection::try_tell`].
+    pub fn try_tell_any(
+        &self,
+        msg: AnyMessage,
+        sender: Option<ActorRef>,
+    ) -> Result<(), NumberFormatError> {
         // `deliverSelection`, depth first over a stack of its own: recursing would exhaust the thread's on a long path. A walk
         // is the actor it starts at, its first element, and whether a pattern before it matched two or more (a miss is then silent)
         let mut walks = vec![(self.anchor.clone(), 0, false)];
@@ -148,7 +175,7 @@ impl ActorSelection {
                 }
                 let next = match element {
                     Element::Parent => self.parent_of(&current),
-                    Element::Name(name) => self.child_of(&current, name),
+                    Element::Name(name) => self.child_of(&current, name)?,
                     Element::Pattern(pattern) => {
                         let mut matching = current.0.children();
                         matching.retain(|child| glob_matches(pattern, child.path().name()));
@@ -165,7 +192,7 @@ impl ActorSelection {
                 let Some(next) = next else {
                     if !fanned_out {
                         // after a single match the recipient is below that match, not below the selection's anchor
-                        let missed = self.empty_ref(&anchor, &self.elements[start..]);
+                        let missed = self.empty_ref(&anchor, &self.elements[start..])?;
                         answer_not_found(&self.system, missed, msg.clone(), sender.clone(), false);
                     }
                     continue 'walks;
@@ -174,11 +201,32 @@ impl ActorSelection {
             }
             current.tell_any(msg.clone(), sender.clone());
         }
+        Ok(())
+    }
+
+    /// The `tracing` warning of `tell` for the error that [`ActorSelection::try_tell`] returns. Built only when sent, and
+    /// only if a subscriber wants it.
+    fn report_malformed_uid(&self, error: &NumberFormatError) {
+        tracing::warn!(
+            selection = %self.to_serialization_format(),
+            error = %error,
+            "actor selection with a malformed uid: the message is not delivered"
+        );
     }
 
     /// `selection.forward(msg)`: sends with the sender of the message the context is processing (`deadLetters` if it has none).
+    /// A malformed `#uid` is reported as with [`ActorSelection::tell`].
     pub fn forward(&self, msg: AnyMessage, context: &ActorContext) {
         self.tell_any(msg, Some(context.sender()));
+    }
+
+    /// Like [`ActorSelection::forward`], returning the error of a malformed `#uid` as [`ActorSelection::try_tell`] does.
+    pub fn try_forward(
+        &self,
+        msg: AnyMessage,
+        context: &ActorContext,
+    ) -> Result<(), NumberFormatError> {
+        self.try_tell_any(msg, Some(context.sender()))
     }
 
     fn parent_of(&self, actor: &ActorRef) -> Option<ActorRef> {
@@ -189,30 +237,43 @@ impl ActorSelection {
         actor.0.parent()
     }
 
-    fn child_of(&self, actor: &ActorRef, name: &str) -> Option<ActorRef> {
+    /// `getSingleChild`: `name#uid` reaches only that incarnation, uid 0 any. `Ok(None)` is a recipient that does not exist;
+    /// a uid that is no number is an error, whether or not the child exists (Q-REF-8).
+    fn child_of(
+        &self,
+        actor: &ActorRef,
+        name: &str,
+    ) -> Result<Option<ActorRef>, NumberFormatError> {
         if name == "deadLetters" && *actor == self.system.root_guardian() {
-            return Some(self.system.dead_letters.clone());
+            return Ok(Some(self.system.dead_letters.clone()));
         }
-        // `name#uid` (`getSingleChild`): only that incarnation; uid 0 is any. A uid that is no number matches nothing.
-        let (name, uid) = split_name_and_uid(name).ok()?;
-        let child = actor.0.single_child(name)?;
-        (uid == 0 || uid == child.path().uid()).then_some(child)
+        let (name, uid) = split_name_and_uid(name)?;
+        let found = actor.0.single_child(name);
+        Ok(found.filter(|child| uid == 0 || uid == child.path().uid()))
     }
 
-    /// The `EmptyLocalActorRef` of a miss: the anchor's path followed by every element that was to be walked from it.
-    fn empty_ref(&self, anchor: &ActorRef, elements: &[Element]) -> ActorRef {
-        let path = elements
-            .iter()
-            .fold(anchor.path().clone(), |path, element| {
-                let name = element.text();
-                // `path / name` reads a `#uid`
-                path.child(name).unwrap_or_else(|_| path.new_child(name, 0))
-            });
-        ActorRef(Arc::new_cyclic(|me| EmptyLocalActorRef {
+    /// The `EmptyLocalActorRef` of a miss: the anchor's path followed by every element that was to be walked from it. Like
+    /// `anchor.path / elements` it reads the `#uid` of each of them, so one that is no number is an error even though the miss
+    /// would have been a dead letter (Q-REF-8).
+    fn empty_ref(
+        &self,
+        anchor: &ActorRef,
+        elements: &[Element],
+    ) -> Result<ActorRef, NumberFormatError> {
+        let mut path = anchor.path().clone();
+        for element in elements {
+            let name = element.text();
+            path = match path.child(name) {
+                Ok(child) => child,
+                Err(ChildError::NumberFormat(error)) => return Err(error),
+                Err(ChildError::IllegalArgument(_)) => path.new_child(name, 0),
+            };
+        }
+        Ok(ActorRef(Arc::new_cyclic(|me| EmptyLocalActorRef {
             path,
             system: Arc::downgrade(&self.system),
             me: me.clone(),
-        }))
+        })))
     }
 }
 
