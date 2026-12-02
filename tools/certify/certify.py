@@ -208,13 +208,21 @@ def cmd_start(args, resuming=False):
     return 0
 
 
-def carried_rows(evidence, seen=None):
-    """The per-mutant rows (results.jsonl, appended after each mutant) of a run and of the chain of runs it resumed, oldest first; a later row of the same mutant wins."""
+def carried_rows(evidence, seen=None, problems=None):
+    """The per-mutant rows (results.jsonl, appended after each mutant) of a run and of the chain of runs it resumed, oldest first; a later row of the same mutant wins.
+    A broken chain (a cycle, or a run whose state.json is missing or unreadable) is described in `problems`: the rows found are still returned, but the report can never certify."""
     seen = seen if seen is not None else set()
-    if not evidence or evidence in seen:
+    problems = problems if problems is not None else []
+    if not evidence:
+        return []
+    if evidence in seen:
+        problems.append(f"resumed chain has a cycle at {evidence}")
         return []
     seen.add(evidence)
-    rows = carried_rows((load(os.path.join(evidence, "state.json")) or {}).get("resumed_from"), seen)
+    state = load(os.path.join(evidence, "state.json"))
+    if state is None:
+        problems.append(f"resumed chain broken: state.json missing or unreadable in {evidence}")
+    rows = carried_rows((state or {}).get("resumed_from"), seen, problems)
     try:
         with open(os.path.join(evidence, "results.jsonl")) as f:
             for line in f:
@@ -237,7 +245,8 @@ class Supervisor:
         self.current = None
         self.cancelled = False
         self.rows = []              # one per finished mutant in the campaign: name, outcome, line, family, time
-        self.carried = carried_rows(self.state.get("resumed_from"))   # rows recorded by the interrupted runs this one resumes; a re-run of the same mutant supersedes them
+        self.chain_problems = []
+        self.carried = carried_rows(self.state.get("resumed_from"), {evidence}, self.chain_problems)   # rows recorded by the interrupted runs this one resumes; a re-run of the same mutant supersedes them
         self.start_epoch = time.time()
 
     def set(self, **kw):
@@ -378,12 +387,14 @@ class Supervisor:
         carried = [row for row in {row["name"]: row for row in self.carried}.values() if row["name"] not in ran_now]   # latest result of each mutant of the resumed runs, unless re-run now
         merged = carried + self.rows                     # duplicates inside this run stay visible: the verdict rejects them
         smoke_ok = self.state.get("stages", {}).get("C") == "passed"
-        verdict = final_verdict(end_reason, engine_code, summary, merged, set(self.registry), smoke_ok)
+        verdict = final_verdict(end_reason, engine_code, summary, merged, set(self.registry), smoke_ok, self.chain_problems)
+        if self.cancelled and verdict == "CERTIFIED":
+            verdict = "CANCELLED"                          # the supervisor was told to stop: a verdict reached while stopping is never CERTIFIED
         wall = round(time.time() - self.start_epoch) if self.state.get("campaign_epoch") else 0
         data = {"verdict": verdict, "sha": self.state["sha"], "pekko": self.state["pekko"], "engine_id": self.state["engine_id"], "rustc": self.state["rustc"],
                 "worktree": self.wt, "total_mutants": total, "counts_this_run": counts, "reused_fresh_detected": reused, "not_run": not_run,
                 "smoke_ok": smoke_ok, "engine_exit": engine_code, "engine_summary": summary, "smoke": self.state.get("smoke"), "failure": self.state.get("failure") or self.state.get("abort_reason"),
-                "duration_seconds_campaign": wall, "durations_by_family": durations(self.rows), "resumed_from": self.state.get("resumed_from"),
+                "duration_seconds_campaign": wall, "durations_by_family": durations(self.rows), "resumed_from": self.state.get("resumed_from"), "chain_problems": self.chain_problems,
                 "reused_provenance": ("checkpoints of an earlier run with the same sha, engine identity and worktree: " + str(self.state.get("resumed_from"))) if reused else "none",
                 "logs": {"supervisor": "supervisor.log", "engine": "engine.log", "per_mutant": "engine-run/<mutant>.log", "stages": "stage-b-*.log, smoke/*.log"},
                 "errors": [r for r in merged if r["outcome"] != "DETECTED"][:50],
