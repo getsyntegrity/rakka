@@ -470,7 +470,7 @@ AC-IO-009.3	IO	classic	AC-IO-1	20	extracted	pending	actor-tests/src/test/scala/o
 AC-IO-009.4	IO	classic	AC-IO-1	20	extracted	pending	actor-tests/src/test/scala/org/apache/pekko/io/dns/internal/TcpDnsClientSpec.scala:61-160	casos rust-anything contra Pekko 2.0.0 (		docs/inventory/contracts/classic-io-ser.md
 AC-IO-009.5	IO	classic	AC-IO-1	20	extracted	pending	actor-tests/src/test/scala/org/apache/pekko/io/dns/internal/DomainNameSpec.scala:33-65 ;…	casos rust-anything contra Pekko 2.0.0 (		docs/inventory/contracts/classic-io-ser.md
 AC-IO-009.6	IO	classic	AC-IO-1	20	extracted	pending	actor-tests/src/test/scala/org/apache/pekko/io/dns/internal/ResolvConfParserSpec.scala:27-70	casos rust-anything contra Pekko 2.0.0 (	Q-IO-6	docs/inventory/contracts/classic-io-ser.md
-AC-IO-009.7	IO	classic	AC-IO-1	20	extracted	pending	actor-tests/src/test/scala/org/apache/pekko/io/dns/IdGeneratorSpec.scala:26-38	casos rust-anything contra Pekko 2.0.0 (		docs/inventory/contracts/classic-io-ser.md
+AC-IO-009.7	IO	classic	AC-IO-1	20	extracted	partial	actor-tests/src/test/scala/org/apache/pekko/io/dns/IdGeneratorSpec.scala:26-38	casos rust-anything contra Pekko 2.0.0 (	Q-IO-7	docs/inventory/contracts/classic-io-ser.md
 AC-IO-009.8	IO	classic	AC-IO-2	21	extracted	pending	actor-tests/src/test/scala/org/apache/pekko/io/dns/internal/AsyncDnsManagerSpec.scala:23-48	casos rust-anything contra Pekko 2.0.0 (	Q-IO-4	docs/inventory/contracts/classic-io-ser.md
 AC-IO-010	IO	classic	AC-IO-2	21	extracted	pending	derivada del código	casos rust-anything contra Pekko 2.0.0 (	Q-IO-3	docs/inventory/contracts/classic-io-ser.md
 AC-IO-011	IO	classic	AC-IO-2	21	extracted	pending	derivada del código	casos rust-anything contra Pekko 2.0.0 (	Q-IO-1	docs/inventory/contracts/classic-io-ser.md
