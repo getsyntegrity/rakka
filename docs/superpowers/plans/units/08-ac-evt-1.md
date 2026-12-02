@@ -1,12 +1,12 @@
 # Spec 08 — AC-EVT (1/1)
 
-**Estado:** pendiente de decisiones propuestas. **Filas:** 21. **Tareas:** 4 (máximo 5). **Ejecutar con:** `superpowers:test-driven-development` por comportamiento y `superpowers:verification-before-completion` al cerrar.
+**Estado:** pendiente de decisiones propuestas. **Filas:** 20. **Tareas:** 4 (máximo 5). **Ejecutar con:** `superpowers:test-driven-development` por comportamiento y `superpowers:verification-before-completion` al cerrar.
 
 ## Alcance y exclusiones
 
 Entra: las filas listadas en la tabla de trazabilidad (inventario `docs/inventory/actor-classic.tsv`). Exclusiones: ninguna fila se excluye; lo que no figura acá pertenece a otra spec (ver `docs/implementation-order.md`). Una exclusión sólo puede venir de una autorización explícita del Owner registrada en `docs/decisions.md`.
 
-Filas ya `done` en esta unidad (no se reabren): AC-EVT-004, AC-EVT-013.1.
+Filas ya `done` en esta unidad (no se reabren): AC-EVT-002, AC-EVT-004, AC-EVT-013.1.
 
 Filas retiradas en Pekko 2.0.0 (`removed_upstream`; no se implementan ni cuentan como `done`): AC-EVT-021.
 
@@ -37,34 +37,34 @@ casos rust-anything contra Pekko 2.0.0 (JDK 17) con `oracle/` y `tools/parity/` 
 
 ### Tarea 1: Contrato EventBus: subscribe/unsubscribe/publish con resultado booleano (+5 filas)
 
-Filas: AC-EVT-001, AC-EVT-002, AC-EVT-003, AC-EVT-005, AC-EVT-006, AC-EVT-007. Contratos y aserciones: `docs/inventory/contracts/classic-system.md` (bloque de cada fila; sección **Aserciones**).
+Filas: AC-EVT-001, AC-EVT-003, AC-EVT-005, AC-EVT-006, AC-EVT-007, AC-EVT-008. Contratos y aserciones: `docs/inventory/contracts/classic-system.md` (bloque de cada fila; sección **Aserciones**).
 
 1. **RED:** por cada aserción `A#` de las filas, escribir el test que la expresa con la interfaz pública y observar que falla por la razón correcta; guardar comando y salida del fallo en la descripción del PR.
 2. **GREEN:** el mínimo código de producción que lo hace pasar; guardar la salida verde.
 3. **REFACTOR:** con los tests en verde; sin cambiar comportamiento.
 4. Cada archivo Rust que traduzca un archivo de Pekko lleva el encabezado de `docs/upstream.md`.
 
-### Tarea 2: Tipos de dead letters: DeadLetter, SuppressedDeadLetter, Dropped, AllDeadLetters,… (+5 filas)
+### Tarea 2: DeadLetterListener: log de dead letters con límite (log-dead-letters), suspensión y… (+5 filas)
 
-Filas: AC-EVT-008, AC-EVT-009, AC-EVT-010, AC-EVT-011, AC-EVT-012, AC-EVT-013.2. Contratos y aserciones: `docs/inventory/contracts/classic-system.md` (bloque de cada fila; sección **Aserciones**).
-
-1. **RED:** por cada aserción `A#` de las filas, escribir el test que la expresa con la interfaz pública y observar que falla por la razón correcta; guardar comando y salida del fallo en la descripción del PR.
-2. **GREEN:** el mínimo código de producción que lo hace pasar; guardar la salida verde.
-3. **REFACTOR:** con los tests en verde; sin cambiar comportamiento.
-4. Cada archivo Rust que traduzca un archivo de Pekko lleva el encabezado de `docs/upstream.md`.
-
-### Tarea 3: LogSource y fábricas Logging.apply/getLogger/withMarker (obtención de adaptadores;… (+5 filas)
-
-Filas: AC-EVT-013.3, AC-EVT-014, AC-EVT-015, AC-EVT-016, AC-EVT-017, AC-EVT-018. Contratos y aserciones: `docs/inventory/contracts/classic-system.md` (bloque de cada fila; sección **Aserciones**).
+Filas: AC-EVT-009, AC-EVT-010, AC-EVT-011, AC-EVT-012, AC-EVT-013.2, AC-EVT-013.3. Contratos y aserciones: `docs/inventory/contracts/classic-system.md` (bloque de cada fila; sección **Aserciones**).
 
 1. **RED:** por cada aserción `A#` de las filas, escribir el test que la expresa con la interfaz pública y observar que falla por la razón correcta; guardar comando y salida del fallo en la descripción del PR.
 2. **GREEN:** el mínimo código de producción que lo hace pasar; guardar la salida verde.
 3. **REFACTOR:** con los tests en verde; sin cambiar comportamiento.
 4. Cada archivo Rust que traduzca un archivo de Pekko lleva el encabezado de `docs/upstream.md`.
 
-### Tarea 4: LoggingReceive (decora receive con log Debug; activable por debug.receive) (+2 filas)
+### Tarea 3: DiagnosticLoggingAdapter (MDC) y DiagnosticActorLogging (+5 filas)
 
-Filas: AC-EVT-019, AC-EVT-020, AC-EVT-022. Contratos y aserciones: `docs/inventory/contracts/classic-system.md` (bloque de cada fila; sección **Aserciones**).
+Filas: AC-EVT-014, AC-EVT-015, AC-EVT-016, AC-EVT-017, AC-EVT-018, AC-EVT-019. Contratos y aserciones: `docs/inventory/contracts/classic-system.md` (bloque de cada fila; sección **Aserciones**).
+
+1. **RED:** por cada aserción `A#` de las filas, escribir el test que la expresa con la interfaz pública y observar que falla por la razón correcta; guardar comando y salida del fallo en la descripción del PR.
+2. **GREEN:** el mínimo código de producción que lo hace pasar; guardar la salida verde.
+3. **REFACTOR:** con los tests en verde; sin cambiar comportamiento.
+4. Cada archivo Rust que traduzca un archivo de Pekko lleva el encabezado de `docs/upstream.md`.
+
+### Tarea 4: LoggerMailbox (vacía la cola de logs al cerrar) (+1 filas)
+
+Filas: AC-EVT-020, AC-EVT-022. Contratos y aserciones: `docs/inventory/contracts/classic-system.md` (bloque de cada fila; sección **Aserciones**).
 
 1. **RED:** por cada aserción `A#` de las filas, escribir el test que la expresa con la interfaz pública y observar que falla por la razón correcta; guardar comando y salida del fallo en la descripción del PR.
 2. **GREEN:** el mínimo código de producción que lo hace pasar; guardar la salida verde.
@@ -76,7 +76,6 @@ Filas: AC-EVT-019, AC-EVT-020, AC-EVT-022. Contratos y aserciones: `docs/invento
 | Fila | Comportamiento | Equivalente Rust propuesto | Validación (fuente) | Decisiones |
 |---|---|---|---|---|
 | AC-EVT-001 | Contrato EventBus: subscribe/unsubscribe/publish con resultado booleano | trait `EventBus { type Event; type Classifier; type Subscriber; }` | actor-tests/src/test/scala/org/apache/pekko/event/EventBusSpec.scala:61-159 | - |
-| AC-EVT-002 | LookupClassification | `HashMap<Classifier, BTreeSet<Subscriber>>` | actor-tests/src/test/scala/org/apache/pekko/event/EventBusSpec.scala:331-360 | - |
 | AC-EVT-003 | SubchannelClassification (jerarquía de clasificadores) | índice de subclasificación sobre `EventClass` (ver Q-X-6) | actor-tests/src/test/scala/org/apache/pekko/event/EventStreamSpec.scala:172-319 | Q-X-6 |
 | AC-EVT-005 | ManagedActorClassification (desuscripción automática al morir el suscriptor) y… | actor unsubscriber interno + mapa `ActorRef -> BTreeSet<ActorRef>` | actor-tests/src/test/scala/org/apache/pekko/event/EventBusSpec.scala:179-297 | Q-X-4 |
 | AC-EVT-006 | EventStream: subscribe por clase, unsubscribe, publish; null →… | `EventStream` con suscripciones por `EventClass`/`TypeId` (Q-X-6) | actor-tests/src/test/scala/org/apache/pekko/event/EventStreamSpec.scala:108-135 | Q-EVT-1, Q-REF-12, Q-X-6 |
