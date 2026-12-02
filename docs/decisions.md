@@ -2880,7 +2880,7 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Filas afectadas:** AC-SCH-008.1
 - **Unidades afectadas:** SCH
 - **Origen:** classic-dispatch
-- **Respuesta del Owner:** ACCEPTED opción (a): Rakka rechaza ticks-per-wheel <= 0 (0, i32::MIN y cualquier negativo) durante la validación de la configuración, antes de construir la rueda o arrancar el hilo del timer; divergencia respecto de Pekko 2.0.0 autorizada. Sin conversión silenciosa; el error nombra la clave y el valor; demás validaciones de Pekko intactas. AC-SCH-015 no se implementa como solución a esta configuración. (Owner (instrucción en la sesión), 2026-12-02)
+- **Respuesta del Owner:** Opción (a): se rechaza ticks-per-wheel <= 0 durante la validación de la configuración, antes de construir la rueda o iniciar el hilo del temporizador. Divergencia de Pekko 2.0.0 explícitamente autorizada por el Owner (Pekko acepta 0 e Int.MinValue y falla después en el hilo temporizador con ArrayIndexOutOfBoundsException, evidencia del oráculo en slices/logs/p12a-pr2-broken-wheel-oracle.txt). El error nombra la clave y el valor; no hay conversión silenciosa. Las grabaciones originales de Pekko se conservan y se distinguen como diferencia aprobada. (Owner (instrucción en la sesión), 2026-12-02)
 
 ### Q-SCH-7 — Scheduler: `shutdown-timeout` negativo
 
@@ -2891,7 +2891,7 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Filas afectadas:** AC-SCH-008.1,AC-SCH-014
 - **Unidades afectadas:** SCH
 - **Origen:** classic-dispatch
-- **Respuesta del Owner:** ACCEPTED: Rakka rechaza shutdown-timeout negativo durante la validación de la configuración (Pekko lo conserva y falla en close()); adaptación independiente de Q-SCH-6 y divergencia autorizada; sin recorte a cero; el error nombra la clave y el valor; los valores válidos no cambian. (Owner (instrucción en la sesión), 2026-12-02)
+- **Respuesta del Owner:** Se rechaza un shutdown-timeout negativo durante la validación de la configuración. Adaptación independiente de Q-SCH-6, explícitamente autorizada por el Owner (Pekko lo acepta y close() falla después con TimeoutException 'Future timed out after [-1000 milliseconds]'). El error nombra la clave y el valor; no hay conversión silenciosa. (Owner (instrucción en la sesión), 2026-12-02)
 
 ### Q-SER-1 — Resolución de bindings y manifests sin jerarquía de clases JVM
 
