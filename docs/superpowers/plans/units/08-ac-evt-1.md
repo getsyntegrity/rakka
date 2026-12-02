@@ -76,7 +76,7 @@ Filas: AC-EVT-019, AC-EVT-020, AC-EVT-022. Contratos y aserciones: `docs/invento
 | Fila | Comportamiento | Equivalente Rust propuesto | Validación (fuente) | Decisiones |
 |---|---|---|---|---|
 | AC-EVT-001 | Contrato EventBus: subscribe/unsubscribe/publish con resultado booleano | trait `EventBus { type Event; type Classifier; type Subscriber; }` | actor-tests/src/test/scala/org/apache/pekko/event/EventBusSpec.scala:61-159 | - |
-| AC-EVT-002 | LookupClassification | `HashMap<Classifier, BTreeSet<Subscriber>>` | actor-tests/src/test/scala/org/apache/pekko/event/EventBusSpec.scala:331-360 | - |
+| AC-EVT-002 | LookupClassification | `HashMap<Classifier, BTreeSet<Subscriber>>` | actor-tests/src/test/scala/org/apache/pekko/event/EventBusSpec.scala:331-360 | Q-UTIL-10 |
 | AC-EVT-003 | SubchannelClassification (jerarquía de clasificadores) | índice de subclasificación sobre `EventClass` (ver Q-X-6) | actor-tests/src/test/scala/org/apache/pekko/event/EventStreamSpec.scala:172-319 | Q-X-6 |
 | AC-EVT-005 | ManagedActorClassification (desuscripción automática al morir el suscriptor) y… | actor unsubscriber interno + mapa `ActorRef -> BTreeSet<ActorRef>` | actor-tests/src/test/scala/org/apache/pekko/event/EventBusSpec.scala:179-297 | Q-X-4 |
 | AC-EVT-006 | EventStream: subscribe por clase, unsubscribe, publish; null →… | `EventStream` con suscripciones por `EventClass`/`TypeId` (Q-X-6) | actor-tests/src/test/scala/org/apache/pekko/event/EventStreamSpec.scala:108-135 | Q-EVT-1, Q-REF-12, Q-X-6 |

@@ -4,7 +4,10 @@
 //! The generic bus contract is [`EventBus`].
 
 mod bus;
-pub use bus::{EventBus, ScanningBus, ScanningClassification, compare_actor_subscribers};
+pub use bus::{
+    EventBus, LookupBus, LookupClassification, ScanningBus, ScanningClassification,
+    compare_actor_subscribers,
+};
 
 mod logging;
 pub(crate) mod unhandled_forwarder;

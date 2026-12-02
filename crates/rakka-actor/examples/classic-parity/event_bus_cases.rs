@@ -6,7 +6,9 @@ use std::cmp::Ordering;
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex, Weak};
 
-use rakka_actor::event::{EventBus, ScanningBus, ScanningClassification};
+use rakka_actor::event::{
+    EventBus, LookupBus, LookupClassification, ScanningBus, ScanningClassification,
+};
 
 const ORACLE_IDS: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -100,12 +102,72 @@ fn answers(script: &str) -> String {
     answers.join(" | ")
 }
 
+/// `LookupClassification` (`EL-` ids): an event is classified by the text before its colon.
+#[derive(Default)]
+struct Colons {
+    deliveries: Mutex<Vec<String>>,
+}
+
+impl LookupClassification for Colons {
+    type Event = String;
+    type Classifier = String;
+    type Subscriber = String;
+
+    fn map_size(&self) -> usize {
+        32
+    }
+
+    fn compare_subscribers(&self, a: &String, b: &String) -> Ordering {
+        a.split('#').next().cmp(&b.split('#').next())
+    }
+
+    fn classify(&self, event: &String) -> String {
+        event.split(':').next().unwrap_or_default().to_owned()
+    }
+
+    fn publish_to(&self, event: &String, subscriber: &String) {
+        let delivery = format!("{subscriber}<-{event}");
+        self.deliveries.lock().unwrap().push(delivery);
+    }
+}
+
+fn lookup_answers(script: &str) -> String {
+    let bus = LookupBus::new(Colons::default());
+    let deliveries = &bus.classification().deliveries;
+    let answers: Vec<String> = script
+        .split("; ")
+        .map(|op| {
+            let word: Vec<String> = op.split(' ').map(str::to_owned).collect();
+            deliveries.lock().unwrap().clear();
+            match word[0].as_str() {
+                "sub" => bus.subscribe(word[1].clone(), word[2].clone()).to_string(),
+                "unsub" => bus.unsubscribe(&word[1], &word[2]).to_string(),
+                "unsuball" => {
+                    bus.unsubscribe_all(&word[1]);
+                    "()".to_owned()
+                }
+                "pub" => {
+                    bus.publish(&word[1]);
+                    format!("[{}]", deliveries.lock().unwrap().join(", "))
+                }
+                other => panic!("unknown op {other}"),
+            }
+        })
+        .collect();
+    answers.join(" | ")
+}
+
 pub fn rust_lines() -> Vec<(String, String)> {
     ORACLE_IDS
         .lines()
         .map(|id| {
             let (_, script) = id.split_once(' ').expect("<ID> <script>");
-            (id.to_owned(), format!("{id} -> {}", answers(script)))
+            let answers = if id.starts_with("EL-") {
+                lookup_answers(script)
+            } else {
+                answers(script)
+            };
+            (id.to_owned(), format!("{id} -> {answers}"))
         })
         .collect()
 }
