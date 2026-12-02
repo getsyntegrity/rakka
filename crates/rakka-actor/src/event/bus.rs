@@ -230,5 +230,8 @@ impl<C: ScanningClassification> EventBus for ScanningBus<C> {
     }
 }
 
+mod lookup;
+pub use lookup::{LookupBus, LookupClassification};
+
 #[cfg(test)]
 mod tests;

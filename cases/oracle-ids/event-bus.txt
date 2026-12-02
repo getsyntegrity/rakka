@@ -25,3 +25,7 @@ EB-24 sub a k; sub b k; sub c k; sub e k; on a unsub c k & unsub b k & sub d k; 
 EB-25 sub a k; sub b k; on a unsub b k & sub c k; pub k; pub k
 EB-26 sub a k; sub b k; sub d k; on a unsuball b & sub c k & unsuball d & sub e k; pub k; pub k
 EB-27 sub a k; sub b k; sub d k; on a unsub b k; on b sub c k; pub k; pub k
+EL-01 sub s k; unsub s k; unsub t k; sub s k; sub s k; unsub s k; sub s k; unsub s k; unsub s k
+EL-03 sub s3 k; sub s1 k; sub s2 k; sub other j; pub k:1; pub j
+EL-04 sub s k; sub s j; sub t k; unsuball s; pub k; pub j; unsub s k; sub s k
+EL-05 sub s#1 k; sub s#2 k; sub s#2 j; pub k; unsub s#3 k; unsub s#3 k; pub k

@@ -2848,3 +2848,7 @@ eb-0024	event-bus	EB-24 sub a k; sub b k; sub c k; sub e k; on a unsub c k & uns
 eb-0025	event-bus	EB-25 sub a k; sub b k; on a unsub b k & sub c k; pub k; pub k
 eb-0026	event-bus	EB-26 sub a k; sub b k; sub d k; on a unsuball b & sub c k & unsuball d & sub e k; pub k; pub k
 eb-0027	event-bus	EB-27 sub a k; sub b k; sub d k; on a unsub b k; on b sub c k; pub k; pub k
+eb-0028	event-bus	EL-01 sub s k; unsub s k; unsub t k; sub s k; sub s k; unsub s k; sub s k; unsub s k; unsub s k
+eb-0030	event-bus	EL-03 sub s3 k; sub s1 k; sub s2 k; sub other j; pub k:1; pub j
+eb-0031	event-bus	EL-04 sub s k; sub s j; sub t k; unsuball s; pub k; pub j; unsub s k; sub s k
+eb-0032	event-bus	EL-05 sub s#1 k; sub s#2 k; sub s#2 j; pub k; unsub s#3 k; unsub s#3 k; pub k
