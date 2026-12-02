@@ -3816,3 +3816,16 @@ si-config-mailboxes	scenario-silent	AC-MBX-004,AC-MBX-013,AC-MBX-014	cited
 si-required-queue	scenario-silent	AC-MBX-013,AC-MBX-014	cited
 si-provider	scenario-silent	AC-CFG-008,AC-CFG-016	cited
 si-deploy-dispatcher	scenario-silent	AC-DSP-004,AC-DSP-007,AC-SYS-016	cited
+ml-0001	oracle-marker-logging	AC-EVT-015	cited
+ml-0002	oracle-marker-logging	AC-EVT-015	cited
+ml-0003	oracle-marker-logging	AC-EVT-015	cited
+ml-0004	oracle-marker-logging	AC-EVT-015	cited
+ml-0005	oracle-marker-logging	AC-EVT-015	cited
+ml-0006	oracle-marker-logging	AC-EVT-015	cited
+ml-0007	oracle-marker-logging	AC-EVT-015	cited
+ml-0008	oracle-marker-logging	AC-EVT-015	cited
+ml-0009	oracle-marker-logging	AC-EVT-015	cited
+ml-0010	oracle-marker-logging	AC-EVT-015	cited
+ml-0011	oracle-marker-logging	AC-EVT-015	cited
+ml-0012	oracle-marker-logging	AC-EVT-015	cited
+ml-0013	oracle-marker-logging	AC-EVT-015	cited

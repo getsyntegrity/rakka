@@ -80,6 +80,9 @@ public final class Cli {
       case "logging-adapter-ids" -> System.out.print(String.join("\n", LoggingAdapterOracle.ids()) + "\n");
       case "logging-adapter-all" -> LoggingAdapterOracle.ids().forEach(id -> System.out.println(LoggingAdapterOracle.line(id)));
       case "logging-adapter-case" -> System.out.println(LoggingAdapterOracle.line(oneLine()));
+      case "marker-logging-ids" -> System.out.print(String.join("\n", MarkerLoggingOracle.ids()) + "\n");
+      case "marker-logging-all" -> { MarkerLoggingOracle.ids().forEach(id -> System.out.println(MarkerLoggingOracle.line(id))); System.out.flush(); System.exit(0); }
+      case "marker-logging-case" -> { System.out.println(MarkerLoggingOracle.line(oneLine())); System.out.flush(); System.exit(0); }
       case "config-hocon-ids" -> System.out.print(String.join("\n", ConfigHoconOracle.ids()) + "\n");
       case "config-hocon-all" -> ConfigHoconOracle.ids().forEach(id -> System.out.println(ConfigHoconOracle.line(id)));
       case "config-hocon-case" -> System.out.println(ConfigHoconOracle.line(oneLine()));

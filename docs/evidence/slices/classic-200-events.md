@@ -102,3 +102,15 @@ Not touched: system messages sent to an empty ref (`watch` of a missed selection
 
 AC-CELL-011: done (independent review: PASS); its other clauses are in `classic-s100-dead-letters.md`.
 AC-REF-016: partial (Q-EVT-9, Q-REF-7). AC-REF-014: partial (Q-REF-8, Q-REF-9, Q-REF-11; A11).
+
+### AC-EVT-015: partial (markers)
+
+| Clause | Pekko | Rakka | Test / recorded case |
+|---|---|---|---|
+| `LogMarker(name, properties)` text, `Security` = `SECURITY` | `Logging.scala:1700-1735` | `event/marker.rs` `LogMarker` | `event::marker::tests`; `ml-0011`, `ml-0012`, `ml-0001` |
+| `ActorLogMarker.deadLetter` | `ActorLogMarker.scala:24-34` | `actor_log_marker_dead_letter` | `ml-0013` |
+| Marker methods per level, error with cause, `{}` formatting, level per marker | `Logging.scala:1751-1766` | `MarkerLoggingAdapter` | `ml-0001`-`ml-0010`; RED: `cargo test -p rakka-actor --lib event::marker` (E0433 `LogMarker` not found), recorded test RED `no recorded marker-logging-case cases` |
+
+Missing: publication of `Info3`/`Error` events (needs AC-EVT-012 `LogEvent` and AC-EVT-013.2 `BusLogging`), and the use by
+the `DeadLetterListener` (AC-EVT-009). Difference without a decision: properties are text; a Scala `Map` of more than four
+entries prints in hash order, a `LogMarker` here in insertion order.

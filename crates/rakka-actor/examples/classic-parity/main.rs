@@ -29,6 +29,7 @@ mod lifecycle_context_cases;
 mod lifecycle_system_cases;
 mod logging_adapter_cases;
 mod mailbox_cases;
+mod marker_logging_cases;
 mod path_address_cases;
 mod path_case;
 mod provider_selection_cases;
@@ -237,6 +238,10 @@ fn main() -> ExitCode {
         "logging-adapter-ids" => print_ids(&mut out, logging_adapter_cases::rust_lines()),
         "logging-adapter-case" => {
             return oracle_case(&mut out, &input, logging_adapter_cases::rust_lines());
+        }
+        "marker-logging-ids" => print_ids(&mut out, marker_logging_cases::rust_lines()),
+        "marker-logging-case" => {
+            return oracle_case(&mut out, &input, marker_logging_cases::rust_lines());
         }
         "provider-selection-ids" => print_ids(&mut out, provider_selection_cases::rust_lines()),
         "provider-selection-all" => {

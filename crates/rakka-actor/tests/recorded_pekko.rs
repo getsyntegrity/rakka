@@ -45,6 +45,8 @@ mod lifecycle_system_cases;
 mod logging_adapter_cases;
 #[path = "../examples/classic-parity/mailbox_cases.rs"]
 mod mailbox_cases;
+#[path = "../examples/classic-parity/marker_logging_cases.rs"]
+mod marker_logging_cases;
 #[path = "../examples/classic-parity/path_address_cases.rs"]
 mod path_address_cases;
 #[path = "../examples/classic-parity/path_case.rs"]
@@ -534,6 +536,16 @@ fn recorded_logging_adapter_cases_match_pekko() {
         "logging-adapter-case",
         "logging-adapter.txt",
         logging_adapter_cases::rust_lines(),
+        Vec::new(),
+    );
+}
+
+#[test]
+fn recorded_marker_logging_cases_match_pekko() {
+    oracle_family_matches_pekko(
+        "marker-logging-case",
+        "marker-logging.txt",
+        marker_logging_cases::rust_lines(),
         Vec::new(),
     );
 }
