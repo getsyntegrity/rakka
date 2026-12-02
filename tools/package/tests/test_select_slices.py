@@ -166,18 +166,12 @@ class SelectSlices(unittest.TestCase):
 
     def test_json_schema_is_stable(self):
         data, _ = Repo(self).row("AC-X-001").row("AC-X-002", impl="done").selected()
-        self.assertEqual(["excluded", "schema", "size_check", "slices"], sorted(data))
+        self.assertEqual(["excluded", "max_rows", "schema", "size_check", "slices"], sorted(data))
         self.assertEqual(1, data["schema"])
         self.assertEqual(["counts", "rows"], sorted(data["excluded"]))
         self.assertEqual(["id", "module", "rows", "unit", "wave"], sorted(data["slices"][0]))
         self.assertEqual(["dependencies", "evidence", "row"], sorted(data["slices"][0]["rows"][0]))
         self.assertEqual({"done": 1}, data["excluded"]["counts"])
-
-    def test_rows_in_a_dependency_cycle_stay_excluded(self):
-        repo = Repo(self).row("AC-X-001", depends="AC-X-002").row("AC-X-002", depends="AC-X-001")
-        data, slices = repo.selected()
-        self.assertEqual([], slices)
-        self.assertEqual(["unsatisfied_dependency:AC-X-002"], data["excluded"]["rows"]["AC-X-001"])
 
     def test_rows_are_grouped_by_unit_and_module_without_duplicates(self):
         repo = Repo(self, {"P01": (0, []), "P02": (0, [])}).row("AC-X-002").row("AC-X-001").row("AT-X-001").row("AC-Y-001", unit="P02")
@@ -205,6 +199,87 @@ class SelectSlices(unittest.TestCase):
     def test_decision_alias_maps_to_the_register_id(self):
         repo = Repo(self).decision("Q-X-1", "accepted").row("AC-X-001", decisions="Q-CFG-1")
         self.assertEqual([["AC-X-001"]], repo.selected()[1])
+
+    def test_cycle_is_selected_only_as_one_slice_when_every_member_is_selectable(self):
+        repo = Repo(self).row("AC-X-001", depends="AC-X-002").row("AC-X-002", depends="AC-X-001")
+        data, slices = repo.selected()
+        self.assertEqual([["AC-X-001", "AC-X-002"]], slices)
+        self.assertIn("cycle", json.dumps(data["slices"][0]["rows"][0]["dependencies"]))
+
+    def test_cycle_with_an_unselectable_member_excludes_all_members(self):
+        repo = Repo(self).decision("Q-X-1", "proposed").row("AC-X-001", depends="AC-X-002").row("AC-X-002", depends="AC-X-001", decisions="Q-X-1")
+        data, slices = repo.selected()
+        self.assertEqual([], slices)
+        self.assertEqual(["cycle_member_excluded:AC-X-002"], data["excluded"]["rows"]["AC-X-001"])
+
+    def test_cycle_larger_than_max_rows_is_excluded(self):
+        repo = Repo(self).row("AC-X-001", depends="AC-X-002").row("AC-X-002", depends="AC-X-001")
+        data, slices = repo.selected("--max-rows", "1")
+        self.assertEqual([], slices)
+        self.assertEqual(["cycle_too_large"], data["excluded"]["rows"]["AC-X-001"])
+
+    def test_cycle_member_with_unsatisfied_outside_dependency_excludes_the_cycle(self):
+        repo = Repo(self).row("AC-X-000", impl="partial", evidence="-").row("AC-X-001", depends="AC-X-002").row("AC-X-002", depends="AC-X-001, AC-X-000")
+        data, slices = repo.selected()
+        self.assertEqual([], slices)
+        self.assertEqual(["unsatisfied_dependency:AC-X-000"], data["excluded"]["rows"]["AC-X-002"])
+        self.assertEqual(["cycle_member_excluded:AC-X-002"], data["excluded"]["rows"]["AC-X-001"])
+
+    def test_max_rows_groups_by_unit_and_never_mixes_units(self):
+        repo = Repo(self, {"P01": (0, []), "P02": (0, [])})
+        for n in range(1, 6):
+            repo.row(f"AC-X-00{n}")
+        repo.row("AC-Y-001", unit="P02")
+        data, slices = repo.selected("--max-rows", "2")
+        self.assertEqual([["AC-X-001", "AC-X-002"], ["AC-X-003", "AC-X-004"], ["AC-X-005"], ["AC-Y-001"]], slices)
+        self.assertEqual(["P01", "P01", "P01", "P02"], [s["unit"] for s in data["slices"]])
+
+    def test_default_max_rows_is_three(self):
+        repo = Repo(self)
+        for n in range(1, 6):
+            repo.row(f"AC-X-00{n}")
+        self.assertEqual([3, 2], [len(s) for s in repo.selected()[1]])
+
+    def test_no_duplicate_rows_across_slices(self):
+        repo = Repo(self).row("AC-X-001", depends="AC-X-002").row("AC-X-002", depends="AC-X-001")
+        for n in range(3, 9):
+            repo.row(f"AC-X-00{n}")
+        _, slices = repo.selected("--max-rows", "2")
+        flat = [r for s in slices for r in s]
+        self.assertEqual(len(flat), len(set(flat)))
+        self.assertEqual(8, len(flat))
+
+    def test_explain_lists_every_failing_reason_and_selected_rows_say_so(self):
+        repo = Repo(self).decision("Q-X-1", "proposed").row("AC-X-001", evidence="-", decisions="Q-X-1").row("AC-X-002")
+        text = repo.run("--explain", "AC-X-001")
+        self.assertIn("AC-X-001: excluded", text)
+        self.assertIn("open_decision:Q-X-1", text)
+        self.assertIn("missing_evidence", text)
+        self.assertIn("AC-X-002: selectable", repo.run("--explain", "AC-X-002"))
+        repo.run("--explain", "AC-NOPE-1")
+        self.assertNotEqual(0, repo.returncode)
+
+    def test_self_reference_alone_is_unsatisfied(self):
+        data, slices = Repo(self).row("AC-X-001", depends="AC-X-001").selected()
+        self.assertEqual([], slices)
+        self.assertEqual(["unsatisfied_dependency:AC-X-001"], data["excluded"]["rows"]["AC-X-001"])
+
+    def test_empty_tokens_repeated_separators_and_spaces_are_ignored(self):
+        repo = Repo(self).row("AC-X-001", impl="done").row("AC-X-002", impl="done").row("AC-X-003", depends=" AC-X-001 ,, ;AC-X-002 ; ")
+        self.assertEqual([["AC-X-003"]], repo.selected()[1])
+
+    def test_lowercase_row_id_is_an_unparsed_token(self):
+        data, _ = Repo(self).row("AC-X-001", impl="done").row("AC-X-002", depends="ac-x-001").selected()
+        self.assertEqual(["unparsed_dependency:ac-x-001"], data["excluded"]["rows"]["AC-X-002"])
+
+    def test_decomposed_parent_reference_is_satisfied_when_all_children_are_done(self):
+        repo = Repo(self).row("AC-X-001.1", impl="done").row("AC-X-001.2", impl="done").row("AC-X-002", depends="AC-X-001")
+        self.assertEqual([["AC-X-002"]], repo.selected()[1])
+
+    def test_dependency_state_is_reported_per_row(self):
+        repo = Repo(self).row("AC-X-001", impl="done").row("AC-X-002", depends="AC-X-001")
+        data, _ = repo.selected()
+        self.assertEqual([{"row": "AC-X-001", "state": "done"}], data["slices"][0]["rows"][0]["dependencies"])
 
 
 if __name__ == "__main__":
