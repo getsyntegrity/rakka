@@ -25,3 +25,7 @@
 {"name": "eb-0025", "args": ["event-bus-case"], "stdin": "EB-25 sub a k; sub b k; on a unsub b k & sub c k; pub k; pub k"}
 {"name": "eb-0026", "args": ["event-bus-case"], "stdin": "EB-26 sub a k; sub b k; sub d k; on a unsuball b & sub c k & unsuball d & sub e k; pub k; pub k"}
 {"name": "eb-0027", "args": ["event-bus-case"], "stdin": "EB-27 sub a k; sub b k; sub d k; on a unsub b k; on b sub c k; pub k; pub k"}
+{"name": "eb-0028", "args": ["event-bus-case"], "stdin": "EL-01 sub s k; unsub s k; unsub t k; sub s k; sub s k; unsub s k; sub s k; unsub s k; unsub s k"}
+{"name": "eb-0030", "args": ["event-bus-case"], "stdin": "EL-03 sub s3 k; sub s1 k; sub s2 k; sub other j; pub k:1; pub j"}
+{"name": "eb-0031", "args": ["event-bus-case"], "stdin": "EL-04 sub s k; sub s j; sub t k; unsuball s; pub k; pub j; unsub s k; sub s k"}
+{"name": "eb-0032", "args": ["event-bus-case"], "stdin": "EL-05 sub s#1 k; sub s#2 k; sub s#2 j; pub k; unsub s#3 k; unsub s#3 k; pub k"}

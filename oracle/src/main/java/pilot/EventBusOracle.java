@@ -1,6 +1,7 @@
 package pilot;
 
 import java.util.*;
+import org.apache.pekko.event.japi.LookupEventBus;
 import org.apache.pekko.event.japi.ScanningEventBus;
 
 /**
@@ -44,7 +45,22 @@ final class EventBusOracle {
     "EB-25 sub a k; sub b k; on a unsub b k & sub c k; pub k; pub k",
     "EB-26 sub a k; sub b k; sub d k; on a unsuball b & sub c k & unsuball d & sub e k; pub k; pub k",
     "EB-27 sub a k; sub b k; sub d k; on a unsub b k; on b sub c k; pub k; pub k",
+    // LookupClassification (EL-): an event is classified by the text before its colon
+    "EL-01 sub s k; unsub s k; unsub t k; sub s k; sub s k; unsub s k; sub s k; unsub s k; unsub s k",
+    "EL-03 sub s3 k; sub s1 k; sub s2 k; sub other j; pub k:1; pub j",
+    "EL-04 sub s k; sub s j; sub t k; unsuball s; pub k; pub j; unsub s k; sub s k",
+    "EL-05 sub s#1 k; sub s#2 k; sub s#2 j; pub k; unsub s#3 k; unsub s#3 k; pub k",
   };
+
+  /** {@code LookupClassification}: the same scripts without {@code on}. */
+  private static final class Lookup extends LookupEventBus<String, String, String> {
+    final List<String> deliveries = new ArrayList<>();
+
+    @Override public int mapSize() { return 32; }
+    @Override public int compareSubscribers(String a, String b) { return a.split("#")[0].compareTo(b.split("#")[0]); }
+    @Override public String classify(String event) { return event.split(":", -1)[0]; }
+    @Override public void publish(String event, String subscriber) { deliveries.add(subscriber + "<-" + event); }
+  }
 
   private static final class Bus extends ScanningEventBus<String, String, String> {
     final List<String> deliveries = new ArrayList<>();
@@ -80,7 +96,25 @@ final class EventBusOracle {
 
   static List<String> ids() { return List.of(CASES); }
 
+  private static String lookupLine(String id) {
+    Lookup bus = new Lookup();
+    List<String> answers = new ArrayList<>();
+    for (String op : id.substring(id.indexOf(' ') + 1).split("; ")) {
+      String[] t = op.split(" ");
+      bus.deliveries.clear();
+      answers.add(switch (t[0]) {
+        case "sub" -> bus.subscribe(t[1], t[2]) + "";
+        case "unsub" -> bus.unsubscribe(t[1], t[2]) + "";
+        case "unsuball" -> { bus.unsubscribe(t[1]); yield "()"; }
+        case "pub" -> { bus.publish(t[1]); yield bus.deliveries.toString(); }
+        default -> throw new IllegalArgumentException(t[0]);
+      });
+    }
+    return id + " -> " + String.join(" | ", answers);
+  }
+
   static String line(String id) {
+    if (id.startsWith("EL-")) return lookupLine(id);
     Bus bus = new Bus();
     List<String> answers = new ArrayList<>();
     for (String op : id.substring(id.indexOf(' ') + 1).split("; ")) {
