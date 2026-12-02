@@ -26,7 +26,7 @@ Filas retiradas en Pekko 2.0.0 (`removed_upstream`; no se implementan ni cuentan
 Decisiones:
 
 - Bloqueantes: ninguna.
-- Propuestas aún sin decisión del Owner: `Q-EVT-10`, `Q-EVT-2`, `Q-EVT-5`, `Q-EVT-6`, `Q-EVT-7`, `Q-EVT-8`, `Q-EVT-9`, `Q-REF-12`.
+- Propuestas aún sin decisión del Owner: `Q-EVT-10`, `Q-EVT-2`, `Q-EVT-5`, `Q-EVT-6`, `Q-EVT-7`, `Q-EVT-8`, `Q-EVT-9`.
 - Regla: una fila con decisión abierta se implementa hasta donde el contrato no depende de ella y queda `partial`; nunca se cierra sobre una recomendación no aceptada.
 
 ## Estrategia de oráculo y procedencia
