@@ -22,31 +22,19 @@ fn creation_error(overrides: &str) -> CreateError {
     }
 }
 
+/// AC-SCH-008.1, and Q-SCH-6/Q-SCH-7 (the last three, accepted by the Owner): Pekko starts with those and ends with a broken
+/// scheduler (delayed tasks never run, or `close()` fails). Rakka refuses to start.
 #[test]
-fn a_ticks_per_wheel_that_is_not_a_power_of_two_stops_the_system_from_starting() {
-    let error = creation_error("pekko.scheduler.ticks-per-wheel = 3");
-    assert_eq!(error.simple_class_name(), "IllegalArgumentException");
-    assert_eq!(
-        error.message(),
-        "requirement failed: ticks-per-wheel must be a power of 2"
-    );
-}
-
-#[test]
-fn a_tick_duration_under_the_minimum_stops_the_system_from_starting() {
-    let error = creation_error("pekko.scheduler.tick-duration = 1ns");
-    assert_eq!(error.simple_class_name(), "IllegalArgumentException");
-    assert_eq!(
-        error.message(),
-        "requirement failed: minimum supported pekko.scheduler.tick-duration is 1ms"
-    );
-}
-
-/// Q-SCH-6 and Q-SCH-7 (accepted by the Owner): Pekko starts with these settings and ends with a scheduler that never runs a
-/// delayed task (0 and Int.MinValue) or whose `close()` fails (negative timeout). Rakka refuses to start.
-#[test]
-fn settings_that_leave_pekko_with_a_broken_scheduler_stop_the_system_from_starting() {
+fn invalid_scheduler_settings_stop_the_system_from_starting() {
     let cases = [
+        (
+            "pekko.scheduler.ticks-per-wheel = 3",
+            "requirement failed: ticks-per-wheel must be a power of 2",
+        ),
+        (
+            "pekko.scheduler.tick-duration = 1ns",
+            "requirement failed: minimum supported pekko.scheduler.tick-duration is 1ms",
+        ),
         (
             "pekko.scheduler.ticks-per-wheel = 0",
             "requirement failed: ticks-per-wheel must be greater than 0, but is [0]",

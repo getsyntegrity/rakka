@@ -250,10 +250,32 @@ mod tests {
         }
     }
 
-    /// The module was hidden from `dead_code` while it was not wired. It is wired now: nothing may hide unused code again.
+    /// True when an `allow(..)` or `expect(..)` attribute in `source` names `dead_code`, however it is spelled or spaced.
+    fn hides_dead_code(source: &str) -> bool {
+        let squeezed: String = source.split_whitespace().collect();
+        ["allow(", "expect("]
+            .iter()
+            .flat_map(|attribute| squeezed.split(attribute).skip(1))
+            .any(|rest| {
+                rest.split(')')
+                    .next()
+                    .is_some_and(|args| args.contains("dead_code"))
+            })
+    }
+
+    /// Nothing may hide unused code again: not in the module, among the declarations of `actor` or crate-wide.
     #[test]
     fn the_settings_do_not_hide_unused_code_from_the_compiler() {
-        let allowance = concat!("allow(", "dead_code)");
-        assert!(!include_str!("scheduler_settings.rs").contains(allowance));
+        assert!(hides_dead_code(
+            "#[cfg_attr(not(test), allow( unused ,\n dead_code ))]"
+        ));
+        assert!(!hides_dead_code("#[allow(unused_variables)] // dead_code"));
+        let module = include_str!("scheduler_settings.rs")
+            .split("#[cfg(test)]")
+            .next()
+            .unwrap();
+        for source in [module, include_str!("mod.rs"), include_str!("../lib.rs")] {
+            assert!(!hides_dead_code(source));
+        }
     }
 }

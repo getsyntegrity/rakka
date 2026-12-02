@@ -1,7 +1,7 @@
 // Derived from Apache Pekko 2.0.0 actor/src/main/scala/org/apache/pekko/actor/Scheduler.scala, actor/src/main/scala/org/apache/pekko/actor/LightArrayRevolverScheduler.scala and actor/src/main/scala/org/apache/pekko/actor/ActorSystem.scala (Apache-2.0).
 //! `system.scheduler`: scheduling of messages, once, with a fixed delay or at a fixed rate, on the revolving wheel driven by
 //! one thread per actor system. Not here yet: tasks that are not messages (`Runnable`, `SchedulerTask`, `TaskRunOnClose`), the
-//! `shutdown-timeout` wait, a pluggable implementation and the recovery of the timer thread.
+//! `pekko.scheduler.*` settings and `shutdown-timeout`, a pluggable implementation and the recovery of the timer thread.
 //!
 //! Q-SCH-1 (a): the timer thread takes its time from the system's `Clock` (`NanoClock` in production) and waits through a
 //! `Waiter` ([`TimerHooks`]). Both seams are internal: replacing the scheduler from outside the crate is AC-SCH-010.
@@ -22,7 +22,7 @@ use crate::actor::timer_wheel::{Entry, TimerTask, Wheel, round_up};
 use crate::dispatch::dispatcher::Dispatcher;
 use crate::util::clock::Clock;
 
-/// `pekko.scheduler.tick-duration` (10 ms) and `ticks-per-wheel` (512), the `reference.conf` defaults of [`TimerHooks::new`].
+/// `pekko.scheduler.tick-duration` (10 ms) and `ticks-per-wheel` (512), the `reference.conf` defaults.
 const TICK_NANOS: i64 = 10_000_000;
 const TICKS_PER_WHEEL: usize = 512;
 

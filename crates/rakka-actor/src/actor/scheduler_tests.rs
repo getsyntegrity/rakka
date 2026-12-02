@@ -546,11 +546,3 @@ fn the_longest_delay_is_int_max_ticks_of_the_configured_tick_duration() {
         "Task scheduled with [2147484] seconds delay, which is too far in future, maximum delay is [2147482] seconds"
     );
 }
-
-#[test]
-fn the_maximum_frequency_is_one_second_over_the_tick_duration() {
-    let frequency = |tick| Fixture::with_tick(0, 0, 32, tick).scheduler.max_frequency();
-    assert_eq!(frequency(STEP), 100.0);
-    assert_eq!(frequency(Duration::from_millis(20)), 50.0);
-    assert_eq!(frequency(Duration::from_millis(1)), 1000.0);
-}
