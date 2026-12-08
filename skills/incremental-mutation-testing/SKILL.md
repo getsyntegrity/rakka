@@ -7,7 +7,7 @@ description: Cuándo y cómo correr una campaña dirigida y temporal de mutantes
 
 Adaptada de la skill homónima de SimLab. TDD, revisión independiente y autorización del Owner siguen mandando.
 
-Los mutantes son temporales. Se conservan las pruebas de regresión y la evidencia; los mutantes se descartan. No hay catálogo.
+Los mutantes son temporales. Se conservan las pruebas de regresión y la evidencia, incluido el parche o una descripción reproducible de cada mutante; el código mutado y los entornos temporales se descartan. No hay catálogo.
 
 ```mermaid
 flowchart TD
@@ -46,7 +46,7 @@ flowchart LR
 
 ## Quién elige
 
-El revisor independiente, nunca quien implementó. El encargo nombra riesgos y contratos, no mutantes. Orientación: 5 a 20 por campaña, sin mínimo. Un mutante por mecanismo de fallo; nada para inflar una métrica.
+El revisor independiente, nunca quien implementó. El encargo nombra riesgos y contratos, no mutantes. Orientación: 5 a 20 por campaña, es decir por alcance de cambio (el diff de un candidato y sus consumidores afectados), no por archivo, módulo ni agente; no es una cuota ni un mínimo. Más de 20 exige una justificación de riesgo documentada. Un mutante por mecanismo de fallo; nada para inflar una métrica.
 
 ## Manifiesto
 
@@ -64,10 +64,25 @@ Un directorio temporal, fuera del repositorio: el archivo `plan` y los parches q
 
 `gate_pr.py` sólo acepta un worktree descartable `rakka-cert-<sha12>` (`git worktree add --detach`, con `--branch <rama>`); exige el SHA publicado en origin y el árbol limpio, borra su `target/` para certificar siempre en frío, y corre en segundo plano (`gate_pr.py status`). `request` vuelve enseguida: no esperarlo en un bucle del modelo. Corre la copia de `scripts/mutate` de la rama de integración, sobre un export limpio del árbol exacto, sin tocar el checkout.
 
-- Presupuesto: **600 s en total, gate incluido** (objetivo 3-5 min), 120 s por experimento. Si no entra, se reduce el alcance o se informa al Owner. No se relanza ni se parte para esquivarlo. No hay campañas exhaustivas.
+- Presupuesto: ver [Presupuesto](#presupuesto).
 - Aislamiento (macOS, `sandbox-exec`): escribe sólo en su directorio de trabajo; sin red, sin servicios Mach (Keychain, LaunchServices), sin jobs de launchd, sin leer HOME salvo el toolchain de Rust.
 - Al terminar cada experimento se mata todo proceso que siga dentro de su sandbox, aunque haya cambiado de sesión o directorio; si alguno sobrevive la corrida no puede dar PASS.
 - Límites conocidos: la limpieza final queda fuera del límite; `state.json` del gate no está firmado; sólo macOS.
+
+## Presupuesto
+
+Son dos máximos sobre cosas distintas y se aplican a la vez:
+
+| Límite | Qué mide | Dónde |
+|---|---|---|
+| 300 s | sólo el gate PR | `PR_BUDGET_MAX_SECONDS` en `tools/certify/gate_pr.py` |
+| 600 s | gate PR más campaña incremental (objetivo 3-5 min) | `LIMIT` en `scripts/mutate` |
+
+- Entrar en los 600 s no excusa un gate de más de 300 s: sigue siendo un defecto a corregir. `gate_pr.py` lo anota, pero puede dar `APPROVED` y `scripts/mutate` lo acepta y descuenta su duración real.
+- Los 600 s no son la fila "Full certification" (máximo 30 min, antes de promover a la rama de release) de las reglas generales del Owner.
+- 120 s por experimento. Si no entra, se reduce el alcance o se informa al Owner, con el resultado incompleto. No se relanza ni se parte para esquivarlo.
+- Certificación incremental, reintentos, campañas extraordinarias y evidencia histórica son cosas distintas. Una campaña extraordinaria (incluida una completa) exige justificación técnica, alcance, presupuesto de tiempo y de mutantes y autorización expresa del Owner, todo antes de empezar.
+- Nada se reclasifica a posteriori para obtener `PASS`. Una excepción del Owner vale sólo para el candidato que nombra: no es automática ni reutilizable (registro y excepción del 2026-12-08: Q-X-32 en `docs/decisions.md`).
 
 ## Resultados
 
@@ -78,7 +93,11 @@ Un directorio temporal, fuera del repositorio: el archivo `plan` y los parches q
 | `COMPILE_ERROR` | bloquea hasta que revisor y auditor lo clasifiquen (`TYPE_REJECTED` o `INVALID`) |
 | `SURVIVED` | pasa todo: bloquea |
 | `INVALID` | el parche no aplica o no cambia nada: nunca cuenta |
+| `REDUNDANT` | el mismo mecanismo de fallo ya evaluado: justificar la exclusión |
+| `NOT_APPLICABLE` | fuera del contrato o del alcance: justificar la exclusión |
 | `TIMEOUT`, `ERROR`, no ejecutado | sin resolver: nunca cuenta como detección |
+
+Las categorías son excluyentes y cada mutante se clasifica una vez, en este orden: `INVALID`; `REDUNDANT` o `NOT_APPLICABLE` si se excluye antes de ejecutar; sin resolver; el primer control que lo detiene; `SURVIVED`. Las exclusiones las justifica alguien independiente de quien implementó y no se suman a las detecciones.
 
 Veredicto: `FAIL` con algún sobreviviente; `INCOMPLETE` con algo sin resolver, sin detecciones, baseline roto o corrida perdida; si no, `PASS`.
 
@@ -86,4 +105,13 @@ Un sobreviviente relevante se resuelve con una prueba o una corrección (TDD) so
 
 ## Evidencia
 
-En el PR: SHA candidato, la línea de `--status` (con `record_sha256`), hipótesis y resultado de cada mutante, tiempos y exclusiones justificadas. El registro queda en `~/.local/state/rakka/mutation/`. No se crea otro almacén.
+En el PR: SHA candidato, la línea de `--status` (con `record_sha256`), hipótesis, parche o descripción reproducible y resultado de cada mutante, justificación si son más de 20, tiempos y exclusiones justificadas. El registro queda en `~/.local/state/rakka/mutation/`. No se crea otro almacén.
+
+## Lo que `scripts/mutate` no controla
+
+Lo cumplen el revisor y el auditor:
+
+- No limita ni pide justificar la cantidad de mutantes.
+- No conoce `REDUNDANT`, `NOT_APPLICABLE`, `TYPE_REJECTED` ni equivalentes: las exclusiones van fuera del `plan`, en el PR.
+- Copia el plan y los parches al directorio local de la corrida, pero no los publica ni garantiza que se conserven.
+- No impide relanzar: cada pedido vuelve a disponer de 600 s menos el gate. Tampoco distingue campañas extraordinarias.
