@@ -29,6 +29,21 @@ PROFILE='(version 1)(allow default)(deny network*)(deny mach-lookup)(deny mach-r
 (allow file-read-data (subpath (param "W")) (subpath (string-append (param "H") "/.cargo")) (subpath (string-append (param "H") "/.rustup")))
 (deny file-read-data (regex #"/\.cargo/credentials(\.toml)?$"))'
 
+PY3=/usr/bin/python3
+# A process belongs to W if it is sandboxed, may write W and may not write the run directory above it.
+REAP='import ctypes, os, signal, subprocess, sys
+check = ctypes.CDLL("/usr/lib/libSystem.B.dylib").sandbox_check
+check.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int]
+def may(pid, path): return check(pid, b"file-write-data", 1, ctypes.c_char_p(path.encode())) == 0
+for _ in range(50):  # again until none is left: one may fork while we look
+    pids = [int(p) for p in subprocess.check_output(["/bin/ps", "-xo", "pid="]).split()]
+    found = [p for p in pids if check(p, None, 0) == 1 and any(may(p, w) and not may(p, os.path.dirname(w)) for w in sys.argv[1:])]
+    if not found: sys.exit(0)
+    for p in found:
+        try: os.kill(p, signal.SIGKILL)
+        except ProcessLookupError: pass
+sys.exit("mutate: processes survived the campaign")'
+
 die() { echo "mutate: $*" >&2; exit 2; }
 refuse() { rm -rf "$RUN"; die "$*"; }
 usage() { sed -n '4,5s/^# //p' "$0" >&2; exit 2; }
@@ -127,17 +142,13 @@ counts() { # counts RUN: the plan's mutants and the results recorded so far
   echo "mutants=$n invalid=$k detected=$d"
 }
 
-reap() { # reap DIR_PREFIX: kill what an experiment left behind, by command line or working directory
-  # shortcut: a child that leaves the work directory and hides its path escapes; it stays inside the sandbox.
-  pkill -9 -f "$1" 2>/dev/null || :
-  for pid in $(lsof -a -d cwd -Fpn 2>/dev/null | awk -v d="$1" '/^p/ { p = substr($0, 2) } /^n/ && index($0, "n" d) == 1 { print p }'); do
-    kill -9 "$pid" 2>/dev/null || :
-  done
+reap() { # reap RUN: kill every process still inside the sandbox of one of its experiments, however it detached
+  "$PY3" -I -c "$REAP" "$1"/w-* # a survivor fails the run: status is then INCOMPLETE
 }
 
 keep() { # keep ID LOG: reap, snapshot the output, delete the work directory.
   # No work directory is reused: mutant ids cannot start with the dot of w-.baseline.
-  reap "$RUN/w-"; cat "$RUN/o-$1/out" >"$RUN/$2" 2>/dev/null || :; rm -rf "$RUN"/w-* "$RUN"/o-* || :
+  reap "$RUN"; cat "$RUN/o-$1/out" >"$RUN/$2" 2>/dev/null || :; rm -rf "$RUN"/w-* "$RUN"/o-* || :
 }
 
 run_mode() { # internal: executed detached by the trusted copy
@@ -192,7 +203,7 @@ request() {
   CAND=$(git rev-parse --verify "$3^{commit}")
   BASE=$(git rev-parse --verify "$BRANCH^{commit}") # resolved once, recorded as executor_base
   safe "$2" "$PLAN"
-  for t in timeout sandbox-exec caffeinate; do command -v $t >/dev/null || die "missing tool: $t"; done
+  for t in timeout sandbox-exec caffeinate "$PY3"; do command -v $t >/dev/null || die "missing tool: $t"; done
   vt=$(validated "$2") || die "$2 is not an APPROVED tools/certify/gate_pr.py run of $CAND"
   max=$(( LIMIT - vt )); [ "$max" -ge $BASELINE_MIN ] || die "only ${max}s left after validation"
   state=${XDG_STATE_HOME:-$HOME/.local/state}/rakka/mutation
@@ -206,10 +217,10 @@ request() {
     "toolchain=$(rustc -V 2>/dev/null || echo unknown)" "environment=$(uname -sm)" >"$RUN/record"
   # Detached with an empty environment: survives the requesting shell and inherits no credentials or agent sockets.
   # RAKKA_MUTATE_EXPERIMENT_SECONDS may only lower the per-experiment limit (run_mode ignores anything else).
-  nohup env -i HOME="$HOME" PATH="$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/sbin:/usr/sbin" LANG=C.UTF-8 \
+  nohup env -i HOME="$HOME" PATH="$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/sbin" LANG=C.UTF-8 \
     CARGO_NET_OFFLINE=true /bin/sh -c 'run=$1; shift
       rc=0; caffeinate -ims timeout -k 5 "$(( $4 - 5 ))" /bin/sh "$run/mutate" --run "$run" "$@" || rc=$?
-      /bin/sh "$run/mutate" --reap "$run/w-"; rm -rf "$run"/w-* "$run"/o-*; echo $rc >"$run/exit-code"' \
+      /bin/sh "$run/mutate" --reap "$run" || rc=$?; rm -rf "$run"/w-* "$run"/o-*; echo $rc >"$run/exit-code"' \
     sh "$RUN" "$REPO" "$CAND" "${RAKKA_MUTATE_EXPERIMENT_SECONDS:-$EXPERIMENT}" "$max" >"$RUN/supervisor.log" 2>&1 </dev/null &
   echo $! >"$RUN/pid"
   echo "run_dir=$RUN"

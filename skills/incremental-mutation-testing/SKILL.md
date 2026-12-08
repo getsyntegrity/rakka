@@ -48,7 +48,8 @@ Un directorio temporal, fuera del repositorio: el archivo `plan` y los parches q
 
 - Presupuesto: **600 s en total, gate incluido** (objetivo 3-5 min), 120 s por experimento. Si no entra, se reduce el alcance o se informa al Owner. No se relanza ni se parte para esquivarlo. No hay campañas exhaustivas.
 - Aislamiento (macOS, `sandbox-exec`): escribe sólo en su directorio de trabajo; sin red, sin servicios Mach (Keychain, LaunchServices), sin jobs de launchd, sin leer HOME salvo el toolchain de Rust.
-- Límites conocidos: un proceso que cambie de sesión y de directorio puede sobrevivir (sigue aislado); la limpieza final queda fuera del límite; `state.json` del gate no está firmado; sólo macOS.
+- Al terminar cada experimento se mata todo proceso que siga dentro de su sandbox, aunque haya cambiado de sesión o directorio; si alguno sobrevive la corrida no puede dar PASS.
+- Límites conocidos: la limpieza final queda fuera del límite; `state.json` del gate no está firmado; sólo macOS.
 
 ## Resultados
 
