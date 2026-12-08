@@ -135,7 +135,8 @@ case("w01-watch-live-then-stop", [*S("w"), *S("t"), WATCH("w", "t"), STOP("t"), 
 case("w02-watch-live-poison-pill", [*S("w"), *S("t"), WATCH("w", "t"), PILL("t"), EV("w", 2)])
 case("w03-watch-live-stop-on-self", [*S("w"), *S("t", "stop-on", msg="bye"), WATCH("w", "t"), TELL("t", "bye"), EV("w", 2)])
 case("w04-watch-already-terminated", [DL(), *S("w0"), *S("t"), *S("w"), WATCH("w0", "t"), STOP("t"), EV("w0", 2), WATCH("w", "t"), EV("w", 2), TELL("t", "x"), EV("dl", 1), NOW("dl")])
-case("w05-watch-dead-twice-two-terminated", [*S("w0"), *S("t"), *S("w"), WATCH("w0", "t"), STOP("t"), EV("w0", 2), WATCH("w", "t"), WATCH("w", "t"), EV("w", 2), TELL("w", "ping"), EV("w", 3), barrier("w"), NOW("w")])
+# a second watch sent before the first Terminated is delivered yields one only (terminatedQueued), so await it first
+case("w05-watch-dead-twice-two-terminated", [*S("w0"), *S("t"), *S("w"), WATCH("w0", "t"), STOP("t"), EV("w0", 2), WATCH("w", "t"), EV("w", 2), WATCH("w", "t"), EV("w", 3), TELL("w", "ping"), EV("w", 4), barrier("w"), NOW("w")])
 case("w06-repeated-watch-one-terminated", [*S("w"), *S("t"), WATCH("w", "t"), WATCH("w", "t"), WATCH("w", "t"), STOP("t"), EV("w", 2), TELL("w", "ping"), EV("w", 3), barrier("w"), NOW("w")])
 case("w07-unwatch-before-stop", [*S("w"), *S("w0"), *S("t"), WATCH("w", "t"), WATCH("w0", "t"), UNWATCH("w", "t"), STOP("t"), EV("w0", 2), TELL("w", "ping"), EV("w", 2), barrier("w"), NOW("w")])
 case("w08-unwatch-never-watched", [*S("w"), *S("w0"), *S("t"), WATCH("w0", "t"), UNWATCH("w", "t"), STOP("t"), EV("w0", 2), TELL("w", "ping"), EV("w", 2), barrier("w"), NOW("w")])
