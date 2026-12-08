@@ -79,7 +79,7 @@ Son dos máximos sobre cosas distintas y se aplican a la vez:
 | 600 s | gate PR más campaña incremental (objetivo 3-5 min) | `LIMIT` en `scripts/mutate` |
 
 - Entrar en los 600 s no excusa un gate de más de 300 s: sigue siendo un defecto a corregir. `gate_pr.py` lo anota, pero puede dar `APPROVED` y `scripts/mutate` lo acepta y descuenta su duración real.
-- Los 600 s no son la fila "Full certification" (máximo 30 min, antes de promover a la rama de release) de las reglas generales del Owner.
+- "Certificación completa: máximo 600 s" (Q-X-32) es la certificación incremental: gate PR más mutantes. La certificación de release es una política independiente ("Full certification" de las reglas generales del Owner, máximo 30 min, antes de promover a la rama de release) y no cambia.
 - 120 s por experimento. Si no entra, se reduce el alcance o se informa al Owner, con el resultado incompleto. No se relanza ni se parte para esquivarlo.
 - Certificación incremental, reintentos, campañas extraordinarias y evidencia histórica son cosas distintas. Una campaña extraordinaria (incluida una completa) exige justificación técnica, alcance, presupuesto de tiempo y de mutantes y autorización expresa del Owner, todo antes de empezar.
 - Nada se reclasifica a posteriori para obtener `PASS`. Una excepción del Owner vale sólo para el candidato que nombra: no es automática ni reutilizable (registro y excepción del 2026-12-08: Q-X-32 en `docs/decisions.md`).
