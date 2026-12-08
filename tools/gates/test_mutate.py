@@ -168,6 +168,65 @@ class MutateTest(unittest.TestCase):
         time.sleep(0.2)
         self.assertRaises(ProcessLookupError, os.kill, child, 0)
 
+    def earlier(self, name, *lines, cand=None):
+        record = self.tmp / "state/rakka/mutation" / ("%s-%s" % (cand or self.cand, name)) / "record"
+        record.parent.mkdir(parents=True)
+        record.write_text("".join(line + "\n" for line in lines))
+        return record
+
+    def granted(self, *options):
+        """Request one campaign, wait for it to end and return its record."""
+        started = self.mutate(*options, "--validated", self.validation(), self.cand, self.plan(("k", patch("t/a", "ok", "bad"), "a")))
+        self.assertEqual(started.returncode, 0, started.stderr)
+        run = pathlib.Path(started.stdout.split("run_dir=")[1].split()[0])
+        deadline = time.monotonic() + 60
+        while not (run / "exit-code").exists() and time.monotonic() < deadline:
+            time.sleep(0.1)
+        return (run / "record").read_text().splitlines()
+
+    def refused(self, *options):
+        got = self.mutate(*options, "--validated", self.validation(), self.cand, self.plan(("k", patch("t/a", "ok", "bad"), "a")))
+        self.assertEqual(got.returncode, 2, got.stdout + got.stderr)
+        return got.stderr
+
+    def test_earlier_campaigns_of_the_candidate_are_charged_cumulatively(self):
+        legacy = self.earlier("a", "max_seconds=599", "total_seconds=100")  # no class line: incremental
+        self.earlier("b", "class=incremental", "max_seconds=499", "total_seconds=50")
+        self.earlier("c", "max_seconds=599", "total_seconds=500", cand=self.base)  # another candidate
+        before = legacy.read_text()
+        record = self.granted()
+        self.assertIn("class=incremental", record)
+        self.assertIn("max_seconds=449", record)  # 600 - 1 (gate) - 100 - 50
+        self.assertEqual(legacy.read_text(), before)
+
+    def test_an_earlier_run_without_total_seconds_costs_its_whole_budget(self):
+        self.earlier("running", "max_seconds=599")
+        self.assertIn("earlier campaigns 599s", self.refused())
+
+    def test_an_earlier_record_without_any_duration_costs_the_whole_limit(self):
+        self.earlier("broken", "candidate=x")
+        self.assertIn("earlier campaigns 600s", self.refused())
+
+    def test_an_extraordinary_campaign_has_its_own_authorization_and_budget(self):
+        spent = self.earlier("a", "max_seconds=599", "total_seconds=599")
+        self.refused()
+        record = self.granted("--extraordinary", "OWNER-1", "300")
+        for line in ("class=extraordinary", "authorization=OWNER-1", "max_seconds=300"):
+            self.assertIn(line, record)
+        self.assertIn("earlier campaigns 599s", self.refused())  # incremental: unchanged by the extraordinary run
+        self.assertEqual(spent.read_text(), "max_seconds=599\ntotal_seconds=599\n")
+
+    def test_a_retry_under_the_same_authorization_is_charged_to_it(self):
+        self.earlier("a", "class=extraordinary", "authorization=OWNER-1", "max_seconds=300", "total_seconds=280")
+        self.refused("--extraordinary", "OWNER-1", "300")
+        self.assertIn("max_seconds=599", self.granted())  # nor does it consume the incremental budget
+
+    def test_an_extraordinary_campaign_needs_a_reference_and_a_budget(self):
+        for options in (("--extraordinary", "", "300"), ("--extraordinary", "OWNER-1", "0"), ("--extraordinary", "OWNER-1", "x"),
+                        ("--extraordinary", "OWNER-1")):
+            self.refused(*options)
+        self.assertFalse((self.tmp / "state").exists())
+
     def test_stderr_of_a_failing_test_cannot_hide_its_result(self):
         self.cand = self.commit({"t/a": "ok\n", "noise": "x\n"})
         self.assertEqual(self.campaign(("k", patch("t/a", "ok", "noisy"), "a"))[1], {"k": "KILLED"})
