@@ -44,7 +44,7 @@ Un directorio temporal, fuera del repositorio: el archivo `plan` y los parches q
     scripts/mutate --validated <dir-de-evidencia-del-gate> <SHA> <dir-del-plan>
     scripts/mutate --status <run-dir>
 
-`gate_pr.py` exige el SHA publicado en origin y el árbol limpio, borra `target/` para certificar siempre en frío, y corre en segundo plano (`gate_pr.py status`). `request` vuelve enseguida: no esperarlo en un bucle del modelo. Corre la copia de `scripts/mutate` de la rama de integración, sobre un export limpio del árbol exacto, sin tocar el checkout.
+`gate_pr.py` sólo acepta un worktree descartable `rakka-cert-<sha12>` (`git worktree add --detach`, con `--branch <rama>`); exige el SHA publicado en origin y el árbol limpio, borra su `target/` para certificar siempre en frío, y corre en segundo plano (`gate_pr.py status`). `request` vuelve enseguida: no esperarlo en un bucle del modelo. Corre la copia de `scripts/mutate` de la rama de integración, sobre un export limpio del árbol exacto, sin tocar el checkout.
 
 - Presupuesto: **600 s en total, gate incluido** (objetivo 3-5 min), 120 s por experimento. Si no entra, se reduce el alcance o se informa al Owner. No se relanza ni se parte para esquivarlo. No hay campañas exhaustivas.
 - Aislamiento (macOS, `sandbox-exec`): escribe sólo en su directorio de trabajo; sin red, sin servicios Mach (Keychain, LaunchServices), sin jobs de launchd, sin leer HOME salvo el toolchain de Rust.
