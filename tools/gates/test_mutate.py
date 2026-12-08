@@ -211,13 +211,13 @@ class MutateTest(unittest.TestCase):
         spent = self.earlier("a", "max_seconds=599", "total_seconds=599")
         self.refused()
         record = self.granted("--extraordinary", "OWNER-1", "300")
-        for line in ("class=extraordinary", "authorization=OWNER-1", "max_seconds=300"):
+        for line in ("class=extraordinary", "authorization=OWNER-1", "budget_seconds=300", "max_seconds=300"):
             self.assertIn(line, record)
         self.assertIn("earlier campaigns 599s", self.refused())  # incremental: unchanged by the extraordinary run
         self.assertEqual(spent.read_text(), "max_seconds=599\ntotal_seconds=599\n")
 
     def test_a_retry_under_the_same_authorization_is_charged_to_it(self):
-        self.earlier("a", "class=extraordinary", "authorization=OWNER-1", "max_seconds=300", "total_seconds=280")
+        self.earlier("a", "class=extraordinary", "authorization=OWNER-1", "budget_seconds=300", "max_seconds=300", "total_seconds=280")
         self.refused("--extraordinary", "OWNER-1", "300")
         self.assertIn("max_seconds=599", self.granted())  # nor does it consume the incremental budget
 
@@ -226,6 +226,26 @@ class MutateTest(unittest.TestCase):
                         ("--extraordinary", "OWNER-1")):
             self.refused(*options)
         self.assertFalse((self.tmp / "state").exists())
+
+    def test_a_retry_cannot_change_the_budget_of_its_authorization(self):
+        self.assertIn("budget_seconds=300", self.granted("--extraordinary", "OWNER-1", "300"))
+        for budget in ("900", "200"):
+            self.assertIn("another budget", self.refused("--extraordinary", "OWNER-1", budget))
+
+    def test_a_cheaper_gate_rerun_does_not_recover_time(self):
+        self.earlier("a", "validate_seconds=400", "max_seconds=200", "total_seconds=10")
+        self.earlier("b", "validate_seconds=100", "max_seconds=90", "total_seconds=10")
+        self.earlier("x", "authorization=OWNER-1", "validate_seconds=500", "total_seconds=10")  # not incremental
+        self.assertIn("max_seconds=180", self.granted())  # 600 - 400 (largest gate) - 10 - 10
+
+    def test_status_names_the_class_and_the_authorization(self):
+        for record, shown in ((["total_seconds=1"], "class=incremental record_sha256="),
+                              (["class=extraordinary", "authorization=OWNER-1"], "class=extraordinary authorization=OWNER-1 record_sha256=")):
+            run = self.earlier(shown.split()[0], *record, "verdict=PASS").parent
+            (run / "exit-code").write_text("0\n")
+            got = self.mutate("--status", run).stdout
+            self.assertTrue(got.startswith("PASS "), got)
+            self.assertIn(" " + shown, got)
 
     def test_stderr_of_a_failing_test_cannot_hide_its_result(self):
         self.cand = self.commit({"t/a": "ok\n", "noise": "x\n"})
