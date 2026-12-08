@@ -1,0 +1,224 @@
+#!/bin/sh
+# Rakka external mutation campaign, from SimLab scripts/mutate (71edae3). Runs a reviewer's plan against the exact
+# candidate, detached from any agent shell, under a macOS sandbox and one time budget.
+#   scripts/mutate --validated GATE_RUN_DIR CANDIDATE PLAN_DIR   request a run; returns at once
+#   scripts/mutate --status RUN_DIR                PASS|FAIL|INCOMPLETE|RUNNING|LOST
+# PLAN_DIR/plan has only lines `mutant <id> <patch-file> <selector>...`; patches sit beside it.
+# A selector is <package>/<target>/<test-name>, target lib, bin:<name> or test:<name>, for example
+# rakka-actor/test:recorded_pekko/<name>. Every check is fixed here; the copy that runs is the one on the
+# integration branch. GATE_RUN_DIR is an APPROVED run of tools/certify/gate_pr.py for CANDIDATE. Checks run in order
+# build, clippy, tests, sharing one per-experiment limit. A clippy failure is STATICALLY_REJECTED with the lints that
+# fired, or ERROR when none is recognizable; its tests never run. The baseline must pass both and runs the union of the
+# declared tests, each mutant only its own: KILLED if a declared test fails, SURVIVED if all pass, ERROR if one did not
+# run, another ran, the libtest summary disagrees or the runner exit status does not match the results. Verdict: FAIL if
+# any SURVIVED; else INCOMPLETE if any result other than INVALID, KILLED or STATICALLY_REJECTED, no detection, a failed
+# baseline or a lost run; else PASS.
+set -eu
+LC_ALL=C; export LC_ALL
+LIMIT=600 BASELINE_MIN=60 EXPERIMENT=120 # seconds; LIMIT covers the PR gate plus the campaign
+BRANCH=origin/feat/pekko-rust-pilot-migration
+EMPTY_TREE=4b825dc642cb6eb9a060e54bf8d69288fbee4904
+SEL='[A-Za-z0-9_-]+/(lib|(bin|test):[A-Za-z0-9_-]+)/[A-Za-z0-9_]+(::[A-Za-z0-9_]+)*'
+# shortcut: macOS only (Seatbelt); on Linux, port SimLab's Landlock + systemd version.
+# Candidate code may write only its work directory; it has no network, no Mach services (Keychain, LaunchServices, Apple
+# Events), cannot create launchd jobs or signal other processes, and reads nothing of HOME but the Rust toolchain.
+PROFILE='(version 1)(allow default)(deny network*)(deny mach-lookup)(deny mach-register)(deny lsopen)(deny appleevent-send)
+(deny job-creation)(deny signal)(allow signal (target same-sandbox))
+(deny file-write*)(allow file-write* (subpath (param "W")) (literal "/dev/null"))
+(deny file-read-data (subpath (param "H")))
+(allow file-read-data (subpath (param "W")) (subpath (string-append (param "H") "/.cargo")) (subpath (string-append (param "H") "/.rustup")))
+(deny file-read-data (regex #"/\.cargo/credentials(\.toml)?$"))'
+
+die() { echo "mutate: $*" >&2; exit 2; }
+refuse() { rm -rf "$RUN"; die "$*"; }
+usage() { sed -n '4,5s/^# //p' "$0" >&2; exit 2; }
+record() { echo "$*" >>"$RUN/record"; }
+sha() { sha256sum "$1" | cut -d' ' -f1; }
+safe() { for p; do case $p in '' | *[!A-Za-z0-9/._-]*) die "path not in [A-Za-z0-9/._-]: $p" ;; esac; done; }
+g() { GIT_ATTR_SOURCE=$EMPTY_TREE git -C "$REPO" -c core.autocrlf=false -c core.attributesFile=/dev/null "$@"; } # no attributes
+xg() { GIT_INDEX_FILE=$W/index GIT_OBJECT_DIRECTORY=$W/obj GIT_ALTERNATE_OBJECT_DIRECTORIES=$OBJ g "$@"; } # private index and objects
+sandbox() { s=$1; shift; TMPDIR=$W/tmp CARGO_TARGET_DIR=$W/target timeout -k 5 "$s" sandbox-exec -D "W=$W" -D "H=$HOME" -p "$PROFILE" "$@"; }
+timed_out() { [ "$1" = 124 ] || [ "$1" = 137 ]; }
+
+take() { # take FILE: copy the bytes of one regular plan file; every later step reads only the copy
+  [ -f "$PLAN/$1" ] && [ ! -L "$PLAN/$1" ] && cat "$PLAN/$1" >"$RUN/plan/$1" &&
+    [ -f "$RUN/plan/$1" ] && [ ! -L "$RUN/plan/$1" ] || refuse "not a regular file in the plan: $1"
+}
+
+check_plan() { # the plan is data only: anything unexpected refuses the request before it runs
+  m=$RUN/plan/plan # -a: a NUL byte is data that no line may contain, not a line end
+  [ -z "$(tail -c1 "$m")" ] && grep -aq . "$m" && ! grep -aEvqx "mutant [A-Za-z0-9_-]+ [A-Za-z0-9._-]+( $SEL)+" "$m" &&
+    awk '{ if (id[$2]++ || $3 == "plan") exit 1; split("", s); for (i = 4; i <= NF; i++) if (s[$i]++) exit 1 }' "$m" ||
+    refuse "plan lines must be: mutant <id> <patch-file, not plan> <package>/<target>/<test-name>... (unique)"
+}
+
+load_plan() {
+  mkdir "$RUN/plan"; take plan; check_plan
+  for f in $(cut -d' ' -f3 "$m"); do take "$f"; done
+  check_plan # again on the final copy: the bytes hashed and run are the bytes validated
+  plan_sha=$(cd "$RUN/plan" && sha256sum -- plan $(cut -d' ' -f3 plan) | sha256sum | cut -d' ' -f1)
+}
+
+run_tests() { # run_tests SELECTOR...: one exact cargo test per package and target; prints the class
+  bad= failed= out=$O/test.out
+  for pt in $(printf '%s\n' "$@" | cut -d/ -f1,2 | sort -u); do
+    names=$(printf '%s\n' "$@" | awk -F/ -v pt="$pt" '$1 "/" $2 == pt { print $3 }')
+    case ${pt#*/} in lib) t=--lib ;; *) t="--${pt#*/}"; t="${t%%:*} ${t#*:}" ;; esac
+    left=$(( end - $(date +%s) )); [ "$left" -gt 0 ] || { echo TIMEOUT; return; }
+    echo "invocation: cargo test -p ${pt%%/*} $t --locked --offline -- --exact" $names >>"$log"
+    rc=0; sandbox "$left" cargo test -p "${pt%%/*}" $t --locked --offline -- --exact $names >"$out" 2>>"$log" || rc=$? # a panic on stderr must not split a result line
+    cat "$out" >>"$log"; ! timed_out $rc || { echo TIMEOUT; return; }
+    # libtest prints one `test NAME ... RESULT` line per test that ran and one summary: exactly the declared
+    # tests ran, none ignored. A child process can print lines of its own, so both must agree.
+    k=$(echo "$names" | grep -c .)
+    [ "$(grep -Ec '^test [^ ]+ (- should panic )?\.\.\. ' "$out")" = "$k" ] && [ "$(grep -c '^test result: ' "$out")" = 1 ] &&
+      [ "$(sed -n 's/^test result: [A-Za-z]*\. \([0-9]*\) passed; \([0-9]*\) failed; 0 ignored; .*/\1 \2/p' "$out" |
+        awk '{ print $1 + $2 }')" = "$k" ] || bad=1
+    f=
+    for n in $names; do
+      o=$(grep -Ex "test $n( - should panic)? \.\.\. (ok|FAILED)" "$out" | sed 's/.* //'); o=${o:-missing}
+      echo "selector=$pt/$n outcome=$o" >>"$log"
+      case $o in ok) ;; FAILED) f=1 ;; *) bad=1 ;; esac
+    done
+    # a kill needs the runner to fail too; a runner failure no declared test explains is an error
+    if [ -n "$f" ] && [ "$rc" != 0 ]; then failed=1; elif [ -n "$f" ] || [ "$rc" != 0 ]; then bad=1; fi
+  done
+  if [ -n "$bad" ]; then echo ERROR; elif [ -n "$failed" ]; then echo KILLED; else echo SURVIVED; fi
+}
+
+experiment() { # experiment ID PATCH SELECTOR...: fresh export of the exact tree, then the fixed checks
+  # O is outside the sandbox: the executor never writes or reads through a path the candidate can replace with a symlink.
+  W=$RUN/w-$1 O=$RUN/o-$1 p=$2; log=$O/out; shift 2 # keep copies the log out once the experiment has returned
+  mkdir -p "$W/tmp" "$W/target" "$W/obj" "$O"; xg read-tree "$CAND" >"$log" 2>&1
+  if [ -n "$p" ]; then
+    xg apply --cached --check "$p" >>"$log" 2>&1 && xg apply --cached "$p" >>"$log" 2>&1 &&
+      [ "$(xg write-tree)" != "$(g rev-parse "$CAND^{tree}")" ] || { echo INVALID; return; }
+  fi
+  xg checkout-index -a --prefix="$W/tree/"; cd "$W/tree"; end=$(( $(date +%s) + EXPERIMENT ))
+  [ "$end" -le "$DEADLINE" ] || end=$DEADLINE # no process may outlive the budget
+  left=$(( end - $(date +%s) )); [ "$left" -gt 0 ] || { echo TIMEOUT; return; }
+  # --workspace: Rakka's root is also a package
+  echo "invocation: cargo build --workspace --all-targets --locked --offline" >>"$log"
+  sandbox "$left" cargo build --workspace --all-targets --locked --offline >>"$log" 2>&1 || {
+    rc=$?; if timed_out $rc; then echo TIMEOUT; else
+      echo "COMPILE_ERROR codes=$(grep -o 'error\[E[0-9]*\]' "$log" | tr -dc 'E0-9\n' | sort -u | paste -sd, - | grep . || echo none)"; fi
+    return; }
+  # A mutant differs by one patch from a baseline that passed clippy, so a lint failure is attributed to it; the
+  # lint names, from clippy's own output, let an auditor check that they match the introduced defect.
+  left=$(( end - $(date +%s) )); [ "$left" -gt 0 ] || { echo TIMEOUT; return; }
+  echo "invocation: cargo clippy --workspace --all-targets --locked --offline -- -D warnings" >>"$log"
+  rc=0; sandbox "$left" cargo clippy --workspace --all-targets --locked --offline -- -D warnings >"$O/clippy.out" 2>&1 || rc=$?
+  cat "$O/clippy.out" >>"$log"; ! timed_out $rc || { echo TIMEOUT; return; }
+  if [ "$rc" != 0 ]; then
+    lints=$(grep -oE '`-[DF] [a-z0-9_:-]+`|index\.html#[a-z0-9_]+' "$O/clippy.out" | sed 's/^index\.html#/clippy::/; s/^`-[DF] //; s/`$//' |
+      tr - _ | grep -vx warnings | sort -u | paste -sd, -)
+    if [ -n "$lints" ]; then echo "STATICALLY_REJECTED lints=$lints"; else echo ERROR; fi; return
+  fi
+  run_tests "$@"
+}
+
+detects() { case $1 in KILLED | STATICALLY_REJECTED) ;; *) return 1 ;; esac; } # detects CLASS; never TYPE_REJECTED
+
+counts() { # counts RUN: the plan's mutants and the results recorded so far
+  n=$(grep -c '' "$1/plan/plan" 2>/dev/null || echo 0) k=0 d=0
+  for c in $(sed -n 's/^mutant=.* result=\([A-Z_]*\) .*/\1/p' "$1/record"); do
+    [ "$c" != INVALID ] || k=$((k + 1)); ! detects "$c" || d=$((d + 1))
+  done
+  echo "mutants=$n invalid=$k detected=$d"
+}
+
+reap() { # reap DIR_PREFIX: kill what an experiment left behind, by command line or working directory
+  # shortcut: a child that leaves the work directory and hides its path escapes; it stays inside the sandbox.
+  pkill -9 -f "$1" 2>/dev/null || :
+  for pid in $(lsof -a -d cwd -Fpn 2>/dev/null | awk -v d="$1" '/^p/ { p = substr($0, 2) } /^n/ && index($0, "n" d) == 1 { print p }'); do
+    kill -9 "$pid" 2>/dev/null || :
+  done
+}
+
+keep() { # keep ID LOG: reap, snapshot the output, delete the work directory.
+  # No work directory is reused: mutant ids cannot start with the dot of w-.baseline.
+  reap "$RUN/w-"; cat "$RUN/o-$1/out" >"$RUN/$2" 2>/dev/null || :; rm -rf "$RUN"/w-* "$RUN"/o-* || :
+}
+
+run_mode() { # internal: executed detached by the trusted copy
+  RUN=$1 REPO=$2 CAND=$3 T0=$(date +%s) v=PASS x=$4 survived=
+  DEADLINE=$(( T0 + $5 - 15 )) # every experiment ends by itself before the outer limit
+  case $x in '' | *[!0-9]*) x=0 ;; esac # the per-experiment limit may only be lowered, never disabled
+  if [ "${#x}" -le 3 ] && [ "$x" -ge 1 ] && [ "$x" -le "$EXPERIMENT" ]; then EXPERIMENT=$x; fi
+  OBJ=$(g rev-parse --path-format=absolute --git-common-dir)/objects
+  mkdir -p "$RUN/logs"
+  record "tree=$(g rev-parse "$CAND^{tree}")"; record "checks=build,clippy,test"; record "experiment_seconds=$EXPERIMENT"
+  record "started=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  c=$(experiment .baseline '' $(cut -d' ' -f4- "$RUN/plan/plan" | tr ' ' '\n' | sort -u) </dev/null) || c=ERROR
+  keep .baseline baseline.log; r=PASS; [ "$c" != KILLED ] || c=TEST_FAILED; [ "$c" = SURVIVED ] || r="FAIL cause=$c"
+  record "baseline result=$r seconds=$(( $(date +%s) - T0 )) log=baseline.log log_sha256=$(sha "$RUN/baseline.log")"
+  if [ "$r" = PASS ]; then
+    while read -r _ id patch sels; do
+      t0=$(date +%s); c=$(experiment "$id" "$RUN/plan/$patch" $sels </dev/null) || c=ERROR
+      keep "$id" "logs/$id.log"
+      case $c in INVALID) ;; SURVIVED) survived=1 ;; *) detects "${c%% *}" || v=INCOMPLETE ;; esac
+      record "mutant=$id patch_sha256=$(sha "$RUN/plan/$patch") result=$c seconds=$(( $(date +%s) - t0 ))" \
+        "log=logs/$id.log log_sha256=$(sha "$RUN/logs/$id.log")"
+    done <"$RUN/plan/plan"
+  else v=INCOMPLETE; fi
+  cnt=$(counts "$RUN"); record "$cnt"
+  if [ -n "$survived" ]; then v=FAIL; elif [ "${cnt##*detected=}" = 0 ]; then v=INCOMPLETE; fi
+  record "verdict=$v"; record "total_seconds=$(( $(date +%s) - T0 ))"
+  record "record_sha256=$(sha "$RUN/record")"
+}
+
+status() { # record and exit-code are written only outside the candidate's sandbox
+  [ -f "$1/record" ] || die "no record in $1"
+  alive=; ! kill -0 "$(cat "$1/pid" 2>/dev/null)" 2>/dev/null || alive=1 # before the result:
+  r=$(cat "$1/exit-code" 2>/dev/null || true) # a run that ended after this read wrote it first
+  v=$(sed -n 's/^verdict=//p' "$1/record")
+  case $r in
+    '') if [ -n "$alive" ]; then s=RUNNING; else s=LOST; fi ;;
+    0) case $v in PASS | FAIL) s=$v ;; *) s=INCOMPLETE ;; esac ;;
+    *) s=INCOMPLETE ;; # timed out or failed: lines without a mutant are NOT_RUN
+  esac # a recorded survivor already decides a finished, interrupted or lost campaign
+  if [ "$s" != RUNNING ] && grep -q '^mutant=.* result=SURVIVED ' "$1/record"; then s=FAIL; fi
+  echo "$s $(counts "$1") record_sha256=$(sed '/^record_sha256=/,$d' "$1/record" | sha256sum | cut -d' ' -f1)"; [ "$s" = PASS ]
+}
+
+validated() { # prints the duration of an APPROVED tools/certify/gate_pr.py run of exactly CAND
+  grep -Fq "\"sha\": \"$CAND\"" "$1/state.json" && grep -Fq '"verdict": "APPROVED"' "$1/state.json" &&
+    sed -n 's/^ *"duration_seconds": \([0-9]\{1,6\}\),\{0,1\}$/\1/p' "$1/state.json" | grep .
+}
+
+request() {
+  [ $# = 4 ] && [ "$1" = --validated ] || usage
+  PLAN=$4 REPO=$(git rev-parse --show-toplevel)
+  CAND=$(git rev-parse --verify "$3^{commit}")
+  BASE=$(git rev-parse --verify "$BRANCH^{commit}") # resolved once, recorded as executor_base
+  safe "$2" "$PLAN"
+  for t in timeout sandbox-exec caffeinate; do command -v $t >/dev/null || die "missing tool: $t"; done
+  vt=$(validated "$2") || die "$2 is not an APPROVED tools/certify/gate_pr.py run of $CAND"
+  max=$(( LIMIT - vt )); [ "$max" -ge $BASELINE_MIN ] || die "only ${max}s left after validation"
+  state=${XDG_STATE_HOME:-$HOME/.local/state}/rakka/mutation
+  safe "$REPO" "$HOME" "$state"
+  mkdir -p "$state"
+  RUN=$(mktemp -d "$(cd "$state" && pwd -P)/$CAND-$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX")
+  g cat-file blob "$BASE:scripts/mutate" >"$RUN/mutate" 2>/dev/null || refuse "$BRANCH $BASE has no scripts/mutate"
+  load_plan
+  printf '%s\n' "candidate=$CAND" "executor_base=$BASE" "executor_sha256=$(sha "$RUN/mutate")" "plan_sha256=$plan_sha" \
+    "validated=$2" "validated_record_sha256=$(sha "$2/state.json")" "validate_seconds=$vt" "max_seconds=$max" \
+    "toolchain=$(rustc -V 2>/dev/null || echo unknown)" "environment=$(uname -sm)" >"$RUN/record"
+  # Detached with an empty environment: survives the requesting shell and inherits no credentials or agent sockets.
+  # RAKKA_MUTATE_EXPERIMENT_SECONDS may only lower the per-experiment limit (run_mode ignores anything else).
+  nohup env -i HOME="$HOME" PATH="$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/sbin:/usr/sbin" LANG=C.UTF-8 \
+    CARGO_NET_OFFLINE=true /bin/sh -c 'run=$1; shift
+      rc=0; caffeinate -ims timeout -k 5 "$(( $4 - 5 ))" /bin/sh "$run/mutate" --run "$run" "$@" || rc=$?
+      /bin/sh "$run/mutate" --reap "$run/w-"; rm -rf "$run"/w-* "$run"/o-*; echo $rc >"$run/exit-code"' \
+    sh "$RUN" "$REPO" "$CAND" "${RAKKA_MUTATE_EXPERIMENT_SECONDS:-$EXPERIMENT}" "$max" >"$RUN/supervisor.log" 2>&1 </dev/null &
+  echo $! >"$RUN/pid"
+  echo "run_dir=$RUN"
+}
+
+case ${1:-} in
+  --reap) reap "$2" ;;
+  --run) shift; [ $# = 5 ] || usage; run_mode "$@" ;;
+  --status) [ $# = 2 ] || usage; status "$2" ;;
+  '' | -h | --help) usage ;;
+  *) request "$@" ;;
+esac
