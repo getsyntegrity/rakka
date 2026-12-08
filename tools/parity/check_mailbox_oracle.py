@@ -8,7 +8,7 @@ The cases are oracle-only: Rust has no MailboxStatus/MessageQueue yet, so they a
                                                     identical to the others and to cases/oracle-only/mailbox.golden
   tools/parity/check_mailbox_oracle.py --record     rewrite the golden from one JVM run (review the diff before committing)
   tools/parity/check_mailbox_oracle.py --selftest   perturb the golden (swap, drop, lose a message) and require the check to fail;
-                                                    exits 1 on success, like check_divergence.py --selftest
+                                                    exits 1 on success, as a self-test
 """
 import argparse, os, subprocess, sys
 

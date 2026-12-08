@@ -1,4 +1,4 @@
-"""Shared helpers of gate_pr.py and post_merge.py (standard library only; no LLM)."""
+"""Helpers of gate_pr.py (standard library only; no LLM)."""
 import json, os, subprocess, time
 
 BRANCH = "feat/pekko-rust-pilot-migration"

@@ -2,7 +2,6 @@
 a build lock, and every consumer uses that copy, never the shared target/ path that the next build overwrites."""
 import fcntl, os, stat, tempfile, threading, time, unittest
 
-import check_divergence as cd
 import replay_lib
 
 
@@ -88,52 +87,6 @@ class BuildLock(unittest.TestCase):
         first.join()
         second.join()
         self.assertEqual(order, ["a-start", "a-end", "b-start", "b-end"])
-
-
-class ControlBinaryUsedForClassification(unittest.TestCase):
-    def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.saved = (cd.ROOT, replay_lib.ROOT, cd.sh, cd._control_binary)
-        cd.ROOT = replay_lib.ROOT = self.tmp.name
-        self.built_version = [1]
-        built_path = os.path.join(self.tmp.name, "target", cd.PARITY)
-        def fake_cargo(command, **options):
-            write_executable(built_path, f"#!/bin/sh\necho build-{self.built_version[0]}\n")
-            return type("Completed", (), {"returncode": 0, "stdout": "", "stderr": ""})()
-        cd.sh = fake_cargo
-        cd._control_binary = None
-
-    def tearDown(self):
-        cd.ROOT, replay_lib.ROOT, cd.sh, cd._control_binary = self.saved
-        self.tmp.cleanup()
-
-    def test_the_control_binary_is_an_immutable_copy_not_the_shared_target_path(self):
-        control = cd.control_binary_for_fast_kill()
-        shared_target = os.path.join(self.tmp.name, "target", cd.PARITY)
-        self.assertNotEqual(os.path.realpath(control), os.path.realpath(shared_target))
-        self.built_version[0] = 2                      # another run rebuilds target/ with different code...
-        cd._control_binary = None
-        other_run = cd.control_binary_for_fast_kill()
-        self.assertNotEqual(control, other_run)
-        self.assertIn("build-1", read_text(control))   # ...and the first run keeps classifying with the binary it built
-        self.assertIn("build-2", read_text(other_run))
-
-    def test_building_and_publishing_happen_under_the_build_lock(self):
-        held_during_build = []
-        original = cd.sh
-        def build_and_probe(command, **options):
-            probe = open(os.path.join(self.tmp.name, ".gates", "build.lock"), "w")
-            try:
-                fcntl.flock(probe, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                held_during_build.append(False)
-            except BlockingIOError:
-                held_during_build.append(True)
-            finally:
-                probe.close()
-            return original(command, **options)
-        cd.sh = build_and_probe
-        cd.control_binary_for_fast_kill()
-        self.assertEqual(held_during_build, [True])
 
 
 if __name__ == "__main__":

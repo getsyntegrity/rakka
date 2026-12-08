@@ -26,5 +26,3 @@ echo "== 5c. differential fuzz of tell/sender/forward/PoisonPill/dead letters (J
 for seed in 1 2 3; do python3 -u tools/parity/fuzz_tell.py --count 1000 --seed "$seed"; done
 echo "== 5d. differential fuzz of hierarchy / watch / unwatch / name reuse (JVM vs Rust), 3 x 1000"
 for seed in 1 2 3; do python3 -u tools/parity/fuzz_hier.py --count 1000 --seed "$seed"; done
-echo "== 6. deliberate divergences must be detected"
-python3 tools/parity/check_divergence.py

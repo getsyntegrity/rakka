@@ -10,7 +10,7 @@ CASE_FILES = ("cases/not-applicable.tsv", "cases/oracle-only/mailbox.golden")
 
 
 def pr_gate(name):
-    return next(gate for gate in gates.tier_gates("pr", []) if gate.name == name)
+    return next(gate for gate in gates.tier_gates("pr") if gate.name == name)
 
 
 def covered(path, inputs):
@@ -111,12 +111,12 @@ class PinnedSubmodule(TemporaryRepository):
 class PythonTestsGate(unittest.TestCase):
     def test_it_runs_in_the_pr_and_milestone_tiers_every_time_and_not_in_fast(self):
         for tier in ("pr", "milestone"):
-            gate = next(g for g in gates.tier_gates(tier, []) if g.name == "python-tests")
+            gate = next(g for g in gates.tier_gates(tier) if g.name == "python-tests")
             self.assertEqual(gate.command, [gates.PY, "tools/gates/python_tests.py"])
             self.assertFalse(gate.reusable)       # python and rust-anything versions are not part of the evidence key
-            for path in ("tools/parity/replay_subset.py", "cases/coverage.tsv", RECORDING, "rust/divergence-reports/x.md", "docs/a.md"):
+            for path in ("tools/parity/replay_subset.py", "cases/coverage.tsv", RECORDING, "docs/a.md"):
                 self.assertTrue(covered(path, gate.inputs), path)
-        self.assertNotIn("python-tests", [g.name for g in gates.tier_gates("fast", [])])
+        self.assertNotIn("python-tests", [g.name for g in gates.tier_gates("fast")])
 
 
 if __name__ == "__main__":

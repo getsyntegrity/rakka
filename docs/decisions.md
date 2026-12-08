@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 328 decisiones: 0 bloqueantes, 198 propuestas, 86 aceptadas, 41 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 329 decisiones: 0 bloqueantes, 199 propuestas, 86 aceptadas, 41 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -2206,6 +2206,16 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Alternativas:** (a) Seguir en JDK 17 (Q-X-16) con excepciones por familia: hoy NUM-RENDER y NUM-SHORT en JDK 21. (b) Pasar el oráculo y todo el corpus a JDK 21 y regrabarlo. (c) Pasar a JDK 25 LTS y regrabarlo.
 - **Recomendación:** (b), sin regrabar nada hasta que el Owner responda. Clasificación: infraestructura del oráculo; no cambia el contrato de Pekko 2.0.0, pero puede cambiar los esperados de los casos que dependen de la JDK (p. ej. el texto de excepciones del JDK y el render de doubles). Bloquea: nada hoy; deja de mezclar JDK 17 y 21 y elimina la excepción de #266 y el clasificador NA:Q-CFG-30 si se elige (b) o (c). Reversible.
 - **Filas afectadas:** todas las filas con casos grabados
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+
+### Q-X-31 — Mutation testing incremental de SimLab: sustituye el catálogo, las campañas y la suspensión Q-X-23
+
+- **Estado:** propuesta (sin decisión del Owner)
+- **Evidencia:** Instrucción del Owner del 2026-12-07 (contrato de sustitución del mutation testing). Referencia: getsyntegrity/simLab 71edae3, scripts/mutate y skills/incremental-mutation-testing.
+- **Alternativas:** (a) campañas dirigidas y temporales con scripts/mutate, elegidas por el revisor, con 600 s totales por PR; (b) mantener el catálogo, el runner presupuestado y la certificación exhaustiva.
+- **Recomendación:** (a), por instrucción del Owner. Sustituye la parte de mutantes de Q-X-14, los niveles de Q-X-20 que ejecutan mutantes, Q-X-22 y Q-X-23. No cambia el contrato de Pekko 2.0.0.
+- **Filas afectadas:** ninguna fila del inventario (política de gates)
 - **Unidades afectadas:** todas
 - **Origen:** classic-foundation
 

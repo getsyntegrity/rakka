@@ -1,11 +1,10 @@
-"""Smoke test of the versioned certification helpers: each module imports without side effects and exposes the names its sibling modules use."""
+"""Smoke test of the external PR gate: each module imports without side effects and exposes the names its sibling uses."""
 import importlib, os, sys, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 EXPECTED_NAMES = {
     "_common": ("BRANCH", "PEKKO_PATH", "REFERENCES", "run", "git", "save", "load", "alive", "init_pekko", "detach", "stamp"),
     "gate_pr": ("options", "latest", "start", "run_gate", "status", "result", "PR_BUDGET_MAX_SECONDS"),
-    "post_merge": ("main",),
 }
 
 
