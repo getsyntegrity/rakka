@@ -137,6 +137,10 @@ case("w03-watch-live-stop-on-self", [*S("w"), *S("t", "stop-on", msg="bye"), WAT
 case("w04-watch-already-terminated", [DL(), *S("w0"), *S("t"), *S("w"), WATCH("w0", "t"), STOP("t"), EV("w0", 2), WATCH("w", "t"), EV("w", 2), TELL("t", "x"), EV("dl", 1), NOW("dl")])
 # a second watch sent before the first Terminated is delivered yields one only (terminatedQueued), so await it first
 case("w05-watch-dead-twice-two-terminated", [*S("w0"), *S("t"), *S("w"), WATCH("w0", "t"), STOP("t"), EV("w0", 2), WATCH("w", "t"), EV("w", 2), WATCH("w", "t"), EV("w", 3), TELL("w", "ping"), EV("w", 4), barrier("w"), NOW("w")])
+# the other interleaving of w05: both watches queued before the first death notification is processed, one Terminated only
+case("w25-watch-dead-queued-twice-one", [*S("w0"), *S("t"), *S("w", "gate"), WATCH("w0", "t"), STOP("t"), EV("w0", 2), TELL("w", "block"),
+                                         DOA("w", "watch", target="t"), DOA("w", "watch", target="t"), {"op": "release"},
+                                         {"op": "await-quiet", "target": "w", "count": 3, "ms": 500}, NOW("w")])
 case("w06-repeated-watch-one-terminated", [*S("w"), *S("t"), WATCH("w", "t"), WATCH("w", "t"), WATCH("w", "t"), STOP("t"), EV("w", 2), TELL("w", "ping"), EV("w", 3), barrier("w"), NOW("w")])
 case("w07-unwatch-before-stop", [*S("w"), *S("w0"), *S("t"), WATCH("w", "t"), WATCH("w0", "t"), UNWATCH("w", "t"), STOP("t"), EV("w0", 2), TELL("w", "ping"), EV("w", 2), barrier("w"), NOW("w")])
 case("w08-unwatch-never-watched", [*S("w"), *S("w0"), *S("t"), WATCH("w0", "t"), UNWATCH("w", "t"), STOP("t"), EV("w0", 2), TELL("w", "ping"), EV("w", 2), barrier("w"), NOW("w")])
