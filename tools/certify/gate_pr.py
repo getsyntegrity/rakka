@@ -37,8 +37,8 @@ def latest():
 def not_disposable(wt, sha):
     """Why `cargo clean` must not run in `wt`; None for a throwaway certification worktree."""
     name = f"rakka-cert-{sha[:12]}"
-    dirs = c.git(wt, "rev-parse", "--absolute-git-dir", "--path-format=absolute", "--git-common-dir").stdout.split("\n")
-    if os.path.basename(wt) != name or dirs[0] == dirs[1]:
+    dirs = c.git(wt, "rev-parse", "--absolute-git-dir", "--path-format=absolute", "--git-common-dir", "--show-toplevel").stdout.split("\n")
+    if os.path.basename(wt) != name or len(dirs) < 3 or dirs[0] == dirs[1] or dirs[2] != wt:
         return f"{wt} is not a dedicated certification worktree: `git worktree add --detach <dir>/{name} {sha}` (the gate deletes its target/)"
     if os.path.islink(os.path.join(wt, "target")):
         return f"{wt}/target is a symlink: `cargo clean` would delete outside the worktree"
@@ -88,10 +88,19 @@ def start(args):
 def run_gate(evidence):
     state = c.load(os.path.join(evidence, "state.json"))
     wt, sha = state["worktree"], state["sha"]
+    refusal = not_disposable(wt, sha)          # checked again: `_run` is reachable without `start`
+    if refusal:
+        state.update(status="FINISHED", exit_code=1, verdict="BLOCKED", duration_seconds=0, notes=[refusal])
+        c.save(os.path.join(evidence, "state.json"), state)
+        print(f"FAIL {refusal}")
+        return 1
     state.update(status="RUNNING", supervisor_pid=os.getpid(), started=time.strftime("%Y-%m-%dT%H:%M:%S"))
     c.save(os.path.join(evidence, "state.json"), state)
     t0 = time.time()
-    env = {**os.environ, "CARGO_TARGET_DIR": os.path.join(wt, "target")}   # an ambient or configured target-dir would be cleaned instead
+    # an ambient or configured target-dir or build-dir would be cleaned instead
+    inside = os.path.join(wt, "target")
+    env = {**os.environ, "CARGO_TARGET_DIR": inside, "CARGO_BUILD_BUILD_DIR": inside}
+    env.pop("CARGO_LLVM_COV_TARGET_DIR", None)
     with open(os.path.join(evidence, "gate.log"), "w") as log:
         # always cold: with a warm target/ a second run of the same SHA would take less than a certification does
         subprocess.run(["cargo", "clean"], cwd=wt, env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, check=True)
