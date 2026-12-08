@@ -71,8 +71,8 @@ class MutateTest(unittest.TestCase):
         started = self.mutate("--validated", self.validation(), self.cand, self.plan(*mutants), **env)
         self.assertEqual(started.returncode, 0, started.stderr)
         run = pathlib.Path(started.stdout.split("run_dir=")[1].split()[0])
-        deadline = time.time() + 60
-        while (status := self.mutate("--status", run).stdout).startswith("RUNNING") and time.time() < deadline:
+        deadline = time.monotonic() + 60  # monotonic does not run while the machine sleeps
+        while (status := self.mutate("--status", run).stdout).startswith("RUNNING") and time.monotonic() < deadline:
             time.sleep(0.1)
         record = (run / "record").read_text()
         found = dict(line.split()[0:1] and (line.split()[0][7:], line.split("result=")[1].split()[0]) for line in record.splitlines() if line.startswith("mutant="))
@@ -143,6 +143,28 @@ class MutateTest(unittest.TestCase):
         self.cand = self.commit({"probe.sh": "sh -c 'sleep 300; :' >/dev/null 2>&1 & echo CHILD=$!\n"})
         _, _, _, run = self.campaign(("k", patch("t/a", "ok", "bad"), "a"))
         child = int((run / "baseline.log").read_text().split("CHILD=")[1].split()[0])
+        time.sleep(0.2)
+        self.assertRaises(ProcessLookupError, os.kill, child, 0)
+
+    def test_a_child_that_leaves_the_session_the_directory_and_its_descriptors_does_not_outlive_the_campaign(self):
+        escape = ("import os\nif os.fork() == 0:\n    os.setsid(); os.chdir('/'); child = os.fork()\n"
+                  "    if child == 0:\n        os.closerange(0, 256); os.execv('/bin/sleep', ['sleep', '301'])\n"
+                  "    print('ESCAPED=%d' % child, flush=True); os._exit(0)\nos.wait()\n")
+        self.cand = self.commit({"escape.py": escape, "probe.sh": "python3 escape.py\n"})
+        _, _, _, run = self.campaign(("k", patch("t/a", "ok", "bad"), "a"))
+        child = int((run / "baseline.log").read_text().split("ESCAPED=")[1].split()[0])
+        self.addCleanup(lambda: subprocess.run(["kill", "-9", str(child)], capture_output=True))
+        time.sleep(0.2)
+        self.assertRaises(ProcessLookupError, os.kill, child, 0)
+
+    def test_a_child_cannot_escape_by_removing_its_work_directory(self):
+        escape = ("import os, time\nif os.fork() == 0:\n    child = os.fork()\n"
+                  "    if child == 0:\n        os.closerange(0, 256); os.execv('/bin/sleep', ['sleep', '302'])\n"
+                  "    print('ESCAPED=%d' % child, flush=True); os._exit(0)\nos.wait()\n")
+        self.cand = self.commit({"escape.py": escape, "probe.sh": 'python3 escape.py; w=$(dirname "$PWD"); cd /; rm -rf "$w" 2>/dev/null; cd "$w/tree" 2>/dev/null; :\n'})
+        _, _, _, run = self.campaign(("k", patch("t/a", "ok", "bad"), "a"))
+        child = int((run / "baseline.log").read_text().split("ESCAPED=")[1].split()[0])
+        self.addCleanup(lambda: subprocess.run(["kill", "-9", str(child)], capture_output=True))
         time.sleep(0.2)
         self.assertRaises(ProcessLookupError, os.kill, child, 0)
 
