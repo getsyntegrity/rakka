@@ -11,6 +11,7 @@ Las skills de este directorio son procedimientos de trabajo del repositorio, ind
 | Skill | Cuándo | Política que aplica |
 |---|---|---|
 | [`testing`](testing/SKILL.md) | Crear, modificar, portar, clasificar o revisar pruebas | [`docs/testing-policy.md`](../docs/testing-policy.md) |
+| [`incremental-mutation-testing`](incremental-mutation-testing/SKILL.md) | Revisar un cambio con riesgo semántico, o correr `scripts/mutate` | La propia skill |
 
 ## Cómo leerlas manualmente (cualquier agente)
 

@@ -349,6 +349,12 @@ fn sizes() {
         err_of(p("x = 9223372036854775807 k").get_bytes("x")).kind(),
         ConfigErrorKind::BadValue
     );
+    // a numeric size may be zero, never negative
+    assert_eq!(p("z = 0").get_bytes("z").unwrap(), 0);
+    assert_eq!(
+        err_of(p("n = -1").get_bytes("n")).kind(),
+        ConfigErrorKind::BadValue
+    );
 }
 
 #[test]
