@@ -84,7 +84,7 @@ Son dos máximos sobre cosas distintas y se aplican a la vez:
 - Certificación incremental, reintentos, campañas extraordinarias y evidencia histórica son cosas distintas. Una campaña extraordinaria (incluida una completa) exige justificación técnica, alcance, presupuesto de tiempo y de mutantes y autorización expresa del Owner, todo antes de empezar.
 - Nada se reclasifica a posteriori para obtener `PASS`. Una excepción del Owner vale sólo para el candidato que nombra: no es automática ni reutilizable (registro y excepción del 2026-12-08: Q-X-32 en `docs/decisions.md`).
 
-Estado de las decisiones (2026-12-08): Q-X-20 está aceptada (Owner, 2026-11-21). Q-X-31 está propuesta y no tiene fila en `docs/decisions/owner-decisions.tsv`. Que `AGENTS.md` la describa como sustituto de partes de Q-X-20 no es una aceptación registrada.
+Estado de las decisiones (2026-12-08): Q-X-20 está aceptada (Owner, 2026-11-21). Q-X-31 está aceptada con cambios y Q-X-32 aceptada (Owner, 2026-12-08, `docs/decisions/owner-decisions.tsv`). Las garantías de aislamiento y presupuesto que no están implementadas siguen pendientes.
 
 ## Resultados
 
