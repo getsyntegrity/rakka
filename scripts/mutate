@@ -20,12 +20,14 @@ BRANCH=origin/feat/pekko-rust-pilot-migration
 EMPTY_TREE=4b825dc642cb6eb9a060e54bf8d69288fbee4904
 SEL='[A-Za-z0-9_-]+/(lib|(bin|test):[A-Za-z0-9_-]+)/[A-Za-z0-9_]+(::[A-Za-z0-9_]+)*'
 # shortcut: macOS only (Seatbelt); on Linux, port SimLab's Landlock + systemd version.
-# Candidate code may write only its work directory, has no network, cannot signal other processes or read credentials.
-PROFILE='(version 1)(allow default)(deny network*)(deny signal)(allow signal (target same-sandbox))
+# Candidate code may write only its work directory; it has no network, no Mach services (Keychain, LaunchServices, Apple
+# Events), cannot create launchd jobs or signal other processes, and reads nothing of HOME but the Rust toolchain.
+PROFILE='(version 1)(allow default)(deny network*)(deny mach-lookup)(deny mach-register)(deny lsopen)(deny appleevent-send)
+(deny job-creation)(deny signal)(allow signal (target same-sandbox))
 (deny file-write*)(allow file-write* (subpath (param "W")) (literal "/dev/null"))
-(deny file-read* (subpath (string-append (param "H") "/.ssh")) (subpath (string-append (param "H") "/.aws"))
- (subpath (string-append (param "H") "/.config/gh")) (subpath (string-append (param "H") "/Library/Keychains"))
- (literal (string-append (param "H") "/.cargo/credentials.toml")) (literal (string-append (param "H") "/.netrc")))'
+(deny file-read-data (subpath (param "H")))
+(allow file-read-data (subpath (param "W")) (subpath (string-append (param "H") "/.cargo")) (subpath (string-append (param "H") "/.rustup")))
+(deny file-read-data (regex #"/\.cargo/credentials(\.toml)?$"))'
 
 die() { echo "mutate: $*" >&2; exit 2; }
 refuse() { rm -rf "$RUN"; die "$*"; }
@@ -58,13 +60,13 @@ load_plan() {
 }
 
 run_tests() { # run_tests SELECTOR...: one exact cargo test per package and target; prints the class
-  bad= failed= out=$W/test.out
+  bad= failed= out=$O/test.out
   for pt in $(printf '%s\n' "$@" | cut -d/ -f1,2 | sort -u); do
     names=$(printf '%s\n' "$@" | awk -F/ -v pt="$pt" '$1 "/" $2 == pt { print $3 }')
     case ${pt#*/} in lib) t=--lib ;; *) t="--${pt#*/}"; t="${t%%:*} ${t#*:}" ;; esac
     left=$(( end - $(date +%s) )); [ "$left" -gt 0 ] || { echo TIMEOUT; return; }
     echo "invocation: cargo test -p ${pt%%/*} $t --locked --offline -- --exact" $names >>"$log"
-    rc=0; sandbox "$left" cargo test -p "${pt%%/*}" $t --locked --offline -- --exact $names >"$out" 2>&1 || rc=$?
+    rc=0; sandbox "$left" cargo test -p "${pt%%/*}" $t --locked --offline -- --exact $names >"$out" 2>>"$log" || rc=$? # a panic on stderr must not split a result line
     cat "$out" >>"$log"; ! timed_out $rc || { echo TIMEOUT; return; }
     # libtest prints one `test NAME ... RESULT` line per test that ran and one summary: exactly the declared
     # tests ran, none ignored. A child process can print lines of its own, so both must agree.
@@ -85,8 +87,9 @@ run_tests() { # run_tests SELECTOR...: one exact cargo test per package and targ
 }
 
 experiment() { # experiment ID PATCH SELECTOR...: fresh export of the exact tree, then the fixed checks
-  W=$RUN/w-$1 p=$2; log=$RUN/w-$1/out; shift 2 # the log is copied out by keep once the experiment has returned
-  mkdir -p "$W/tmp" "$W/target" "$W/obj"; xg read-tree "$CAND" >"$log" 2>&1
+  # O is outside the sandbox: the executor never writes or reads through a path the candidate can replace with a symlink.
+  W=$RUN/w-$1 O=$RUN/o-$1 p=$2; log=$O/out; shift 2 # keep copies the log out once the experiment has returned
+  mkdir -p "$W/tmp" "$W/target" "$W/obj" "$O"; xg read-tree "$CAND" >"$log" 2>&1
   if [ -n "$p" ]; then
     xg apply --cached --check "$p" >>"$log" 2>&1 && xg apply --cached "$p" >>"$log" 2>&1 &&
       [ "$(xg write-tree)" != "$(g rev-parse "$CAND^{tree}")" ] || { echo INVALID; return; }
@@ -104,10 +107,10 @@ experiment() { # experiment ID PATCH SELECTOR...: fresh export of the exact tree
   # lint names, from clippy's own output, let an auditor check that they match the introduced defect.
   left=$(( end - $(date +%s) )); [ "$left" -gt 0 ] || { echo TIMEOUT; return; }
   echo "invocation: cargo clippy --workspace --all-targets --locked --offline -- -D warnings" >>"$log"
-  rc=0; sandbox "$left" cargo clippy --workspace --all-targets --locked --offline -- -D warnings >"$W/clippy.out" 2>&1 || rc=$?
-  cat "$W/clippy.out" >>"$log"; ! timed_out $rc || { echo TIMEOUT; return; }
+  rc=0; sandbox "$left" cargo clippy --workspace --all-targets --locked --offline -- -D warnings >"$O/clippy.out" 2>&1 || rc=$?
+  cat "$O/clippy.out" >>"$log"; ! timed_out $rc || { echo TIMEOUT; return; }
   if [ "$rc" != 0 ]; then
-    lints=$(grep -oE '`-[DF] [a-z0-9_:-]+`|index\.html#[a-z0-9_]+' "$W/clippy.out" | sed 's/^index\.html#/clippy::/; s/^`-[DF] //; s/`$//' |
+    lints=$(grep -oE '`-[DF] [a-z0-9_:-]+`|index\.html#[a-z0-9_]+' "$O/clippy.out" | sed 's/^index\.html#/clippy::/; s/^`-[DF] //; s/`$//' |
       tr - _ | grep -vx warnings | sort -u | paste -sd, -)
     if [ -n "$lints" ]; then echo "STATICALLY_REJECTED lints=$lints"; else echo ERROR; fi; return
   fi
@@ -124,14 +127,22 @@ counts() { # counts RUN: the plan's mutants and the results recorded so far
   echo "mutants=$n invalid=$k detected=$d"
 }
 
-keep() { # keep ID LOG: kill what the experiment left behind, snapshot the output, delete the work directory.
+reap() { # reap DIR_PREFIX: kill what an experiment left behind, by command line or working directory
+  # shortcut: a child that leaves the work directory and hides its path escapes; it stays inside the sandbox.
+  pkill -9 -f "$1" 2>/dev/null || :
+  for pid in $(lsof -a -d cwd -Fpn 2>/dev/null | awk -v d="$1" '/^p/ { p = substr($0, 2) } /^n/ && index($0, "n" d) == 1 { print p }'); do
+    kill -9 "$pid" 2>/dev/null || :
+  done
+}
+
+keep() { # keep ID LOG: reap, snapshot the output, delete the work directory.
   # No work directory is reused: mutant ids cannot start with the dot of w-.baseline.
-  pkill -9 -f "$RUN/w-" 2>/dev/null || :; cat "$RUN/w-$1/out" >"$RUN/$2" 2>/dev/null || :; rm -rf "$RUN"/w-* || :
+  reap "$RUN/w-"; cat "$RUN/o-$1/out" >"$RUN/$2" 2>/dev/null || :; rm -rf "$RUN"/w-* "$RUN"/o-* || :
 }
 
 run_mode() { # internal: executed detached by the trusted copy
   RUN=$1 REPO=$2 CAND=$3 T0=$(date +%s) v=PASS x=$4 survived=
-  DEADLINE=$(( T0 + $5 ))
+  DEADLINE=$(( T0 + $5 - 15 )) # every experiment ends by itself before the outer limit
   case $x in '' | *[!0-9]*) x=0 ;; esac # the per-experiment limit may only be lowered, never disabled
   if [ "${#x}" -le 3 ] && [ "$x" -ge 1 ] && [ "$x" -le "$EXPERIMENT" ]; then EXPERIMENT=$x; fi
   OBJ=$(g rev-parse --path-format=absolute --git-common-dir)/objects
@@ -195,16 +206,17 @@ request() {
     "toolchain=$(rustc -V 2>/dev/null || echo unknown)" "environment=$(uname -sm)" >"$RUN/record"
   # Detached with an empty environment: survives the requesting shell and inherits no credentials or agent sockets.
   # RAKKA_MUTATE_EXPERIMENT_SECONDS may only lower the per-experiment limit (run_mode ignores anything else).
-  nohup env -i HOME="$HOME" PATH="$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/sbin" LANG=C.UTF-8 \
+  nohup env -i HOME="$HOME" PATH="$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/sbin:/usr/sbin" LANG=C.UTF-8 \
     CARGO_NET_OFFLINE=true /bin/sh -c 'run=$1; shift
-      rc=0; caffeinate -ims timeout -k 5 "$4" /bin/sh "$run/mutate" --run "$run" "$@" || rc=$?
-      pkill -9 -f "$run/w-"; rm -rf "$run"/w-*; echo $rc >"$run/exit-code"' \
+      rc=0; caffeinate -ims timeout -k 5 "$(( $4 - 5 ))" /bin/sh "$run/mutate" --run "$run" "$@" || rc=$?
+      /bin/sh "$run/mutate" --reap "$run/w-"; rm -rf "$run"/w-* "$run"/o-*; echo $rc >"$run/exit-code"' \
     sh "$RUN" "$REPO" "$CAND" "${RAKKA_MUTATE_EXPERIMENT_SECONDS:-$EXPERIMENT}" "$max" >"$RUN/supervisor.log" 2>&1 </dev/null &
   echo $! >"$RUN/pid"
   echo "run_dir=$RUN"
 }
 
 case ${1:-} in
+  --reap) reap "$2" ;;
   --run) shift; [ $# = 5 ] || usage; run_mode "$@" ;;
   --status) [ $# = 2 ] || usage; status "$2" ;;
   '' | -h | --help) usage ;;

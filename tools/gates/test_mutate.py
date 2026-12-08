@@ -9,6 +9,7 @@ STUB = """#!/bin/sh
 [ "$1" = clippy ] && exec sh ./clippy.sh
 while [ "$1" != --exact ]; do shift; done; shift; ok=0 bad=0
 for n; do case $(cat "t/$n") in ok) echo "test $n ... ok"; ok=$((ok + 1)) ;; gone) ;;
+  noisy) printf "test $n ... "; echo "thread panicked" >&2; echo FAILED; bad=$((bad + 1)) ;;
   *) echo "test $n ... FAILED"; bad=$((bad + 1)) ;; esac; done
 echo "test result: x. $ok passed; $bad failed; 0 ignored; 0 measured; 0 filtered out"; [ $bad = 0 ]
 """
@@ -102,11 +103,52 @@ class MutateTest(unittest.TestCase):
 
     def test_candidate_code_cannot_write_outside_its_work_directory_or_open_the_network(self):
         outside = self.tmp / "escaped"
-        probe = "touch %s; python3 -c \"import socket; socket.create_connection(('1.1.1.1', 53), 2)\" && echo NETWORK; :\n" % outside
+        probe = "touch %s; python3 -c \"import socket; socket.create_connection(('1.1.1.1', 53), 2)\" && echo NETWORK; echo PROBE-RAN; :\n" % outside
         self.cand = self.commit({"probe.sh": probe})
         _, _, _, run = self.campaign(("k", patch("t/a", "ok", "bad"), "a"))
         self.assertFalse(outside.exists())
-        self.assertNotIn("\nNETWORK", (run / "baseline.log").read_text())
+        log = (run / "baseline.log").read_text()
+        self.assertIn("\nPROBE-RAN", log)
+        self.assertNotIn("\nNETWORK", log)
+
+    def test_candidate_symlinks_cannot_redirect_what_the_executor_writes_or_reads(self):
+        victim, secret = self.tmp / "victim", self.tmp / "secret"
+        victim.write_text("untouched\n")
+        secret.write_text("TOP-SECRET\n")
+        probe = "for f in out test.out clippy.out; do ln -sf %s ../$f; done; ln -sf %s ../out; echo verdict=FORGED\n"
+        for target in (victim, secret):
+            self.cand = self.commit({"probe.sh": probe % (victim, target)})
+            status, _, record, run = self.campaign(("k", patch("t/a", "ok", "bad"), "a"))
+            self.assertEqual(victim.read_text(), "untouched\n")
+            self.assertNotIn("FORGED", record)
+            self.assertNotIn("TOP-SECRET", "".join(f.read_text() for f in [run / "baseline.log", *run.glob("logs/*")]))
+            self.assertEqual(status, "PASS")
+
+    def test_candidate_code_reaches_no_keychain_no_launcher_and_no_file_of_the_home_directory(self):
+        self.assertEqual(subprocess.run(["security", "list-keychains"], capture_output=True).returncode, 0)  # control: works outside
+        home = self.tmp / "home"
+        (home / "token").write_text("HOME-SECRET\n")
+        (home / ".cargo/credentials").write_text("CARGO-SECRET\n")
+        label = "dev.rakka.mutate-test.%d" % os.getpid()
+        self.addCleanup(subprocess.run, ["launchctl", "remove", label], capture_output=True)
+        self.cand = self.commit({"probe.sh": "security list-keychains && echo KEYCHAIN; launchctl submit -l %s -- /usr/bin/true && echo LAUNCHED\n"
+                                 "cat %s/token %s/.cargo/credentials; echo PROBE-RAN\n" % (label, home, home)})
+        _, _, _, run = self.campaign(("k", patch("t/a", "ok", "bad"), "a"))
+        log = (run / "baseline.log").read_text()
+        self.assertIn("\nPROBE-RAN", log)
+        for leak in ("\nKEYCHAIN", "\nLAUNCHED", "HOME-SECRET", "CARGO-SECRET"):
+            self.assertNotIn(leak, log)
+
+    def test_a_background_child_of_a_test_does_not_outlive_its_experiment(self):
+        self.cand = self.commit({"probe.sh": "sh -c 'sleep 300; :' >/dev/null 2>&1 & echo CHILD=$!\n"})
+        _, _, _, run = self.campaign(("k", patch("t/a", "ok", "bad"), "a"))
+        child = int((run / "baseline.log").read_text().split("CHILD=")[1].split()[0])
+        time.sleep(0.2)
+        self.assertRaises(ProcessLookupError, os.kill, child, 0)
+
+    def test_stderr_of_a_failing_test_cannot_hide_its_result(self):
+        self.cand = self.commit({"t/a": "ok\n", "noise": "x\n"})
+        self.assertEqual(self.campaign(("k", patch("t/a", "ok", "noisy"), "a"))[1], {"k": "KILLED"})
 
     def test_refuses_without_an_approved_validation_of_the_candidate_or_with_a_bad_plan(self):
         good = self.plan(("k", patch("t/a", "ok", "bad"), "a"))
