@@ -26,6 +26,24 @@ flowchart TD
 
 Cuando el riesgo del cambio lo justifica: condiciones y límites, lifecycle, orden de mensajes, concurrencia, supervisión, mailbox, dispatch, scheduler, actor refs, serialización, configuración o compatibilidad con Pekko. No es obligatorio en cada PR; si el revisor lo aplica u omite en un cambio de ese tipo, dice por qué.
 
+## Selección incremental
+
+Elegir defectos plausibles en el comportamiento nuevo o cambiado, los consumidores afectados, los contratos entre componentes, los invariantes críticos y las regresiones conocidas. Revisar el diff completo y el impacto en dependencias, no sólo las líneas cambiadas. Preferir un representante por cada mecanismo de fallo distinto; no generar variantes sólo para subir una métrica.
+
+La evidencia histórica queda atada a su candidato original. Reevaluar las mutaciones afectadas cuando cambien la implementación, el contrato, las dependencias, las pruebas, el oráculo o los controles que detectan. Las pruebas de regresión aplicables siguen corriendo aunque no se vuelvan a ejecutar las mutaciones históricas. Un impacto desconocido exige investigar o un veredicto bloqueado, no una exención.
+
+```mermaid
+flowchart LR
+    A[Suite de regresion existente] --> B[Capacidad nueva]
+    B --> C[Agregar escenarios de regresion]
+    B --> D[Elegir mutaciones nuevas e impactadas]
+    D --> E[Campana temporal]
+    E --> F[Evidencia y limpieza]
+    C --> G[Suite de regresion ampliada]
+    F --> G
+    G --> H[Siguiente capacidad]
+```
+
 ## Quién elige
 
 El revisor independiente, nunca quien implementó. El encargo nombra riesgos y contratos, no mutantes. Orientación: 5 a 20 por campaña, sin mínimo. Un mutante por mecanismo de fallo; nada para inflar una métrica.
