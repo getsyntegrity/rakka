@@ -1,7 +1,7 @@
 #!/usr/bin/env python3.12
 """External PR gate for a published change. Standard library only; no LLM; never merges.
 
-  gate_pr.py start --worktree DIR --sha SHA [--branch B]   verify, then run `tools/gates/gates.py pr` in the background (caffeinate)
+  gate_pr.py start --worktree DIR --sha SHA [--branch B]   verify, then run `tools/gates/gates.py pr --no-reuse` in the background (caffeinate)
   gate_pr.py status                                        stage, duration, last log lines
   gate_pr.py result                                        gate-report.md (APPROVED or BLOCKED by the gate; merge still needs the Owner)
 
@@ -34,6 +34,7 @@ def latest():
 
 
 def start(args):
+    requested_at = time.time()
     o = options(args)
     wt, sha, branch = o.get("worktree"), o.get("sha"), o.get("branch") or c.BRANCH
     problems = []
@@ -62,7 +63,8 @@ def start(args):
         return 1
     evidence = os.path.join(ROOT, sha[:12], c.stamp())
     os.makedirs(evidence)
-    c.save(os.path.join(evidence, "state.json"), {"status": "LAUNCHING", "sha": sha, "worktree": wt, "branch": pushed_branch, "evidence": evidence})
+    c.save(os.path.join(evidence, "state.json"), {"status": "LAUNCHING", "sha": sha, "worktree": wt, "branch": pushed_branch, "evidence": evidence,
+                                                "requested_at": requested_at})
     pid = c.detach(["python3.12", "-I", SELF, "_run", evidence], os.path.join(evidence, "supervisor.log"))
     print(f"started in the background (pid {pid}); evidence: {evidence}\nstatus: python3.12 {SELF} status")
     return 0
@@ -75,8 +77,9 @@ def run_gate(evidence):
     c.save(os.path.join(evidence, "state.json"), state)
     t0 = time.time()
     with open(os.path.join(evidence, "gate.log"), "w") as log:
-        code = subprocess.run(["python3.12", "tools/gates/gates.py", "pr"], cwd=wt, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT).returncode
-    seconds = round(time.time() - t0)
+        # --no-reuse: reused evidence would report a shorter certification and reopen the budget that scripts/mutate takes from it
+        code = subprocess.run(["python3.12", "tools/gates/gates.py", "pr", "--no-reuse"], cwd=wt, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT).returncode
+    seconds = round(time.time() - state.get("requested_at", t0))
     if os.path.isdir(os.path.join(wt, ".gates", "logs")):
         shutil.copytree(os.path.join(wt, ".gates", "logs"), os.path.join(evidence, "gate-logs"), dirs_exist_ok=True)
     head_after = c.git(wt, "rev-parse", "HEAD").stdout.strip()
@@ -93,7 +96,7 @@ def run_gate(evidence):
     c.save(os.path.join(evidence, "state.json"), state)
     tail = "".join(open(os.path.join(evidence, "gate.log"), errors="replace").readlines()[-25:])
     open(os.path.join(evidence, "gate-report.md"), "w").write(
-        f"# PR gate: {verdict}\n\n- SHA: `{sha}` (clean tree verified before; published on origin/{state['branch']})\n- Command: `python3.12 tools/gates/gates.py pr`, exit {code}, {seconds} s\n"
+        f"# PR gate: {verdict}\n\n- SHA: `{sha}` (clean tree verified before; published on origin/{state['branch']})\n- Command: `python3.12 tools/gates/gates.py pr --no-reuse`, exit {code}, {seconds} s\n"
         f"- Toolchain: {versions}\n- Tree changes after (engine outputs expected): {changed or 'none'}\n- Notes: {'; '.join(notes) or 'none'}\n"
         f"- Logs: `{evidence}/gate.log`, `{evidence}/gate-logs/`\n\nThis never merges. The merge needs the Owner's express authorization; evidence is valid only for this SHA.\n\n```\n{tail}```\n")
     return 0
