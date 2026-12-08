@@ -175,12 +175,50 @@ fn recorded_path_from_string_cases_match_pekko() {
     );
 }
 
+/// One result per item, in item order. The recorded scenarios spend their time waiting (`await-quiet` windows and
+/// timers) on their own `ActorSystem`, so a few threads overlap the waits without shortening any of them.
+fn evaluate_overlapping<T: Sync, R: Send>(items: &[T], run: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let worker = || {
+        let mut done = Vec::new();
+        loop {
+            let index = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let Some(item) = items.get(index) else {
+                return done;
+            };
+            done.push((index, run(item)));
+        }
+    };
+    let mut done: Vec<(usize, R)> = std::thread::scope(|scope| {
+        let workers: Vec<_> = (0..8).map(|_| scope.spawn(worker)).collect();
+        let join = |w: std::thread::ScopedJoinHandle<'_, _>| w.join().expect("a case panicked");
+        workers.into_iter().flat_map(join).collect()
+    });
+    done.sort_by_key(|(index, _)| *index);
+    done.into_iter().map(|(_, result)| result).collect()
+}
+
+#[test]
+fn overlapping_evaluation_runs_items_together_and_keeps_their_order() {
+    use std::sync::{Condvar, Mutex};
+    let (arrived, both) = (Mutex::new(0), Condvar::new());
+    let got = evaluate_overlapping(&[1, 2], |item| {
+        let mut count = arrived.lock().unwrap();
+        *count += 1;
+        both.notify_all();
+        let wait = std::time::Duration::from_secs(5);
+        let (count, _) = both.wait_timeout_while(count, wait, |n| *n < 2).unwrap();
+        (*item, *count == 2)
+    });
+    assert_eq!(got, [(1, true), (2, true)]);
+}
+
 #[test]
 fn recorded_scenario_cases_match_pekko() {
     let all = cases(&["scenario", "scenario-lines"]);
     assert!(all.len() > 200, "recorded cases not found: {}", all.len());
-    for c in &all {
-        let got: String = if c.command == "scenario" {
+    let outputs = evaluate_overlapping(&all, |c| -> String {
+        if c.command == "scenario" {
             scenario::run(&c.stdin).map(|t| t + "\n").unwrap()
         } else {
             c.stdin
@@ -188,7 +226,10 @@ fn recorded_scenario_cases_match_pekko() {
                 .filter(|l| !l.is_empty())
                 .map(|l| scenario::run(l).unwrap() + "\n")
                 .collect()
-        };
+        }
+    });
+    assert_eq!(outputs.len(), all.len());
+    for (c, got) in all.iter().zip(outputs) {
         assert_eq!(got, c.stdout, "case {}", c.name);
     }
 }
