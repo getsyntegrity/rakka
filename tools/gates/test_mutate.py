@@ -238,6 +238,17 @@ class MutateTest(unittest.TestCase):
         self.earlier("x", "authorization=OWNER-1", "validate_seconds=500", "total_seconds=10")  # not incremental
         self.assertIn("max_seconds=180", self.granted())  # 600 - 400 (largest gate) - 10 - 10
 
+    def test_a_new_commit_does_not_recover_the_budget_of_the_branch(self):
+        previous, self.cand = self.cand, self.commit({"note": "z\n"})
+        self.earlier("a", "validate_seconds=200", "total_seconds=100", cand=previous)
+        self.earlier("b", "max_seconds=599", "total_seconds=500", cand=self.base)  # already integrated: not this branch
+        self.assertIn("max_seconds=300", self.granted())  # 600 - 200 (largest gate) - 100
+
+    def test_an_extraordinary_budget_stays_per_candidate(self):
+        previous, self.cand = self.cand, self.commit({"note": "z\n"})
+        self.earlier("a", "authorization=OWNER-1", "budget_seconds=300", "total_seconds=280", cand=previous)
+        self.assertIn("max_seconds=300", self.granted("--extraordinary", "OWNER-1", "300"))
+
     def test_status_names_the_class_and_the_authorization(self):
         for record, shown in ((["total_seconds=1"], "class=incremental record_sha256="),
                               (["class=extraordinary", "authorization=OWNER-1"], "class=extraordinary authorization=OWNER-1 record_sha256=")):
