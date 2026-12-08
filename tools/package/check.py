@@ -92,8 +92,9 @@ for p in glob.glob("docs/superpowers/plans/units/[0-9]*.md"):
     check(n <= 5, f"{p}: {n} tasks")
 # every row has a contract block
 docs = "".join(open(p, encoding="utf-8").read() for p in glob.glob("docs/inventory/contracts/*.md"))
+headings = "\n".join(re.findall(r'(?m)^#+ .*', docs))      # searching every row in all of `docs` was 3.5 of check.py's 4.6 s
 for i in rows:
-    check(re.search(r'(?m)^#+ .*\b' + re.escape(i) + r'\b', docs) is not None, f"{i}: no contract block heading")
+    check(re.search(r'(?m)^#+ .*\b' + re.escape(i) + r'\b', headings) is not None, f"{i}: no contract block heading")
 # citations path:line exist within file length
 cache = {}
 def nlines(p):
