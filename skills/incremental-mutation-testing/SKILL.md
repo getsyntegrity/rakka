@@ -37,7 +37,7 @@ flowchart LR
     A[Suite de regresion existente] --> B[Capacidad nueva]
     B --> C[Agregar escenarios de regresion]
     B --> D[Elegir mutaciones nuevas e impactadas]
-    D --> E[Campana temporal]
+    D --> E[Campaña temporal]
     E --> F[Evidencia y limpieza]
     C --> G[Suite de regresion ampliada]
     F --> G
