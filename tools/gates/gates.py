@@ -48,7 +48,7 @@ class Gate:
     command: list
     inputs: tuple            # repo paths whose git tree ids key the evidence
     regenerates: tuple = ()  # tracked files this gate rewrites on every run: not "uncommitted edits" of its own inputs
-    reusable: bool = True    # False: the gate keeps its own finer evidence and must run every time
+    reusable: bool = True    # False: depends on tool versions outside the evidence key, so it runs every time
 
 
 # A gate declares EVERY repository path it reads: evidence is reused only while none of them changed.

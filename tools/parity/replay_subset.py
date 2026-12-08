@@ -108,7 +108,7 @@ def recorded_and_produced(binary, staged_root, case):
 
 def classify(binary, staged_root, names, passed, total, failures):
     """Same verdict as replay_lib.evaluate, over the selected cases only (evaluate checks the whole NOT_APPLICABLE list, which a subset
-    cannot answer for; replay_lib is a global mutant trigger, so it is not parameterised here)."""
+    cannot answer for; replay_lib, so it is not parameterised here)."""
     not_applicable = {case for case in lib.load_not_applicable() if case in names}
     unexplained = [case for case in failures if case not in not_applicable]
     q_cfg_30 = [case for case in unexplained if na_q_cfg_30.is_q_cfg_30(*recorded_and_produced(binary, staged_root, case)[:2])]

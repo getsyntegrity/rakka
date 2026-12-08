@@ -13,6 +13,9 @@ class Selection(unittest.TestCase):
         self.assertEqual(run, present)
         self.assertIn("tools/parity/test_coverage_matches_recordings.py", run)
 
+    def test_no_listed_suite_is_empty(self):
+        self.assertEqual([suite for suite in python_tests.SUITES if not python_tests.test_modules(suite)], [])
+
 
 class Running(unittest.TestCase):
     def run_main(self, exit_codes, modules=("test_a",)):

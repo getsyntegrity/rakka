@@ -145,7 +145,7 @@ class LeasedCopies(unittest.TestCase):
 
 
 class Consumers(unittest.TestCase):
-    """Every consumer holds its copy until its last use ends: the replay gate (classification included), the control and fast-kill."""
+    """Every consumer holds its copy until its last use ends: the replay gate (classification included), the replay script."""
 
     def publish_others(self, count, start=100):
         for version in range(start, start + count):
