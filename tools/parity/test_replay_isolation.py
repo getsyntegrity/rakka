@@ -148,14 +148,6 @@ class ReplayIsolation(unittest.TestCase):
         self.assertIsNone(verdict["ok"])
         self.assertIn("whitespace", verdict["line"])
 
-    # --- waiting for the lock consumes the run's budget ---
-    def hold_the_replay_lock(self):
-        import fcntl
-        os.makedirs(os.path.join(self.tmp.name, ".gates"), exist_ok=True)
-        holder = open(os.path.join(self.tmp.name, ".gates", "replay.lock"), "w")
-        fcntl.flock(holder, fcntl.LOCK_EX)
-        return holder
-
     # --- valid replays keep their classification ---
     def test_a_valid_replay_with_divergences_keeps_its_classification(self):
         result = replay_lib.run_replay(self.build_a, 30)

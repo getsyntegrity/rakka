@@ -153,7 +153,18 @@ class MutateTest(unittest.TestCase):
         self.cand = self.commit({"escape.py": escape, "probe.sh": "python3 escape.py\n"})
         _, _, _, run = self.campaign(("k", patch("t/a", "ok", "bad"), "a"))
         child = int((run / "baseline.log").read_text().split("ESCAPED=")[1].split()[0])
-        self.addCleanup(subprocess.run, ["pkill", "-9", "-f", "^sleep 301$"])
+        self.addCleanup(lambda: subprocess.run(["kill", "-9", str(child)], capture_output=True))
+        time.sleep(0.2)
+        self.assertRaises(ProcessLookupError, os.kill, child, 0)
+
+    def test_a_child_cannot_escape_by_removing_its_work_directory(self):
+        escape = ("import os, time\nif os.fork() == 0:\n    child = os.fork()\n"
+                  "    if child == 0:\n        os.closerange(0, 256); os.execv('/bin/sleep', ['sleep', '302'])\n"
+                  "    print('ESCAPED=%d' % child, flush=True); os._exit(0)\nos.wait()\n")
+        self.cand = self.commit({"escape.py": escape, "probe.sh": 'python3 escape.py; w=$(dirname "$PWD"); cd /; rm -rf "$w" 2>/dev/null; cd "$w/tree" 2>/dev/null; :\n'})
+        _, _, _, run = self.campaign(("k", patch("t/a", "ok", "bad"), "a"))
+        child = int((run / "baseline.log").read_text().split("ESCAPED=")[1].split()[0])
+        self.addCleanup(lambda: subprocess.run(["kill", "-9", str(child)], capture_output=True))
         time.sleep(0.2)
         self.assertRaises(ProcessLookupError, os.kill, child, 0)
 

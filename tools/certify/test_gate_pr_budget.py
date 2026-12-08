@@ -7,7 +7,7 @@ import gate_pr
 
 
 class RecordedDuration(unittest.TestCase):
-    def test_every_gate_runs_again_and_the_preparation_is_counted(self):
+    def test_every_certification_is_cold_runs_every_gate_and_counts_the_preparation(self):
         commands = []
 
         def fake_run(command, **options):
@@ -20,7 +20,8 @@ class RecordedDuration(unittest.TestCase):
                     mock.patch.object(c, "git", lambda wt, *a: subprocess.CompletedProcess(a, 0, stdout="abc" if a[0] == "rev-parse" else "")):
                 gate_pr.run_gate(evidence)
             state = c.load(os.path.join(evidence, "state.json"))
-        self.assertIn(["python3.12", "tools/gates/gates.py", "pr", "--no-reuse"], commands)
+        # a warm target/ would make a second run of the same SHA look cheaper than a certification
+        self.assertEqual(commands[:2], [["cargo", "clean"], ["python3.12", "tools/gates/gates.py", "pr", "--no-reuse"]])
         self.assertEqual(state["duration_seconds"], 100)
 
 

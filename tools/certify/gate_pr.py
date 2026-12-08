@@ -1,7 +1,7 @@
 #!/usr/bin/env python3.12
 """External PR gate for a published change. Standard library only; no LLM; never merges.
 
-  gate_pr.py start --worktree DIR --sha SHA [--branch B]   verify, then run `tools/gates/gates.py pr --no-reuse` in the background (caffeinate)
+  gate_pr.py start --worktree DIR --sha SHA [--branch B]   verify, `cargo clean` the worktree, then run `tools/gates/gates.py pr --no-reuse` in the background (caffeinate)
   gate_pr.py status                                        stage, duration, last log lines
   gate_pr.py result                                        gate-report.md (APPROVED or BLOCKED by the gate; merge still needs the Owner)
 
@@ -77,6 +77,9 @@ def run_gate(evidence):
     c.save(os.path.join(evidence, "state.json"), state)
     t0 = time.time()
     with open(os.path.join(evidence, "gate.log"), "w") as log:
+        # always cold: with a warm target/ a second run of the same SHA would take less than a certification does
+        subprocess.run(["cargo", "clean"], cwd=wt, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, check=True)
+        log.flush()
         # --no-reuse: reused evidence would report a shorter certification and reopen the budget that scripts/mutate takes from it
         code = subprocess.run(["python3.12", "tools/gates/gates.py", "pr", "--no-reuse"], cwd=wt, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT).returncode
     seconds = round(time.time() - state.get("requested_at", t0))

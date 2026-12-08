@@ -25,6 +25,7 @@ SEL='[A-Za-z0-9_-]+/(lib|(bin|test):[A-Za-z0-9_-]+)/[A-Za-z0-9_]+(::[A-Za-z0-9_]
 PROFILE='(version 1)(allow default)(deny network*)(deny mach-lookup)(deny mach-register)(deny lsopen)(deny appleevent-send)
 (deny job-creation)(deny signal)(allow signal (target same-sandbox))
 (deny file-write*)(allow file-write* (subpath (param "W")) (literal "/dev/null"))
+(deny file-write-unlink (literal (param "W"))) ; the reaper identifies processes by this directory: it must stay
 (deny file-read-data (subpath (param "H")))
 (allow file-read-data (subpath (param "W")) (subpath (string-append (param "H") "/.cargo")) (subpath (string-append (param "H") "/.rustup")))
 (deny file-read-data (regex #"/\.cargo/credentials(\.toml)?$"))'
