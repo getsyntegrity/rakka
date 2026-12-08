@@ -14,7 +14,7 @@ class BoundedOracleCheckerTest(unittest.TestCase):
         self.assertEqual(chk.compare(golden, [golden, golden]), [])
 
     def test_selftest_catches_every_mutant(self):
-        # selftest returns 1 when every mutant was caught (the convention of check_divergence.py --selftest)
+        # selftest returns 1 when every mutant was caught (the self-test convention)
         self.assertEqual(chk.selftest(), 1)
 
 

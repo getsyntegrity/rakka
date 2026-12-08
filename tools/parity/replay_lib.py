@@ -291,36 +291,6 @@ def parse_replay_output(completed, report_text):
     return ReplayResult(completed.returncode, passed, total, failures, report_text, completed.stdout, completed.stderr, problem)
 
 
-@dataclasses.dataclass
-class DivergenceConfirmation:
-    confirmed: bool
-    reason: str
-    report_text: object = None
-
-
-def confirm_applicable_divergence(mutant_binary, case, timeout=120):
-    """Proves, with the real tool on this one case, that the full replay would also classify `case` as an APPLICABLE divergence for this binary:
-    the case is not NOT_APPLICABLE, the single-case replay (`rust-anything app replay --case`, validated like any replay) fails it, and its
-    difference is not just the NA:Q-CFG-30 signature. Anything else is not a kill: the caller must run the full replay."""
-    if case in load_not_applicable():
-        return DivergenceConfirmation(False, "the case is listed as not applicable")
-    try:
-        result = run_replay(mutant_binary, timeout, case=case)
-    except subprocess.TimeoutExpired:
-        return DivergenceConfirmation(False, "the single-case replay timed out")
-    if result.passed is None:
-        return DivergenceConfirmation(False, f"the single-case replay output was rejected: {result.problem}")
-    if result.failures != [case]:
-        return DivergenceConfirmation(False, "the single-case replay passes this case: the full replay would not fail it")
-    mark = load_approved_differences().get(case)
-    if mark and is_approved_output(mutant_binary, case, mark):
-        return DivergenceConfirmation(False, "the output is the approved difference, which is not an applicable divergence")
-    recorded, produced = case_outputs(mutant_binary, case)
-    if na_q_cfg_30.is_q_cfg_30(recorded, produced):
-        return DivergenceConfirmation(False, "the difference is only the NA:Q-CFG-30 signature, which is not an applicable divergence")
-    return DivergenceConfirmation(True, "confirmed by a single-case replay", result.report_text)
-
-
 def run_replay(binary, timeout, case=None):
     """Runs the recorded replay of `binary` and returns its own evidence. The lock spans from the start of the replay to the reading
     of its report, so the report a caller publishes is always the report of the replay it classified."""
@@ -412,62 +382,10 @@ def case_outputs(binary, case):
     return read_bytes(base + ".stdout"), run_recording(binary, base)[1].stdout
 
 
-DEMONSTRATION_RUNS = 2
-
-
-def diverges_only_in_mutant(mutant_binary, control_binary, case, cases_dir=None, timeout=60):
-    """True only when the divergence from Pekko on `case` is demonstrated and caused by the mutation: the unmutated build
-    reproduces the recorded Pekko status code and stdout (the two things `rust-anything app replay` compares) and the mutant does not.
-    False in every other situation (hang, unreadable recording, missing binary, control that already differs): the caller must then
-    run the full replay; this function never concludes that a mutant survived."""
-    import tomllib
-    base = os.path.join(cases_dir or os.path.join(ROOT, "rust", "app-cases"), case)
-    try:
-        with open(base + ".toml", "rb") as fh:
-            recording = tomllib.load(fh)
-        args, expected_code = recording["args"], recording["status"]["code"]
-        with open(base + ".stdin", "rb") as fh:
-            stdin = fh.read()
-        with open(base + ".stdout", "rb") as fh:
-            expected_stdout = fh.read()
-        outcome = {}
-        for label, binary in (("control", control_binary), ("mutant", mutant_binary)):
-            outcome[label] = []
-            for _attempt in range(DEMONSTRATION_RUNS):   # a timing-dependent case must not decide on one sample
-                run = subprocess.run([binary, *args], input=stdin, capture_output=True, timeout=timeout)
-                outcome[label].append((run.returncode, run.stdout))
-    except (OSError, ValueError, KeyError, subprocess.SubprocessError):
-        return False
-    recorded = (expected_code, expected_stdout)
-    control_always_matches = all(sample == recorded for sample in outcome["control"])
-    mutant_always_diverges_the_same_way = all(sample != recorded and sample == outcome["mutant"][0] for sample in outcome["mutant"])
-    return control_always_matches and mutant_always_diverges_the_same_way
-
-
-def first_confirmed_divergence(binary, failing, na, approved_marks, confirm_cause, outputs):
-    """CERTIFICATION mode: walks `failing` in replay order and -> (the first case that is not NOT_APPLICABLE, not an approved difference and not
-    NA:Q-CFG-30 and whose causality `confirm_cause(case)` demonstrates, how many failing cases were examined); (None, examined) when none does. A case whose
-    confirmation fails (including a timeout or an error, which is reported as False) is never a detection: the walk goes on."""
-    for examined, case in enumerate(failing, start=1):
-        if case in na:
-            continue
-        if case in approved_marks and is_approved_output(binary, case, approved_marks[case]):
-            continue
-        if na_q_cfg_30.is_q_cfg_30(*outputs(case)):
-            continue
-        if confirm_cause(case):
-            return case, examined
-    return None, len(failing)
-
-
-def evaluate(binary, result, confirm_cause=None):
+def evaluate(binary, result):
     """-> dict(ok, line, applicable_failing, na_problems, passed, total, na_q_cfg_30, other_na). `ok` means every
     applicable case matches Pekko, every NOT_APPLICABLE case is rejected explicitly, and what is left over is only
-    NA:Q-CFG-30 (reported apart: not a pass, not a divergence).
-    `confirm_cause` (case -> bool) switches on the CERTIFICATION mode of a mutant, opt-in: the evaluation stops at the first failing case whose
-    causality it confirms and returns `early_stop=(examined, failing)` with `applicable_failing` holding only that confirmed case (the counts
-    of the line are then NOT the full divergence count); when no case is confirmed the evaluation is the exhaustive one. Without it (the diagnostic
-    replay.py and the control) the evaluation is always exhaustive."""
+    NA:Q-CFG-30 (reported apart: not a pass, not a divergence)."""
     if result.passed is None:
         reason = result.problem or "output not understood"
         tail = (result.stdout.strip() or result.stderr.strip())[-200:]
@@ -484,10 +402,7 @@ def evaluate(binary, result, confirm_cause=None):
             outputs_by_case[case] = case_outputs(binary, case)
         return outputs_by_case[case]
     approved_marks = load_approved_differences()
-    confirmed_case, examined = (None, 0)
-    if confirm_cause is not None:
-        confirmed_case, examined = first_confirmed_divergence(binary, failing, na, approved_marks, confirm_cause, outputs)
-    na_q_cfg_30_cases = [c for c in unexplained if na_q_cfg_30.is_q_cfg_30(*outputs(c))] if confirmed_case is None else []
+    na_q_cfg_30_cases = [c for c in unexplained if na_q_cfg_30.is_q_cfg_30(*outputs(c))]
     approved, problems = judge_approved_differences(binary, approved_marks, failing)
     applicable_failing = [c for c in unexplained if c not in na_q_cfg_30_cases and c not in approved]
     for case in na:
@@ -495,11 +410,6 @@ def evaluate(binary, result, confirm_cause=None):
             problems.append(f"{case}: listed as NOT_APPLICABLE but the replay matches it (stale list)")
         if not rejects_explicitly(binary, case):
             problems.append(f"{case}: the harness did not reject the out-of-domain input explicitly")
-    if confirmed_case is not None:
-        line = (f"early stop after {examined} of {len(failing)} failing cases: case {confirmed_case} diverges only in the mutant "
-                f"(the unmutated build matches Pekko); the other failing cases were not classified")
-        return dict(ok=False, line=line, applicable_failing=[confirmed_case], na_problems=problems, passed=None, total=None,
-                    na_q_cfg_30=[], other_na=len(na), approved=[], early_stop=(examined, len(failing)))
     applicable_total = total - len(na) - len(na_q_cfg_30_cases) - len(approved)
     applicable_passed = applicable_total - len(applicable_failing)
     apart = f" + {len(approved)} approved difference" if approved else ""

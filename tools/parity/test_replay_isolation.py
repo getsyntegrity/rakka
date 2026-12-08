@@ -136,127 +136,6 @@ class ReplayIsolation(unittest.TestCase):
             gc.collect()
         self.assertEqual([str(warning.message) for warning in caught if issubclass(warning.category, ResourceWarning)], [])
 
-    # --- fast-kill must demonstrate what the full replay would classify as an applicable divergence ---
-    def test_a_divergence_is_confirmed_when_the_real_single_case_replay_fails_it_as_an_applicable_case(self):
-        confirmation = replay_lib.confirm_applicable_divergence(self.build_a, "c-a1")
-        self.assertTrue(confirmation.confirmed, confirmation.reason)
-        self.assertIn("### c-a1", confirmation.report_text)
-
-    def test_a_divergence_the_single_case_replay_does_not_confirm_is_not_a_kill(self):
-        confirmation = replay_lib.confirm_applicable_divergence(self.build_b, "c-a1")     # the tool passes this case
-        self.assertFalse(confirmation.confirmed)
-        self.assertIn("passes", confirmation.reason)
-
-    def test_a_case_listed_as_not_applicable_is_never_a_kill(self):
-        with open(replay_lib.NA_FILE, "a") as na_file:
-            na_file.write("c-a1\tout of domain\tQ-X-17\tdocs\n")
-        confirmation = replay_lib.confirm_applicable_divergence(self.build_a, "c-a1")
-        self.assertFalse(confirmation.confirmed)
-        self.assertIn("not applicable", confirmation.reason)
-
-    def test_a_difference_that_is_only_the_jdk_17_number_signature_is_not_an_applicable_divergence(self):
-        confirmation = replay_lib.confirm_applicable_divergence(self.build_q, "c-q")
-        self.assertFalse(confirmation.confirmed)
-        self.assertIn("Q-CFG-30", confirmation.reason)
-
-    def test_an_invalid_single_case_output_is_not_a_kill(self):
-        make_executable(self.tool, '#!/bin/sh\necho \'{"passed":0,"total":1}\'\nexit 1\n')
-        confirmation = replay_lib.confirm_applicable_divergence(self.build_a, "c-a1")
-        self.assertFalse(confirmation.confirmed)
-        self.assertIn("rejected", confirmation.reason)
-
-    def test_fast_kill_returns_a_confirmed_case_and_otherwise_falls_back_to_the_full_replay(self):
-        import check_divergence as cd
-        saved = (cd.known_killers, cd.control_binary_for_fast_kill)
-        cd.known_killers = lambda name: ["c-a1"]
-        cd.control_binary_for_fast_kill = lambda: self.build_control
-        try:
-            kill = cd.fast_kill(self.build_a, "some-mutant")
-            self.assertEqual(kill.case, "c-a1")
-            self.assertIn("### c-a1", kill.report_text)
-            self.assertIsNone(cd.fast_kill(self.build_b, "some-mutant"))   # build-b agrees with the tool: nothing to confirm, the full replay decides
-        finally:
-            cd.known_killers, cd.control_binary_for_fast_kill = saved
-
-    def test_every_verdict_report_says_which_path_produced_the_verdict(self):
-        import check_divergence as cd
-        reports = os.path.join(self.tmp.name, "divergence-reports")
-        os.makedirs(reports)
-        saved = (cd.REPORTS, cd.replay)
-        cd.REPORTS = reports
-        cd.replay = lambda binary: replay_lib.run_replay(binary, 30)
-        try:
-            cd.full_replay_verdict(self.build_a, "full-path-mutant")
-            cd.publish_fast_kill_report("fast-path-mutant", cd.FastKill("c-a1", "### c-a1\n", "the unmutated build matches Pekko"))
-        finally:
-            cd.REPORTS, cd.replay = saved
-        full = read_text(os.path.join(reports, "replay-report-full-path-mutant.md"))
-        fast = read_text(os.path.join(reports, "replay-report-fast-path-mutant.md"))
-        self.assertTrue(full.startswith("Verdict path: full replay (3 cases)"), full[:80])
-        self.assertTrue(fast.startswith("Verdict path: fast-kill"), fast[:80])
-        self.assertIn("c-a1", fast.splitlines()[0])
-        self.assertIn("no full replay", fast.splitlines()[0])
-
-    # --- reports: the killers list survives a fast-kill, every verdict rewrites its report ---
-    def with_reports_directory(self):
-        import check_divergence as cd
-        reports = os.path.join(self.tmp.name, "divergence-reports")
-        os.makedirs(reports, exist_ok=True)
-        self.saved_cd = (cd.REPORTS, cd.replay)
-        cd.REPORTS = reports
-        cd.replay = lambda binary: replay_lib.run_replay(binary, 30)
-        self.addCleanup(lambda: (setattr(cd, "REPORTS", self.saved_cd[0]), setattr(cd, "replay", self.saved_cd[1])))
-        return cd, reports
-
-    def test_a_fast_kill_keeps_the_full_list_of_known_killers_instead_of_shrinking_it_to_the_confirmed_case(self):
-        cd, reports = self.with_reports_directory()
-        with open(os.path.join(reports, "replay-report-m.md"), "w") as earlier:
-            earlier.write("# App replay\n\nPassed: 2/5\n\n### c-a1\n\n### c-a2\n\n### c-q\n")
-        cd.publish_fast_kill_report("m", cd.FastKill("c-a1", "### c-a1\n", "the unmutated build matches Pekko on it"))
-        self.assertEqual(cd.known_killers("m"), ["c-a1", "c-a2", "c-q"])               # not just the one confirmed case
-        self.assertEqual(read_text(os.path.join(reports, "replay-report-m.md")).count("### "), 1)   # the report is the verdict's own evidence
-
-    def test_a_published_report_drops_the_prefix_only_trailing_space_of_blank_diff_lines_and_keeps_real_whitespace(self):
-        cd, reports = self.with_reports_directory()
-        cd.publish_mutant_report("blank", "full replay", "### c-a1\n```diff\n+ \n- \n+   \n+ text  \n```\n")
-        published = read_text(os.path.join(reports, "replay-report-blank.md"))
-        self.assertNotIn("+ \n", published.replace("+ text  \n", ""))   # the blank diff lines carry no trailing space
-        self.assertIn("+\n-\n+   \n+ text  \n", published)                      # a whitespace-only divergence stays visible
-
-    def test_a_full_replay_records_every_divergent_case_as_a_known_killer_for_the_next_fast_kill(self):
-        cd, reports = self.with_reports_directory()
-        cd.full_replay_verdict(self.build_a, "m2")
-        self.assertEqual(cd.known_killers("m2"), ["c-a1", "c-a2"])
-
-    def test_a_mutant_that_survives_gets_a_report_that_states_its_verdict_and_not_the_old_divergences(self):
-        cd, reports = self.with_reports_directory()
-        with open(os.path.join(reports, "replay-report-m3.md"), "w") as earlier:
-            earlier.write("# App replay\n\nPassed: 1/3\n\n### c-a1\n\n### c-a2\n")
-        outcome = cd.full_replay_verdict(self.build_b, "m3")                              # the replay passes everything: the mutant survives
-        self.assertEqual(outcome[0], cd.UNDETECTED)
-        report = read_text(os.path.join(reports, "replay-report-m3.md"))
-        self.assertTrue(report.startswith("Verdict path: full replay (2 cases); outcome UNDETECTED"), report[:90])
-        self.assertNotIn("### c-a1", report)
-        self.assertEqual(cd.known_killers("m3"), [])
-
-    def test_a_replay_that_produced_no_report_still_states_its_verdict(self):
-        cd, reports = self.with_reports_directory()
-        make_executable(self.tool, PASSING_JSON_ONLY)
-        with open(os.path.join(reports, "replay-report-m4.md"), "w") as earlier:
-            earlier.write("# App replay\n\n### stale\n")
-        cd.full_replay_verdict(self.build_b, "m4")
-        report = read_text(os.path.join(reports, "replay-report-m4.md"))
-        self.assertTrue(report.startswith("Verdict path: full replay (1 cases); outcome UNDETECTED"), report[:90])
-        self.assertIn("produced no report", report)
-        self.assertNotIn("stale", report)
-
-    def test_a_rejected_replay_output_is_also_stated_in_the_report(self):
-        cd, reports = self.with_reports_directory()
-        make_executable(self.tool, '#!/bin/sh\necho \'{"passed":1,"total":3}\'\nexit 1\n')
-        cd.full_replay_verdict(self.build_b, "m5")
-        report = read_text(os.path.join(reports, "replay-report-m5.md"))
-        self.assertTrue(report.startswith("Verdict path: full replay (output rejected); outcome HARNESS_ERROR"), report[:100])
-
     # --- a binary path with whitespace cannot be passed to `--build` ---
     def test_a_binary_path_with_whitespace_is_rejected_clearly_before_the_tool_runs(self):
         called = os.path.join(self.tmp.name, "tool-was-called")
@@ -268,11 +147,6 @@ class ReplayIsolation(unittest.TestCase):
         verdict = replay_lib.evaluate("/Users/some one/rakka/classic-parity", result)
         self.assertIsNone(verdict["ok"])
         self.assertIn("whitespace", verdict["line"])
-
-    def test_a_single_case_confirmation_with_such_a_path_is_not_a_kill(self):
-        confirmation = replay_lib.confirm_applicable_divergence("/Users/some one/rakka/classic-parity", "c-a1")
-        self.assertFalse(confirmation.confirmed)
-        self.assertIn("whitespace", confirmation.reason)
 
     # --- waiting for the lock consumes the run's budget ---
     def hold_the_replay_lock(self):

@@ -96,15 +96,6 @@ class ApprovedDifference(unittest.TestCase):
         verdict = self.evaluate('echo "secret $SHOWN"', failing=("co-hidden", "co-plain"))
         self.assertEqual((verdict["ok"], verdict["applicable_failing"]), (False, ["co-plain"]))
 
-    def test_the_approved_output_is_not_a_confirmed_divergence_of_a_mutant_and_another_output_is(self):
-        saved = lib.run_replay
-        lib.run_replay = lambda binary, timeout, case=None: lib.ReplayResult(1, 0, 1, [case], None, "", "", None)
-        try:
-            self.assertFalse(lib.confirm_applicable_divergence(self.binary('echo "secret $SHOWN"'), "co-hidden").confirmed)
-            self.assertTrue(lib.confirm_applicable_divergence(self.binary('echo "other"'), "co-hidden").confirmed)
-        finally:
-            lib.run_replay = saved
-
     def test_the_subset_replay_judges_a_marked_case_the_same_way(self):
         for script, ok, approved in (('echo "secret $SHOWN"', True, ["co-hidden"]), ('echo other', False, [])):
             verdict = subset.classify(self.binary(script), self.tmp.name, {"co-hidden"}, 0, 1, ["co-hidden"])

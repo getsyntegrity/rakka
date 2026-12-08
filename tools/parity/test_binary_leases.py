@@ -3,7 +3,6 @@ its last use ends, across processes, by a lease; publication, acquisition and pr
 the path and protecting it. The limit of copies applies to the ones nobody uses."""
 import os, signal, stat, subprocess, sys, tempfile, threading, time, unittest
 
-import check_divergence as cd
 import replay_lib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -148,38 +147,10 @@ class LeasedCopies(unittest.TestCase):
 class Consumers(unittest.TestCase):
     """Every consumer holds its copy until its last use ends: the replay gate (classification included), the control and fast-kill."""
 
-    def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.saved = (cd.ROOT, replay_lib.ROOT, cd.sh, cd._control_binary)
-        cd.ROOT = replay_lib.ROOT = self.tmp.name
-        cd._control_binary = None
-        self.version = [0]
-        built = os.path.join(self.tmp.name, "target", cd.PARITY)
-        def fake_cargo(command, **options):
-            write_executable(built, f"#!/bin/sh\necho control-{self.version[0]}\n")
-            return type("Completed", (), {"returncode": 0, "stdout": "", "stderr": ""})()
-        cd.sh = fake_cargo
-        self.store = os.path.join(self.tmp.name, ".gates", "binaries")
-        self.other_source = os.path.join(self.tmp.name, "other", "binary")
-
-    def tearDown(self):
-        cd.release_control_binary()
-        cd.ROOT, replay_lib.ROOT, cd.sh, cd._control_binary = self.saved
-        self.tmp.cleanup()
-
     def publish_others(self, count, start=100):
         for version in range(start, start + count):
             write_executable(self.other_source, f"#!/bin/sh\necho other-{version}\n")
             replay_lib.release_lease(replay_lib.publish_binary(self.other_source))
-
-    def test_the_control_and_fast_kill_use_a_protected_copy_until_the_process_releases_it(self):
-        control = cd.control_binary_for_fast_kill()
-        self.publish_others(25)
-        self.assertTrue(os.path.exists(control), "the control copy was pruned while the process still uses it")
-        self.assertEqual(subprocess.run([str(control)], capture_output=True, text=True).stdout.strip(), "control-0")
-        cd.release_control_binary()
-        self.publish_others(25, start=200)
-        self.assertFalse(os.path.exists(control))
 
     def test_the_replay_script_holds_its_copy_through_the_replay_and_the_classification_and_releases_it_on_error(self):
         import replay
