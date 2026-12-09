@@ -2153,7 +2153,8 @@ impl Dispatcher {
 
     /// `MessageDispatcher.resume` (`AbstractDispatcher.scala:326-332`): when the last suspension is lifted the mailbox is registered for
     /// execution again. A rejected registration is already reported by `register_for_execution`; as for the registration that ends a
-    /// turn, nothing unwinds from here.
+    /// turn, nothing unwinds from here. Unobservable today: every caller runs while a system message is processed, inside a `Scheduled` turn,
+    /// `set_as_scheduled` fails and nothing is submitted; only `has_messages` is asked (see `resume_after_failure`). Q still open.
     pub(crate) fn resume(&self, cell: &Arc<ActorCell>) {
         if cell.runs_on(self) && cell.status.resume() {
             let _ = cell.register_for_execution(false, false);

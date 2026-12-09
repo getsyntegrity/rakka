@@ -57,13 +57,11 @@ fn started_with(system_name: &str, props_of: impl FnOnce(Props) -> Props) -> Sta
     }
 }
 
-/// A dispatcher of its own, with the same turn policy and clock, whose executor records what is submitted to it.
-fn another_dispatcher(cell: &ActorCell) -> (Arc<Dispatcher>, Arc<RunsOnDemand>) {
-    let executor = Arc::new(RunsOnDemand::default());
+/// A dispatcher of its own, with the same turn policy and clock, on an executor that runs nothing by itself.
+fn another_dispatcher(cell: &ActorCell) -> Arc<Dispatcher> {
     let own = cell.dispatcher();
-    let dispatcher =
-        Dispatcher::with_executor(executor.clone(), own.turn_policy(), own.shared_clock());
-    (dispatcher, executor)
+    let executor = Arc::new(RunsOnDemand::default());
+    Dispatcher::with_executor(executor, own.turn_policy(), own.shared_clock())
 }
 
 /// How many times `dispatcher` was asked to `call` (`suspend` or `resume`) the actor called `name`.
@@ -220,7 +218,7 @@ fn resume_registers_the_mailbox_only_when_the_last_suspension_is_lifted() {
 #[test]
 fn a_dispatcher_does_not_suspend_or_resume_an_actor_that_runs_on_another() {
     let w = started("t-dsp-guard");
-    let (foreign, foreign_executor) = another_dispatcher(&w.cell);
+    let foreign = another_dispatcher(&w.cell);
     foreign.suspend(&w.cell);
     assert_eq!(
         w.cell.status.current_status(),
@@ -234,15 +232,11 @@ fn a_dispatcher_does_not_suspend_or_resume_an_actor_that_runs_on_another() {
     w.fixture.executor.run_until_idle();
     assert_eq!(w.cell.status.suspend_count(), 1, "foreign resume");
     assert_eq!(joined(&w.log), "");
-    assert_eq!(
-        foreign_executor.submissions("w"),
-        0,
-        "nothing was registered"
-    );
 }
 
 /// A closed mailbox is terminal: `suspend` leaves it closed (`Mailbox.scala:164-167`) and `resume` neither reopens nor registers it
-/// (the cell of a stopped actor is the shared dead-letter mailbox in Pekko, which fails the identity guard, with the same result).
+/// (the cell of a stopped actor is the shared dead-letter mailbox in Pekko, which fails the identity guard, with the same result). A
+/// regression test: `Closed` ignores `suspend` and `resume`, so a mutant of the guard is equivalent here and this test kills none.
 #[test]
 fn a_stopped_actor_stays_closed_and_is_never_registered_again() {
     let w = started("t-dsp-closed");
