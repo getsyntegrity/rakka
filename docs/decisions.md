@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 330 decisiones: 0 bloqueantes, 200 propuestas, 86 aceptadas, 41 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 330 decisiones: 0 bloqueantes, 198 propuestas, 87 aceptadas, 42 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -2209,26 +2209,6 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Unidades afectadas:** todas
 - **Origen:** classic-foundation
 
-### Q-X-31 — Mutation testing incremental de SimLab: sustituye el catálogo, las campañas y la suspensión Q-X-23
-
-- **Estado:** propuesta (sin decisión del Owner)
-- **Evidencia:** Instrucción del Owner del 2026-12-07 (contrato de sustitución del mutation testing). Referencia: getsyntegrity/simLab 71edae3, scripts/mutate y skills/incremental-mutation-testing.
-- **Alternativas:** (a) campañas dirigidas y temporales con scripts/mutate, elegidas por el revisor, con 600 s totales por PR; (b) mantener el catálogo, el runner presupuestado y la certificación exhaustiva.
-- **Recomendación:** (a), por instrucción del Owner. Sustituye la parte de mutantes de Q-X-14, los niveles de Q-X-20 que ejecutan mutantes, Q-X-22 y Q-X-23. No cambia el contrato de Pekko 2.0.0.
-- **Filas afectadas:** ninguna fila del inventario (política de gates)
-- **Unidades afectadas:** todas
-- **Origen:** classic-foundation
-
-### Q-X-32 — Presupuesto de mutation testing incremental y excepción puntual del 2026-12-08
-
-- **Estado:** propuesta (sin decisión del Owner)
-- **Evidencia:** Instrucción del Owner del 2026-12-08. Candidato 047cbb536d88753acc2c3037999465ac5ded8b7d: gate PR 409 s (supera el máximo de 300 s: defecto) y campaña incremental 139 s = 548/600 s, PASS 5/5 KILLED (overlap-unordered, overlap-drops-last, overlap-serial, size-zero-rejected, size-minus-one-accepted), record_sha256 12baa1832c081da3217b666e9fed97d2d1e9fb23a0c598182cf936e6866363a2. Campaña extraordinaria de aceptación del ejecutor: 177 s, sigue INCOMPLETE. Acumulado real: 725 s.
-- **Alternativas:** (a) certificación incremental, reintentos, campañas extraordinarias (con autorización y presupuesto propios fijados antes) y evidencia histórica son cosas distintas, sin reclasificación retroactiva para obtener PASS; (b) una sola bolsa de 600 s para todo lo ejecutado sobre un candidato.
-- **Recomendación:** (a), por instrucción del Owner. Excepción única, sólo para 047cbb536d88753acc2c3037999465ac5ded8b7d: los 177 s de la campaña extraordinaria no se cargan a la certificación incremental; no es automática ni reutilizable y no cambia ningún límite. scripts/mutate acumula los reintentos y separa las campañas extraordinarias por SHA y directorio de estado local; no verifica la autorización (una referencia nueva obtiene presupuesto nuevo), otro XDG_STATE_HOME reinicia la cuenta y no tiene lock.
-- **Filas afectadas:** ninguna fila del inventario (política de gates)
-- **Unidades afectadas:** todas
-- **Origen:** classic-foundation
-
 ## 6. Respuestas del Owner por unidad
 
 Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la sección 4).
@@ -3475,4 +3455,26 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Unidades afectadas:** CELL ; SYS ; TK
 - **Origen:** classic-foundation
 - **Respuesta del Owner:** Separación entre comportamiento productivo e infraestructura de pruebas (Warning de TestEventListener). «Autorizo la reasignación de la línea Warning generada específicamente por TestEventListener a AC-TK-005.3. Aplicá el criterio de separación de responsabilidades semánticas: Verificá contra el código Scala de Pekko 2.0.0 que el Warning es responsabilidad exclusiva de TestEventListener. Demostrá que AC-CELL-004 y AC-SYS-003.1 satisfacen todas sus restantes cláusulas aplicables. Conservá la evidencia original y la trazabilidad hacia AC-TK-005.3. No elimines la obligación de verificar ese comportamiento cuando migremos TestKit. No excluyas los Warning producidos por el runtime de Actor Classic. Registrá la decisión en owner-decisions.tsv. Si ambas filas satisfacen estos criterios, autorizo su cierre. Generalizo este criterio a otros casos equivalentes donde exista una separación demostrable entre el comportamiento productivo y la infraestructura de pruebas.» «No detengas el desarrollo ni esperes nuevas confirmaciones para casos equivalentes que cumplan estrictamente este criterio.» Registrada en representación del Owner por su instrucción. (Owner (instrucción en la sesión), 2026-11-30)
+
+### Q-X-31 — Mutation testing incremental de SimLab: sustituye el catálogo, las campañas y la suspensión Q-X-23
+
+- **Estado:** aceptada con cambios
+- **Evidencia:** Instrucción del Owner del 2026-12-07 (contrato de sustitución del mutation testing). Referencia: getsyntegrity/simLab 71edae3, scripts/mutate y skills/incremental-mutation-testing.
+- **Alternativas:** (a) campañas dirigidas y temporales con scripts/mutate, elegidas por el revisor, con 600 s totales por PR; (b) mantener el catálogo, el runner presupuestado y la certificación exhaustiva.
+- **Recomendación:** (a), por instrucción del Owner. Sustituye la parte de mutantes de Q-X-14, los niveles de Q-X-20 que ejecutan mutantes, Q-X-22 y Q-X-23. No cambia el contrato de Pekko 2.0.0.
+- **Filas afectadas:** ninguna fila del inventario (política de gates)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Aceptada respecto de la sustitución de la infraestructura de mutantes anterior y de la metodología incremental. Quedan explícitamente pendientes las garantías de aislamiento y de presupuesto que aún no están implementadas: esta aceptación no las afirma. (Owner (instrucción en la sesión), 2026-12-08)
+
+### Q-X-32 — Presupuesto de mutation testing incremental y excepción puntual del 2026-12-08
+
+- **Estado:** aceptada
+- **Evidencia:** Instrucción del Owner del 2026-12-08. Candidato 047cbb536d88753acc2c3037999465ac5ded8b7d: gate PR 409 s (supera el máximo de 300 s: defecto) y campaña incremental 139 s = 548/600 s, PASS 5/5 KILLED (overlap-unordered, overlap-drops-last, overlap-serial, size-zero-rejected, size-minus-one-accepted), record_sha256 12baa1832c081da3217b666e9fed97d2d1e9fb23a0c598182cf936e6866363a2. Campaña extraordinaria de aceptación del ejecutor: 177 s, sigue INCOMPLETE. Acumulado real: 725 s.
+- **Alternativas:** (a) certificación incremental, reintentos, campañas extraordinarias (con autorización y presupuesto propios fijados antes) y evidencia histórica son cosas distintas, sin reclasificación retroactiva para obtener PASS; (b) una sola bolsa de 600 s para todo lo ejecutado sobre un candidato.
+- **Recomendación:** (a), por instrucción del Owner. Excepción única, sólo para 047cbb536d88753acc2c3037999465ac5ded8b7d: los 177 s de la campaña extraordinaria no se cargan a la certificación incremental; no es automática ni reutilizable y no cambia ningún límite. La regla de reintentos no la hace cumplir hoy scripts/mutate.
+- **Filas afectadas:** ninguna fila del inventario (política de gates)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Aceptada la política de certificación incremental y campañas extraordinarias. La excepción de 047cbb536d88753acc2c3037999465ac5ded8b7d es excepcional, histórica, ya consumida y no reutilizable. Se mantienen: gate PR máximo 300 s, certificación completa máximo 600 s, cobertura mínima 95 %. (Owner (instrucción en la sesión), 2026-12-08)
 

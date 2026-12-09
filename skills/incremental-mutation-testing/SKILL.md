@@ -80,14 +80,14 @@ Política del Owner (2026-12-09): tres niveles para el gate PR y un máximo comb
 | 900 s | máximo absoluto del gate PR (BLOCKED siempre) y máximo combinado gate + campaña | `PR_ABSOLUTE_SECONDS` y `LIMIT` en `scripts/mutate` |
 
 - Un gate de más de 300 s se anota como defecto a corregir; hasta 600 s sigue siendo `APPROVED` y `scripts/mutate` descuenta su duración real de los 900 s. Un gate `BLOCKED` no alimenta una campaña. Agotar el presupuesto antes de completar los controles obligatorios es BLOCKED.
-- Los 900 s no son la fila "Full certification" (máximo 30 min, antes de promover a la rama de release) de las reglas generales del Owner.
+- La «certificación completa: máximo 600 s» de Q-X-32 (aceptada) es la certificación incremental, gate PR más mutantes; la política del Owner de 2026-12-09 la fija en 900 s combinados (propuesta Q-X-33, pendiente de aceptación). La certificación de release es una política independiente («Full certification» de las reglas generales del Owner, máximo 30 min, antes de promover a la rama de release) y no cambia.
 - 120 s por experimento. Si no entra, se reduce el alcance o se informa al Owner, con el resultado incompleto. No se relanza ni se parte para esquivarlo.
 - Certificación incremental, reintentos, campañas extraordinarias y evidencia histórica son cosas distintas. Una campaña extraordinaria (incluida una completa) exige justificación técnica, alcance, presupuesto de tiempo y de mutantes y autorización expresa del Owner, todo antes de empezar.
 - Nada se reclasifica a posteriori para obtener `PASS`. Una excepción del Owner vale sólo para el candidato que nombra: no es automática ni reutilizable (registro y excepción del 2026-12-08: Q-X-32 en `docs/decisions.md`).
 - Reintentos sobre el mismo candidato (SHA) se acumulan: cada campaña anterior descuenta su `total_seconds`, o todo su `max_seconds` si no lo registró (en curso, perdida o vencida). Como gate se descuenta el `validate_seconds` más alto entre el actual y los de esas campañas. Un registro sin `class` cuenta como incremental; la evidencia anterior no se edita ni se reclasifica.
 - Campaña extraordinaria: sólo con autorización del Owner dada antes de correr, `scripts/mutate --extraordinary <referencia> <segundos> --validated ...`. Queda en su registro (`class`, `authorization`), tiene presupuesto propio (acumulado por referencia y candidato; un reintento no puede cambiarlo) y no consume el incremental. `--status` muestra `class` y la referencia: un `PASS` extraordinario no es certificación incremental. El script no verifica la autorización: la referencia es para auditarla.
 
-Estado de las decisiones (2026-12-08): Q-X-20 está aceptada (Owner, 2026-11-21). Q-X-31 está propuesta y no tiene fila en `docs/decisions/owner-decisions.tsv`. Que `AGENTS.md` la describa como sustituto de partes de Q-X-20 no es una aceptación registrada.
+Estado de las decisiones (2026-12-08): Q-X-20 está aceptada (Owner, 2026-11-21). Q-X-31 está aceptada con cambios y Q-X-32 aceptada (Owner, 2026-12-08, `docs/decisions/owner-decisions.tsv`). Las garantías de aislamiento y presupuesto que no están implementadas siguen pendientes.
 
 ## Resultados
 
