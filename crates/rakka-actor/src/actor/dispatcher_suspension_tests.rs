@@ -118,7 +118,11 @@ fn a_dispatcher_does_not_suspend_or_resume_an_actor_that_runs_on_another() {
     w.fixture.executor.run_until_idle();
     assert_eq!(w.cell.status.suspend_count(), 1, "foreign resume");
     assert_eq!(joined(&w.log), "");
-    assert_eq!(foreign_executor.submissions("w"), 0, "nothing was registered");
+    assert_eq!(
+        foreign_executor.submissions("w"),
+        0,
+        "nothing was registered"
+    );
 }
 
 /// A closed mailbox is terminal: `suspend` leaves it closed (`Mailbox.scala:164-167`) and `resume` neither reopens nor registers it
@@ -126,9 +130,11 @@ fn a_dispatcher_does_not_suspend_or_resume_an_actor_that_runs_on_another() {
 #[test]
 fn a_stopped_actor_stays_closed_and_is_never_registered_again() {
     let w = started("t-dsp-closed");
-    w.fixture.system.stop(&w.actor);
+    // `actor.stop()` (a `Terminate`), not `system.stop`: that goes through the guardian, whose own dispatcher runs on other threads, so
+    // the `Terminate` would reach this executor at an unknown time (the guardian ends with the same `child.stop()`)
+    w.actor.stop();
     w.fixture.executor.run_until_idle();
-    assert!(w.cell.status.is_closed());
+    assert!(w.cell.status.is_closed(), "terminated before the calls");
     let dispatcher = w.cell.dispatcher();
     let submitted = w.fixture.executor.submissions("w");
     dispatcher.suspend(&w.cell);
