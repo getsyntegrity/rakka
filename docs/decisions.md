@@ -1089,16 +1089,6 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Unidades afectadas:** REF
 - **Origen:** classic-cell
 
-### Q-REF-8 — ActorSelection con un #uid que no es un numero
-
-- **Estado:** propuesta (sin decisión del Owner)
-- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/dungeon/Children.scala:230-244 ; sonda 2.0.0: NumberFormatException desde tell
-- **Alternativas:** (a) no coincide con nadie (conducta actual) / (b) fallar en tell (panic o Result)
-- **Recomendación:** (a). Consecuencia: donde Pekko lanza NumberFormatException, el mensaje acaba en dead letters, y el destinatario de ese DeadLetter es un path con `#x` dentro del nombre (`pekko://sys/user/nope#x`), forma que el constructor de ChildActorPath prohíbe (AC-PATH-016). Bloquea el cierre de AC-REF-011.
-- **Filas afectadas:** AC-REF-011
-- **Unidades afectadas:** REF
-- **Origen:** classic-cell
-
 ### Q-REF-9 — Identify sin sender por ActorSelection (sin destino, bajo /deadLetters o a /deadLetters)
 
 - **Estado:** propuesta (sin decisión del Owner)
@@ -2793,6 +2783,17 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Unidades afectadas:** PATH
 - **Origen:** classic-foundation
 - **Respuesta del Owner:** Superficie pública del extractor. Decisión semántica (2026-11-29): «Autorizo una superficie pública idiomática en Rust que preserve el comportamiento observable del extractor de Pekko. Verificá primero si from_string satisface íntegramente ese contrato. Si lo satisface, reutilizalo y documentá la equivalencia. Si no, implementá mediante TDD la capacidad pública faltante. No agregues APIs redundantes ni cierres AC-PATH-006 sin evidencia suficiente.» Autorización del registro (2026-11-30): «Autorizo registrar Q-PATH-8 conforme a la decisión semántica previamente aprobada. AC-PATH-006 solo puede cerrarse con evidencia completa.» Registrada en representación del Owner por su instrucción. (Owner (instrucción en la sesión), 2026-11-30)
+
+### Q-REF-8 — ActorSelection con un #uid que no es un numero
+
+- **Estado:** aceptada
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/dungeon/Children.scala:230-244 ; sonda 2.0.0: NumberFormatException desde tell
+- **Alternativas:** (a) no coincide con nadie (conducta actual) / (b) fallar en tell (panic o Result)
+- **Recomendación:** (a). Consecuencia: donde Pekko lanza NumberFormatException, el mensaje acaba en dead letters, y el destinatario de ese DeadLetter es un path con `#x` dentro del nombre (`pekko://sys/user/nope#x`), forma que el constructor de ChildActorPath prohíbe (AC-PATH-016). Bloquea el cierre de AC-REF-011.
+- **Filas afectadas:** AC-REF-011
+- **Unidades afectadas:** REF
+- **Origen:** classic-cell
+- **Respuesta del Owner:** «Option B approved with these conditions. Q-REF-8 = idiomatic adaptation authorized by the Owner. 1) Add try_tell and try_tell_any returning Result. 2) Evaluate try_forward for API coherence. 3) Keep the existing public signatures. 4) NO panic!, panic_any or unwrap to handle a malformed UID. 5) Publish NO DeadLetter for an invalid UID. 6) Do not deliver the message. 7) Do not confuse a malformed reference with a nonexistent recipient. 8) Use Rakka's existing error types where possible (NumberFormatError exists); do not reproduce the Java exception hierarchy unnecessarily. 9) When `tell` is used instead of `try_tell`, make the error observable through a STRUCTURED tracing event (tracing crate; no subscribers installed, no own logging infrastructure). 10) Document that try_tell is the API that lets the caller recover and handle the error explicitly. Preserve deferred validation: creating an ActorSelection must NOT fail for this reason; the error is detected when sending. Record explicitly that Pekko throws a synchronous exception whereas Rakka uses Result in the fallible API and structured diagnostics in the traditional API; this observable difference is authorized for Q-REF-8 exclusively.» Dependencia autorizada por el Owner: tracing = { version = "0.1", default-features = false }. Opción B, adaptación idiomática autorizada. Se restablece la paridad de Pekko para un #uid no numérico en un ActorSelection: una referencia mal formada se distingue de un destinatario inexistente (que sigue siendo un DeadLetter). No se exige reproducir NumberFormatException como tipo de excepción. Se añaden try_tell, try_tell_any y try_forward, que devuelven Result<(), NumberFormatError> para que quien llama se recupere sin panic; tell, tell_any y forward conservan su firma y, ante el error, no entregan el mensaje, no publican DeadLetter y emiten un evento estructurado de tracing (warn, target rakka_actor::actor::selection) solo en la rama de error. Crear el ActorSelection no falla: el uid se valida al enviar (también cuando el hijo o el padre no existen y en un fallo tras un solo coincidente; tras un fan-out de comodines un fallo es silencioso y no se lee). Diferencia observable autorizada solo para Q-REF-8: Pekko lanza una excepción síncrona desde tell, Rakka devuelve Result en la API falible y diagnóstico estructurado en la tradicional. Se autoriza la dependencia tracing = { version = "0.1", default-features = false } en rakka-actor. Q-REF-7 y Q-REF-9 siguen propuestas. (Owner (instrucción en la sesión), 2026-12-02)
 
 ### Q-REF-10 — Mensaje suprimido a una seleccion sin destino: SuppressedDeadLetter
 
