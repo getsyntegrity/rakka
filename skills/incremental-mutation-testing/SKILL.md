@@ -84,6 +84,8 @@ Política del Owner (2026-12-09): tres niveles para el gate PR y un máximo comb
 - 120 s por experimento. Si no entra, se reduce el alcance o se informa al Owner, con el resultado incompleto. No se relanza ni se parte para esquivarlo.
 - Certificación incremental, reintentos, campañas extraordinarias y evidencia histórica son cosas distintas. Una campaña extraordinaria (incluida una completa) exige justificación técnica, alcance, presupuesto de tiempo y de mutantes y autorización expresa del Owner, todo antes de empezar.
 - Nada se reclasifica a posteriori para obtener `PASS`. Una excepción del Owner vale sólo para el candidato que nombra: no es automática ni reutilizable (registro y excepción del 2026-12-08: Q-X-32 en `docs/decisions.md`).
+- Reintentos sobre el mismo candidato (SHA) se acumulan: cada campaña anterior descuenta su `total_seconds`, o todo su `max_seconds` si no lo registró (en curso, perdida o vencida). Como gate se descuenta el `validate_seconds` más alto entre el actual y los de esas campañas. Un registro sin `class` cuenta como incremental; la evidencia anterior no se edita ni se reclasifica.
+- Campaña extraordinaria: sólo con autorización del Owner dada antes de correr, `scripts/mutate --extraordinary <referencia> <segundos> --validated ...`. Queda en su registro (`class`, `authorization`), tiene presupuesto propio (acumulado por referencia y candidato; un reintento no puede cambiarlo) y no consume el incremental. `--status` muestra `class` y la referencia: un `PASS` extraordinario no es certificación incremental. El script no verifica la autorización: la referencia es para auditarla.
 
 Estado de las decisiones (2026-12-08): Q-X-20 está aceptada (Owner, 2026-11-21). Q-X-31 está propuesta y no tiene fila en `docs/decisions/owner-decisions.tsv`. Que `AGENTS.md` la describa como sustituto de partes de Q-X-20 no es una aceptación registrada.
 
@@ -117,4 +119,8 @@ Lo cumplen el revisor y el auditor:
 - No limita ni pide justificar la cantidad de mutantes.
 - No conoce `REDUNDANT`, `NOT_APPLICABLE`, `TYPE_REJECTED` ni equivalentes: las exclusiones van fuera del `plan`, en el PR.
 - Copia el plan y los parches al directorio local de la corrida, pero no los publica ni garantiza que se conserven.
-- No impide relanzar: cada pedido vuelve a disponer de 900 s menos el gate. Tampoco distingue campañas extraordinarias.
+- El presupuesto es por candidato (SHA): un commit nuevo empieza de cero.
+- Sólo ve los registros del directorio de estado local: otro `XDG_STATE_HOME`, otra máquina, borrarlos o usar una copia anterior del script reinicia la cuenta.
+- No verifica la autorización: una referencia nueva obtiene un presupuesto nuevo.
+- No tiene lock: dos pedidos simultáneos ven el mismo saldo.
+- Una corrida del gate sin campaña asociada (incluidas las `BLOCKED`) no se cobra.

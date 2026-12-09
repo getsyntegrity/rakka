@@ -2,6 +2,7 @@
 # Rakka external mutation campaign, from SimLab scripts/mutate (71edae3). Runs a reviewer's plan against the exact
 # candidate, detached from any agent shell, under a macOS sandbox and one time budget.
 #   scripts/mutate --validated GATE_RUN_DIR CANDIDATE PLAN_DIR   request a run; returns at once
+#   scripts/mutate --extraordinary AUTH_REF BUDGET_SECONDS --validated ...   only with the Owner's authorization
 #   scripts/mutate --status RUN_DIR                PASS|FAIL|INCOMPLETE|RUNNING|LOST
 # PLAN_DIR/plan has only lines `mutant <id> <patch-file> <selector>...`; patches sit beside it.
 # A selector is <package>/<target>/<test-name>, target lib, bin:<name> or test:<name>, for example
@@ -13,9 +14,13 @@
 # run, another ran, the libtest summary disagrees or the runner exit status does not match the results. Verdict: FAIL if
 # any SURVIVED; else INCOMPLETE if any result other than INVALID, KILLED or STATICALLY_REJECTED, no detection, a failed
 # baseline or a lost run; else PASS.
+# Budget: an incremental campaign (default) and its retries on the same candidate share LIMIT with the PR gate. An
+# extraordinary one draws only on the budget given for its authorization reference, cumulative for that reference. Both
+# keeps its first budget. The incremental one is charged the most expensive gate recorded by those campaigns. All
+# are read from the earlier records in the state directory, which are never rewritten; no class means incremental.
 set -eu
 LC_ALL=C; export LC_ALL
-LIMIT=900 BASELINE_MIN=60 EXPERIMENT=120 # seconds; LIMIT is the combined PR gate plus campaign maximum (Owner 2026-12-09)
+LIMIT=900 BASELINE_MIN=60 EXPERIMENT=120 # seconds; LIMIT is the combined PR gate plus incremental campaigns maximum (Owner 2026-12-09)
 BRANCH=origin/feat/pekko-rust-pilot-migration
 EMPTY_TREE=4b825dc642cb6eb9a060e54bf8d69288fbee4904
 SEL='[A-Za-z0-9_-]+/(lib|(bin|test):[A-Za-z0-9_-]+)/[A-Za-z0-9_]+(::[A-Za-z0-9_]+)*'
@@ -47,7 +52,7 @@ sys.exit("mutate: processes survived the campaign")'
 
 die() { echo "mutate: $*" >&2; exit 2; }
 refuse() { rm -rf "$RUN"; die "$*"; }
-usage() { sed -n '4,5s/^# //p' "$0" >&2; exit 2; }
+usage() { sed -n '4,6s/^# //p' "$0" >&2; exit 2; }
 record() { echo "$*" >>"$RUN/record"; }
 sha() { sha256sum "$1" | cut -d' ' -f1; }
 safe() { for p; do case $p in '' | *[!A-Za-z0-9/._-]*) die "path not in [A-Za-z0-9/._-]: $p" ;; esac; done; }
@@ -190,7 +195,8 @@ status() { # record and exit-code are written only outside the candidate's sandb
     *) s=INCOMPLETE ;; # timed out or failed: lines without a mutant are NOT_RUN
   esac # a recorded survivor already decides a finished, interrupted or lost campaign
   if [ "$s" != RUNNING ] && grep -q '^mutant=.* result=SURVIVED ' "$1/record"; then s=FAIL; fi
-  echo "$s $(counts "$1") record_sha256=$(sed '/^record_sha256=/,$d' "$1/record" | sha256sum | cut -d' ' -f1)"; [ "$s" = PASS ]
+  c=$(sed -n 's/^class=//p' "$1/record") a=$(sed -n 's/^authorization=//p' "$1/record") # an extraordinary PASS must say so
+  echo "$s $(counts "$1") class=${c:-incremental}${a:+ authorization=$a} record_sha256=$(sed '/^record_sha256=/,$d' "$1/record" | sha256sum | cut -d' ' -f1)"; [ "$s" = PASS ]
 }
 
 validated() { # prints the duration of an APPROVED tools/certify/gate_pr.py run of exactly CAND
@@ -198,7 +204,29 @@ validated() { # prints the duration of an APPROVED tools/certify/gate_pr.py run 
     sed -n 's/^ *"duration_seconds": \([0-9]\{1,6\}\),\{0,1\}$/\1/p' "$1/state.json" | grep .
 }
 
+earlier() { # earlier STATE: sets prior (seconds used by campaigns of CAND under AUTH, empty: incremental) and gate
+  prior=0 gate=$vt
+  for r in "$1/$CAND"-*/record; do
+    [ -f "$r" ] && [ "$(sed -n 's/^authorization=//p' "$r")" = "$AUTH" ] || continue
+    if [ -n "$AUTH" ]; then
+      [ "$(sed -n 's/^budget_seconds=//p' "$r")" = "$budget" ] || die "$AUTH has another budget for this candidate: $r"
+    else # a faster rerun of the gate must not give time back: the most expensive one recorded is charged
+      t=$(sed -n 's/^validate_seconds=\([0-9]\{1,6\}\)$/\1/p' "$r"); [ "${t:-0}" -le "$gate" ] || gate=$t
+    fi
+    t=$(sed -n 's/^total_seconds=\([0-9]\{1,6\}\)$/\1/p' "$r") # absent while running, or if lost or timed out:
+    [ -n "$t" ] || t=$(sed -n 's/^max_seconds=\([0-9]\{1,6\}\)$/\1/p' "$r") # then all it was granted is spent
+    prior=$(( prior + ${t:-$LIMIT} ))
+  done
+}
+
 request() {
+  AUTH= class=incremental budget=$LIMIT
+  if [ "${1:-}" = --extraordinary ]; then
+    [ $# -ge 3 ] || usage
+    class=extraordinary AUTH=$2 budget=$3; shift 3
+    safe "$AUTH"
+    case $budget in '' | 0* | *[!0-9]* | ???????*) die "budget must be whole seconds, at most 6 digits: $budget" ;; esac
+  fi
   [ $# = 4 ] && [ "$1" = --validated ] || usage
   PLAN=$4 REPO=$(git rev-parse --show-toplevel)
   CAND=$(git rev-parse --verify "$3^{commit}")
@@ -206,14 +234,17 @@ request() {
   safe "$2" "$PLAN"
   for t in timeout sandbox-exec caffeinate "$PY3"; do command -v $t >/dev/null || die "missing tool: $t"; done
   vt=$(validated "$2") || die "$2 is not an APPROVED tools/certify/gate_pr.py run of $CAND"
-  max=$(( LIMIT - vt )); [ "$max" -ge $BASELINE_MIN ] || die "only ${max}s left after validation"
   state=${XDG_STATE_HOME:-$HOME/.local/state}/rakka/mutation
+  # shortcut: no lock, two requests made at the same instant both see the same budget; add one if requests become automated.
+  earlier "$state"
+  max=$(( budget - prior )); [ -n "$AUTH" ] || max=$(( max - gate )) # the gate is charged to the incremental budget only
+  [ "$max" -ge $BASELINE_MIN ] || die "only ${max}s left of ${budget}s (gate ${gate}s, earlier campaigns ${prior}s)"
   safe "$REPO" "$HOME" "$state"
   mkdir -p "$state"
   RUN=$(mktemp -d "$(cd "$state" && pwd -P)/$CAND-$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX")
   g cat-file blob "$BASE:scripts/mutate" >"$RUN/mutate" 2>/dev/null || refuse "$BRANCH $BASE has no scripts/mutate"
   load_plan
-  printf '%s\n' "candidate=$CAND" "executor_base=$BASE" "executor_sha256=$(sha "$RUN/mutate")" "plan_sha256=$plan_sha" \
+  printf '%s\n' "candidate=$CAND" "class=$class" ${AUTH:+"authorization=$AUTH" "budget_seconds=$budget"} "prior_seconds=$prior" "executor_base=$BASE" "executor_sha256=$(sha "$RUN/mutate")" "plan_sha256=$plan_sha" \
     "validated=$2" "validated_record_sha256=$(sha "$2/state.json")" "validate_seconds=$vt" "max_seconds=$max" \
     "toolchain=$(rustc -V 2>/dev/null || echo unknown)" "environment=$(uname -sm)" >"$RUN/record"
   # Detached with an empty environment: survives the requesting shell and inherits no credentials or agent sockets.
