@@ -37,6 +37,8 @@ python3.12 -I -m unittest discover -s tools/gates -p test_mutate.py -k test_a_ne
 
 On the pushed SHA of this branch, outside the agent session: `python3.12 -I -m unittest discover -s tools/gates` (includes the new test), `uv run tools/package/generate.py` then `uv run tools/package/check.py`, `uv run python -m unittest discover -s tools/package/tests`, and the two comparison runs above. Then independent review (the author does not approve): confirm Q-X-34 in the four decision files, the header text, the SKILL.md bullet, the characterization test and the comparison output.
 
-## Q-X-34 authorization (open)
+## Q-X-34 authorization (closed)
 
-- [ ] Archive the Owner's literal instruction for Q-X-34 (as done for Q-IO-7 in `rakka-evidence-archive`) or confirm it in PR #714. The row in `owner-decisions.tsv` says "Owner (instrucción en la sesión)" and no literal text is archived; the review marks it NOT VERIFIED. Nothing is presumed: the proposed decision (keep the ban on recovering budget by rewriting history, as a procedural restriction with no enforcement) stays pending until the Owner confirms it.
+- [x] The Owner's literal authorization is archived in `rakka-evidence-archive/2026-12-09-q-x-34-owner-authorization.md` (sha256 `64702f94df828dfccab5ce3a7c90da43c991e83bb4d48f1f804e21a59f6d544b`, `SHA256SUMS-q-x-34`), the same mechanism used for Q-IO-7. The `owner-decisions.tsv` row cites it and carries the six conditions; `register.tsv` and `decisions.md` mirror it (regenerated externally, see the validation block).
+- [x] Transition to accepted is consistent with AGENTS.md: the decision was first written as `proposed` (`classic-foundation.decisions.tsv`, `owner-batch-02.md`); `owner-decisions.tsv` is edited only on the Owner's explicit instruction, which is this archived authorization; `scripts/mutate`, test logic, persistence and branch/tree identity are untouched.
+- Residual risk accepted by the Owner: a history rewrite can exclude previously recorded consumption. It is a procedural restriction, not enforced by `scripts/mutate`.
