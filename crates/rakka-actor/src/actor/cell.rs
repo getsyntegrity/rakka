@@ -1506,10 +1506,16 @@ impl ActorCell {
 
     /// `resumeNonRecursive` + `clearFailed` (a child that was only suspended along with its parent keeps its own failure state).
     fn resume_after_failure(self: &Arc<Self>, clear_failed: bool) {
-        self.dispatcher.resume(self);
+        // `try resumeNonRecursive() finally clearFailed()`: registering the mailbox asks the queue's `has_messages`, the user's code.
+        // AssertUnwindSafe: what is left to do only clears the failure, and what was thrown is raised again unchanged
+        let resumed = catch_unwind(AssertUnwindSafe(|| self.dispatcher.resume(self)));
         if clear_failed {
-            let mut st = self.st.lock().unwrap();
+            // a poisoned lock must not replace what was thrown
+            let mut st = self.st.lock().unwrap_or_else(PoisonError::into_inner);
             st.failed.clear_failed();
+        }
+        if let Err(thrown) = resumed {
+            resume_unwind(thrown);
         }
     }
 
