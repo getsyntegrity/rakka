@@ -7,6 +7,8 @@
 use super::*;
 use crate::actor::async_creation_tests::{Fixture, Idle, Log, RunsOnDemand, joined};
 use crate::dispatch::mailbox_status::MailboxStatus;
+use crate::dispatch::message_queue::MailboxType;
+use std::sync::atomic::AtomicBool;
 
 /// Logs `r:<text>` for each `&str` it receives.
 struct Recorder(Log);
@@ -28,6 +30,11 @@ struct Started {
 
 /// An actor called `w`, started (its first turn has run), and its cell.
 fn started(system_name: &str) -> Started {
+    started_with(system_name, |props| props)
+}
+
+/// The same, with the props that `props_of` makes of the actor's.
+fn started_with(system_name: &str, props_of: impl FnOnce(Props) -> Props) -> Started {
     let fixture = Fixture::in_system(system_name);
     let log = Log::default();
     let born: Arc<Mutex<Option<Arc<ActorCell>>>> = Arc::default();
@@ -38,6 +45,7 @@ fn started(system_name: &str) -> Started {
             Recorder(log.clone())
         })
     };
+    let props = props_of(props);
     let actor = fixture.system.actor_of_named(props, "w").unwrap();
     let actor = fixture.started("w", actor);
     let cell = born.lock().unwrap().take().expect("created");
@@ -106,6 +114,64 @@ fn an_actor_stopped_with_a_child_waits_for_it_suspended_through_its_dispatcher()
     w.fixture.executor.run_until_idle();
     assert!(w.cell.status.is_closed(), "the child stopped, and then `w`");
     assert_eq!(calls(&w.cell.dispatcher(), "suspend", "w"), 1);
+}
+
+/// An unbounded queue whose `has_messages`, the user's code that `registerForExecution` asks, panics while the flag is set.
+struct PanicsWhenAsked(Box<dyn MessageQueue>, Arc<AtomicBool>);
+
+impl MessageQueue for PanicsWhenAsked {
+    fn enqueue(&self, receiver: &ActorRef, envelope: Envelope) -> bool {
+        self.0.enqueue(receiver, envelope)
+    }
+    fn dequeue(&self) -> Option<Envelope> {
+        self.0.dequeue()
+    }
+    fn number_of_messages(&self) -> usize {
+        self.0.number_of_messages()
+    }
+    fn has_messages(&self) -> bool {
+        if self.1.load(Ordering::SeqCst) {
+            panic!("the user's has_messages");
+        }
+        self.0.has_messages()
+    }
+    fn clean_up(&self, owner: &ActorRef, dead_letters: &dyn MessageQueue) {
+        self.0.clean_up(owner, dead_letters)
+    }
+}
+
+/// Makes a [`PanicsWhenAsked`] queue that panics while the flag is set.
+struct PanicsWhenAskedType(Arc<AtomicBool>);
+
+impl MailboxType for PanicsWhenAskedType {
+    fn create(&self, _: &ActorRef) -> Box<dyn MessageQueue> {
+        Box::new(PanicsWhenAsked(UnboundedMailbox.create(), self.0.clone()))
+    }
+}
+
+/// `try resumeNonRecursive() finally clearFailed()` (`FaultHandling.scala:150,173`): registering the resumed mailbox asks the queue's
+/// `has_messages`. What it throws reaches the caller unchanged, and the failure is cleared anyway.
+#[test]
+fn a_panic_while_resuming_reaches_the_caller_and_the_failure_is_cleared_anyway() {
+    let armed = Arc::new(AtomicBool::new(false));
+    let w = started_with("t-dsp-clear-failed", |props| {
+        props.with_mailbox(PanicsWhenAskedType(armed.clone()))
+    });
+    w.cell.st.lock().unwrap().failed.set_failed(None);
+    w.cell.dispatcher().suspend(&w.cell);
+    armed.store(true, Ordering::SeqCst);
+    let resumed = catch_unwind(AssertUnwindSafe(|| w.cell.resume_after_failure(true)));
+    armed.store(false, Ordering::SeqCst);
+    let thrown = resumed.expect_err("the panic of has_messages reaches the caller");
+    assert_eq!(
+        thrown.downcast_ref::<&str>(),
+        Some(&"the user's has_messages"),
+        "the original panic, not another one"
+    );
+    assert!(
+        !w.cell.st.lock().unwrap().failed.is_failed(),
+        "clearFailed ran"
+    );
 }
 
 /// A1: after `suspend` the message is received but not processed; after `resume` it is processed, and `resume` is what registers the
