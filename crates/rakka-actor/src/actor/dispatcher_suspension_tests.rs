@@ -1,0 +1,138 @@
+// Derived from Apache Pekko 2.0.0 actor/src/main/scala/org/apache/pekko/dispatch/AbstractDispatcher.scala and actor/src/test/scala/org/apache/pekko/actor/dispatch/ActorModelSpec.scala (Apache-2.0).
+//! `MessageDispatcher.suspend/resume` (AC-DSP-023, `AbstractDispatcher.scala:316-332`) and the ActorModelSpec assertion A1 of AC-MBX-001
+//! (`ActorModelSpec.scala:359-381`, "not process messages for a suspended actor"). Integration tests: a real `ActorSystem`, a real cell and its
+//! mailbox. They live under `src/` because `Dispatcher` and `ActorCell` are `pub(crate)`. Substituted boundary: the executor, which only
+//! records the turns that are submitted and runs them when the test says so (no sleeps, no threads).
+
+use super::*;
+use crate::actor::async_creation_tests::{Fixture, Log, RunsOnDemand, joined};
+use crate::dispatch::mailbox_status::MailboxStatus;
+
+/// Logs `r:<text>` for each `&str` it receives.
+struct Recorder(Log);
+
+impl Actor for Recorder {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+        let text = *msg.downcast_ref::<&str>().unwrap();
+        self.0.lock().unwrap().push(format!("r:{text}"));
+        true
+    }
+}
+
+struct Started {
+    fixture: Fixture,
+    actor: ActorRef,
+    cell: Arc<ActorCell>,
+    log: Log,
+}
+
+/// An actor called `w`, started (its first turn has run), and its cell.
+fn started(system_name: &str) -> Started {
+    let fixture = Fixture::in_system(system_name);
+    let log = Log::default();
+    let born: Arc<Mutex<Option<Arc<ActorCell>>>> = Arc::default();
+    let props = {
+        let (log, born) = (log.clone(), born.clone());
+        Props::new_with_context(move |ctx: &mut ActorContext| {
+            *born.lock().unwrap() = Some(ctx.cell.clone());
+            Recorder(log.clone())
+        })
+    };
+    let actor = fixture.system.actor_of_named(props, "w").unwrap();
+    let actor = fixture.started("w", actor);
+    let cell = born.lock().unwrap().take().expect("created");
+    Started {
+        fixture,
+        actor,
+        cell,
+        log,
+    }
+}
+
+/// A dispatcher of its own, with the same turn policy and clock, whose executor records what is submitted to it.
+fn another_dispatcher(cell: &ActorCell) -> (Arc<Dispatcher>, Arc<RunsOnDemand>) {
+    let executor = Arc::new(RunsOnDemand::default());
+    let own = cell.dispatcher();
+    let dispatcher =
+        Dispatcher::with_executor(executor.clone(), own.turn_policy(), own.shared_clock());
+    (dispatcher, executor)
+}
+
+/// A1: after `suspend` the message is received but not processed; after `resume` it is processed, and `resume` is what registers the
+/// mailbox again (the mailbox was idle, so nothing else would run it).
+#[test]
+fn a_suspended_actor_processes_nothing_until_the_dispatcher_resumes_it() {
+    let w = started("t-dsp-a1");
+    let dispatcher = w.cell.dispatcher();
+    dispatcher.suspend(&w.cell);
+    w.actor.tell("m1", None);
+    w.fixture.executor.run_until_idle();
+    assert_eq!(joined(&w.log), "", "suspended: received, not processed");
+    assert_eq!(w.cell.status.suspend_count(), 1);
+    let submitted = w.fixture.executor.submissions("w");
+    dispatcher.resume(&w.cell);
+    assert_eq!(
+        w.fixture.executor.submissions("w"),
+        submitted + 1,
+        "resume registers the mailbox for execution"
+    );
+    w.fixture.executor.run_until_idle();
+    assert_eq!(joined(&w.log), "r:m1");
+    assert_eq!(w.cell.status.suspend_count(), 0);
+}
+
+/// `resume` registers the mailbox only when `mbox.resume()` says the count reached zero.
+#[test]
+fn resume_registers_the_mailbox_only_when_the_last_suspension_is_lifted() {
+    let w = started("t-dsp-nested");
+    let dispatcher = w.cell.dispatcher();
+    dispatcher.suspend(&w.cell);
+    dispatcher.suspend(&w.cell);
+    w.actor.tell("m1", None);
+    let submitted = w.fixture.executor.submissions("w");
+    dispatcher.resume(&w.cell);
+    w.fixture.executor.run_until_idle();
+    assert_eq!(w.cell.status.suspend_count(), 1);
+    assert_eq!(w.fixture.executor.submissions("w"), submitted);
+    assert_eq!(joined(&w.log), "", "one suspension is left");
+    dispatcher.resume(&w.cell);
+    w.fixture.executor.run_until_idle();
+    assert_eq!(joined(&w.log), "r:m1");
+}
+
+/// `mbox.dispatcher eq this`: a dispatcher that is not the one the actor runs on neither suspends nor resumes it.
+#[test]
+fn a_dispatcher_does_not_suspend_or_resume_an_actor_that_runs_on_another() {
+    let w = started("t-dsp-guard");
+    let (foreign, foreign_executor) = another_dispatcher(&w.cell);
+    foreign.suspend(&w.cell);
+    assert_eq!(
+        w.cell.status.current_status(),
+        MailboxStatus::OPEN,
+        "foreign suspend"
+    );
+    let own = w.cell.dispatcher();
+    own.suspend(&w.cell);
+    w.actor.tell("m1", None);
+    foreign.resume(&w.cell);
+    w.fixture.executor.run_until_idle();
+    assert_eq!(w.cell.status.suspend_count(), 1, "foreign resume");
+    assert_eq!(joined(&w.log), "");
+    assert_eq!(foreign_executor.submissions("w"), 0, "nothing was registered");
+}
+
+/// A closed mailbox is terminal: `suspend` leaves it closed (`Mailbox.scala:164-167`) and `resume` neither reopens nor registers it
+/// (the cell of a stopped actor is the shared dead-letter mailbox in Pekko, which fails the identity guard, with the same result).
+#[test]
+fn a_stopped_actor_stays_closed_and_is_never_registered_again() {
+    let w = started("t-dsp-closed");
+    w.fixture.system.stop(&w.actor);
+    w.fixture.executor.run_until_idle();
+    assert!(w.cell.status.is_closed());
+    let dispatcher = w.cell.dispatcher();
+    let submitted = w.fixture.executor.submissions("w");
+    dispatcher.suspend(&w.cell);
+    dispatcher.resume(&w.cell);
+    assert_eq!(w.cell.status.current_status(), MailboxStatus::CLOSED);
+    assert_eq!(w.fixture.executor.submissions("w"), submitted);
+}

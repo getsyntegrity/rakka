@@ -2127,6 +2127,10 @@ impl ActorCell {
 }
 
 #[cfg(test)]
+#[path = "dispatcher_suspension_tests.rs"]
+mod dispatcher_suspension_tests;
+
+#[cfg(test)]
 #[path = "death_notification_tests.rs"]
 mod death_notification_tests;
 
