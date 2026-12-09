@@ -17,7 +17,7 @@ import _common as c
 BASE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(BASE, "gate-runs")
 SELF = os.path.abspath(__file__)
-PR_BUDGET_MAX_SECONDS = 300          # factory-floor maximum for the PR gate: exceeding it is reported as a defect, never hidden
+PR_TARGET_SECONDS, PR_OPERATIVE_SECONDS, PR_ABSOLUTE_SECONDS = 300, 600, 900  # Owner 2026-12-09: optimization target / operative budget / absolute maximum
 
 
 def options(args):
@@ -117,8 +117,14 @@ def run_gate(evidence):
     notes = []
     if head_after != sha:
         notes.append(f"HEAD moved during the gate: {head_after}")
-    if seconds > PR_BUDGET_MAX_SECONDS:
-        notes.append(f"duration {seconds} s exceeds the {PR_BUDGET_MAX_SECONDS} s maximum of the PR gate: a defect to fix, reported, validation not weakened")
+    if seconds > PR_ABSOLUTE_SECONDS:
+        verdict = "BLOCKED"
+        notes.append(f"duration {seconds} s exceeds the {PR_ABSOLUTE_SECONDS} s absolute maximum of the PR gate: BLOCKED, a defect to fix, validation not weakened")
+    elif seconds > PR_OPERATIVE_SECONDS:
+        verdict = "BLOCKED"
+        notes.append(f"duration {seconds} s exceeds the {PR_OPERATIVE_SECONDS} s operative budget of the PR gate: BLOCKED unless the Owner's explicit exception is recorded, validation not weakened")
+    elif seconds > PR_TARGET_SECONDS:
+        notes.append(f"duration {seconds} s exceeds the {PR_TARGET_SECONDS} s optimization target of the PR gate (within the operative budget): reported, validation not weakened")
     state.update(status="FINISHED", exit_code=code, verdict=verdict, duration_seconds=seconds, finished=time.strftime("%Y-%m-%dT%H:%M:%S"), toolchain=versions,
                  tree_changes_after=changed, notes=notes)
     c.save(os.path.join(evidence, "state.json"), state)

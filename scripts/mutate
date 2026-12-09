@@ -15,7 +15,7 @@
 # baseline or a lost run; else PASS.
 set -eu
 LC_ALL=C; export LC_ALL
-LIMIT=600 BASELINE_MIN=60 EXPERIMENT=120 # seconds; LIMIT covers the PR gate plus the campaign
+LIMIT=900 BASELINE_MIN=60 EXPERIMENT=120 # seconds; LIMIT is the combined PR gate plus campaign maximum (Owner 2026-12-09)
 BRANCH=origin/feat/pekko-rust-pilot-migration
 EMPTY_TREE=4b825dc642cb6eb9a060e54bf8d69288fbee4904
 SEL='[A-Za-z0-9_-]+/(lib|(bin|test):[A-Za-z0-9_-]+)/[A-Za-z0-9_]+(::[A-Za-z0-9_]+)*'

@@ -46,7 +46,7 @@ Un directorio temporal, fuera del repositorio: el archivo `plan` y los parches q
 
 `gate_pr.py` sólo acepta un worktree descartable `rakka-cert-<sha12>` (`git worktree add --detach`, con `--branch <rama>`); exige el SHA publicado en origin y el árbol limpio, borra su `target/` para certificar siempre en frío, y corre en segundo plano (`gate_pr.py status`). `request` vuelve enseguida: no esperarlo en un bucle del modelo. Corre la copia de `scripts/mutate` de la rama de integración, sobre un export limpio del árbol exacto, sin tocar el checkout.
 
-- Presupuesto: **600 s en total, gate incluido** (objetivo 3-5 min), 120 s por experimento. Si no entra, se reduce el alcance o se informa al Owner. No se relanza ni se parte para esquivarlo. No hay campañas exhaustivas.
+- Presupuesto (Owner 2026-12-09): gate de PR ≤ 300 s objetivo, 301-600 s aceptable si todo pasa, 601-900 s BLOCKED salvo excepción explícita del Owner, > 900 s BLOCKED; **gate + campaña ≤ 900 s en total**, 120 s por experimento. Agotar el presupuesto antes de completar los controles obligatorios es BLOCKED. Si no entra, se reduce el alcance o se informa al Owner. No se relanza ni se parte para esquivarlo. No hay campañas exhaustivas.
 - Aislamiento (macOS, `sandbox-exec`): escribe sólo en su directorio de trabajo; sin red, sin servicios Mach (Keychain, LaunchServices), sin jobs de launchd, sin leer HOME salvo el toolchain de Rust.
 - Al terminar cada experimento se mata todo proceso que siga dentro de su sandbox, aunque haya cambiado de sesión o directorio; si alguno sobrevive la corrida no puede dar PASS.
 - Límites conocidos: la limpieza final queda fuera del límite; `state.json` del gate no está firmado; sólo macOS.

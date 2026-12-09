@@ -174,10 +174,21 @@ class MutateTest(unittest.TestCase):
 
     def test_refuses_without_an_approved_validation_of_the_candidate_or_with_a_bad_plan(self):
         good = self.plan(("k", patch("t/a", "ok", "bad"), "a"))
-        for over in ({"verdict": "BLOCKED"}, {"sha": self.base}, {"duration_seconds": 599}):
+        for over in ({"verdict": "BLOCKED"}, {"sha": self.base}, {"duration_seconds": 841}):
             self.assertEqual(self.mutate("--validated", self.validation(**over), self.cand, good).returncode, 2, over)
         for text in ("run rm -rf /\n", "mutant k k p/lib/a; rm\n", "mutant k ../x p/lib/a\n"):
             self.assertEqual(self.mutate("--validated", self.validation(), self.cand, self.plan(text=text)).returncode, 2, text)
+
+    def test_the_campaign_gets_the_combined_900_seconds_minus_the_real_duration_of_the_gate(self):
+        plan = self.plan(("k", patch("t/a", "ok", "bad"), "a"))
+        for gate_seconds, seconds_left in ((599, 301), (600, 300)):
+            started = self.mutate("--validated", self.validation(duration_seconds=gate_seconds), self.cand, plan)
+            self.assertEqual(started.returncode, 0, (gate_seconds, started.stderr))
+            run = pathlib.Path(started.stdout.split("run_dir=")[1].split()[0])
+            self.assertIn("max_seconds=%d\n" % seconds_left, (run / "record").read_text())
+            deadline = time.monotonic() + 60
+            while self.mutate("--status", run).stdout.startswith("RUNNING") and time.monotonic() < deadline:
+                time.sleep(0.1)
 
 
 if __name__ == "__main__":

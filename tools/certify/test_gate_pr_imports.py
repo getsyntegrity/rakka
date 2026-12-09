@@ -4,7 +4,7 @@ import importlib, os, sys, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 EXPECTED_NAMES = {
     "_common": ("BRANCH", "PEKKO_PATH", "REFERENCES", "run", "git", "save", "load", "alive", "init_pekko", "detach", "stamp"),
-    "gate_pr": ("options", "latest", "start", "run_gate", "status", "result", "PR_BUDGET_MAX_SECONDS"),
+    "gate_pr": ("options", "latest", "start", "run_gate", "status", "result", "PR_TARGET_SECONDS", "PR_OPERATIVE_SECONDS", "PR_ABSOLUTE_SECONDS"),
 }
 
 
