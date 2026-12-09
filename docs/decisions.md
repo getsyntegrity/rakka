@@ -749,6 +749,16 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Unidades afectadas:** EVT
 - **Origen:** classic-system
 
+### Q-EVT-11 — Propiedades de LogMarker: texto y orden de inserción en lugar de Map[String,Any]
+
+- **Estado:** propuesta (sin decisión del Owner)
+- **Evidencia:** PR #690 (event/marker.rs:16-18, 49-52; AC-EVT-015). En Pekko 2.0.0 LogMarker(name, properties: Map[String, Any]) (Logging.scala:1700-1766) y su toString es LogMarker(<name>,Map(k -> v, ..)); un Map de Scala con más de 4 entradas es un HashMap cuyo orden no está garantizado. Rakka guarda las propiedades como Vec<(String, String)> en orden de inserción: los valores no texto pierden su tipo y el orden con más de 4 entradas puede diferir del de Pekko. Hoy sólo figura en comentarios de código.
+- **Alternativas:** (a) propiedades de texto con orden de inserción (estado actual), diferencia documentada; (b) valores tipados (enum cerrado o Box<dyn Any> con registro de texto, relacionado con Q-EVT-10); (c) texto igual que Pekko sólo hasta 4 entradas y rechazar más
+- **Recomendación:** (a) por ahora: el contrato observable por spec (nombre y pares en logs) se cumple para valores de texto; la diferencia sólo afecta a valores no texto y a más de 4 propiedades. AC-EVT-015 queda partial mientras esté abierta.
+- **Filas afectadas:** AC-EVT-015
+- **Unidades afectadas:** EVT
+- **Origen:** classic-system
+
 ### Q-EXT-1 — Identidad del ExtensionId
 
 - **Estado:** propuesta (sin decisión del Owner)
