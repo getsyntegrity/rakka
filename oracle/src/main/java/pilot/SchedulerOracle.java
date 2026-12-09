@@ -127,6 +127,89 @@ final class SchedulerOracle {
     }
   }
 
+  /**
+   * A {@code LightArrayRevolverScheduler} built from the given overrides of {@code pekko.scheduler}: its {@code maxFrequency}
+   * and the outcome of a delay of 2147484 seconds (too far for a tick of 1 ms, within reach of any longer tick), or the
+   * exception of the constructor.
+   */
+  static String wheelFrom(ActorSystem sys, String overrides) {
+    try {
+      com.typesafe.config.Config config = ConfigFactory.parseString(overrides).withFallback(sys.settings().config());
+      LightArrayRevolverScheduler scheduler = new LightArrayRevolverScheduler(config, sys.log(), Executors.defaultThreadFactory());
+      try {
+        String far;
+        try {
+          far = scheduler.scheduleOnce(Duration.create(2147484, TimeUnit.SECONDS), () -> {}, sys.dispatcher()).cancel() ? "ok" : "not cancelled";
+        } catch (Throwable t) { far = err(t); }
+        return "maxFrequency=" + scheduler.maxFrequency() + " far=" + far;
+      } finally { scheduler.close(); }
+    } catch (Throwable t) { return err(t); }
+  }
+
+  static String wheelTable(String... labelsAndOverrides) throws Exception {
+    ActorSystem sys = ActorSystem.create("wheel", ConfigFactory.parseString("pekko.loglevel = OFF\npekko.stdout-loglevel = OFF"));
+    try {
+      StringBuilder sb = new StringBuilder();
+      for (int i = 0; i < labelsAndOverrides.length; i += 2) {
+        if (i > 0) sb.append(" | ");
+        sb.append(labelsAndOverrides[i]).append(" => ").append(wheelFrom(sys, labelsAndOverrides[i + 1]));
+      }
+      return sb.toString();
+    } finally {
+      sys.terminate();
+      sys.getWhenTerminated().toCompletableFuture().get(10, TimeUnit.SECONDS);
+    }
+  }
+
+  /**
+   * What a scheduler and a system do with a setting {@code LightArrayRevolverScheduler} accepts but cannot run with: whether the
+   * scheduler can be built, whether a system can start, whether a task with no delay and a task of 50 ms run, how many timer
+   * threads were created in the second after, and how {@code close()} ends.
+   */
+  static String brokenWheel(String overrides) throws Exception {
+    final String quiet = "pekko.loglevel = OFF\npekko.stdout-loglevel = OFF\n";
+    StringBuilder sb = new StringBuilder();
+    ActorSystem host = ActorSystem.create("host", ConfigFactory.parseString(quiet));
+    try {
+      com.typesafe.config.Config config = ConfigFactory.parseString(quiet + overrides).withFallback(host.settings().config());
+      java.util.concurrent.atomic.AtomicInteger threads = new java.util.concurrent.atomic.AtomicInteger();
+      ThreadFactory counting = r -> { threads.incrementAndGet(); Thread t = Executors.defaultThreadFactory().newThread(r); t.setDaemon(true); t.setUncaughtExceptionHandler((thread, failure) -> { }); return t; };
+      LightArrayRevolverScheduler scheduler = null;
+      try {
+        scheduler = new LightArrayRevolverScheduler(config, host.log(), counting);
+        sb.append("scheduler=built");
+      } catch (Throwable t) { sb.append("scheduler=").append(err(t)); }
+      if (scheduler != null) {
+        scala.concurrent.ExecutionContext here = scala.concurrent.ExecutionContext$.MODULE$.fromExecutor((java.util.concurrent.Executor) Runnable::run);
+        CountDownLatch zero = new CountDownLatch(1), delayed = new CountDownLatch(1);
+        try { scheduler.scheduleOnce(Duration.Zero(), zero::countDown, here); sb.append(" | zero=").append(zero.await(1, TimeUnit.SECONDS) ? "ran" : "never"); }
+        catch (Throwable t) { sb.append(" | zero=").append(err(t)); }
+        try { scheduler.scheduleOnce(Duration.create(50, TimeUnit.MILLISECONDS), delayed::countDown, here); sb.append(" | delayed=").append(delayed.await(1, TimeUnit.SECONDS) ? "ran" : "never"); }
+        catch (Throwable t) { sb.append(" | delayed=").append(err(t)); }
+        Thread.sleep(1000);
+        sb.append(" | timerThreadsStarted>1=").append(threads.get() > 1);
+        long began = System.nanoTime();
+        try { scheduler.close(); sb.append(" | close=ok"); } catch (Throwable t) { sb.append(" | close=").append(err(t)); }
+      }
+      try {
+        ActorSystem sys = ActorSystem.create("broken", ConfigFactory.parseString(quiet + overrides));
+        sb.append(" | system=started");
+        CountDownLatch ran = new CountDownLatch(1);
+        try {
+          sys.scheduler().scheduleOnce(Duration.create(50, TimeUnit.MILLISECONDS), ran::countDown, sys.dispatcher());
+          sb.append(" | systemTask=").append(ran.await(1, TimeUnit.SECONDS) ? "ran" : "never");
+        } catch (Throwable t) { sb.append(" | systemTask=").append(err(t)); }
+        sys.terminate();
+        try { sys.getWhenTerminated().toCompletableFuture().get(10, TimeUnit.SECONDS); sb.append(" | terminate=ok"); }
+        catch (Throwable t) { sb.append(" | terminate=").append(err(t)); }
+      } catch (Throwable t) { sb.append(" | system=").append(err(t)); }
+    } finally {
+      host.terminate();
+      host.getWhenTerminated().toCompletableFuture().get(10, TimeUnit.SECONDS);
+    }
+    return sb.toString();
+  }
+
   static String state(Cancellable c) {
     boolean first = c.cancel(), after = c.isCancelled(), second = c.cancel();
     return "cancel=" + first + " isCancelled=" + after + " cancel=" + second + " isCancelled=" + c.isCancelled();
@@ -324,6 +407,18 @@ final class SchedulerOracle {
     });
     runAtRate("SCH-FR-06 at a fixed rate: a target that stops between two sends gets one more and the repetition ends uncancelled",
         CASES.get("SCH-FD-06 a target that stops between two sends gets one more, a dead letter, and the repetition ends uncancelled"));
+    run("SCH-CF-01 ticks-per-wheel must be a power of two", () -> wheelTable(
+        "default", "", "3", "pekko.scheduler.ticks-per-wheel = 3", "1024", "pekko.scheduler.ticks-per-wheel = 1024",
+        "6", "pekko.scheduler.ticks-per-wheel = 6", "-3", "pekko.scheduler.ticks-per-wheel = -3"));
+    run("SCH-CF-02 tick-duration is read in whole milliseconds, with a minimum of 1 ms that is an error or is adjusted", () -> wheelTable(
+        "1ms", "pekko.scheduler.tick-duration = 1ms", "20ms", "pekko.scheduler.tick-duration = 20ms",
+        "1500us", "pekko.scheduler.tick-duration = 1500us",
+        "1ns on", "pekko.scheduler.tick-duration = 1ns",
+        "1ns off", "pekko.scheduler.tick-duration = 1ns\npekko.scheduler.error-on-tick-duration-verification-failed = off",
+        "999us on", "pekko.scheduler.tick-duration = 999us"));
+    run("SCH-CF-03 ticks-per-wheel of 0", () -> brokenWheel("pekko.scheduler.ticks-per-wheel = 0"));
+    run("SCH-CF-04 ticks-per-wheel of Int.MinValue", () -> brokenWheel("pekko.scheduler.ticks-per-wheel = -2147483648"));
+    run("SCH-CF-05 a negative shutdown-timeout", () -> brokenWheel("pekko.scheduler.shutdown-timeout = -1s"));
     run("SCH-CA-01 Cancellable.alreadyCancelled is cancelled, and cancelling it never succeeds", () -> {
       Cancellable c = Cancellable$.MODULE$.alreadyCancelled();
       return "isCancelled=" + c.isCancelled() + " " + state(c);

@@ -108,16 +108,19 @@ class TheRepositoryMarks(unittest.TestCase):
         with open(os.path.join(lib.ROOT, "cases", "approved-differences.tsv"), encoding="utf-8") as marks:
             self.assertEqual(marks.readline(), HEADER)
 
-    def test_the_approved_set_is_exactly_the_cases_of_q_cfg_37_and_q_cfg_39(self):
+    def test_the_approved_set_is_exactly_the_cases_of_the_authorised_decisions(self):
         marks = lib.load_approved_differences()
         self.assertEqual({case: mark["decision"] for case, mark in marks.items()},
                          {"co-0051": "Q-CFG-37", "co-0053": "Q-CFG-37", "co-0054": "Q-CFG-37",
-                          "co-0064": "Q-CFG-39", "co-0065": "Q-CFG-39"})
+                          "co-0064": "Q-CFG-39", "co-0065": "Q-CFG-39",
+                          "sc-0022": "Q-SCH-6", "sc-0023": "Q-SCH-6", "sc-0024": "Q-SCH-7"})
 
     def test_each_approved_text_differs_from_the_recording_only_by_hidden_environment_values(self):
         # a hidden value stands for one recorded value (no quote, comma or bracket) that holds RAKKA_ENV_TEXT = abc
         held = r'(?:<env variable>|[^",\[\]{}() ]*abc[^",\[\]{}() ]*)'
         for case, mark in lib.load_approved_differences().items():
+            if not mark["decision"].startswith("Q-CFG-"):
+                continue  # the scheduler cases (Q-SCH-6, Q-SCH-7) differ in the whole outcome, not in hidden values
             with open(os.path.join(lib.ROOT, "rust", "app-cases", case + ".stdout"), encoding="utf-8") as recorded:
                 pekko = recorded.read()
             parts = (mark["expected_stdout"] + "\n").split("<env variable>")
