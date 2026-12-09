@@ -5,7 +5,7 @@
 //! records the turns that are submitted and runs them when the test says so (no sleeps, no threads).
 
 use super::*;
-use crate::actor::async_creation_tests::{Fixture, Log, RunsOnDemand, joined};
+use crate::actor::async_creation_tests::{Fixture, Idle, Log, RunsOnDemand, joined};
 use crate::dispatch::mailbox_status::MailboxStatus;
 
 /// Logs `r:<text>` for each `&str` it receives.
@@ -56,6 +56,56 @@ fn another_dispatcher(cell: &ActorCell) -> (Arc<Dispatcher>, Arc<RunsOnDemand>) 
     let dispatcher =
         Dispatcher::with_executor(executor.clone(), own.turn_policy(), own.shared_clock());
     (dispatcher, executor)
+}
+
+/// How many times `dispatcher` was asked to `call` (`suspend` or `resume`) the actor called `name`.
+fn calls(dispatcher: &Dispatcher, call: &str, name: &str) -> usize {
+    let wanted = format!("{call} {name}");
+    let calls = dispatcher.calls.lock().unwrap();
+    calls.iter().filter(|made| **made == wanted).count()
+}
+
+/// A1 through the actor (`ActorModelSpec.scala:360-381`): `a.suspend()` and `a.resume(null)` are the `Suspend` and `Resume` system
+/// messages, which the cell turns into `suspendNonRecursive`/`resumeNonRecursive` on its dispatcher. `registers`/`unregisters`
+/// (`MessageDispatcher.register/unregister`) are not ported: pending the Owner.
+#[test]
+fn a_suspend_and_a_resume_sent_to_the_actor_go_through_its_dispatcher() {
+    let w = started("t-dsp-a1-ref");
+    let dispatcher = w.cell.dispatcher();
+    w.actor.send_system(SystemMessage::Suspend);
+    w.actor.tell("m1", None);
+    w.fixture.executor.run_until_idle();
+    assert_eq!(joined(&w.log), "", "received, not processed");
+    assert_eq!(calls(&dispatcher, "suspend", "w"), 1, "suspensions");
+    assert_eq!(calls(&dispatcher, "resume", "w"), 0, "resumes");
+    w.actor.send_system(SystemMessage::Resume { cause: None });
+    w.fixture.executor.run_until_idle();
+    assert_eq!(joined(&w.log), "r:m1");
+    assert_eq!(calls(&dispatcher, "suspend", "w"), 1, "suspensions");
+    assert_eq!(calls(&dispatcher, "resume", "w"), 1, "resumes");
+}
+
+/// `handleInvokeFailure` suspends the failed actor through its dispatcher (`FaultHandling.scala:218`).
+#[test]
+fn a_failing_actor_is_suspended_through_its_dispatcher() {
+    let w = started("t-dsp-failure");
+    w.actor.tell(1_u8, None); // not a `&str`: `Recorder` panics
+    w.fixture.executor.run_next_of("w");
+    assert_eq!(calls(&w.cell.dispatcher(), "suspend", "w"), 1);
+}
+
+/// `terminate` with children: the actor waits for them suspended, through its dispatcher (`FaultHandling.scala:203`).
+#[test]
+fn an_actor_stopped_with_a_child_waits_for_it_suspended_through_its_dispatcher() {
+    let w = started("t-dsp-terminate");
+    w.cell
+        .attach_child(Props::new(|| Idle), Some("c"), true)
+        .unwrap();
+    w.fixture.executor.run_until_idle();
+    w.actor.stop();
+    w.fixture.executor.run_until_idle();
+    assert!(w.cell.status.is_closed(), "the child stopped, and then `w`");
+    assert_eq!(calls(&w.cell.dispatcher(), "suspend", "w"), 1);
 }
 
 /// A1: after `suspend` the message is received but not processed; after `resume` it is processed, and `resume` is what registers the
