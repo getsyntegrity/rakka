@@ -14,6 +14,14 @@ external request in `rakka-pending-2026-12-09/REQUESTS.md` and is checked off on
 - [ ] 3. Replay, coverage >= 95 % per crate, PR gate (external), incremental mutants chosen by the reviewer
 - [ ] 4. Independent read-only review
 
+Observed externally on 08a91aeb (`rakka-evidence-archive/mbx-slice1-08a91aeb792c8e1f9377966dc4aad9dba134c4d8`): RED on abfab117 valid
+(exit 101, 11 × E0599). GREEN 3 passed / 1 failed, crate 901 passed / 1 failed, clippy PASS, fmt FAIL (`dispatcher_suspension_tests.rs:118`).
+The failure, `a_stopped_actor_stays_closed_and_is_never_registered_again` at `is_closed()` (line 131), came before any `suspend`/`resume`:
+the fixture used `system.stop`, which sends `StopChild` to the user guardian (Pekko `ActorSystem.scala:970-978`, same in the port), and the
+guardian runs on the internal dispatcher's threads, so `run_until_idle` could return before the `Terminate` reached `w`. Fixture error, not
+production: c37886e3 calls `actor.stop()` (the same `Terminate` the guardian ends with) and fixes the fmt line. Both need a new RED (fixed
+test on abfab117's production) and GREEN/regression.
+
 Known gap, not decided here: Pekko lets the rejection of `registerForExecution` inside `resume` unwind into `handleInvokeFailure`; the port
 keeps what `run_mailbox` already does with the same call (`let _ =`; the `Error` is published). To be proposed as a Q before DSP-023 is `done`.
 
