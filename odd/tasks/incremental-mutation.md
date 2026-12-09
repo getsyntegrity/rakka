@@ -16,8 +16,8 @@ Fix `3ca0b0a5` is already integrated (ancestor of `origin/feat/pekko-rust-pilot-
 - [x] Q-X-34 registered: `classic-foundation.decisions.tsv` (proposed), `owner-decisions.tsv` (accepted, Owner instruction) and `owner-batch-02.md`. `decisions.md`, `register.tsv` and counters are generated: run `uv run tools/package/generate.py` externally.
 - [x] Semantics (Owner option 1): a rebase or amend excludes already recorded consumption; rewriting history to recover budget is prohibited by Factory policy. Procedural restriction, not technically enforced. No persistence, branch identity or tree identity is authorized. Reflected in the `scripts/mutate` header and the SKILL.md limits.
 - [x] Header comment of `scripts/mutate` rewritten (it had a broken sentence, "Both keeps its first budget").
-- [ ] Characterization test `test_a_branch_whose_commits_cannot_be_listed_is_refused_before_any_run`: the `|| die` already existed, so no RED exists or is claimed; the test is written, not run in the session. Pending external run.
-- [ ] RED/GREEN discrepancy (below): pending external run.
+- [x] Characterization test `test_a_branch_whose_commits_cannot_be_listed_is_refused_before_any_run`: the `|| die` already existed, so no RED exists or is claimed. Run externally on `d68ce367`: full `test_mutate.py` suite exit 0 (24 tests, 23 s); evidence in the PR #714 description and the independent review comment (issuecomment-7565196100). That SHA is not this branch's final SHA: the code files are unchanged since, but the closing commit needs its own external run.
+- [x] RED/GREEN discrepancy (below): compared externally at `3ca0b0a5` with the same test file (sha256 `c3d0329f4f19624e`) and `LIMIT=900`, only `scripts/mutate` differing: before the fix 1 of 2 tests fails (exit 1, expected), after it 2 of 2 pass (exit 0). Retrospective, not a contemporaneous RED; recorded in the PR #714 description and confirmed by the independent review.
 
 ### Why the recorded RED and GREEN differ
 
@@ -36,3 +36,7 @@ python3.12 -I -m unittest discover -s tools/gates -p test_mutate.py -k test_a_ne
 ## External validation checkpoint (not run in the session)
 
 On the pushed SHA of this branch, outside the agent session: `python3.12 -I -m unittest discover -s tools/gates` (includes the new test), `uv run tools/package/generate.py` then `uv run tools/package/check.py`, `uv run python -m unittest discover -s tools/package/tests`, and the two comparison runs above. Then independent review (the author does not approve): confirm Q-X-34 in the four decision files, the header text, the SKILL.md bullet, the characterization test and the comparison output.
+
+## Q-X-34 authorization (open)
+
+- [ ] Archive the Owner's literal instruction for Q-X-34 (as done for Q-IO-7 in `rakka-evidence-archive`) or confirm it in PR #714. The row in `owner-decisions.tsv` says "Owner (instrucción en la sesión)" and no literal text is archived; the review marks it NOT VERIFIED. Nothing is presumed: the proposed decision (keep the ban on recovering budget by rewriting history, as a procedural restriction with no enforcement) stays pending until the Owner confirms it.
