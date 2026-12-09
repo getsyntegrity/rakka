@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 333 decisiones: 0 bloqueantes, 199 propuestas, 89 aceptadas, 42 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 333 decisiones: 0 bloqueantes, 197 propuestas, 90 aceptadas, 43 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -749,16 +749,6 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Unidades afectadas:** EVT
 - **Origen:** classic-system
 
-### Q-EVT-11 — Propiedades de LogMarker: texto y orden de inserción en lugar de Map[String,Any]
-
-- **Estado:** propuesta (sin decisión del Owner)
-- **Evidencia:** PR #690 (event/marker.rs:16-18, 49-52; AC-EVT-015). En Pekko 2.0.0 LogMarker(name, properties: Map[String, Any]) (Logging.scala:1700-1766) y su toString es LogMarker(<name>,Map(k -> v, ..)); un Map de Scala con más de 4 entradas es un HashMap cuyo orden no está garantizado. Rakka guarda las propiedades como Vec<(String, String)> en orden de inserción: los valores no texto pierden su tipo y el orden con más de 4 entradas puede diferir del de Pekko. Hoy sólo figura en comentarios de código.
-- **Alternativas:** (a) propiedades de texto con orden de inserción (estado actual), diferencia documentada; (b) valores tipados (enum cerrado o Box<dyn Any> con registro de texto, relacionado con Q-EVT-10); (c) texto igual que Pekko sólo hasta 4 entradas y rechazar más
-- **Recomendación:** (a) por ahora: el contrato observable por spec (nombre y pares en logs) se cumple para valores de texto; la diferencia sólo afecta a valores no texto y a más de 4 propiedades. AC-EVT-015 queda partial mientras esté abierta.
-- **Filas afectadas:** AC-EVT-015
-- **Unidades afectadas:** EVT
-- **Origen:** classic-system
-
 ### Q-EXT-1 — Identidad del ExtensionId
 
 - **Estado:** propuesta (sin decisión del Owner)
@@ -876,16 +866,6 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Alternativas:** (a) Leer líneas nameserver de /etc/resolv.conf (Unix) y APIs del SO en Windows/macOS; (b) exigir nameservers explícitos (error IllegalState con el mismo texto); (c) crate externo (hickory/resolv-conf)
 - **Recomendación:** (a) en Unix con (b) como error cuando la lista queda vacía, con el mismo texto de IllegalStateException; Windows/macOS: pendiente de decisión del Owner. Pekko no lee "nameserver" del archivo, por lo que es una ampliación observable | Clasificación (cierre documental 2026-10-31): divergencia funcional (ampliación observable: leer nameserver de /etc/resolv.conf).
 - **Filas afectadas:** AC-IO-009.1; AC-IO-009.2; AC-IO-009.6
-- **Unidades afectadas:** IO
-- **Origen:** classic-io-ser
-
-### Q-IO-7 — IdGenerator DNS: entropía del SO con fallo propagado como Result, y ThreadLocalRandom servido por la misma entropía
-
-- **Estado:** propuesta (sin decisión del Owner)
-- **Evidencia:** IdGenerator.scala:34-95 (nextId(): Short no falla; ThreadLocalRandom/SecureRandom de la JVM); IdGeneratorSpec.scala:26-38 (solo rango)
-- **Alternativas:** (a) EntropySource inyectable; OsEntropy con getrandom; thread-local-random y secure-random usan la entropía del SO y next_id devuelve Result<u16, EntropyError>; enhanced-double-hash con inicialización fallible y next_id infalible tras sembrar; (b) PRNG propio por hilo sin Result (descartada: no se implementa un CSPRNG ni un fallback débil); (c) sin entropía del SO
-- **Recomendación:** (a), autorizada directamente por el Owner el 2026-12-02 (falta su registro en owner-decisions.tsv). Diferencias observables: Rakka puede devolver EntropyError (Pekko nunca falla); thread-local-random cuesta una llamada al SO por id y no es un PRNG por hilo. El contrato de Pekko (rango, seguridad entre hilos) se conserva. enhanced-double-hash no es criptográfico aunque su semilla lo sea.
-- **Filas afectadas:** AC-IO-009.7
 - **Unidades afectadas:** IO
 - **Origen:** classic-io-ser
 
@@ -2575,6 +2555,17 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Origen:** classic-system
 - **Respuesta del Owner:** aceptar tal cual la recomendación (lista ACEPTAR EN BLOQUE del lote 01). Criterio general del Owner: paridad con Pekko 2.0.0; donde 2.0.0 cambió respecto de 1.7.1, se sigue 2.0.0. (Owner (respuesta al lote 01), 2026-11-18)
 
+### Q-EVT-11 — Propiedades de LogMarker: texto y orden de inserción en lugar de Map[String,Any]
+
+- **Estado:** aceptada con cambios
+- **Evidencia:** PR #690 (event/marker.rs:16-18, 49-52; AC-EVT-015). En Pekko 2.0.0 LogMarker(name, properties: Map[String, Any]) (Logging.scala:1700-1766) y su toString es LogMarker(<name>,Map(k -> v, ..)); un Map de Scala con más de 4 entradas es un HashMap cuyo orden no está garantizado. Rakka guarda las propiedades como Vec<(String, String)> en orden de inserción: los valores no texto pierden su tipo y el orden con más de 4 entradas puede diferir del de Pekko. Hoy sólo figura en comentarios de código.
+- **Alternativas:** (a) propiedades de texto con orden de inserción (estado actual), diferencia documentada; (b) valores tipados (enum cerrado o Box<dyn Any> con registro de texto, relacionado con Q-EVT-10); (c) texto igual que Pekko sólo hasta 4 entradas y rechazar más
+- **Recomendación:** (b) como objetivo; (a) provisionalmente para esta integración: el contrato observable por spec (nombre y pares en logs) se cumple para valores de texto; la diferencia sólo afecta a valores no texto y a más de 4 propiedades. AC-EVT-015 queda partial mientras esté abierta.
+- **Filas afectadas:** AC-EVT-015
+- **Unidades afectadas:** EVT
+- **Origen:** classic-system
+- **Respuesta del Owner:** Objetivo definitivo: valores tipados, alternativa (b). Autorizada provisionalmente, sólo para esta integración, la representación textual actual de las propiedades de LogMarker. El orden de inserción queda aceptado como divergencia explícita. Las claves duplicadas deberán reproducir la semántica de Pekko (la última asignación gana): pendiente de implementar. AC-EVT-015 permanece partial hasta completar los slices (valores tipados y claves duplicadas). (Owner (instrucción en la sesión), 2026-12-09)
+
 ### Q-FSM-4 — Estado inexistente: terminate sin context.stop(self)
 
 - **Estado:** aceptada con cambios
@@ -2585,6 +2576,17 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Unidades afectadas:** FSM
 - **Origen:** classic-patterns
 - **Respuesta del Owner:** aceptar (a) replicar. Condición: antes, grabar un escenario del oráculo contra 2.0.0 que lo confirme; si el oráculo contradice la lectura del código, gana el oráculo. (Owner (respuesta al lote 01), 2026-11-18)
+
+### Q-IO-7 — IdGenerator DNS: entropía del SO con fallo propagado como Result, y ThreadLocalRandom servido por la misma entropía
+
+- **Estado:** aceptada
+- **Evidencia:** IdGenerator.scala:34-95 (nextId(): Short no falla; ThreadLocalRandom/SecureRandom de la JVM); IdGeneratorSpec.scala:26-38 (solo rango)
+- **Alternativas:** (a) EntropySource inyectable; OsEntropy con getrandom; thread-local-random y secure-random usan la entropía del SO y next_id devuelve Result<u16, EntropyError>; enhanced-double-hash con inicialización fallible y next_id infalible tras sembrar; (b) PRNG propio por hilo sin Result (descartada: no se implementa un CSPRNG ni un fallback débil); (c) sin entropía del SO
+- **Recomendación:** (a), autorizada directamente por el Owner el 2026-12-02 (registrada en owner-decisions.tsv el 2026-12-09). Diferencias observables: Rakka puede devolver EntropyError (Pekko nunca falla); thread-local-random cuesta una llamada al SO por id y no es un PRNG por hilo. El contrato de Pekko (rango, seguridad entre hilos) se conserva. enhanced-double-hash no es criptográfico aunque su semilla lo sea.
+- **Filas afectadas:** AC-IO-009.7
+- **Unidades afectadas:** IO
+- **Origen:** classic-io-ser
+- **Respuesta del Owner:** Registrada el 2026-12-09, por instrucción del Owner, la autorización original del 2026-12-02 (evidencia literal: rakka-evidence-archive/2026-12-09-q-io-7-owner-authorization.md), exclusivamente dentro de su alcance: el error de obtención de entropía se propaga con Result (EntropySource inyectable; OsEntropy con getrandom; sin panic, unwrap ni expect, sin valores centinela, sin fallback silencioso, sin reintentos ilimitados, sin CSPRNG propio; tratamiento explícito del envenenamiento del Mutex); thread-local-random usa también la entropía del sistema operativo, con la diferencia de implementación, rendimiento y concurrencia documentada y sin afirmar equivalencia completa; enhanced-double-hash no se declara criptográficamente seguro. AC-IO-009.7 sigue partial hasta el oráculo diferencial semillado de EnhancedDoubleHash (slice de seguimiento obligatorio). (Owner (instrucción en la sesión), 2026-12-02)
 
 ### Q-MBX-5 — Aislamiento de tipos de mensajes de sistema vs. usuario en el mailbox (lista de sistema CAS + deadLetterMailbox)
 
@@ -2793,7 +2795,7 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Filas afectadas:** AC-REF-011
 - **Unidades afectadas:** REF
 - **Origen:** classic-cell
-- **Respuesta del Owner:** «Option B approved with these conditions. Q-REF-8 = idiomatic adaptation authorized by the Owner. 1) Add try_tell and try_tell_any returning Result. 2) Evaluate try_forward for API coherence. 3) Keep the existing public signatures. 4) NO panic!, panic_any or unwrap to handle a malformed UID. 5) Publish NO DeadLetter for an invalid UID. 6) Do not deliver the message. 7) Do not confuse a malformed reference with a nonexistent recipient. 8) Use Rakka's existing error types where possible (NumberFormatError exists); do not reproduce the Java exception hierarchy unnecessarily. 9) When `tell` is used instead of `try_tell`, make the error observable through a STRUCTURED tracing event (tracing crate; no subscribers installed, no own logging infrastructure). 10) Document that try_tell is the API that lets the caller recover and handle the error explicitly. Preserve deferred validation: creating an ActorSelection must NOT fail for this reason; the error is detected when sending. Record explicitly that Pekko throws a synchronous exception whereas Rakka uses Result in the fallible API and structured diagnostics in the traditional API; this observable difference is authorized for Q-REF-8 exclusively.» Dependencia autorizada por el Owner: tracing = { version = "0.1", default-features = false }. Opción B, adaptación idiomática autorizada. Se restablece la paridad de Pekko para un #uid no numérico en un ActorSelection: una referencia mal formada se distingue de un destinatario inexistente (que sigue siendo un DeadLetter). No se exige reproducir NumberFormatException como tipo de excepción. Se añaden try_tell, try_tell_any y try_forward, que devuelven Result<(), NumberFormatError> para que quien llama se recupere sin panic; tell, tell_any y forward conservan su firma y, ante el error, no entregan el mensaje, no publican DeadLetter y emiten un evento estructurado de tracing (warn, target rakka_actor::actor::selection) solo en la rama de error. Crear el ActorSelection no falla: el uid se valida al enviar (también cuando el hijo o el padre no existen y en un fallo tras un solo coincidente; tras un fan-out de comodines un fallo es silencioso y no se lee). Diferencia observable autorizada solo para Q-REF-8: Pekko lanza una excepción síncrona desde tell, Rakka devuelve Result en la API falible y diagnóstico estructurado en la tradicional. Se autoriza la dependencia tracing = { version = "0.1", default-features = false } en rakka-actor. Q-REF-7 y Q-REF-9 siguen propuestas. (Owner (instrucción en la sesión), 2026-12-02)
+- **Respuesta del Owner:** «Option B approved with these conditions. Q-REF-8 = idiomatic adaptation authorized by the Owner. 1) Add try_tell and try_tell_any returning Result. 2) Evaluate try_forward for API coherence. 3) Keep the existing public signatures. 4) NO panic!, panic_any or unwrap to handle a malformed UID. 5) Publish NO DeadLetter for an invalid UID. 6) Do not deliver the message. 7) Do not confuse a malformed reference with a nonexistent recipient. 8) Use Rakka's existing error types where possible (NumberFormatError exists); do not reproduce the Java exception hierarchy unnecessarily. 9) When `tell` is used instead of `try_tell`, make the error observable through a STRUCTURED tracing event (tracing crate; no subscribers installed, no own logging infrastructure). 10) Document that try_tell is the API that lets the caller recover and handle the error explicitly. Preserve deferred validation: creating an ActorSelection must NOT fail for this reason; the error is detected when sending. Record explicitly that Pekko throws a synchronous exception whereas Rakka uses Result in the fallible API and structured diagnostics in the traditional API; this observable difference is authorized for Q-REF-8 exclusively.» Dependencia autorizada por el Owner: tracing = { version = "0.1", default-features = false }. Opción B, adaptación idiomática autorizada. Se restablece la paridad de Pekko para un #uid no numérico en un ActorSelection: una referencia mal formada se distingue de un destinatario inexistente (que sigue siendo un DeadLetter). No se exige reproducir NumberFormatException como tipo de excepción. Se añaden try_tell, try_tell_any y try_forward, que devuelven Result<(), NumberFormatError> para que quien llama se recupere sin panic; tell, tell_any y forward conservan su firma y, ante el error, no entregan el mensaje, no publican DeadLetter y emiten un evento estructurado de tracing (warn, target rakka_actor::actor::selection) solo en la rama de error. Crear el ActorSelection no falla: el uid se valida al enviar (también cuando el hijo o el padre no existen y en un fallo tras un solo coincidente; tras un fan-out de comodines un fallo es silencioso y no se lee). Diferencia observable autorizada solo para Q-REF-8: Pekko lanza una excepción síncrona desde tell, Rakka devuelve Result en la API falible y diagnóstico estructurado en la tradicional. Se autoriza la dependencia tracing = { version = "0.1", default-features = false } en rakka-actor. Q-REF-7 y Q-REF-9 siguen propuestas. Aclaración del Owner (2026-12-09): `tracing` con la feature `std` queda autorizado exclusivamente como dev-dependency (tests); no se amplían las features de producción. (Owner (instrucción en la sesión), 2026-12-02)
 
 ### Q-REF-10 — Mensaje suprimido a una seleccion sin destino: SuppressedDeadLetter
 

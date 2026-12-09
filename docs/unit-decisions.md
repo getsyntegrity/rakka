@@ -190,11 +190,12 @@
 
 ## P11 EVT-BUS
 
-11 filas; 11 decisiones distintas en sus filas: 9 respondidas, 0 bloqueantes, 2 propuestas.
+11 filas; 11 decisiones distintas en sus filas: 10 respondidas, 0 bloqueantes, 1 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
 | Q-EVT-1 | accepted (2026-11-18): aceptar, incluida la supresión de dead letters durante el shutdown terminante de 2.0.0. | 2: AC-EVT-006, AC-EVT-008 | Bloquea: la comparación textual exacta de AC-EVT-006/008/009/010/013.3/018/019; la lógica avanza con `message_type_name`. | — | `classic-system` |
+| Q-EVT-11 | accepted_with_changes (2026-12-09): Objetivo definitivo: valores tipados, alternativa (b). Autorizada provisionalmente, sólo para esta integración, la representación textual actual de las… | 1: AC-EVT-015 | — | — | `classic-system` |
 | Q-EVT-3 | accepted (2026-11-18): aceptar tal cual la recomendación (lista ACEPTAR EN BLOQUE del lote 01). Criterio general del Owner: paridad con Pekko 2.0.0; donde 2.0.0 cambió respecto de… | 1: AC-EVT-013.1 | Bloquea: nada (puede decidirse al implementar AC-EVT-013.1). | — | `classic-system` |
 | Q-REF-10 | accepted_with_changes (2026-11-30): «Apruebo las cuatro recomendaciones.» Opción (b). «Publicar SuppressedDeadLetter cuando corresponda. Reutilizá el tipo existente y preservá las condiciones… | 1: AC-EVT-008 | Bloquea el cierre de AC-REF-014, AC-CELL-011 y AC-REF-016. | — | `classic-cell` |
 | Q-REF-12 | accepted (2026-12-02): «Autorizo evitar la publicación recursiva de DeadLetters en su propio canal. No debe reproducirse el ciclo infinito ni el desbordamiento de pila; debe… | 1: AC-EVT-006 | Bloquea el cierre de AC-EVT-006. | — | `classic-cell` |
@@ -203,7 +204,6 @@
 | Q-X-25 | accepted (2026-11-29): Cierre por dependencias semánticas específicas, generalizado a todo el inventario Classic. «Generalizo este criterio a todo el inventario Classic. Un contrato… | 1: AC-EVT-004 | — | — | `classic-foundation` |
 | Q-X-3 | accepted (2026-11-18): aceptar (A). | 1: AC-EVT-008 | — | — | `transversal` |
 | Q-X-6 | accepted (2026-11-18): aceptar (A). | 2: AC-EVT-003, AC-EVT-006 | — | — | `transversal` |
-| Q-EVT-11 | propuesta | 1: AC-EVT-015 | — | — | `classic-system` |
 | Q-EVT-9 | propuesta | 1: AC-EVT-008 | Bloquea el cierre de AC-REF-016 y AC-MBX-021. | — | `classic-system` |
 
 ## P12 SCH-RUEDA
@@ -754,10 +754,11 @@
 
 ## P43 IO-UDP-DNS
 
-19 filas; 8 decisiones distintas en sus filas: 2 respondidas, 0 bloqueantes, 6 propuestas.
+19 filas; 8 decisiones distintas en sus filas: 3 respondidas, 0 bloqueantes, 5 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
+| Q-IO-7 | accepted (2026-12-02): Registrada el 2026-12-09, por instrucción del Owner, la autorización original del 2026-12-02 (evidencia literal:… | 1: AC-IO-009.7 | — | — | `classic-io-ser` |
 | Q-X-1 | accepted_with_changes (2026-11-18): aceptar (A) (parser HOCON propio). Condición: antes de implementar P07, ampliar el golden con las claves del reference.conf de 2.0.0. | 1: AC-IO-009.1 | — | — | `transversal` |
 | Q-X-2 | accepted_with_changes (2026-11-18): aceptar (A). El error de nombre no registrado es ConfigurationException del crate, como en Pekko. | 2: AC-IO-008.1, AC-IO-008.5 | — | — | `transversal` |
 | Q-IO-1 | propuesta | 5: AC-IO-006.1, AC-IO-006.2, AC-IO-007, AC-IO-008.5, AC-IO-011 | — | — | `classic-io-ser` |
@@ -765,7 +766,6 @@
 | Q-IO-4 | propuesta | 3: AC-IO-008.1, AC-IO-008.3, AC-IO-009.8 | — | — | `classic-io-ser` |
 | Q-IO-5 | propuesta | 2: AC-IO-006.2, AC-IO-007 | — | — | `classic-io-ser` |
 | Q-IO-6 | propuesta | 3: AC-IO-009.1, AC-IO-009.2, AC-IO-009.6 | — | — | `classic-io-ser` |
-| Q-IO-7 | propuesta | 1: AC-IO-009.7 | — | — | `classic-io-ser` |
 
 ## P44 TK-DISPATCHER-REF
 
@@ -1216,4 +1216,4 @@ Una agrupación (estado `group`) no admite respuesta ni impide cerrar. Estas fil
 
 ## Totales
 
-Total de pares unidad–decisión: 659 (365 respondidas, 0 bloqueantes, 294 propuestas).
+Total de pares unidad–decisión: 659 (367 respondidas, 0 bloqueantes, 292 propuestas).
