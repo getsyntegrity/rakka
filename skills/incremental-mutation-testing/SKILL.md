@@ -119,7 +119,7 @@ Lo cumplen el revisor y el auditor:
 - No limita ni pide justificar la cantidad de mutantes.
 - No conoce `REDUNDANT`, `NOT_APPLICABLE`, `TYPE_REJECTED` ni equivalentes: las exclusiones van fuera del `plan`, en el PR.
 - Copia el plan y los parches al directorio local de la corrida, pero no los publica ni garantiza que se conserven.
-- El presupuesto es por candidato (SHA): un commit nuevo empieza de cero.
+- El presupuesto incremental es por rama: cuentan las campañas de todos los commits desde la base de integración hasta el candidato (`BASE..CAND`), así que un commit nuevo no recupera lo gastado; las de la base y de otras ramas no cuentan. El presupuesto extraordinario sigue siendo por candidato.
 - Sólo ve los registros del directorio de estado local: otro `XDG_STATE_HOME`, otra máquina, borrarlos o usar una copia anterior del script reinicia la cuenta.
 - No verifica la autorización: una referencia nueva obtiene un presupuesto nuevo.
 - No tiene lock: dos pedidos simultáneos ven el mismo saldo.

@@ -14,7 +14,7 @@
 # run, another ran, the libtest summary disagrees or the runner exit status does not match the results. Verdict: FAIL if
 # any SURVIVED; else INCOMPLETE if any result other than INVALID, KILLED or STATICALLY_REJECTED, no detection, a failed
 # baseline or a lost run; else PASS.
-# Budget: an incremental campaign (default) and its retries on the same candidate share LIMIT with the PR gate. An
+# Budget: an incremental campaign (default), its retries and the campaigns of the earlier commits of the branch (BASE..CAND) share LIMIT with the PR gate. An
 # extraordinary one draws only on the budget given for its authorization reference, cumulative for that reference. Both
 # keeps its first budget. The incremental one is charged the most expensive gate recorded by those campaigns. All
 # are read from the earlier records in the state directory, which are never rewritten; no class means incremental.
@@ -205,17 +205,23 @@ validated() { # prints the duration of an APPROVED tools/certify/gate_pr.py run 
 }
 
 earlier() { # earlier STATE: sets prior (seconds used by campaigns of CAND under AUTH, empty: incremental) and gate
-  prior=0 gate=$vt
-  for r in "$1/$CAND"-*/record; do
-    [ -f "$r" ] && [ "$(sed -n 's/^authorization=//p' "$r")" = "$AUTH" ] || continue
-    if [ -n "$AUTH" ]; then
-      [ "$(sed -n 's/^budget_seconds=//p' "$r")" = "$budget" ] || die "$AUTH has another budget for this candidate: $r"
-    else # a faster rerun of the gate must not give time back: the most expensive one recorded is charged
-      t=$(sed -n 's/^validate_seconds=\([0-9]\{1,6\}\)$/\1/p' "$r"); [ "${t:-0}" -le "$gate" ] || gate=$t
-    fi
-    t=$(sed -n 's/^total_seconds=\([0-9]\{1,6\}\)$/\1/p' "$r") # absent while running, or if lost or timed out:
-    [ -n "$t" ] || t=$(sed -n 's/^max_seconds=\([0-9]\{1,6\}\)$/\1/p' "$r") # then all it was granted is spent
-    prior=$(( prior + ${t:-$LIMIT} ))
+  prior=0 gate=$vt shas=$CAND
+  if [ -z "$AUTH" ]; then # a new commit does not recover what the earlier commits of the branch spent: every commit since BASE counts, once
+    list=$(g rev-list "$BASE..$CAND") || die "cannot list the commits of $CAND since $BASE"
+    for sha in $list; do [ "$sha" = "$CAND" ] || shas="$shas $sha"; done
+  fi
+  for sha in $shas; do
+    for r in "$1/$sha"-*/record; do
+      [ -f "$r" ] && [ "$(sed -n 's/^authorization=//p' "$r")" = "$AUTH" ] || continue
+      if [ -n "$AUTH" ]; then
+        [ "$(sed -n 's/^budget_seconds=//p' "$r")" = "$budget" ] || die "$AUTH has another budget for this candidate: $r"
+      else # a faster rerun of the gate must not give time back: the most expensive one recorded is charged
+        t=$(sed -n 's/^validate_seconds=\([0-9]\{1,6\}\)$/\1/p' "$r"); [ "${t:-0}" -le "$gate" ] || gate=$t
+      fi
+      t=$(sed -n 's/^total_seconds=\([0-9]\{1,6\}\)$/\1/p' "$r") # absent while running, or if lost or timed out:
+      [ -n "$t" ] || t=$(sed -n 's/^max_seconds=\([0-9]\{1,6\}\)$/\1/p' "$r") # then all it was granted is spent
+      prior=$(( prior + ${t:-$LIMIT} ))
+    done
   done
 }
 
