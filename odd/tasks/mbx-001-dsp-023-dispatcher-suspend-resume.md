@@ -24,6 +24,25 @@ test on abfab117's production) and GREEN/regression.
 
 Known gap, not decided here: Pekko lets the rejection of `registerForExecution` inside `resume` unwind into `handleInvokeFailure`; the port
 keeps what `run_mailbox` already does with the same call (`let _ =`; the `Error` is published). To be proposed as a Q before DSP-023 is `done`.
+The reviewer holds it unobservable today, with these preconditions (checked on 6e37cf7a): every caller of `resume_after_failure`
+(`fault_resume`, `finish_create`, `finish_recreate`) runs inside `system_invoke`, so the mailbox is `Scheduled`, `set_as_scheduled` fails and
+nothing is submitted or rejected; the only effect left is asking `has_messages` (F2). A new caller outside a turn voids the argument. Not a
+divergence and not a closed Q.
+
+### Independent review of 1fe2ea5e: REQUEST CHANGES (F1, F2, N1, N2)
+
+- [ ] F1 RED 36d44e97: `Dispatcher.calls` (`#[cfg(test)]`, Pekko's interceptor counters) without increments; 3 integration tests through the
+  actor fail on `suspensions`/`resumes` (A1 via `Suspend`/`Resume`, a failure, a stop with a child). Expected: compiles, 3 failed
+- [ ] F1 GREEN 23cf552e: `Dispatcher::suspend/resume` record their calls. Expected: all `dispatcher_suspension` tests pass
+- [ ] F2 RED 9899c862: a queue whose `has_messages` panics while `resume_after_failure(true)` registers. Expected: only the `clearFailed ran`
+  assertion fails (the panic already reaches the caller with its own payload)
+- [ ] F2 GREEN ee198470: `catch_unwind` around `dispatcher.resume`, `clear_failed` (a poisoned lock does not replace the panic), `resume_unwind`
+- [ ] N1/N2 6e37cf7a: the foreign executor assertion could not fail (registration always uses the cell's own dispatcher); the closed-mailbox
+  test is a regression only
+- [ ] Mutants (one per call of the cell, independent): `rakka-pending-2026-12-09/plan-mbx1-f1/plan`, run only if the reviewer chooses them
+- Not ported, pending the Owner: `registers`/`unregisters` (`AbstractDispatcher.scala:269-284`, `register`/`unregister` with `inhabitants`).
+  The port has no such methods on `Dispatcher`: `ActorCell::start` (`cell.rs:474`) is `attach` and `ActorCell::detach_mailbox`
+  (`cell.rs:1659`) is the mailbox half of `unregister`; there is no inhabitants count. Porting the counters needs a production API.
 
 ## Slice 2 (depends on 1): oracle differential for A3/A4
 
