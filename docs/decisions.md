@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 329 decisiones: 0 bloqueantes, 199 propuestas, 86 aceptadas, 41 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 333 decisiones: 0 bloqueantes, 199 propuestas, 89 aceptadas, 42 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -749,6 +749,16 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Unidades afectadas:** EVT
 - **Origen:** classic-system
 
+### Q-EVT-11 — Propiedades de LogMarker: texto y orden de inserción en lugar de Map[String,Any]
+
+- **Estado:** propuesta (sin decisión del Owner)
+- **Evidencia:** PR #690 (event/marker.rs:16-18, 49-52; AC-EVT-015). En Pekko 2.0.0 LogMarker(name, properties: Map[String, Any]) (Logging.scala:1700-1766) y su toString es LogMarker(<name>,Map(k -> v, ..)); un Map de Scala con más de 4 entradas es un HashMap cuyo orden no está garantizado. Rakka guarda las propiedades como Vec<(String, String)> en orden de inserción: los valores no texto pierden su tipo y el orden con más de 4 entradas puede diferir del de Pekko. Hoy sólo figura en comentarios de código.
+- **Alternativas:** (a) propiedades de texto con orden de inserción (estado actual), diferencia documentada; (b) valores tipados (enum cerrado o Box<dyn Any> con registro de texto, relacionado con Q-EVT-10); (c) texto igual que Pekko sólo hasta 4 entradas y rechazar más
+- **Recomendación:** (a) por ahora: el contrato observable por spec (nombre y pares en logs) se cumple para valores de texto; la diferencia sólo afecta a valores no texto y a más de 4 propiedades. AC-EVT-015 queda partial mientras esté abierta.
+- **Filas afectadas:** AC-EVT-015
+- **Unidades afectadas:** EVT
+- **Origen:** classic-system
+
 ### Q-EXT-1 — Identidad del ExtensionId
 
 - **Estado:** propuesta (sin decisión del Owner)
@@ -866,6 +876,16 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Alternativas:** (a) Leer líneas nameserver de /etc/resolv.conf (Unix) y APIs del SO en Windows/macOS; (b) exigir nameservers explícitos (error IllegalState con el mismo texto); (c) crate externo (hickory/resolv-conf)
 - **Recomendación:** (a) en Unix con (b) como error cuando la lista queda vacía, con el mismo texto de IllegalStateException; Windows/macOS: pendiente de decisión del Owner. Pekko no lee "nameserver" del archivo, por lo que es una ampliación observable | Clasificación (cierre documental 2026-10-31): divergencia funcional (ampliación observable: leer nameserver de /etc/resolv.conf).
 - **Filas afectadas:** AC-IO-009.1; AC-IO-009.2; AC-IO-009.6
+- **Unidades afectadas:** IO
+- **Origen:** classic-io-ser
+
+### Q-IO-7 — IdGenerator DNS: entropía del SO con fallo propagado como Result, y ThreadLocalRandom servido por la misma entropía
+
+- **Estado:** propuesta (sin decisión del Owner)
+- **Evidencia:** IdGenerator.scala:34-95 (nextId(): Short no falla; ThreadLocalRandom/SecureRandom de la JVM); IdGeneratorSpec.scala:26-38 (solo rango)
+- **Alternativas:** (a) EntropySource inyectable; OsEntropy con getrandom; thread-local-random y secure-random usan la entropía del SO y next_id devuelve Result<u16, EntropyError>; enhanced-double-hash con inicialización fallible y next_id infalible tras sembrar; (b) PRNG propio por hilo sin Result (descartada: no se implementa un CSPRNG ni un fallback débil); (c) sin entropía del SO
+- **Recomendación:** (a), autorizada directamente por el Owner el 2026-12-02 (falta su registro en owner-decisions.tsv). Diferencias observables: Rakka puede devolver EntropyError (Pekko nunca falla); thread-local-random cuesta una llamada al SO por id y no es un PRNG por hilo. El contrato de Pekko (rango, seguridad entre hilos) se conserva. enhanced-double-hash no es criptográfico aunque su semilla lo sea.
+- **Filas afectadas:** AC-IO-009.7
 - **Unidades afectadas:** IO
 - **Origen:** classic-io-ser
 
@@ -1076,16 +1096,6 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Alternativas:** (a) publicarlo como DeadLetter (conducta actual) / (b) descartarlo / (c) panic en el tell
 - **Recomendación:** (a). Consecuencia: tell no falla donde Pekko lanza NullPointerException. Bloquea el cierre de AC-REF-013.
 - **Filas afectadas:** AC-REF-013
-- **Unidades afectadas:** REF
-- **Origen:** classic-cell
-
-### Q-REF-8 — ActorSelection con un #uid que no es un numero
-
-- **Estado:** propuesta (sin decisión del Owner)
-- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/dungeon/Children.scala:230-244 ; sonda 2.0.0: NumberFormatException desde tell
-- **Alternativas:** (a) no coincide con nadie (conducta actual) / (b) fallar en tell (panic o Result)
-- **Recomendación:** (a). Consecuencia: donde Pekko lanza NumberFormatException, el mensaje acaba en dead letters, y el destinatario de ese DeadLetter es un path con `#x` dentro del nombre (`pekko://sys/user/nope#x`), forma que el constructor de ChildActorPath prohíbe (AC-PATH-016). Bloquea el cierre de AC-REF-011.
-- **Filas afectadas:** AC-REF-011
 - **Unidades afectadas:** REF
 - **Origen:** classic-cell
 
@@ -2209,16 +2219,6 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Unidades afectadas:** todas
 - **Origen:** classic-foundation
 
-### Q-X-31 — Mutation testing incremental de SimLab: sustituye el catálogo, las campañas y la suspensión Q-X-23
-
-- **Estado:** propuesta (sin decisión del Owner)
-- **Evidencia:** Instrucción del Owner del 2026-12-07 (contrato de sustitución del mutation testing). Referencia: getsyntegrity/simLab 71edae3, scripts/mutate y skills/incremental-mutation-testing.
-- **Alternativas:** (a) campañas dirigidas y temporales con scripts/mutate, elegidas por el revisor, con 600 s totales por PR; (b) mantener el catálogo, el runner presupuestado y la certificación exhaustiva.
-- **Recomendación:** (a), por instrucción del Owner. Sustituye la parte de mutantes de Q-X-14, los niveles de Q-X-20 que ejecutan mutantes, Q-X-22 y Q-X-23. No cambia el contrato de Pekko 2.0.0.
-- **Filas afectadas:** ninguna fila del inventario (política de gates)
-- **Unidades afectadas:** todas
-- **Origen:** classic-foundation
-
 ## 6. Respuestas del Owner por unidad
 
 Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la sección 4).
@@ -2784,6 +2784,17 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Origen:** classic-foundation
 - **Respuesta del Owner:** Superficie pública del extractor. Decisión semántica (2026-11-29): «Autorizo una superficie pública idiomática en Rust que preserve el comportamiento observable del extractor de Pekko. Verificá primero si from_string satisface íntegramente ese contrato. Si lo satisface, reutilizalo y documentá la equivalencia. Si no, implementá mediante TDD la capacidad pública faltante. No agregues APIs redundantes ni cierres AC-PATH-006 sin evidencia suficiente.» Autorización del registro (2026-11-30): «Autorizo registrar Q-PATH-8 conforme a la decisión semántica previamente aprobada. AC-PATH-006 solo puede cerrarse con evidencia completa.» Registrada en representación del Owner por su instrucción. (Owner (instrucción en la sesión), 2026-11-30)
 
+### Q-REF-8 — ActorSelection con un #uid que no es un numero
+
+- **Estado:** aceptada
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/dungeon/Children.scala:230-244 ; sonda 2.0.0: NumberFormatException desde tell
+- **Alternativas:** (a) no coincide con nadie (conducta actual) / (b) fallar en tell (panic o Result)
+- **Recomendación:** (a). Consecuencia: donde Pekko lanza NumberFormatException, el mensaje acaba en dead letters, y el destinatario de ese DeadLetter es un path con `#x` dentro del nombre (`pekko://sys/user/nope#x`), forma que el constructor de ChildActorPath prohíbe (AC-PATH-016). Bloquea el cierre de AC-REF-011.
+- **Filas afectadas:** AC-REF-011
+- **Unidades afectadas:** REF
+- **Origen:** classic-cell
+- **Respuesta del Owner:** «Option B approved with these conditions. Q-REF-8 = idiomatic adaptation authorized by the Owner. 1) Add try_tell and try_tell_any returning Result. 2) Evaluate try_forward for API coherence. 3) Keep the existing public signatures. 4) NO panic!, panic_any or unwrap to handle a malformed UID. 5) Publish NO DeadLetter for an invalid UID. 6) Do not deliver the message. 7) Do not confuse a malformed reference with a nonexistent recipient. 8) Use Rakka's existing error types where possible (NumberFormatError exists); do not reproduce the Java exception hierarchy unnecessarily. 9) When `tell` is used instead of `try_tell`, make the error observable through a STRUCTURED tracing event (tracing crate; no subscribers installed, no own logging infrastructure). 10) Document that try_tell is the API that lets the caller recover and handle the error explicitly. Preserve deferred validation: creating an ActorSelection must NOT fail for this reason; the error is detected when sending. Record explicitly that Pekko throws a synchronous exception whereas Rakka uses Result in the fallible API and structured diagnostics in the traditional API; this observable difference is authorized for Q-REF-8 exclusively.» Dependencia autorizada por el Owner: tracing = { version = "0.1", default-features = false }. Opción B, adaptación idiomática autorizada. Se restablece la paridad de Pekko para un #uid no numérico en un ActorSelection: una referencia mal formada se distingue de un destinatario inexistente (que sigue siendo un DeadLetter). No se exige reproducir NumberFormatException como tipo de excepción. Se añaden try_tell, try_tell_any y try_forward, que devuelven Result<(), NumberFormatError> para que quien llama se recupere sin panic; tell, tell_any y forward conservan su firma y, ante el error, no entregan el mensaje, no publican DeadLetter y emiten un evento estructurado de tracing (warn, target rakka_actor::actor::selection) solo en la rama de error. Crear el ActorSelection no falla: el uid se valida al enviar (también cuando el hijo o el padre no existen y en un fallo tras un solo coincidente; tras un fan-out de comodines un fallo es silencioso y no se lee). Diferencia observable autorizada solo para Q-REF-8: Pekko lanza una excepción síncrona desde tell, Rakka devuelve Result en la API falible y diagnóstico estructurado en la tradicional. Se autoriza la dependencia tracing = { version = "0.1", default-features = false } en rakka-actor. Q-REF-7 y Q-REF-9 siguen propuestas. (Owner (instrucción en la sesión), 2026-12-02)
+
 ### Q-REF-10 — Mensaje suprimido a una seleccion sin destino: SuppressedDeadLetter
 
 - **Estado:** aceptada con cambios
@@ -2899,7 +2910,7 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Estado:** aceptada
 - **Evidencia:** LightArrayRevolverScheduler.scala:81,181; oráculo Pekko 2.0.0 (SCH-CF-05)
 - **Alternativas:** (a) rechazar `shutdown-timeout` negativo al leer la configuración; (b) conservarlo como Pekko y fallar en `close()`; (c) recortarlo a cero
-- **Recomendación:** ACEPTADA (a) por el Owner 2026-12-02 (instrucción en la sesión). Pekko observado: acepta el valor negativo, el sistema arranca y `close()` falla con `TimeoutException` `Future timed out after [-1000 milliseconds]` (:181). Rakka: `SchedulerSettings::from_config` rechaza `shutdown-timeout` negativo con `IllegalArgumentException` `requirement failed: shutdown-timeout must not be negative, but is [<ms>] ms`; no se recorta a cero y el cero y los valores positivos no cambian. Justificación: detectar al configurar un valor que Pekko sólo falla al cerrar. Contratos: AC-SCH-008.1, AC-SCH-014. Pruebas: scheduler_settings.rs `a_negative_shutdown_timeout_is_rejected_not_clamped`; tests/classic_scheduler_settings.rs (mismo caso que Q-SCH-6). Las filas de cases/approved-differences.tsv y las grabaciones del oráculo se añaden en el PR siguiente (3/3)
+- **Recomendación:** ACEPTADA (a) por el Owner 2026-12-02 (instrucción en la sesión). Pekko observado: acepta el valor negativo, el sistema arranca y `close()` falla con `TimeoutException` `Future timed out after [-1000 milliseconds]` (:188-199). Rakka: `SchedulerSettings::from_config` rechaza `shutdown-timeout` negativo con `IllegalArgumentException` `requirement failed: shutdown-timeout must not be negative, but is [<ms>] ms`; no se recorta a cero y el cero y los valores positivos no cambian. Justificación: detectar al configurar un valor que Pekko sólo falla al cerrar. Contratos: AC-SCH-008.1, AC-SCH-014. Pruebas: scheduler_settings.rs `a_negative_shutdown_timeout_is_rejected_not_clamped`; tests/classic_scheduler_settings.rs (mismo caso que Q-SCH-6). Las filas de cases/approved-differences.tsv y las grabaciones del oráculo se añaden en el PR siguiente (3/3)
 - **Filas afectadas:** AC-SCH-008.1,AC-SCH-014
 - **Unidades afectadas:** SCH
 - **Origen:** classic-dispatch
@@ -3465,4 +3476,37 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Unidades afectadas:** CELL ; SYS ; TK
 - **Origen:** classic-foundation
 - **Respuesta del Owner:** Separación entre comportamiento productivo e infraestructura de pruebas (Warning de TestEventListener). «Autorizo la reasignación de la línea Warning generada específicamente por TestEventListener a AC-TK-005.3. Aplicá el criterio de separación de responsabilidades semánticas: Verificá contra el código Scala de Pekko 2.0.0 que el Warning es responsabilidad exclusiva de TestEventListener. Demostrá que AC-CELL-004 y AC-SYS-003.1 satisfacen todas sus restantes cláusulas aplicables. Conservá la evidencia original y la trazabilidad hacia AC-TK-005.3. No elimines la obligación de verificar ese comportamiento cuando migremos TestKit. No excluyas los Warning producidos por el runtime de Actor Classic. Registrá la decisión en owner-decisions.tsv. Si ambas filas satisfacen estos criterios, autorizo su cierre. Generalizo este criterio a otros casos equivalentes donde exista una separación demostrable entre el comportamiento productivo y la infraestructura de pruebas.» «No detengas el desarrollo ni esperes nuevas confirmaciones para casos equivalentes que cumplan estrictamente este criterio.» Registrada en representación del Owner por su instrucción. (Owner (instrucción en la sesión), 2026-11-30)
+
+### Q-X-31 — Mutation testing incremental de SimLab: sustituye el catálogo, las campañas y la suspensión Q-X-23
+
+- **Estado:** aceptada con cambios
+- **Evidencia:** Instrucción del Owner del 2026-12-07 (contrato de sustitución del mutation testing). Referencia: getsyntegrity/simLab 71edae3, scripts/mutate y skills/incremental-mutation-testing.
+- **Alternativas:** (a) campañas dirigidas y temporales con scripts/mutate, elegidas por el revisor, con 600 s totales por PR; (b) mantener el catálogo, el runner presupuestado y la certificación exhaustiva.
+- **Recomendación:** (a), por instrucción del Owner. Sustituye la parte de mutantes de Q-X-14, los niveles de Q-X-20 que ejecutan mutantes, Q-X-22 y Q-X-23. No cambia el contrato de Pekko 2.0.0.
+- **Filas afectadas:** ninguna fila del inventario (política de gates)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Aceptada respecto de la sustitución de la infraestructura de mutantes anterior y de la metodología incremental. Quedan explícitamente pendientes las garantías de aislamiento y de presupuesto que aún no están implementadas: esta aceptación no las afirma. (Owner (instrucción en la sesión), 2026-12-08)
+
+### Q-X-32 — Presupuesto de mutation testing incremental y excepción puntual del 2026-12-08
+
+- **Estado:** aceptada
+- **Evidencia:** Instrucción del Owner del 2026-12-08. Candidato 047cbb536d88753acc2c3037999465ac5ded8b7d: gate PR 409 s (supera el máximo de 300 s: defecto) y campaña incremental 139 s = 548/600 s, PASS 5/5 KILLED (overlap-unordered, overlap-drops-last, overlap-serial, size-zero-rejected, size-minus-one-accepted), record_sha256 12baa1832c081da3217b666e9fed97d2d1e9fb23a0c598182cf936e6866363a2. Campaña extraordinaria de aceptación del ejecutor: 177 s, sigue INCOMPLETE. Acumulado real: 725 s.
+- **Alternativas:** (a) certificación incremental, reintentos, campañas extraordinarias (con autorización y presupuesto propios fijados antes) y evidencia histórica son cosas distintas, sin reclasificación retroactiva para obtener PASS; (b) una sola bolsa de 600 s para todo lo ejecutado sobre un candidato.
+- **Recomendación:** (a), por instrucción del Owner. Excepción única, sólo para 047cbb536d88753acc2c3037999465ac5ded8b7d: los 177 s de la campaña extraordinaria no se cargan a la certificación incremental; no es automática ni reutilizable y no cambia ningún límite. scripts/mutate acumula los reintentos y separa las campañas extraordinarias por SHA y directorio de estado local; no verifica la autorización (una referencia nueva obtiene presupuesto nuevo), otro XDG_STATE_HOME reinicia la cuenta y no tiene lock.
+- **Filas afectadas:** ninguna fila del inventario (política de gates)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Aceptada la política de certificación incremental y campañas extraordinarias. La excepción de 047cbb536d88753acc2c3037999465ac5ded8b7d es excepcional, histórica, ya consumida y no reutilizable. Se mantienen: gate PR máximo 300 s, certificación completa máximo 600 s, cobertura mínima 95 %. (Owner (instrucción en la sesión), 2026-12-08)
+
+### Q-X-33 — Presupuesto de certificación del gate de PR: objetivo 300 s, operativo 600 s, máximo absoluto 900 s
+
+- **Estado:** aceptada
+- **Evidencia:** Instrucción del Owner del 2026-12-09 (certificada en #711, gate externo 413 s APPROVED sobre 5269b1c62cfd; evidencia en rakka-evidence-archive/2026-12-09-pr711-cert). Gate PR: hasta 300 s objetivo de optimización; de 301 a 600 s aceptable si todo pasa; de 601 a 900 s BLOCKED salvo excepción explícita y registrada del Owner; más de 900 s BLOCKED siempre; gate más campaña de mutantes, 900 s combinados; agotar el presupuesto antes de completar los controles obligatorios es BLOCKED. Implementado en tools/certify/gate_pr.py (PR_TARGET_SECONDS, PR_OPERATIVE_SECONDS, PR_ABSOLUTE_SECONDS) y scripts/mutate (LIMIT=900).
+- **Alternativas:** (a) tres niveles 300/600/900 s con 900 s combinados gate más campaña; (b) mantener «gate PR máximo 300 s, certificación completa máximo 600 s» de la Q-X-32 aceptada
+- **Recomendación:** (a), por instrucción del Owner. Sustituye de Q-X-32 sólo la cifra de 600 s de la certificación incremental y el máximo de 300 s del gate PR; el resto de Q-X-31 y Q-X-32 (excepción de 047cbb53 consumida, campañas extraordinarias, reintentos) no cambia.
+- **Filas afectadas:** ninguna fila del inventario (política de gates)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Aceptada la política 300/600/900 del gate PR (objetivo de optimización 300 s, presupuesto operativo 600 s, máximo absoluto 900 s; de 601 a 900 s BLOCKED salvo excepción explícita del Owner; más de 900 s BLOCKED) con 900 s combinados de gate más campaña de mutantes. Sustituye los límites temporales anteriores de Q-X-31 y Q-X-32 (gate PR máximo 300 s, certificación completa máximo 600 s) donde exista contradicción; su historial y las demás decisiones aceptadas se conservan. (Owner (instrucción en la sesión), 2026-12-09)
 

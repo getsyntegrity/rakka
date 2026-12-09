@@ -1,0 +1,13 @@
+{"name": "ml-0001", "args": ["marker-logging-case"], "stdin": "ML-SECURITY-INFO"}
+{"name": "ml-0002", "args": ["marker-logging-case"], "stdin": "ML-ERROR-CAUSE"}
+{"name": "ml-0003", "args": ["marker-logging-case"], "stdin": "ML-ERROR-CAUSE-TEMPLATE"}
+{"name": "ml-0004", "args": ["marker-logging-case"], "stdin": "ML-ARRAY-ARGUMENT"}
+{"name": "ml-0005", "args": ["marker-logging-case"], "stdin": "ML-ARGUMENTS-LEFT"}
+{"name": "ml-0006", "args": ["marker-logging-case"], "stdin": "ML-NO-ARGUMENTS"}
+{"name": "ml-0007", "args": ["marker-logging-case"], "stdin": "ML-EVERY-LEVEL"}
+{"name": "ml-0008", "args": ["marker-logging-case"], "stdin": "ML-LEVEL-INFO"}
+{"name": "ml-0009", "args": ["marker-logging-case"], "stdin": "ML-LEVEL-ERROR"}
+{"name": "ml-0010", "args": ["marker-logging-case"], "stdin": "ML-LEVEL-OFF"}
+{"name": "ml-0011", "args": ["marker-logging-case"], "stdin": "ML-PROPERTIES"}
+{"name": "ml-0012", "args": ["marker-logging-case"], "stdin": "ML-NO-PROPERTIES"}
+{"name": "ml-0013", "args": ["marker-logging-case"], "stdin": "ML-DEAD-LETTER"}

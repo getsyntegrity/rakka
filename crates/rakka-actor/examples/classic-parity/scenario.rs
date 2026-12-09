@@ -1524,10 +1524,10 @@ fn command(ctx: &Arc<Ctx>, c: &mut ActorContext, sp: &Value) -> String {
             let path = sp.get("path").and_then(Value::as_str).expect("a path");
             let msg = message(sp.get("msg").expect("a message")).expect("a known message");
             match c.actor_selection(&path) {
-                Ok(selection) => {
-                    selection.tell_any(msg, Some(c.self_ref()));
-                    o.push_str("\"ok\":true");
-                }
+                Ok(selection) => match selection.try_tell_any(msg, Some(c.self_ref())) {
+                    Ok(()) => o.push_str("\"ok\":true"),
+                    Err(error) => number_format_json(&mut o, &error),
+                },
                 Err(error) => number_format_json(&mut o, &error),
             }
         }
@@ -2147,10 +2147,13 @@ fn step(
             }
             let msg = message(st.get("msg").ok_or("select needs msg")?)?;
             match system.actor_selection(&path) {
-                Ok(selection) => {
-                    selection.tell_any(msg, from());
-                    out.push_str(",\"ok\":true");
-                }
+                Ok(selection) => match selection.try_tell_any(msg, from()) {
+                    Ok(()) => out.push_str(",\"ok\":true"),
+                    Err(error) => {
+                        out.push(',');
+                        number_format_json(out, &error);
+                    }
+                },
                 Err(error) => {
                     out.push(',');
                     number_format_json(out, &error);

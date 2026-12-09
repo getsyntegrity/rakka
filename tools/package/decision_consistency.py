@@ -5,6 +5,10 @@ Rules, each keyed by (decision id, rule):
   provisional-claim: text of an unanswered decision says it is implemented provisionally, i.e. a divergence nobody authorized,
       unless that same clause affirmatively says the code follows Pekko (a negated statement does not exempt). The word "provisional" alone is fine.
   accepted-claim: an unanswered id is directly followed by accepted/adopted wording ("Q-X-1 (aceptada"). A plain reference is fine.
+  done-affected: a `done` row (or a child of a listed parent row) is in `affected_rows` of an unanswered decision and its notes do not
+      say, in an affirmative clause citing that id, that the code follows Pekko.
+  done-depends: an inventory row `done` carries the marker `Q: <id>`, `pendiente de <id>` or `bloqueado por <id>` (any case/spacing) of an
+      unanswered decision (AGENTS.md: an open Q keeps the row partial). A `done` row that merely cites a proposal is fine.
   unknown-id-in-code: a decision id in crates/** that the register does not define.
 Known violations are listed in docs/decisions/consistency-baseline.tsv, a TEMPORARY exception that is NOT an approved decision.
 Each entry matches the declared number of occurrences (`occurrences`, normally 1) of one clause: decision id + location + rule + hash of the normalized offending clause, with the audit
@@ -23,6 +27,7 @@ NEGATED_PEKKO = re.compile(r"\bno (?:sigue|siguen|follows?)\b|\bnot follows?\b|(
 FOLLOWS_PEKKO = re.compile(r"\bsigue(?:n)? (?:a )?pekko|\bfollows pekko|\bkeeps pekko|\bigual que pekko|\bnada difiere|\bno difiere|\bnothing differs|\bsin diferencias?\b")
 ACCEPTED_NEXT = r"\W{0,3}(?:aceptad[ao]s?|adoptad[ao]s?|accepted|adopted)\b"
 IDS = DECISION_ID.pattern
+OPEN_QUESTION = re.compile(rf"(?:\bq\s*:|pendiente de|bloquead[ao] por|blocked by|pending on)\s*((?:{IDS})(?:[\s,;y]+(?:{IDS}))*)", re.I)
 CLAUSE_SPLIT = re.compile(r"(?<=[.;])\s+")
 BASELINE_COLUMNS = ["decision_id", "location", "rule", "clause_hash", "occurrences", "finding", "authorization", "reason"]
 Report = collections.namedtuple("Report", "new known stale malformed debt")
@@ -62,6 +67,14 @@ def _clause_violations(text, unanswered, where, own_id=None):
             if q in unanswered and re.search(re.escape(q.casefold()) + ACCEPTED_NEXT, clause): yield q, "accepted-claim", where, clause
 
 
+def _affected(register, unanswered, row_id):
+    """Unanswered decisions whose affected_rows list the row or one of its parent rows."""
+    parents = {row_id.rsplit(".", 1)[0]} if "." in row_id else set()
+    for q in unanswered:
+        listed = {t.strip() for t in re.split(r"[;,]", register[q][4]) if t.strip()}
+        if row_id in listed or parents & listed: yield q
+
+
 def problems(root):
     join = lambda *p: os.path.join(root, *p)
     register = {x[0]: x for x in _rows(join("docs/decisions/register.tsv")) if len(x) >= 5}
@@ -76,6 +89,13 @@ def problems(root):
             if len(x) < 14: continue
             where = f"{os.path.basename(table)}#{x[0]}.notes"
             for q, rule, w, clause in _clause_violations(x[13], unanswered, where): add(q, rule, w, clause)
+            if x[11] != "done": continue
+            for marker in OPEN_QUESTION.findall(x[13]):
+                for q in re.findall(IDS, marker, re.I):
+                    if q.upper() in unanswered: add(q.upper(), "done-depends", where, f"open question {q.upper()}")
+            for q in _affected(register, unanswered, x[0]):
+                keeps = any(q.casefold() in c and _follows_pekko(c) for c in CLAUSE_SPLIT.split(normalize(x[13])))
+                if not keeps: add(q, "done-affected", where, f"affected row {x[0]}")
     for path in glob.glob(join("crates", "**", "*.rs"), recursive=True):
         rel = os.path.relpath(path, root)
         text = open(path, encoding="utf-8").read()

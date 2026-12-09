@@ -131,6 +131,18 @@ CASES = {
                         select("pekko:sys", "opaque"), select("pekko://sys/user/p q", "syntax"),
                         inside("p", "pekko://sys@in_valid:1/user/p", "context"), EV("dl", 4), TELL("p", "barrier"), EV("p", 2),
                         NOW("p"), NOW("dl")],
+    # a `#uid` that is no `int` throws `NumberFormatException` from `tell`, even when the child or its parent is missing; nothing is
+    # delivered and no dead letter is published; after a fan-out a miss is silent and the uid behind it is never read
+    "sel-malformed-uid": [*TREE, select_uid("/user/p/c#", "valid-uid"), select("/user/p/c#abc", "non-numeric"),
+                          select("/user/p/nope#abc", "missing-child"), select("/user/nope/c#abc", "missing-parent"),
+                          select("/user/p/c#", "empty"), select("/user/p/c#99999999999", "out-of-range"),
+                          select("/user/p/c#abc/z", "slash-in-uid"), select("/user/p/*/x#abc", "fan-out"),
+                          select("/user/p/*/zzz/c#abc", "silent-after-fan-out"), select("/user/nope", "missing-ok"),
+                          EV("c", 2), EV("dl", 1), TELL("p", "barrier"), EV("p", 2), NOW("c"), NOW("d"), NOW("p"), NOW("dl")],
+    # the same from an actor's context: the exception reaches the actor's code
+    "sel-malformed-uid-context": [*TREE, inside("p", "/user/p/c#abc", "non-numeric"), inside("p", "/user/p/nope/c#abc", "missing"),
+                                  inside("p", "/user/p/c", "valid"), EV("c", 2), TELL("p", "barrier"), EV("p", 2),
+                                  NOW("c"), NOW("p"), NOW("dl")],
 }
 
 

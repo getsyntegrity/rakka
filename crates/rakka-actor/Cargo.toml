@@ -8,3 +8,10 @@ license.workspace = true
 
 [dependencies]
 bytes = "1"
+# OS entropy for DNS ids (AC-IO-009.7). No default features: only `getrandom::fill` is used.
+getrandom = { version = "0.4", default-features = false }
+tracing = { version = "0.1", default-features = false }
+
+[dev-dependencies]
+# `std` only for the tests: it gives `tracing::subscriber::with_default`, to observe the diagnostic
+tracing = { version = "0.1", default-features = false, features = ["std"] }

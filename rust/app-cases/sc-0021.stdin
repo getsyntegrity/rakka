@@ -1,0 +1,1 @@
+SCH-CF-02 tick-duration is read in whole milliseconds, with a minimum of 1 ms that is an error or is adjusted

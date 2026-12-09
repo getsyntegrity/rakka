@@ -7,20 +7,20 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 
 | Módulo | En alcance | done | partial | pending | removed_upstream | excluded | % done | % done + partial |
 |---|---|---|---|---|---|---|---|---|
-| Classic (`rakka-actor`) | 520 | 105 | 132 | 277 | 6 | 5 | 20.2 % | 45.6 % |
+| Classic (`rakka-actor`) | 520 | 105 | 135 | 274 | 6 | 5 | 20.2 % | 46.2 % |
 | Typed (`rakka-actor-typed`) | 260 | 0 | 0 | 260 | 0 | 0 | 0.0 % | 0.0 % |
-| **Total** | 780 | 105 | 132 | 537 | 6 | 5 | 13.5 % | 30.4 % |
+| **Total** | 780 | 105 | 135 | 534 | 6 | 5 | 13.5 % | 30.8 % |
 
 ## Por ola
 
 | Ola | En alcance | done | partial | pending | removed_upstream | excluded | % done | % done + partial |
 |---|---|---|---|---|---|---|---|---|
 | 0 - valores sin runtime | 57 | 40 | 16 | 1 | 0 | 4 | 70.2 % | 98.2 % |
-| 1 - configuracion, eventos y scheduler | 69 | 20 | 36 | 13 | 0 | 1 | 29.0 % | 81.2 % |
+| 1 - configuracion, eventos y scheduler | 69 | 20 | 38 | 11 | 0 | 1 | 29.0 % | 84.1 % |
 | 2 - nucleo del runtime Classic | 134 | 37 | 51 | 46 | 0 | 0 | 27.6 % | 65.7 % |
 | 3 - sistema, proveedor, referencias y extensiones | 45 | 4 | 18 | 23 | 0 | 0 | 8.9 % | 48.9 % |
 | 4 - patrones, routers y logging | 81 | 0 | 0 | 80 | 1 | 0 | 0.0 % | 0.0 % |
-| 5 - apagado, serializacion e IO | 84 | 4 | 11 | 68 | 1 | 0 | 4.8 % | 17.9 % |
+| 5 - apagado, serializacion e IO | 84 | 4 | 12 | 67 | 1 | 0 | 4.8 % | 19.0 % |
 | 6 - testkit Classic y superficie Java | 50 | 0 | 0 | 46 | 4 | 0 | 0.0 % | 0.0 % |
 | 7 - Typed: nucleo, adaptador y sistema | 105 | 0 | 0 | 105 | 0 | 0 | 0.0 % | 0.0 % |
 | 8 - Typed: contexto, supervision, receptionist y entrega fiable | 96 | 0 | 0 | 96 | 0 | 0 | 0.0 % | 0.0 % |
@@ -40,8 +40,8 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 | P08 CFG-AJUSTES | 1 | 10 | 1 | 9 | 0 | 0 | 0 | 10.0 % | 100.0 % | no |
 | P09 CFG-ENTORNO | 1 | 3 | 0 | 3 | 0 | 0 | 0 | 0.0 % | 100.0 % | no |
 | P10 CFG-DEPLOY | 1 | 3 | 1 | 2 | 0 | 0 | 0 | 33.3 % | 100.0 % | no |
-| P11 EVT-BUS | 1 | 11 | 3 | 2 | 6 | 0 | 0 | 27.3 % | 45.5 % | no |
-| P12 SCH-RUEDA | 1 | 12 | 1 | 6 | 5 | 0 | 1 | 8.3 % | 58.3 % | no |
+| P11 EVT-BUS | 1 | 11 | 3 | 3 | 5 | 0 | 0 | 27.3 % | 54.5 % | no |
+| P12 SCH-RUEDA | 1 | 12 | 1 | 7 | 4 | 0 | 1 | 8.3 % | 66.7 % | no |
 | P13 MBX-COLAS | 2 | 12 | 2 | 4 | 6 | 0 | 0 | 16.7 % | 50.0 % | sí |
 | P14 REF-BASE | 2 | 15 | 0 | 8 | 7 | 0 | 0 | 0.0 % | 53.3 % | sí |
 | P15 MBX-NUCLEO | 2 | 7 | 0 | 4 | 3 | 0 | 0 | 0.0 % | 57.1 % | sí |
@@ -72,7 +72,7 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 | P40 SER-NUCLEO | 5 | 18 | 2 | 9 | 7 | 0 | 0 | 11.1 % | 61.1 % | no |
 | P41 SER-SISTEMA | 5 | 8 | 0 | 0 | 8 | 0 | 0 | 0.0 % | 0.0 % | parcial |
 | P42 IO-TCP | 5 | 16 | 0 | 1 | 15 | 0 | 0 | 0.0 % | 6.2 % | no |
-| P43 IO-UDP-DNS | 5 | 19 | 0 | 0 | 19 | 0 | 0 | 0.0 % | 0.0 % | no |
+| P43 IO-UDP-DNS | 5 | 19 | 0 | 1 | 18 | 0 | 0 | 0.0 % | 5.3 % | no |
 | P44 TK-DISPATCHER-REF | 6 | 5 | 0 | 0 | 5 | 0 | 0 | 0.0 % | 0.0 % | no |
 | P45 TK-API | 6 | 22 | 0 | 0 | 22 | 0 | 0 | 0.0 % | 0.0 % | no |
 | P46 JAPI-ACTORES | 6 | 16 | 0 | 0 | 15 | 1 | 0 | 0.0 % | 0.0 % | no |
@@ -114,7 +114,7 @@ Orden por (done + ½·partial) / filas. Entre las atrasadas hay empates en 0 %: 
 
 **5 más avanzadas:** P77 UTIL-FRONTERAS (3 done, 0 partial de 3), P05 UTIL-GLOB (1 done, 0 partial de 1), P65 UTIL-HASHCODE (1 done, 0 partial de 1), P66 UTIL-PEKKOVERSION (1 done, 0 partial de 1), P67 UTIL-VERSION (1 done, 0 partial de 1)
 
-**5 más atrasadas:** P55 T-SUPERVISION (31 filas), P50 T-SISTEMA-TIPADO (25 filas), P45 TK-API (22 filas), P48 T-COMPORTAMIENTO-NUCLEO (21 filas), P53 T-INTERCEPTORES-TIMERS-STASH (21 filas). Unidades en 0 %: 35 de 75.
+**5 más atrasadas:** P55 T-SUPERVISION (31 filas), P50 T-SISTEMA-TIPADO (25 filas), P45 TK-API (22 filas), P48 T-COMPORTAMIENTO-NUCLEO (21 filas), P53 T-INTERCEPTORES-TIMERS-STASH (21 filas). Unidades en 0 %: 34 de 75.
 
 ## Por área del inventario y comparación aserción por aserción
 
@@ -128,16 +128,16 @@ Un área figura como comparada cuando se contrastaron las aserciones de cada una
 | AC-CS | 15 | 0 | 0 | 15 | 0 | 0 | 0.0 % | 0.0 % | no |
 | AC-DSP | 25 | 0 | 7 | 18 | 0 | 0 | 0.0 % | 28.0 % | sí |
 | AC-DW | 13 | 8 | 4 | 1 | 0 | 0 | 61.5 % | 92.3 % | sí |
-| AC-EVT | 24 | 3 | 3 | 17 | 1 | 0 | 12.5 % | 25.0 % | no |
+| AC-EVT | 24 | 3 | 4 | 16 | 1 | 0 | 12.5 % | 29.2 % | no |
 | AC-EXT | 5 | 0 | 0 | 5 | 0 | 0 | 0.0 % | 0.0 % | no |
 | AC-FSM | 11 | 0 | 0 | 11 | 0 | 0 | 0.0 % | 0.0 % | no |
-| AC-IO | 35 | 0 | 1 | 34 | 0 | 0 | 0.0 % | 2.9 % | no |
+| AC-IO | 35 | 0 | 2 | 33 | 0 | 0 | 0.0 % | 5.7 % | no |
 | AC-JAPI | 21 | 0 | 0 | 17 | 4 | 0 | 0.0 % | 0.0 % | no |
 | AC-MBX | 23 | 2 | 9 | 12 | 0 | 0 | 8.7 % | 47.8 % | sí |
 | AC-PATH | 16 | 13 | 3 | 0 | 0 | 0 | 81.2 % | 100.0 % | sí |
 | AC-REF | 32 | 4 | 14 | 14 | 0 | 0 | 12.5 % | 56.2 % | sí |
 | AC-RT | 22 | 0 | 0 | 22 | 0 | 0 | 0.0 % | 0.0 % | no |
-| AC-SCH | 16 | 1 | 7 | 8 | 0 | 1 | 6.2 % | 50.0 % | no |
+| AC-SCH | 16 | 1 | 8 | 7 | 0 | 1 | 6.2 % | 56.2 % | no |
 | AC-SER | 23 | 2 | 9 | 12 | 0 | 0 | 8.7 % | 47.8 % | no |
 | AC-SUP | 22 | 9 | 10 | 3 | 0 | 0 | 40.9 % | 86.4 % | sí |
 | AC-SYS | 27 | 4 | 8 | 14 | 1 | 0 | 14.8 % | 44.4 % | sí |
@@ -185,8 +185,8 @@ Cada fila del inventario figura en exactamente una categoría; las excluidas est
 | Done sin implementación propia: eliminado en 2.0.0 | 4 | 0 | 4 |
 | Done sin implementación propia: equivalencia documentada | 3 | 0 | 3 |
 | Retiradas en upstream (no cuentan como done) | 6 | 0 | 6 |
-| Parciales | 132 | 0 | 132 |
-| Pendientes | 277 | 260 | 537 |
+| Parciales | 135 | 0 | 135 |
+| Pendientes | 274 | 260 | 534 |
 | Excluidas por el Owner (no aplicables) | 5 | 0 | 5 |
 
 ## Filas done sin implementación propia
@@ -200,8 +200,8 @@ Cerradas por decisión del Owner (la nota de la fila la cita). **Están incluida
 
 ## Filas con nota «revisar contra 2.0.0»
 
-539 filas (53 done, 88 partial, 392 pending, 6 removed_upstream): su texto citado cambió entre 1.7.1 y 2.0.0 (ver `docs/inventory/pekko-2.0.0-reanchor.md`). Se revisan cuando un slice toma su unidad; su estado no se tocó al reanclar.
+539 filas (53 done, 90 partial, 390 pending, 6 removed_upstream): su texto citado cambió entre 1.7.1 y 2.0.0 (ver `docs/inventory/pekko-2.0.0-reanchor.md`). Se revisan cuando un slice toma su unidad; su estado no se tocó al reanclar.
 
 ## Casos grabados y filas que cubren
 
-`cases/coverage.tsv` declara las filas que cubre cada uno de los 3817 casos (`tools/parity/apply_comparison.py`). Base `cited`: el caso lo cita una fila comparada; `same-group`: hereda las filas de su grupo de nombres; `none`: **251 casos sin fila asignada**, a mapear cuando un slice tome su unidad.
+`cases/coverage.tsv` declara las filas que cubre cada uno de los 3837 casos (`tools/parity/apply_comparison.py`). Base `cited`: el caso lo cita una fila comparada; `same-group`: hereda las filas de su grupo de nombres; `none`: **251 casos sin fila asignada**, a mapear cuando un slice tome su unidad.

@@ -13,10 +13,15 @@ SCH-FD-05 a negative delay is rejected like zero
 SCH-FD-06 a target that stops between two sends gets one more, a dead letter, and the repetition ends uncancelled
 SCH-FD-07 deadLetters counts as terminated: it gets the message once and the repetition ends
 SCH-FD-08 termination discards a pending repetition, and the scheduler then rejects new ones
-SCH-CA-01 Cancellable.alreadyCancelled is cancelled, and cancelling it never succeeds
+SCH-MC-01 manual clock: the sends of each tick of a fixed rate and a fixed delay around a timer that oversleeps
 SCH-FR-02 at a fixed rate: a repetition cancelled during the initial delay sends nothing
 SCH-FR-03 at a fixed rate: an initial delay of zero sends at once, and the repetition can still be cancelled
 SCH-FR-04 at a fixed rate: the interval is checked as the delay of a fixed-delay repetition
 SCH-FR-05 at a fixed rate: a repetition cancelled after the initial delay has sent once and sends no more
 SCH-FR-06 at a fixed rate: a target that stops between two sends gets one more and the repetition ends uncancelled
-SCH-MC-01 manual clock: the sends of each tick of a fixed rate and a fixed delay around a timer that oversleeps
+SCH-CF-01 ticks-per-wheel must be a power of two
+SCH-CF-02 tick-duration is read in whole milliseconds, with a minimum of 1 ms that is an error or is adjusted
+SCH-CF-03 ticks-per-wheel of 0
+SCH-CF-04 ticks-per-wheel of Int.MinValue
+SCH-CF-05 a negative shutdown-timeout
+SCH-CA-01 Cancellable.alreadyCancelled is cancelled, and cancelling it never succeeds
