@@ -753,7 +753,7 @@
 
 ## P43 IO-UDP-DNS
 
-19 filas; 7 decisiones distintas en sus filas: 2 respondidas, 0 bloqueantes, 5 propuestas.
+19 filas; 8 decisiones distintas en sus filas: 2 respondidas, 0 bloqueantes, 6 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -764,6 +764,7 @@
 | Q-IO-4 | propuesta | 3: AC-IO-008.1, AC-IO-008.3, AC-IO-009.8 | — | — | `classic-io-ser` |
 | Q-IO-5 | propuesta | 2: AC-IO-006.2, AC-IO-007 | — | — | `classic-io-ser` |
 | Q-IO-6 | propuesta | 3: AC-IO-009.1, AC-IO-009.2, AC-IO-009.6 | — | — | `classic-io-ser` |
+| Q-IO-7 | propuesta | 1: AC-IO-009.7 | — | — | `classic-io-ser` |
 
 ## P44 TK-DISPATCHER-REF
 
@@ -1214,4 +1215,4 @@ Una agrupación (estado `group`) no admite respuesta ni impide cerrar. Estas fil
 
 ## Totales
 
-Total de pares unidad–decisión: 657 (363 respondidas, 0 bloqueantes, 294 propuestas).
+Total de pares unidad–decisión: 658 (363 respondidas, 0 bloqueantes, 295 propuestas).

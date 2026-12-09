@@ -869,6 +869,16 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Unidades afectadas:** IO
 - **Origen:** classic-io-ser
 
+### Q-IO-7 — IdGenerator DNS: entropía del SO con fallo propagado como Result, y ThreadLocalRandom servido por la misma entropía
+
+- **Estado:** propuesta (sin decisión del Owner)
+- **Evidencia:** IdGenerator.scala:34-95 (nextId(): Short no falla; ThreadLocalRandom/SecureRandom de la JVM); IdGeneratorSpec.scala:26-38 (solo rango)
+- **Alternativas:** (a) EntropySource inyectable; OsEntropy con getrandom; thread-local-random y secure-random usan la entropía del SO y next_id devuelve Result<u16, EntropyError>; enhanced-double-hash con inicialización fallible y next_id infalible tras sembrar; (b) PRNG propio por hilo sin Result (descartada: no se implementa un CSPRNG ni un fallback débil); (c) sin entropía del SO
+- **Recomendación:** (a), autorizada directamente por el Owner el 2026-12-02 (falta su registro en owner-decisions.tsv). Diferencias observables: Rakka puede devolver EntropyError (Pekko nunca falla); thread-local-random cuesta una llamada al SO por id y no es un PRNG por hilo. El contrato de Pekko (rango, seguridad entre hilos) se conserva. enhanced-double-hash no es criptográfico aunque su semilla lo sea.
+- **Filas afectadas:** AC-IO-009.7
+- **Unidades afectadas:** IO
+- **Origen:** classic-io-ser
+
 ### Q-JAPI-1 — Superficie Java-facing (AbstractActor y familia, AbstractFSM, japi.function, EventBus Java, sobrecargas, fábricas IO, Props.create con Creator/lambda)
 
 - **Estado:** propuesta (sin decisión del Owner)

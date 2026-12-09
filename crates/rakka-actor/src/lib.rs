@@ -8,6 +8,8 @@ pub mod config;
 pub mod dispatch;
 mod done;
 pub mod event;
+#[doc(hidden)]
+pub mod io;
 mod not_used;
 mod pekko_exception;
 pub mod pekko_version;
