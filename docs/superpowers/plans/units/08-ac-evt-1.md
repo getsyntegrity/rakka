@@ -26,7 +26,7 @@ Filas retiradas en Pekko 2.0.0 (`removed_upstream`; no se implementan ni cuentan
 Decisiones:
 
 - Bloqueantes: ninguna.
-- Propuestas aún sin decisión del Owner: `Q-EVT-10`, `Q-EVT-2`, `Q-EVT-5`, `Q-EVT-6`, `Q-EVT-7`, `Q-EVT-8`, `Q-EVT-9`.
+- Propuestas aún sin decisión del Owner: `Q-EVT-10`, `Q-EVT-11`, `Q-EVT-2`, `Q-EVT-5`, `Q-EVT-6`, `Q-EVT-7`, `Q-EVT-8`, `Q-EVT-9`.
 - Regla: una fila con decisión abierta se implementa hasta donde el contrato no depende de ella y queda `partial`; nunca se cierra sobre una recomendación no aceptada.
 
 ## Estrategia de oráculo y procedencia
@@ -88,7 +88,7 @@ Filas: AC-EVT-020, AC-EVT-022. Contratos y aserciones: `docs/inventory/contracts
 | AC-EVT-013.2 | BusLogging y NoLogging (publicación al bus y adaptador nulo) | `BusLogging` y `NoLogging` | actor-tests/src/test/scala/org/apache/pekko/event/LoggerSpec.scala:185-188 | - |
 | AC-EVT-013.3 | LogSource y fábricas Logging.apply/getLogger/withMarker (obtención de… | trait `LogSource` + `Logging::new(system, &source)` | actor-tests/src/test/scala/org/apache/pekko/event/LoggingReceiveSpec.scala:75-95 ;… | Q-EVT-1, Q-EVT-6 |
 | AC-EVT-014 | DiagnosticLoggingAdapter (MDC) y DiagnosticActorLogging | campos estructurados de `tracing` o `HashMap` en el adaptador | actor-tests/src/test/scala/org/apache/pekko/event/LoggerSpec.scala:241-281 ;… | - |
-| AC-EVT-015 | MarkerLoggingAdapter, LogMarker, ActorLogMarker | `struct LogMarker { name, properties }` y métodos con marker | actor-tests/src/test/scala/org/apache/pekko/event/MarkerLoggingSpec.scala:28-46 | - |
+| AC-EVT-015 | MarkerLoggingAdapter, LogMarker, ActorLogMarker | `struct LogMarker { name, properties }` y métodos con marker | actor-tests/src/test/scala/org/apache/pekko/event/MarkerLoggingSpec.scala:28-46 | Q-EVT-11 |
 | AC-EVT-016 | LoggingFilter / DefaultLoggingFilter / LoggingFilterWithMarker | trait `LoggingFilter` + `DefaultLoggingFilter` | actor-tests/src/test/scala/org/apache/pekko/event/LoggerSpec.scala:210-216 ;… | Q-X-2 |
 | AC-EVT-017 | DefaultLogger / StdOutLogger / StandardOutLogger: formato de salida,… | `StdOutFormatter` + `StandardOutLogger` | actor-tests/src/test/scala/org/apache/pekko/event/LoggerSpec.scala:283-346 | Q-CELL-11, Q-DW-6, Q-EVT-2, Q-EVT-8, Q-X-7 |
 | AC-EVT-018 | ActorLogging (log perezoso con logSource = path del actor) | `ctx.log()` | actor-tests/src/test/scala/org/apache/pekko/event/jul/JavaLoggerSpec.scala:36-43 (1.7.1)… | Q-EVT-1 |

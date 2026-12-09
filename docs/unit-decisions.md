@@ -190,7 +190,7 @@
 
 ## P11 EVT-BUS
 
-11 filas; 10 decisiones distintas en sus filas: 9 respondidas, 0 bloqueantes, 1 propuestas.
+11 filas; 11 decisiones distintas en sus filas: 9 respondidas, 0 bloqueantes, 2 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -203,6 +203,7 @@
 | Q-X-25 | accepted (2026-11-29): Cierre por dependencias semánticas específicas, generalizado a todo el inventario Classic. «Generalizo este criterio a todo el inventario Classic. Un contrato… | 1: AC-EVT-004 | — | — | `classic-foundation` |
 | Q-X-3 | accepted (2026-11-18): aceptar (A). | 1: AC-EVT-008 | — | — | `transversal` |
 | Q-X-6 | accepted (2026-11-18): aceptar (A). | 2: AC-EVT-003, AC-EVT-006 | — | — | `transversal` |
+| Q-EVT-11 | propuesta | 1: AC-EVT-015 | — | — | `classic-system` |
 | Q-EVT-9 | propuesta | 1: AC-EVT-008 | Bloquea el cierre de AC-REF-016 y AC-MBX-021. | — | `classic-system` |
 
 ## P12 SCH-RUEDA
@@ -1215,4 +1216,4 @@ Una agrupación (estado `group`) no admite respuesta ni impide cerrar. Estas fil
 
 ## Totales
 
-Total de pares unidad–decisión: 658 (363 respondidas, 0 bloqueantes, 295 propuestas).
+Total de pares unidad–decisión: 659 (365 respondidas, 0 bloqueantes, 294 propuestas).

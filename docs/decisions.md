@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 330 decisiones: 0 bloqueantes, 198 propuestas, 87 aceptadas, 42 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 333 decisiones: 0 bloqueantes, 199 propuestas, 89 aceptadas, 42 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -3493,7 +3493,7 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Estado:** aceptada
 - **Evidencia:** Instrucción del Owner del 2026-12-08. Candidato 047cbb536d88753acc2c3037999465ac5ded8b7d: gate PR 409 s (supera el máximo de 300 s: defecto) y campaña incremental 139 s = 548/600 s, PASS 5/5 KILLED (overlap-unordered, overlap-drops-last, overlap-serial, size-zero-rejected, size-minus-one-accepted), record_sha256 12baa1832c081da3217b666e9fed97d2d1e9fb23a0c598182cf936e6866363a2. Campaña extraordinaria de aceptación del ejecutor: 177 s, sigue INCOMPLETE. Acumulado real: 725 s.
 - **Alternativas:** (a) certificación incremental, reintentos, campañas extraordinarias (con autorización y presupuesto propios fijados antes) y evidencia histórica son cosas distintas, sin reclasificación retroactiva para obtener PASS; (b) una sola bolsa de 600 s para todo lo ejecutado sobre un candidato.
-- **Recomendación:** (a), por instrucción del Owner. Excepción única, sólo para 047cbb536d88753acc2c3037999465ac5ded8b7d: los 177 s de la campaña extraordinaria no se cargan a la certificación incremental; no es automática ni reutilizable y no cambia ningún límite. La regla de reintentos no la hace cumplir hoy scripts/mutate.
+- **Recomendación:** (a), por instrucción del Owner. Excepción única, sólo para 047cbb536d88753acc2c3037999465ac5ded8b7d: los 177 s de la campaña extraordinaria no se cargan a la certificación incremental; no es automática ni reutilizable y no cambia ningún límite. scripts/mutate acumula los reintentos y separa las campañas extraordinarias por SHA y directorio de estado local; no verifica la autorización (una referencia nueva obtiene presupuesto nuevo), otro XDG_STATE_HOME reinicia la cuenta y no tiene lock.
 - **Filas afectadas:** ninguna fila del inventario (política de gates)
 - **Unidades afectadas:** todas
 - **Origen:** classic-foundation
@@ -3508,5 +3508,5 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Filas afectadas:** ninguna fila del inventario (política de gates)
 - **Unidades afectadas:** todas
 - **Origen:** classic-foundation
-- **Respuesta del Owner:** Aceptada la política 300/600/900 del gate PR (objetivo de optimización 300 s, presupuesto operativo 600 s, máximo absoluto 900 s; de 601 a 900 s BLOCKED salvo excepción explícita del Owner; más de 900 s BLOCKED) con 900 s combinados de gate más campaña de mutantes. Sustituye los límites temporales anteriores de Q-X-31 y Q-X-32 (gate PR máximo 300 s, certificación completa máximo 600 s) donde exista contradicción; su historial y las demás decisiones aceptadas se conservan.
+- **Respuesta del Owner:** Aceptada la política 300/600/900 del gate PR (objetivo de optimización 300 s, presupuesto operativo 600 s, máximo absoluto 900 s; de 601 a 900 s BLOCKED salvo excepción explícita del Owner; más de 900 s BLOCKED) con 900 s combinados de gate más campaña de mutantes. Sustituye los límites temporales anteriores de Q-X-31 y Q-X-32 (gate PR máximo 300 s, certificación completa máximo 600 s) donde exista contradicción; su historial y las demás decisiones aceptadas se conservan. (Owner (instrucción en la sesión), 2026-12-09)
 
