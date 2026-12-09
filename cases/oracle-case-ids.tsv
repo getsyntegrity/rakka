@@ -2857,3 +2857,16 @@ eb-0028	event-bus	EL-01 sub s k; unsub s k; unsub t k; sub s k; sub s k; unsub s
 eb-0030	event-bus	EL-03 sub s3 k; sub s1 k; sub s2 k; sub other j; pub k:1; pub j
 eb-0031	event-bus	EL-04 sub s k; sub s j; sub t k; unsuball s; pub k; pub j; unsub s k; sub s k
 eb-0032	event-bus	EL-05 sub s#1 k; sub s#2 k; sub s#2 j; pub k; unsub s#3 k; unsub s#3 k; pub k
+ml-0001	marker-logging	ML-SECURITY-INFO
+ml-0002	marker-logging	ML-ERROR-CAUSE
+ml-0003	marker-logging	ML-ERROR-CAUSE-TEMPLATE
+ml-0004	marker-logging	ML-ARRAY-ARGUMENT
+ml-0005	marker-logging	ML-ARGUMENTS-LEFT
+ml-0006	marker-logging	ML-NO-ARGUMENTS
+ml-0007	marker-logging	ML-EVERY-LEVEL
+ml-0008	marker-logging	ML-LEVEL-INFO
+ml-0009	marker-logging	ML-LEVEL-ERROR
+ml-0010	marker-logging	ML-LEVEL-OFF
+ml-0011	marker-logging	ML-PROPERTIES
+ml-0012	marker-logging	ML-NO-PROPERTIES
+ml-0013	marker-logging	ML-DEAD-LETTER

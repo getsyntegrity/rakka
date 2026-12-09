@@ -128,7 +128,7 @@ Un área figura como comparada cuando se contrastaron las aserciones de cada una
 | AC-CS | 15 | 0 | 0 | 15 | 0 | 0 | 0.0 % | 0.0 % | no |
 | AC-DSP | 25 | 0 | 7 | 18 | 0 | 0 | 0.0 % | 28.0 % | sí |
 | AC-DW | 13 | 8 | 4 | 1 | 0 | 0 | 61.5 % | 92.3 % | sí |
-| AC-EVT | 24 | 3 | 3 | 17 | 1 | 0 | 12.5 % | 25.0 % | no |
+| AC-EVT | 24 | 3 | 4 | 16 | 1 | 0 | 12.5 % | 29.2 % | no |
 | AC-EXT | 5 | 0 | 0 | 5 | 0 | 0 | 0.0 % | 0.0 % | no |
 | AC-FSM | 11 | 0 | 0 | 11 | 0 | 0 | 0.0 % | 0.0 % | no |
 | AC-IO | 35 | 0 | 2 | 33 | 0 | 0 | 0.0 % | 5.7 % | no |
