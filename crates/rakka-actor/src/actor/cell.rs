@@ -2135,6 +2135,11 @@ impl ActorCell {
 impl Dispatcher {
     /// `MessageDispatcher.suspend` (`AbstractDispatcher.scala:316-321`): after the call no new message is processed for `cell`.
     pub(crate) fn suspend(&self, cell: &ActorCell) {
+        #[cfg(test)]
+        self.calls
+            .lock()
+            .unwrap()
+            .push(format!("suspend {}", cell.path.name()));
         if cell.runs_on(self) {
             cell.status.suspend();
         }
@@ -2147,6 +2152,11 @@ impl Dispatcher {
         if cell.runs_on(self) && cell.status.resume() {
             let _ = cell.register_for_execution(false, false);
         }
+        #[cfg(test)]
+        self.calls
+            .lock()
+            .unwrap()
+            .push(format!("resume {}", cell.path.name()));
     }
 }
 
