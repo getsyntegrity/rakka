@@ -272,12 +272,14 @@ class MutateTest(unittest.TestCase):
     def test_the_campaign_gets_the_combined_900_seconds_minus_the_real_duration_of_the_gate(self):
         plan = self.plan(("k", patch("t/a", "ok", "bad"), "a"))
         for gate_seconds, seconds_left in ((599, 301), (600, 300)):
-            started = self.mutate("--validated", self.validation(duration_seconds=gate_seconds), self.cand, plan)
+            # its own state directory: #708 charges the earlier campaigns of a candidate, so a shared one would subtract the first run
+            own_state = dict(XDG_STATE_HOME=str(self.tmp / ("state-gate-%d" % gate_seconds)))
+            started = self.mutate("--validated", self.validation(duration_seconds=gate_seconds), self.cand, plan, **own_state)
             self.assertEqual(started.returncode, 0, (gate_seconds, started.stderr))
             run = pathlib.Path(started.stdout.split("run_dir=")[1].split()[0])
             self.assertIn("max_seconds=%d\n" % seconds_left, (run / "record").read_text())
             deadline = time.monotonic() + 60
-            while self.mutate("--status", run).stdout.startswith("RUNNING") and time.monotonic() < deadline:
+            while self.mutate("--status", run, **own_state).stdout.startswith("RUNNING") and time.monotonic() < deadline:
                 time.sleep(0.1)
 
 
