@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 333 decisiones: 0 bloqueantes, 197 propuestas, 90 aceptadas, 43 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 334 decisiones: 0 bloqueantes, 197 propuestas, 91 aceptadas, 43 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -3511,4 +3511,15 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Unidades afectadas:** todas
 - **Origen:** classic-foundation
 - **Respuesta del Owner:** Aceptada la política 300/600/900 del gate PR (objetivo de optimización 300 s, presupuesto operativo 600 s, máximo absoluto 900 s; de 601 a 900 s BLOCKED salvo excepción explícita del Owner; más de 900 s BLOCKED) con 900 s combinados de gate más campaña de mutantes. Sustituye los límites temporales anteriores de Q-X-31 y Q-X-32 (gate PR máximo 300 s, certificación completa máximo 600 s) donde exista contradicción; su historial y las demás decisiones aceptadas se conservan. (Owner (instrucción en la sesión), 2026-12-09)
+
+### Q-X-34 — Reescribir la historia de una rama no recupera presupuesto de mutantes: restricción procedimental, no técnica
+
+- **Estado:** aceptada
+- **Evidencia:** Instrucción del Owner del 2026-12-09 (cierre de #708, 3ca0b0a5). scripts/mutate cobra a una campaña incremental todos los commits BASE..CAND por SHA, desde los registros del directorio de estado. Un rebase o amend da SHA nuevos, así que los registros ya hechos dejan de encontrarse y el consumo previo queda excluido. No hay persistencia, identidad de rama ni de árbol que lo impida.
+- **Alternativas:** (a) documentar el comportamiento ante historia reescrita y prohibirlo por política de la Factory, sin mecanismo nuevo; (b) añadir persistencia, identidad de rama o de árbol para que el consumo sobreviva a la reescritura
+- **Recomendación:** (a), por instrucción del Owner (opción 1). Reescribir la historia para recuperar presupuesto está prohibido por la política operativa de la Factory; es una restricción procedimental, no una frontera de seguridad técnicamente impuesta. No se autoriza ningún mecanismo de persistencia, identidad de rama ni de árbol. No cambia el presupuesto de Q-X-33.
+- **Filas afectadas:** ninguna fila del inventario (política de gates)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Opción 1: se documenta el comportamiento ante historia reescrita. Un rebase o amend puede excluir el consumo de mutantes ya registrado; reescribir la historia para recuperar presupuesto está prohibido por la política operativa de la Factory. Es una restricción procedimental, no una frontera de seguridad técnicamente impuesta. No se autoriza ninguna persistencia, identidad de rama ni de árbol nuevas. (Owner (instrucción en la sesión), 2026-12-09)
 
