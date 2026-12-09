@@ -2209,6 +2209,16 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Unidades afectadas:** todas
 - **Origen:** classic-foundation
 
+### Q-X-33 — Presupuesto de certificación del gate de PR: objetivo 300 s, operativo 600 s, máximo absoluto 900 s
+
+- **Estado:** propuesta (sin decisión del Owner)
+- **Evidencia:** Instrucción del Owner del 2026-12-09 (certificada en #711, gate externo 413 s APPROVED sobre 5269b1c62cfd; evidencia en rakka-evidence-archive/2026-12-09-pr711-cert). Gate PR: hasta 300 s objetivo de optimización; de 301 a 600 s aceptable si todo pasa; de 601 a 900 s BLOCKED salvo excepción explícita y registrada del Owner; más de 900 s BLOCKED siempre; gate más campaña de mutantes, 900 s combinados; agotar el presupuesto antes de completar los controles obligatorios es BLOCKED. Implementado en tools/certify/gate_pr.py (PR_TARGET_SECONDS, PR_OPERATIVE_SECONDS, PR_ABSOLUTE_SECONDS) y scripts/mutate (LIMIT=900).
+- **Alternativas:** (a) tres niveles 300/600/900 s con 900 s combinados gate más campaña; (b) mantener «gate PR máximo 300 s, certificación completa máximo 600 s» de la Q-X-32 aceptada
+- **Recomendación:** (a), por instrucción del Owner. Sustituye de Q-X-32 sólo la cifra de 600 s de la certificación incremental y el máximo de 300 s del gate PR; el resto de Q-X-31 y Q-X-32 (excepción de 047cbb53 consumida, campañas extraordinarias, reintentos) no cambia. Pendiente de aceptación del Owner: hasta entonces el texto aceptado de Q-X-32 y el código (#711) difieren en esas cifras.
+- **Filas afectadas:** ninguna fila del inventario (política de gates)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+
 ## 6. Respuestas del Owner por unidad
 
 Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la sección 4).
