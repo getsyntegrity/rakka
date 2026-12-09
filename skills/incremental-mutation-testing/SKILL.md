@@ -120,6 +120,7 @@ Lo cumplen el revisor y el auditor:
 - No conoce `REDUNDANT`, `NOT_APPLICABLE`, `TYPE_REJECTED` ni equivalentes: las exclusiones van fuera del `plan`, en el PR.
 - Copia el plan y los parches al directorio local de la corrida, pero no los publica ni garantiza que se conserven.
 - El presupuesto incremental es por rama: cuentan las campañas de todos los commits desde la base de integración hasta el candidato (`BASE..CAND`), así que un commit nuevo no recupera lo gastado; las de la base y de otras ramas no cuentan. El presupuesto extraordinario sigue siendo por candidato.
+- Los registros se buscan por SHA de commit: un rebase o amend da SHA nuevos y excluye el consumo ya registrado. Reescribir la historia para recuperar presupuesto está prohibido por la política operativa de la Factory (Owner, 2026-12-09, Q-X-34); es una restricción procedimental, no una frontera técnicamente impuesta, y no hay persistencia, identidad de rama ni de árbol que la haga cumplir.
 - Sólo ve los registros del directorio de estado local: otro `XDG_STATE_HOME`, otra máquina, borrarlos o usar una copia anterior del script reinicia la cuenta.
 - No verifica la autorización: una referencia nueva obtiene un presupuesto nuevo.
 - No tiene lock: dos pedidos simultáneos ven el mismo saldo.

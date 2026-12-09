@@ -244,6 +244,16 @@ class MutateTest(unittest.TestCase):
         self.earlier("b", "max_seconds=599", "total_seconds=500", cand=self.base)  # already integrated: not this branch
         self.assertIn("max_seconds=600", self.granted())  # 900 - 200 (largest gate) - 100
 
+    def test_a_branch_whose_commits_cannot_be_listed_is_refused_before_any_run(self):
+        # characterization of the existing `|| die`: a missing commit between BASE and CAND makes rev-list fail (isolated fixture repo)
+        middle, self.cand = self.cand, self.commit({"note": "z\n"})
+        loose = self.repo / ".git/objects" / middle[:2] / middle[2:]
+        loose.chmod(0o644)
+        loose.unlink()
+        refused = self.refused()
+        self.assertIn("cannot list the commits of", refused)
+        self.assertFalse(list((self.tmp / "state/rakka/mutation").glob("*-*")))  # no run directory was created
+
     def test_an_extraordinary_budget_stays_per_candidate(self):
         previous, self.cand = self.cand, self.commit({"note": "z\n"})
         self.earlier("a", "authorization=OWNER-1", "budget_seconds=300", "total_seconds=280", cand=previous)

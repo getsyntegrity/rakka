@@ -14,10 +14,14 @@
 # run, another ran, the libtest summary disagrees or the runner exit status does not match the results. Verdict: FAIL if
 # any SURVIVED; else INCOMPLETE if any result other than INVALID, KILLED or STATICALLY_REJECTED, no detection, a failed
 # baseline or a lost run; else PASS.
-# Budget: an incremental campaign (default), its retries and the campaigns of the earlier commits of the branch (BASE..CAND) share LIMIT with the PR gate. An
-# extraordinary one draws only on the budget given for its authorization reference, cumulative for that reference. Both
-# keeps its first budget. The incremental one is charged the most expensive gate recorded by those campaigns. All
-# are read from the earlier records in the state directory, which are never rewritten; no class means incremental.
+# Budget: LIMIT is shared by the PR gate and the incremental campaigns. An incremental campaign (the default) is charged
+# the most expensive gate recorded by the campaigns of CAND and of every earlier commit of the branch (BASE..CAND, each
+# counted once), plus what those campaigns and their retries spent. An extraordinary one draws only on the budget given for
+# its authorization reference, cumulative for that reference and per candidate; the reference keeps its first budget. All
+# is read from the earlier records in the state directory, which are never rewritten; a record without a class is
+# incremental. Records are found by commit SHA: a rebase or amend gives new SHAs and excludes what was recorded before.
+# Rewriting history to recover budget is prohibited by Factory policy (Owner 2026-12-09, Q-X-34): a procedural
+# restriction, not a boundary this script enforces. No persistence, branch identity or tree identity exists to prevent it.
 set -eu
 LC_ALL=C; export LC_ALL
 LIMIT=900 BASELINE_MIN=60 EXPERIMENT=120 # seconds; LIMIT is the combined PR gate plus incremental campaigns maximum (Owner 2026-12-09)
