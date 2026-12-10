@@ -131,7 +131,10 @@ fn an_actor_is_registered_before_its_first_turn_is_submitted() {
     let position = |wanted: &str| calls.iter().position(|call| call == wanted);
     let registered = position("register w").expect("registered");
     let submitted = position("submit w").expect("the first turn was submitted");
-    assert!(registered < submitted, "registered before submitted: {calls:?}");
+    assert!(
+        registered < submitted,
+        "registered before submitted: {calls:?}"
+    );
 }
 
 /// "not double-deregister" (`ActorModelSpec.scala:499-506`): an actor stopped twice is unregistered once; the second `Terminate` finds the
