@@ -405,7 +405,10 @@ impl Dispatcher {
 
     /// `shutdown` (`Dispatcher.scala:135-139`): puts an uncreated generation in place of the current one, then shuts the replaced
     /// one down. One injected executor is only shut down.
-    #[cfg_attr(not(test), expect(dead_code, reason = "called by the shutdownAction of S-B1"))]
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "called by the shutdownAction of S-B1")
+    )]
     pub fn shutdown(&self) -> std::io::Result<()> {
         let replaced = {
             let mut generation = self.generation.lock().unwrap();
