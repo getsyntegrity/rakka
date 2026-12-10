@@ -596,6 +596,12 @@ impl ActorCell {
         }
     }
 
+    /// `mbox.dispatcher eq this`, the identity guard of `MessageDispatcher.suspend/resume`. `mbox.actor eq actor` holds by construction: the
+    /// status word belongs to this cell, and an actor that was stopped is `Closed`, which `suspend` and `resume` leave alone.
+    fn runs_on(&self, dispatcher: &Dispatcher) -> bool {
+        std::ptr::eq(&*self.dispatcher, dispatcher)
+    }
+
     /// The cell takes `actor` as its instance (`_actor = newActor()`), remembering its class for reports.
     ///
     /// `class_name` is the user's code (Pekko's `getClass` is not), so it is asked before the state lock is taken, and what it
@@ -935,7 +941,7 @@ impl ActorCell {
                 failed_child
             }
         };
-        self.status.suspend(); // suspendNonRecursive
+        self.dispatcher.suspend(self); // suspendNonRecursive
         // a snapshot: a send to a dead child runs user code (the queues of the `DeadLetter` subscribers)
         let children = self.children.lock().unwrap().children();
         for k in children
@@ -1333,7 +1339,7 @@ impl ActorCell {
 
     /// `faultSuspend`: suspend this actor and, recursively, its children (the failed parent's whole subtree waits for the decision).
     fn fault_suspend(self: &Arc<Self>) {
-        self.status.suspend();
+        self.dispatcher.suspend(self); // suspendNonRecursive
         // a snapshot, as in `suspend_and_report`: a send to a dead child runs user code, which may read the children
         let children = self.children.lock().unwrap().children();
         for k in children {
@@ -1499,11 +1505,17 @@ impl ActorCell {
     }
 
     /// `resumeNonRecursive` + `clearFailed` (a child that was only suspended along with its parent keeps its own failure state).
-    fn resume_after_failure(&self, clear_failed: bool) {
-        self.status.resume();
+    fn resume_after_failure(self: &Arc<Self>, clear_failed: bool) {
+        // `try resumeNonRecursive() finally clearFailed()`: registering the mailbox asks the queue's `has_messages`, the user's code.
+        // AssertUnwindSafe: what is left to do only clears the failure, and what was thrown is raised again unchanged
+        let resumed = catch_unwind(AssertUnwindSafe(|| self.dispatcher.resume(self)));
         if clear_failed {
-            let mut st = self.st.lock().unwrap();
+            // a poisoned lock must not replace what was thrown
+            let mut st = self.st.lock().unwrap_or_else(PoisonError::into_inner);
             st.failed.clear_failed();
+        }
+        if let Err(thrown) = resumed {
+            resume_unwind(thrown);
         }
     }
 
@@ -1581,7 +1593,7 @@ impl ActorCell {
         };
         if waiting {
             if !was_terminating {
-                self.status.suspend(); // suspendNonRecursive
+                self.dispatcher.suspend(self); // suspendNonRecursive
                 // `setFailed(self)`: no failure is propagated during shutdown, and no child is the perpetrator any more
                 self.st.lock().unwrap().failed.set_failed(None);
                 self.publish_lifecycle("stopping");
@@ -2125,6 +2137,39 @@ impl ActorCell {
         }
     }
 }
+
+impl Dispatcher {
+    /// `MessageDispatcher.suspend` (`AbstractDispatcher.scala:316-321`): after the call no new message is processed for `cell`.
+    pub(crate) fn suspend(&self, cell: &ActorCell) {
+        #[cfg(test)]
+        self.calls
+            .lock()
+            .unwrap()
+            .push(format!("suspend {}", cell.path.name()));
+        if cell.runs_on(self) {
+            cell.status.suspend();
+        }
+    }
+
+    /// `MessageDispatcher.resume` (`AbstractDispatcher.scala:326-332`): when the last suspension is lifted the mailbox is registered for
+    /// execution again. A rejected registration is already reported by `register_for_execution`; as for the registration that ends a
+    /// turn, nothing unwinds from here. Unobservable today: every caller runs while a system message is processed, inside a `Scheduled` turn,
+    /// `set_as_scheduled` fails and nothing is submitted; only `has_messages` is asked (see `resume_after_failure`). Q still open.
+    pub(crate) fn resume(&self, cell: &Arc<ActorCell>) {
+        if cell.runs_on(self) && cell.status.resume() {
+            let _ = cell.register_for_execution(false, false);
+        }
+        #[cfg(test)]
+        self.calls
+            .lock()
+            .unwrap()
+            .push(format!("resume {}", cell.path.name()));
+    }
+}
+
+#[cfg(test)]
+#[path = "dispatcher_suspension_tests.rs"]
+mod dispatcher_suspension_tests;
 
 #[cfg(test)]
 #[path = "death_notification_tests.rs"]

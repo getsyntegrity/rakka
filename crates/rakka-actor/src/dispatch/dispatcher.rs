@@ -272,6 +272,10 @@ pub(crate) struct Dispatcher {
     turn_policy: TurnPolicy,
     /// `System.nanoTime` in Pekko; injected so that tests can move it by hand.
     clock: Arc<dyn Clock>,
+    /// `suspend <actor>`/`resume <actor>` for each call of `suspend`/`resume`: the counters of Pekko's `MessageDispatcherInterceptor`
+    /// (`ActorModelSpec.scala:144-152`), so that a test sees that the cell went through its dispatcher.
+    #[cfg(test)]
+    pub(crate) calls: Mutex<Vec<String>>,
 }
 
 impl Dispatcher {
@@ -294,6 +298,8 @@ impl Dispatcher {
             executor,
             turn_policy,
             clock,
+            #[cfg(test)]
+            calls: Mutex::default(),
         })
     }
 

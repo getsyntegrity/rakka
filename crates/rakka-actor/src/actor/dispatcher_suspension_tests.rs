@@ -1,0 +1,254 @@
+// Derived from Apache Pekko 2.0.0 actor/src/main/scala/org/apache/pekko/dispatch/AbstractDispatcher.scala and actor-tests/src/test/scala/org/apache/pekko/actor/dispatch/ActorModelSpec.scala (Apache-2.0).
+//! `MessageDispatcher.suspend/resume` (AC-DSP-023, `AbstractDispatcher.scala:316-332`) and the ActorModelSpec assertion A1 of AC-MBX-001
+//! (`ActorModelSpec.scala:359-381`, "not process messages for a suspended actor"). Integration tests: a real `ActorSystem`, a real cell and its
+//! mailbox. They live under `src/` because `Dispatcher` and `ActorCell` are `pub(crate)`. Substituted boundary: the executor, which only
+//! records the turns that are submitted and runs them when the test says so (no sleeps, no threads).
+
+use super::*;
+use crate::actor::async_creation_tests::{Fixture, Idle, Log, RunsOnDemand, joined};
+use crate::dispatch::mailbox_status::MailboxStatus;
+use crate::dispatch::message_queue::MailboxType;
+use std::sync::atomic::AtomicBool;
+
+/// Logs `r:<text>` for each `&str` it receives.
+struct Recorder(Log);
+
+impl Actor for Recorder {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+        let text = *msg.downcast_ref::<&str>().unwrap();
+        self.0.lock().unwrap().push(format!("r:{text}"));
+        true
+    }
+}
+
+struct Started {
+    fixture: Fixture,
+    actor: ActorRef,
+    cell: Arc<ActorCell>,
+    log: Log,
+}
+
+/// An actor called `w`, started (its first turn has run), and its cell.
+fn started(system_name: &str) -> Started {
+    started_with(system_name, |props| props)
+}
+
+/// The same, with the props that `props_of` makes of the actor's.
+fn started_with(system_name: &str, props_of: impl FnOnce(Props) -> Props) -> Started {
+    let fixture = Fixture::in_system(system_name);
+    let log = Log::default();
+    let born: Arc<Mutex<Option<Arc<ActorCell>>>> = Arc::default();
+    let props = {
+        let (log, born) = (log.clone(), born.clone());
+        Props::new_with_context(move |ctx: &mut ActorContext| {
+            *born.lock().unwrap() = Some(ctx.cell.clone());
+            Recorder(log.clone())
+        })
+    };
+    let props = props_of(props);
+    let actor = fixture.system.actor_of_named(props, "w").unwrap();
+    let actor = fixture.started("w", actor);
+    let cell = born.lock().unwrap().take().expect("created");
+    Started {
+        fixture,
+        actor,
+        cell,
+        log,
+    }
+}
+
+/// A dispatcher of its own, with the same turn policy and clock, on an executor that runs nothing by itself.
+fn another_dispatcher(cell: &ActorCell) -> Arc<Dispatcher> {
+    let own = cell.dispatcher();
+    let executor = Arc::new(RunsOnDemand::default());
+    Dispatcher::with_executor(executor, own.turn_policy(), own.shared_clock())
+}
+
+/// How many times `dispatcher` was asked to `call` (`suspend` or `resume`) the actor called `name`.
+fn calls(dispatcher: &Dispatcher, call: &str, name: &str) -> usize {
+    let wanted = format!("{call} {name}");
+    let calls = dispatcher.calls.lock().unwrap();
+    calls.iter().filter(|made| **made == wanted).count()
+}
+
+/// A1 through the actor (`ActorModelSpec.scala:360-381`): `a.suspend()` and `a.resume(null)` are the `Suspend` and `Resume` system
+/// messages, which the cell turns into `suspendNonRecursive`/`resumeNonRecursive` on its dispatcher. `registers`/`unregisters`
+/// (`MessageDispatcher.register/unregister`) are not ported: pending the Owner.
+#[test]
+fn a_suspend_and_a_resume_sent_to_the_actor_go_through_its_dispatcher() {
+    let w = started("t-dsp-a1-ref");
+    let dispatcher = w.cell.dispatcher();
+    w.actor.send_system(SystemMessage::Suspend);
+    w.actor.tell("m1", None);
+    w.fixture.executor.run_until_idle();
+    assert_eq!(joined(&w.log), "", "received, not processed");
+    assert_eq!(calls(&dispatcher, "suspend", "w"), 1, "suspensions");
+    assert_eq!(calls(&dispatcher, "resume", "w"), 0, "resumes");
+    w.actor.send_system(SystemMessage::Resume { cause: None });
+    w.fixture.executor.run_until_idle();
+    assert_eq!(joined(&w.log), "r:m1");
+    assert_eq!(calls(&dispatcher, "suspend", "w"), 1, "suspensions");
+    assert_eq!(calls(&dispatcher, "resume", "w"), 1, "resumes");
+}
+
+/// `handleInvokeFailure` suspends the failed actor through its dispatcher (`FaultHandling.scala:218`).
+#[test]
+fn a_failing_actor_is_suspended_through_its_dispatcher() {
+    let w = started("t-dsp-failure");
+    w.actor.tell(1_u8, None); // not a `&str`: `Recorder` panics
+    w.fixture.executor.run_next_of("w");
+    assert_eq!(calls(&w.cell.dispatcher(), "suspend", "w"), 1);
+}
+
+/// `terminate` with children: the actor waits for them suspended, through its dispatcher (`FaultHandling.scala:203`).
+#[test]
+fn an_actor_stopped_with_a_child_waits_for_it_suspended_through_its_dispatcher() {
+    let w = started("t-dsp-terminate");
+    w.cell
+        .attach_child(Props::new(|| Idle), Some("c"), true)
+        .unwrap();
+    w.fixture.executor.run_until_idle();
+    w.actor.stop();
+    w.fixture.executor.run_until_idle();
+    assert!(w.cell.status.is_closed(), "the child stopped, and then `w`");
+    assert_eq!(calls(&w.cell.dispatcher(), "suspend", "w"), 1);
+}
+
+/// An unbounded queue whose `has_messages`, the user's code that `registerForExecution` asks, panics while the flag is set.
+struct PanicsWhenAsked(Box<dyn MessageQueue>, Arc<AtomicBool>);
+
+impl MessageQueue for PanicsWhenAsked {
+    fn enqueue(&self, receiver: &ActorRef, envelope: Envelope) -> bool {
+        self.0.enqueue(receiver, envelope)
+    }
+    fn dequeue(&self) -> Option<Envelope> {
+        self.0.dequeue()
+    }
+    fn number_of_messages(&self) -> usize {
+        self.0.number_of_messages()
+    }
+    fn has_messages(&self) -> bool {
+        if self.1.load(Ordering::SeqCst) {
+            panic!("the user's has_messages");
+        }
+        self.0.has_messages()
+    }
+    fn clean_up(&self, owner: &ActorRef, dead_letters: &dyn MessageQueue) {
+        self.0.clean_up(owner, dead_letters)
+    }
+}
+
+/// Makes a [`PanicsWhenAsked`] queue that panics while the flag is set.
+struct PanicsWhenAskedType(Arc<AtomicBool>);
+
+impl MailboxType for PanicsWhenAskedType {
+    fn create(&self, _: &ActorRef) -> Box<dyn MessageQueue> {
+        Box::new(PanicsWhenAsked(UnboundedMailbox.create(), self.0.clone()))
+    }
+}
+
+/// `try resumeNonRecursive() finally clearFailed()` (`FaultHandling.scala:150,173`): registering the resumed mailbox asks the queue's
+/// `has_messages`. What it throws reaches the caller unchanged, and the failure is cleared anyway.
+#[test]
+fn a_panic_while_resuming_reaches_the_caller_and_the_failure_is_cleared_anyway() {
+    let armed = Arc::new(AtomicBool::new(false));
+    let w = started_with("t-dsp-clear-failed", |props| {
+        props.with_mailbox(PanicsWhenAskedType(armed.clone()))
+    });
+    w.cell.st.lock().unwrap().failed.set_failed(None);
+    w.cell.dispatcher().suspend(&w.cell);
+    armed.store(true, Ordering::SeqCst);
+    let resumed = catch_unwind(AssertUnwindSafe(|| w.cell.resume_after_failure(true)));
+    armed.store(false, Ordering::SeqCst);
+    let thrown = resumed.expect_err("the panic of has_messages reaches the caller");
+    assert_eq!(
+        thrown.downcast_ref::<&str>(),
+        Some(&"the user's has_messages"),
+        "the original panic, not another one"
+    );
+    assert!(
+        !w.cell.st.lock().unwrap().failed.is_failed(),
+        "clearFailed ran"
+    );
+}
+
+/// A1: after `suspend` the message is received but not processed; after `resume` it is processed, and `resume` is what registers the
+/// mailbox again (the mailbox was idle, so nothing else would run it).
+#[test]
+fn a_suspended_actor_processes_nothing_until_the_dispatcher_resumes_it() {
+    let w = started("t-dsp-a1");
+    let dispatcher = w.cell.dispatcher();
+    dispatcher.suspend(&w.cell);
+    w.actor.tell("m1", None);
+    w.fixture.executor.run_until_idle();
+    assert_eq!(joined(&w.log), "", "suspended: received, not processed");
+    assert_eq!(w.cell.status.suspend_count(), 1);
+    let submitted = w.fixture.executor.submissions("w");
+    dispatcher.resume(&w.cell);
+    assert_eq!(
+        w.fixture.executor.submissions("w"),
+        submitted + 1,
+        "resume registers the mailbox for execution"
+    );
+    w.fixture.executor.run_until_idle();
+    assert_eq!(joined(&w.log), "r:m1");
+    assert_eq!(w.cell.status.suspend_count(), 0);
+}
+
+/// `resume` registers the mailbox only when `mbox.resume()` says the count reached zero.
+#[test]
+fn resume_registers_the_mailbox_only_when_the_last_suspension_is_lifted() {
+    let w = started("t-dsp-nested");
+    let dispatcher = w.cell.dispatcher();
+    dispatcher.suspend(&w.cell);
+    dispatcher.suspend(&w.cell);
+    w.actor.tell("m1", None);
+    let submitted = w.fixture.executor.submissions("w");
+    dispatcher.resume(&w.cell);
+    w.fixture.executor.run_until_idle();
+    assert_eq!(w.cell.status.suspend_count(), 1);
+    assert_eq!(w.fixture.executor.submissions("w"), submitted);
+    assert_eq!(joined(&w.log), "", "one suspension is left");
+    dispatcher.resume(&w.cell);
+    w.fixture.executor.run_until_idle();
+    assert_eq!(joined(&w.log), "r:m1");
+}
+
+/// `mbox.dispatcher eq this`: a dispatcher that is not the one the actor runs on neither suspends nor resumes it.
+#[test]
+fn a_dispatcher_does_not_suspend_or_resume_an_actor_that_runs_on_another() {
+    let w = started("t-dsp-guard");
+    let foreign = another_dispatcher(&w.cell);
+    foreign.suspend(&w.cell);
+    assert_eq!(
+        w.cell.status.current_status(),
+        MailboxStatus::OPEN,
+        "foreign suspend"
+    );
+    let own = w.cell.dispatcher();
+    own.suspend(&w.cell);
+    w.actor.tell("m1", None);
+    foreign.resume(&w.cell);
+    w.fixture.executor.run_until_idle();
+    assert_eq!(w.cell.status.suspend_count(), 1, "foreign resume");
+    assert_eq!(joined(&w.log), "");
+}
+
+/// A closed mailbox is terminal: `suspend` leaves it closed (`Mailbox.scala:164-167`) and `resume` neither reopens nor registers it
+/// (the cell of a stopped actor is the shared dead-letter mailbox in Pekko, which fails the identity guard, with the same result). A
+/// regression test: `Closed` ignores `suspend` and `resume`, so a mutant of the guard is equivalent here and this test kills none.
+#[test]
+fn a_stopped_actor_stays_closed_and_is_never_registered_again() {
+    let w = started("t-dsp-closed");
+    // `actor.stop()` (a `Terminate`), not `system.stop`: that goes through the guardian, whose own dispatcher runs on other threads, so
+    // the `Terminate` would reach this executor at an unknown time (the guardian ends with the same `child.stop()`)
+    w.actor.stop();
+    w.fixture.executor.run_until_idle();
+    assert!(w.cell.status.is_closed(), "terminated before the calls");
+    let dispatcher = w.cell.dispatcher();
+    let submitted = w.fixture.executor.submissions("w");
+    dispatcher.suspend(&w.cell);
+    dispatcher.resume(&w.cell);
+    assert_eq!(w.cell.status.current_status(), MailboxStatus::CLOSED);
+    assert_eq!(w.fixture.executor.submissions("w"), submitted);
+}
