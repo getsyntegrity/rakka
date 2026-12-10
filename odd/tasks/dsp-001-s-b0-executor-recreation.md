@@ -2,7 +2,7 @@
 
 - Base: `74050b315c3c02c2eddebbfc7701356802ea757e` (#720). Pekko pin: `9fbd2283b1cf701c90a1223bf621942c191db61f`.
 - Worktree `rakka-wt-dsp1-b0`, branch `slice/dsp-001-executor-recreation-b0` (local only).
-- Limit: 650 cumulative changed lines, generated artifacts included (one-time Owner exception for S-B0). No public API.
+- Limit: 680 cumulative changed lines, generated artifacts included (one-time Owner exception for S-B0). No public API.
 - Owner order (2026-12-10): S-B0 recreation, then S-B0' scheduler run-on-close task, then S-B1 deferred shutdown, then S-B2
   AC-DSP-016.1, then closure.
 - The S-B1 discovery record stays uncommitted in this worktree. Archived copy, sha256 `34dc347e…`:
@@ -66,8 +66,8 @@
   - Task inhabitants and the `executeTask` retry (AC-DSP-016.1).
   - Removing the termination shutdowns (Q-DSP-10).
 
-**Independence.** The only production caller of `shutdown` today is termination. Under Q-DSP-10 (a), nothing observable changes until
-S-B1 calls the reusable `shutdown`.
+**Independence.** Termination now calls `shutdown_for_good`, so the reusable `shutdown` has no production caller: its
+`expect(dead_code)` enforces that, and S-B1 must remove it when its `shutdownAction` calls `shutdown`.
 
 ## RED
 
@@ -96,7 +96,7 @@ S-B1 calls the reusable `shutdown`.
 - [x] R1a and R1b' committed; external RED certified PASS by the Owner (R1a behavioral exit 101; R1b' only E0599 `with_factory`).
 - [x] Q-DSP-10 (a) and Q-DSP-11 (a) accepted by the Owner, 2026-12-10, as temporary integration decisions; recorded in
   `owner-decisions.tsv`. `register.tsv` regeneration is external.
-- [x] Owner exception: up to 650 cumulative lines for S-B0 only, generated artifacts included; no split.
+- [x] Owner exception: up to 680 cumulative lines (raised from 650 at stabilization) for S-B0 only, generated artifacts included; no split.
 - [ ] GREEN (external), independent review, reviewer mutants, external PR gate.
 
 ## GREEN
