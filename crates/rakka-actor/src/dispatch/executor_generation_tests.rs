@@ -264,7 +264,11 @@ fn after_the_shutdown_for_good_no_generation_is_created_and_every_created_one_is
     }
     assert_eq!(dispatcher.run(task()), Err(Rejected));
     let seen = generations.seen();
-    assert_eq!(seen.len(), created, "no generation after the shutdown for good");
+    assert_eq!(
+        seen.len(),
+        created,
+        "no generation after the shutdown for good"
+    );
     assert!(seen.iter().all(|&(_, shut_down)| shut_down), "{seen:?}");
 }
 
@@ -276,7 +280,10 @@ fn the_threads_of_a_new_generation_keep_counting_their_names() {
         .expect("worker threads");
     let thread_name = || {
         let (sent, name) = channel();
-        let send = move || sent.send(thread::current().name().map(str::to_owned)).unwrap();
+        let send = move || {
+            sent.send(thread::current().name().map(str::to_owned))
+                .unwrap()
+        };
         assert_eq!(dispatcher.run(Box::new(send)), Ok(()));
         name.recv_timeout(LIMIT).unwrap().expect("a named thread")
     };
