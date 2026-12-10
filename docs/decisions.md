@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 335 decisiones: 0 bloqueantes, 198 propuestas, 91 aceptadas, 43 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 337 decisiones: 0 bloqueantes, 198 propuestas, 93 aceptadas, 43 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -2487,6 +2487,28 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Unidades afectadas:** CFG
 - **Origen:** classic-foundation
 - **Respuesta del Owner:** Redacción de secretos en Display de Deploy, diferencia semántica explícita respecto de Pekko por razones de seguridad. Instrucción: «Autorizo redactar los secretos en Display de Deploy como diferencia semántica explícita respecto de Pekko por razones de seguridad. Condiciones: Reutilizá el mecanismo de protección de secretos de Config, evitando duplicar lógica. Conservá la procedencia sensible de los valores, incluyendo interpolaciones parciales y anidadas. No ocultes indiscriminadamente valores no sensibles. No modifiques los getters ni los valores efectivos utilizados por los actores. Registrá la decisión en owner-decisions.tsv, con alcance, justificación y evidencia. Incorporá pruebas de regresión mediante TDD. El oráculo debe reconocer exclusivamente esta diferencia aprobada. Cualquier otra divergencia debe seguir fallando.» Alcance: Display de Deploy imprime <env variable> en su configuración y en dispatcher, mailbox y router leídos de la clave del mismo nombre. Justificación: seguridad. Evidencia: docs/evidence/config-env-redaction.md, cases/approved-differences.tsv, casos co-0064 a co-0066. Registrada en representación del Owner por autorización de la instrucción. (Owner (instrucción en la sesión), 2026-11-28)
+
+### Q-DSP-10 — Apagados explícitos del sistema al terminar frente a la recreación del executor (S-B0)
+
+- **Estado:** aceptada
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/ActorSystem.scala:1093,1193 ; actor/src/main/scala/org/apache/pekko/dispatch/AbstractDispatcher.scala:245-304 ; actor/src/main/scala/org/apache/pekko/dispatch/Dispatcher.scala:52-63,135-139 ; actor-tests/src/test/scala/org/apache/pekko/dispatch/DispatcherShutdownSpec.scala:32-51 ; Rakka termination.rs:122, system.rs:421-427, deployment.rs:110-112 ; odd/tasks/dsp-001-s-b0-executor-recreation.md
+- **Alternativas:** (a) hasta S-B2 los apagados al terminar siguen siendo definitivos (operación interna aparte; una tarea tras la terminación sigue rechazada, como hoy) y Dispatcher::shutdown pasa a ser el reutilizable de Pekko / (b) los apagados al terminar pasan a ser reutilizables ya en S-B0: una tarea tras la terminación recrea un pool que nada vuelve a apagar hasta S-B1/S-B2 (hilos vivos hasta soltar el sistema) / (c) fusionar S-B0, S-B0', S-B1 y S-B2 en un solo slice (supera 400 líneas)
+- **Recomendación:** Sin decidir. Ninguna es paridad completa antes de S-B2: Pekko no apaga dispatchers al terminar, los recrea y los apaga con el shutdownAction (TaskRunOnClose). (a) no cambia nada observable hoy y no deja hilos vivos; su estado definitivo se retira en S-B2 al quitar las llamadas.
+- **Filas afectadas:** AC-DSP-001 ; AC-DSP-016.1 ; AC-SCH-009
+- **Unidades afectadas:** DSP ; SCH
+- **Origen:** classic-dispatch
+- **Respuesta del Owner:** Opción (a), aprobada sólo como decisión temporal de integración, no como autorización permanente de una divergencia: hasta S-B2 los apagados de dispatchers al terminar el sistema siguen siendo definitivos (Dispatcher::shutdown_for_good; una tarea tras la terminación sigue rechazada) y Dispatcher::shutdown es el reutilizable de Pekko. Su resolución definitiva es obligatoria antes de cerrar AC-DSP-001. (Owner (instrucción en la sesión), 2026-12-10)
+
+### Q-DSP-11 — Momento de creación del primer executor y error al no poder crear sus hilos (S-B0)
+
+- **Estado:** aceptada
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/dispatch/Dispatcher.scala:52-63 ; actor/src/main/scala/org/apache/pekko/dispatch/ThreadPoolBuilder.scala:281 ; Rakka system_from_config.rs:208-236, deployment.rs:162-171 (ConfigurationException probada al crear)
+- **Alternativas:** (a) el primer executor se sigue creando con el dispatcher (el ConfigurationException probado no cambia) y sólo las generaciones siguientes son perezosas; un fallo al crear una generación siguiente es un rechazo y la generación queda sin crear, de modo que el siguiente uso reintenta / (b) todas las generaciones perezosas como en Pekko: el fallo de hilos pasa de la creación del sistema o del despliegue al primer uso, como rechazo / (c) como (b) pero conservando el ConfigurationException en el primer uso
+- **Recomendación:** Sin decidir. En Pekko la fábrica es ansiosa y el executor perezoso; la falta de hilos es un OutOfMemoryError de la JVM sin spec. (a) conserva la conducta probada hoy.
+- **Filas afectadas:** AC-DSP-001 ; AC-SYS-001.2
+- **Unidades afectadas:** DSP ; SYS
+- **Origen:** classic-dispatch
+- **Respuesta del Owner:** Opción (a), aprobada sólo como decisión temporal de integración, no como autorización permanente de una divergencia: el primer executor se crea con el dispatcher (el ConfigurationException probado no cambia) y sólo las generaciones siguientes son perezosas; un fallo al crear una generación siguiente es un rechazo y el siguiente uso reintenta. Su resolución definitiva es obligatoria antes de cerrar AC-DSP-001. (Owner (instrucción en la sesión), 2026-12-10)
 
 ### Q-DW-2 — Hooks de remote en DeathWatch: AddressTerminated, AddressTerminatedTopic y orden remoto→local
 

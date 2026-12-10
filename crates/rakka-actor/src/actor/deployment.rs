@@ -107,9 +107,9 @@ pub(crate) fn select_dispatcher(
         let pool = configured.dispatcher.clone();
         // refused only once the system terminated, when no actor can be made any more
         let registered =
-            ActorSystem(system.clone()).register_on_termination(move || pool.shutdown());
+            ActorSystem(system.clone()).register_on_termination(move || pool.shutdown_for_good());
         if registered.is_err() {
-            configured.dispatcher.shutdown();
+            configured.dispatcher.shutdown_for_good();
         }
     }
     Ok(Selected {

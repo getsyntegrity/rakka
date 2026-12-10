@@ -208,10 +208,11 @@
 
 ## P12 SCH-RUEDA
 
-13 filas; 10 decisiones distintas en sus filas: 9 respondidas, 0 bloqueantes, 1 propuestas.
+13 filas; 11 decisiones distintas en sus filas: 10 respondidas, 0 bloqueantes, 1 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
+| Q-DSP-10 | accepted (2026-12-10): Opción (a), aprobada sólo como decisión temporal de integración, no como autorización permanente de una divergencia: hasta S-B2 los apagados de dispatchers al… | 1: AC-SCH-009 | — | — | `classic-dispatch` |
 | Q-SCH-1 | accepted (2026-11-18): aceptar (a): rueda propia con hilo propio. | 8: AC-SCH-001, AC-SCH-002, AC-SCH-003, AC-SCH-008.1, AC-SCH-008.2, AC-SCH-008.3 … (+2) | — | — | `classic-dispatch` |
 | Q-SCH-2 | accepted (2026-11-18): aceptar (a). | 1: AC-SCH-010 | Bloquea sólo la carga por nombre. | — | `classic-dispatch` |
 | Q-SCH-4 | rejected (2026-11-18): rechazar (a) (alias deprecado). Elegido (b): sólo schedule_at_fixed_rate, como en 2.0.0. Autoriza la exclusión del alias `schedule` deprecado. | 2: AC-SCH-003, AC-SCH-004 | — | — | `classic-dispatch` |
@@ -266,11 +267,13 @@
 
 ## P15 MBX-NUCLEO
 
-7 filas; 11 decisiones distintas en sus filas: 6 respondidas, 0 bloqueantes, 5 propuestas.
+7 filas; 13 decisiones distintas en sus filas: 8 respondidas, 0 bloqueantes, 5 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
 | Q-CELL-2 | accepted_with_changes (2026-11-28): Registrada por su descripción semántica y no por la letra de una alternativa, por instrucción del Owner: «Registrá la decisión por su descripción semántica… | 1: AC-CELL-013.1 | — | — | `classic-cell` |
+| Q-DSP-10 | accepted (2026-12-10): Opción (a), aprobada sólo como decisión temporal de integración, no como autorización permanente de una divergencia: hasta S-B2 los apagados de dispatchers al… | 1: AC-DSP-001 | — | — | `classic-dispatch` |
+| Q-DSP-11 | accepted (2026-12-10): Opción (a), aprobada sólo como decisión temporal de integración, no como autorización permanente de una divergencia: el primer executor se crea con el… | 1: AC-DSP-001 | — | — | `classic-dispatch` |
 | Q-MBX-10 | accepted (2026-11-20): aceptar (a): la secuencia de 10 PR del ADR-0001 §6. Los PR 4-10 siguen condicionados a las decisiones Q-MBX pendientes que cada uno cita. | 2: AC-MBX-001, AC-MBX-002 | — | — | `classic-dispatch` |
 | Q-MBX-5 | accepted (2026-11-20): aceptar (a) con `Mutex<Vec>` invertido al drenar: la cola de mensajes de sistema es FIFO observable (más antiguo primero), con centinela de cierre y sin… | 2: AC-MBX-001, AC-MBX-002 | — | — | `classic-dispatch` |
 | Q-MBX-6 | accepted (2026-11-20): aceptar (b): pool de hilos propio, coherente con Q-X-4 (A); el turno de mailbox es un trabajo del pool; `throughput` y `throughput-deadline-time` son… | 5: AC-DSP-001, AC-DSP-002, AC-DSP-003, AC-DSP-023, AC-MBX-002 | Bloquea la implementación de AC-MBX-002 y AC-DSP-002/003 hasta decidir Q-X-4; el diseño del runner con reloj inyectable puede avanzar. | — | `classic-dispatch` |
@@ -284,10 +287,11 @@
 
 ## P16 DSP-EJECUTORES
 
-19 filas; 14 decisiones distintas en sus filas: 5 respondidas, 0 bloqueantes, 9 propuestas.
+19 filas; 15 decisiones distintas en sus filas: 6 respondidas, 0 bloqueantes, 9 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
+| Q-DSP-10 | accepted (2026-12-10): Opción (a), aprobada sólo como decisión temporal de integración, no como autorización permanente de una divergencia: hasta S-B2 los apagados de dispatchers al… | 1: AC-DSP-016.1 | — | — | `classic-dispatch` |
 | Q-UTIL-11 | accepted_with_changes (2026-11-18): aceptar (a) con la lista actualizada a 2.0.0. ReentrantGuard y ccompat se marcan como "eliminado en 2.0.0", no como exclusión. Crear filas para Clock y… | 2: AC-UTIL-018.4, AC-UTIL-018.5 | Bloquea: nada; puede avanzar: el resto con (a). | — | `classic-foundation` |
 | Q-X-1 | accepted_with_changes (2026-11-18): aceptar (A) (parser HOCON propio). Condición: antes de implementar P07, ampliar el golden con las claves del reference.conf de 2.0.0. | 1: AC-DSP-004 | — | — | `transversal` |
 | Q-X-2 | accepted_with_changes (2026-11-18): aceptar (A). El error de nombre no registrado es ConfigurationException del crate, como en Pekko. | 1: AC-DSP-010 | — | — | `transversal` |
@@ -463,10 +467,11 @@
 
 ## P25 SYS-GUARDIANES
 
-12 filas; 15 decisiones distintas en sus filas: 10 respondidas, 0 bloqueantes, 5 propuestas.
+12 filas; 16 decisiones distintas en sus filas: 11 respondidas, 0 bloqueantes, 5 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
+| Q-DSP-11 | accepted (2026-12-10): Opción (a), aprobada sólo como decisión temporal de integración, no como autorización permanente de una divergencia: el primer executor se crea con el… | 1: AC-SYS-001.2 | — | — | `classic-dispatch` |
 | Q-SYS-7 | accepted (2026-11-28): ACCEPTED, alternativa (a). Se aceptan ActorSystem::create_from_config(nombre, config) y config_settings(). La limitación relativa a la estrategia… | 1: AC-SYS-001.2 | Bloquea: el cierre de las filas listadas; puede avanzar: todo el comportamiento. Reversible antes del primer release. | — | `classic-system` |
 | Q-SYS-8 | accepted (2026-11-30): ACCEPTED: ActorSystem::create(name) lee la configuración de la aplicación (application.conf) como ActorSystem(name) de Pekko y devuelve Result<ActorSystem,… | 1: AC-SYS-001.2 | — | — | `classic-system` |
 | Q-X-1 | accepted_with_changes (2026-11-18): aceptar (A) (parser HOCON propio). Condición: antes de implementar P07, ampliar el golden con las claves del reference.conf de 2.0.0. | 1: AC-SYS-001.2 | — | — | `transversal` |
@@ -1217,4 +1222,4 @@ Una agrupación (estado `group`) no admite respuesta ni impide cerrar. Estas fil
 
 ## Totales
 
-Total de pares unidad–decisión: 660 (367 respondidas, 0 bloqueantes, 293 propuestas).
+Total de pares unidad–decisión: 665 (372 respondidas, 0 bloqueantes, 293 propuestas).

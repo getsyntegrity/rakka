@@ -119,7 +119,7 @@ impl TerminationCallbacks {
 
     fn finish(&self, outcome: Outcome) {
         self.scheduler.close();
-        self.dispatcher.shutdown();
+        self.dispatcher.shutdown_for_good();
         self.done.complete(outcome);
     }
 }

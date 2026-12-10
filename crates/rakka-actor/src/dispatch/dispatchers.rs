@@ -2,12 +2,13 @@
 //! `Dispatchers`: the dispatchers a deployment can name, made from the configuration the first time each is asked for.
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use crate::actor::cell::DEFAULT_DISPATCHER_ID;
 use crate::config::{Config, ConfigError, SettingsError, ValueType};
 use crate::dispatch::configured::{available_processors, read_dispatcher};
-use crate::dispatch::dispatcher::{Dispatcher, ThreadPool, spawn_worker};
+use crate::dispatch::dispatcher::{Dispatcher, Executor, ThreadPool, spawn_worker};
 use crate::dispatch::queue_semantics::MessageQueueSemantics;
 use crate::dispatch::turn::TurnPolicy;
 use crate::util::clock::Clock;
@@ -160,21 +161,28 @@ fn make(
             "the id of dispatcher [{id}] cannot name its threads"
         )));
     }
-    let mut number = 0;
-    let pool = ThreadPool::start_spawning(system_name, read.parallelism, |thread, work| {
-        number += 1;
-        let name = format!("{system_name}-{id}-{number}");
-        spawn_worker(thread.name(name), work)
-    })
-    .map_err(|e| {
+    let (system_name, threads_of) = (system_name.to_owned(), id.to_owned());
+    let (parallelism, numbers) = (read.parallelism, AtomicUsize::new(0));
+    // one counter for every generation, as they share one `MonitorableThreadFactory` (`ThreadPoolBuilder.scala:240-251`)
+    let pool = move || -> std::io::Result<Arc<dyn Executor>> {
+        let pool = ThreadPool::start_spawning(&system_name, parallelism, |thread, work| {
+            let number = numbers.fetch_add(1, Ordering::Relaxed) + 1;
+            let name = format!("{system_name}-{threads_of}-{number}");
+            spawn_worker(thread.name(name), work)
+        })?;
+        Ok(Arc::new(pool))
+    };
+    let turns = TurnPolicy::new(read.throughput, read.throughput_deadline_time);
+    let dispatcher = Dispatcher::with_factory(pool, turns, clock);
+    // Q-DSP-11 (a): the first generation is created with the dispatcher
+    dispatcher.first_generation().map_err(|e| {
         problem(format_args!(
             "cannot create the threads of dispatcher [{id}]: {e}"
         ))
     })?;
-    let turns = TurnPolicy::new(read.throughput, read.throughput_deadline_time);
     Ok(Configured {
         id: id.into(),
-        dispatcher: Dispatcher::with_executor(Arc::new(pool), turns, clock),
+        dispatcher,
         mailbox_requirement: read.mailbox_requirement,
         has_mailbox_type: names_mailbox_type(&section),
     })

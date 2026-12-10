@@ -9,6 +9,8 @@ pub mod deque_mailbox;
 pub(crate) mod dispatcher;
 pub(crate) mod dispatchers;
 #[cfg(test)]
+mod executor_generation_tests;
+#[cfg(test)]
 mod executor_rejection_tests;
 pub(crate) mod mailbox_close;
 #[doc(hidden)]
