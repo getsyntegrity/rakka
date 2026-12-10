@@ -38,8 +38,8 @@ The TA-TG design was not found in writing (archive, pending dir, Engram): the te
 - [ ] Incremental review: no blocking defect in C2–C5, verdict CHANGES REQUIRED (R1–R3, documentation only); F1 and F3
   resolved for review through external evidence (G2b: 9/9 checksums, 34 passed; docs PASS above). R1: AC-SCH-009 note
   (Q-SCH-8 consequences, qualified guarantee, open divergences, SchedulerSpec 665-686 and 688-701). R2: Q-SCH-10 (exception
-  classification, close() and timer paths) and Q-SCH-11 (timer-thread failure and recovery) proposed, not approved; AC-SCH-015
-  records the dependency. Q-SCH-9 (b): wording not found, unresolved, for the Owner before S-B0'b
+  classification, close() and timer paths) and Q-SCH-11 (timer-thread failure and recovery): option (a) of both accepted by the
+  Owner on 2026-12-10 (`owner-decisions.tsv`), not implemented (S-B0'c, AC-SCH-015 slice); AC-SCH-015 records the dependency. Q-SCH-9 (b): wording not found, unresolved, for the Owner before S-B0'b
 - [ ] External certification in a clean worktree: docs validation of the new candidate, full PR gate, replay, coverage ≥95 %,
   fmt, clippy, deny, package checks and the reviewer's mutants (`sch009-b0a2/mutation-plan-r1/`), ≤900 s together
 - Test review, no test changed. The five R2 REDs are five distinct assertions with one shared cause (`close()` did not run
@@ -66,6 +66,6 @@ The TA-TG design was not found in writing (archive, pending dir, Engram): the te
 | G2b | `1b37343a` (tree `739fcb8a`) | `g2b-green.sh`: same criteria as G2, separate evidence directory | GREEN: fmt, build, tests, clippy exit 0 (1, 4, 0, 2 s); 34 passed, 0 failed, TA–TG ok once each; clean tree; 9/9 checksums verified. The diff removes that one expect and applies the fmt diff verbatim. No test or behaviour change. Evidence `rakka-pending-2026-12-10/sch009-b0a2/evidence-g2b-20261210T220826Z` |
 
 No contract changes status in S-B0'a1: AC-SCH-001, AC-SCH-009 and AC-DSP-001 stay partial; AC-SCH-014 stays pending.
-S-B0'a2 records C2–C5 evidence in the AC-SCH-009 note. It stays partial until C1 (S-B0'b, Q-SCH-9), Q-SCH-10, Q-SCH-11 and
-S-B1's production integration; AC-SCH-015 stays pending on Q-SCH-11. No parity, approval or certification is claimed before
+S-B0'a2 records C2–C5 evidence in the AC-SCH-009 note. It stays partial until C1 (S-B0'b, Q-SCH-9), the implementation of the
+accepted Q-SCH-10 (a) and Q-SCH-11 (a), and S-B1's production integration; AC-SCH-015 stays pending on Q-SCH-11. No parity, approval or certification is claimed before
 independent review and certification. Q-SCH-8 and Q-SCH-9 unchanged.
