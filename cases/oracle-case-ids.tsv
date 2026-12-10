@@ -2523,6 +2523,8 @@ mb-0046	mailbox	MBX-MQ-05 default queue neither loses nor repeats with twenty pr
 mb-0047	mailbox	MBX-NM-01 every built-in queue counts exactly what it holds
 mb-0048	mailbox	MBX-NM-02 a queue that always counts zero still has all its messages delivered
 mb-0049	mailbox	MBX-WA-01 the watched actor logs the watch and the unwatch
+mb-0050	mailbox	MBX-CC-01 eight producers on a one-thread pool: no loss, per-sender order, serial execution
+mb-0051	mailbox	MBX-CC-01b eight producers on the default dispatcher: no loss, per-sender order, serial execution
 sc-0001	scheduler	SCH-SO-01 the message arrives once, not before the delay, with the given sender; it cannot be cancelled afterwards
 sc-0002	scheduler	SCH-SO-02 a message cancelled before the delay is never sent; only the first cancel succeeds
 sc-0003	scheduler	SCH-SO-03 a delay of zero sends at once and gives a task that is not cancellable

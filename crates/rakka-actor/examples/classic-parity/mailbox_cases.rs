@@ -6,7 +6,7 @@
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Barrier, Mutex};
 use std::time::{Duration, Instant};
 
 use rakka_actor::actor::ActorRef;
@@ -75,10 +75,6 @@ pub const PENDING: &[(&str, &str)] = &[
     ),
     (
         "MBX-CL-01 closed mailbox of a stopped actor",
-        "needs the user queue and the dispatcher on the actor cell (ADR-0001 steps 3-6)",
-    ),
-    (
-        "MBX-CC-01 eight producers on a one-thread pool: no loss, per-sender order, serial execution",
         "needs the user queue and the dispatcher on the actor cell (ADR-0001 steps 3-6)",
     ),
     (
@@ -1084,6 +1080,77 @@ fn turn_interleaving(
         .wait(Duration::from_secs(10))
         .expect("terminated")
         .expect("terminated normally");
+    line
+}
+
+/// What the `MBX-CC-01` actor shares with the case: its starts, the turns in flight and the most seen at once, and the log.
+#[derive(Default)]
+struct InFlightProbe {
+    started: AtomicUsize,
+    in_flight: AtomicUsize,
+    max_in_flight: AtomicUsize,
+    log: Mutex<Vec<String>>,
+}
+
+/// The oracle's `Worker` for `MBX-CC-01`: `enter()`/`leave()` around the body of `receive`, as atomics; the mutex only appends.
+struct InFlightWorker(Arc<InFlightProbe>);
+impl Actor for InFlightWorker {
+    fn pre_start(&mut self, _ctx: &mut ActorContext) {
+        self.0.started.fetch_add(1, Ordering::SeqCst);
+    }
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+        let Some(text) = msg.downcast_ref::<String>() else {
+            return false;
+        };
+        let now = self.0.in_flight.fetch_add(1, Ordering::SeqCst) + 1;
+        self.0.max_in_flight.fetch_max(now, Ordering::SeqCst);
+        self.0.log.lock().unwrap().push(text.clone());
+        self.0.in_flight.fetch_sub(1, Ordering::SeqCst);
+        true
+    }
+}
+
+/// `MBX-CC-01` / `MBX-CC-01b`: eight producer threads, released together, send 50 messages each to one started actor; nothing waits
+/// for them but the 400 deliveries. A second overlapping turn would find the actor taken out of its cell (`with_actor`) and lose its
+/// message, so `received` and the order of each sender are what show a broken mailbox; the interleaving of senders is free.
+fn producers_race(settings: Settings) -> String {
+    let system = ActorSystem::create_with_settings("mbx", settings).expect("system");
+    let probe = Arc::new(InFlightProbe::default());
+    let actor = system
+        .actor_of_named(
+            Props::new({
+                let probe = probe.clone();
+                move || InFlightWorker(probe.clone())
+            }),
+            "w",
+        )
+        .expect("worker");
+    wait_until(|| probe.started.load(Ordering::SeqCst) == 1);
+    let go = Arc::new(Barrier::new(8));
+    for producer in 0..8 {
+        let (actor, go) = (actor.clone(), go.clone());
+        std::thread::spawn(move || {
+            go.wait();
+            for i in 0..50 {
+                actor.tell(format!("{producer}:{i}"), None);
+            }
+        });
+    }
+    wait_until(|| probe.log.lock().unwrap().len() >= 400);
+    let log = probe.log.lock().unwrap().clone();
+    let mut next = [0usize; 8];
+    let per_sender_ordered = log.iter().all(|entry| {
+        let (producer, i) = entry.split_once(':').expect("producer:index");
+        let producer: usize = producer.parse().expect("producer");
+        next[producer] += 1;
+        i.parse::<usize>().expect("index") == next[producer] - 1
+    });
+    let line = format!(
+        "received={} maxInFlight={} perSenderOrdered={per_sender_ordered}",
+        log.len(),
+        probe.max_in_flight.load(Ordering::SeqCst)
+    );
+    let _ = system.terminate().wait(Duration::from_secs(5));
     line
 }
 
@@ -2874,6 +2941,17 @@ pub fn rust_lines() -> Vec<(String, String)> {
         (
             "MBX-SC-02 throughput-deadline-time ends the turn after a slow message",
             turn_interleaving(100, Duration::from_millis(30), "sleep-", 3),
+        ),
+        (
+            "MBX-CC-01 eight producers on a one-thread pool: no loss, per-sender order, serial execution",
+            producers_race(Settings {
+                parallelism: 1,
+                ..Settings::default()
+            }),
+        ),
+        (
+            "MBX-CC-01b eight producers on the default dispatcher: no loss, per-sender order, serial execution",
+            producers_race(Settings::default()),
         ),
         (
             "MBX-ID-01 two ids select their own queue and two actors with the same id keep separate queues",
