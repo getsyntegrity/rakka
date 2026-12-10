@@ -1,0 +1,36 @@
+# S-A: dispatcher register/unregister and inhabitants (production part of AC-DSP-001; unblocks AC-MBX-001 A1) (Owner, 2026-12-10)
+
+Base: `origin/feat/pekko-rust-pilot-migration` = db115132 (#718 merged). Branch `slice/dsp-001-dispatcher-lifecycle`, worktree
+`rakka-wt-dsp1`. Limit: 400 cumulative changed lines. Out of scope: deferred shutdown (`ifSensibleToDoSoThenScheduleShutdown`,
+`shutdownTimeout`, S-B), task inhabitants of `unbatchedExecute` (AC-DSP-016.1), Q-DSP-9, inventory closure. No public API.
+
+Agents run nothing deterministic (Owner policy 2026-12-08): every RED/GREEN/gate result is observed externally and checked off only with
+its output.
+
+Source of truth (Pekko 2.0.0): `AbstractDispatcher.scala:158-172` (`addInhabitants`: getAndAdd, then a negative result is reported
+through `reportFailure` and thrown as `IllegalStateException("ACTOR SYSTEM CORRUPTED!!! A dispatcher can't have less than 0
+inhabitants!")`), `:196-206` (`attach` = `register` then `registerForExecution`; `detach` = `unregister` then the shutdown check),
+`:269-284` (`register` = +1; `unregister` = -1, then swap to the dead-letter mailbox, `becomeClosed`, `cleanUp`), `Dispatch.scala:130-134`
+(`start` → `attach`), `FaultHandling.scala:247-274` (`finishTerminate` → `detach`, inside the `finally` chain). Spec:
+`ActorModelSpec.scala:154-161` (interceptor: register/unregister once each), `:283-309`, `:359-381` (A1), `:499-506` (double stop).
+
+## Plan
+
+- [ ] R1a (behavioral RED, compiles at base): `dispatcher_suspension_tests.rs` asserts `register`/`unregister` calls through the actor
+  (A1, double stop, failed creation, wait-for-child, guardians at system shutdown). Expected: compiles; these 5 tests fail on
+  `registers`/`unregisters` = 0
+- [ ] R1b (API RED): inhabitants accounting and negative-inhabitants corruption on a dispatcher of their own. Expected: E0599 on
+  `register`/`unregister`/`inhabitants` (no such methods; same RED form as slice 1, abfab117)
+- [ ] GREEN: `Dispatcher { inhabitants: AtomicI64 }`, `inhabitants()`, `add_inhabitants` (report + throw on < 0), `register`,
+  `unregister` (-1, then `detach_mailbox`); `ActorCell::start` registers before `register_for_execution`; `finish_terminate` detaches
+  through `unregister`
+- [ ] External gates on the GREEN SHA (tests, clippy, fmt, deny, coverage >= 95 % per crate, check.py, replay)
+- [ ] Independent read-only review; mutants only if the reviewer asks
+
+## Lifecycle paths (all verified from source)
+
+- attach: `ActorCell::start` (`cell.rs:474`) ← `system.rs:688-690` (guardians), `repointable.rs:220` (`point`, async children and
+  failed creations via `new_with_failure`), `cell.rs:1870` (synchronous `context.actor_of`). A rejected start keeps the registration
+  (Pekko: `register` precedes `registerForExecution`; nothing undoes it).
+- detach: `detach_mailbox` (`cell.rs:1659`) only from `finish_terminate` (`cell.rs:1631`) ← `terminate` (1603), `emergency_stop` (977),
+  `handle_child_terminated` (1943). A second `Terminate` finds the mailbox closed (dead letters), so `finish_terminate` runs once.

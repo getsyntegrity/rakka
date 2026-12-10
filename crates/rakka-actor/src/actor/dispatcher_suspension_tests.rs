@@ -2,10 +2,15 @@
 //! `MessageDispatcher.suspend/resume` (AC-DSP-023, `AbstractDispatcher.scala:316-332`) and the ActorModelSpec assertion A1 of AC-MBX-001
 //! (`ActorModelSpec.scala:359-381`, "not process messages for a suspended actor"). Integration tests: a real `ActorSystem`, a real cell and its
 //! mailbox. They live under `src/` because `Dispatcher` and `ActorCell` are `pub(crate)`. Substituted boundary: the executor, which only
-//! records the turns that are submitted and runs them when the test says so (no sleeps, no threads).
+//! records the turns that are submitted and runs them when the test says so (no sleeps, no threads). Also `MessageDispatcher.register/
+//! unregister` and the inhabitants count (AC-DSP-001, `AbstractDispatcher.scala:158-172,196-206,269-284`; `ActorModelSpec.scala:283-309,
+//! 499-506`); the tests whose actor is stopped by a guardian wait for it, because the guardians run on the internal dispatcher's threads.
 
 use super::*;
-use crate::actor::async_creation_tests::{Fixture, Idle, Log, RunsOnDemand, joined, recorded};
+use crate::actor::async_creation_tests::{
+    Fixture, Idle, Log, RunsOnDemand, joined, recorded, wait_until,
+};
+use std::time::{Duration, Instant};
 use crate::dispatch::mailbox_status::MailboxStatus;
 use crate::dispatch::message_queue::MailboxType;
 use std::sync::atomic::AtomicBool;
@@ -72,8 +77,9 @@ fn calls(dispatcher: &Dispatcher, call: &str, name: &str) -> usize {
 }
 
 /// A1 through the actor (`ActorModelSpec.scala:360-381`): `a.suspend()` and `a.resume(null)` are the `Suspend` and `Resume` system
-/// messages, which the cell turns into `suspendNonRecursive`/`resumeNonRecursive` on its dispatcher. `registers`/`unregisters`
-/// (`MessageDispatcher.register/unregister`) are not ported: pending the Owner.
+/// messages, which the cell turns into `suspendNonRecursive`/`resumeNonRecursive` on its dispatcher. The actor is registered once by `attach`
+/// and unregistered once by `detach` when it stops (`registers = 1`, `unregisters = 1`). Pekko stops it with `system.stop(a)`, which reaches
+/// `a` as the same `Terminate` through the user guardian; `stop()` sends it directly, so the test does not wait for the guardian's threads.
 #[test]
 fn a_suspend_and_a_resume_sent_to_the_actor_go_through_its_dispatcher() {
     let w = started("t-dsp-a1-ref");
@@ -82,6 +88,7 @@ fn a_suspend_and_a_resume_sent_to_the_actor_go_through_its_dispatcher() {
     w.actor.tell("m1", None);
     w.fixture.executor.run_until_idle();
     assert_eq!(joined(&w.log), "", "received, not processed");
+    assert_eq!(calls(&dispatcher, "register", "w"), 1, "registers");
     assert_eq!(calls(&dispatcher, "suspend", "w"), 1, "suspensions");
     assert_eq!(calls(&dispatcher, "resume", "w"), 0, "resumes");
     w.actor.send_system(SystemMessage::Resume { cause: None });
@@ -89,6 +96,63 @@ fn a_suspend_and_a_resume_sent_to_the_actor_go_through_its_dispatcher() {
     assert_eq!(joined(&w.log), "r:m1");
     assert_eq!(calls(&dispatcher, "suspend", "w"), 1, "suspensions");
     assert_eq!(calls(&dispatcher, "resume", "w"), 1, "resumes");
+    assert_eq!(calls(&dispatcher, "unregister", "w"), 0, "unregisters");
+    w.actor.stop();
+    w.fixture.executor.run_until_idle();
+    assert_eq!(calls(&dispatcher, "register", "w"), 1, "registers");
+    assert_eq!(calls(&dispatcher, "unregister", "w"), 1, "unregisters");
+}
+
+/// "not double-deregister" (`ActorModelSpec.scala:499-506`): an actor stopped twice is unregistered once; the second `Terminate` finds the
+/// mailbox closed.
+#[test]
+fn an_actor_stopped_twice_is_unregistered_once() {
+    let w = started("t-dsp-double-stop");
+    let dispatcher = w.cell.dispatcher();
+    w.actor.stop();
+    w.actor.stop();
+    w.fixture.executor.run_until_idle();
+    assert!(w.cell.status.is_closed(), "stopped");
+    assert_eq!(calls(&dispatcher, "register", "w"), 1, "registers");
+    assert_eq!(calls(&dispatcher, "unregister", "w"), 1, "unregisters");
+}
+
+/// An actor whose creation fails is attached like any other (`Create` carries the failure) and detached when its supervisor, the user
+/// guardian, stops it (`ActorInitializationException` → `Stop`).
+#[test]
+fn an_actor_whose_creation_fails_is_registered_and_unregistered_once() {
+    let fixture = Fixture::in_system("t-dsp-failed-creation");
+    let dispatcher = fixture.system.0.dispatcher.clone();
+    let props = Props::new(|| -> Idle { throw(Throwable::illegal_state("creation")) });
+    let actor = fixture.system.actor_of_named(props, "w").unwrap();
+    let actor = fixture.started("w", actor);
+    wait_until("the user guardian to stop `w`", || {
+        fixture.executor.run_until_idle();
+        actor.is_terminated()
+    });
+    assert_eq!(calls(&dispatcher, "register", "w"), 1, "registers");
+    assert_eq!(calls(&dispatcher, "unregister", "w"), 1, "unregisters");
+}
+
+/// System shutdown: the guardians, attached by the provider, are detached from the internal dispatcher when they stop.
+#[test]
+fn the_guardians_are_unregistered_once_when_the_system_terminates() {
+    let fixture = Fixture::in_system("t-dsp-guardians");
+    let guardian = fixture.system.0.guardian.get().expect("initialised");
+    let internal = guardian.dispatcher();
+    let terminated = fixture.system.terminate();
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while terminated.wait(Duration::from_millis(2)).is_none() {
+        assert!(Instant::now() < deadline, "the system did not terminate");
+        fixture.executor.run_until_idle();
+    }
+    for name in ["user", "system"] {
+        let registered = (
+            calls(&internal, "register", name),
+            calls(&internal, "unregister", name),
+        );
+        assert_eq!(registered, (1, 1), "registers and unregisters of `{name}`");
+    }
 }
 
 /// `handleInvokeFailure` suspends the failed actor through its dispatcher (`FaultHandling.scala:218`).
@@ -112,6 +176,9 @@ fn an_actor_stopped_with_a_child_waits_for_it_suspended_through_its_dispatcher()
     w.fixture.executor.run_until_idle();
     assert!(w.cell.status.is_closed(), "the child stopped, and then `w`");
     assert_eq!(calls(&w.cell.dispatcher(), "suspend", "w"), 1);
+    // `w` finishes terminating in `handleChildTerminated`, after the child has detached
+    assert_eq!(calls(&w.cell.dispatcher(), "unregister", "c"), 1);
+    assert_eq!(calls(&w.cell.dispatcher(), "unregister", "w"), 1);
 }
 
 /// An unbounded queue whose `has_messages`, the user's code that `registerForExecution` asks, panics while the flag is set.
