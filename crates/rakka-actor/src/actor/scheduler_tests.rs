@@ -620,7 +620,11 @@ fn a_due_internal_task_runs_on_the_timer_thread_and_reports_its_own_failure() {
     assert_eq!(next_tick(), (None, None, false), "tick 0");
     assert_eq!(next_tick(), (on_timer, None, false), "tick 1");
     assert_eq!(next_tick(), (None, reported_late, false), "tick 2");
-    assert_eq!(next_tick(), (None, None, true), "tick 3: runs after a failure");
+    assert_eq!(
+        next_tick(),
+        (None, None, true),
+        "tick 3: runs after a failure"
+    );
     fixture.expect_ticks(&[0; 4]);
     assert!(fixture.errors.errors.lock().unwrap().is_empty());
     assert_eq!(fixture.dispatched.load(Ordering::SeqCst), 0);
@@ -657,6 +661,9 @@ fn a_delay_of_zero_or_less_runs_on_the_caller_and_a_closed_scheduler_refuses_eve
         let result = fixture.scheduler.schedule_task(delay, refused);
         let expected = Some((ErrorClass::IllegalState, SHUT_DOWN.to_owned()));
         assert_eq!(refusal(result), expected, "delay {delay}");
-        assert!(!refused_ran.load(Ordering::SeqCst), "a refused task never runs, delay {delay}");
+        assert!(
+            !refused_ran.load(Ordering::SeqCst),
+            "a refused task never runs, delay {delay}"
+        );
     }
 }
