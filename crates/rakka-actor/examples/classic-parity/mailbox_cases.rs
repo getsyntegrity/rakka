@@ -280,8 +280,7 @@ pub const PENDING: &[(&str, &str)] = &[
 ];
 
 /// Why the MBX-DS cases are not produced here: no public API reaches the dispatcher (Owner decision D3, 2026-12-09).
-const DISPATCHER_SUSPEND_RESUME: &str =
-    "calls the internal Dispatcher::suspend/resume (protected[pekko] in Pekko): produced in-crate by actor::cell::dispatcher_suspension_tests and compared with this line of cases/oracle-only/mailbox.golden, printed by Pekko 2.0.0 (AC-MBX-001, AC-DSP-023)";
+const DISPATCHER_SUSPEND_RESUME: &str = "calls the internal Dispatcher::suspend/resume (protected[pekko] in Pekko): produced in-crate by actor::cell::dispatcher_suspension_tests and compared with this line of cases/oracle-only/mailbox.golden, printed by Pekko 2.0.0 (AC-MBX-001, AC-DSP-023)";
 
 fn state(status: &MailboxStatus) -> String {
     format!(
