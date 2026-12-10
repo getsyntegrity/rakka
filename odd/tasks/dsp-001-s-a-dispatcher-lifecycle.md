@@ -34,7 +34,9 @@ inhabitants!")`), `:196-206` (`attach` = `register` then `registerForExecution`;
   risk, reported to the Owner.
 - [ ] GREEN: `Dispatcher { inhabitants: AtomicI64 }`, `inhabitants()`, `add_inhabitants` (report + throw on < 0), `register`,
   `unregister` (-1, then `detach_mailbox`); `ActorCell::start` registers before `register_for_execution`; `finish_terminate` detaches
-  through `unregister`
+  through `unregister`. Candidate committed after R1c (`register`/`unregister`/`add_inhabitants` beside `suspend`/`resume` in `cell.rs`,
+  the counter in `dispatcher.rs`); not observed yet: the GREEN script certifies R1c RED on its evidence commit (17ca50d5, parent
+  756ad765) and then the GREEN SHA
 - [ ] External gates on the GREEN SHA (tests, clippy, fmt, deny, coverage >= 95 % per crate, check.py, replay)
 - [ ] Independent read-only review; mutants only if the reviewer asks
 
