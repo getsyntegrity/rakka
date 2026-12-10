@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, PoisonPill, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use rakka_actor::actor::system::{ActorSystem, Settings};
 use rakka_actor::config::Config;
@@ -1110,9 +1110,11 @@ impl Actor for InFlightWorker {
     }
 }
 
-/// `MBX-CC-01` / `MBX-CC-01b`: eight producer threads, released together, send 50 messages each to one started actor; nothing waits
-/// for them but the 400 deliveries. A second overlapping turn would find the actor taken out of its cell (`with_actor`) and lose its
-/// message, so `received` and the order of each sender are what show a broken mailbox; the interleaving of senders is free.
+/// `MBX-CC-01` / `MBX-CC-01b`: eight producer threads, released together, send 50 messages each to one started actor; then the
+/// producers are joined (bounded), an `end` marker follows, and once it is received a `PoisonPill`; the log is read only after the
+/// actor terminated, so a delivery made while it stops is in it. Observation boundary: what `receive` logged up to `postStop`.
+/// In Rakka `with_actor` takes the actor out of its cell, so an overlapping turn cannot raise `maxInFlight` above 1: it loses its
+/// message instead, which `received` and the per-sender counts show. Neither proves turn exclusivity nor rules out every duplicate.
 fn producers_race(settings: Settings) -> String {
     producers_race_with(settings, send_fifty)
 }
@@ -1123,6 +1125,8 @@ fn send_fifty(actor: &ActorRef, producer: usize) {
         actor.tell(format!("{producer}:{i}"), None);
     }
 }
+
+const END_MARKER: &str = "end";
 
 fn producers_race_with(settings: Settings, send: fn(&ActorRef, usize)) -> String {
     let system = ActorSystem::create_with_settings("mbx", settings).expect("system");
@@ -1138,35 +1142,81 @@ fn producers_race_with(settings: Settings, send: fn(&ActorRef, usize)) -> String
         .expect("worker");
     wait_until(|| probe.started.load(Ordering::SeqCst) == 1);
     let go = Arc::new(Barrier::new(8));
-    for producer in 0..8 {
-        let (actor, go) = (actor.clone(), go.clone());
-        std::thread::spawn(move || {
-            go.wait();
-            send(&actor, producer);
-        });
+    let producers: Vec<_> = (0..8)
+        .map(|producer| {
+            let (actor, go) = (actor.clone(), go.clone());
+            std::thread::spawn(move || {
+                go.wait();
+                send(&actor, producer);
+            })
+        })
+        .collect();
+    // bounded join: a producer still running at the deadline is reported and left behind, never waited for
+    reached(|| producers.iter().all(|p| p.is_finished()));
+    let (finished, running): (Vec<_>, Vec<_>) =
+        producers.into_iter().partition(|p| p.is_finished());
+    let failed = finished.into_iter().filter_map(|p| p.join().err()).count();
+    let mut anomalies = Vec::new();
+    if failed > 0 {
+        anomalies.push(format!("failedProducers={failed}"));
     }
-    wait_until(|| probe.log.lock().unwrap().len() >= 400);
+    if !running.is_empty() {
+        anomalies.push(format!("unfinishedProducers={}", running.len()));
+    }
+    actor.tell(END_MARKER.to_owned(), None);
+    if !reached(|| probe.log.lock().unwrap().iter().any(|e| e == END_MARKER)) {
+        anomalies.push("markerReceived=false".to_owned());
+    }
+    actor.tell(PoisonPill, None);
+    if !reached(|| actor.is_terminated()) {
+        anomalies.push("actorTerminated=false".to_owned());
+    }
     let log = probe.log.lock().unwrap().clone();
-    let mut next = [0usize; 8];
-    let per_sender_ordered = log.iter().all(|entry| {
-        let (producer, i) = entry.split_once(':').expect("producer:index");
-        let producer: usize = producer.parse().expect("producer");
-        next[producer] += 1;
-        i.parse::<usize>().expect("index") == next[producer] - 1
-    });
-    let line = format!(
-        "received={} maxInFlight={} perSenderOrdered={per_sender_ordered}",
-        log.len(),
-        probe.max_in_flight.load(Ordering::SeqCst)
-    );
-    let _ = system.terminate().wait(Duration::from_secs(5));
-    line
+    if !matches!(system.terminate().wait(Duration::from_secs(5)), Some(Ok(_))) {
+        anomalies.push("systemTerminated=false".to_owned());
+    }
+    race_line(&log, probe.max_in_flight.load(Ordering::SeqCst), anomalies)
+}
+
+/// The line of a run: the recorded fields, then every anomaly in a fixed order. Each log entry is a producer message (`p:i`, as
+/// sent), the marker or malformed; none is dropped, so a duplicate, a gap or a stray entry always changes the line.
+fn race_line(log: &[String], max_in_flight: usize, mut anomalies: Vec<String>) -> String {
+    let (mut next, mut ordered, mut received) = ([0usize; 8], true, 0);
+    let (mut malformed, mut marker_at) = (Vec::new(), Vec::new());
+    for (at, entry) in log.iter().enumerate() {
+        if entry == END_MARKER {
+            marker_at.push(at);
+            continue;
+        }
+        let parsed = entry
+            .split_once(':')
+            .and_then(|(p, i)| Some((p.parse::<usize>().ok()?, i.parse::<usize>().ok()?)));
+        match parsed {
+            // the round trip rejects what `parse` tolerates but no producer sends (`+1`, `01`)
+            Some((producer, i)) if producer < 8 && format!("{producer}:{i}") == *entry => {
+                received += 1;
+                ordered &= i == next[producer];
+                next[producer] += 1;
+            }
+            _ => malformed.push(entry.as_str()),
+        }
+    }
+    if !malformed.is_empty() {
+        anomalies.push(format!("malformed={malformed:?}"));
+    }
+    if next != [50; 8] {
+        anomalies.push(format!("perSenderCounts={next:?}"));
+    }
+    if marker_at.len() != 1 || marker_at[0] + 1 != log.len() {
+        anomalies.push(format!("markerAt={marker_at:?}"));
+    }
+    let suffix: String = anomalies.iter().map(|a| format!(" {a}")).collect();
+    format!("received={received} maxInFlight={max_in_flight} perSenderOrdered={ordered}{suffix}")
 }
 
 const PRODUCERS_ON_ONE_THREAD: &str =
     "MBX-CC-01 eight producers on a one-thread pool: no loss, per-sender order, serial execution";
-const PRODUCERS_ON_THE_DEFAULT_DISPATCHER: &str =
-    "MBX-CC-01b eight producers on the default dispatcher: no loss, per-sender order, serial execution";
+const PRODUCERS_ON_THE_DEFAULT_DISPATCHER: &str = "MBX-CC-01b eight producers on the default dispatcher: no loss, per-sender order, serial execution";
 
 fn one_thread() -> Settings {
     Settings {
@@ -1180,7 +1230,10 @@ fn one_thread() -> Settings {
 pub fn concurrency_lines() -> Vec<(String, String)> {
     [
         (PRODUCERS_ON_ONE_THREAD, producers_race(one_thread())),
-        (PRODUCERS_ON_THE_DEFAULT_DISPATCHER, producers_race(Settings::default())),
+        (
+            PRODUCERS_ON_THE_DEFAULT_DISPATCHER,
+            producers_race(Settings::default()),
+        ),
     ]
     .into_iter()
     .map(|(id, result)| (id.to_owned(), format!("{id} -> {result}")))
@@ -1188,11 +1241,19 @@ pub fn concurrency_lines() -> Vec<(String, String)> {
 }
 
 fn wait_until(condition: impl Fn() -> bool) {
+    assert!(reached(condition), "condition not reached");
+}
+
+/// Whether `condition` holds within 10 s, polled every 2 ms.
+fn reached(condition: impl Fn() -> bool) -> bool {
     let deadline = Instant::now() + Duration::from_secs(10);
     while !condition() {
-        assert!(Instant::now() < deadline, "condition not reached");
+        if Instant::now() >= deadline {
+            return false;
+        }
         std::thread::sleep(Duration::from_millis(2));
     }
+    true
 }
 
 /// The oracle's `FailingType`: `create` throws.
@@ -3146,6 +3207,26 @@ mod tests {
         assert_eq!(
             producers_race_with(Settings::default(), send_fifty_then_fail),
             "received=400 maxInFlight=1 perSenderOrdered=true failedProducers=1"
+        );
+    }
+
+    /// A duplicate, a stray entry and a marker that is not alone at the end are reported, never filtered out.
+    #[test]
+    fn every_unexpected_log_entry_changes_the_line() {
+        let mut log = Vec::new();
+        for p in 0..8 {
+            log.extend((0..50).map(|i| format!("{p}:{i}")));
+        }
+        log.push(END_MARKER.to_owned());
+        assert_eq!(
+            race_line(&log, 1, Vec::new()),
+            "received=400 maxInFlight=1 perSenderOrdered=true"
+        );
+        log.extend(["3:49", "9:0", "01:2", END_MARKER].map(str::to_owned));
+        assert_eq!(
+            race_line(&log, 1, Vec::new()),
+            "received=401 maxInFlight=1 perSenderOrdered=false malformed=[\"9:0\", \"01:2\"] \
+             perSenderCounts=[50, 50, 50, 51, 50, 50, 50, 50] markerAt=[400, 404]"
         );
     }
 }

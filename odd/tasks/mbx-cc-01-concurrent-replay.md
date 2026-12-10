@@ -34,13 +34,20 @@ MBX-DS-04 stays out; inventory goes to slice 4. Agents run nothing deterministic
   conditional GO (F1 maxInFlight is always 1 in Rust, F2 a late duplicate after the 400th delivery is never observed, F4 producers
   not joined).
 - [ ] 3b. Harness hardening (Owner D6-D9, 2026-12-10). H1 = RED checkpoint, H2 needs a separate Owner GO after the H1 evidence.
-  - [ ] H1: seam `producers_race_with(settings, send)` with today's behavior; `mailbox_cases::tests::a_producer_that_fails_is_reported`
+  - [x] H1: seam `producers_race_with(settings, send)` with today's behavior; `mailbox_cases::tests::a_producer_that_fails_is_reported`
     (producer 7 panics after its 50 sends; expects the line to end in ` failedProducers=1`); selector
     `recorded_mailbox_concurrency_cases_match_pekko` (CC-01 and CC-01b only, once per run). Golden and recordings unchanged.
     Expected on H1: producer-failure test exit 101 (`left: "received=400 maxInFlight=1 perSenderOrdered=true"`); selector passes;
     M7 (disposable copy, Q-X-31/D7) survives: its re-delivery happens inside `terminate()`, after the line is built. Hypothesis.
-  - [ ] H2 (not authorized yet): join producers, `end` marker, PoisonPill, read after `is_terminated()`, terminate checked;
-    JVM side mirrored. Expected: M7 caught (`markerOnceAndLast=false`). Hypothesis.
+    Observed on 9b764461 (archive mbx-slice3-9b764461…/R3-20261210T045524Z): producer test exit 101 as predicted; selector 5/5 PASS;
+    M7 builds, survives 5/5, 2 re-deliveries per run (stderr probe printed before the call: an attempt, not an observed receive).
+    Not predicted: `cargo fmt --check` exit 1 (recorded_pekko.rs, mailbox_cases.rs); fixed in H2.
+  - [ ] H2 (Owner GO 2026-12-10): bounded join (`failedProducers`, `unfinishedProducers`), `end` marker after the join, wait for
+    it, PoisonPill, wait `is_terminated()`, log read after, system termination checked; `race_line` classifies every entry
+    (producer `p:i` by round trip, marker, malformed) and appends anomalies in a fixed order, so the clean line is unchanged.
+    JVM mirrored (`producersRace`). Boundary: what `receive` logged until `postStop`; Rust `maxInFlight` is 1 by construction
+    (`with_actor`), an overlap shows as loss. Expected: producer test and `every_unexpected_log_entry_changes_the_line` PASS
+    (the latter's RED was not observed: it lands with `race_line`); M7 killed, right side ends in `markerAt=[400, 401]`.
   - D8: the delayed duplicate (M7b) is outside this scenario's observation scope; it is neither equivalent nor universally undetectable.
 - [ ] 4. Independent read-only review; the reviewer picks the mutants (`scripts/mutate`).
 - [ ] 5. PR gate (external) on the exact SHA; gate + mutants <= 900 s.

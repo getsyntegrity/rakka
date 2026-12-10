@@ -639,9 +639,16 @@ fn recorded_mailbox_concurrency_cases_match_pekko() {
         .into_iter()
         .filter(|c| produced.iter().any(|(id, _)| id == case_id(&c.stdin)))
         .collect();
-    assert_eq!(recorded.len(), produced.len(), "each concurrency case recorded once");
+    assert_eq!(
+        recorded.len(),
+        produced.len(),
+        "each concurrency case recorded once"
+    );
     for c in &recorded {
-        let (_, line) = produced.iter().find(|(id, _)| id == case_id(&c.stdin)).unwrap();
+        let (_, line) = produced
+            .iter()
+            .find(|(id, _)| id == case_id(&c.stdin))
+            .unwrap();
         assert_eq!(c.stdout, format!("{line}\n"), "case {}", c.name);
     }
 }
