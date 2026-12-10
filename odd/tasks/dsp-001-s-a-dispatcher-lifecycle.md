@@ -45,8 +45,10 @@ inhabitants!")`), `:196-206` (`attach` = `register` then `registerForExecution`;
   R3 on GREEN' 489f11bfd66b1be28b4fd95ad3e945ba8d0c621d (tree 5e429def596438d1fa71806e2f69618e6704dfb5): RESULT PASS, PR gate
   (`gates.py pr --no-reuse`) exit 0 in 371.073 s, dispatcher tests 16/16, R1c test ok
   (`rakka-evidence-archive/dsp1-s-a-489f11bfd66b1be28b4fd95ad3e945ba8d0c621d/R3-20261210T143536Z`).
-- [ ] Recertification of the rebased candidate (R4: full PR gate, no reuse), see below
-- [ ] Independent read-only review; mutants only if the reviewer asks
+- [x] Independent read-only review of 0a0fbec9: REQUEST CHANGES, no production defect (see "Review of 0a0fbec9"); R4 superseded by R5
+- [ ] R5 gate: `tools/certify/gate_pr.py` (`gates.py pr --no-reuse`) on the published candidate with F1/F2
+- [ ] R5 mutants M1-M6 (`scripts/mutate`) on the same candidate after an APPROVED gate
+- [ ] Incremental independent review of F1-F5, F6/F7 and the mutant plan
 
 ## Rebase onto #719 (Owner, 2026-12-10)
 
@@ -68,3 +70,23 @@ evidence is valid only for its SHA, so the rebased candidate needs its own R4 ce
   (Pekko: `register` precedes `registerForExecution`; nothing undoes it).
 - detach: `detach_mailbox` (`cell.rs:1659`) only from `finish_terminate` (`cell.rs:1631`) ← `terminate` (1603), `emergency_stop` (977),
   `handle_child_terminated` (1943). A second `Terminate` finds the mailbox closed (dead letters), so `finish_terminate` runs once.
+
+## Review of 0a0fbec9 (independent, 2026-12-10)
+
+Verdict REQUEST CHANGES; parity with Pekko 2.0.0 holds on every path checked. Owner authorized F1/F2 and R5 (2026-12-10).
+
+- F1 (test gap): nothing failed if `start` submitted before registering (`AbstractDispatcher.scala:196-199`).
+  `an_actor_is_registered_before_its_first_turn_is_submitted`: an executor wrapper logs `submit <name>` in the same dispatcher call log
+  as `register`, with no extra synchronization; `register w` must come before the first `submit w`.
+- F2 (test gap): the rejected start was checked only through the call log. MBX-RJ-05 now also asserts that `a` is never unregistered
+  (the oracle prints `newActorTerminated=false`) and that `inhabitants()` equals registers minus unregisters in the log, so the +1 of `a`
+  is still counted.
+- F3/F4/F5 (R4 certification): R5 uses `tools/certify/gate_pr.py`, which requires the SHA published on origin, a clean tree and
+  `--no-reuse`, runs cold and marks over 600 s BLOCKED; the R5 wrapper also checks the remote base, all nine gates PASS in the log, and
+  that the only tree changes after the gate are the expected engine outputs.
+- F6 (`wrapping_add`): not implemented (Owner). F7 (root guardian not checked): not done at this stage; pending the reviewer's
+  conformity, not resolved.
+- TDD: production is unchanged and already satisfies F1/F2, so no RED can be observed on the candidate and none is manufactured. Their
+  sensitivity is shown by mutants M1 (register after submit, kills F1) and M2 (counter undone on rejection, kills F2); M3-M6 cover the
+  corruption checks that only had an API RED. Plan, patches and expected signatures live outside the repository, beside the R5 scripts.
+  Not executed yet. R3 stays valid evidence for 489f11bf only.

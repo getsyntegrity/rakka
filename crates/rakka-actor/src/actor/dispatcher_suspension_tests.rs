@@ -10,6 +10,7 @@ use super::*;
 use crate::actor::async_creation_tests::{
     Fixture, Idle, Log, RunsOnDemand, collect_errors, joined, recorded, wait_until,
 };
+use crate::dispatch::dispatcher::Executor;
 use crate::dispatch::mailbox_status::MailboxStatus;
 use crate::dispatch::message_queue::MailboxType;
 use std::sync::atomic::AtomicBool;
@@ -101,6 +102,36 @@ fn a_suspend_and_a_resume_sent_to_the_actor_go_through_its_dispatcher() {
     w.fixture.executor.run_until_idle();
     assert_eq!(calls(&dispatcher, "register", "w"), 1, "registers");
     assert_eq!(calls(&dispatcher, "unregister", "w"), 1, "unregisters");
+}
+
+/// Logs `submit <name>` among the calls of the actor's dispatcher when its turn is submitted, then leaves it to `RunsOnDemand`.
+struct LogsSubmissions(Arc<RunsOnDemand>);
+impl Executor for LogsSubmissions {
+    fn execute(&self, cell: Arc<ActorCell>) -> Result<(), Rejected> {
+        let submitted = format!("submit {}", cell.self_ref().path().name());
+        cell.dispatcher().calls.lock().unwrap().push(submitted);
+        self.0.execute(cell)
+    }
+    fn shutdown(&self) {}
+}
+
+fn logging_submissions(on_demand: Arc<RunsOnDemand>) -> Arc<dyn Executor> {
+    Arc::new(LogsSubmissions(on_demand))
+}
+
+/// `attach` registers before `registerForExecution` (`AbstractDispatcher.scala:196-199`): otherwise the first turn could stop the actor and
+/// unregister it before it was registered, a false corruption.
+#[test]
+fn an_actor_is_registered_before_its_first_turn_is_submitted() {
+    let fixture = Fixture::with_executor("t-dsp-attach-order", logging_submissions);
+    let props = Props::new(|| Idle);
+    let actor = fixture.system.actor_of_named(props, "w").unwrap();
+    fixture.started("w", actor);
+    let calls = fixture.system.0.dispatcher.calls.lock().unwrap().clone();
+    let position = |wanted: &str| calls.iter().position(|call| call == wanted);
+    let registered = position("register w").expect("registered");
+    let submitted = position("submit w").expect("the first turn was submitted");
+    assert!(registered < submitted, "registered before submitted: {calls:?}");
 }
 
 /// "not double-deregister" (`ActorModelSpec.scala:499-506`): an actor stopped twice is unregistered once; the second `Terminate` finds the

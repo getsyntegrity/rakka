@@ -490,6 +490,16 @@ fn an_attach_rejected_twice_fails_the_supervisor_and_the_new_actor_never_starts(
     let calls = fixture.system.0.dispatcher.calls.lock().unwrap().clone();
     let registers = calls.iter().filter(|call| *call == "register a").count();
     assert_eq!(registers, 1, "the rejected start keeps its registration");
+    // `a` never terminates (`newActorTerminated=false`), so its +1 must still be in the count: nothing takes it back behind `unregister`
+    let unregisters = calls.iter().filter(|call| *call == "unregister a").count();
+    assert_eq!(unregisters, 0, "the rejected actor is never unregistered");
+    let made = |call: &str| calls.iter().filter(|line| line.starts_with(call)).count();
+    let registered = made("register ") as i64 - made("unregister ") as i64;
+    assert_eq!(
+        fixture.system.0.dispatcher.inhabitants(),
+        registered,
+        "inhabitants = registers - unregisters: {calls:?}"
+    );
 }
 
 /// The same rejection seen as the root guardian sees it (`MBX-RJ-08`, printed with `log.error` published): `/user` is logged and stopped,
