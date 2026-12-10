@@ -733,20 +733,43 @@ fn close_runs_once_only_the_pending_run_on_close_tasks_of_the_wheel_and_of_the_q
     });
     *fixture.probe.during_send.lock().unwrap() = Some(hold);
     fixture.driver.wake_up(STEP);
-    assert_eq!(fixture.received.recv_timeout(WAIT).as_deref(), Ok("trigger"));
+    assert_eq!(
+        fixture.received.recv_timeout(WAIT).as_deref(),
+        Ok("trigger")
+    );
     let in_queue = schedule_all(3, "queue message");
     fixture.scheduler.close();
     fixture.scheduler.close();
     let counts: Vec<usize> = runs.iter().map(|r| r.load(Ordering::SeqCst)).collect();
-    assert_eq!(counts, [1, 0, 0, 1, 0, 0], "wheel then queue: run-on-close, ordinary, cancelled");
+    assert_eq!(
+        counts,
+        [1, 0, 0, 1, 0, 0],
+        "wheel then queue: run-on-close, ordinary, cancelled"
+    );
     for (on_close, ordinary, cancelled) in [in_wheel, in_queue] {
-        assert_eq!((on_close.is_cancelled(), on_close.cancel()), (false, false), "executed");
-        assert_eq!((ordinary.is_cancelled(), ordinary.cancel()), (false, true), "discarded");
-        assert_eq!((cancelled.is_cancelled(), cancelled.cancel()), (true, false), "cancelled");
+        assert_eq!(
+            (on_close.is_cancelled(), on_close.cancel()),
+            (false, false),
+            "executed"
+        );
+        assert_eq!(
+            (ordinary.is_cancelled(), ordinary.cancel()),
+            (false, true),
+            "discarded"
+        );
+        assert_eq!(
+            (cancelled.is_cancelled(), cancelled.cancel()),
+            (true, false),
+            "cancelled"
+        );
     }
     fixture.expect(&[]);
     assert!(failures.try_recv().is_err());
-    assert_eq!(fixture.dispatched.load(Ordering::SeqCst), 1, "only the trigger");
+    assert_eq!(
+        fixture.dispatched.load(Ordering::SeqCst),
+        1,
+        "only the trigger"
+    );
 }
 
 #[test]
@@ -780,8 +803,15 @@ fn every_task_accepted_while_the_scheduler_closes_runs_and_then_200_are_refused(
     fixture.scheduler.close();
     let (accepted, refusals) = submitter.join().unwrap();
     assert!(accepted < CAP);
-    assert_eq!(runs.load(Ordering::SeqCst), accepted, "accepted == executed");
-    assert_eq!(refusals, vec![(ErrorClass::IllegalState, SHUT_DOWN.to_owned()); 200]);
+    assert_eq!(
+        runs.load(Ordering::SeqCst),
+        accepted,
+        "accepted == executed"
+    );
+    assert_eq!(
+        refusals,
+        vec![(ErrorClass::IllegalState, SHUT_DOWN.to_owned()); 200]
+    );
 }
 
 /// A task that cancels its own handle when it runs, and reports what `cancel` said.
@@ -796,7 +826,9 @@ fn cancelling_itself(
     let (own, count) = (slot.clone(), runs.clone());
     let body = move || {
         count.fetch_add(1, Ordering::SeqCst);
-        said_tx.send(own.lock().unwrap().as_ref().unwrap().cancel()).unwrap();
+        said_tx
+            .send(own.lock().unwrap().as_ref().unwrap().cancel())
+            .unwrap();
     };
     let handle = fixture.schedule_task(delay, task(on_close, body, &channel().0));
     *slot.lock().unwrap() = Some(handle.clone());
@@ -854,8 +886,14 @@ fn failures_on_close_are_logged_by_the_system_and_the_next_tasks_still_run() {
         log_class: "org.apache.pekko.actor.ActorSystemImpl".to_owned(),
         message: Some("exception while executing timer task".to_owned()),
     };
-    assert_eq!(*fixture.error_events.1.lock().unwrap(), [logged(first), logged(second)]);
-    assert!(failures.try_recv().is_err(), "not the task's report_failure");
+    assert_eq!(
+        *fixture.error_events.1.lock().unwrap(),
+        [logged(first), logged(second)]
+    );
+    assert!(
+        failures.try_recv().is_err(),
+        "not the task's report_failure"
+    );
 }
 
 #[test]
@@ -871,7 +909,11 @@ fn close_runs_its_tasks_on_the_caller_with_no_lock_held_and_refuses_what_they_sc
         let nested = lock_free.then(|| {
             [ONE_SECOND, 0].map(|delay| {
                 let flag = flag.clone();
-                let nested = task(true, move || flag.store(true, Ordering::SeqCst), &channel().0);
+                let nested = task(
+                    true,
+                    move || flag.store(true, Ordering::SeqCst),
+                    &channel().0,
+                );
                 refusal(scheduler.schedule_task(delay, nested))
             })
         });
