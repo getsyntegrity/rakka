@@ -610,7 +610,9 @@ fn a_due_internal_task_runs_on_the_timer_thread_and_reports_its_own_failure() {
     }
     fixture.expect_ticks(&[0; 8]);
     assert_eq!(ran.try_recv(), Ok(Some("manual-scheduler-1".to_owned())));
-    let cause = failures.try_recv().map(|c| (c.class, c.message));
+    let cause = failures
+        .try_recv()
+        .map(|c| (c.class.clone(), c.message.clone()));
     assert_eq!(cause, Ok(("java.lang.Error".into(), Some("late".into()))));
     assert!(later.load(Ordering::SeqCst), "runs after a failure");
     assert!(fixture.errors.errors.lock().unwrap().is_empty());
