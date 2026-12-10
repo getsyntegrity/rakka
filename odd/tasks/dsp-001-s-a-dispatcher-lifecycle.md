@@ -38,6 +38,9 @@ inhabitants!")`), `:196-206` (`attach` = `register` then `registerForExecution`;
   the counter in `dispatcher.rs`); not observed yet: the GREEN script certifies R1c RED on its evidence commit (17ca50d5, parent
   756ad765) and then the GREEN SHA
 - [ ] External gates on the GREEN SHA (tests, clippy, fmt, deny, coverage >= 95 % per crate, check.py, replay)
+  R2 on 3fdbb97a (`dsp1-s-a-3fdbb97a…/R2-20261210T121819Z`): R1c RED and GREEN focused PASS; PR gate FAIL on clippy (`inhabitants()`
+  read only by tests: now `#[cfg(test)]`, counter and accounting stay), package-check (submodule not initialized in the temporary
+  worktree) and replay (binary in `CARGO_TARGET_DIR`, gate reads `<worktree>/target`); the last two are fixed in the R3 script.
 - [ ] Independent read-only review; mutants only if the reviewer asks
 
 ## Lifecycle paths (all verified from source)

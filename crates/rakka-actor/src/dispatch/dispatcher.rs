@@ -7,7 +7,7 @@ use crate::dispatch::turn::TurnPolicy;
 use crate::util::clock::Clock;
 use std::collections::VecDeque;
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::atomic::AtomicI64;
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
 
@@ -317,8 +317,9 @@ impl Dispatcher {
     }
 
     /// `inhabitants` (a volatile read).
+    #[cfg(test)]
     pub(crate) fn inhabitants(&self) -> i64 {
-        self.inhabitants.load(Ordering::SeqCst)
+        self.inhabitants.load(std::sync::atomic::Ordering::SeqCst)
     }
 
     /// The clock itself, for another dispatcher of the same system.
