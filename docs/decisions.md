@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 337 decisiones: 0 bloqueantes, 198 propuestas, 93 aceptadas, 43 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 339 decisiones: 0 bloqueantes, 198 propuestas, 95 aceptadas, 43 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -2949,6 +2949,28 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Unidades afectadas:** SCH
 - **Origen:** classic-dispatch
 - **Respuesta del Owner:** Se rechaza un shutdown-timeout negativo durante la validación de la configuración. Adaptación independiente de Q-SCH-6, explícitamente autorizada por el Owner (Pekko lo acepta y close() falla después con TimeoutException 'Future timed out after [-1000 milliseconds]'). El error nombra la clave y el valor; no hay conversión silenciosa. (Owner (instrucción en la sesión), 2026-12-02)
+
+### Q-SCH-8 — Scheduler: carrera entre cancel() y la ejecución de un TaskRunOnClose en close() (S-B0'a)
+
+- **Estado:** aceptada
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/LightArrayRevolverScheduler.scala:188-218,398-430; actor-tests/src/test/scala/org/apache/pekko/actor/SchedulerSpec.scala:661-682 (A2: toda tarea aceptada se ejecuta). Carrera derivada del código fuente, NO reproducida en el oráculo
+- **Alternativas:** (a) reclamo atómico: cancelar y ejecutar se excluyen y toda tarea aceptada se ejecuta exactamente una vez; (b) reproducir la secuencia de Pekko tal cual
+- **Recomendación:** (a). El Owner aprobó (a) en la sesión del 2026-12-10 como diferencia de implementación autorizada; aceptación registrada por el Owner en docs/decisions/owner-decisions.tsv (2026-12-10). Se implementa en S-B0'a2 (TimerTask::claim_if); S-B0'a1 no la toca
+- **Filas afectadas:** AC-SCH-009
+- **Unidades afectadas:** SCH
+- **Origen:** classic-dispatch
+- **Respuesta del Owner:** Se adopta (a): reclamo atómico; cancelar y ejecutar un TaskRunOnClose en close() se excluyen y toda tarea aceptada se ejecuta exactamente una vez (SchedulerSpec A2). Diferencia de implementación autorizada: la carrera de Pekko se deriva del código fuente (LightArrayRevolverScheduler.scala:188-218,398-430) y no se ha reproducido en el oráculo. Se implementa en S-B0'a2. (Owner (instrucción en la sesión), 2026-12-10)
+
+### Q-SCH-9 — Scheduler: espera acotada de close() (shutdown-timeout) y su ajuste público (S-B0'b)
+
+- **Estado:** aceptada
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/LightArrayRevolverScheduler.scala:89,113,188-199; actor/src/main/resources/reference.conf (pekko.scheduler.shutdown-timeout)
+- **Alternativas:** (a) S-B0'b añade el close() acotado por shutdown-timeout y un campo público en system::Settings, sujeto a análisis de compatibilidad; (c) sacar la cláusula C1 de AC-SCH-009 (RECHAZADA por el Owner: no se redistribuyen criterios para mejorar métricas)
+- **Recomendación:** (a). El Owner aprobó (a) y rechazó (c) en la sesión del 2026-12-10; aceptación registrada por el Owner en docs/decisions/owner-decisions.tsv (2026-12-10). C1 sigue en AC-SCH-009; AC-SCH-014 sigue pendiente
+- **Filas afectadas:** AC-SCH-009,AC-SCH-014
+- **Unidades afectadas:** SCH
+- **Origen:** classic-dispatch
+- **Respuesta del Owner:** Se adopta (a): S-B0'b añade el close() acotado por scheduler.shutdown-timeout y un campo público en system::Settings, sujeto a análisis de compatibilidad. Se rechaza (c): la cláusula C1 (shutdown-timeout) no sale de AC-SCH-009 para mejorar métricas. S-B0'b termina antes de S-B1. (Owner (instrucción en la sesión), 2026-12-10)
 
 ### Q-SER-1 — Resolución de bindings y manifests sin jerarquía de clases JVM
 

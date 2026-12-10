@@ -15,11 +15,13 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use crate::actor::actor_ref::ActorRef;
-use crate::actor::cell::drop_guarded;
+use crate::actor::cell::{drop_guarded, throwable_of};
 use crate::actor::errors::{ActorError, ErrorClass};
+use crate::actor::fault::Throwable;
 use crate::actor::props::AnyMessage;
 use crate::actor::timer_wheel::{Entry, TimerTask, Wheel, round_up};
-use crate::dispatch::dispatcher::Dispatcher;
+use crate::dispatch::dispatcher::{Dispatcher, Task};
+use crate::event::EventStream;
 use crate::util::clock::Clock;
 
 /// `pekko.scheduler.tick-duration` (10 ms) and `ticks-per-wheel` (512), the `reference.conf` defaults.
@@ -89,6 +91,25 @@ impl Delivery {
     }
 }
 
+/// What the wheel holds: a send, or a task of the system that runs on the timer thread.
+enum Job {
+    Send(Delivery),
+    #[cfg_attr(not(test), expect(dead_code, reason = "shutdownAction of S-B1"))]
+    Run(InternalTask),
+}
+
+/// A `Runnable` scheduled by the system itself on the inline `ExecutionContext` of `scheduleShutdownAction`.
+#[cfg_attr(not(test), expect(dead_code, reason = "shutdownAction of S-B1"))]
+pub(crate) struct InternalTask {
+    pub(crate) run: Task,
+    /// `ec.reportFailure`: where a panic of `run` goes when it runs on time.
+    pub(crate) report_failure: Box<dyn FnOnce(Throwable) + Send>,
+    /// `Scheduler.TaskRunOnClose`: run by `close()` when still pending.
+    // Test-only: production is covered by the struct's expect; S-B0'a2's close() reads it and removes this.
+    #[cfg_attr(test, expect(dead_code, reason = "run-on-close of S-B0'a2"))]
+    pub(crate) on_close: bool,
+}
+
 /// When the send after the one just made is due.
 enum Pace {
     /// `scheduleWithFixedDelay`: the same wait, in ticks, after every send.
@@ -131,13 +152,13 @@ struct Repetition {
     pace: Pace,
     /// `None` once cancelled. Otherwise the send that waits for its tick, if there is one: a weak reference, so that what
     /// the wheel discards when the scheduler closes is dropped even while a handle is alive.
-    waiting: Mutex<Option<Weak<TimerTask<Delivery>>>>,
+    waiting: Mutex<Option<Weak<TimerTask<Job>>>>,
 }
 
 impl Repetition {
     /// `swap(schedule(...))`: unless it was cancelled or the scheduler closed, `delivery` waits for the next send.
     fn schedule_next(&self, delivery: Delivery) {
-        let task = TimerTask::new(delivery);
+        let task = TimerTask::new(Job::Send(delivery));
         let mut waiting = self.waiting.lock().unwrap();
         if waiting.is_none() {
             drop(waiting);
@@ -172,8 +193,18 @@ impl Repetition {
 }
 
 /// `ec.execute(task)`: the send happens on the default dispatcher, so a mailbox that blocks its sender does not stop the timer.
-/// A dispatcher that has shut down refuses, and the message is dropped.
-fn deliver(dispatcher: &Dispatcher, delivery: Delivery) {
+/// A dispatcher that has shut down refuses, and the message is dropped. An internal task runs here, on the timer thread, and
+/// a panic goes to its `report_failure` (`LightArrayRevolverScheduler.scala:403-411`).
+fn execute(dispatcher: &Dispatcher, job: Job) {
+    let delivery = match job {
+        Job::Send(delivery) => delivery,
+        Job::Run(task) => {
+            if let Err(panic) = catch_unwind(AssertUnwindSafe(task.run)) {
+                (task.report_failure)(throwable_of(panic));
+            }
+            return;
+        }
+    };
     let send = Box::new(move || {
         let Some(repeat) = delivery.repeat.clone() else {
             return delivery.target.tell_any(delivery.message, delivery.sender);
@@ -201,7 +232,7 @@ enum Handle {
     Sent,
     /// No task at all: [`Cancellable::ALREADY_CANCELLED`].
     AlreadyCancelled,
-    Once(Arc<TimerTask<Delivery>>),
+    Once(Arc<TimerTask<Job>>),
     Repeated(Arc<Repetition>),
 }
 
@@ -241,7 +272,7 @@ impl fmt::Debug for Cancellable {
 #[derive(Default)]
 struct Queue {
     /// Tasks the timer thread has not placed in the wheel yet.
-    new: Vec<Entry<Delivery>>,
+    new: Vec<Entry<Job>>,
     closed: bool,
 }
 
@@ -259,6 +290,7 @@ impl Scheduler {
     pub(crate) fn start(
         system_name: &str,
         dispatcher: Arc<Dispatcher>,
+        _events: Arc<EventStream>,
         hooks: TimerHooks,
     ) -> Scheduler {
         let queue = Arc::new(Mutex::new(Queue::default()));
@@ -293,8 +325,27 @@ impl Scheduler {
         sender: Option<&ActorRef>,
     ) -> Result<Cancellable, ActorError> {
         let delivery = Delivery::new(target, message, sender, None);
-        let task = self.enqueue(delay, delivery)?;
+        let delay_nanos = rounded_nanos(delay, self.tick_nanos);
+        let task = self.enqueue(delay_nanos, Job::Send(delivery))?;
         Ok(Cancellable(task.map_or(Handle::Sent, Handle::Once)))
+    }
+
+    /// `schedule(delay, runnable)(inlineEC)` of the system: `task` runs on the timer thread once `delay_nanos` (rounded up
+    /// to the tick) has passed, or at once on the caller, its panic not caught, for a delay of zero or less.
+    #[cfg_attr(not(test), expect(dead_code, reason = "shutdownAction of S-B1"))]
+    pub(crate) fn schedule_task(
+        &self,
+        delay_nanos: i64,
+        task: InternalTask,
+    ) -> Result<Cancellable, ActorError> {
+        let delay_nanos = round_up(delay_nanos, self.tick_nanos);
+        let task = self.enqueue(delay_nanos, Job::Run(task))?;
+        Ok(Cancellable(task.map_or(Handle::Sent, Handle::Once)))
+    }
+
+    #[cfg(test)]
+    pub(crate) fn queue_lock_is_free(&self) -> bool {
+        self.queue.try_lock().is_ok()
     }
 
     /// `scheduleWithFixedDelay(initialDelay, delay, receiver, message)`: `target ! message` after `initial_delay`, then again
@@ -354,18 +405,19 @@ impl Scheduler {
             waiting: Mutex::new(Some(Weak::new())),
         });
         delivery.repeat = Some(repetition.clone());
-        self.enqueue(initial_delay, delivery)?;
+        let delay_nanos = rounded_nanos(initial_delay, self.tick_nanos);
+        self.enqueue(delay_nanos, Job::Send(delivery))?;
         Ok(Cancellable(Handle::Repeated(repetition)))
     }
 
-    /// `schedule`: the task that waits for `delay`, or `None` when the delivery was handed to the dispatcher at once.
-    /// A `delivery` that is refused is dropped after the lock of the queue is released (parameters outlive locals).
+    /// `schedule`: the task that waits for `delay_nanos` (already rounded), or `None` when it was done at once: a send handed
+    /// to the dispatcher, an internal task run on the caller. A `job` that is refused is dropped after the lock of the queue
+    /// is released (parameters outlive locals).
     fn enqueue(
         &self,
-        delay: Duration,
-        delivery: Delivery,
-    ) -> Result<Option<Arc<TimerTask<Delivery>>>, ActorError> {
-        let delay_nanos = rounded_nanos(delay, self.tick_nanos);
+        delay_nanos: i64,
+        job: Job,
+    ) -> Result<Option<Arc<TimerTask<Job>>>, ActorError> {
         let mut queue = self.queue.lock().unwrap();
         if queue.closed {
             return Err(ActorError::new(
@@ -373,16 +425,22 @@ impl Scheduler {
                 "cannot enqueue after timer shutdown",
             ));
         }
-        if delay_nanos == 0 {
+        if delay_nanos <= 0 {
             drop(queue);
-            deliver(&self.dispatcher, delivery);
+            match job {
+                job @ Job::Send(_) => execute(&self.dispatcher, job),
+                Job::Run(task) => (task.run)(),
+            }
             return Ok(None);
         }
         let Ok(ticks) = i32::try_from(delay_nanos / self.tick_nanos) else {
             return Err(too_far(delay_nanos, self.tick_nanos));
         };
-        let repeat = delivery.repeat.clone();
-        let task = TimerTask::new(delivery);
+        let repeat = match &job {
+            Job::Send(delivery) => delivery.repeat.clone(),
+            Job::Run(_) => None,
+        };
+        let task = TimerTask::new(job);
         // before the timer thread can see the task, which would overwrite it with the next one
         if let Some(repeat) = repeat {
             *repeat.waiting.lock().unwrap() = Some(Arc::downgrade(&task));
@@ -445,9 +503,9 @@ fn run_timer(queue: &Mutex<Queue>, dispatcher: &Dispatcher, hooks: &TimerHooks) 
         hooks.ticks_per_wheel,
         hooks.start_tick,
     );
-    let execute = |due: Vec<Arc<TimerTask<Delivery>>>| {
-        for delivery in due.iter().filter_map(|task| task.take_to_execute()) {
-            deliver(dispatcher, delivery);
+    let run_due = |due: Vec<Arc<TimerTask<Job>>>| {
+        for job in due.iter().filter_map(|task| task.take_to_execute()) {
+            execute(dispatcher, job);
         }
     };
     loop {
@@ -461,10 +519,10 @@ fn run_timer(queue: &Mutex<Queue>, dispatcher: &Dispatcher, hooks: &TimerHooks) 
                 if new.is_empty() {
                     break;
                 }
-                execute(wheel.place(now, new));
+                run_due(wheel.place(now, new));
             }
         } else {
-            execute(wheel.advance());
+            run_due(wheel.advance());
         }
         if queue.lock().unwrap().closed {
             break;

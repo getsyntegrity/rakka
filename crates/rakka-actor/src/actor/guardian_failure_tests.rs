@@ -13,7 +13,7 @@ use crate::actor::props::{Actor, ActorContext, AnyMessage, Kill, Props};
 use crate::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategies};
 use crate::actor::system::{ActorSystem, Settings};
 use crate::dispatch::sysmsg::SystemMessage;
-use crate::event::{Channel, ErrorEvent};
+use crate::event::{Channel, ErrorEvent, EventStream};
 
 const ORACLE_GOLDEN: &str = include_str!("../../../../cases/oracle-only/mailbox.golden");
 const WAIT: Duration = Duration::from_secs(10);
@@ -102,14 +102,16 @@ pub(crate) fn tree(seen: &Arc<Seen>, child: Option<&'static str>) -> Props {
 }
 
 pub(crate) fn record_errors(system: &ActorSystem) -> Arc<ErrorRecorder> {
+    record_errors_on(system.event_stream())
+}
+
+pub(crate) fn record_errors_on(events: &EventStream) -> Arc<ErrorRecorder> {
     let path = ActorPath::from_string("pekko://mbx/system/recorder").unwrap();
     let recorder = Arc::new(ErrorRecorder {
         path,
         errors: Mutex::default(),
     });
-    system
-        .event_stream()
-        .subscribe(&ActorRef(recorder.clone()), Channel::Error);
+    events.subscribe(&ActorRef(recorder.clone()), Channel::Error);
     recorder
 }
 

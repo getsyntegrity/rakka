@@ -589,7 +589,8 @@ impl ActorSystem {
             ticks_per_wheel: settings.scheduler_ticks_per_wheel,
             ..TimerHooks::new(clock, waiter)
         };
-        let scheduler = Arc::new(Scheduler::start(name, dispatcher.clone(), hooks));
+        let scheduler = Scheduler::start(name, dispatcher.clone(), events.clone(), hooks);
+        let scheduler = Arc::new(scheduler);
         let termination =
             TerminationCallbacks::new(dispatcher.clone(), scheduler.clone(), events.clone());
         let dead_letters = ActorRef(Arc::new_cyclic(|me| DeadLetters {
