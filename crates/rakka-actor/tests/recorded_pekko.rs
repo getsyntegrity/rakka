@@ -631,6 +631,28 @@ fn recorded_mailbox_status_cases_match_pekko() {
     );
 }
 
+/// `MBX-CC-01` and `MBX-CC-01b` alone, once each, against their recordings: one independent run per execution of a campaign.
+#[test]
+fn recorded_mailbox_concurrency_cases_match_pekko() {
+    let produced = mailbox_cases::concurrency_lines();
+    let recorded: Vec<Case> = cases(&["mailbox-case"])
+        .into_iter()
+        .filter(|c| produced.iter().any(|(id, _)| id == case_id(&c.stdin)))
+        .collect();
+    assert_eq!(
+        recorded.len(),
+        produced.len(),
+        "each concurrency case recorded once"
+    );
+    for c in &recorded {
+        let (_, line) = produced
+            .iter()
+            .find(|(id, _)| id == case_id(&c.stdin))
+            .unwrap();
+        assert_eq!(c.stdout, format!("{line}\n"), "case {}", c.name);
+    }
+}
+
 #[test]
 fn recorded_deployer_settings_cases_match_pekko() {
     oracle_family_matches_pekko(

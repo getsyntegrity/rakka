@@ -691,11 +691,48 @@ final class MailboxOracle {
     return l;
   }
 
+  /** MBX-CC-01/01b: eight producers released together send 50 messages each; they are joined (bounded), then an "end" marker, once it is
+   *  received a PoisonPill, and the log is read after the actor terminated. A clean run prints the three recorded fields; every anomaly
+   *  is appended in a fixed order and no log entry is filtered out. */
+  static String producersRace(String dispatcher) throws Exception {
+    try (Env e = new Env(5, "0ms")) {
+      ActorRef a = e.spawnOn(dispatcher, "w"); CyclicBarrier go = new CyclicBarrier(8); List<Thread> ts = new ArrayList<>(); AtomicInteger failed = new AtomicInteger();
+      for (int p = 0; p < 8; p++) { int id = p; Thread t = new Thread(() -> { try { go.await(); for (int i = 0; i < 50; i++) a.tell(id + ":" + i, ActorRef.noSender()); }
+          catch (Throwable x) { failed.incrementAndGet(); } }); ts.add(t); t.start(); }
+      long end = System.nanoTime() + 10_000_000_000L; int unfinished = 0; List<String> anomalies = new ArrayList<>();
+      for (Thread t : ts) { t.join(Math.max(1, (end - System.nanoTime()) / 1_000_000)); if (t.isAlive()) unfinished++; } // join(0) would wait forever
+      if (failed.get() > 0) anomalies.add("failedProducers=" + failed.get());
+      if (unfinished > 0) anomalies.add("unfinishedProducers=" + unfinished);
+      a.tell("end", ActorRef.noSender());
+      if (!reached(() -> e.log.contains("r:end"))) anomalies.add("markerReceived=false");
+      a.tell(PoisonPill.getInstance(), ActorRef.noSender());
+      if (!reached(() -> in(a).isTerminated())) anomalies.add("actorTerminated=false");
+      List<String> log = new ArrayList<>(e.log);
+      try { scala.concurrent.Await.result(e.sys.terminate(), scala.concurrent.duration.Duration.create(10, TimeUnit.SECONDS)); }
+      catch (TimeoutException x) { anomalies.add("systemTerminated=false"); }
+      int[] next = new int[8]; boolean ordered = true; int received = 0; List<String> malformed = new ArrayList<>(); List<Integer> markerAt = new ArrayList<>();
+      for (int at = 0; at < log.size(); at++) {
+        String s = log.get(at);
+        if (s.equals("r:end")) markerAt.add(at);
+        else if (!s.matches("r:[0-7]:(0|[1-9][0-9]{0,8})")) malformed.add(s);
+        else { int p = s.charAt(2) - '0'; received++; ordered &= next[p]++ == Integer.parseInt(s.substring(4)); }
+      }
+      if (!malformed.isEmpty()) anomalies.add("malformed=" + malformed);
+      if (Arrays.stream(next).anyMatch(n -> n != 50)) anomalies.add("perSenderCounts=" + Arrays.toString(next));
+      if (markerAt.size() != 1 || markerAt.get(0) != log.size() - 1) anomalies.add("markerAt=" + markerAt);
+      StringBuilder line = new StringBuilder("received=" + received + " maxInFlight=" + e.max.get() + " perSenderOrdered=" + ordered);
+      for (String x : anomalies) line.append(' ').append(x);
+      return line.toString();
+    }
+  }
+
   static void awaitChildStarted(AtomicReference<ActorRef> child) { awaitUntil(() -> child.get() != null); box(child.get()); }
 
-  static void awaitUntil(BooleanSupplier c) {
+  static void awaitUntil(BooleanSupplier c) { if (!reached(c)) throw new IllegalStateException("condition not reached"); }
+  static boolean reached(BooleanSupplier c) {
     long end = System.nanoTime() + 10_000_000_000L;
-    while (!c.getAsBoolean()) { if (System.nanoTime() > end) throw new IllegalStateException("condition not reached"); Thread.onSpinWait(); }
+    while (!c.getAsBoolean()) { if (System.nanoTime() > end) return false; Thread.onSpinWait(); }
+    return true;
   }
 
   /** The mailbox of the started actor: a RepointableActorRef answers with its UnstartedCell until the real ActorCell is attached. */
@@ -1325,17 +1362,10 @@ final class MailboxOracle {
       }
     });
 
-    run("MBX-CC-01 eight producers on a one-thread pool: no loss, per-sender order, serial execution", () -> {
-      try (Env e = new Env(5, "0ms")) {
-        ActorRef a = e.spawn("w", null); CyclicBarrier go = new CyclicBarrier(8); List<Thread> ts = new ArrayList<>();
-        for (int p = 0; p < 8; p++) { int id = p; Thread t = new Thread(() -> { try { go.await(); } catch (Exception x) { throw new RuntimeException(x); }
-            for (int i = 0; i < 50; i++) a.tell(id + ":" + i, ActorRef.noSender()); }); ts.add(t); t.start(); }
-        awaitUntil(() -> e.log.size() == 400);
-        Map<String, Integer> next = new HashMap<>(); boolean ordered = true;
-        for (String s : e.log) { String[] kv = s.substring(2).split(":"); int n = next.merge(kv[0], 1, Integer::sum) - 1; ordered &= n == Integer.parseInt(kv[1]); }
-        return "received=" + e.log.size() + " maxInFlight=" + e.max.get() + " perSenderOrdered=" + ordered;
-      }
-    });
+    run("MBX-CC-01 eight producers on a one-thread pool: no loss, per-sender order, serial execution", () -> producersRace("t-disp"));
+    // as ActorModelSpec:312-345: a multi-thread pool, so a second turn could really overlap the first (CC-01 cannot: one thread)
+    run("MBX-CC-01b eight producers on the default dispatcher: no loss, per-sender order, serial execution",
+        () -> producersRace("pekko.actor.default-dispatcher"));
     run("MBX-CC-02 message enqueued at the last empty dequeue of a turn is not stranded", () -> {
       try (Env e = new Env(5, "0ms")) {
         AtomicReference<ActorRef> ref = new AtomicReference<>(); AtomicBoolean fired = new AtomicBoolean(), delivered = new AtomicBoolean();
