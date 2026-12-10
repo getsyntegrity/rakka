@@ -35,6 +35,12 @@ The TA-TG design was not found in writing (archive, pending dir, Engram): the te
   production change made only to show a refactor phase
 - [x] Package checks on `3db6f51b` (`s-b0a2-validate.sh docs`): five steps exit 0, nothing generated, 376 lines
   (`evidence-a2-docs-20261210T221155Z`)
+- [ ] Package checks on `09d016c0` (`s-b0a2-validate-r1.sh docs`): five steps exit 0 (package tests 41 s), but 454 > 400
+  lines with generated files: reverted, nothing committed (`evidence-a2r1-docs-20261210T233132Z`); not valid for later SHAs
+- Owner budget exception (2026-12-10): «Autorizo como Owner una excepción puntual de 500 líneas para S-B0'a2, exclusivamente
+  por documentación contractual y archivos generados. Sin cambios de producción ni tests. Los siguientes slices vuelven a 400
+  líneas.» This slice only: ≤500 cumulative lines including generated files; lines above 400 are contractual or generated
+  documentation; production and tests frozen at G2b `1b37343a`; timing limits unchanged. Applied by `s-b0a2-validate-r3.sh`
 - [ ] Incremental review: no blocking defect in C2–C5, verdict CHANGES REQUIRED (R1–R3, documentation only); F1 and F3
   resolved for review through external evidence (G2b: 9/9 checksums, 34 passed; docs PASS above). R1: AC-SCH-009 note
   (Q-SCH-8 consequences, qualified guarantee, open divergences, SchedulerSpec 665-686 and 688-701). R2: Q-SCH-10 (exception
