@@ -2955,7 +2955,7 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Estado:** aceptada
 - **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/LightArrayRevolverScheduler.scala:188-218,398-430; actor-tests/src/test/scala/org/apache/pekko/actor/SchedulerSpec.scala:661-682 (A2: toda tarea aceptada se ejecuta). Carrera derivada del código fuente, NO reproducida en el oráculo
 - **Alternativas:** (a) reclamo atómico: cancelar y ejecutar se excluyen y toda tarea aceptada se ejecuta exactamente una vez; (b) reproducir la secuencia de Pekko tal cual
-- **Recomendación:** (a). El Owner aprobó (a) en la sesión del 2026-12-10 como diferencia de implementación autorizada; falta registrar la aceptación en docs/decisions/owner-decisions.tsv (sólo el Owner). Se implementa en S-B0'a2 (TimerTask::claim_if); S-B0'a1 no la toca
+- **Recomendación:** (a). El Owner aprobó (a) en la sesión del 2026-12-10 como diferencia de implementación autorizada; aceptación registrada por el Owner en docs/decisions/owner-decisions.tsv (2026-12-10). Se implementa en S-B0'a2 (TimerTask::claim_if); S-B0'a1 no la toca
 - **Filas afectadas:** AC-SCH-009
 - **Unidades afectadas:** SCH
 - **Origen:** classic-dispatch
@@ -2966,7 +2966,7 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Estado:** aceptada
 - **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/LightArrayRevolverScheduler.scala:89,113,188-199; actor/src/main/resources/reference.conf (pekko.scheduler.shutdown-timeout)
 - **Alternativas:** (a) S-B0'b añade el close() acotado por shutdown-timeout y un campo público en system::Settings, sujeto a análisis de compatibilidad; (c) sacar la cláusula C1 de AC-SCH-009 (RECHAZADA por el Owner: no se redistribuyen criterios para mejorar métricas)
-- **Recomendación:** (a). El Owner aprobó (a) y rechazó (c) en la sesión del 2026-12-10; falta registrar la aceptación en docs/decisions/owner-decisions.tsv (sólo el Owner). C1 sigue en AC-SCH-009; AC-SCH-014 sigue pendiente
+- **Recomendación:** (a). El Owner aprobó (a) y rechazó (c) en la sesión del 2026-12-10; aceptación registrada por el Owner en docs/decisions/owner-decisions.tsv (2026-12-10). C1 sigue en AC-SCH-009; AC-SCH-014 sigue pendiente
 - **Filas afectadas:** AC-SCH-009,AC-SCH-014
 - **Unidades afectadas:** SCH
 - **Origen:** classic-dispatch
