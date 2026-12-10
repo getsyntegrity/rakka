@@ -208,12 +208,14 @@
 
 ## P12 SCH-RUEDA
 
-13 filas; 13 decisiones distintas en sus filas: 12 respondidas, 0 bloqueantes, 1 propuestas.
+13 filas; 15 decisiones distintas en sus filas: 14 respondidas, 0 bloqueantes, 1 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
 | Q-DSP-10 | accepted (2026-12-10): Opción (a), aprobada sólo como decisión temporal de integración, no como autorización permanente de una divergencia: hasta S-B2 los apagados de dispatchers al… | 1: AC-SCH-009 | — | — | `classic-dispatch` |
 | Q-SCH-1 | accepted (2026-11-18): aceptar (a): rueda propia con hilo propio. | 8: AC-SCH-001, AC-SCH-002, AC-SCH-003, AC-SCH-008.1, AC-SCH-008.2, AC-SCH-008.3 … (+2) | — | — | `classic-dispatch` |
+| Q-SCH-10 | accepted (2026-12-10): Se adopta (a): «Autorizo como Owner Q-SCH-10 opción (a) y Q-SCH-11 opción (a).» Se conserva la clasificación y propagación observables de Pekko de las… | 2: AC-SCH-008.3, AC-SCH-009 | — | — | `classic-dispatch` |
+| Q-SCH-11 | accepted (2026-12-10): Se adopta (a): «Autorizo como Owner Q-SCH-10 opción (a) y Q-SCH-11 opción (a).» Se conserva la recuperación del hilo del timer de Pekko… | 3: AC-SCH-008.3, AC-SCH-009, AC-SCH-015 | — | — | `classic-dispatch` |
 | Q-SCH-2 | accepted (2026-11-18): aceptar (a). | 1: AC-SCH-010 | Bloquea sólo la carga por nombre. | — | `classic-dispatch` |
 | Q-SCH-4 | rejected (2026-11-18): rechazar (a) (alias deprecado). Elegido (b): sólo schedule_at_fixed_rate, como en 2.0.0. Autoriza la exclusión del alias `schedule` deprecado. | 2: AC-SCH-003, AC-SCH-004 | — | — | `classic-dispatch` |
 | Q-SCH-6 | accepted (2026-12-02): Opción (a): se rechaza ticks-per-wheel <= 0 durante la validación de la configuración, antes de construir la rueda o iniciar el hilo del temporizador.… | 1: AC-SCH-008.1 | — | — | `classic-dispatch` |
@@ -269,7 +271,7 @@
 
 ## P15 MBX-NUCLEO
 
-7 filas; 13 decisiones distintas en sus filas: 8 respondidas, 0 bloqueantes, 5 propuestas.
+7 filas; 15 decisiones distintas en sus filas: 10 respondidas, 0 bloqueantes, 5 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -280,6 +282,8 @@
 | Q-MBX-5 | accepted (2026-11-20): aceptar (a) con `Mutex<Vec>` invertido al drenar: la cola de mensajes de sistema es FIFO observable (más antiguo primero), con centinela de cierre y sin… | 2: AC-MBX-001, AC-MBX-002 | — | — | `classic-dispatch` |
 | Q-MBX-6 | accepted (2026-11-20): aceptar (b): pool de hilos propio, coherente con Q-X-4 (A); el turno de mailbox es un trabajo del pool; `throughput` y `throughput-deadline-time` son… | 5: AC-DSP-001, AC-DSP-002, AC-DSP-003, AC-DSP-023, AC-MBX-002 | Bloquea la implementación de AC-MBX-002 y AC-DSP-002/003 hasta decidir Q-X-4; el diseño del runner con reloj inyectable puede avanzar. | — | `classic-dispatch` |
 | Q-MBX-9 | accepted (2026-11-20): aceptar (B): estado del mailbox separado de las colas de sistema y de usuario (ADR-0001). No aprueba Q-MBX-1, Q-MBX-2, Q-MBX-3, Q-MBX-5 ni Q-MBX-6. | 2: AC-MBX-001, AC-MBX-002 | — | — | `classic-dispatch` |
+| Q-SCH-10 | accepted (2026-12-10): Se adopta (a): «Autorizo como Owner Q-SCH-10 opción (a) y Q-SCH-11 opción (a).» Se conserva la clasificación y propagación observables de Pekko de las… | 1: AC-DSP-001 | — | — | `classic-dispatch` |
+| Q-SCH-11 | accepted (2026-12-10): Se adopta (a): «Autorizo como Owner Q-SCH-10 opción (a) y Q-SCH-11 opción (a).» Se conserva la recuperación del hilo del timer de Pekko… | 1: AC-DSP-001 | — | — | `classic-dispatch` |
 | Q-X-4 | accepted_with_changes (2026-11-18): aceptar (A). virtualize y virtual-thread-start-number se aceptan y se ignoran con un warning. minimum-runnable sigue el default de 2.0.0 (-1). | 3: AC-CELL-013.1, AC-DSP-001, AC-MBX-001 | — | — | `transversal` |
 | Q-CELL-14 | propuesta | 1: AC-CELL-013.1 | — | — | `classic-cell` |
 | Q-DSP-5 | propuesta | 2: AC-DSP-003, AC-MBX-002 | — | — | `classic-dispatch` |
@@ -1224,4 +1228,4 @@ Una agrupación (estado `group`) no admite respuesta ni impide cerrar. Estas fil
 
 ## Totales
 
-Total de pares unidad–decisión: 667 (374 respondidas, 0 bloqueantes, 293 propuestas).
+Total de pares unidad–decisión: 671 (378 respondidas, 0 bloqueantes, 293 propuestas).

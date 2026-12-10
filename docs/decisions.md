@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 339 decisiones: 0 bloqueantes, 198 propuestas, 95 aceptadas, 43 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 341 decisiones: 0 bloqueantes, 198 propuestas, 97 aceptadas, 43 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -2971,6 +2971,28 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Unidades afectadas:** SCH
 - **Origen:** classic-dispatch
 - **Respuesta del Owner:** Se adopta (a): S-B0'b añade el close() acotado por scheduler.shutdown-timeout y un campo público en system::Settings, sujeto a análisis de compatibilidad. Se rechaza (c): la cláusula C1 (shutdown-timeout) no sale de AC-SCH-009 para mejorar métricas. S-B0'b termina antes de S-B1. (Owner (instrucción en la sesión), 2026-12-10)
+
+### Q-SCH-10 — Scheduler: clasificación de las excepciones de tareas internas en close() y en el hilo del timer (S-B0'c)
+
+- **Estado:** aceptada
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/LightArrayRevolverScheduler.scala:190-197 (close(): SchedulerException se ignora, InterruptedException y los fatales se propagan y abortan close(), NonFatal se loguea "exception while executing timer task"); actor/src/main/scala/org/apache/pekko/actor/LightArrayRevolverScheduler.scala:403-411 (hilo del timer, executeTask: InterruptedException re-interrumpe el hilo y cuenta como no ejecutada, NonFatal va a ec.reportFailure, un fatal sale de nextTick hacia :307-329). Rakka captura todo pánico en los dos caminos
+- **Alternativas:** (a) conservar la clasificación y la propagación observables de Pekko en cada camino, con un mapeo explícito a Throwable y pánicos de Rust; (b) ignorar SchedulerException donde aplique y seguir tras cualquier otro fallo; (c) mantener el catch-all actual como divergencia explícita
+- **Recomendación:** (a), recomendada por la revisión independiente de S-B0'a2. El Owner aprobó (a) en la sesión del 2026-12-10; aceptación registrada en docs/decisions/owner-decisions.tsv (2026-12-10). Sin implementar (S-B0'c)
+- **Filas afectadas:** AC-SCH-009,AC-SCH-008.3,AC-DSP-001
+- **Unidades afectadas:** SCH,DSP
+- **Origen:** classic-dispatch
+- **Respuesta del Owner:** Se adopta (a): «Autorizo como Owner Q-SCH-10 opción (a) y Q-SCH-11 opción (a).» Se conserva la clasificación y propagación observables de Pekko de las excepciones de tareas internas, distinguiendo close() (LightArrayRevolverScheduler.scala:190-197) de la ejecución en el hilo del timer (:403-411), con un mapeo explícito a Throwable y pánicos de Rust. Sin implementar (S-B0'c); no cierra ningún contrato. (Owner (instrucción en la sesión), 2026-12-10)
+
+### Q-SCH-11 — Scheduler: fallo y recuperación del hilo del timer
+
+- **Estado:** aceptada
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/LightArrayRevolverScheduler.scala:307-329: ante un Throwable loguea "exception on LARS’ timer thread"; si no está parado arranca otro hilo (log.info "starting new LARS thread") sobre la misma rueda; si no puede: log.error "LARS cannot start new thread, ship’s going down!", marca el scheduler parado y clearAll; si ya estaba parado completa stop() con clearAll. Rakka: un pánico termina el hilo sin log ni reinicio, se siguen aceptando tareas y close() convierte el join fallido en una lista vacía, perdiendo en silencio las TaskRunOnClose pendientes. EventStream no tiene canal Info
+- **Alternativas:** (a) conservar la recuperación de Pekko: estado de la rueda, logs, reinicio, clearAll con el scheduler parado y fallo del reinicio; (b) no reiniciar: informar el fallo, rechazar tareas nuevas y conservar las TaskRunOnClose pendientes para close(); (c) mantener el comportamiento actual como divergencia explícita
+- **Recomendación:** (a), recomendada por la revisión independiente de S-B0'a2. El Owner aprobó (a) en la sesión del 2026-12-10; aceptación registrada en docs/decisions/owner-decisions.tsv (2026-12-10). Depende de Q-SCH-10 (qué fallos matan el hilo). Sin implementar (AC-SCH-015)
+- **Filas afectadas:** AC-SCH-015,AC-SCH-009,AC-SCH-008.3,AC-DSP-001
+- **Unidades afectadas:** SCH,DSP
+- **Origen:** classic-dispatch
+- **Respuesta del Owner:** Se adopta (a): «Autorizo como Owner Q-SCH-10 opción (a) y Q-SCH-11 opción (a).» Se conserva la recuperación del hilo del timer de Pekko (LightArrayRevolverScheduler.scala:307-329): estado de la rueda, logs, reinicio, clearAll con el scheduler parado y fallo del reinicio. Sin implementar (slice de recuperación, AC-SCH-015); no cierra ningún contrato. (Owner (instrucción en la sesión), 2026-12-10)
 
 ### Q-SER-1 — Resolución de bindings y manifests sin jerarquía de clases JVM
 
