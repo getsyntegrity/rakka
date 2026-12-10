@@ -75,7 +75,7 @@ Filas: AC-DSP-023. Contratos y aserciones: `docs/inventory/contracts/classic-dis
 
 | Fila | Comportamiento | Equivalente Rust propuesto | Validación (fuente) | Decisiones |
 |---|---|---|---|---|
-| AC-DSP-001 | MessageDispatcher: attach/detach, inhabitants y apagado diferido… | `trait Dispatcher` con contador de habitantes; pool de hilos o runtime async | actor-tests/src/test/scala/org/apache/pekko/dispatch/DispatcherShutdownSpec.scala:32 ;… | Q-MBX-6, Q-X-4 |
+| AC-DSP-001 | MessageDispatcher: attach/detach, inhabitants y apagado diferido… | `trait Dispatcher` con contador de habitantes; pool de hilos o runtime async | actor-tests/src/test/scala/org/apache/pekko/dispatch/DispatcherShutdownSpec.scala:32 ;… | Q-DSP-10, Q-DSP-11, Q-MBX-6, Q-X-4 |
 | AC-DSP-002 | Dispatcher (event-based): registerForExecution con CAS a Scheduled y reintento… | `spawn` de tarea por mailbox con flag atómico | actor-tests/src/test/scala/org/apache/pekko/actor/dispatch/DispatcherActorSpec.scala:71,7… | Q-MBX-11, Q-MBX-6 |
 | AC-DSP-003 | throughput y throughput-deadline-time | parámetros del loop de mailbox | actor-tests/src/test/scala/org/apache/pekko/actor/dispatch/DispatcherActorSpec.scala:84,1… | Q-DSP-5, Q-MBX-6 |
 | AC-DSP-004 | Registro Dispatchers: lookup por id, hasDispatcher, alias (string) con… | `Dispatchers` con `DashMap<String, Arc<dyn Dispatcher>>` | actor-tests/src/test/scala/org/apache/pekko/actor/dispatch/DispatchersSpec.scala:162-235… | Q-CFG-31, Q-DSP-2, Q-DSP-4, Q-X-1 |
@@ -90,7 +90,7 @@ Filas: AC-DSP-023. Contratos y aserciones: `docs/inventory/contracts/classic-dis
 | AC-DSP-013 | AffinityPool executor (affinity-pool-executor) | pool propio con colas por hilo | derivada del código (ver bloque de contrato) | Q-DSP-1, Q-X-4 |
 | AC-DSP-014 | VirtualThreadExecutorConfigurator y virtualize (JDK 21) | N/A (equivalente natural: tareas async) | actor-tests/src/test/scala-jdk21-only/org/apache/pekko/dispatch/VirtualThreadPoolDispatch… | Q-DSP-1 |
 | AC-DSP-015 | MonitorableThreadFactory: nombres "<system>-<dispatcherId>-N", daemonic,… | `std::thread::Builder::name` | actor-tests/src/test/scala/org/apache/pekko/actor/dispatch/DispatchersSpec.scala:237-271 | - |
-| AC-DSP-016.1 | Dispatcher.execute: TaskInvocation, conteo de inhabitants y reportFailure | `Dispatcher::execute(Box<dyn FnOnce + Send>)` con catch_unwind y publicación de Error | actor-tests/src/test/scala/org/apache/pekko/actor/dispatch/ActorModelSpec.scala:284-310… | Q-DSP-3, Q-X-5 |
+| AC-DSP-016.1 | Dispatcher.execute: TaskInvocation, conteo de inhabitants y reportFailure | `Dispatcher::execute(Box<dyn FnOnce + Send>)` con catch_unwind y publicación de Error | actor-tests/src/test/scala/org/apache/pekko/actor/dispatch/ActorModelSpec.scala:284-310… | Q-DSP-10, Q-DSP-3, Q-X-5 |
 | AC-DSP-016.2 | BatchingExecutor: lotes de tareas anidadas, no-inline y reenvío ante bloqueo | lote opcional en thread_local con hook explícito de bloqueo (Q-DSP-7) | actor-tests/src/test/scala/org/apache/pekko/dispatch/ExecutionContextSpec.scala:71-97 ;… | Q-DSP-7 |
 | AC-DSP-017.1 | ExecutionContexts (fromExecutor, global) y SameThreadExecutionContext… | `InlineExecutor` (ejecución en línea con trampolín) | actor-tests/src/test/scala/org/apache/pekko/dispatch/ExecutionContextSpec.scala:52-69 ;… | Q-DSP-3 |
 | AC-DSP-017.2 | Futures / CompletionStages / japi (ayudantes Java de futuros) | `std::future`/`futures` sin API propia (propuesta de exclusión Q-DSP-3) | actor-tests/src/test/java/org/apache/pekko/dispatch/CompletionStagesTests.java:38-144 ;… | Q-DSP-3 |
