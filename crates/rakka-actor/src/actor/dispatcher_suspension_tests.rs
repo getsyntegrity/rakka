@@ -10,10 +10,10 @@ use super::*;
 use crate::actor::async_creation_tests::{
     Fixture, Idle, Log, RunsOnDemand, collect_errors, joined, recorded, wait_until,
 };
-use std::time::{Duration, Instant};
 use crate::dispatch::mailbox_status::MailboxStatus;
 use crate::dispatch::message_queue::MailboxType;
 use std::sync::atomic::AtomicBool;
+use std::time::{Duration, Instant};
 
 /// Logs `r:<text>` for each `&str` it receives.
 struct Recorder(Log);
