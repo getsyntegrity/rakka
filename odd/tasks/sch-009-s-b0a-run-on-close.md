@@ -17,7 +17,7 @@ S-B0'a1:
 
 S-B0'a2: worktree `rakka-wt-sch009-b0a2`, branch `slice/sch-009-run-on-close-b0a2`, base `71de4e67` (tree `73275202`, #722).
 The TA-TG design was not found in writing (archive, pending dir, Engram): the tests follow the Owner's brief of 2026-12-10.
-- [ ] R2 behavioural RED, all in `scheduler_tests.rs` (compile against the a1 API; external run):
+- [x] R2 behavioural RED, all in `scheduler_tests.rs` (compile against the a1 API; external run):
   - TA `close_runs_once_only_the_pending_run_on_close_tasks_of_the_wheel_and_of_the_queue`: the timer is held inside a
     send until `close()` unparks it, so one set is in the wheel and one in the queue; counts, cancel states, repeated close
   - TB `every_task_accepted_while_the_scheduler_closes_runs_and_then_200_are_refused` (A2): synchronised by the first
@@ -26,9 +26,14 @@ The TA-TG design was not found in writing (archive, pending dir, Engram): the te
     already passes (no RED claimed for it); the on-close part is RED
   - TD `failures_on_close_are_logged_by_the_system_and_the_next_tasks_still_run`: whole `ErrorEvent`s, causes included
   - TG `close_runs_its_tasks_on_the_caller_with_no_lock_held_and_refuses_what_they_schedule`
-- [ ] G2 `TimerTask::claim_if`, `close()` runs claimed run-on-close tasks with no lock held
-- [ ] Remove the test-only `expect(dead_code)` on `on_close` (mandatory: `close()` reads it) and the `not(test)` ones once
-  S-B1's shutdown action calls `schedule_task`
+- [ ] G2 `TimerTask::claim_if`, `close()` claims and runs the pending run-on-close tasks (wheel, then queue) on the caller with
+  no lock held, logging failures as `ActorSystemImpl(<name>)`; the test-only `expect(dead_code)` on `on_close` is removed (the
+  `not(test)` ones stay until S-B1's shutdown action calls `schedule_task`). Implemented in the G2 commit; open until the external GREEN run
+- Test review, no test changed. TD: the three tasks are pushed while the timer waits, and one `mem::take` moves them
+  together, so they sit in one bucket or all stay in the queue. The order asserted is FIFO inside one collection
+  (`AbstractNodeQueue`, `clearAll` polls), not a cross-bucket order. TB: acceptance happens under the lock that `close()`
+  sets `closed` under, and `close()` returns before the join, so accepted == executed holds for every interleaving. The run
+  only shows the interleaving it hit (383). TA fixes the split between wheel and queue deterministically
 
 ## Evidence
 
@@ -40,5 +45,7 @@ The TA-TG design was not found in writing (archive, pending dir, Engram): the te
 | REFACTOR | `27e39bd2` | `cfg_attr(test, expect(dead_code))` on `on_close` | done |
 | generate | `dff523af` | `s-b0a1-validate.sh generate` | FAILED: `check.py` exit 1, `upstream/pekko` not initialized; no commit made. The regeneration `f0da443a` was committed by hand, so its package checks were never observed. Evidence `evidence-a1-generate-20261210T210047Z` |
 | GREEN | `f0da443a` | `s-b0a1-validate.sh green` | tests (TE, TF once each), build, fmt, clippy exit 0. Evidence `evidence-a1-green-20261210T210321Z`. Package checks still missing (review F1) |
+| R2 | `c79d3a11` | `r2-red.sh` | 22 passed, 5 failed, each at its own assertion; verdict UNEXPECTED (classifier ERE `Err(Disconnected)` had unescaped parentheses). Evidence `rakka-pending-2026-12-10/sch009-b0a2/evidence-r2-20261210T220019Z`, unchanged; reconciled RED-AS-EXPECTED in `reconciliation-r2-20261210T220357Z` (no rerun) |
+| style | `9d4c40cf` | none: the `fmt.log` diff of R2, by hand | layout only |
 
 No contract changes status in S-B0'a1: AC-SCH-001, AC-SCH-009 and AC-DSP-001 stay partial; AC-SCH-014 stays pending.

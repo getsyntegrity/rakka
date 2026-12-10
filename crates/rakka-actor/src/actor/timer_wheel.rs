@@ -36,6 +36,19 @@ impl<T> TimerTask<T> {
         self.extract(TaskState::Executed)
     }
 
+    /// Q-SCH-8 (a): takes a pending value to run it only if `eligible` accepts it, in one step with `cancel`, so the two
+    /// exclude each other; anything else stays as it is.
+    pub(crate) fn claim_if(&self, eligible: impl FnOnce(&T) -> bool) -> Option<T> {
+        let mut state = self.0.lock().unwrap();
+        if !matches!(&*state, TaskState::Pending(value) if eligible(value)) {
+            return None;
+        }
+        match std::mem::replace(&mut *state, TaskState::Executed) {
+            TaskState::Pending(value) => Some(value),
+            _ => None,
+        }
+    }
+
     /// `cancel`: `Some` only for the call that cancelled it.
     pub(crate) fn cancel(&self) -> Option<T> {
         self.extract(TaskState::Cancelled)
