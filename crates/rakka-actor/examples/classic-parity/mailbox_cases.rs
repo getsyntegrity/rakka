@@ -1114,6 +1114,17 @@ impl Actor for InFlightWorker {
 /// for them but the 400 deliveries. A second overlapping turn would find the actor taken out of its cell (`with_actor`) and lose its
 /// message, so `received` and the order of each sender are what show a broken mailbox; the interleaving of senders is free.
 fn producers_race(settings: Settings) -> String {
+    producers_race_with(settings, send_fifty)
+}
+
+/// What each producer thread does once released: the case sends 50 messages; the seam lets a test make a producer fail.
+fn send_fifty(actor: &ActorRef, producer: usize) {
+    for i in 0..50 {
+        actor.tell(format!("{producer}:{i}"), None);
+    }
+}
+
+fn producers_race_with(settings: Settings, send: fn(&ActorRef, usize)) -> String {
     let system = ActorSystem::create_with_settings("mbx", settings).expect("system");
     let probe = Arc::new(InFlightProbe::default());
     let actor = system
@@ -1131,9 +1142,7 @@ fn producers_race(settings: Settings) -> String {
         let (actor, go) = (actor.clone(), go.clone());
         std::thread::spawn(move || {
             go.wait();
-            for i in 0..50 {
-                actor.tell(format!("{producer}:{i}"), None);
-            }
+            send(&actor, producer);
         });
     }
     wait_until(|| probe.log.lock().unwrap().len() >= 400);
@@ -1152,6 +1161,30 @@ fn producers_race(settings: Settings) -> String {
     );
     let _ = system.terminate().wait(Duration::from_secs(5));
     line
+}
+
+const PRODUCERS_ON_ONE_THREAD: &str =
+    "MBX-CC-01 eight producers on a one-thread pool: no loss, per-sender order, serial execution";
+const PRODUCERS_ON_THE_DEFAULT_DISPATCHER: &str =
+    "MBX-CC-01b eight producers on the default dispatcher: no loss, per-sender order, serial execution";
+
+fn one_thread() -> Settings {
+    Settings {
+        parallelism: 1,
+        ..Settings::default()
+    }
+}
+
+/// Only `MBX-CC-01` and `MBX-CC-01b`, as [`rust_lines`] prints them: one run of the concurrency cases without the rest of the family.
+#[allow(dead_code)] // read by tests/recorded_pekko.rs
+pub fn concurrency_lines() -> Vec<(String, String)> {
+    [
+        (PRODUCERS_ON_ONE_THREAD, producers_race(one_thread())),
+        (PRODUCERS_ON_THE_DEFAULT_DISPATCHER, producers_race(Settings::default())),
+    ]
+    .into_iter()
+    .map(|(id, result)| (id.to_owned(), format!("{id} -> {result}")))
+    .collect()
 }
 
 fn wait_until(condition: impl Fn() -> bool) {
@@ -2942,17 +2975,8 @@ pub fn rust_lines() -> Vec<(String, String)> {
             "MBX-SC-02 throughput-deadline-time ends the turn after a slow message",
             turn_interleaving(100, Duration::from_millis(30), "sleep-", 3),
         ),
-        (
-            "MBX-CC-01 eight producers on a one-thread pool: no loss, per-sender order, serial execution",
-            producers_race(Settings {
-                parallelism: 1,
-                ..Settings::default()
-            }),
-        ),
-        (
-            "MBX-CC-01b eight producers on the default dispatcher: no loss, per-sender order, serial execution",
-            producers_race(Settings::default()),
-        ),
+        (PRODUCERS_ON_ONE_THREAD, producers_race(one_thread())),
+        (PRODUCERS_ON_THE_DEFAULT_DISPATCHER, producers_race(Settings::default())),
         (
             "MBX-ID-01 two ids select their own queue and two actors with the same id keep separate queues",
             two_ids_select_their_queues_and_actors_keep_their_own(),
@@ -3105,4 +3129,23 @@ pub fn rust_lines() -> Vec<(String, String)> {
     .into_iter()
     .map(|(id, result)| (id.to_owned(), format!("{id} -> {result}")))
     .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A producer that panics after its 50 sends delivers everything, so only joining the producers can report it.
+    fn send_fifty_then_fail(actor: &ActorRef, producer: usize) {
+        send_fifty(actor, producer);
+        assert_ne!(producer, 7, "producer 7 fails after its 50 sends");
+    }
+
+    #[test]
+    fn a_producer_that_fails_is_reported() {
+        assert_eq!(
+            producers_race_with(Settings::default(), send_fifty_then_fail),
+            "received=400 maxInFlight=1 perSenderOrdered=true failedProducers=1"
+        );
+    }
 }
