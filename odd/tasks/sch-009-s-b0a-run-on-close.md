@@ -5,11 +5,19 @@ approved by the Owner on 2026-12-10; C1 (`shutdown-timeout`) stays in AC-SCH-009
 
 Tests in `crates/rakka-actor/src/actor/scheduler_tests.rs`, manual time, no sleeps. Deterministic runs are external.
 
+Split approved by the Owner on 2026-12-10: S-B0'a1 (internal tasks, TE, TF) and S-B0'a2 (run-on-close, Q-SCH-8).
+
+S-B0'a1:
 - [x] R1 compile RED: TE, TF against the missing `schedule_task`/`InternalTask`/`Scheduler::start(events)`
-- [ ] G1 `Job`, `InternalTask`, `schedule_task`, signed `enqueue`, inline `execute`; TE, TF green
-- [ ] R2 behavioural RED against G1: TA, TB, TC, TD, TG
+- [x] G1 `Job`, `InternalTask`, `schedule_task`, signed `enqueue`, inline `execute`; TE, TF green (after the E0509 fix)
+- [ ] REFACTOR: test-only `expect(dead_code)` on `InternalTask::on_close` (Clippy); focused GREEN with fmt and Clippy
+- [ ] Gate, independent review (standalone report), reviewer's mutants
+
+S-B0'a2 (not started):
+- [ ] R2 behavioural RED: TA, TB, TC, TD, TG
 - [ ] G2 `TimerTask::claim_if`, `close()` runs claimed run-on-close tasks with no lock held
-- [ ] REFACTOR, gates, independent review (standalone report), reviewer's mutants
+- [ ] Remove the test-only `expect(dead_code)` on `on_close` (mandatory: `close()` reads it) and the `not(test)` ones once
+  S-B1's shutdown action calls `schedule_task`
 
 ## Evidence
 
@@ -17,6 +25,7 @@ Tests in `crates/rakka-actor/src/actor/scheduler_tests.rs`, manual time, no slee
 |---|---|---|---|
 | R1 | `0e3201ad` | `cargo test -p rakka-actor --lib --no-run` | exit 101, 5 primary errors in `scheduler_tests.rs` (E0432, E0061, E0599 x3); accepted by the Owner. Evidence `rakka-pending-2026-12-10/sch009-b0a/evidence-r1-20261210T204244Z`; classifier false negative (note/help locations) reconciled in `reconciliation-r1-20261210T204449Z` |
 | G1 | `e3d4eb53` | `cargo test -p rakka-actor --lib -- actor::scheduler_tests actor::guardian_failure_tests` | NOT-GREEN: build and fmt exit 0; tests and clippy exit 101, both E0509 at `scheduler_tests.rs:613` (test moved fields out of `Throwable`, which implements `Drop`). Evidence `rakka-pending-2026-12-10/sch009-b0a/evidence-g1-20261210T204726Z` |
-| G1 fix | next commit | test-only: clone `class`/`message` at `scheduler_tests.rs:613`; production, `Throwable` and assertions unchanged | pending external GREEN (`g1b-green.sh`) |
+| G1b | `040ffe19` (tree `cd18ab19`) | `g1b-green.sh`: same tests, build, fmt, clippy | GREEN accepted by the Owner: 28 passed, TE and TF ok once each, build and fmt exit 0, 8/8 checksums; clippy exit 101, `on_close` never read in the test build. Evidence `rakka-pending-2026-12-10/sch009-b0a/evidence-g1b-20261210T205011Z` |
+| REFACTOR | next commit | `cfg_attr(test, expect(dead_code))` on `on_close` | pending external focused GREEN with fmt and Clippy |
 
-The Owner approved splitting S-B0'a into S-B0'a1 / S-B0'a2 on 2026-12-10.
+No contract changes status in S-B0'a1: AC-SCH-001, AC-SCH-009 and AC-DSP-001 stay partial; AC-SCH-014 stays pending.

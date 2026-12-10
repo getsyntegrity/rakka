@@ -105,6 +105,8 @@ pub(crate) struct InternalTask {
     /// `ec.reportFailure`: where a panic of `run` goes when it runs on time.
     pub(crate) report_failure: Box<dyn FnOnce(Throwable) + Send>,
     /// `Scheduler.TaskRunOnClose`: run by `close()` when still pending.
+    // Test-only: production is covered by the struct's expect; S-B0'a2's close() reads it and removes this.
+    #[cfg_attr(test, expect(dead_code, reason = "run-on-close of S-B0'a2"))]
     pub(crate) on_close: bool,
 }
 
