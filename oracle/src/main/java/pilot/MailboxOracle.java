@@ -1336,6 +1336,18 @@ final class MailboxOracle {
         return "received=" + e.log.size() + " maxInFlight=" + e.max.get() + " perSenderOrdered=" + ordered;
       }
     });
+    // as ActorModelSpec:312-345: a multi-thread pool, so a second turn could really overlap the first (CC-01 cannot: one thread)
+    run("MBX-CC-01b eight producers on the default dispatcher: no loss, per-sender order, serial execution", () -> {
+      try (Env e = new Env(5, "0ms")) {
+        ActorRef a = e.spawnOn("pekko.actor.default-dispatcher", "w"); CyclicBarrier go = new CyclicBarrier(8);
+        for (int p = 0; p < 8; p++) { int id = p; new Thread(() -> { try { go.await(); } catch (Exception x) { throw new RuntimeException(x); }
+            for (int i = 0; i < 50; i++) a.tell(id + ":" + i, ActorRef.noSender()); }).start(); }
+        awaitUntil(() -> e.log.size() == 400);
+        Map<String, Integer> next = new HashMap<>(); boolean ordered = true;
+        for (String s : e.log) { String[] kv = s.substring(2).split(":"); int n = next.merge(kv[0], 1, Integer::sum) - 1; ordered &= n == Integer.parseInt(kv[1]); }
+        return "received=" + e.log.size() + " maxInFlight=" + e.max.get() + " perSenderOrdered=" + ordered;
+      }
+    });
     run("MBX-CC-02 message enqueued at the last empty dequeue of a turn is not stranded", () -> {
       try (Env e = new Env(5, "0ms")) {
         AtomicReference<ActorRef> ref = new AtomicReference<>(); AtomicBoolean fired = new AtomicBoolean(), delivered = new AtomicBoolean();
