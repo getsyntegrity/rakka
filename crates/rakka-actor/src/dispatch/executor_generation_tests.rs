@@ -109,7 +109,11 @@ fn shutdown_replaces_the_executor_by_one_created_at_its_next_use() {
     let dispatcher = generations.dispatcher();
     assert_eq!(dispatcher.run(task()), Ok(()));
     dispatcher.shutdown();
-    assert_eq!(generations.seen(), [(1, true)], "the replacement is not created yet");
+    assert_eq!(
+        generations.seen(),
+        [(1, true)],
+        "the replacement is not created yet"
+    );
     assert_eq!(dispatcher.run(task()), Ok(()));
     assert_eq!(generations.seen(), [(1, true), (1, false)]);
 }
