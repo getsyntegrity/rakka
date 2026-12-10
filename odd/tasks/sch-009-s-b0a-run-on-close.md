@@ -26,11 +26,15 @@ The TA-TG design was not found in writing (archive, pending dir, Engram): the te
     already passes (no RED claimed for it); the on-close part is RED
   - TD `failures_on_close_are_logged_by_the_system_and_the_next_tasks_still_run`: whole `ErrorEvent`s, causes included
   - TG `close_runs_its_tasks_on_the_caller_with_no_lock_held_and_refuses_what_they_schedule`
-- [ ] G2 `TimerTask::claim_if`, `close()` claims and runs the pending run-on-close tasks (wheel, then queue) on the caller with
+- [x] G2 `TimerTask::claim_if`, `close()` claims and runs the pending run-on-close tasks (wheel, then queue) on the caller with
   no lock held, logging failures as `ActorSystemImpl(<name>)`; the test-only `expect(dead_code)` on `on_close` is removed (the
   `not(test)` ones on `Job::Run` and `schedule_task` stay until S-B1's shutdown action calls `schedule_task`; the one on
-  `InternalTask` goes, because `close()` now reads it in the non-test build). Implemented in G2, corrected in G2b; open until
-  the external G2b GREEN run
+  `InternalTask` goes, because `close()` now reads it in the non-test build). Implemented in G2, corrected in G2b; external G2b
+  GREEN observed (see Evidence)
+- [x] REFACTOR: none needed. The diff is minimal (`claim_if`, `close()`, `run_timer` returns `clearAll`) and green; no
+  production change made only to show a refactor phase
+- [ ] Package generation and checks (`s-b0a2-validate.sh docs`), gate, independent review
+  (`rakka-pending-2026-12-10/sch009-b0a2/s-b0a2-review-brief.md`, standalone report), reviewer's mutants
 - Test review, no test changed. TD: the three tasks are pushed while the timer waits, and one `mem::take` moves them
   together, so they sit in one bucket or all stay in the queue. The order asserted is FIFO inside one collection
   (`AbstractNodeQueue`, `clearAll` polls), not a cross-bucket order. TB: acceptance happens under the lock that `close()`
@@ -50,6 +54,8 @@ The TA-TG design was not found in writing (archive, pending dir, Engram): the te
 | R2 | `c79d3a11` | `r2-red.sh` | 22 passed, 5 failed, each at its own assertion; verdict UNEXPECTED (classifier ERE `Err(Disconnected)` had unescaped parentheses). Evidence `rakka-pending-2026-12-10/sch009-b0a2/evidence-r2-20261210T220019Z`, unchanged; reconciled RED-AS-EXPECTED in `reconciliation-r2-20261210T220357Z` (no rerun) |
 | style | `9d4c40cf` | none: the `fmt.log` diff of R2, by hand | layout only |
 | G2 | `19708136` (tree `61b667e0`) | `g2-green.sh` | NOT-GREEN, only fmt and clippy: build and tests exit 0, 34 passed and TA–TG ok once each, 10/10 checksums. fmt exit 1: the `run_timer` signature at `scheduler.rs:527` fits on one line. clippy exit 101: unfulfilled `expect(dead_code)` at `scheduler.rs:102` (`InternalTask`, whose fields `close()` now matches and reads outside tests). Evidence `rakka-pending-2026-12-10/sch009-b0a2/evidence-g2-20261210T220539Z`, unchanged |
-| G2b | see `git log` | `g2b-green.sh`: same criteria as G2, separate evidence directory | pending external run. The diff removes that one expect and applies the fmt diff verbatim. No test or behaviour change |
+| G2b | `1b37343a` (tree `739fcb8a`) | `g2b-green.sh`: same criteria as G2, separate evidence directory | GREEN: fmt, build, tests, clippy exit 0 (1, 4, 0, 2 s); 34 passed, 0 failed, TA–TG ok once each; clean tree; 9/9 checksums verified. The diff removes that one expect and applies the fmt diff verbatim. No test or behaviour change. Evidence `rakka-pending-2026-12-10/sch009-b0a2/evidence-g2b-20261210T220826Z` |
 
 No contract changes status in S-B0'a1: AC-SCH-001, AC-SCH-009 and AC-DSP-001 stay partial; AC-SCH-014 stays pending.
+S-B0'a2 records C2–C5 evidence in the AC-SCH-009 note; C1 (`shutdown-timeout`) stays open for S-B0'b, so the row stays partial.
+No parity or acceptance is claimed before independent review and certification. Q-SCH-8 and Q-SCH-9 unchanged.
