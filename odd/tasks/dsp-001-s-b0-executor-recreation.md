@@ -2,7 +2,7 @@
 
 - Base: `74050b315c3c02c2eddebbfc7701356802ea757e` (#720). Pekko pin: `9fbd2283b1cf701c90a1223bf621942c191db61f`.
 - Worktree `rakka-wt-dsp1-b0`, branch `slice/dsp-001-executor-recreation-b0` (local only).
-- Limit: 400 cumulative changed lines. No public API.
+- Limit: 650 cumulative changed lines, generated artifacts included (one-time Owner exception for S-B0). No public API.
 - Owner order (2026-12-10): S-B0 recreation, then S-B0' scheduler run-on-close task, then S-B1 deferred shutdown, then S-B2
   AC-DSP-016.1, then closure.
 - The S-B1 discovery record stays uncommitted in this worktree. Archived copy, sha256 `34dc347e…`:
@@ -64,7 +64,6 @@
   - Deferred shutdown (S-B1).
   - Scheduler tasks (S-B0').
   - Task inhabitants and the `executeTask` retry (AC-DSP-016.1).
-  - Thread-name continuity.
   - Removing the termination shutdowns (Q-DSP-10).
 
 **Independence.** The only production caller of `shutdown` today is termination. Under Q-DSP-10 (a), nothing observable changes until
@@ -94,6 +93,26 @@ S-B1 calls the reusable `shutdown`.
 ## Checklist
 
 - [x] Base and pin verified; worktree and branch renamed; S-B1 record preserved.
-- [ ] R1a and R1b committed; external RED observed by the Owner.
-- [ ] Q-DSP-10 and Q-DSP-11 answered. External `tools/package/generate.py` regenerates `register.tsv` from the new proposed rows.
-- [ ] GREEN, independent review, reviewer mutants, external PR gate, inventory reconciliation.
+- [x] R1a and R1b' committed; external RED certified PASS by the Owner (R1a behavioral exit 101; R1b' only E0599 `with_factory`).
+- [x] Q-DSP-10 (a) and Q-DSP-11 (a) accepted by the Owner, 2026-12-10, as temporary integration decisions; recorded in
+  `owner-decisions.tsv`. `register.tsv` regeneration is external.
+- [x] Owner exception: up to 650 cumulative lines for S-B0 only, generated artifacts included; no split.
+- [ ] GREEN (external), independent review, reviewer mutants, external PR gate.
+
+## GREEN
+
+- `Dispatcher` holds a factory and a `Generation` under a mutex. The lock covers creating a generation and swapping it out, never a
+  submission. `shutdown_for_good` (termination, Q-DSP-10 (a)) marks the generation as the last; none is created after it.
+- Thread names: one counter for every generation, as Pekko's `MonitorableThreadFactory` (`ThreadPoolBuilder.scala:240-251`).
+  Pre-existing, not changed here: the default dispatcher counts from 0 and Pekko from 1; the internal dispatcher is named
+  `<system>-internal-pekko.actor.default-dispatcher-N`, Pekko `<system>-pekko.actor.internal-dispatcher-N`.
+- Tests added with the GREEN, without a historical RED (the code was written with them): retry after a failed creation, the race
+  with `shutdown_for_good` (stress and forced order), shutdown failure propagation, thread-name continuity. Their sensitivity is shown by reviewer-selectable mutants.
+- **Shutdown failure.** Pekko's `shutdown` swaps first, then `es.shutdown()` forces the old `lazy val`, so a failed creation of
+  an unused generation is thrown after the replacement. `Dispatcher::shutdown` returns that `io::Error` the same way. No production
+  caller yet: S-B1's `shutdownAction` must report it (`reportFailure`), as Pekko's scheduler does.
+- **Concurrency evidence.** Deterministic: `a_reusable_shutdown_after_the_definitive_one_creates_no_generation` forces reusable →
+  definitive → reusable inside a submission through the existing `before_run` hook (kills "reusable ignores `last`" and "definitive
+  does not set `last`"). Not forceable without a timed wait: creating the unused generation under the lock; only the stress test
+  covers it. The reviewer judges mutation sensitivity and residual race risk.
+- Thread-name differences listed above predate this slice: recorded as limitations, not approved.

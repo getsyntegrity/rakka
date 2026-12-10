@@ -7,7 +7,7 @@ use crate::dispatch::turn::TurnPolicy;
 use crate::util::clock::Clock;
 use std::collections::VecDeque;
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::sync::atomic::AtomicI64;
+use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
 
@@ -267,8 +267,22 @@ impl Executor for ThreadPool {
     }
 }
 
+/// Makes the executor of each generation (`ExecutorServiceFactory.createExecutorService`).
+type ExecutorFactory = Box<dyn Fn() -> std::io::Result<Arc<dyn Executor>> + Send + Sync>;
+
+/// The current executor generation (`executorServiceDelegate`, `Dispatcher.scala:52-63`).
+struct Generation {
+    /// `None` until the first use of this generation creates it (the `lazy val executor`).
+    executor: Option<Arc<dyn Executor>>,
+    /// No generation follows this one: `shutdown` leaves it, shut down, in place. True from the start for one injected executor,
+    /// and after `shutdown_for_good`.
+    last: bool,
+}
+
 pub(crate) struct Dispatcher {
-    executor: Arc<dyn Executor>,
+    /// `None` for one injected executor, which has no next generation.
+    factory: Option<ExecutorFactory>,
+    generation: Mutex<Generation>,
     /// `throughput` and `throughput-deadline-time` of this dispatcher: what its mailboxes may do in one turn.
     turn_policy: TurnPolicy,
     /// `System.nanoTime` in Pekko; injected so that tests can move it by hand.
@@ -289,17 +303,55 @@ impl Dispatcher {
         turn_policy: TurnPolicy,
         clock: Arc<dyn Clock>,
     ) -> std::io::Result<Arc<Dispatcher>> {
-        let pool = ThreadPool::start_spawning(system_name, parallelism, spawn_worker)?;
-        Ok(Self::with_executor(Arc::new(pool), turn_policy, clock))
+        let (system_name, numbers) = (system_name.to_owned(), AtomicUsize::new(0));
+        let pool = move || -> std::io::Result<Arc<dyn Executor>> {
+            let pool = ThreadPool::start_spawning(&system_name, parallelism, |thread, work| {
+                // one counter for every generation, as they share one `MonitorableThreadFactory` (`ThreadPoolBuilder.scala:240-251`)
+                let number = numbers.fetch_add(1, Ordering::Relaxed);
+                let name = format!("{system_name}-pekko.actor.default-dispatcher-{number}");
+                spawn_worker(thread.name(name), work)
+            })?;
+            Ok(Arc::new(pool))
+        };
+        let dispatcher = Self::with_factory(pool, turn_policy, clock);
+        // Q-DSP-11 (a): the first generation is created with the dispatcher, so that missing threads fail its creation
+        dispatcher.first_generation()?;
+        Ok(dispatcher)
     }
 
+    /// Creates the first generation now. Q-DSP-11 (a): only the generations after a `shutdown` are created at their first use.
+    pub(crate) fn first_generation(&self) -> std::io::Result<()> {
+        self.executor().map(drop)
+    }
+
+    /// One executor for the whole life of the dispatcher: once shut down it refuses everything that follows.
     pub fn with_executor(
         executor: Arc<dyn Executor>,
         turn_policy: TurnPolicy,
         clock: Arc<dyn Clock>,
     ) -> Arc<Dispatcher> {
+        Self::new(None, Some(executor), turn_policy, clock)
+    }
+
+    /// A new executor from `factory` at the first use after each `shutdown`; no generation is created here.
+    pub(crate) fn with_factory(
+        factory: impl Fn() -> std::io::Result<Arc<dyn Executor>> + Send + Sync + 'static,
+        turn_policy: TurnPolicy,
+        clock: Arc<dyn Clock>,
+    ) -> Arc<Dispatcher> {
+        Self::new(Some(Box::new(factory)), None, turn_policy, clock)
+    }
+
+    fn new(
+        factory: Option<ExecutorFactory>,
+        executor: Option<Arc<dyn Executor>>,
+        turn_policy: TurnPolicy,
+        clock: Arc<dyn Clock>,
+    ) -> Arc<Dispatcher> {
+        let last = factory.is_none();
         Arc::new(Dispatcher {
-            executor,
+            factory,
+            generation: Mutex::new(Generation { executor, last }),
             turn_policy,
             clock,
             inhabitants: AtomicI64::new(0),
@@ -327,24 +379,72 @@ impl Dispatcher {
         self.clock.clone()
     }
 
-    /// `executorService.execute(mbox)`.
+    /// The executor of the current generation, created now if this is its first use (the `lazy val` initialiser: one creation under
+    /// concurrent first uses). A creation that fails leaves the generation uncreated, so the next use retries.
+    fn executor(&self) -> std::io::Result<Arc<dyn Executor>> {
+        let mut generation = self.generation.lock().unwrap();
+        if let Some(executor) = &generation.executor {
+            return Ok(executor.clone());
+        }
+        let factory = self.factory.as_ref().filter(|_| !generation.last);
+        let factory = factory.ok_or_else(|| std::io::Error::other("shut down for good"))?;
+        let executor = factory()?;
+        generation.executor = Some(executor.clone());
+        Ok(executor)
+    }
+
+    /// `executorService.execute(mbox)`. The lock is released before the executor is called: a generation replaced meanwhile refuses.
     pub fn execute(&self, cell: Arc<ActorCell>) -> Result<(), Rejected> {
-        self.executor.execute(cell)
+        self.executor().map_err(|_| Rejected)?.execute(cell)
     }
 
     /// Runs a task on the pool.
     pub fn run(&self, task: Task) -> Result<(), Rejected> {
-        self.executor.run(task)
+        self.executor().map_err(|_| Rejected)?.run(task)
     }
 
-    /// Lets the worker threads exit once the queued runs are done.
-    pub fn shutdown(&self) {
-        self.executor.shutdown();
+    /// `shutdown` (`Dispatcher.scala:135-139`): puts an uncreated generation in place of the current one, then shuts the replaced
+    /// one down. One injected executor is only shut down.
+    pub fn shutdown(&self) -> std::io::Result<()> {
+        let replaced = {
+            let mut generation = self.generation.lock().unwrap();
+            if generation.last {
+                generation.executor.clone()
+            } else {
+                // `es.shutdown()` is `executor.shutdown()` (`ThreadPoolBuilder.scala:281`): a generation never used is created to be
+                // shut down, and a failed creation is thrown after the replacement. Under the lock, so that none is created once
+                // `shutdown_for_good` has taken it.
+                match generation.executor.take() {
+                    Some(executor) => Some(executor),
+                    None => self.factory.as_ref().map(|factory| factory()).transpose()?,
+                }
+            }
+        };
+        if let Some(executor) = replaced {
+            executor.shutdown();
+        }
+        Ok(())
     }
 
+    /// Shuts the current generation down and lets no other follow. Q-DSP-10 (a): the shutdowns at termination stay definitive until
+    /// S-B2 replaces them by Pekko's deferred `shutdownAction`.
+    pub(crate) fn shutdown_for_good(&self) {
+        let current = {
+            let mut generation = self.generation.lock().unwrap();
+            generation.last = true;
+            generation.executor.clone()
+        };
+        if let Some(executor) = current {
+            executor.shutdown();
+        }
+    }
+
+    /// Whether the current generation is shut down; an uncreated one is not, unless none can follow.
     #[cfg(test)]
     pub(crate) fn is_shut_down(&self) -> bool {
-        self.executor.is_shut_down()
+        let generation = self.generation.lock().unwrap();
+        let executor = generation.executor.as_ref();
+        executor.map_or(generation.last, |executor| executor.is_shut_down())
     }
 }
 
@@ -363,8 +463,8 @@ mod tests {
             Arc::new(NanoClock),
         )
         .expect("worker threads");
-        d.shutdown();
-        d.shutdown();
+        d.shutdown().expect("nothing to create");
+        d.shutdown().expect("an unused generation is created");
     }
 }
 

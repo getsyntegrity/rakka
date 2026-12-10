@@ -367,7 +367,7 @@ impl BubbleWalker {
     #[cfg(test)]
     pub(crate) fn shut_down_dispatchers(&self) {
         for d in &self.dispatchers {
-            d.shutdown();
+            d.shutdown_for_good();
         }
     }
 }
@@ -422,7 +422,7 @@ impl InternalActorRef for BubbleWalker {
         let callbacks = self.callbacks.get();
         for d in &self.dispatchers {
             if !callbacks.is_some_and(|c| c.shuts_down(d)) {
-                d.shutdown();
+                d.shutdown_for_good();
             }
         }
     }
