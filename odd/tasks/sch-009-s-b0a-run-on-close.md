@@ -15,8 +15,17 @@ S-B0'a1:
   flag a run. Test-only, no RED claimed: sensitivity comes only from external mutants m7, m8. F5: no stale wording
 - [ ] Gate, independent review (standalone report), reviewer's mutants
 
-S-B0'a2 (not started):
-- [ ] R2 behavioural RED: TA, TB, TC, TD, TG
+S-B0'a2: worktree `rakka-wt-sch009-b0a2`, branch `slice/sch-009-run-on-close-b0a2`, base `71de4e67` (tree `73275202`, #722).
+The TA-TG design was not found in writing (archive, pending dir, Engram): the tests follow the Owner's brief of 2026-12-10.
+- [ ] R2 behavioural RED, all in `scheduler_tests.rs` (compile against the a1 API; external run):
+  - TA `close_runs_once_only_the_pending_run_on_close_tasks_of_the_wheel_and_of_the_queue`: the timer is held inside a
+    send until `close()` unparks it, so one set is in the wheel and one in the queue; counts, cancel states, repeated close
+  - TB `every_task_accepted_while_the_scheduler_closes_runs_and_then_200_are_refused` (A2): synchronised by the first
+    acceptance, the return of `close()` and the submitter's join, which needs 200 refusals
+  - TC `a_task_cancelling_itself_while_it_runs_on_time_or_on_close_is_told_false`: the on-time part is a guard that
+    already passes (no RED claimed for it); the on-close part is RED
+  - TD `failures_on_close_are_logged_by_the_system_and_the_next_tasks_still_run`: whole `ErrorEvent`s, causes included
+  - TG `close_runs_its_tasks_on_the_caller_with_no_lock_held_and_refuses_what_they_schedule`
 - [ ] G2 `TimerTask::claim_if`, `close()` runs claimed run-on-close tasks with no lock held
 - [ ] Remove the test-only `expect(dead_code)` on `on_close` (mandatory: `close()` reads it) and the `not(test)` ones once
   S-B1's shutdown action calls `schedule_task`
