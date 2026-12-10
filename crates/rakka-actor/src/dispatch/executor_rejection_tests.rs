@@ -486,6 +486,10 @@ fn an_attach_rejected_twice_fails_the_supervisor_and_the_new_actor_never_starts(
         fixture.executor.rejections_left()
     );
     assert_eq!(observed, recorded("MBX-RJ-05"));
+    // `attach` registers before it submits and nothing undoes it (`AbstractDispatcher.scala:196-199`, AC-DSP-001)
+    let calls = fixture.system.0.dispatcher.calls.lock().unwrap().clone();
+    let registers = calls.iter().filter(|call| *call == "register a").count();
+    assert_eq!(registers, 1, "the rejected start keeps its registration");
 }
 
 /// The same rejection seen as the root guardian sees it (`MBX-RJ-08`, printed with `log.error` published): `/user` is logged and stopped,

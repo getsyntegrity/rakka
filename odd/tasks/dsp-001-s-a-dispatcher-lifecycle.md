@@ -16,11 +16,22 @@ inhabitants!")`), `:196-206` (`attach` = `register` then `registerForExecution`;
 
 ## Plan
 
-- [ ] R1a (behavioral RED, compiles at base): `dispatcher_suspension_tests.rs` asserts `register`/`unregister` calls through the actor
+- [x] R1a (behavioral RED, compiles at base): `dispatcher_suspension_tests.rs` asserts `register`/`unregister` calls through the actor
   (A1, double stop, failed creation, wait-for-child, guardians at system shutdown). Expected: compiles; these 5 tests fail on
   `registers`/`unregisters` = 0
-- [ ] R1b (API RED): inhabitants accounting and negative-inhabitants corruption on a dispatcher of their own. Expected: E0599 on
+- [x] R1b (API RED): inhabitants accounting and negative-inhabitants corruption on a dispatcher of their own. Expected: E0599 on
   `register`/`unregister`/`inhabitants` (no such methods; same RED form as slice 1, abfab117)
+- RED certified externally by the Owner (2026-12-10): R1a 756ad765726ade10d6dafd5ca87eaf190a478c74 and R1b
+  dd84cc2ad47b53b3d2656cbf8ca2b88f9783fdf9, RESULT PASS, exit 0: both compiled independently (one build directory each), the five
+  behavioral failures and the E0599 failures as expected, fmt passed on both. Evidence:
+  `rakka-evidence-archive/dsp1-s-a-dd84cc2ad47b53b3d2656cbf8ca2b88f9783fdf9/R1-20261210T115851Z`.
+- [ ] R1c (behavioral RED, rejected start): `an_attach_rejected_twice_fails_the_supervisor_and_the_new_actor_never_starts` also asserts
+  that `a` was registered once (Pekko `attach` registers before `registerForExecution`, nothing undoes it). Expected on R1c: MBX-RJ-05
+  still equal, then fails on `registers` = 0. Certified by the GREEN script before GREEN is accepted.
+- emergency_stop (evaluated, no new test): it detaches only through `finish_terminate` (`cell.rs:977`), the same call that R1a covers
+  through `terminate` and `handle_child_terminated`; GREEN adds no code of its own on that path. An in-crate trigger needs the
+  pathological queue of `tests/classic_emergency_stop.rs` (~60 lines), and that test is public-API only (cannot see `calls`). Residual
+  risk, reported to the Owner.
 - [ ] GREEN: `Dispatcher { inhabitants: AtomicI64 }`, `inhabitants()`, `add_inhabitants` (report + throw on < 0), `register`,
   `unregister` (-1, then `detach_mailbox`); `ActorCell::start` registers before `register_for_execution`; `finish_terminate` detaches
   through `unregister`
