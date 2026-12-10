@@ -99,7 +99,6 @@ enum Job {
 }
 
 /// A `Runnable` scheduled by the system itself on the inline `ExecutionContext` of `scheduleShutdownAction`.
-#[cfg_attr(not(test), expect(dead_code, reason = "shutdownAction of S-B1"))]
 pub(crate) struct InternalTask {
     pub(crate) run: Task,
     /// `ec.reportFailure`: where a panic of `run` goes when it runs on time.
@@ -527,11 +526,7 @@ fn too_far(delay_nanos: i64, tick_nanos: i64) -> ActorError {
 }
 
 /// The timer thread (`nextTick`).
-fn run_timer(
-    queue: &Mutex<Queue>,
-    dispatcher: &Dispatcher,
-    hooks: &TimerHooks,
-) -> Vec<Entry<Job>> {
+fn run_timer(queue: &Mutex<Queue>, dispatcher: &Dispatcher, hooks: &TimerHooks) -> Vec<Entry<Job>> {
     let clock = &*hooks.clock;
     let mut wheel = Wheel::new(
         clock.current_time(),
