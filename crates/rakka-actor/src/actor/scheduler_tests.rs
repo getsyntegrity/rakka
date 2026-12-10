@@ -2,19 +2,24 @@
 //! The one-shot `withScheduler` cases of `SchedulerSpec` (AC-SCH-008.3 A1-A5): the test moves the clock and answers every wait.
 //! Substituted: the dispatcher (`localEC`, on the timer thread) and the receiver (`TestProbe`); not in the last, real one.
 
-use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
+use std::panic::{AssertUnwindSafe, catch_unwind, panic_any};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use crate::actor::actor_ref::{ActorRef, InternalActorRef};
+use crate::actor::errors::{ActorError, ErrorClass};
+use crate::actor::fault::Throwable;
+use crate::actor::guardian_failure_tests::{ErrorRecorder, record_errors_on};
 use crate::actor::props::{Actor, ActorContext, AnyMessage, Props};
-use crate::actor::scheduler::{Cancellable, Scheduler, TimerHooks, Waiter};
+use crate::actor::scheduler::{Cancellable, InternalTask, Scheduler, TimerHooks, Waiter};
 use crate::actor::system::{ActorSystem, Settings};
 use crate::actor::{ActorPath, Address};
 use crate::dispatch::dispatcher::{Dispatcher, Executor, Rejected, Task};
 use crate::dispatch::sysmsg::SystemMessage;
 use crate::dispatch::turn::TurnPolicy;
+use crate::event::EventStream;
 use crate::util::clock::Clock;
 
 const WAIT: Duration = Duration::from_secs(5);
@@ -92,8 +97,8 @@ impl Driver {
     }
 }
 
-/// `localEC`.
-struct OnTheTimerThread;
+/// `localEC`, counting the tasks it is given.
+struct OnTheTimerThread(Arc<AtomicUsize>);
 
 impl Executor for OnTheTimerThread {
     fn execute(&self, _cell: Arc<crate::actor::cell::ActorCell>) -> Result<(), Rejected> {
@@ -101,6 +106,7 @@ impl Executor for OnTheTimerThread {
     }
 
     fn run(&self, task: Task) -> Result<(), Rejected> {
+        self.0.fetch_add(1, Ordering::SeqCst);
         task();
         Ok(())
     }
@@ -139,11 +145,13 @@ impl InternalActorRef for ProbeRef {
 
 /// `withScheduler`: a scheduler on manual time whose timer has asked for its first wait.
 struct Fixture {
-    scheduler: Scheduler,
+    scheduler: Arc<Scheduler>,
     driver: Driver,
     target: ActorRef,
     received: Receiver<String>,
     probe: Arc<ProbeControl>,
+    errors: Arc<ErrorRecorder>,
+    dispatched: Arc<AtomicUsize>,
 }
 
 impl Fixture {
@@ -156,14 +164,18 @@ impl Fixture {
         let (driver, time) = Driver::new(start);
         let clock: Arc<dyn Clock> = time.clone();
         let turns = TurnPolicy::new(1, Duration::ZERO);
-        let dispatcher = Dispatcher::with_executor(Arc::new(OnTheTimerThread), turns, clock);
+        let dispatched = Arc::new(AtomicUsize::new(0));
+        let executor = Arc::new(OnTheTimerThread(dispatched.clone()));
+        let dispatcher = Dispatcher::with_executor(executor, turns, clock);
+        let events = EventStream::new();
+        let errors = record_errors_on(&events);
         let hooks = TimerHooks {
             start_tick,
             ticks_per_wheel,
             tick_nanos: nanos(tick),
             ..TimerHooks::new(time.clone(), time)
         };
-        let scheduler = Scheduler::start("manual", dispatcher, hooks);
+        let scheduler = Arc::new(Scheduler::start("manual", dispatcher, events, hooks));
         let (tx, received) = channel();
         let path = ActorPath::root(Address::local("pekko", "manual")).new_child("probe", 0);
         let probe = Arc::new(ProbeControl::default());
@@ -175,6 +187,8 @@ impl Fixture {
             target,
             received,
             probe,
+            errors,
+            dispatched,
         }
     }
 
@@ -227,6 +241,11 @@ impl Fixture {
         self.scheduler
             .schedule_once(delay, target, text, None)
             .unwrap();
+    }
+
+    /// `schedule_task`, which must be accepted.
+    fn schedule_task(&self, delay_nanos: i64, task: InternalTask) -> Cancellable {
+        self.scheduler.schedule_task(delay_nanos, task).unwrap()
     }
 
     /// Exactly what reached the probe before the wait the timer is in now.
@@ -545,4 +564,87 @@ fn the_longest_delay_is_int_max_ticks_of_the_configured_tick_duration() {
         error.message(),
         "Task scheduled with [2147484] seconds delay, which is too far in future, maximum delay is [2147482] seconds"
     );
+}
+
+/// An internal task whose failure on time is sent to `reported`.
+fn task(
+    on_close: bool,
+    body: impl FnOnce() + Send + 'static,
+    reported: &Sender<Throwable>,
+) -> InternalTask {
+    let reported = reported.clone();
+    InternalTask {
+        run: Box::new(body),
+        report_failure: Box::new(move |cause| reported.send(cause).unwrap()),
+        on_close,
+    }
+}
+
+/// The class and text of a refusal.
+fn refusal(result: Result<Cancellable, ActorError>) -> Option<(ErrorClass, String)> {
+    let error = result.err()?;
+    Some((error.class(), error.message().to_owned()))
+}
+
+const SHUT_DOWN: &str = "cannot enqueue after timer shutdown";
+
+fn thread_name() -> Option<String> {
+    std::thread::current().name().map(str::to_owned)
+}
+
+#[test]
+fn a_due_internal_task_runs_on_the_timer_thread_and_reports_its_own_failure() {
+    // `LightArrayRevolverScheduler.scala:403-411`, `AbstractDispatcher.scala:247-250`
+    let fixture = Fixture::new(0, 0, 32);
+    let (reported, failures) = channel();
+    let (ran_on, ran) = channel();
+    let first: Task = Box::new(move || ran_on.send(thread_name()).unwrap());
+    let late = Throwable::new("java.lang.Error", Some("late"));
+    let fails: Task = Box::new(move || panic_any(late));
+    let later = Arc::new(AtomicBool::new(false));
+    let flag = later.clone();
+    let last: Task = Box::new(move || flag.store(true, Ordering::SeqCst));
+    for (ticks, body) in [(1, first), (2, fails), (3, last)] {
+        let internal = task(ticks == 1, body, &reported);
+        fixture.schedule_task(nanos(STEP * ticks), internal);
+    }
+    fixture.expect_ticks(&[0; 8]);
+    assert_eq!(ran.try_recv(), Ok(Some("manual-scheduler-1".to_owned())));
+    let cause = failures.try_recv().map(|c| (c.class, c.message));
+    assert_eq!(cause, Ok(("java.lang.Error".into(), Some("late".into()))));
+    assert!(later.load(Ordering::SeqCst), "runs after a failure");
+    assert!(fixture.errors.errors.lock().unwrap().is_empty());
+    assert_eq!(fixture.dispatched.load(Ordering::SeqCst), 0);
+}
+
+#[test]
+fn a_delay_of_zero_or_less_runs_on_the_caller_and_a_closed_scheduler_refuses_every_delay() {
+    // `LightArrayRevolverScheduler.scala:181-186,223-226,256-265`
+    let mut fixture = Fixture::new(0, 0, 32);
+    let (reported, failures) = channel();
+    let minus_one_ms = -nanos(Duration::from_millis(1));
+    for delay in [0, minus_one_ms] {
+        let (ran_on, ran) = channel();
+        let scheduler = fixture.scheduler.clone();
+        let body = move || {
+            let lock_free = scheduler.queue_lock_is_free();
+            ran_on.send((thread_name(), lock_free)).unwrap();
+        };
+        fixture.schedule_task(delay, task(false, body, &reported));
+        assert_eq!(ran.try_recv(), Ok((thread_name(), true)), "delay {delay}");
+    }
+    let panics = task(false, || panic!("now"), &reported);
+    let outcome = catch_unwind(AssertUnwindSafe(|| fixture.schedule_task(0, panics)));
+    let panic = outcome.expect_err("the panic reaches the caller");
+    assert_eq!(panic.downcast_ref::<&str>(), Some(&"now"));
+    assert!(failures.try_recv().is_err(), "not reported");
+    assert_eq!(fixture.dispatched.load(Ordering::SeqCst), 0);
+    fixture.driver.close();
+    fixture.scheduler.close();
+    for delay in [0, minus_one_ms, nanos(Duration::from_secs(1))] {
+        let refused = task(true, || {}, &reported);
+        let result = fixture.scheduler.schedule_task(delay, refused);
+        let expected = Some((ErrorClass::IllegalState, SHUT_DOWN.to_owned()));
+        assert_eq!(refusal(result), expected, "delay {delay}");
+    }
 }
