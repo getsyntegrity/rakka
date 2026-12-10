@@ -594,7 +594,7 @@ fn thread_name() -> Option<String> {
 
 #[test]
 fn a_due_internal_task_runs_on_the_timer_thread_and_reports_its_own_failure() {
-    // `LightArrayRevolverScheduler.scala:403-411`, `AbstractDispatcher.scala:247-250`
+    // `LightArrayRevolverScheduler.scala:183,403-411`, `AbstractDispatcher.scala:247-250`
     let fixture = Fixture::new(0, 0, 32);
     let (reported, failures) = channel();
     let (ran_on, ran) = channel();
@@ -606,15 +606,22 @@ fn a_due_internal_task_runs_on_the_timer_thread_and_reports_its_own_failure() {
     let last: Task = Box::new(move || flag.store(true, Ordering::SeqCst));
     for (ticks, body) in [(1, first), (2, fails), (3, last)] {
         let internal = task(ticks == 1, body, &reported);
-        fixture.schedule_task(nanos(STEP * ticks), internal);
+        // one nanosecond past `ticks - 1` whole ticks: `roundUp` makes it due on tick `ticks`, never earlier
+        fixture.schedule_task(nanos(STEP * (ticks - 1)) + 1, internal);
     }
-    fixture.expect_ticks(&[0; 8]);
-    assert_eq!(ran.try_recv(), Ok(Some("manual-scheduler-1".to_owned())));
-    let cause = failures
-        .try_recv()
-        .map(|c| (c.class.clone(), c.message.clone()));
-    assert_eq!(cause, Ok(("java.lang.Error".into(), Some("late".into()))));
-    assert!(later.load(Ordering::SeqCst), "runs after a failure");
+    let next_tick = || {
+        fixture.expect_ticks(&[0]);
+        let cause = failures.try_recv().ok();
+        let cause = cause.map(|c| (c.class.clone(), c.message.clone()));
+        (ran.try_recv().ok(), cause, later.load(Ordering::SeqCst))
+    };
+    let on_timer = Some(Some("manual-scheduler-1".to_owned()));
+    let reported_late = Some(("java.lang.Error".to_owned(), Some("late".to_owned())));
+    assert_eq!(next_tick(), (None, None, false), "tick 0");
+    assert_eq!(next_tick(), (on_timer, None, false), "tick 1");
+    assert_eq!(next_tick(), (None, reported_late, false), "tick 2");
+    assert_eq!(next_tick(), (None, None, true), "tick 3: runs after a failure");
+    fixture.expect_ticks(&[0; 4]);
     assert!(fixture.errors.errors.lock().unwrap().is_empty());
     assert_eq!(fixture.dispatched.load(Ordering::SeqCst), 0);
 }
@@ -643,10 +650,13 @@ fn a_delay_of_zero_or_less_runs_on_the_caller_and_a_closed_scheduler_refuses_eve
     assert_eq!(fixture.dispatched.load(Ordering::SeqCst), 0);
     fixture.driver.close();
     fixture.scheduler.close();
+    let refused_ran = Arc::new(AtomicBool::new(false));
     for delay in [0, minus_one_ms, nanos(Duration::from_secs(1))] {
-        let refused = task(true, || {}, &reported);
+        let flag = refused_ran.clone();
+        let refused = task(true, move || flag.store(true, Ordering::SeqCst), &reported);
         let result = fixture.scheduler.schedule_task(delay, refused);
         let expected = Some((ErrorClass::IllegalState, SHUT_DOWN.to_owned()));
         assert_eq!(refusal(result), expected, "delay {delay}");
+        assert!(!refused_ran.load(Ordering::SeqCst), "a refused task never runs, delay {delay}");
     }
 }
