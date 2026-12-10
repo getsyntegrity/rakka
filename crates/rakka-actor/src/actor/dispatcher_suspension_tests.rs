@@ -1,4 +1,4 @@
-// Derived from Apache Pekko 2.0.0 actor/src/main/scala/org/apache/pekko/dispatch/AbstractDispatcher.scala and actor/src/test/scala/org/apache/pekko/actor/dispatch/ActorModelSpec.scala (Apache-2.0).
+// Derived from Apache Pekko 2.0.0 actor/src/main/scala/org/apache/pekko/dispatch/AbstractDispatcher.scala and actor-tests/src/test/scala/org/apache/pekko/actor/dispatch/ActorModelSpec.scala (Apache-2.0).
 //! `MessageDispatcher.suspend/resume` (AC-DSP-023, `AbstractDispatcher.scala:316-332`) and the ActorModelSpec assertion A1 of AC-MBX-001
 //! (`ActorModelSpec.scala:359-381`, "not process messages for a suspended actor"). Integration tests: a real `ActorSystem`, a real cell and its
 //! mailbox. They live under `src/` because `Dispatcher` and `ActorCell` are `pub(crate)`. Substituted boundary: the executor, which only
