@@ -8,7 +8,7 @@
 
 use super::*;
 use crate::actor::async_creation_tests::{
-    Fixture, Idle, Log, RunsOnDemand, joined, recorded, wait_until,
+    Fixture, Idle, Log, RunsOnDemand, collect_errors, joined, recorded, wait_until,
 };
 use std::time::{Duration, Instant};
 use crate::dispatch::mailbox_status::MailboxStatus;
@@ -153,6 +153,51 @@ fn the_guardians_are_unregistered_once_when_the_system_terminates() {
         );
         assert_eq!(registered, (1, 1), "registers and unregisters of `{name}`");
     }
+}
+
+/// A stopped actor leaves its own dispatcher with one inhabitant less; on a dispatcher of its own, `register` adds one inhabitant and
+/// `unregister` takes it back (`AbstractDispatcher.scala:269-284`).
+#[test]
+fn each_registered_actor_is_an_inhabitant_until_it_is_unregistered() {
+    let w = started("t-dsp-inhabitants");
+    let own = w.cell.dispatcher();
+    let before_stop = own.inhabitants();
+    assert!(before_stop >= 1, "`w` is an inhabitant of its dispatcher");
+    w.actor.stop();
+    w.fixture.executor.run_until_idle();
+    assert_eq!(own.inhabitants(), before_stop - 1);
+    let another = another_dispatcher(&w.cell);
+    assert_eq!(another.inhabitants(), 0);
+    another.register(&w.cell);
+    assert_eq!(another.inhabitants(), 1);
+    another.unregister(&w.cell);
+    assert_eq!(another.inhabitants(), 0);
+}
+
+/// `addInhabitants` below zero (`AbstractDispatcher.scala:158-169`): the decrement is applied, the corruption is reported through
+/// `reportFailure` and thrown, and `unregister` stops before it swaps the mailbox.
+#[test]
+fn unregistering_an_actor_that_was_never_registered_reports_the_corruption_and_throws() {
+    let w = started("t-dsp-corrupted");
+    let errors = collect_errors(&w.fixture);
+    let dispatcher = another_dispatcher(&w.cell);
+    let thrown = catch_unwind(AssertUnwindSafe(|| dispatcher.unregister(&w.cell)))
+        .expect_err("an imbalance throws");
+    let corrupted = Throwable::illegal_state(
+        "ACTOR SYSTEM CORRUPTED!!! A dispatcher can't have less than 0 inhabitants!",
+    );
+    assert_eq!(throwable_of(thrown), corrupted);
+    assert_eq!(dispatcher.inhabitants(), -1, "the decrement was applied");
+    assert!(!w.cell.status.is_closed(), "the mailbox was not swapped");
+    wait_until("the corruption to be published", || {
+        w.fixture.executor.run_until_idle();
+        !errors.lock().unwrap().is_empty()
+    });
+    let published = errors.lock().unwrap()[0].clone();
+    assert_eq!(published.cause, corrupted);
+    assert_eq!(published.log_source, DISPATCHER_CLASS);
+    assert_eq!(published.log_class, DISPATCHER_CLASS);
+    assert_eq!(published.message.as_deref(), corrupted.message());
 }
 
 /// `handleInvokeFailure` suspends the failed actor through its dispatcher (`FaultHandling.scala:218`).
