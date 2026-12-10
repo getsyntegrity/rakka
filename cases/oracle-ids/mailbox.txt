@@ -106,3 +106,6 @@ MBX-TQ-08 an enqueue that throws a NoStackTrace: the Error repeats its message
 MBX-TQ-09 an enqueue that throws a NoStackTrace without a message: the Error says null
 MBX-RS-01 a survivor restart whose executor throws is reported by that send, and the parent goes on with the other survivors
 MBX-RS-02 a survivor restart whose send failure cannot be reported is published by the parent as restarting <child>, and the other survivors still restart
+MBX-DS-01 a dispatcher that is not the actor's neither suspends nor resumes it
+MBX-DS-02 nested suspensions through the dispatcher: only the last resume registers, an extra resume keeps the count at 0
+MBX-DS-03 a stopped actor stays closed when its dispatcher suspends and resumes it
