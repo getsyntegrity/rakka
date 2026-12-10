@@ -236,7 +236,7 @@ fn a_dispatcher_does_not_suspend_or_resume_an_actor_that_runs_on_another() {
 
 /// A closed mailbox is terminal: `suspend` leaves it closed (`Mailbox.scala:164-167`) and `resume` neither reopens nor registers it
 /// (the cell of a stopped actor is the shared dead-letter mailbox in Pekko, which fails the identity guard, with the same result). A
-/// regression test: `Closed` ignores `suspend` and `resume`, so a mutant of the guard is equivalent here and this test kills none.
+/// regression test: Rakka has no actor-identity guard to mutate; `Closed` ignores `suspend` and `resume`, the same outcome.
 #[test]
 fn a_stopped_actor_stays_closed_and_is_never_registered_again() {
     let w = started("t-dsp-closed");

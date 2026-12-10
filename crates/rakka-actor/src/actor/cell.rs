@@ -2139,7 +2139,7 @@ impl ActorCell {
 }
 
 impl Dispatcher {
-    /// `MessageDispatcher.suspend` (`AbstractDispatcher.scala:316-321`): after the call no new message is processed for `cell`.
+    /// `MessageDispatcher.suspend` (`AbstractDispatcher.scala:316-323`): after the call no new message is processed for `cell`.
     pub(crate) fn suspend(&self, cell: &ActorCell) {
         #[cfg(test)]
         self.calls

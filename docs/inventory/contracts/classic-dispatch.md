@@ -29,7 +29,7 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko`, 9a54d129). Las citas `path:line` d
 - `canBeScheduledForExecution(hintMsg, hintSys)` (`:223-228`), por igualdad exacta del estado: 0 o 2 (Open / Open+Scheduled) -> `hintMsg || hintSys || hasSystemMessages || hasMessages`; 1 (Closed) -> false; cualquier otro (suspendido, con o sin Scheduled) -> `hintSys || hasSystemMessages` (los mensajes de usuario no alcanzan).
 - A nivel de dispatcher: `suspend(actor)` sólo actúa si `mbox.actor eq actor && mbox.dispatcher eq this`; `resume(actor)` igual y, si `mbox.resume()` devuelve true, llama `registerForExecution(mbox, false, false)` (`AbstractDispatcher.scala:280-293`).
 
-**Errores.** Ninguno: todas las operaciones son totales. Límite: el contador usa un `Int`; tras 2^29 suspensiones anidadas desborda (inalcanzable en la práctica).
+**Errores.** Ninguno: todas las operaciones son totales. Límite: el contador usa un `Int`; tras 2^29 suspensiones anidadas desborda (alcanzabilidad no demostrada; hallazgo sin resolver, ver `docs/evidence/slices/mbx-001-dsp-023-acceptance.md`).
 
 **Orden / concurrencia.** Todas las transiciones son CAS en bucle (`@tailrec`) sobre un campo volátil (`Unsafe.compareAndSwapInt`); no hay locks. Un mensaje de usuario no se procesa mientras el contador de suspensión sea > 0; los mensajes de sistema sí (ver AC-MBX-002).
 
@@ -45,7 +45,7 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko`, 9a54d129). Las citas `path:line` d
 
 **Validación prevista.** A1 y A2 portados 1:1 (un `DispatcherActor` equivalente y un decorador de dispatcher que cuente suspensiones/registros). A3/A4 caracterización unitaria. Oráculo: no aplica (tipo `private[pekko]`; la tabla es trivialmente verificable por lectura).
 
-**Decisiones.** Q-MBX-5 (el estado del mailbox y las colas son componentes separados; no cambia el contrato). Q-X-4 (modelo de ejecución).
+**Decisiones.** Q-MBX-5 (el estado del mailbox y las colas son componentes separados; no cambia el contrato). Q-X-4 (modelo de ejecución). Q-DSP-9 (propuesta, sin decidir: rechazo de `registerForExecution` dentro de `resume`; ver AC-DSP-023).
 
 ## AC-MBX-002 Ejecución del mailbox
 
@@ -1091,7 +1091,7 @@ Fila descompuesta: los contextos de ejecución (`ExecutionContexts`, `SameThread
 
 **Validación prevista.** A1 portado (en AC-MBX-001); A2 caracterización.
 
-**Decisiones.** Q-MBX-6.
+**Decisiones.** Q-MBX-6. Q-DSP-9 (propuesta, sin decidir: rechazo de `registerForExecution` dentro de `resume`; Pekko lo deja propagar hasta `handleInvokeFailure`).
 
 ## AC-DSP-022 Dispatchers.getConfig (omisión agregada)
 - **Contrato observable / Fuente / Condiciones**: ver TSV.
