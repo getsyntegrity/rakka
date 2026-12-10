@@ -33,13 +33,22 @@ The TA-TG design was not found in writing (archive, pending dir, Engram): the te
   GREEN observed (see Evidence)
 - [x] REFACTOR: none needed. The diff is minimal (`claim_if`, `close()`, `run_timer` returns `clearAll`) and green; no
   production change made only to show a refactor phase
-- [ ] Package generation and checks (`s-b0a2-validate.sh docs`), gate, independent review
-  (`rakka-pending-2026-12-10/sch009-b0a2/s-b0a2-review-brief.md`, standalone report), reviewer's mutants
-- Test review, no test changed. TD: the three tasks are pushed while the timer waits, and one `mem::take` moves them
-  together, so they sit in one bucket or all stay in the queue. The order asserted is FIFO inside one collection
-  (`AbstractNodeQueue`, `clearAll` polls), not a cross-bucket order. TB: acceptance happens under the lock that `close()`
-  sets `closed` under, and `close()` returns before the join, so accepted == executed holds for every interleaving. The run
-  only shows the interleaving it hit (383). TA fixes the split between wheel and queue deterministically
+- [x] Package checks on `3db6f51b` (`s-b0a2-validate.sh docs`): five steps exit 0, nothing generated, 376 lines
+  (`evidence-a2-docs-20261210T221155Z`)
+- [ ] Incremental review: no blocking defect in C2–C5, verdict CHANGES REQUIRED (R1–R3, documentation only); F1 and F3
+  resolved for review through external evidence (G2b: 9/9 checksums, 34 passed; docs PASS above). R1: AC-SCH-009 note
+  (Q-SCH-8 consequences, qualified guarantee, open divergences, SchedulerSpec 665-686 and 688-701). R2: Q-SCH-10 (exception
+  classification, close() and timer paths) and Q-SCH-11 (timer-thread failure and recovery) proposed, not approved; AC-SCH-015
+  records the dependency. Q-SCH-9 (b): wording not found, unresolved, for the Owner before S-B0'b
+- [ ] External certification in a clean worktree: docs validation of the new candidate, full PR gate, replay, coverage ≥95 %,
+  fmt, clippy, deny, package checks and the reviewer's mutants (`sch009-b0a2/mutation-plan-r1/`), ≤900 s together
+- Test review, no test changed. The five R2 REDs are five distinct assertions with one shared cause (`close()` did not run
+  run-on-close tasks), not five independent defects. TD: the three tasks are pushed while the timer waits, and one `mem::take`
+  moves them together, so they sit in one bucket or all stay in the queue; the order asserted is FIFO inside one collection
+  (`AbstractNodeQueue`, `clearAll` polls), not a cross-bucket order. TB: acceptance happens under the lock that `close()` sets
+  `closed` under, and `close()` returns before the join, which argues accepted == executed for every interleaving with a live
+  timer; the run only observes the one it hit (383), it does not prove them all. TA fixes the wheel/queue split
+  deterministically; wheel-before-queue is this implementation's order, not a contract guarantee
 
 ## Evidence
 
@@ -57,5 +66,6 @@ The TA-TG design was not found in writing (archive, pending dir, Engram): the te
 | G2b | `1b37343a` (tree `739fcb8a`) | `g2b-green.sh`: same criteria as G2, separate evidence directory | GREEN: fmt, build, tests, clippy exit 0 (1, 4, 0, 2 s); 34 passed, 0 failed, TA–TG ok once each; clean tree; 9/9 checksums verified. The diff removes that one expect and applies the fmt diff verbatim. No test or behaviour change. Evidence `rakka-pending-2026-12-10/sch009-b0a2/evidence-g2b-20261210T220826Z` |
 
 No contract changes status in S-B0'a1: AC-SCH-001, AC-SCH-009 and AC-DSP-001 stay partial; AC-SCH-014 stays pending.
-S-B0'a2 records C2–C5 evidence in the AC-SCH-009 note; C1 (`shutdown-timeout`) stays open for S-B0'b, so the row stays partial.
-No parity or acceptance is claimed before independent review and certification. Q-SCH-8 and Q-SCH-9 unchanged.
+S-B0'a2 records C2–C5 evidence in the AC-SCH-009 note. It stays partial until C1 (S-B0'b, Q-SCH-9), Q-SCH-10, Q-SCH-11 and
+S-B1's production integration; AC-SCH-015 stays pending on Q-SCH-11. No parity, approval or certification is claimed before
+independent review and certification. Q-SCH-8 and Q-SCH-9 unchanged.
