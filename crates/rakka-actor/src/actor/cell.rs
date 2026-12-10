@@ -469,9 +469,10 @@ impl ActorCell {
         cell
     }
 
-    /// `ActorCell.start()`: attach to the dispatcher. `Dispatcher.attach` lets the executor's rejection propagate to the caller
-    /// (after `register_for_execution` has already published its `Error`).
+    /// `ActorCell.start()`: attach to the dispatcher, `register` and then `registerForExecution`. `Dispatcher.attach` lets the executor's
+    /// rejection propagate to the caller (after `register_for_execution` has already published its `Error`); the registration stays.
     pub(crate) fn start(self: &Arc<Self>) -> Result<(), Rejected> {
+        self.dispatcher.register(self);
         self.status.set_as_idle();
         self.register_for_execution(false, false).map(drop)
     }
@@ -1628,7 +1629,7 @@ impl ActorCell {
         drop_guarded(abandoned); // it may hold the last reference to a cell, and so the user's captures
         // a chain of `finally`: each step runs whatever the earlier ones threw, and the last thing thrown goes on, at the end,
         // to whoever called. Otherwise the parent could wait for a child that is gone, suspended for good
-        let detached = catch_unwind(AssertUnwindSafe(|| self.detach_mailbox()));
+        let detached = catch_unwind(AssertUnwindSafe(|| self.dispatcher.unregister(self)));
         // AssertUnwindSafe, here and below: no lock of the cell is held across a send
         let parent_told = catch_unwind(AssertUnwindSafe(|| {
             self.parent
@@ -1655,7 +1656,7 @@ impl ActorCell {
         }
     }
 
-    /// `dispatcher.detach`: close the mailbox and hand what is left to dead letters.
+    /// The rest of `unregister`: close the mailbox and hand what is left to dead letters.
     fn detach_mailbox(self: &Arc<Self>) {
         // dispatcher.detach: close the mailbox, hand what is left to dead letters
         let leftovers = UnboundedMailbox.create();
@@ -2139,6 +2140,49 @@ impl ActorCell {
 }
 
 impl Dispatcher {
+    /// `MessageDispatcher.register` (`AbstractDispatcher.scala:269-272`), the first half of `attach`: one inhabitant more.
+    pub(crate) fn register(&self, cell: &ActorCell) {
+        #[cfg(test)]
+        self.calls
+            .lock()
+            .unwrap()
+            .push(format!("register {}", cell.path.name()));
+        self.add_inhabitants(1, cell);
+    }
+
+    /// `MessageDispatcher.unregister` (`AbstractDispatcher.scala:279-284`), what `detach` does: one inhabitant less, then the mailbox is
+    /// closed. An imbalance throws before the mailbox is touched, so it stays open. The shutdown check of `detach` is not ported (S-B).
+    pub(crate) fn unregister(&self, cell: &Arc<ActorCell>) {
+        #[cfg(test)]
+        self.calls
+            .lock()
+            .unwrap()
+            .push(format!("unregister {}", cell.path.name()));
+        self.add_inhabitants(-1, cell);
+        cell.detach_mailbox();
+    }
+
+    /// `addInhabitants` (`AbstractDispatcher.scala:158-169`): the count changes first; below zero the corruption is reported
+    /// (`reportFailure`, on the event stream of `cell`'s system: the dispatcher has none of its own) and thrown.
+    fn add_inhabitants(&self, add: i64, cell: &ActorCell) {
+        if self.inhabitants.fetch_add(add, Ordering::SeqCst) + add >= 0 {
+            return;
+        }
+        let corrupted = Throwable::illegal_state(
+            "ACTOR SYSTEM CORRUPTED!!! A dispatcher can't have less than 0 inhabitants!",
+        );
+        report_dispatch_failure(
+            &cell.system.events,
+            ErrorEvent {
+                cause: corrupted.clone(),
+                log_source: DISPATCHER_CLASS.to_owned(),
+                log_class: DISPATCHER_CLASS.to_owned(),
+                message: corrupted.message().map(str::to_owned),
+            },
+        );
+        throw(corrupted);
+    }
+
     /// `MessageDispatcher.suspend` (`AbstractDispatcher.scala:316-323`): after the call no new message is processed for `cell`.
     pub(crate) fn suspend(&self, cell: &ActorCell) {
         #[cfg(test)]
