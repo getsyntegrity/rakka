@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 334 decisiones: 0 bloqueantes, 197 propuestas, 91 aceptadas, 43 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 335 decisiones: 0 bloqueantes, 198 propuestas, 91 aceptadas, 43 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -657,6 +657,16 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Recomendación:** Sin decidir; (a) como base. Hoy el executor es interno y nada en Rakka produce un fallo ilegible: MBX-RS-02 queda pendiente. Con (a) no hay forma prevista de llegar al Error restarting <child> desde código de usuario, y en Pekko 2.0.0 sí la hay; tampoco es inalcanzable: el camino con un hijo muerto aún listado, sólo a través de la fuga de drop_guarded, ya se ejecuta con la carga patológica (caso fp-restart-survivor-send-fails y tests/classic_fault_propagation.rs); queda pendiente sólo el camino del executor (MBX-RS-02)
 - **Filas afectadas:** AC-DSP-010 ; AC-CELL-007.3 ; AC-CELL-007.4
 - **Unidades afectadas:** DSP ; CELL
+- **Origen:** classic-dispatch
+
+### Q-DSP-9 — Rechazo de registerForExecution dentro de MessageDispatcher.resume
+
+- **Estado:** propuesta (sin decisión del Owner)
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/dispatch/AbstractDispatcher.scala:326-332 ; actor/src/main/scala/org/apache/pekko/dispatch/Dispatcher.scala:146-171 ; actor/src/main/scala/org/apache/pekko/actor/dungeon/FaultHandling.scala:64 ; actor/src/main/scala/org/apache/pekko/actor/ActorCell.scala:490-580 ; Rakka crates/rakka-actor/src/actor/cell.rs Dispatcher::resume ; odd/tasks/mbx-001-dsp-023-dispatcher-suspend-resume.md (brecha conocida)
+- **Alternativas:** (a) Dispatcher::resume conserva lo que hace hoy run_mailbox con la misma llamada: el Error del rechazo se publica y nada se propaga al llamador / (b) el rechazo se propaga desde resume hasta handleInvokeFailure, como en Pekko 2.0.0
+- **Recomendación:** Sin decidir y sin recomendación en este registro: el Owner no aprobó el caso de oráculo MBX-DS-04 (D1, 2026-12-09). Según la revisión de slice 1 hoy no es observable: todo llamador de resume_after_failure (fault_resume, finish_create, finish_recreate) corre dentro de system_invoke con el mailbox Scheduled, set_as_scheduled falla y nada se envía ni se rechaza; un llamador nuevo fuera de un turno anula el argumento. No es una divergencia autorizada ni un camino declarado inalcanzable.
+- **Filas afectadas:** AC-DSP-023 ; AC-MBX-001
+- **Unidades afectadas:** DSP ; MBX
 - **Origen:** classic-dispatch
 
 ### Q-DW-1 — Igualdad del mensaje Terminated y existenceConfirmed para actores ya muertos

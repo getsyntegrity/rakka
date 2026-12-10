@@ -9,9 +9,10 @@ external request in `rakka-pending-2026-12-09/REQUESTS.md` and is checked off on
 
 ## Slice 1 (this one): the dispatcher API and A1
 
-- [ ] 1. RED: `dispatcher_suspension_tests.rs` (4 integration tests: A1, nested resume, dispatcher guard, closed mailbox) without `Dispatcher::suspend/resume` (expected: compile error E0599 on `suspend`/`resume`)
-- [ ] 2. GREEN: `Dispatcher::suspend(&ActorCell)` / `resume(&Arc<ActorCell>)` in `cell.rs`; the four `status.suspend()/resume()` calls of the cell (`suspendNonRecursive`/`resumeNonRecursive`) go through them
-- [ ] 3. Replay, coverage >= 95 % per crate, PR gate (external), incremental mutants chosen by the reviewer
+- [x] 1. RED: `dispatcher_suspension_tests.rs` (4 integration tests: A1, nested resume, dispatcher guard, closed mailbox) without `Dispatcher::suspend/resume` (expected: compile error E0599 on `suspend`/`resume`)
+- [x] 2. GREEN: `Dispatcher::suspend(&ActorCell)` / `resume(&Arc<ActorCell>)` in `cell.rs`; the four `status.suspend()/resume()` calls of the cell (`suspendNonRecursive`/`resumeNonRecursive`) go through them
+- [x] 3. Replay, coverage >= 95 % per crate, PR gate (external), incremental mutants (9/9 detected, archive)
+- [ ] 3a. Provenance: the incremental mutants were chosen by the reviewer (not archived)
 - [ ] 4. Independent read-only review
 
 Observed externally on 08a91aeb (`rakka-evidence-archive/mbx-slice1-08a91aeb792c8e1f9377966dc4aad9dba134c4d8`): RED on abfab117 valid
@@ -31,20 +32,27 @@ divergence and not a closed Q.
 
 ### Independent review of 1fe2ea5e: REQUEST CHANGES (F1, F2, N1, N2)
 
-- [ ] F1 RED 36d44e97: `Dispatcher.calls` (`#[cfg(test)]`, Pekko's interceptor counters) without increments; 3 integration tests through the
+- [x] F1 RED 36d44e97: `Dispatcher.calls` (`#[cfg(test)]`, Pekko's interceptor counters) without increments; 3 integration tests through the
   actor fail on `suspensions`/`resumes` (A1 via `Suspend`/`Resume`, a failure, a stop with a child). Expected: compiles, 3 failed
-- [ ] F1 GREEN 23cf552e: `Dispatcher::suspend/resume` record their calls. Expected: all `dispatcher_suspension` tests pass
-- [ ] F2 RED 9899c862: a queue whose `has_messages` panics while `resume_after_failure(true)` registers. Expected: only the `clearFailed ran`
+- [x] F1 GREEN 23cf552e: `Dispatcher::suspend/resume` record their calls. Expected: all `dispatcher_suspension` tests pass
+- [x] F2 RED 9899c862: a queue whose `has_messages` panics while `resume_after_failure(true)` registers. Expected: only the `clearFailed ran`
   assertion fails (the panic already reaches the caller with its own payload)
-- [ ] F2 GREEN ee198470: `catch_unwind` around `dispatcher.resume`, `clear_failed` (a poisoned lock does not replace the panic), `resume_unwind`
-- [ ] N1/N2 6e37cf7a: the foreign executor assertion could not fail (registration always uses the cell's own dispatcher); the closed-mailbox
+- [x] F2 GREEN ee198470: `catch_unwind` around `dispatcher.resume`, `clear_failed` (a poisoned lock does not replace the panic), `resume_unwind`
+- [x] N1/N2 6e37cf7a: the foreign executor assertion could not fail (registration always uses the cell's own dispatcher); the closed-mailbox
   test is a regression only
 - [ ] Mutants (one per call of the cell, independent): `rakka-pending-2026-12-09/plan-mbx1-f1/plan`, run only if the reviewer chooses them
 - Not ported, pending the Owner: `registers`/`unregisters` (`AbstractDispatcher.scala:269-284`, `register`/`unregister` with `inhabitants`).
   The port has no such methods on `Dispatcher`: `ActorCell::start` (`cell.rs:474`) is `attach` and `ActorCell::detach_mailbox`
   (`cell.rs:1659`) is the mailbox half of `unregister`; there is no inhabitants count. Porting the counters needs a production API.
 
+Reconciled in MBX slice 4 (2026-12-10) from the archive only: RED abfab117 exit 101 (`mbx-slice1-08a91aeb…/red`) and the fixed-test RED
+on abfab117 exit 101, GREEN 1fe2ea5e exit 0 with crate, clippy and fmt 0 (`mbx-slice1-1fe2ea5e…`); F1/F2 RED 101 and GREEN 0 on the SHAs
+above, `final` 0 on 292c03bd, which contains 6e37cf7a (`mbx-slice1-292c03bd…`); PR gate APPROVED on 0867a017, 388 s, and incremental
+mutants 9/9 detected (`mbx-slice1-0867a017…`; the archive does not show that its plan is `plan-mbx1-f1`, so that item stays open); 0867a017 and the integrated f53eab40 (#716) have the same tree. Step 4 stays open: no
+review report is archived for slice 1.
+
 ## Slice 2 (depends on 1): oracle differential for A3/A4
 
-- [ ] Oracle commands (JDK 17, Pekko 2.0.0) that call `dispatcher.suspend/resume` on a cell of the same and of another dispatcher and on a stopped actor; recorded with `rust-anything app record`; replayed from `mailbox_cases.rs`
-- [ ] Inventory: `impl`/`validation` of AC-MBX-001 and AC-DSP-023, contract notes, regenerated package (external)
+- [x] Oracle commands (JDK 17, Pekko 2.0.0) that call `dispatcher.suspend/resume` on a cell of the same and of another dispatcher and on a stopped actor: MBX-DS-01..03, compared in-crate with `cases/oracle-only/mailbox.golden` (D3; see `mbx-001-dsp-023-slice2-guards-oracle.md`)
+- [ ] Recorded with `rust-anything app record` and replayed from `mailbox_cases.rs`: not done; D3 replaced it with the in-crate comparison
+- [x] Inventory: `impl`/`validation` of AC-MBX-001 and AC-DSP-023, contract notes, regenerated package (external): MBX slice 4, `odd/tasks/mbx-documentary-consolidation.md`; both rows `partial`

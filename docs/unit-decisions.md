@@ -266,7 +266,7 @@
 
 ## P15 MBX-NUCLEO
 
-7 filas; 10 decisiones distintas en sus filas: 6 respondidas, 0 bloqueantes, 4 propuestas.
+7 filas; 11 decisiones distintas en sus filas: 6 respondidas, 0 bloqueantes, 5 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -278,6 +278,7 @@
 | Q-X-4 | accepted_with_changes (2026-11-18): aceptar (A). virtualize y virtual-thread-start-number se aceptan y se ignoran con un warning. minimum-runnable sigue el default de 2.0.0 (-1). | 3: AC-CELL-013.1, AC-DSP-001, AC-MBX-001 | — | — | `transversal` |
 | Q-CELL-14 | propuesta | 1: AC-CELL-013.1 | — | — | `classic-cell` |
 | Q-DSP-5 | propuesta | 2: AC-DSP-003, AC-MBX-002 | — | — | `classic-dispatch` |
+| Q-DSP-9 | propuesta | 2: AC-DSP-023, AC-MBX-001 | — | — | `classic-dispatch` |
 | Q-MBX-11 | propuesta | 2: AC-DSP-002, AC-MBX-002 | — | — | `classic-dispatch` |
 | Q-MBX-17 | propuesta | 1: AC-MBX-002 | — | — | `classic-dispatch` |
 
@@ -1216,4 +1217,4 @@ Una agrupación (estado `group`) no admite respuesta ni impide cerrar. Estas fil
 
 ## Totales
 
-Total de pares unidad–decisión: 659 (367 respondidas, 0 bloqueantes, 292 propuestas).
+Total de pares unidad–decisión: 660 (367 respondidas, 0 bloqueantes, 293 propuestas).
