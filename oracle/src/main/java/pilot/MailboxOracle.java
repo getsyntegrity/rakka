@@ -1964,6 +1964,55 @@ final class MailboxOracle {
         () -> restartSendThrows(new IllegalStateException("execute")));
     run("MBX-RS-02 a survivor restart whose send failure cannot be reported is published by the parent as restarting <child>, and the other survivors still restart",
         () -> restartSendThrows(new Unreadable()));
+    // MessageDispatcher.suspend/resume called directly, as ActorCell.suspendNonRecursive/resumeNonRecursive do (AbstractDispatcher.scala:316-332)
+    run("MBX-DS-01 a dispatcher that is not the actor's neither suspends nor resumes it", () -> {
+      try (Env e = new Env(5, "0ms")) {
+        ActorRef a = e.spawn("w", null); idle(a);
+        ActorCell c = cell(a);
+        MessageDispatcher own = c.dispatcher(), foreign = e.sys.dispatchers().lookup("pekko.actor.default-dispatcher");
+        foreign.suspend(c);
+        String foreignSuspend = view(box(a));
+        sendAll(a, "u1"); awaitUntil(() -> e.log.size() == 1); idle(a);
+        String processed = view(box(a)) + " log=" + e.log;
+        own.suspend(c); sendAll(a, "u2"); foreign.resume(c); idle(a);
+        String foreignResume = view(box(a)) + " log=" + e.log;
+        own.resume(c); awaitUntil(() -> e.log.size() == 2); idle(a);
+        return "foreignSuspend: " + foreignSuspend + " | processed: " + processed + " | foreignResume: " + foreignResume
+            + " | ownResume: " + view(box(a)) + " log=" + e.log;
+      }
+    });
+    run("MBX-DS-02 nested suspensions through the dispatcher: only the last resume registers, an extra resume keeps the count at 0", () -> {
+      try (Env e = new Env(5, "0ms")) {
+        ActorRef a = e.spawn("w", null); idle(a);
+        ActorCell c = cell(a);
+        MessageDispatcher own = c.dispatcher();
+        own.suspend(c); own.suspend(c); sendAll(a, "u1"); idle(a);
+        String twice = view(box(a)) + " log=" + e.log;
+        own.resume(c); idle(a);
+        String once = view(box(a)) + " log=" + e.log;
+        own.resume(c); awaitUntil(() -> e.log.size() == 1); idle(a);
+        String none = view(box(a)) + " log=" + e.log;
+        own.resume(c); idle(a);
+        return "twice: " + twice + " | once: " + once + " | none: " + none + " | extraResume: " + view(box(a)) + " log=" + e.log;
+      }
+    });
+    run("MBX-DS-03 a stopped actor stays closed when its dispatcher suspends and resumes it", () -> {
+      try (Env e = new Env(5, "0ms")) {
+        ActorRef a = e.spawn("w", null); idle(a);
+        ActorCell c = cell(a);
+        MessageDispatcher own = c.dispatcher();
+        in(a).stop(); awaitUntil(c::isTerminated);
+        String stopped = view(c.mailbox());
+        own.suspend(c); own.resume(c);
+        return "stopped: " + stopped + " | afterSuspendAndResume: " + view(c.mailbox());
+      }
+    });
+  }
+
+  /** The started actor's cell, whose dispatcher the MBX-DS cases call directly. */
+  static ActorCell cell(ActorRef r) {
+    box(r);
+    return (ActorCell) ((ActorRefWithCell) r).underlying();
   }
 
   static void noStackTraceSend(String id, Fault fault) {

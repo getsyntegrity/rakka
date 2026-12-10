@@ -5,7 +5,7 @@
 //! records the turns that are submitted and runs them when the test says so (no sleeps, no threads).
 
 use super::*;
-use crate::actor::async_creation_tests::{Fixture, Idle, Log, RunsOnDemand, joined};
+use crate::actor::async_creation_tests::{Fixture, Idle, Log, RunsOnDemand, joined, recorded};
 use crate::dispatch::mailbox_status::MailboxStatus;
 use crate::dispatch::message_queue::MailboxType;
 use std::sync::atomic::AtomicBool;
@@ -251,4 +251,78 @@ fn a_stopped_actor_stays_closed_and_is_never_registered_again() {
     dispatcher.resume(&w.cell);
     assert_eq!(w.cell.status.current_status(), MailboxStatus::CLOSED);
     assert_eq!(w.fixture.executor.submissions("w"), submitted);
+}
+
+// The MBX-DS scripts of `MailboxOracle.java`, each compared with the line of `cases/oracle-only/mailbox.golden` that the Pekko 2.0.0 JVM
+// printed (Owner decision D3): the oracle's awaits are `run_until_idle` here, the rest is the same sequence of calls.
+
+/// The mailbox as the oracle prints it, followed by what the actor processed.
+fn seen(w: &Started) -> String {
+    format!("{} log=[{}]", w.cell.mailbox_view(), joined(&w.log))
+}
+
+/// MBX-DS-01: `mbox.dispatcher eq this` (`AbstractDispatcher.scala:316-332`), with Pekko's printout.
+#[test]
+fn a_foreign_dispatcher_neither_suspends_nor_resumes_the_actor_as_pekko_prints() {
+    let w = started("t-dsp-ds01");
+    let (own, foreign) = (w.cell.dispatcher(), another_dispatcher(&w.cell));
+    foreign.suspend(&w.cell);
+    let foreign_suspend = w.cell.mailbox_view();
+    w.actor.tell("u1", None);
+    w.fixture.executor.run_until_idle();
+    let processed = seen(&w);
+    own.suspend(&w.cell);
+    w.actor.tell("u2", None);
+    foreign.resume(&w.cell);
+    w.fixture.executor.run_until_idle();
+    let foreign_resume = seen(&w);
+    own.resume(&w.cell);
+    w.fixture.executor.run_until_idle();
+    let observed = format!(
+        "foreignSuspend: {foreign_suspend} | processed: {processed} | foreignResume: {foreign_resume} | ownResume: {}",
+        seen(&w)
+    );
+    assert_eq!(observed, recorded("MBX-DS-01"));
+}
+
+/// MBX-DS-02: `resume` registers only when `mbox.resume()` reaches zero, and never takes the count below zero.
+#[test]
+fn nested_suspensions_through_the_dispatcher_as_pekko_prints() {
+    let w = started("t-dsp-ds02");
+    let own = w.cell.dispatcher();
+    own.suspend(&w.cell);
+    own.suspend(&w.cell);
+    w.actor.tell("u1", None);
+    w.fixture.executor.run_until_idle();
+    let twice = seen(&w);
+    own.resume(&w.cell);
+    w.fixture.executor.run_until_idle();
+    let once = seen(&w);
+    own.resume(&w.cell);
+    w.fixture.executor.run_until_idle();
+    let none = seen(&w);
+    own.resume(&w.cell);
+    w.fixture.executor.run_until_idle();
+    let observed = format!(
+        "twice: {twice} | once: {once} | none: {none} | extraResume: {}",
+        seen(&w)
+    );
+    assert_eq!(observed, recorded("MBX-DS-02"));
+}
+
+/// MBX-DS-03: a stopped actor stays closed (Pekko: the dead-letter mailbox fails `mbox.actor eq actor`; Rakka: the cell's own `Closed`).
+#[test]
+fn a_stopped_actor_stays_closed_through_its_dispatcher_as_pekko_prints() {
+    let w = started("t-dsp-ds03");
+    let own = w.cell.dispatcher();
+    w.actor.stop();
+    w.fixture.executor.run_until_idle();
+    let stopped = w.cell.mailbox_view();
+    own.suspend(&w.cell);
+    own.resume(&w.cell);
+    let observed = format!(
+        "stopped: {stopped} | afterSuspendAndResume: {}",
+        w.cell.mailbox_view()
+    );
+    assert_eq!(observed, recorded("MBX-DS-03"));
 }

@@ -265,7 +265,22 @@ pub const PENDING: &[(&str, &str)] = &[
         "MBX-SU-03 a child created under a parent suspended twice inherits both suspensions",
         "needs attachChild and the internal Suspend: produced in-crate by actor::suspension_oracle_tests and compared with this line of cases/oracle-only/mailbox.golden, printed by Pekko 2.0.0 (AC-SUP-010)",
     ),
+    (
+        "MBX-DS-01 a dispatcher that is not the actor's neither suspends nor resumes it",
+        DISPATCHER_SUSPEND_RESUME,
+    ),
+    (
+        "MBX-DS-02 nested suspensions through the dispatcher: only the last resume registers, an extra resume keeps the count at 0",
+        DISPATCHER_SUSPEND_RESUME,
+    ),
+    (
+        "MBX-DS-03 a stopped actor stays closed when its dispatcher suspends and resumes it",
+        DISPATCHER_SUSPEND_RESUME,
+    ),
 ];
+
+/// Why the MBX-DS cases are not produced here: no public API reaches the dispatcher (Owner decision D3, 2026-12-09).
+const DISPATCHER_SUSPEND_RESUME: &str = "calls the internal Dispatcher::suspend/resume (protected[pekko] in Pekko): produced in-crate by actor::cell::dispatcher_suspension_tests and compared with this line of cases/oracle-only/mailbox.golden, printed by Pekko 2.0.0 (AC-MBX-001, AC-DSP-023)";
 
 fn state(status: &MailboxStatus) -> String {
     format!(
