@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 341 decisiones: 0 bloqueantes, 198 propuestas, 97 aceptadas, 43 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 342 decisiones: 0 bloqueantes, 198 propuestas, 98 aceptadas, 43 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -2993,6 +2993,17 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Unidades afectadas:** SCH,DSP
 - **Origen:** classic-dispatch
 - **Respuesta del Owner:** Se adopta (a): «Autorizo como Owner Q-SCH-10 opción (a) y Q-SCH-11 opción (a).» Se conserva la recuperación del hilo del timer de Pekko (LightArrayRevolverScheduler.scala:307-329): estado de la rueda, logs, reinicio, clearAll con el scheduler parado y fallo del reinicio. Sin implementar (slice de recuperación, AC-SCH-015); no cierra ningún contrato. (Owner (instrucción en la sesión), 2026-12-10)
+
+### Q-SCH-12 — Scheduler: close() no despierta al hilo del timer; la parada se comprueba tras la espera (S-B0'b1)
+
+- **Estado:** aceptada
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/LightArrayRevolverScheduler.scala:118-125 (waitNanos: Thread.sleep), 255-265 (stop(): no interrumpe el hilo, espera un tick más), 330-336,364-369 (nextTick: waitNanos va seguido del chequeo de stopped, así que una parada durante la espera termina la espera y para sin ejecutar el bucket por el que esperaba). Rakka d57b96fb: close() hace unpark() y run_timer comprueba closed antes de la espera (scheduler.rs:463-468,558-563). Corrección de la discovery: afirmaba que Pekko ejecuta el bucket pendiente tras completar la última espera; premisa retirada por el Owner el 2026-12-11
+- **Alternativas:** (a) paridad con Pekko 2.0.0: sin unpark() en close(), thread::sleep() en el Waiter de producción, chequeo de parada justo tras la espera, clearAll devuelto a close(); sin Condvar ni otra notificación; park/unpark de otros componentes no cambia; (b) mantener unpark() (cierre más rápido, diverge en tiempo y en la carrera del timeout)
+- **Recomendación:** (a). El Owner aprobó la versión corregida de (a) en la sesión del 2026-12-11; aceptación registrada en docs/decisions/owner-decisions.tsv (2026-12-11). Ni la conducta de Pekko ni el unpark de Rakka se clasifican como defecto de concurrencia demostrado. Se implementa en S-B0'b1
+- **Filas afectadas:** AC-SCH-014,AC-SCH-009
+- **Unidades afectadas:** SCH
+- **Origen:** classic-dispatch
+- **Respuesta del Owner:** Se adopta la versión corregida de (a): Rakka reproduce Pekko 2.0.0. close() no hace unpark(); el Waiter de producción usa thread::sleep() en lugar de park_timeout(); la parada se comprueba justo después de la espera, así que una parada pedida durante la espera completa esa espera y para sin ejecutar el bucket pendiente, distinto de una parada durante la ejecución de un bucket; las tareas pendientes vuelven por el equivalente de clearAll(); se conservan la ejecución y la cancelación de run-on-close; close() acotado por scheduler.shutdown-timeout con la TimeoutException exacta y la terminación del ActorSystem continúa. Sin park/unpark para el apagado del scheduler de producción (no autoriza quitarlo de otros componentes); sin Condvar ni otra infraestructura de notificación. Se retira la premisa de la discovery anterior (Pekko ejecutaría el bucket pendiente tras la última espera). Ni la conducta de Pekko ni el unpark de Rakka son un defecto de concurrencia demostrado. (Owner (instrucción en la sesión), 2026-12-11)
 
 ### Q-SER-1 — Resolución de bindings y manifests sin jerarquía de clases JVM
 
