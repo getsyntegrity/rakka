@@ -7,16 +7,16 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 
 | Módulo | En alcance | done | partial | pending | removed_upstream | excluded | % done | % done + partial |
 |---|---|---|---|---|---|---|---|---|
-| Classic (`rakka-actor`) | 520 | 105 | 139 | 270 | 6 | 5 | 20.2 % | 46.9 % |
+| Classic (`rakka-actor`) | 520 | 106 | 138 | 270 | 6 | 5 | 20.4 % | 46.9 % |
 | Typed (`rakka-actor-typed`) | 260 | 0 | 0 | 260 | 0 | 0 | 0.0 % | 0.0 % |
-| **Total** | 780 | 105 | 139 | 530 | 6 | 5 | 13.5 % | 31.3 % |
+| **Total** | 780 | 106 | 138 | 530 | 6 | 5 | 13.6 % | 31.3 % |
 
 ## Por ola
 
 | Ola | En alcance | done | partial | pending | removed_upstream | excluded | % done | % done + partial |
 |---|---|---|---|---|---|---|---|---|
 | 0 - valores sin runtime | 57 | 40 | 16 | 1 | 0 | 4 | 70.2 % | 98.2 % |
-| 1 - configuracion, eventos y scheduler | 69 | 20 | 39 | 10 | 0 | 1 | 29.0 % | 85.5 % |
+| 1 - configuracion, eventos y scheduler | 69 | 21 | 38 | 10 | 0 | 1 | 30.4 % | 85.5 % |
 | 2 - nucleo del runtime Classic | 134 | 37 | 54 | 43 | 0 | 0 | 27.6 % | 67.9 % |
 | 3 - sistema, proveedor, referencias y extensiones | 45 | 4 | 18 | 23 | 0 | 0 | 8.9 % | 48.9 % |
 | 4 - patrones, routers y logging | 81 | 0 | 0 | 80 | 1 | 0 | 0.0 % | 0.0 % |
@@ -41,7 +41,7 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 | P09 CFG-ENTORNO | 1 | 3 | 0 | 3 | 0 | 0 | 0 | 0.0 % | 100.0 % | no |
 | P10 CFG-DEPLOY | 1 | 3 | 1 | 2 | 0 | 0 | 0 | 33.3 % | 100.0 % | no |
 | P11 EVT-BUS | 1 | 11 | 3 | 3 | 5 | 0 | 0 | 27.3 % | 54.5 % | no |
-| P12 SCH-RUEDA | 1 | 12 | 1 | 8 | 3 | 0 | 1 | 8.3 % | 75.0 % | no |
+| P12 SCH-RUEDA | 1 | 12 | 2 | 7 | 3 | 0 | 1 | 16.7 % | 75.0 % | no |
 | P13 MBX-COLAS | 2 | 12 | 2 | 4 | 6 | 0 | 0 | 16.7 % | 50.0 % | sí |
 | P14 REF-BASE | 2 | 15 | 0 | 8 | 7 | 0 | 0 | 0.0 % | 53.3 % | sí |
 | P15 MBX-NUCLEO | 2 | 7 | 0 | 7 | 0 | 0 | 0 | 0.0 % | 100.0 % | sí |
@@ -137,7 +137,7 @@ Un área figura como comparada cuando se contrastaron las aserciones de cada una
 | AC-PATH | 16 | 13 | 3 | 0 | 0 | 0 | 81.2 % | 100.0 % | sí |
 | AC-REF | 32 | 4 | 14 | 14 | 0 | 0 | 12.5 % | 56.2 % | sí |
 | AC-RT | 22 | 0 | 0 | 22 | 0 | 0 | 0.0 % | 0.0 % | no |
-| AC-SCH | 16 | 1 | 9 | 6 | 0 | 1 | 6.2 % | 62.5 % | no |
+| AC-SCH | 16 | 2 | 8 | 6 | 0 | 1 | 12.5 % | 62.5 % | no |
 | AC-SER | 23 | 2 | 9 | 12 | 0 | 0 | 8.7 % | 47.8 % | no |
 | AC-SUP | 22 | 9 | 10 | 3 | 0 | 0 | 40.9 % | 86.4 % | sí |
 | AC-SYS | 27 | 4 | 8 | 14 | 1 | 0 | 14.8 % | 44.4 % | sí |
@@ -181,11 +181,11 @@ Cada fila del inventario figura en exactamente una categoría; las excluidas est
 
 | Categoría | Classic | Typed | Total |
 |---|---|---|---|
-| Done con implementación propia (migradas) | 98 | 0 | 98 |
+| Done con implementación propia (migradas) | 99 | 0 | 99 |
 | Done sin implementación propia: eliminado en 2.0.0 | 4 | 0 | 4 |
 | Done sin implementación propia: equivalencia documentada | 3 | 0 | 3 |
 | Retiradas en upstream (no cuentan como done) | 6 | 0 | 6 |
-| Parciales | 139 | 0 | 139 |
+| Parciales | 138 | 0 | 138 |
 | Pendientes | 270 | 260 | 530 |
 | Excluidas por el Owner (no aplicables) | 5 | 0 | 5 |
 
@@ -200,7 +200,7 @@ Cerradas por decisión del Owner (la nota de la fila la cita). **Están incluida
 
 ## Filas con nota «revisar contra 2.0.0»
 
-539 filas (53 done, 94 partial, 386 pending, 6 removed_upstream): su texto citado cambió entre 1.7.1 y 2.0.0 (ver `docs/inventory/pekko-2.0.0-reanchor.md`). Se revisan cuando un slice toma su unidad; su estado no se tocó al reanclar.
+539 filas (54 done, 93 partial, 386 pending, 6 removed_upstream): su texto citado cambió entre 1.7.1 y 2.0.0 (ver `docs/inventory/pekko-2.0.0-reanchor.md`). Se revisan cuando un slice toma su unidad; su estado no se tocó al reanclar.
 
 ## Casos grabados y filas que cubren
 
