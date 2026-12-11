@@ -42,11 +42,11 @@ pub const PENDING: &[(&str, &str)] = &[
         SHUTDOWN_TIMEOUT,
     ),
     (
-        "SCH-RC-01 close runs the run-on-close tasks: a non-fatal failure is reported, a SchedulerException is ignored, an ordinary task is not run",
+        "SCH-RC-01 close runs the run-on-close tasks: neither a non-fatal failure nor a SchedulerException stops it, and an ordinary task is not run",
         RUN_ON_CLOSE,
     ),
     (
-        "SCH-RC-02 an InterruptedException of a run-on-close task ends close and the tasks after it do not run",
+        "SCH-RC-02 an InterruptedException of a run-on-close task ends close: of three tasks that all throw it, only the first to run does",
         RUN_ON_CLOSE,
     ),
     (

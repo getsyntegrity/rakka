@@ -274,7 +274,8 @@ final class SchedulerOracle {
    * {@code SCH-RC-*}: a system with run-on-close tasks pending (an hour away) is terminated, so {@code close()} runs them in its
    * {@code runTask} ({@code LightArrayRevolverScheduler.scala:188-197}). {@code thrown[i]} is what task {@code names[i]} throws;
    * an ordinary {@code Runnable} (not a {@code TaskRunOnClose}) is never run. Pekko does not order the tasks, so the outcome is
-   * the sorted names that ran, or the number that ran after the interruption. Reports are the stdout logger's, as in
+   * the sorted names that ran, or, with an interruption, how many of the tasks ran: every task throws it, so whichever runs first
+   * ends {@code close()} and the others were pending and did not run, whatever the order. Reports are the stdout logger's, as in
    * {@code closeTimesOut}, without their source (the {@code SCH-ST-*} cases pin it), sorted.
    */
   static String closeClassifies(String[] names, Throwable[] thrown, boolean[] onClose, boolean interruption) throws Exception {
@@ -329,7 +330,7 @@ final class SchedulerOracle {
       Collections.sort(reports);
       List<String> sorted = new ArrayList<>(ran);
       Collections.sort(sorted);
-      String outcome = interruption ? "afterInterrupt=" + (ran.size() - 1 - ran.indexOf("I")) : "ran=" + sorted + " ordinaryRan=" + ran.contains("E");
+      String outcome = interruption ? "ranOfTasks=" + ran.size() + "/" + names.length : "ran=" + sorted + " ordinaryRan=" + ran.contains("E");
       return outcome + " reports=" + reports.size() + " " + String.join(" ; ", reports) + " terminated=" + terminated;
     } finally {
       System.setOut(real);
@@ -410,9 +411,10 @@ final class SchedulerOracle {
       return "ran=" + sorted + " ordinaryRan=" + ran.contains("E") + " errors=" + reports.size() + " forSchedulerException=" + forSchedulerException
           + " " + String.join(" ; ", reports);
     } finally {
-      if (scheduler != null && !closed) scheduler.close();
-      if (sys != null) { sys.terminate(); sys.getWhenTerminated().toCompletableFuture().get(10, TimeUnit.SECONDS); }
-      System.setOut(real);
+      try {
+        if (scheduler != null && !closed) scheduler.close();
+        if (sys != null) { sys.terminate(); sys.getWhenTerminated().toCompletableFuture().get(10, TimeUnit.SECONDS); }
+      } finally { System.setOut(real); } // also when close() or the 10 s get fails
     }
   }
 
@@ -629,11 +631,11 @@ final class SchedulerOracle {
     run("SCH-ST-02 a close past a shutdown-timeout of 1 ms is reported before whenTerminated and runs nothing pending", () -> closeTimesOut("1ms"));
     run("SCH-ST-03 a close past a shutdown-timeout of 0 s is reported before whenTerminated and runs nothing pending", () -> closeTimesOut("0s"));
     Throwable boom = new IllegalStateException("boom"), stop = new InterruptedException("stop");
-    run("SCH-RC-01 close runs the run-on-close tasks: a non-fatal failure is reported, a SchedulerException is ignored, an ordinary task is not run",
+    run("SCH-RC-01 close runs the run-on-close tasks: neither a non-fatal failure nor a SchedulerException stops it, and an ordinary task is not run",
         () -> closeClassifies(new String[] {"A", "B", "C", "D", "E"}, new Throwable[] {null, boom, new SchedulerException("terminated"), null, null},
             new boolean[] {true, true, true, true, false}, false));
-    run("SCH-RC-02 an InterruptedException of a run-on-close task ends close and the tasks after it do not run",
-        () -> closeClassifies(new String[] {"I", "B", "C"}, new Throwable[] {stop, null, null}, new boolean[] {true, true, true}, true));
+    run("SCH-RC-02 an InterruptedException of a run-on-close task ends close: of three tasks that all throw it, only the first to run does",
+        () -> closeClassifies(new String[] {"I1", "I2", "I3"}, new Throwable[] {stop, stop, stop}, new boolean[] {true, true, true}, true));
     run("SCH-RC-03 close on a scheduler over a live system publishes one Logging.Error per non-fatal failure with its original cause, none for a SchedulerException",
         SchedulerOracle::closeObserved);
     run("SCH-CA-01 Cancellable.alreadyCancelled is cancelled, and cancelling it never succeeds", () -> {

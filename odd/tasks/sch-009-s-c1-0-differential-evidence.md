@@ -12,7 +12,7 @@ timer recovery → S-C3 closes AC-SCH-009. `owner-decisions.tsv` is the Owner's.
 ## Carried over (not redone)
 
 - `SCH-RC-01` / `SCH-RC-02` and the stderr diagnostics, from `8a9dc0e3`. Their stage A results (`evidence-stage-a-20261211T185931Z`:
-  RC-01 `reports=0`, RC-02 `afterInterrupt=0` and a failed `whenTerminated`) stay untouched as history.
+  RC-01 `reports=0`, RC-02 `afterInterrupt=0` and a failed `whenTerminated`) stay untouched as history, but see "Final correction round".
 - Not carried: the Rust tests (`scheduler_tests.rs`) and the old ODD; both belong to S-C1.1.
 
 ## `SCH-RC-03` (new)
@@ -50,12 +50,14 @@ The Owner accepted the evidence to continue.
   causeOfCause=java.lang.RuntimeException: root sameInstance=true`. It is the direct evidence that a non-fatal failure of a run-on-close
   task is published as `Logging.Error` with its original cause on a scheduler over a live `ActorSystem`.
 - **SCH-RC-01 / SCH-RC-02** are byte-identical to the history of `8a9dc0e3` (`evidence-stage-a-20261211T185931Z`).
-- **Observation limit of RC-01** (documented, not investigated further by Owner order): `reports=0` and an empty stdout come from a
-  system terminating while `close()` runs. Do not infer that nothing is published during termination from an empty stdout; RC-03
-  is the evidence of publication on a live system. No further logging investigation.
-- **Obligation found through RC-02**: after an `InterruptedException` of a run-on-close task Pekko's `whenTerminated` FAILS with that
-  cause (Java's outer `ExecutionException` from `get()` is an artifact; the inner `Boxed Exception` wraps the original). Rakka's
-  `termination.rs` reports the error of `close()` and completes Ok. That obligation belongs to S-C1t (owner row AC-SYS-005), not to S-C1.1.
+- **RC-01 `reports=0`: empirical observation only.** The stage A runs of RC-01 printed `reports=0` and an empty stdout. The cause is
+  NOT established and, by Owner order, is not investigated here. Nothing may be inferred from it about publication during termination;
+  RC-03 is the only evidence of publication, on a live system.
+- **Obligation found through RC-02**: after an `InterruptedException` of a run-on-close task Pekko's `whenTerminated` FAILED in the
+  observed run; the chain printed was `ExecutionException[java.util.concurrent.ExecutionException: Boxed Exception] <-
+  ExecutionException[Boxed Exception] <- InterruptedException[stop]`. Which links of that chain belong to the contract and which come
+  from how the oracle reads the future is not demonstrated; S-C1t decides it from the source. Rakka's `termination.rs` reports the
+  error of `close()` and completes Ok. That obligation belongs to S-C1t (owner row AC-SYS-005), not to S-C1.1.
 - Golden: the three lines of `golden-candidate.txt` appended verbatim to `cases/oracle-only/scheduler.golden`; the three ids added to
   `cases/oracle-ids/scheduler.txt` in the oracle's own order (equal to the oracle's `ids-all.txt`).
 - Java not modified since the executed candidate: `oracle/` is byte-identical to `a1deb6be`. No production Rust, no Rust tests.
@@ -74,11 +76,31 @@ External PR gate for `56267480` (tree `8b97b988`): APPROVED, exit 0, 579 s (targ
 `tools/certify/gate-runs/56267480c827/20261211-163824/`. Valid only for that SHA; this ODD edit makes a new candidate.
 - Next: S-C1.1 (classification during `close()`, with the Rust tests of `8a9dc0e3`) and S-C1t (`whenTerminated` failure).
 
+## Final correction round (Owner GO, on `c6c53bd6`; unpublished)
+
+Independent review accepted; one consolidated round. No production code, no certification infrastructure, no divergence, no D1/D2.
+- **RC-01 id renamed** (the golden holds `reports=0`, so the id must not say a failure was reported): now `... neither a non-fatal
+  failure nor a SchedulerException stops it, and an ordinary task is not run`. Changed in the oracle, `cases/oracle-ids/scheduler.txt` and
+  `PENDING`. The old golden line is stale until stage A regenerates it (not edited by hand).
+- **RC-02 false positive removed.** `afterInterrupt=0` was also what an interrupter that happened to run last would print, and Pekko does
+  not order the tasks (`stop()` returns an unordered collection). Now all three tasks throw the `InterruptedException`; whichever runs
+  first ends `close()`. Outcome `ranOfTasks=1/3` proves, whatever the order, that two tasks were pending after the interrupting one
+  and did not run. Id renamed accordingly (oracle, ids, `PENDING`). No order is assumed. If stage A prints anything but `1/3`, that is
+  a stop for the Owner.
+- **`System.setOut` is restored** in `closeObserved` even if `close()` or the 10 s `get` fails (nested `finally`); `closeClassifies`
+  already restored it in its `finally`.
+- **ODD**: the unproven claims about `reports=0` and about Java's `ExecutionException` being an artifact are removed (see above).
+
+Limitations: RC-01 cause of `reports=0` unknown; the `whenTerminated` chain contract is unverified (S-C1t); the gate PASS of `56267480`
+is not transferred to this candidate; RC-01/02 golden lines and the stage A of the corrected oracle are pending (external). AC-SCH-009
+stays open.
+
 ## Status
 
 - [x] Base `267b7015` verified; worktree and branch created from `origin/feat/pekko-rust-pilot-migration`.
 - [x] Oracle cases written, built and run externally (stage A 9/9, identical, RC-03 as predicted).
 - [x] Golden lines and ids recorded; evidence checksums verified; identity (SHA, tree, base) verified.
 - [x] Gate APPROVED for `56267480` (see above); the ODD correction is a new SHA that needs its own review/certification.
+- [ ] Stage A of the corrected RC-01/RC-02 and regenerated golden (external).
 - [ ] External PR gate and independent review of the final candidate (no RED/GREEN of production, no production mutant campaign:
   this slice is differential evidence only; no new exception).
