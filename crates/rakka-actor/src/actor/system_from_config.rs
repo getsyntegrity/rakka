@@ -110,7 +110,7 @@ fn with_configured_mailboxes(
 }
 
 /// The wheel of the scheduler: `pekko.scheduler.tick-duration` and `ticks-per-wheel`, validated as
-/// `LightArrayRevolverScheduler` does (AC-SCH-008.1). `shutdown-timeout` is validated and not used yet (AC-SCH-014).
+/// `LightArrayRevolverScheduler` does (AC-SCH-008.1), and `shutdown-timeout`, which bounds its close (AC-SCH-014).
 /// A wheel without buckets (`ticks-per-wheel` of 0 or less) and a negative `shutdown-timeout` are refused by the settings
 /// (Q-SCH-6, Q-SCH-7: authorised divergences from Pekko).
 fn with_scheduler_wheel(
@@ -125,6 +125,9 @@ fn with_scheduler_wheel(
     Ok(system::Settings {
         scheduler_tick_duration: Duration::from_nanos(wheel.tick_nanos.unsigned_abs()),
         scheduler_ticks_per_wheel: wheel.ticks_per_wheel as usize,
+        scheduler_shutdown_timeout: Duration::from_nanos(
+            wheel.shutdown_timeout_nanos.unsigned_abs(),
+        ),
         ..runtime
     })
 }

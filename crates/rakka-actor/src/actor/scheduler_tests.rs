@@ -14,7 +14,9 @@ use crate::actor::errors::{ActorError, ErrorClass};
 use crate::actor::fault::{Throwable, throw};
 use crate::actor::guardian_failure_tests::{ErrorRecorder, record_errors, record_errors_on};
 use crate::actor::props::{Actor, ActorContext, AnyMessage, Props};
-use crate::actor::scheduler::{Cancellable, InternalTask, ParkWaiter, Scheduler, TimerHooks, Waiter};
+use crate::actor::scheduler::{
+    Cancellable, InternalTask, ParkWaiter, Scheduler, TimerHooks, Waiter,
+};
 use crate::actor::system::{ActorSystem, Settings};
 use crate::actor::{ActorPath, Address};
 use crate::dispatch::dispatcher::{Dispatcher, Executor, Rejected, Task};
@@ -165,7 +167,13 @@ impl Fixture {
 
     /// A scheduler whose `tick-duration` is `tick`.
     fn with_tick(start: i64, start_tick: i32, ticks_per_wheel: usize, tick: Duration) -> Fixture {
-        Fixture::with(start, start_tick, ticks_per_wheel, tick, Duration::from_secs(5))
+        Fixture::with(
+            start,
+            start_tick,
+            ticks_per_wheel,
+            tick,
+            Duration::from_secs(5),
+        )
     }
 
     /// A scheduler whose `tick-duration` is `tick` and whose `shutdown-timeout` is `shutdown_timeout`.
@@ -969,7 +977,11 @@ fn until_closing(scheduler: &Scheduler) -> Option<(ErrorClass, String)> {
 /// An internal task that sends the name of the thread it runs on.
 fn ran_on(on_close: bool, seen: &Sender<Option<String>>) -> InternalTask {
     let seen = seen.clone();
-    task(on_close, move || seen.send(thread_name()).unwrap(), &channel().0)
+    task(
+        on_close,
+        move || seen.send(thread_name()).unwrap(),
+        &channel().0,
+    )
 }
 
 #[test]
@@ -978,7 +990,11 @@ fn the_production_wait_lasts_its_time_even_if_the_timer_thread_is_unparked() {
     std::thread::current().unpark();
     let started = Instant::now();
     ParkWaiter.wait_nanos(nanos(STEP * 5));
-    assert!(started.elapsed() >= STEP * 5, "woken after {:?}", started.elapsed());
+    assert!(
+        started.elapsed() >= STEP * 5,
+        "woken after {:?}",
+        started.elapsed()
+    );
 }
 
 #[test]
@@ -990,20 +1006,38 @@ fn a_close_during_a_wait_lets_the_wait_end_and_stops_before_the_bucket_it_waited
     let on_close = fixture.schedule_task(nanos(STEP), ran_on(true, &seen_tx));
     let ordinary = fixture.schedule_task(nanos(STEP), ran_on(false, &seen_tx));
     let text = "pending".to_owned();
-    let message = fixture.scheduler.schedule_once(STEP, &fixture.target, text, None);
+    let message = fixture
+        .scheduler
+        .schedule_once(STEP, &fixture.target, text, None);
     fixture.driver.wake_up_expecting(STEP, STEP);
     let (closed_tx, closed) = channel();
     fixture.close_in_background(&closed_tx);
     let refused = Some((ErrorClass::IllegalState, SHUT_DOWN.to_owned()));
-    assert_eq!(until_closing(&fixture.scheduler), refused, "refused once close() began");
+    assert_eq!(
+        until_closing(&fixture.scheduler),
+        refused,
+        "refused once close() began"
+    );
     fixture.close_in_background(&closed_tx);
-    assert_eq!(closed.recv_timeout(WAIT), Ok(Ok(())), "one close returns at once");
+    assert_eq!(
+        closed.recv_timeout(WAIT),
+        Ok(Ok(())),
+        "one close returns at once"
+    );
     assert_eq!(seen.try_recv(), Err(TryRecvError::Empty), "nothing ran yet");
     fixture.driver.wake_up(STEP);
-    assert_eq!(closed.recv_timeout(WAIT), Ok(Ok(())), "the other once the wait ended");
+    assert_eq!(
+        closed.recv_timeout(WAIT),
+        Ok(Ok(())),
+        "the other once the wait ended"
+    );
     fixture.expect(&[]);
     let ran: Vec<_> = seen.try_iter().collect();
-    assert_eq!(ran, [Some("closer".to_owned())], "only the run-on-close task, on close");
+    assert_eq!(
+        ran,
+        [Some("closer".to_owned())],
+        "only the run-on-close task, on close"
+    );
     let discarded = (false, true);
     assert_eq!((ordinary.is_cancelled(), ordinary.cancel()), discarded);
     let message = message.unwrap();
@@ -1037,9 +1071,17 @@ fn past_the_shutdown_timeout_close_fails_and_the_late_timer_releases_its_tasks_u
     let message = "Future timed out after [250 milliseconds]";
     let timeout = Throwable::new("java.util.concurrent.TimeoutException", Some(message));
     assert_eq!(closed.recv_timeout(WAIT), Ok(Err(timeout)));
-    assert_eq!(fixture.scheduler.close(), Ok(()), "a later close does nothing");
+    assert_eq!(
+        fixture.scheduler.close(),
+        Ok(()),
+        "a later close does nothing"
+    );
     fixture.driver.close(); // the wait ends late and the timer stops
-    assert_eq!(released.recv_timeout(WAIT), Ok(()), "the pending task is released");
+    assert_eq!(
+        released.recv_timeout(WAIT),
+        Ok(()),
+        "the pending task is released"
+    );
     assert_eq!(runs.load(Ordering::SeqCst), 0, "and never run");
 }
 

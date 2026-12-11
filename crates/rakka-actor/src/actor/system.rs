@@ -591,6 +591,7 @@ impl ActorSystem {
             tick_nanos: i64::try_from(settings.scheduler_tick_duration.as_nanos())
                 .unwrap_or(i64::MAX),
             ticks_per_wheel: settings.scheduler_ticks_per_wheel,
+            shutdown_timeout: settings.scheduler_shutdown_timeout,
             ..TimerHooks::new(clock, waiter)
         };
         let scheduler = Scheduler::start(name, dispatcher.clone(), events.clone(), hooks);

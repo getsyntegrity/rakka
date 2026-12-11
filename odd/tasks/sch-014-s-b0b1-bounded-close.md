@@ -5,6 +5,8 @@ Base `d57b96fb` (tree `7183a056`), Pekko `9fbd2283`, branch `slice/sch-014-bound
 changed lines including generated files. S-B0'b2 keeps the oracle evidence and the formal closure. Not in scope: Q-SCH-10,
 Q-SCH-11, park/unpark outside the production scheduler waiter. Every deterministic run is external.
 
+Chronology deviation: this file was written after the first code edits of the slice, not before; ODD-before-code is not met.
+
 Discovery correction (Q-SCH-12): the discovery claimed Pekko runs the pending bucket after its last wait. That premise is
 withdrawn: in `nextTick` (`LightArrayRevolverScheduler.scala:330-336,364-369`) `waitNanos` is followed by the `stopped`
 check, so a stop requested during the wait ends that wait and stops without the bucket it waited for.
@@ -22,8 +24,8 @@ check, so a stop requested during the wait ends that wait and stops without the 
     stop during a bucket finishes that bucket (Q-SCH-12 distinction); the concurrent close and the refusal of new tasks
   - Synchronisation: manual time, channels, `until_closing` (refusal of a probe, bounded by `WAIT`); background closers are
     joined by the fixture after the driver is closed, so no thread outlives a test
-- [ ] External RED evidence (command and expected signatures in the handoff)
-- [ ] G1: `run_timer` checks `closed` right after the wait; `close()` without `unpark()`; the production waiter sleeps;
+- [x] External RED evidence (command and expected signatures in the handoff)
+- [ ] G1 (written, not yet observed): `run_timer` checks `closed` right after the wait; `close()` without `unpark()`; the production waiter sleeps;
   bounded wait on the existing `system::Promise` (the timer completes it with `clearAll`; on timeout `close()` drops its
   handle, so a late timer releases the tasks when it exits); `TimeoutException` `Future timed out after [<ms> milliseconds]`
   (`1 millisecond` singular, as Scala's `FiniteDuration`); settings mapped from config and into `TimerHooks`; termination
@@ -36,3 +38,7 @@ Open for the Owner before AC-SCH-014 → done: S-B0'b2 oracle evidence (timeout 
 no release yet, so `cargo semver-checks` does not apply).
 
 ## Evidence
+
+- RED a9db83f2 (tree b2a613f4), external `/tmp/rakka-sch014-red.vX58hV`: FMT=1, scheduler 27 passed + 4 failed, settings 2 + 1,
+  the five predicted signatures (waited 666 ns; bucket ran: `["pending"]`; close blocked: `Err(Timeout)`; termination
+  blocked: `None`; settings 5 s ≠ 250 ms); no compile error. GREEN applies the fmt.log hunks verbatim
