@@ -36,10 +36,14 @@ change is planned: b2 adds tests, oracle cases and documentation. Every determin
 
 ## Plan (AC-b2-1 … AC-b2-7)
 
-- [ ] R1 oracle cases `SCH-ST-01/02/03` (`shutdown-timeout` 250 ms, 1 ms, 0 s) in `SchedulerOracle.java`; oracle-only (the case
+- [x] R1 oracle cases `SCH-ST-01/02/03` (`shutdown-timeout` 250 ms, 1 ms, 0 s) in `SchedulerOracle.java`; oracle-only (the case
   holds the timer with an internal task and reads the report outside the actors, which the public API cannot do), same as
-  `SCH-MC-01`: listed in `PENDING`, compared in-crate with `cases/oracle-only/scheduler.golden` (AC-b2-1, -2, -4, -5)
-- [ ] R2 `a_timed_out_close_releases_tasks_whose_destructors_panic_and_the_process_survives`: child process (AC-b2-3)
+  `SCH-MC-01`: listed in `PENDING`, compared in-crate with `cases/oracle-only/scheduler.golden` by
+  `a_close_past_the_shutdown_timeout_is_reported_before_termination_completes_as_in_pekko` (AC-b2-1, -2, -4, -5). Targets
+  M5b (`SCH-ST-02`, `-03` message) and M7b (`terminatedWhenReported`). Fails at this commit: the golden has no `SCH-ST` line yet
+- [x] R2 `a_timed_out_close_releases_tasks_whose_destructors_panic_and_the_process_survives` (AC-b2-3): child process; the child
+  ends only after a thread-local of the timer thread is dropped, which std does after the thread's result, so an abort of M6c
+  always comes first. Passes at this commit (no production defect); RED is against M6c
 - [ ] External: record the golden lines from the JVM; RED of each new test against its mutant (M5b, M6c, M7b) and against the
   missing golden; GREEN at the candidate
 - [ ] Inventory AC-SCH-014 and AC-SCH-009 note, regenerated docs (AC-b2-7)
@@ -48,6 +52,7 @@ change is planned: b2 adds tests, oracle cases and documentation. Every determin
 ## Chronology
 
 1. 2026-12-11: worktree and branch created from `a49fa9bd`; this file written before any code change.
+2. 2026-12-11: `460db8c8` this file alone; then R1 and R2 (tests, oracle cases, ids), formatted by hand: rustfmt is external.
 
 ## Evidence
 

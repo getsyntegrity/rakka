@@ -29,7 +29,21 @@ pub const PENDING: &[(&str, &str)] = &[
         "SCH-MC-01 manual clock: the sends of each tick of a fixed rate and a fixed delay around a timer that oversleeps",
         "needs the injected clock and waiter, internal to the crate: compared by actor::scheduler_tests with this line of cases/oracle-only/scheduler.golden, printed by Pekko 2.0.0",
     ),
+    (
+        "SCH-ST-01 a close past a shutdown-timeout of 250 ms is reported before whenTerminated and runs nothing pending",
+        SHUTDOWN_TIMEOUT,
+    ),
+    (
+        "SCH-ST-02 a close past a shutdown-timeout of 1 ms is reported before whenTerminated and runs nothing pending",
+        SHUTDOWN_TIMEOUT,
+    ),
+    (
+        "SCH-ST-03 a close past a shutdown-timeout of 0 s is reported before whenTerminated and runs nothing pending",
+        SHUTDOWN_TIMEOUT,
+    ),
 ];
+
+const SHUTDOWN_TIMEOUT: &str = "holds the timer with an internal task and reads the report outside the actors, internal to the crate: compared by actor::scheduler_tests with this line of cases/oracle-only/scheduler.golden, printed by Pekko 2.0.0 (AC-SCH-014)";
 
 const WAIT: Duration = Duration::from_secs(10);
 /// `Int.MaxValue` ticks of 10 ms.
