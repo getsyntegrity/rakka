@@ -38,8 +38,33 @@ Three runs per case for `SCH-RC-01/02/03` on the exact candidate (SHA/tree/base 
 output required, `ERR` rejected, SHA256SUMS over the evidence. RC-03 not matching the prediction above is a stop for the Owner.
 Scripts and checksums: `rakka-pending-2026-12-11/sch009-c1-0/`.
 
+## Stage A result (external, Owner, 2026-12-11)
+
+PASS, exit 0, 9/9 runs, three identical results per case. Evidence `rakka-pending-2026-12-11/sch009-c1-0/evidence-stage-a-20261211T191711Z/`
+(`SHA256SUMS` all OK, rechecked at closure). Executed candidate: SHA `a1deb6bede24fb5fabaffb6c22b7ca6e0b9ec12a`, tree
+`297b7e077262a5f3ad35a9ad97be5f5133af5858`, base `267b7015974291fb4ebe250749cddfe20710b18f`, JDK 17.0.21, Maven 3.10.1, Darwin arm64.
+The Owner accepted the evidence to continue.
+
+- **SCH-RC-03** matches the source prediction: `ran=[A, B, C, D] ordinaryRan=false errors=1 forSchedulerException=0
+  source=SCH-RC-03 message=exception while executing timer task cause=java.lang.IllegalStateException: boom
+  causeOfCause=java.lang.RuntimeException: root sameInstance=true`. It is the direct evidence that a non-fatal failure of a run-on-close
+  task is published as `Logging.Error` with its original cause on a scheduler over a live `ActorSystem`.
+- **SCH-RC-01 / SCH-RC-02** are byte-identical to the history of `8a9dc0e3` (`evidence-stage-a-20261211T185931Z`).
+- **Observation limit of RC-01** (documented, not investigated further by Owner order): `reports=0` and an empty stdout come from a
+  system terminating while `close()` runs. Do not infer that nothing is published during termination from an empty stdout; RC-03
+  is the evidence of publication on a live system. No further logging investigation.
+- **Obligation found through RC-02**: after an `InterruptedException` of a run-on-close task Pekko's `whenTerminated` FAILS with that
+  cause (Java's outer `ExecutionException` from `get()` is an artifact; the inner `Boxed Exception` wraps the original). Rakka's
+  `termination.rs` reports the error of `close()` and completes Ok. That obligation belongs to S-C1t (owner row AC-SYS-005), not to S-C1.1.
+- Golden: the three lines of `golden-candidate.txt` appended verbatim to `cases/oracle-only/scheduler.golden`; the three ids added to
+  `cases/oracle-ids/scheduler.txt` in the oracle's own order (equal to the oracle's `ids-all.txt`).
+- Java not modified since the executed candidate: `oracle/` is byte-identical to `a1deb6be`. No production Rust, no Rust tests.
+- Next: S-C1.1 (classification during `close()`, with the Rust tests of `8a9dc0e3`) and S-C1t (`whenTerminated` failure).
+
 ## Status
 
 - [x] Base `267b7015` verified; worktree and branch created from `origin/feat/pekko-rust-pilot-migration`.
-- [x] Oracle cases written. Nothing compiled or run (not authorised): the Java is unchecked until stage A builds it.
-- [ ] Stage A results; golden lines (S-C1.1); gate and independent review (certification of S-C1.0).
+- [x] Oracle cases written, built and run externally (stage A 9/9, identical, RC-03 as predicted).
+- [x] Golden lines and ids recorded; evidence checksums verified; identity (SHA, tree, base) verified.
+- [ ] External PR gate and independent review of the final candidate (no RED/GREEN of production, no production mutant campaign:
+  this slice is differential evidence only; no new exception).
