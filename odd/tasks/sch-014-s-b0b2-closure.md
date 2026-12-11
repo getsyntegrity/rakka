@@ -95,7 +95,7 @@ reusable only with identical relevant inputs, independent review and a new cold 
 
 - [x] Phase 1, read-only: both evidence directories verify; records `62aeee92…` (INCOMPLETE, kept) and `2920f207…` recomputed;
   the three supplemental logs fail at `scheduler_tests.rs:781`; baseline PASS; 20 distinct KILLED; 424+467+73 = 964 s ≤ 1050 s
-- [ ] AC-SCH-014 `partial` → `done` (validation `oracle`) and its contract block; AC-SCH-009 stays `partial` with the five a2
+- [x] AC-SCH-014 `partial` → `done` (validation `oracle`) and its contract block; AC-SCH-009 stays `partial` with the five a2
   recertifications (a2-M6, a2-M8, a2-M9, a2-M10, a2-M11); SCH-ST-01..03 stay oracle-only, not counted in replay
 - [ ] External `generate.py`, `unit_plan.py` and `check.py`; generated output committed verbatim
 - [ ] Inputs identical to `74154366` outside `docs/` and `odd/`; independent review; external cold PR gate at the b3 tip

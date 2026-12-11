@@ -1428,9 +1428,9 @@ Fila descompuesta: la validación de configuración es AC-SCH-008.1, el redondeo
 
 **Aserciones.**
 - A1 el vencimiento del timeout: *no afirmada por spec* (`getShutdownTimeout` es sobreescribible: `SchedulerSpec.scala:813` lo fija en 10 s dilatados para las pruebas determinísticas, pero ningún test provoca el vencimiento). Afirmada por el oráculo Pekko 2.0.0 `SCH-ST-01..03` (`shutdown-timeout` 250 ms, 1 ms, 0 s): un solo reporte, fuente `org.apache.pekko.dispatch.Dispatcher`, `TimeoutException` `Future timed out after [<n> millisecond(s)]`, emitido antes de completar `whenTerminated`, que luego completa; la tarea pendiente no corre.
-- A2 comportamiento de `close()` con tareas `TaskRunOnClose`: ver AC-SCH-009 A1/A2 (D3(a): cubre la dependencia sólo verificada y recertificada en la punta final de S-B0'b2).
+- A2 comportamiento de `close()` con tareas `TaskRunOnClose`: ver AC-SCH-009 A1/A2 (D3(a) cumplida: recertificadas en la punta final de S-B0'b2 `74154366`, con a2-M2, a2-M3-r1, a2-M4 y a2-M5 KILLED; AC-SCH-009 sigue `partial`).
 
-**Validación.** Caracterización con el `Waiter` manual de AC-SCH-008.3 (S-B0'b1) y golden `cases/oracle-only/scheduler.golden` (`SCH-ST-*`), comparado en `src/actor/scheduler_tests.rs` (S-B0'b2). Sin certificación formal todavía.
+**Validación.** Caracterización con el `Waiter` manual de AC-SCH-008.3 (S-B0'b1) y golden `cases/oracle-only/scheduler.golden` (`SCH-ST-*`), comparado en `src/actor/scheduler_tests.rs` (S-B0'b2). Certificada en el árbol técnico `74154366e8fcf4052aaefdd6ab3d0383563f7500` (tree `1d48aafaf8c7b4a6f090541776842bb38312318e`): gate PR APPROVED 424 s (`state.json` sha256 `6de309e9cb3da094604e298f86b71a5155f43d77f6b9efd31b3a01e799685b83`), mutación conciliada 20/20 KILLED (record `62aeee92c3c7bfaf6c198af4e02ad85c2365b8b199d901d0d54c391fa2ae0e62`, INCOMPLETE conservado, más el suplementario `2920f207aed6607ea511b85da305c7f8610aea38da20c3c0f7d23bfaaf572e71`; `reconciliation.tsv` sha256 `ccb59f8cdb81041bf1a0576809cd04ac57f5034c8a579459e519a5925a0cee87`). Los casos `SCH-ST-*` son oracle-only y no cuentan en el replay. El cierre documental S-B0'b3 tiene otro árbol (sólo `docs/` y `odd/`); detalle en la nota de la fila.
 
 **Decisiones.** Q-SCH-1 (rueda propia), Q-SCH-7 (negativo rechazado), Q-SCH-9 (a) (close() acotado), Q-SCH-12 (a) (parada tras la espera).
 
