@@ -47,9 +47,9 @@ change is planned: b2 adds tests, oracle cases and documentation. Every determin
 - [x] External: record the golden lines from the JVM; RED of each new test against its mutant (M5b, M6c, M7b) and against the
   missing golden; GREEN at the candidate with the golden (observed in the export, see Evidence)
 - [x] G1 golden lines appended verbatim and the five `fmt.log` hunks applied, nothing else (`332fb154`)
-- [ ] External targeted GREEN, rustfmt and clippy at the final tip
+- [x] External targeted GREEN, rustfmt and clippy at the final tip (at `c30ea0ce`; see Evidence)
 - [x] Inventory: AC-SCH-014 `pending` → `partial` with note, AC-SCH-009 C1/D3(a) note, contract A1 and validation
-- [ ] Regenerated docs, external `generate.py` + `check.py` (AC-b2-7)
+- [x] Regenerated docs, external `generate.py` + `check.py` (AC-b2-7)
 - [ ] Independent review (M9, M4b classification; D4 scope), campaign with no exception (AC-b2-6), Owner merge
 
 ## Chronology
@@ -57,6 +57,7 @@ change is planned: b2 adds tests, oracle cases and documentation. Every determin
 1. 2026-12-11: worktree and branch created from `a49fa9bd`; this file written before any code change.
 2. 2026-12-11: `460db8c8` this file alone; then R1 and R2 (tests, oracle cases, ids), formatted by hand: rustfmt is external.
 3. 2026-12-11: RED `c44ef31b` run externally by the Owner (28 s); GREEN `332fb154` (tree `bf18c9a5`); then inventory and ODD.
+4. 2026-12-11: external GREEN and docs run at `c30ea0ce` (108 s); the generated `contract-map.tsv` and `progress.md` committed.
 
 ## Evidence
 
@@ -76,3 +77,11 @@ change is planned: b2 adds tests, oracle cases and documentation. Every determin
   right `terminatedWhenReported=false`; T2 ok
 - F1, F2, F3 (the M5b, M6c, M7b gaps of the b1 review) now have demonstrated detection in controlled RED experiments. Formal
   mutation certification is pending (D4 campaign, no exception)
+- External GREEN and docs at `c30ea0ce` (tree `2dcada7c`), Owner's run, 108 s, logs copied with SHA256SUMS to
+  `rakka-pending-2026-12-11/sch014-b0b2/green-c30ea0ce`: fmt exit 0 (empty log), clippy workspace exit 0, T1 and T2 each 1
+  passed 0 failed, Pekko `9fbd2283`, `generate.py` exit 0 (rows 785, decisions 343), `unit_plan.py` problems 0, `check.py` exit 0
+  (rows 785, decisions 342, citation_problems 0, failures 0, consistency known 11 new 0 stale 0)
+- Decisions 343 vs 342: `generate.py` prints `len(DEC)`, which includes the presentation group `Q-X-9` (status `group`);
+  `check.py` counts register rows whose status is not `group` and prints it separately as `groups=1`. Same register, 343 rows
+- Generated diff: only the AC-SCH-014 `pending` → `partial` status (contract map, and the counts in progress.md that include it:
+  Classic, wave 1, P12, AC-SCH, the 2.0.0 re-anchor note). Not a formal certification: the D4 campaign is still pending
