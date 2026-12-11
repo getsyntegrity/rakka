@@ -2,20 +2,25 @@
 //! The one-shot `withScheduler` cases of `SchedulerSpec` (AC-SCH-008.3 A1-A5): the test moves the clock and answers every wait.
 //! Substituted: the dispatcher (`localEC`, on the timer thread) and the receiver (`TestProbe`); not in the last, real one.
 
+use std::cell::RefCell;
 use std::panic::{AssertUnwindSafe, catch_unwind, panic_any};
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
 
 use crate::actor::actor_ref::{ActorRef, InternalActorRef};
 use crate::actor::errors::{ActorError, ErrorClass};
 use crate::actor::fault::{Throwable, throw};
-use crate::actor::guardian_failure_tests::{ErrorRecorder, record_errors_on};
+use crate::actor::guardian_failure_tests::{ErrorRecorder, record_errors, record_errors_on};
 use crate::actor::props::{Actor, ActorContext, AnyMessage, Props};
-use crate::actor::scheduler::{Cancellable, InternalTask, Scheduler, TimerHooks, Waiter};
-use crate::actor::system::{ActorSystem, Settings};
+use crate::actor::scheduler::{
+    Cancellable, InternalTask, ParkWaiter, Scheduler, TimerHooks, Waiter,
+};
+use crate::actor::system::{ActorSystem, Settings, TerminationFuture};
 use crate::actor::{ActorPath, Address};
+use crate::config::Config;
 use crate::dispatch::dispatcher::{Dispatcher, Executor, Rejected, Task};
 use crate::dispatch::sysmsg::SystemMessage;
 use crate::dispatch::turn::TurnPolicy;
@@ -153,6 +158,8 @@ struct Fixture {
     errors: Arc<ErrorRecorder>,
     error_events: Arc<ErrorEvents>,
     dispatched: Arc<AtomicUsize>,
+    /// The threads of [`close_in_background`](Fixture::close_in_background), joined once the driver is closed.
+    closers: Vec<JoinHandle<()>>,
 }
 
 impl Fixture {
@@ -162,6 +169,23 @@ impl Fixture {
 
     /// A scheduler whose `tick-duration` is `tick`.
     fn with_tick(start: i64, start_tick: i32, ticks_per_wheel: usize, tick: Duration) -> Fixture {
+        Fixture::with(
+            start,
+            start_tick,
+            ticks_per_wheel,
+            tick,
+            Duration::from_secs(5),
+        )
+    }
+
+    /// A scheduler whose `tick-duration` is `tick` and whose `shutdown-timeout` is `shutdown_timeout`.
+    fn with(
+        start: i64,
+        start_tick: i32,
+        ticks_per_wheel: usize,
+        tick: Duration,
+        shutdown_timeout: Duration,
+    ) -> Fixture {
         let (driver, time) = Driver::new(start);
         let clock: Arc<dyn Clock> = time.clone();
         let turns = TurnPolicy::new(1, Duration::ZERO);
@@ -177,6 +201,7 @@ impl Fixture {
             start_tick,
             ticks_per_wheel,
             tick_nanos: nanos(tick),
+            shutdown_timeout,
             ..TimerHooks::new(time.clone(), time)
         };
         let scheduler = Arc::new(Scheduler::start("manual", dispatcher, events, hooks));
@@ -194,7 +219,16 @@ impl Fixture {
             errors,
             error_events,
             dispatched,
+            closers: Vec::new(),
         }
+    }
+
+    /// `close()` on a thread named `closer`, which sends what it returned to `closed`.
+    fn close_in_background(&mut self, closed: &Sender<Result<(), Throwable>>) {
+        let (closed, scheduler) = (closed.clone(), self.scheduler.clone());
+        let closer = std::thread::Builder::new().name("closer".to_owned());
+        let closer = closer.spawn(move || closed.send(scheduler.close()).unwrap_or(()));
+        self.closers.push(closer.unwrap());
     }
 
     fn repeat(&self, initial_delay: Duration, delay: Duration) -> Cancellable {
@@ -262,7 +296,10 @@ impl Fixture {
 impl Drop for Fixture {
     fn drop(&mut self) {
         self.driver.close();
-        self.scheduler.close();
+        for closer in self.closers.drain(..) {
+            let _ = closer.join(); // a panic there is not a second one here, which would abort
+        }
+        let _ = self.scheduler.close();
     }
 }
 
@@ -435,14 +472,17 @@ fn a_fixed_rate_makes_up_for_the_sends_missed_while_the_timer_overslept() {
         rate.sends_per_wake(),
         delay.sends_per_wake()
     );
-    let golden = include_str!("../../../../cases/oracle-only/scheduler.golden");
-    let recorded = golden
+    assert_eq!(observed, golden("SCH-MC-01 "));
+}
+
+/// What the Pekko 2.0.0 JVM printed for the case `id` of `SchedulerOracle`, from `cases/oracle-only/scheduler.golden`.
+fn golden(id: &str) -> &'static str {
+    include_str!("../../../../cases/oracle-only/scheduler.golden")
         .lines()
-        .find(|line| line.starts_with("SCH-MC-01 "))
+        .find(|line| line.starts_with(id))
         .and_then(|line| line.split_once(" -> "))
-        .expect("the golden has the case")
-        .1;
-    assert_eq!(observed, recorded);
+        .unwrap_or_else(|| panic!("the golden has {id}"))
+        .1
 }
 
 #[test]
@@ -658,7 +698,7 @@ fn a_delay_of_zero_or_less_runs_on_the_caller_and_a_closed_scheduler_refuses_eve
     assert!(failures.try_recv().is_err(), "not reported");
     assert_eq!(fixture.dispatched.load(Ordering::SeqCst), 0);
     fixture.driver.close();
-    fixture.scheduler.close();
+    fixture.scheduler.close().unwrap();
     let refused_ran = Arc::new(AtomicBool::new(false));
     for delay in [0, minus_one_ms, nanos(Duration::from_secs(1))] {
         let flag = refused_ran.clone();
@@ -723,13 +763,10 @@ fn close_runs_once_only_the_pending_run_on_close_tasks_of_the_wheel_and_of_the_q
     let in_wheel = schedule_all(0, "wheel message");
     fixture.schedule(STEP, "trigger");
     fixture.driver.wake_up_expecting(STEP, STEP);
-    // the timer sends "trigger" while it advances, and is held there, past its last look at the queue, until close unparks it
+    // the timer sends "trigger" while it advances, and is held there, past its last look at the queue, until close begins
     let scheduler = fixture.scheduler.clone();
     let hold: Box<dyn FnOnce() + Send> = Box::new(move || {
-        let probe = || task(false, || {}, &channel().0);
-        while scheduler.schedule_task(ONE_SECOND, probe()).is_ok() {
-            std::thread::park();
-        }
+        until_closing(&scheduler);
     });
     *fixture.probe.during_send.lock().unwrap() = Some(hold);
     fixture.driver.wake_up(STEP);
@@ -738,8 +775,8 @@ fn close_runs_once_only_the_pending_run_on_close_tasks_of_the_wheel_and_of_the_q
         Ok("trigger")
     );
     let in_queue = schedule_all(3, "queue message");
-    fixture.scheduler.close();
-    fixture.scheduler.close();
+    fixture.scheduler.close().unwrap();
+    fixture.scheduler.close().unwrap();
     let counts: Vec<usize> = runs.iter().map(|r| r.load(Ordering::SeqCst)).collect();
     assert_eq!(
         counts,
@@ -800,7 +837,7 @@ fn every_task_accepted_while_the_scheduler_closes_runs_and_then_200_are_refused(
     });
     first_accepted.recv_timeout(WAIT).unwrap();
     fixture.driver.close();
-    fixture.scheduler.close();
+    fixture.scheduler.close().unwrap();
     let (accepted, refusals) = submitter.join().unwrap();
     assert!(accepted < CAP);
     assert_eq!(
@@ -844,8 +881,8 @@ fn a_task_cancelling_itself_while_it_runs_on_time_or_on_close_is_told_false() {
     fixture.expect_ticks(&[0, 0]);
     assert_eq!(due_said.try_recv(), Ok(false), "on time");
     fixture.driver.close();
-    fixture.scheduler.close();
-    fixture.scheduler.close();
+    fixture.scheduler.close().unwrap();
+    fixture.scheduler.close().unwrap();
     assert_eq!(closing_said.try_recv(), Ok(false), "on close");
     for (handle, runs) in [(due, due_runs), (closing, closing_runs)] {
         assert_eq!(runs.load(Ordering::SeqCst), 1);
@@ -878,7 +915,7 @@ fn failures_on_close_are_logged_by_the_system_and_the_next_tasks_still_run() {
         fixture.schedule_task(ONE_SECOND, task(true, body, &reported));
     }
     fixture.driver.close();
-    fixture.scheduler.close();
+    fixture.scheduler.close().unwrap();
     assert_eq!(*order.lock().unwrap(), ["first", "second", "third"]);
     let logged = |cause: Throwable| ErrorEvent {
         cause,
@@ -921,9 +958,312 @@ fn close_runs_its_tasks_on_the_caller_with_no_lock_held_and_refuses_what_they_sc
     };
     fixture.schedule_task(ONE_SECOND, task(true, body, &channel().0));
     fixture.driver.close();
-    fixture.scheduler.close();
+    fixture.scheduler.close().unwrap();
     let refused = Some((ErrorClass::IllegalState, SHUT_DOWN.to_owned()));
     let expected = (thread_name(), true, Some([refused.clone(), refused]));
     assert_eq!(seen.try_recv(), Ok(expected));
     assert!(!nested_ran.load(Ordering::SeqCst));
+}
+
+/// Until `close()` has begun, bounded by `WAIT`: what the scheduler refuses then. The probes accepted before are ordinary tasks a
+/// second away, which never run.
+fn until_closing(scheduler: &Scheduler) -> Option<(ErrorClass, String)> {
+    let deadline = Instant::now() + WAIT;
+    loop {
+        let probe = task(false, || {}, &channel().0);
+        let refused = refusal(scheduler.schedule_task(ONE_SECOND, probe));
+        if refused.is_some() || Instant::now() > deadline {
+            return refused;
+        }
+        std::thread::yield_now();
+    }
+}
+
+/// An internal task that sends the name of the thread it runs on.
+fn ran_on(on_close: bool, seen: &Sender<Option<String>>) -> InternalTask {
+    let seen = seen.clone();
+    task(
+        on_close,
+        move || seen.send(thread_name()).unwrap(),
+        &channel().0,
+    )
+}
+
+#[test]
+fn the_production_wait_lasts_its_time_even_if_the_timer_thread_is_unparked() {
+    // Q-SCH-12 (a): `waitNanos` sleeps (`LightArrayRevolverScheduler.scala:118-125`), so `close()` cannot cut it short
+    std::thread::current().unpark();
+    let started = Instant::now();
+    ParkWaiter.wait_nanos(nanos(STEP * 5));
+    assert!(
+        started.elapsed() >= STEP * 5,
+        "woken after {:?}",
+        started.elapsed()
+    );
+}
+
+#[test]
+fn a_close_during_a_wait_lets_the_wait_end_and_stops_before_the_bucket_it_waited_for() {
+    // Q-SCH-12 (a): `LightArrayRevolverScheduler.scala:330-336,364-369`, the stop check right after `waitNanos`; `:255-265`, a
+    // concurrent close gets `Nil` at once
+    let mut fixture = Fixture::new(0, 0, 32);
+    let (seen_tx, seen) = channel();
+    let on_close = fixture.schedule_task(nanos(STEP), ran_on(true, &seen_tx));
+    let ordinary = fixture.schedule_task(nanos(STEP), ran_on(false, &seen_tx));
+    let text = "pending".to_owned();
+    let message = fixture
+        .scheduler
+        .schedule_once(STEP, &fixture.target, text, None);
+    fixture.driver.wake_up_expecting(STEP, STEP);
+    let (closed_tx, closed) = channel();
+    fixture.close_in_background(&closed_tx);
+    let refused = Some((ErrorClass::IllegalState, SHUT_DOWN.to_owned()));
+    assert_eq!(
+        until_closing(&fixture.scheduler),
+        refused,
+        "refused once close() began"
+    );
+    fixture.close_in_background(&closed_tx);
+    assert_eq!(
+        closed.recv_timeout(WAIT),
+        Ok(Ok(())),
+        "one close returns at once"
+    );
+    assert_eq!(seen.try_recv(), Err(TryRecvError::Empty), "nothing ran yet");
+    fixture.driver.wake_up(STEP);
+    assert_eq!(
+        closed.recv_timeout(WAIT),
+        Ok(Ok(())),
+        "the other once the wait ended"
+    );
+    fixture.expect(&[]);
+    let ran: Vec<_> = seen.try_iter().collect();
+    assert_eq!(
+        ran,
+        [Some("closer".to_owned())],
+        "only the run-on-close task, on close"
+    );
+    let discarded = (false, true);
+    assert_eq!((ordinary.is_cancelled(), ordinary.cancel()), discarded);
+    let message = message.unwrap();
+    assert_eq!((message.is_cancelled(), message.cancel()), discarded);
+    assert_eq!((on_close.is_cancelled(), on_close.cancel()), (false, false));
+}
+
+/// Sends once dropped, so a test sees a task released.
+struct OnDrop(Sender<()>);
+
+impl Drop for OnDrop {
+    fn drop(&mut self) {
+        self.0.send(()).unwrap_or(());
+    }
+}
+
+#[test]
+fn past_the_shutdown_timeout_close_fails_and_the_late_timer_releases_its_tasks_unrun() {
+    // `LightArrayRevolverScheduler.scala:199,255-265`: `Await.result` throws, nothing pending runs, a later close gets `Nil`
+    let mut fixture = Fixture::with(0, 0, 32, STEP, Duration::from_millis(250));
+    let (released_tx, released) = channel();
+    let (runs, released_by) = (Arc::new(AtomicUsize::new(0)), OnDrop(released_tx));
+    let counter = runs.clone();
+    let body = move || {
+        let _released_by = released_by;
+        counter.fetch_add(1, Ordering::SeqCst);
+    };
+    let _ = fixture.schedule_task(ONE_SECOND, task(true, body, &channel().0));
+    let (closed_tx, closed) = channel();
+    fixture.close_in_background(&closed_tx);
+    let message = "Future timed out after [250 milliseconds]";
+    let timeout = Throwable::new("java.util.concurrent.TimeoutException", Some(message));
+    assert_eq!(closed.recv_timeout(WAIT), Ok(Err(timeout)));
+    assert_eq!(
+        fixture.scheduler.close(),
+        Ok(()),
+        "a later close does nothing"
+    );
+    fixture.driver.close(); // the wait ends late and the timer stops
+    assert_eq!(
+        released.recv_timeout(WAIT),
+        Ok(()),
+        "the pending task is released"
+    );
+    assert_eq!(runs.load(Ordering::SeqCst), 0, "and never run");
+}
+
+#[test]
+fn a_close_that_times_out_is_reported_and_the_system_still_terminates() {
+    // `ActorSystem.scala:1093,1193-1196`: `stopScheduler` is a termination callback, so `andThen` reports it (`:1354`)
+    let (driver, time) = Driver::new(0);
+    let timeout = Duration::from_millis(250);
+    let settings = Settings {
+        scheduler_shutdown_timeout: timeout,
+        ..Settings::default()
+    };
+    let system = ActorSystem::create_with_time("closing", settings, time.clone(), time).unwrap();
+    let recorder = record_errors(&system);
+    let system = ManualSystem(system, driver);
+    system.1.next_wait(); // never answered
+    let terminated = system.0.terminate().wait(WAIT);
+    assert!(matches!(terminated, Some(Ok(_))), "{terminated:?}");
+    let dispatcher = "org.apache.pekko.dispatch.Dispatcher";
+    let cause = "java.util.concurrent.TimeoutException|Future timed out after [250 milliseconds]";
+    let expected = format!("{dispatcher}|{dispatcher}|{cause}");
+    assert_eq!(*recorder.errors.lock().unwrap(), [expected]);
+}
+
+/// Each reported error as Pekko's stdout logger prints it, and whether `whenTerminated` had completed when it was reported.
+struct Reports(ActorPath, TerminationFuture, Mutex<Vec<String>>);
+
+impl InternalActorRef for Reports {
+    fn path(&self) -> &ActorPath {
+        &self.0
+    }
+    fn tell(&self, msg: AnyMessage, _sender: Option<ActorRef>) {
+        if let Some(error) = msg.downcast_ref::<ErrorEvent>() {
+            let cause = match error.cause.message() {
+                Some(message) => format!("{}: {message}", error.cause.class),
+                None => error.cause.class.clone(),
+            };
+            let message = error.message.as_deref().unwrap_or("null");
+            let completed = self.1.is_completed();
+            self.2.lock().unwrap().push(format!(
+                "source={} message={message} cause={cause} terminatedWhenReported={completed}",
+                error.log_source
+            ));
+        }
+    }
+    fn send_system(&self, _msg: SystemMessage) {}
+    fn stop(&self) {}
+    fn is_terminated(&self) -> bool {
+        false
+    }
+}
+
+/// `SchedulerOracle.closeTimesOut`: a system with `shutdown-timeout = timeout`, terminated while an internal task holds its
+/// timer thread and another one is pending; the timer is released once `whenTerminated` completed.
+fn close_times_out(timeout: &str) -> String {
+    let config = format!("pekko.scheduler.shutdown-timeout = {timeout}");
+    let config = Config::parse_string(&config).unwrap();
+    let system = ActorSystem::create_from_config("closing", config).unwrap();
+    let path = ActorPath::root(Address::local("pekko", "closing")).new_child("reports", 0);
+    let reports = Arc::new(Reports(path, system.when_terminated(), Mutex::default()));
+    let (events, scheduler) = (system.event_stream(), system.scheduler());
+    events.subscribe(&ActorRef(reports.clone()), Channel::Error);
+    let (entered_tx, entered) = channel();
+    let (release, hold) = channel::<()>();
+    let holding = move || {
+        entered_tx.send(()).unwrap();
+        let _ = hold.recv_timeout(WAIT); // also ends once `release` is dropped, by a failure too
+    };
+    let _ = scheduler
+        .schedule_task(nanos(STEP), task(false, holding, &channel().0))
+        .unwrap();
+    entered
+        .recv_timeout(WAIT)
+        .expect("the timer runs the holding task");
+    let (ran, (released_tx, released)) = (Arc::new(AtomicBool::new(false)), channel());
+    let (flag, released_by) = (ran.clone(), OnDrop(released_tx));
+    let pending = move || {
+        let _released_by = released_by;
+        flag.store(true, Ordering::SeqCst);
+    };
+    let _ = scheduler
+        .schedule_task(nanos(STEP), task(false, pending, &channel().0))
+        .unwrap();
+    let terminated = matches!(system.terminate().wait(WAIT), Some(Ok(_)));
+    drop(release);
+    assert_eq!(
+        released.recv_timeout(WAIT),
+        Ok(()),
+        "the late timer releases the pending task"
+    );
+    let reports = reports.2.lock().unwrap();
+    format!(
+        "reports={} {} terminated={terminated} pendingRan={}",
+        reports.len(),
+        reports.join(" ; "),
+        ran.load(Ordering::SeqCst)
+    )
+}
+
+#[test]
+fn a_close_past_the_shutdown_timeout_is_reported_before_termination_completes_as_in_pekko() {
+    // `LightArrayRevolverScheduler.scala:199`, `ActorSystem.scala:1093,1354`: the lines Pekko 2.0.0 printed for `SCH-ST-*`
+    for (id, timeout) in [
+        ("SCH-ST-01 ", "250ms"),
+        ("SCH-ST-02 ", "1ms"),
+        ("SCH-ST-03 ", "0s"),
+    ] {
+        assert_eq!(close_times_out(timeout), golden(id), "{id}");
+    }
+}
+
+/// Says it is dropped, then panics: what a task whose destructor panics holds.
+struct PanicsOnDrop(Sender<()>);
+
+impl Drop for PanicsOnDrop {
+    fn drop(&mut self) {
+        self.0.send(()).unwrap_or(());
+        panic!("the destructor of a pending task");
+    }
+}
+
+thread_local! {
+    /// Dropped when the thread that set it ends, after what that thread returned was dropped.
+    static UNTIL_THE_THREAD_ENDS: RefCell<Option<OnDrop>> = const { RefCell::new(None) };
+}
+
+const IN_CHILD_PROCESS: &str = "RAKKA_SCHEDULER_TESTS_CHILD";
+
+#[test]
+fn a_timed_out_close_releases_tasks_whose_destructors_panic_and_the_process_survives() {
+    // the late timer drops each task under its own guard: unguarded, std aborts the process, so the scenario runs in a child
+    if std::env::var_os(IN_CHILD_PROCESS).is_none() {
+        let name = "actor::scheduler_tests::a_timed_out_close_releases_tasks_whose_destructors_panic_and_the_process_survives";
+        let child = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", name, "--nocapture"])
+            .env(IN_CHILD_PROCESS, "1")
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&child.stderr);
+        assert!(child.status.success(), "{}: {said}", child.status);
+        // a filter that matches no test succeeds too: the scenario must have run
+        let ran = String::from_utf8_lossy(&child.stdout);
+        assert!(ran.contains("running 1 test\n"), "{ran}");
+        return;
+    }
+    let mut fixture = Fixture::with(0, 0, 32, STEP, Duration::ZERO);
+    let (ended_tx, ended) = channel();
+    let mark = move || {
+        UNTIL_THE_THREAD_ENDS.with(|slot| *slot.borrow_mut() = Some(OnDrop(ended_tx)));
+    };
+    let _ = fixture.schedule_task(1, task(false, mark, &channel().0));
+    fixture.expect_ticks(&[0, 0]); // the timer thread ran `mark` on tick 1
+    let (released_tx, released) = channel();
+    let runs = Arc::new(AtomicUsize::new(0));
+    for _ in 0..2 {
+        let (counter, panics) = (runs.clone(), PanicsOnDrop(released_tx.clone()));
+        let body = move || {
+            let _panics = panics;
+            counter.fetch_add(1, Ordering::SeqCst);
+        };
+        let _ = fixture.schedule_task(ONE_SECOND, task(true, body, &channel().0));
+    }
+    let (closed_tx, closed) = channel();
+    fixture.close_in_background(&closed_tx);
+    assert!(
+        matches!(closed.recv_timeout(WAIT), Ok(Err(_))),
+        "close() times out at once"
+    );
+    fixture.driver.close(); // the wait ends late and the timer stops
+    for which in ["first", "second"] {
+        assert_eq!(
+            released.recv_timeout(WAIT),
+            Ok(()),
+            "the {which} pending task is released"
+        );
+    }
+    // only now can the test end: unguarded, the abort happens before the timer thread ends
+    assert_eq!(ended.recv_timeout(WAIT), Ok(()), "the timer thread ended");
+    assert_eq!(runs.load(Ordering::SeqCst), 0, "and no task ran");
 }

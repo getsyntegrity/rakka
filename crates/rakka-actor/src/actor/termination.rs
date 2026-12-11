@@ -118,7 +118,11 @@ impl TerminationCallbacks {
     }
 
     fn finish(&self, outcome: Outcome) {
-        self.scheduler.close();
+        if let Err(cause) = self.scheduler.close() {
+            // `stopScheduler` is a termination callback too, so `andThen` reports it and termination goes on
+            let class = "org.apache.pekko.dispatch.Dispatcher";
+            report_failure(&self.events, cause, class, class);
+        }
         self.dispatcher.shutdown_for_good();
         self.done.complete(outcome);
     }

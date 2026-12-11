@@ -208,7 +208,7 @@
 
 ## P12 SCH-RUEDA
 
-13 filas; 15 decisiones distintas en sus filas: 14 respondidas, 0 bloqueantes, 1 propuestas.
+13 filas; 16 decisiones distintas en sus filas: 15 respondidas, 0 bloqueantes, 1 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -216,6 +216,7 @@
 | Q-SCH-1 | accepted (2026-11-18): aceptar (a): rueda propia con hilo propio. | 8: AC-SCH-001, AC-SCH-002, AC-SCH-003, AC-SCH-008.1, AC-SCH-008.2, AC-SCH-008.3 … (+2) | — | — | `classic-dispatch` |
 | Q-SCH-10 | accepted (2026-12-10): Se adopta (a): «Autorizo como Owner Q-SCH-10 opción (a) y Q-SCH-11 opción (a).» Se conserva la clasificación y propagación observables de Pekko de las… | 2: AC-SCH-008.3, AC-SCH-009 | — | — | `classic-dispatch` |
 | Q-SCH-11 | accepted (2026-12-10): Se adopta (a): «Autorizo como Owner Q-SCH-10 opción (a) y Q-SCH-11 opción (a).» Se conserva la recuperación del hilo del timer de Pekko… | 3: AC-SCH-008.3, AC-SCH-009, AC-SCH-015 | — | — | `classic-dispatch` |
+| Q-SCH-12 | accepted (2026-12-11): Se adopta la versión corregida de (a): Rakka reproduce Pekko 2.0.0. close() no hace unpark(); el Waiter de producción usa thread::sleep() en lugar de… | 2: AC-SCH-009, AC-SCH-014 | — | — | `classic-dispatch` |
 | Q-SCH-2 | accepted (2026-11-18): aceptar (a). | 1: AC-SCH-010 | Bloquea sólo la carga por nombre. | — | `classic-dispatch` |
 | Q-SCH-4 | rejected (2026-11-18): rechazar (a) (alias deprecado). Elegido (b): sólo schedule_at_fixed_rate, como en 2.0.0. Autoriza la exclusión del alias `schedule` deprecado. | 2: AC-SCH-003, AC-SCH-004 | — | — | `classic-dispatch` |
 | Q-SCH-6 | accepted (2026-12-02): Opción (a): se rechaza ticks-per-wheel <= 0 durante la validación de la configuración, antes de construir la rueda o iniciar el hilo del temporizador.… | 1: AC-SCH-008.1 | — | — | `classic-dispatch` |
@@ -1228,4 +1229,4 @@ Una agrupación (estado `group`) no admite respuesta ni impide cerrar. Estas fil
 
 ## Totales
 
-Total de pares unidad–decisión: 671 (378 respondidas, 0 bloqueantes, 293 propuestas).
+Total de pares unidad–decisión: 672 (379 respondidas, 0 bloqueantes, 293 propuestas).

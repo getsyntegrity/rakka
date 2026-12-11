@@ -24,4 +24,7 @@ SCH-CF-02 tick-duration is read in whole milliseconds, with a minimum of 1 ms th
 SCH-CF-03 ticks-per-wheel of 0
 SCH-CF-04 ticks-per-wheel of Int.MinValue
 SCH-CF-05 a negative shutdown-timeout
+SCH-ST-01 a close past a shutdown-timeout of 250 ms is reported before whenTerminated and runs nothing pending
+SCH-ST-02 a close past a shutdown-timeout of 1 ms is reported before whenTerminated and runs nothing pending
+SCH-ST-03 a close past a shutdown-timeout of 0 s is reported before whenTerminated and runs nothing pending
 SCH-CA-01 Cancellable.alreadyCancelled is cancelled, and cancelling it never succeeds

@@ -79,3 +79,16 @@ fn the_configured_tick_duration_sets_the_longest_delay_of_the_scheduler() {
         .expect("terminated")
         .unwrap();
 }
+
+/// AC-SCH-014: `pekko.scheduler.shutdown-timeout` reaches the settings of the system, whose termination closes the scheduler.
+#[test]
+fn the_configured_shutdown_timeout_reaches_the_settings_of_the_system() {
+    let system = create("pekko.scheduler.shutdown-timeout = 250ms").unwrap();
+    let configured = system.settings().scheduler_shutdown_timeout;
+    assert_eq!(configured, Duration::from_millis(250));
+    system
+        .terminate()
+        .wait(WAIT_LIMIT)
+        .expect("terminated")
+        .unwrap();
+}

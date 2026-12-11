@@ -1,7 +1,7 @@
 // Derived from Apache Pekko 2.0.0 actor/src/main/scala/org/apache/pekko/actor/Scheduler.scala, actor/src/main/scala/org/apache/pekko/actor/LightArrayRevolverScheduler.scala and actor/src/main/scala/org/apache/pekko/actor/ActorSystem.scala (Apache-2.0).
 //! `system.scheduler`: scheduling of messages, once, with a fixed delay or at a fixed rate, on the revolving wheel driven by
-//! one thread per actor system. Not here yet: tasks that are not messages (`Runnable`, `SchedulerTask`, `TaskRunOnClose`), the
-//! `pekko.scheduler.*` settings and `shutdown-timeout`, a pluggable implementation and the recovery of the timer thread.
+//! one thread per actor system. Not here yet: tasks that are not messages (`Runnable`, `SchedulerTask`, `TaskRunOnClose`), a
+//! pluggable implementation and the recovery of the timer thread.
 //!
 //! Q-SCH-1 (a): the timer thread takes its time from the system's `Clock` (`NanoClock` in production) and waits through a
 //! `Waiter` ([`TimerHooks`]). Both seams are internal: replacing the scheduler from outside the crate is AC-SCH-010.
@@ -19,6 +19,7 @@ use crate::actor::cell::{drop_guarded, throwable_of};
 use crate::actor::errors::{ActorError, ErrorClass};
 use crate::actor::fault::Throwable;
 use crate::actor::props::AnyMessage;
+use crate::actor::system::Promise;
 use crate::actor::timer_wheel::{Entry, TimerTask, Wheel, round_up};
 use crate::dispatch::dispatcher::{Dispatcher, Task};
 use crate::event::{ErrorEvent, EventStream};
@@ -30,16 +31,16 @@ const TICKS_PER_WHEEL: usize = 512;
 
 /// `waitNanos`: how the timer thread waits for its next tick.
 pub(crate) trait Waiter: Send + Sync {
-    /// Returns after `nanos`, or earlier when [`Scheduler::close`] unparks the timer thread.
+    /// Returns after `nanos`: [`Scheduler::close`] does not cut it short (Q-SCH-12 (a)).
     fn wait_nanos(&self, nanos: i64);
 }
 
-/// The `Waiter` of production: parks the timer thread.
+/// The `Waiter` of production: `Thread.sleep`, which no unpark ends early.
 pub(crate) struct ParkWaiter;
 
 impl Waiter for ParkWaiter {
     fn wait_nanos(&self, nanos: i64) {
-        thread::park_timeout(Duration::from_nanos(u64::try_from(nanos).unwrap_or(0)));
+        thread::sleep(Duration::from_nanos(u64::try_from(nanos).unwrap_or(0)));
     }
 }
 
@@ -51,6 +52,8 @@ pub(crate) struct TimerHooks {
     pub(crate) ticks_per_wheel: usize,
     /// `TickDuration`, in nanoseconds.
     pub(crate) tick_nanos: i64,
+    /// `getShutdownTimeout`: how long `close()` waits for the timer thread.
+    pub(crate) shutdown_timeout: Duration,
 }
 
 impl TimerHooks {
@@ -62,6 +65,7 @@ impl TimerHooks {
             start_tick: 0,
             ticks_per_wheel: TICKS_PER_WHEEL,
             tick_nanos: TICK_NANOS,
+            shutdown_timeout: Duration::from_secs(5),
         }
     }
 }
@@ -281,7 +285,11 @@ pub struct Scheduler {
     /// `TickDuration`, in nanoseconds.
     tick_nanos: i64,
     /// Its `clearAll`: what was pending when it stopped.
-    thread: Mutex<Option<JoinHandle<Vec<Entry<Job>>>>>,
+    thread: Mutex<Option<JoinHandle<Pending>>>,
+    /// The `stopped` promise: completed once the timer thread is done.
+    stopped: Arc<Promise<()>>,
+    /// `getShutdownTimeout`.
+    shutdown_timeout: Duration,
     /// The system's `log`, where a failure on close goes.
     events: Arc<EventStream>,
     /// `ActorSystemImpl(<name>)`, the source of the system's `log`.
@@ -298,9 +306,15 @@ impl Scheduler {
         let queue = Arc::new(Mutex::new(Queue::default()));
         let (timer_queue, timer_dispatcher) = (queue.clone(), dispatcher.clone());
         let (clock, tick_nanos) = (hooks.clock.clone(), hooks.tick_nanos);
+        let shutdown_timeout = hooks.shutdown_timeout;
+        let stopped = Promise::new();
+        let stopping = Stopping(stopped.clone());
         let thread = thread::Builder::new()
             .name(format!("{system_name}-scheduler-1"))
-            .spawn(move || run_timer(&timer_queue, &timer_dispatcher, &hooks))
+            .spawn(move || {
+                let _stopping = stopping;
+                Pending(run_timer(&timer_queue, &timer_dispatcher, &hooks))
+            })
             .expect("spawn scheduler thread");
         Scheduler {
             queue,
@@ -308,6 +322,8 @@ impl Scheduler {
             clock,
             tick_nanos,
             thread: Mutex::new(Some(thread)),
+            stopped,
+            shutdown_timeout,
             events,
             log_source: format!("{SYSTEM_CLASS}({system_name})"),
         }
@@ -459,17 +475,22 @@ impl Scheduler {
     /// `close()`: stops the timer thread, then runs on the caller, with no lock held, the pending run-on-close tasks of
     /// the wheel and of the queue, in that order; the rest is discarded, and a handle can still cancel it. A failure is
     /// logged by the system and the next tasks still run. Only the first call does anything. Called before
-    /// `whenTerminated` completes.
-    pub(crate) fn close(&self) {
+    /// `whenTerminated` completes. Past `shutdown-timeout` it fails with `TimeoutException` and runs nothing.
+    pub(crate) fn close(&self) -> Result<(), Throwable> {
         self.queue.lock().unwrap().closed = true;
         let Some(thread) = self.thread.lock().unwrap().take() else {
-            return;
+            return Ok(());
         };
-        thread.thread().unpark();
-        let pending = thread.join().unwrap_or_else(|panic| {
-            drop_guarded(panic);
-            Vec::new()
-        });
+        if self.stopped.wait(self.shutdown_timeout).is_none() {
+            return Err(timed_out(self.shutdown_timeout));
+        }
+        let pending = match thread.join() {
+            Ok(mut pending) => std::mem::take(&mut pending.0),
+            Err(panic) => {
+                drop_guarded(panic);
+                Vec::new()
+            }
+        };
         for entry in pending {
             // Q-SCH-8 (a): claimed, not read, so a concurrent cancel either wins or is told false
             let claimed = entry
@@ -488,7 +509,35 @@ impl Scheduler {
                 });
             }
         }
+        Ok(())
     }
+}
+
+/// Completes the `stopped` promise when the timer thread ends, by a panic too.
+struct Stopping(Arc<Promise<()>>);
+
+impl Drop for Stopping {
+    fn drop(&mut self) {
+        self.0.complete(());
+    }
+}
+
+/// What the timer left pending, released one guard each by whoever lets go of it last: a late timer, once `close()`
+/// timed out.
+struct Pending(Vec<Entry<Job>>);
+
+impl Drop for Pending {
+    fn drop(&mut self) {
+        self.0.drain(..).for_each(drop_guarded);
+    }
+}
+
+/// `Await.result` past `timeout`, read in whole milliseconds as Scala prints a `FiniteDuration`.
+fn timed_out(timeout: Duration) -> Throwable {
+    let millis = timeout.as_millis();
+    let plural = if millis == 1 { "" } else { "s" };
+    let message = format!("Future timed out after [{millis} millisecond{plural}]");
+    Throwable::new("java.util.concurrent.TimeoutException", Some(&message))
 }
 
 /// The class of the system's `log`.
@@ -552,14 +601,13 @@ fn run_timer(queue: &Mutex<Queue>, dispatcher: &Dispatcher, hooks: &TimerHooks) 
                 }
                 run_due(wheel.place(now, new));
             }
+            hooks.waiter.wait_nanos(sleep);
         } else {
             run_due(wheel.advance());
         }
+        // Q-SCH-12 (a): right after the wait or the bucket, so a close during a wait skips the bucket it waited for
         if queue.lock().unwrap().closed {
             break;
-        }
-        if sleep > 0 {
-            hooks.waiter.wait_nanos(sleep);
         }
     }
     // `clearAll`: the wheel, then the queue; `close()` decides what runs
