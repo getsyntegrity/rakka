@@ -107,6 +107,9 @@ pub struct Settings {
     pub scheduler_tick_duration: Duration,
     /// `pekko.scheduler.ticks-per-wheel` (`WheelSize` of the scheduler): a power of two, more than zero.
     pub scheduler_ticks_per_wheel: usize,
+    /// `pekko.scheduler.shutdown-timeout`: how long closing the scheduler, the last step of termination, waits for the timer
+    /// thread to stop; past it the termination goes on without the pending tasks and reports a `TimeoutException`.
+    pub scheduler_shutdown_timeout: Duration,
 }
 
 impl Settings {
@@ -145,6 +148,7 @@ impl Default for Settings {
             debug_unhandled: false,
             scheduler_tick_duration: Duration::from_millis(10),
             scheduler_ticks_per_wheel: 512,
+            scheduler_shutdown_timeout: Duration::from_secs(5),
         }
     }
 }

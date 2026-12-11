@@ -51,6 +51,9 @@ pub(crate) struct TimerHooks {
     pub(crate) ticks_per_wheel: usize,
     /// `TickDuration`, in nanoseconds.
     pub(crate) tick_nanos: i64,
+    /// `getShutdownTimeout`: how long `close()` waits for the timer thread.
+    #[expect(dead_code, reason = "S-B0'b1 RED scaffold: read by the bounded close() of GREEN")]
+    pub(crate) shutdown_timeout: Duration,
 }
 
 impl TimerHooks {
@@ -62,6 +65,7 @@ impl TimerHooks {
             start_tick: 0,
             ticks_per_wheel: TICKS_PER_WHEEL,
             tick_nanos: TICK_NANOS,
+            shutdown_timeout: Duration::from_secs(5),
         }
     }
 }
@@ -460,10 +464,10 @@ impl Scheduler {
     /// the wheel and of the queue, in that order; the rest is discarded, and a handle can still cancel it. A failure is
     /// logged by the system and the next tasks still run. Only the first call does anything. Called before
     /// `whenTerminated` completes.
-    pub(crate) fn close(&self) {
+    pub(crate) fn close(&self) -> Result<(), Throwable> {
         self.queue.lock().unwrap().closed = true;
         let Some(thread) = self.thread.lock().unwrap().take() else {
-            return;
+            return Ok(());
         };
         thread.thread().unpark();
         let pending = thread.join().unwrap_or_else(|panic| {
@@ -488,6 +492,7 @@ impl Scheduler {
                 });
             }
         }
+        Ok(())
     }
 }
 

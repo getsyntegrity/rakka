@@ -118,7 +118,7 @@ impl TerminationCallbacks {
     }
 
     fn finish(&self, outcome: Outcome) {
-        self.scheduler.close();
+        let _ = self.scheduler.close(); // S-B0'b1 RED scaffold: reported in GREEN
         self.dispatcher.shutdown_for_good();
         self.done.complete(outcome);
     }
