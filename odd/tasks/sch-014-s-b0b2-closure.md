@@ -88,10 +88,11 @@ change is planned: b2 adds tests, oracle cases and documentation. Every determin
 
 ## S-B0'b3 — documentation-only closure of AC-SCH-014 (branch `slice/sch-014-closure-b0b3` from `74154366`)
 
-Owner authorization (2026-12-11, in session, conditional on CERTIFIED, met by `evidence-b2-sup1-20261211T141228Z`): docs-only
-b3 from the certified b2 as a branching exception, stack ≤820 lines over `d57b96fb`; the mutation evidence of `74154366` is
-reusable only with identical relevant inputs, independent review and a new cold PR gate at b3. The certified technical tree
-`1d48aafa` is not the b3 tree: b3 changes only `docs/` and `odd/`. No production, test, oracle, case, tool or manifest change.
+Owner authorization (2026-12-11, explicit, AC-SCH-014 only; verbatim copy `sch014-b0b3/owner-authorization-b3.txt` sha256 `f331408b…`):
+branch b3 from `74154366`, stack b1+b2+b3 ≤820 and b3 ≤400 lines, external generation and checks, reuse of the 20 mutant kills
+of `74154366` only with identical relevant inputs and a favourable independent review of the final b3, a new full gate ≤600 s
+at the final b3 SHA. Publication and merges need a later authorization. Certified tree `1d48aafa` ≠ b3 tree (docs/ODD only).
+No production, test, oracle, case, tool or manifest change.
 
 - [x] Phase 1, read-only: both evidence directories verify; records `62aeee92…` (INCOMPLETE, kept) and `2920f207…` recomputed;
   the three supplemental logs fail at `scheduler_tests.rs:781`; baseline PASS; 20 distinct KILLED; 424+467+73 = 964 s ≤ 1050 s
