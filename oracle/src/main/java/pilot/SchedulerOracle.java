@@ -210,6 +210,63 @@ final class SchedulerOracle {
     return sb.toString();
   }
 
+  /**
+   * A system with {@code shutdown-timeout = timeout}, terminated while a task holds its timer thread and another task is pending
+   * ({@code LightArrayRevolverScheduler.scala:199}, {@code ActorSystem.scala:1093,1354}). The failure of {@code stopScheduler}
+   * goes to {@code reportFailure} of the default dispatcher once the loggers stopped, so only the stdout logger prints it: standard
+   * output is read, with whether {@code whenTerminated} had completed when each line began. The timer is released only after
+   * {@code whenTerminated} completed and the timer thread is joined before {@code pendingRan} is read, so nothing is a race.
+   */
+  static String closeTimesOut(String timeout) throws Exception {
+    final java.io.PrintStream real = System.out;
+    final java.io.ByteArrayOutputStream printed = new java.io.ByteArrayOutputStream();
+    final List<Boolean> completedAtLine = new ArrayList<>();
+    final java.util.concurrent.atomic.AtomicReference<ActorSystem> closing = new java.util.concurrent.atomic.AtomicReference<>();
+    System.setOut(new java.io.PrintStream(new java.io.OutputStream() {
+      int last = '\n';
+      @Override public synchronized void write(int b) {
+        if (last == '\n') completedAtLine.add(closing.get() != null && closing.get().whenTerminated().isCompleted());
+        printed.write(b);
+        last = b;
+      }
+    }, true));
+    CountDownLatch entered = new CountDownLatch(1), hold = new CountDownLatch(1);
+    java.util.concurrent.atomic.AtomicReference<Thread> timer = new java.util.concurrent.atomic.AtomicReference<>();
+    java.util.concurrent.atomic.AtomicBoolean pendingRan = new java.util.concurrent.atomic.AtomicBoolean();
+    try {
+      ActorSystem sys = ActorSystem.create("closing", ConfigFactory.parseString(
+          "pekko.loglevel = OFF\npekko.stdout-loglevel = ERROR\npekko.log-dead-letters = off\npekko.scheduler.shutdown-timeout = " + timeout));
+      closing.set(sys);
+      scala.concurrent.ExecutionContext onTheTimer = scala.concurrent.ExecutionContext$.MODULE$.fromExecutor((java.util.concurrent.Executor) Runnable::run);
+      sys.scheduler().scheduleOnce(Duration.create(10, TimeUnit.MILLISECONDS), () -> {
+        timer.set(Thread.currentThread());
+        entered.countDown();
+        try { hold.await(10, TimeUnit.SECONDS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+      }, onTheTimer);
+      if (!entered.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("the timer did not run the holding task");
+      sys.scheduler().scheduleOnce(Duration.create(10, TimeUnit.MILLISECONDS), () -> pendingRan.set(true), onTheTimer);
+      sys.terminate();
+      boolean terminated;
+      try { sys.getWhenTerminated().toCompletableFuture().get(10, TimeUnit.SECONDS); terminated = true; }
+      catch (TimeoutException e) { terminated = false; }
+      hold.countDown();
+      timer.get().join(10_000);
+      if (timer.get().isAlive()) throw new IllegalStateException("the timer thread did not end");
+      String[] lines = printed.toString(java.nio.charset.StandardCharsets.UTF_8).split("\n", -1);
+      java.util.regex.Pattern error = java.util.regex.Pattern.compile("\\[ERROR\\] \\[[^\\]]*\\] \\[[^\\]]*\\] \\[([^\\]]*)\\] (.*)");
+      List<String> reports = new ArrayList<>();
+      for (int i = 0; i < lines.length; i++) {
+        java.util.regex.Matcher m = error.matcher(lines[i]);
+        if (m.matches()) reports.add("source=" + m.group(1) + " message=" + m.group(2) + " cause=" + (i + 1 < lines.length ? lines[i + 1] : "none")
+            + " terminatedWhenReported=" + completedAtLine.get(i));
+      }
+      return "reports=" + reports.size() + " " + String.join(" ; ", reports) + " terminated=" + terminated + " pendingRan=" + pendingRan.get();
+    } finally {
+      hold.countDown();
+      System.setOut(real);
+    }
+  }
+
   static String state(Cancellable c) {
     boolean first = c.cancel(), after = c.isCancelled(), second = c.cancel();
     return "cancel=" + first + " isCancelled=" + after + " cancel=" + second + " isCancelled=" + c.isCancelled();
@@ -419,6 +476,9 @@ final class SchedulerOracle {
     run("SCH-CF-03 ticks-per-wheel of 0", () -> brokenWheel("pekko.scheduler.ticks-per-wheel = 0"));
     run("SCH-CF-04 ticks-per-wheel of Int.MinValue", () -> brokenWheel("pekko.scheduler.ticks-per-wheel = -2147483648"));
     run("SCH-CF-05 a negative shutdown-timeout", () -> brokenWheel("pekko.scheduler.shutdown-timeout = -1s"));
+    run("SCH-ST-01 a close past a shutdown-timeout of 250 ms is reported before whenTerminated and runs nothing pending", () -> closeTimesOut("250ms"));
+    run("SCH-ST-02 a close past a shutdown-timeout of 1 ms is reported before whenTerminated and runs nothing pending", () -> closeTimesOut("1ms"));
+    run("SCH-ST-03 a close past a shutdown-timeout of 0 s is reported before whenTerminated and runs nothing pending", () -> closeTimesOut("0s"));
     run("SCH-CA-01 Cancellable.alreadyCancelled is cancelled, and cancelling it never succeeds", () -> {
       Cancellable c = Cancellable$.MODULE$.alreadyCancelled();
       return "isCancelled=" + c.isCancelled() + " " + state(c);
