@@ -1158,7 +1158,9 @@ fn close_times_out(timeout: &str) -> String {
     let _ = scheduler
         .schedule_task(nanos(STEP), task(false, holding, &channel().0))
         .unwrap();
-    entered.recv_timeout(WAIT).expect("the timer runs the holding task");
+    entered
+        .recv_timeout(WAIT)
+        .expect("the timer runs the holding task");
     let (ran, (released_tx, released)) = (Arc::new(AtomicBool::new(false)), channel());
     let (flag, released_by) = (ran.clone(), OnDrop(released_tx));
     let pending = move || {
@@ -1170,7 +1172,11 @@ fn close_times_out(timeout: &str) -> String {
         .unwrap();
     let terminated = matches!(system.terminate().wait(WAIT), Some(Ok(_)));
     drop(release);
-    assert_eq!(released.recv_timeout(WAIT), Ok(()), "the late timer releases the pending task");
+    assert_eq!(
+        released.recv_timeout(WAIT),
+        Ok(()),
+        "the late timer releases the pending task"
+    );
     let reports = reports.2.lock().unwrap();
     format!(
         "reports={} {} terminated={terminated} pendingRan={}",
@@ -1183,7 +1189,11 @@ fn close_times_out(timeout: &str) -> String {
 #[test]
 fn a_close_past_the_shutdown_timeout_is_reported_before_termination_completes_as_in_pekko() {
     // `LightArrayRevolverScheduler.scala:199`, `ActorSystem.scala:1093,1354`: the lines Pekko 2.0.0 printed for `SCH-ST-*`
-    for (id, timeout) in [("SCH-ST-01 ", "250ms"), ("SCH-ST-02 ", "1ms"), ("SCH-ST-03 ", "0s")] {
+    for (id, timeout) in [
+        ("SCH-ST-01 ", "250ms"),
+        ("SCH-ST-02 ", "1ms"),
+        ("SCH-ST-03 ", "0s"),
+    ] {
         assert_eq!(close_times_out(timeout), golden(id), "{id}");
     }
 }
@@ -1241,10 +1251,17 @@ fn a_timed_out_close_releases_tasks_whose_destructors_panic_and_the_process_surv
     }
     let (closed_tx, closed) = channel();
     fixture.close_in_background(&closed_tx);
-    assert!(matches!(closed.recv_timeout(WAIT), Ok(Err(_))), "close() times out at once");
+    assert!(
+        matches!(closed.recv_timeout(WAIT), Ok(Err(_))),
+        "close() times out at once"
+    );
     fixture.driver.close(); // the wait ends late and the timer stops
     for which in ["first", "second"] {
-        assert_eq!(released.recv_timeout(WAIT), Ok(()), "the {which} pending task is released");
+        assert_eq!(
+            released.recv_timeout(WAIT),
+            Ok(()),
+            "the {which} pending task is released"
+        );
     }
     // only now can the test end: unguarded, the abort happens before the timer thread ends
     assert_eq!(ended.recv_timeout(WAIT), Ok(()), "the timer thread ended");
