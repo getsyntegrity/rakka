@@ -21,7 +21,7 @@ use crate::actor::fault::Throwable;
 use crate::actor::props::AnyMessage;
 use crate::actor::timer_wheel::{Entry, TimerTask, Wheel, round_up};
 use crate::dispatch::dispatcher::{Dispatcher, Task};
-use crate::event::EventStream;
+use crate::event::{ErrorEvent, EventStream};
 use crate::util::clock::Clock;
 
 /// `pekko.scheduler.tick-duration` (10 ms) and `ticks-per-wheel` (512), the `reference.conf` defaults.
@@ -99,14 +99,11 @@ enum Job {
 }
 
 /// A `Runnable` scheduled by the system itself on the inline `ExecutionContext` of `scheduleShutdownAction`.
-#[cfg_attr(not(test), expect(dead_code, reason = "shutdownAction of S-B1"))]
 pub(crate) struct InternalTask {
     pub(crate) run: Task,
     /// `ec.reportFailure`: where a panic of `run` goes when it runs on time.
     pub(crate) report_failure: Box<dyn FnOnce(Throwable) + Send>,
     /// `Scheduler.TaskRunOnClose`: run by `close()` when still pending.
-    // Test-only: production is covered by the struct's expect; S-B0'a2's close() reads it and removes this.
-    #[cfg_attr(test, expect(dead_code, reason = "run-on-close of S-B0'a2"))]
     pub(crate) on_close: bool,
 }
 
@@ -283,14 +280,19 @@ pub struct Scheduler {
     clock: Arc<dyn Clock>,
     /// `TickDuration`, in nanoseconds.
     tick_nanos: i64,
-    thread: Mutex<Option<JoinHandle<()>>>,
+    /// Its `clearAll`: what was pending when it stopped.
+    thread: Mutex<Option<JoinHandle<Vec<Entry<Job>>>>>,
+    /// The system's `log`, where a failure on close goes.
+    events: Arc<EventStream>,
+    /// `ActorSystemImpl(<name>)`, the source of the system's `log`.
+    log_source: String,
 }
 
 impl Scheduler {
     pub(crate) fn start(
         system_name: &str,
         dispatcher: Arc<Dispatcher>,
-        _events: Arc<EventStream>,
+        events: Arc<EventStream>,
         hooks: TimerHooks,
     ) -> Scheduler {
         let queue = Arc::new(Mutex::new(Queue::default()));
@@ -306,6 +308,8 @@ impl Scheduler {
             clock,
             tick_nanos,
             thread: Mutex::new(Some(thread)),
+            events,
+            log_source: format!("{SYSTEM_CLASS}({system_name})"),
         }
     }
 
@@ -452,16 +456,43 @@ impl Scheduler {
         Ok(Some(task))
     }
 
-    /// `close()`: stops the timer thread and discards what is pending. Called before `whenTerminated` completes.
+    /// `close()`: stops the timer thread, then runs on the caller, with no lock held, the pending run-on-close tasks of
+    /// the wheel and of the queue, in that order; the rest is discarded, and a handle can still cancel it. A failure is
+    /// logged by the system and the next tasks still run. Only the first call does anything. Called before
+    /// `whenTerminated` completes.
     pub(crate) fn close(&self) {
         self.queue.lock().unwrap().closed = true;
-        let thread = self.thread.lock().unwrap().take();
-        if let Some(thread) = thread {
-            thread.thread().unpark();
-            drop_guarded(thread.join());
+        let Some(thread) = self.thread.lock().unwrap().take() else {
+            return;
+        };
+        thread.thread().unpark();
+        let pending = thread.join().unwrap_or_else(|panic| {
+            drop_guarded(panic);
+            Vec::new()
+        });
+        for entry in pending {
+            // Q-SCH-8 (a): claimed, not read, so a concurrent cancel either wins or is told false
+            let claimed = entry
+                .task
+                .claim_if(|job| matches!(job, Job::Run(task) if task.on_close));
+            drop_guarded(entry);
+            let Some(Job::Run(task)) = claimed else {
+                continue;
+            };
+            if let Err(panic) = catch_unwind(AssertUnwindSafe(task.run)) {
+                self.events.publish_error(ErrorEvent {
+                    cause: throwable_of(panic),
+                    log_source: self.log_source.clone(),
+                    log_class: SYSTEM_CLASS.to_owned(),
+                    message: Some("exception while executing timer task".to_owned()),
+                });
+            }
         }
     }
 }
+
+/// The class of the system's `log`.
+const SYSTEM_CLASS: &str = "org.apache.pekko.actor.ActorSystemImpl";
 
 /// `checkPeriod`, then `checkMaxDelay`: the ticks of a period rounded up.
 fn period_ticks(period: Duration, tick_nanos: i64) -> Result<i32, ActorError> {
@@ -495,7 +526,7 @@ fn too_far(delay_nanos: i64, tick_nanos: i64) -> ActorError {
 }
 
 /// The timer thread (`nextTick`).
-fn run_timer(queue: &Mutex<Queue>, dispatcher: &Dispatcher, hooks: &TimerHooks) {
+fn run_timer(queue: &Mutex<Queue>, dispatcher: &Dispatcher, hooks: &TimerHooks) -> Vec<Entry<Job>> {
     let clock = &*hooks.clock;
     let mut wheel = Wheel::new(
         clock.current_time(),
@@ -531,9 +562,7 @@ fn run_timer(queue: &Mutex<Queue>, dispatcher: &Dispatcher, hooks: &TimerHooks) 
             hooks.waiter.wait_nanos(sleep);
         }
     }
-    // `clearAll`: what is pending is never sent (Pekko only runs `TaskRunOnClose`); a handle can still cancel it
+    // `clearAll`: the wheel, then the queue; `close()` decides what runs
     let new = std::mem::take(&mut queue.lock().unwrap().new);
-    for entry in wheel.clear().into_iter().chain(new) {
-        drop_guarded(entry);
-    }
+    wheel.clear().into_iter().chain(new).collect()
 }

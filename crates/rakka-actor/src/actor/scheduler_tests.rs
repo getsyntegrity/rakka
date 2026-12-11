@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use crate::actor::actor_ref::{ActorRef, InternalActorRef};
 use crate::actor::errors::{ActorError, ErrorClass};
-use crate::actor::fault::Throwable;
+use crate::actor::fault::{Throwable, throw};
 use crate::actor::guardian_failure_tests::{ErrorRecorder, record_errors_on};
 use crate::actor::props::{Actor, ActorContext, AnyMessage, Props};
 use crate::actor::scheduler::{Cancellable, InternalTask, Scheduler, TimerHooks, Waiter};
@@ -19,7 +19,7 @@ use crate::actor::{ActorPath, Address};
 use crate::dispatch::dispatcher::{Dispatcher, Executor, Rejected, Task};
 use crate::dispatch::sysmsg::SystemMessage;
 use crate::dispatch::turn::TurnPolicy;
-use crate::event::EventStream;
+use crate::event::{Channel, ErrorEvent, EventStream};
 use crate::util::clock::Clock;
 
 const WAIT: Duration = Duration::from_secs(5);
@@ -151,6 +151,7 @@ struct Fixture {
     received: Receiver<String>,
     probe: Arc<ProbeControl>,
     errors: Arc<ErrorRecorder>,
+    error_events: Arc<ErrorEvents>,
     dispatched: Arc<AtomicUsize>,
 }
 
@@ -169,6 +170,9 @@ impl Fixture {
         let dispatcher = Dispatcher::with_executor(executor, turns, clock);
         let events = EventStream::new();
         let errors = record_errors_on(&events);
+        let root = ActorPath::root(Address::local("pekko", "manual"));
+        let error_events = Arc::new(ErrorEvents(root, Mutex::default()));
+        events.subscribe(&ActorRef(error_events.clone()), Channel::Error);
         let hooks = TimerHooks {
             start_tick,
             ticks_per_wheel,
@@ -188,6 +192,7 @@ impl Fixture {
             received,
             probe,
             errors,
+            error_events,
             dispatched,
         }
     }
@@ -666,4 +671,259 @@ fn a_delay_of_zero_or_less_runs_on_the_caller_and_a_closed_scheduler_refuses_eve
             "a refused task never runs, delay {delay}"
         );
     }
+}
+
+/// The `Error` events published while a test runs, whole.
+struct ErrorEvents(ActorPath, Mutex<Vec<ErrorEvent>>);
+
+impl InternalActorRef for ErrorEvents {
+    fn path(&self) -> &ActorPath {
+        &self.0
+    }
+    fn tell(&self, msg: AnyMessage, _sender: Option<ActorRef>) {
+        if let Some(event) = msg.downcast_ref::<ErrorEvent>() {
+            self.1.lock().unwrap().push(event.clone());
+        }
+    }
+    fn send_system(&self, _msg: SystemMessage) {}
+    fn stop(&self) {}
+    fn is_terminated(&self) -> bool {
+        false
+    }
+}
+
+/// An internal task that counts its runs.
+fn counted(on_close: bool, runs: &Arc<AtomicUsize>, reported: &Sender<Throwable>) -> InternalTask {
+    let runs = runs.clone();
+    let body = move || {
+        runs.fetch_add(1, Ordering::SeqCst);
+    };
+    task(on_close, body, reported)
+}
+
+const ONE_SECOND: i64 = 1_000_000_000;
+
+#[test]
+fn close_runs_once_only_the_pending_run_on_close_tasks_of_the_wheel_and_of_the_queue() {
+    // TA: `LightArrayRevolverScheduler.scala:188-218`, `SchedulerSpec.scala:684-697`, Q-SCH-8 (a)
+    let fixture = Fixture::new(0, 0, 32);
+    let (reported, failures) = channel();
+    let runs: Vec<Arc<AtomicUsize>> = (0..6).map(|_| Arc::default()).collect();
+    // a run-on-close task, an ordinary one, a cancelled run-on-close one and a message, all due in a second
+    let schedule_all = |first: usize, text: &str| {
+        let accept = |on_close, index: usize| {
+            fixture.schedule_task(ONE_SECOND, counted(on_close, &runs[index], &reported))
+        };
+        let (on_close, ordinary) = (accept(true, first), accept(false, first + 1));
+        let cancelled = accept(true, first + 2);
+        assert!(cancelled.cancel());
+        fixture.schedule(Duration::from_secs(1), text);
+        (on_close, ordinary, cancelled)
+    };
+    let in_wheel = schedule_all(0, "wheel message");
+    fixture.schedule(STEP, "trigger");
+    fixture.driver.wake_up_expecting(STEP, STEP);
+    // the timer sends "trigger" while it advances, and is held there, past its last look at the queue, until close unparks it
+    let scheduler = fixture.scheduler.clone();
+    let hold: Box<dyn FnOnce() + Send> = Box::new(move || {
+        let probe = || task(false, || {}, &channel().0);
+        while scheduler.schedule_task(ONE_SECOND, probe()).is_ok() {
+            std::thread::park();
+        }
+    });
+    *fixture.probe.during_send.lock().unwrap() = Some(hold);
+    fixture.driver.wake_up(STEP);
+    assert_eq!(
+        fixture.received.recv_timeout(WAIT).as_deref(),
+        Ok("trigger")
+    );
+    let in_queue = schedule_all(3, "queue message");
+    fixture.scheduler.close();
+    fixture.scheduler.close();
+    let counts: Vec<usize> = runs.iter().map(|r| r.load(Ordering::SeqCst)).collect();
+    assert_eq!(
+        counts,
+        [1, 0, 0, 1, 0, 0],
+        "wheel then queue: run-on-close, ordinary, cancelled"
+    );
+    for (on_close, ordinary, cancelled) in [in_wheel, in_queue] {
+        assert_eq!(
+            (on_close.is_cancelled(), on_close.cancel()),
+            (false, false),
+            "executed"
+        );
+        assert_eq!(
+            (ordinary.is_cancelled(), ordinary.cancel()),
+            (false, true),
+            "discarded"
+        );
+        assert_eq!(
+            (cancelled.is_cancelled(), cancelled.cancel()),
+            (true, false),
+            "cancelled"
+        );
+    }
+    fixture.expect(&[]);
+    assert!(failures.try_recv().is_err());
+    assert_eq!(
+        fixture.dispatched.load(Ordering::SeqCst),
+        1,
+        "only the trigger"
+    );
+}
+
+#[test]
+fn every_task_accepted_while_the_scheduler_closes_runs_and_then_200_are_refused() {
+    // TB: `SchedulerSpec.scala:661-682` (A2), Q-SCH-8 (a). The submitter ends only after it has seen the closure.
+    let mut fixture = Fixture::new(0, 0, 32);
+    const CAP: usize = 1_000_000;
+    let runs = Arc::new(AtomicUsize::new(0));
+    let (first_tx, first_accepted) = channel();
+    let (scheduler, counter) = (fixture.scheduler.clone(), runs.clone());
+    let submitter = std::thread::spawn(move || {
+        let (reported, _failures) = channel();
+        let (mut accepted, mut refusals) = (0, Vec::new());
+        while refusals.len() < 200 && accepted < CAP {
+            let delay = nanos(Duration::from_millis(100));
+            let result = scheduler.schedule_task(delay, counted(true, &counter, &reported));
+            match refusal(result) {
+                None => {
+                    accepted += 1;
+                    if accepted == 1 {
+                        first_tx.send(()).unwrap();
+                    }
+                }
+                Some(refused) => refusals.push(refused),
+            }
+        }
+        (accepted, refusals)
+    });
+    first_accepted.recv_timeout(WAIT).unwrap();
+    fixture.driver.close();
+    fixture.scheduler.close();
+    let (accepted, refusals) = submitter.join().unwrap();
+    assert!(accepted < CAP);
+    assert_eq!(
+        runs.load(Ordering::SeqCst),
+        accepted,
+        "accepted == executed"
+    );
+    assert_eq!(
+        refusals,
+        vec![(ErrorClass::IllegalState, SHUT_DOWN.to_owned()); 200]
+    );
+}
+
+/// A task that cancels its own handle when it runs, and reports what `cancel` said.
+fn cancelling_itself(
+    fixture: &Fixture,
+    on_close: bool,
+    delay: i64,
+) -> (Cancellable, Receiver<bool>, Arc<AtomicUsize>) {
+    let slot: Arc<Mutex<Option<Cancellable>>> = Arc::default();
+    let (said_tx, said) = channel();
+    let runs = Arc::new(AtomicUsize::new(0));
+    let (own, count) = (slot.clone(), runs.clone());
+    let body = move || {
+        count.fetch_add(1, Ordering::SeqCst);
+        said_tx
+            .send(own.lock().unwrap().as_ref().unwrap().cancel())
+            .unwrap();
+    };
+    let handle = fixture.schedule_task(delay, task(on_close, body, &channel().0));
+    *slot.lock().unwrap() = Some(handle.clone());
+    (handle, said, runs)
+}
+
+#[test]
+fn a_task_cancelling_itself_while_it_runs_on_time_or_on_close_is_told_false() {
+    // TC: `LightArrayRevolverScheduler.scala:413-421`, Q-SCH-8 (a). The due part guards what S-B0'a1 already does.
+    let mut fixture = Fixture::new(0, 0, 32);
+    let (due, due_said, due_runs) = cancelling_itself(&fixture, false, nanos(STEP));
+    let (closing, closing_said, closing_runs) = cancelling_itself(&fixture, true, ONE_SECOND);
+    fixture.expect_ticks(&[0, 0]);
+    assert_eq!(due_said.try_recv(), Ok(false), "on time");
+    fixture.driver.close();
+    fixture.scheduler.close();
+    fixture.scheduler.close();
+    assert_eq!(closing_said.try_recv(), Ok(false), "on close");
+    for (handle, runs) in [(due, due_runs), (closing, closing_runs)] {
+        assert_eq!(runs.load(Ordering::SeqCst), 1);
+        assert_eq!((handle.is_cancelled(), handle.cancel()), (false, false));
+    }
+}
+
+#[test]
+fn failures_on_close_are_logged_by_the_system_and_the_next_tasks_still_run() {
+    // TD: `LightArrayRevolverScheduler.scala:190-197`, `ActorSystem.scala:992-994,1177-1185`
+    let mut fixture = Fixture::new(0, 0, 32);
+    let (reported, failures) = channel();
+    let root = Throwable::new("java.io.IOException", Some("root"));
+    let first = Throwable::new("java.lang.IllegalStateException", Some("first")).with_cause(root);
+    let second = Throwable::new("java.lang.RuntimeException", None);
+    let order: Arc<Mutex<Vec<&'static str>>> = Arc::default();
+    let bodies = [
+        ("first", Some(first.clone())),
+        ("second", Some(second.clone())),
+        ("third", None),
+    ];
+    for (name, thrown) in bodies {
+        let seen = order.clone();
+        let body = move || {
+            seen.lock().unwrap().push(name);
+            if let Some(thrown) = thrown {
+                throw(thrown);
+            }
+        };
+        fixture.schedule_task(ONE_SECOND, task(true, body, &reported));
+    }
+    fixture.driver.close();
+    fixture.scheduler.close();
+    assert_eq!(*order.lock().unwrap(), ["first", "second", "third"]);
+    let logged = |cause: Throwable| ErrorEvent {
+        cause,
+        log_source: "org.apache.pekko.actor.ActorSystemImpl(manual)".to_owned(),
+        log_class: "org.apache.pekko.actor.ActorSystemImpl".to_owned(),
+        message: Some("exception while executing timer task".to_owned()),
+    };
+    assert_eq!(
+        *fixture.error_events.1.lock().unwrap(),
+        [logged(first), logged(second)]
+    );
+    assert!(
+        failures.try_recv().is_err(),
+        "not the task's report_failure"
+    );
+}
+
+#[test]
+fn close_runs_its_tasks_on_the_caller_with_no_lock_held_and_refuses_what_they_schedule() {
+    // TG: `LightArrayRevolverScheduler.scala:188-199,223-229`
+    let mut fixture = Fixture::new(0, 0, 32);
+    let (seen_tx, seen) = channel();
+    let nested_ran = Arc::new(AtomicBool::new(false));
+    let (scheduler, flag) = (fixture.scheduler.clone(), nested_ran.clone());
+    let body = move || {
+        let lock_free = scheduler.queue_lock_is_free();
+        // a held lock would deadlock the nested call: only made when the lock is free
+        let nested = lock_free.then(|| {
+            [ONE_SECOND, 0].map(|delay| {
+                let flag = flag.clone();
+                let nested = task(
+                    true,
+                    move || flag.store(true, Ordering::SeqCst),
+                    &channel().0,
+                );
+                refusal(scheduler.schedule_task(delay, nested))
+            })
+        });
+        seen_tx.send((thread_name(), lock_free, nested)).unwrap();
+    };
+    fixture.schedule_task(ONE_SECOND, task(true, body, &channel().0));
+    fixture.driver.close();
+    fixture.scheduler.close();
+    let refused = Some((ErrorClass::IllegalState, SHUT_DOWN.to_owned()));
+    let expected = (thread_name(), true, Some([refused.clone(), refused]));
+    assert_eq!(seen.try_recv(), Ok(expected));
+    assert!(!nested_ran.load(Ordering::SeqCst));
 }
