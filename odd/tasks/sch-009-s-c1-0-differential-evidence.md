@@ -95,12 +95,25 @@ Limitations: RC-01 cause of `reports=0` unknown; the `whenTerminated` chain cont
 is not transferred to this candidate; RC-01/02 golden lines and the stage A of the corrected oracle are pending (external). AC-SCH-009
 stays open.
 
+## Stage A result of the corrected candidate (external, Owner, 2026-12-11)
+
+PASS, 9/9 runs, three identical results per case (3 distinct sha256 over 9 files, no `ERR`), 5 s. Evidence
+`rakka-pending-2026-12-11/sch009-c1-0/evidence-stage-a-20261211T201657Z/` (`SHA256SUMS` all OK). Executed candidate: SHA
+`82bc4a2b739a5fc16252c5b644454a1d3c73e272`, tree `f4b88563f03b6e9b89158f61376168b789240427`, base `267b7015974291fb4ebe250749cddfe20710b18f`,
+Pekko `9fbd2283`, JDK 17.0.21, Maven 3.10.1, Darwin arm64. Owner-authorised extra checks (RC-02 `ranOfTasks=1/3` in the three runs with the
+tasks registered before `close()` in the oracle source; RC-03 equal to the previous evidence) passed.
+- RC-02: `ranOfTasks=1/3 reports=0 terminated=failed <- ...InterruptedException[stop]`. RC-03 unchanged and as predicted.
+- RC-01: `reports=0`, an observation with no causal attribution (not investigated, by Owner order).
+- Golden regenerated only from `golden-candidate.txt`: RC-01 and RC-02 lines replaced, RC-03 unchanged; ids equal the oracle's `ids-all.txt`
+  and `PENDING`. `oracle/` tree `200c9044` is identical to the executed one. Production, certification infrastructure, D1/D2 untouched.
+- Rust-Anything: no new recorded case is produced here (oracle-only until S-C1.1); no `cases/*.jsonl` or `rust/app-cases` change.
+
 ## Status
 
 - [x] Base `267b7015` verified; worktree and branch created from `origin/feat/pekko-rust-pilot-migration`.
 - [x] Oracle cases written, built and run externally (stage A 9/9, identical, RC-03 as predicted).
 - [x] Golden lines and ids recorded; evidence checksums verified; identity (SHA, tree, base) verified.
 - [x] Gate APPROVED for `56267480` (see above); the ODD correction is a new SHA that needs its own review/certification.
-- [ ] Stage A of the corrected RC-01/RC-02 and regenerated golden (external).
+- [x] Stage A of the corrected RC-01/RC-02 and regenerated golden (see "Stage A result of the corrected candidate").
 - [ ] External PR gate and independent review of the final candidate (no RED/GREEN of production, no production mutant campaign:
   this slice is differential evidence only; no new exception).
