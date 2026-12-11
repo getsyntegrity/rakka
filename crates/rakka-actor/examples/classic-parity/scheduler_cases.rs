@@ -41,7 +41,22 @@ pub const PENDING: &[(&str, &str)] = &[
         "SCH-ST-03 a close past a shutdown-timeout of 0 s is reported before whenTerminated and runs nothing pending",
         SHUTDOWN_TIMEOUT,
     ),
+    (
+        "SCH-RC-01 close runs the run-on-close tasks: a non-fatal failure is reported, a SchedulerException is ignored, an ordinary task is not run",
+        RUN_ON_CLOSE,
+    ),
+    (
+        "SCH-RC-02 an InterruptedException of a run-on-close task ends close and the tasks after it do not run",
+        RUN_ON_CLOSE,
+    ),
+    (
+        "SCH-RC-03 close on a scheduler over a live system publishes one Logging.Error per non-fatal failure with its original cause, none for a SchedulerException",
+        RUN_ON_CLOSE,
+    ),
 ];
+
+/// Differential evidence only: the Rust comparison of these lines is the obligation of AC-SCH-009 S-C1.1 and the entries leave this list with it.
+const RUN_ON_CLOSE: &str = "needs a scheduler over a live system with an observer of Logging.Error, internal to the crate: the Rust comparison with this line of cases/oracle-only/scheduler.golden, printed by Pekko 2.0.0, is pending (AC-SCH-009 S-C1.1)";
 
 const SHUTDOWN_TIMEOUT: &str = "holds the timer with an internal task and reads the report outside the actors, internal to the crate: compared by actor::scheduler_tests with this line of cases/oracle-only/scheduler.golden, printed by Pekko 2.0.0 (AC-SCH-014)";
 
