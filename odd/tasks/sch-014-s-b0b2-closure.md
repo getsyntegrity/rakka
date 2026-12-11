@@ -85,3 +85,18 @@ change is planned: b2 adds tests, oracle cases and documentation. Every determin
   `check.py` counts register rows whose status is not `group` and prints it separately as `groups=1`. Same register, 343 rows
 - Generated diff: only the AC-SCH-014 `pending` → `partial` status (contract map, and the counts in progress.md that include it:
   Classic, wave 1, P12, AC-SCH, the 2.0.0 re-anchor note). Not a formal certification: the D4 campaign is still pending
+
+## S-B0'b3 — documentation-only closure of AC-SCH-014 (branch `slice/sch-014-closure-b0b3` from `74154366`)
+
+Owner authorization (2026-12-11, in session, conditional on CERTIFIED, met by `evidence-b2-sup1-20261211T141228Z`): docs-only
+b3 from the certified b2 as a branching exception, stack ≤820 lines over `d57b96fb`; the mutation evidence of `74154366` is
+reusable only with identical relevant inputs, independent review and a new cold PR gate at b3. The certified technical tree
+`1d48aafa` is not the b3 tree: b3 changes only `docs/` and `odd/`. No production, test, oracle, case, tool or manifest change.
+
+- [x] Phase 1, read-only: both evidence directories verify; records `62aeee92…` (INCOMPLETE, kept) and `2920f207…` recomputed;
+  the three supplemental logs fail at `scheduler_tests.rs:781`; baseline PASS; 20 distinct KILLED; 424+467+73 = 964 s ≤ 1050 s
+- [ ] AC-SCH-014 `partial` → `done` (validation `oracle`) and its contract block; AC-SCH-009 stays `partial` with the five a2
+  recertifications (a2-M6, a2-M8, a2-M9, a2-M10, a2-M11); SCH-ST-01..03 stay oracle-only, not counted in replay
+- [ ] External `generate.py`, `unit_plan.py` and `check.py`; generated output committed verbatim
+- [ ] Inputs identical to `74154366` outside `docs/` and `odd/`; independent review; external cold PR gate at the b3 tip
+- [ ] Owner merge (b3 → b2 → b1 → integration while it is `d57b96fb`); AC-SCH-014 is closed only then
