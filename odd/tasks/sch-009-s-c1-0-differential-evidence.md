@@ -1,8 +1,8 @@
 # S-C1.0 — differential evidence for `close()` (AC-SCH-009; Q-SCH-10 (a))
 
 Base `267b7015` (tree `76f86016`), Pekko 2.0.0 `9fbd2283`, branch `slice/sch-009-s-c1-0-differential-evidence`, worktree
-`rakka-wt-sch009-c1-0`. Slice of evidence only: oracle cases and their external stage A. No Rust, no `termination.rs`, no
-`scheduler.rs`, no golden until the Owner's external results exist. Budget 400 lines. Closes no contract row.
+`rakka-wt-sch009-c1-0`. Slice of evidence only: oracle cases and their external stage A. No production Rust (`termination.rs`, `scheduler.rs`
+untouched); the only Rust change is in the parity harness, see "Rust change in the harness". Golden only after the Owner's external results. Budget 400 lines. Closes no contract row.
 
 Partition approved by the Owner: S-C1.0 evidence → S-C1.1 classification during `close()` → S-C1t `whenTerminated` failure
 (owner row AC-SYS-005, set to `partial` in its documentary slice, next free `Q-SYS-n` checked for collisions, original cause kept,
@@ -59,6 +59,19 @@ The Owner accepted the evidence to continue.
 - Golden: the three lines of `golden-candidate.txt` appended verbatim to `cases/oracle-only/scheduler.golden`; the three ids added to
   `cases/oracle-ids/scheduler.txt` in the oracle's own order (equal to the oracle's `ids-all.txt`).
 - Java not modified since the executed candidate: `oracle/` is byte-identical to `a1deb6be`. No production Rust, no Rust tests.
+
+## Rust change in the harness (`56267480`)
+
+`crates/rakka-actor/examples/classic-parity/scheduler_cases.rs` (+15, example harness, not production): `SCH-RC-01/02/03` are added to
+`scheduler_cases::PENDING` with the reason `RUN_ON_CLOSE`. Reason: `recorded_scheduler_cases_match_pekko` requires every id of
+`cases/oracle-ids/scheduler.txt` to be recorded or listed in `PENDING`, and the three ids are oracle-only until S-C1.1 compares them.
+PENDING treatment: the same list and the same test already carry `SCH-ST-*`; the check `recorded + unproduced == oracle ids` stays strict
+(a stale entry fails it), no recorded case is removed or relaxed, and the three entries leave the list with S-C1.1. No
+`cases/*.jsonl`, `rust/app-cases` or `tools/` change. No new divergence, no D1/D2 answer.
+
+External PR gate for `56267480` (tree `8b97b988`): APPROVED, exit 0, 579 s (target 300 s exceeded, within the 600 s operative budget),
+9/9 gates PASS, replay 3830/3830 applicable + 1 not applicable + 8 approved differences (diverge 0), coverage 98.04 % lines. Evidence:
+`tools/certify/gate-runs/56267480c827/20261211-163824/`. Valid only for that SHA; this ODD edit makes a new candidate.
 - Next: S-C1.1 (classification during `close()`, with the Rust tests of `8a9dc0e3`) and S-C1t (`whenTerminated` failure).
 
 ## Status
@@ -66,5 +79,6 @@ The Owner accepted the evidence to continue.
 - [x] Base `267b7015` verified; worktree and branch created from `origin/feat/pekko-rust-pilot-migration`.
 - [x] Oracle cases written, built and run externally (stage A 9/9, identical, RC-03 as predicted).
 - [x] Golden lines and ids recorded; evidence checksums verified; identity (SHA, tree, base) verified.
+- [x] Gate APPROVED for `56267480` (see above); the ODD correction is a new SHA that needs its own review/certification.
 - [ ] External PR gate and independent review of the final candidate (no RED/GREEN of production, no production mutant campaign:
   this slice is differential evidence only; no new exception).
