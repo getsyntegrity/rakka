@@ -1427,12 +1427,12 @@ Fila descompuesta: la validación de configuración es AC-SCH-008.1, el redondeo
 **Equivalente Rust propuesto.** Parámetro `shutdown_timeout` de `Scheduler::close()` que espera al hilo del timer con `join_timeout`/canal con timeout y devuelve `Err(Timeout)` si vence; el hilo comprueba la señal de parada en cada tick.
 
 **Aserciones.**
-- A1 el vencimiento del timeout: *no afirmada por spec* (`getShutdownTimeout` es sobreescribible: `SchedulerSpec.scala:813` lo fija en 10 s dilatados para las pruebas determinísticas, pero ningún test provoca el vencimiento). Caracterización propuesta: un `Waiter` que no devuelve y un timeout corto -> `close()` falla con `Timeout`.
-- A2 comportamiento de `close()` con tareas `TaskRunOnClose`: ver AC-SCH-009 A1/A2.
+- A1 el vencimiento del timeout: *no afirmada por spec* (`getShutdownTimeout` es sobreescribible: `SchedulerSpec.scala:813` lo fija en 10 s dilatados para las pruebas determinísticas, pero ningún test provoca el vencimiento). Afirmada por el oráculo Pekko 2.0.0 `SCH-ST-01..03` (`shutdown-timeout` 250 ms, 1 ms, 0 s): un solo reporte, fuente `org.apache.pekko.dispatch.Dispatcher`, `TimeoutException` `Future timed out after [<n> millisecond(s)]`, emitido antes de completar `whenTerminated`, que luego completa; la tarea pendiente no corre.
+- A2 comportamiento de `close()` con tareas `TaskRunOnClose`: ver AC-SCH-009 A1/A2 (D3(a): cubre la dependencia sólo verificada y recertificada en la punta final de S-B0'b2).
 
-**Validación prevista.** Caracterización con el `Waiter` manual de AC-SCH-008.3.
+**Validación.** Caracterización con el `Waiter` manual de AC-SCH-008.3 (S-B0'b1) y golden `cases/oracle-only/scheduler.golden` (`SCH-ST-*`), comparado en `src/actor/scheduler_tests.rs` (S-B0'b2). Sin certificación formal todavía.
 
-**Decisiones.** Q-SCH-1 (rueda propia).
+**Decisiones.** Q-SCH-1 (rueda propia), Q-SCH-7 (negativo rechazado), Q-SCH-9 (a) (close() acotado), Q-SCH-12 (a) (parada tras la espera).
 
 ## AC-SCH-015 Recuperación del hilo del timer (LARS)
 

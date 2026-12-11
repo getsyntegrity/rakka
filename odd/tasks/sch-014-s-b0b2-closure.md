@@ -44,16 +44,35 @@ change is planned: b2 adds tests, oracle cases and documentation. Every determin
 - [x] R2 `a_timed_out_close_releases_tasks_whose_destructors_panic_and_the_process_survives` (AC-b2-3): child process; the child
   ends only after a thread-local of the timer thread is dropped, which std does after the thread's result, so an abort of M6c
   always comes first. Passes at this commit (no production defect); RED is against M6c
-- [ ] External: record the golden lines from the JVM; RED of each new test against its mutant (M5b, M6c, M7b) and against the
-  missing golden; GREEN at the candidate
-- [ ] Inventory AC-SCH-014 and AC-SCH-009 note, regenerated docs (AC-b2-7)
+- [x] External: record the golden lines from the JVM; RED of each new test against its mutant (M5b, M6c, M7b) and against the
+  missing golden; GREEN at the candidate with the golden (observed in the export, see Evidence)
+- [x] G1 golden lines appended verbatim and the five `fmt.log` hunks applied, nothing else (`332fb154`)
+- [ ] External targeted GREEN, rustfmt and clippy at the final tip
+- [x] Inventory: AC-SCH-014 `pending` → `partial` with note, AC-SCH-009 C1/D3(a) note, contract A1 and validation
+- [ ] Regenerated docs, external `generate.py` + `check.py` (AC-b2-7)
 - [ ] Independent review (M9, M4b classification; D4 scope), campaign with no exception (AC-b2-6), Owner merge
 
 ## Chronology
 
 1. 2026-12-11: worktree and branch created from `a49fa9bd`; this file written before any code change.
 2. 2026-12-11: `460db8c8` this file alone; then R1 and R2 (tests, oracle cases, ids), formatted by hand: rustfmt is external.
+3. 2026-12-11: RED `c44ef31b` run externally by the Owner (28 s); GREEN `332fb154` (tree `bf18c9a5`); then inventory and ODD.
 
 ## Evidence
 
-(none yet)
+- RED `c44ef31b` (tree `7e45574f`), Owner's external run `rakka-pending-2026-12-11/sch014-b0b2/red-20261211T115845Z`, script
+  `s-b0b2-red.sh` sha256 `08c7c68f…` and the three patches checksum OK, rustc/cargo 1.100.0, OpenJDK 17.0.21, Darwin arm64, 28 s,
+  exit 0. Tests in a `git archive` export under the `scripts/mutate` sandbox profile
+- Oracle: `MVN=0`, ids equal to `cases/oracle-ids/scheduler.txt`, three runs byte-identical (sha256 `6c523ddc…`), 3 lines,
+  no error. The predicted lines were right; Rakka's message plural for 1 ms (`1 millisecond`) matches
+- `FMT=1` (five hunks in `scheduler_tests.rs`, applied verbatim in `332fb154`), `CLIPPY=0`
+- At candidate: T1 `panicked at scheduler_tests.rs:484:28: the golden has SCH-ST-01 `, T2 ok. With the golden: both ok
+- M5b (`millis == 0` plural): T1 `assertion left == right failed: SCH-ST-02`, left `…[1 milliseconds]…`, right
+  `…[1 millisecond]…`; T2 ok
+- M6c (`for_each(drop)` in `Pending::drop`): T2 `panicked at scheduler_tests.rs:1219:9: signal: 6 (SIGABRT)`, the child shows
+  `the destructor of a pending task` then `panic in a destructor during cleanup` / `thread caused non-unwinding panic.
+  aborting.`; T1 ok
+- M7b (report after `done.complete`): T1 `assertion left == right failed: SCH-ST-01`, left `terminatedWhenReported=true`,
+  right `terminatedWhenReported=false`; T2 ok
+- F1, F2, F3 (the M5b, M6c, M7b gaps of the b1 review) now have demonstrated detection in controlled RED experiments. Formal
+  mutation certification is pending (D4 campaign, no exception)
