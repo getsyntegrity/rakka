@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 350 decisiones: 0 bloqueantes, 205 propuestas, 99 aceptadas, 43 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 351 decisiones: 0 bloqueantes, 206 propuestas, 99 aceptadas, 43 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -1469,6 +1469,16 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Unidades afectadas:** SYS
 - **Origen:** classic-system
 
+### Q-SYS-10 — registerOnTermination: callback de usuario que lanza InterruptedException
+
+- **Estado:** propuesta (sin decisión del Owner)
+- **Evidencia:** ActorSystem.scala:1354 (andThen no captura InterruptedException); actor/termination.rs run; lectura de fuente, sin oráculo ni test
+- **Alternativas:** (a) fallar whenTerminated como Pekko; (b) informar el error y completar con éxito (conducta actual)
+- **Recomendación:** (a).
+- **Filas afectadas:** AC-SYS-006
+- **Unidades afectadas:** SYS
+- **Origen:** classic-system
+
 ### Q-T-ADP-2 — Que reglas de ActorAdapter sobreviven bajo runtime tipado nativo (Q-X-8 b)
 
 - **Estado:** propuesta (sin decisión del Owner)
@@ -2303,7 +2313,7 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Filas afectadas:** AC-CELL-009 ; AC-CELL-013.1 ; AC-CELL-021 ; AC-CELL-030
 - **Unidades afectadas:** CELL
 - **Origen:** classic-cell
-- **Respuesta del Owner:** Registrada por su descripción semántica y no por la letra de una alternativa, por instrucción del Owner: «Registrá la decisión por su descripción semántica explícita, no por la letra de la alternativa, para evitar ambigüedades.» Decisión: «Excluir exclusivamente la semántica de interrupción de hilos de la JVM, conservando todos los demás comportamientos observables aplicables a Rust.» «Excluir también el Error adicional "Uncaught error from thread" cuando sea consecuencia exclusiva de volver a marcar el hilo interrumpido en Pekko.» Texto anterior del Owner: «Preservar los comportamientos observables de supervisión, suspensión, cancelación y ciclo de vida que sean aplicables a Rust. Mantener el denominador de 520 contratos aplicables.» Registrada en representación del Owner por su autorización expresa. (Owner (instrucción en la sesión), 2026-11-28)
+- **Respuesta del Owner:** Registrada por su descripción semántica y no por la letra de una alternativa, por instrucción del Owner: «Registrá la decisión por su descripción semántica explícita, no por la letra de la alternativa, para evitar ambigüedades.» Decisión: «Excluir exclusivamente la semántica de interrupción de hilos de la JVM, conservando todos los demás comportamientos observables aplicables a Rust.» «Excluir también el Error adicional "Uncaught error from thread" cuando sea consecuencia exclusiva de volver a marcar el hilo interrumpido en Pekko.» Texto anterior del Owner: «Preservar los comportamientos observables de supervisión, suspensión, cancelación y ciclo de vida que sean aplicables a Rust. Mantener el denominador de 520 contratos aplicables.» Registrada en representación del Owner por su autorización expresa. Extensión autorizada por el Owner (2026-12-12), texto del Owner: «The Owner authorizes extending the existing JVM thread re-interruption adaptation to the scheduler termination path. This does not authorize changes to observable termination failure semantics.» (Owner (instrucción en la sesión), 2026-11-28)
 
 ### Q-CELL-6 — Nombre de clase de un mensaje de usuario en el texto de PreRestartException
 

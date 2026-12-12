@@ -709,10 +709,11 @@
 
 ## P39 TERMINACION
 
-10 filas; 11 decisiones distintas en sus filas: 6 respondidas, 0 bloqueantes, 5 propuestas.
+10 filas; 13 decisiones distintas en sus filas: 7 respondidas, 0 bloqueantes, 6 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
+| Q-CELL-2 | accepted_with_changes (2026-11-28): Registrada por su descripción semántica y no por la letra de una alternativa, por instrucción del Owner: «Registrá la decisión por su descripción semántica… | 1: AC-SYS-005 | — | — | `classic-cell` |
 | Q-SYS-9 | accepted (2026-12-12): OWNER-SC1T-20261212. Registrada en representación del Owner por su instrucción. Texto del Owner (2026-12-12), completo: «AUTH-SC1T-01: Reproduce the… | 1: AC-SYS-005 | — | — | `classic-system` |
 | Q-X-1 | accepted_with_changes (2026-11-18): aceptar (A) (parser HOCON propio). Condición: antes de implementar P07, ampliar el golden con las claves del reference.conf de 2.0.0. | 1: AC-SYS-022 | — | — | `transversal` |
 | Q-X-2 | accepted_with_changes (2026-11-18): aceptar (A). El error de nombre no registrado es ConfigurationException del crate, como en Pekko. | 1: AC-SYS-021 | — | — | `transversal` |
@@ -721,6 +722,7 @@
 | Q-X-5 | accepted_with_changes (2026-11-18): aceptar (A). Documentar que con panic=abort no hay supervisión de panics. | 1: AC-SYS-015 | — | — | `transversal` |
 | Q-CS-5 | propuesta | 2: AC-CS-006.1, AC-CS-006.2 | Bloquea AC-CS-006.1 A2/A3; AC-CS-006.2 puede avanzar. | — | `classic-patterns` |
 | Q-SYS-1 | propuesta | 1: AC-SYS-014 | Bloquea: sólo AC-SYS-014 (política de Drop); puede avanzar todo lo demás con close()/terminate() explícitos. | — | `classic-system` |
+| Q-SYS-10 | propuesta | 2: AC-SYS-005, AC-SYS-006 | — | — | `classic-system` |
 | Q-SYS-2 | propuesta | 1: AC-SYS-015 | Bloquea: AC-SYS-015; el resto avanza. | — | `classic-system` |
 | Q-SYS-3 | propuesta | 1: AC-SYS-021 | Bloquea: nada (AC-SYS-020/021 pueden implementarse con (a)); si el Owner exige paridad de manifests, queda partial. | — | `classic-system` |
 | Q-SYS-5 | propuesta | 1: AC-SYS-022 | Bloquea: nada; AC-SYS-022 y AC-SYS-012 avanzan con (a). | — | `classic-system` |
@@ -1240,4 +1242,4 @@ Una agrupación (estado `group`) no admite respuesta ni impide cerrar. Estas fil
 
 ## Totales
 
-Total de pares unidad–decisión: 683 (380 respondidas, 0 bloqueantes, 303 propuestas).
+Total de pares unidad–decisión: 685 (381 respondidas, 0 bloqueantes, 304 propuestas).

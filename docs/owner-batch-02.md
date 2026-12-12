@@ -240,3 +240,26 @@ Q-CFG-38, registrada en `owner-decisions.tsv` el 2026-11-28. La última revisió
 | Q-UTIL-33 — La JDK emulada es la del oráculo (17) | PROPUESTA (a); 17 es la base actual del oráculo (Q-X-16), no una restricción permanente independiente (Q-X-19 propuesta, Q-UTIL-11) | minimum-runnable -1 resuelve a 1; sin hilos virtuales | `JavaVersion.scala:22-26`; `AbstractDispatcher.scala:410-420`; `ForkJoinExecutorConfigurator.scala:39-45,103`; `VirtualThreadSupport.scala:81` | Bajo |
 | Q-EVT-12 — null de EventStream/EventBus no aplicable | PROPUESTA (a) (N-23 y N-25) | Sin null de suscriptor ni clasificador; N-24, `sys == null` (modo funcional, `EventStream.scala:52,97-106`), pendiente de decisión del Owner y no declarado no aplicable | `EventStream.scala:61,72,85`; `EventBus.scala:402-414`; N-23/N-24/N-25 = ids de la campaña T1 externa (`divergences-T1.tsv:24-26`) | Bajo |
 | Q-CFG-43 — `.json` y `.properties` como fuentes de `load` | PROPUESTA (a) | load lee `application.json` y `application.properties` además de `.conf`; el parser compartido es diseño propuesto | `ActorSystem.scala:280` (sólo la llamada a `load`); fuentes e internos = Typesafe Config 1.4.9, evidencia pendiente | Medio |
+
+## S-C1t (2026-12-12): Q-SYS-9 decidida, Q-SYS-10 propuesta
+
+| Decisión | Recomendada | Consecuencia observable | Evidencia contra Pekko 2.0.0 (⚠ si cambió) | Riesgo si resulta mal |
+|---|---|---|---|---|
+| Q-SYS-9 — whenTerminated cuando la parada del scheduler se interrumpe | Decidida (registrada): (a) | AC-SYS-005.3; ratificada por el Owner el 2026-12-12 (OWNER-SC1T-20261212), integrada por el PR #731 (`9b024214`) | `ActorSystem.scala:1093,1193-1196,1354`; `Promise.resolve` de Scala 2.13.18; golden SCH-RC-02 | Bajo |
+| Q-SYS-10 — callback de usuario de `registerOnTermination` que lanza `InterruptedException` | PROPUESTA (a): fallar `whenTerminated` como Pekko, en una slice TDD propia; (b) informar y completar con éxito (conducta actual) | Pekko falla `whenTerminated`; Rakka informa el error y completa con éxito. AC-SYS-006 pasa a `partial` | `ActorSystem.scala:1354`; `actor/termination.rs` `run`. Sólo lectura de fuente: sin caso de oráculo ni test | Medio |
+
+Textos ratificados por el Owner (copia literal de `docs/decisions/owner-decisions.tsv`, fila Q-SYS-9), sólo para S-C1t:
+
+> AUTH-SC1T-01: Reproduce the observable Scala Boxed Exception wrapper, including its fully qualified class, message and original InterruptedException cause, supported by upstream and differential evidence.
+>
+> AUTH-SC1T-02: Reproduce replacement of an earlier termination outcome by the scheduler interruption, as demonstrated by upstream.
+>
+> AUTH-SC1T-03: Reopen AC-SYS-005, add A3 and regenerate the inventory externally.
+>
+> AUTH-SC1T-04: Keep fatal termination behavior unchanged within S-C1t. This is a scope restriction, not acceptance of the existing AC-SYS-015 divergence.
+
+Clasificación:
+
+- **Paridad con upstream:** AUTH-SC1T-01 y 02. AUTH-SC1T-03 es trazabilidad.
+- **Adaptación Rust:** Q-CELL-2 (no hay interrupción de hilos; Pekko además re-interrumpe el hilo del dispatcher). El Owner autorizó el 2026-12-12 su extensión a la terminación del scheduler sin cambiar la semántica observable del fallo (fila Q-CELL-2 de `owner-decisions.tsv`).
+- **Divergencia autorizada:** ninguna. No están aceptadas la de AC-SYS-015 (fallo fatal; AUTH-SC1T-04 sólo la deja fuera de S-C1t) ni la de Q-SYS-10.

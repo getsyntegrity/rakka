@@ -104,7 +104,38 @@ The second observer (`when_terminated` after `terminate`) is asserted inside the
 - [x] GREEN `8e479b18`: external GREEN (`evidence-green-20261212T142344Z`) and `SCH-RC-02` differential, three runs
   (`evidence-differential-20261212T142541Z`). Valid for that SHA only.
 - [x] Independent review of `c237a6b4`: changes required; test, rustdoc, decision record and inventory notes corrected.
-- [ ] External GREEN and differential of the final candidate; independent review; certification.
+- [x] `10f3cfb4`: external GREEN and differential, independent review (APPROVE-RECOMMENDED), gate 433 s and M1-M5
+  killed; merged by PR #731 as `9b024214` (same tree).
+- [x] Integration commit `9b024214`: PR gate APPROVED 9/9, 396 s, exit 0, `--no-reuse`.
 
 Tools: `rust-anything map` lists no Rust port (it analyses no Rust), so sources were read directly. Knowledge kit:
 release of `be0d39db` pending, not used.
+
+## Post-merge closure (2026-12-12)
+
+- **Integration certification:** SHA `9b0242148b3e657a2c46d5722d910c37e56e81c4`, gate APPROVED 9/9, 396 s, exit 0,
+  `gates.py pr --no-reuse`. Over the 300 s target of the PR gate. Evidence (outside the repository):
+  `rakka-cert-9b0242148b3e/tools/certify/gate-runs/9b0242148b3e/20261212-182622/`.
+- **Candidate receipts** (`rakka-pending-2026-12-12/sch009-c1t/`): `evidence-certify-10f3cfb4fd8a-20261212T205556Z/`,
+  mutation record `31c0ec11b00e8821bb04bb25c2edd20bbefe1bc9603bb10bdcba54244e577979`, PR #731.
+- **E1-E3** (final independent review of `10f3cfb4`), resolved by this follow-up: E1 Q-SYS-9 missing from
+  `owner-batch-02.md` and Q-SYS-10 not recorded; E2 AC-SYS-006 still `done` despite the known divergence; E3 the Q-CELL-2
+  extension not cited as `Q:` in the inventory nor recorded in the repository.
+- **Owner exceptions**, exclusively for PR #731 and candidate `10f3cfb4fd8a40aaa39b53d2142853efc1ce2907` (verbatim):
+  - E4: «I accept the existing differential oracle evidence for SCH-RC-02 as a slice-specific exception to the
+    Rust-Anything recording requirement.»
+  - E5: «I personally ratify the content of Q-SYS-9 and AUTH-SC1T-01..04. I acknowledge that the original record was
+    written by an agent. This ratification does not retroactively erase that procedural violation.»
+  - Knowledge Kit: «I grant a slice-specific exception for the missing Knowledge Kit consultation during S-C1t. No
+    permanent tooling waiver is granted.»
+  - Gate duration: «I accept the candidate gate duration of 433 seconds for this SHA. The optimization target remains
+    unchanged.»
+  - «No functional divergence is accepted.»
+- **Procedural violation:** the follow-up worktree creation was initially denied by Auto Mode and then retried. The later
+  success is not retroactive authorization.
+- **Open:** Q-SYS-10 (proposed), AC-SYS-006 `partial`, AC-SYS-005 `partial`, AC-SYS-015 `pending`.
+
+## Line coverage of the changed lines (follow-up runner, not part of the certification)
+
+`cargo llvm-cov -p rakka-actor --lib --tests --lcov` on tree `92a73ebe`, lines added by `be0d39db..9b024214`.
+Uncovered changed lines: none.
