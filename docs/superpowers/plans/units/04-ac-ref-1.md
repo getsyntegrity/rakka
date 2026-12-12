@@ -96,7 +96,7 @@ Filas: AC-REF-023, AC-REF-024, AC-REF-025, AC-REF-027. Contratos y aserciones: `
 | AC-REF-012 | resolveOne(timeout) y ActorNotFound | `async fn resolve_one(&self, timeout) -> Result<ActorRef, ActorNotFound>` | actor-tests/src/test/scala/org/apache/pekko/actor/ActorSelectionSpec.scala:319-335 ;… | - |
 | AC-REF-013 | Identify / ActorIdentity | mensaje manejado por la celda antes del receive de usuario | actor-tests/src/test/scala/org/apache/pekko/actor/ActorSelectionSpec.scala:70-85,179-189,… | Q-REF-7 |
 | AC-REF-014 | Entrega de selección con comodines (ActorSelectionMessage,… | matcher glob propio (sin regex) | actor-tests/src/test/scala/org/apache/pekko/actor/ActorSelectionSpec.scala:361-369 ;… | Q-REF-10, Q-REF-11, Q-REF-8, Q-REF-9 |
-| AC-REF-015 | EmptyLocalActorRef (ref a actor inexistente) | variante `RefInner::EmptyLocal` | actor-tests/src/test/scala/org/apache/pekko/actor/ActorRefSpec.scala:341-365 ;… | Q-REF-10 |
+| AC-REF-015 | EmptyLocalActorRef (ref a actor inexistente) | variante `RefInner::EmptyLocal` | actor-tests/src/test/scala/org/apache/pekko/actor/ActorRefSpec.scala:341-365 ;… | Q-EVT-9, Q-REF-10 |
 | AC-REF-016 | deadLetters (DeadLetterActorRef) | ref especial que publica en EventStream | actor-tests/src/test/scala/org/apache/pekko/actor/DeadLetterSupressionSpec.scala:74-106… | Q-EVT-9, Q-REF-10, Q-REF-7 |
 | AC-REF-017 | resolveActorRef(path) del proveedor | `provider.resolve_actor_ref(&ActorPath) -> ActorRef` | actor-tests/src/test/scala/org/apache/pekko/actor/LocalActorRefProviderSpec.scala:48-64… | Q-PATH-7 |
 | AC-REF-018 | Jerarquía interna InternalActorRef / MinimalActorRef / ActorRefWithCell /… | trait sellado `RefInner` con variantes; métodos internos `pub(crate)` | derivada del código (ver bloque de contrato) | - |

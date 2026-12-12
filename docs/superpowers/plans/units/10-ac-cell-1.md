@@ -11,7 +11,7 @@ Filas ya `done` en esta unidad (no se reabren): AC-CELL-001, AC-CELL-004, AC-CEL
 ## Prerrequisitos
 
 - Spec 12 `AC-SUP-1` (`12-ac-sup-1.md`), por las filas AC-SUP-004, AC-SUP-015. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
-- Spec 05 `AC-MBX-1` (`05-ac-mbx-1.md`), por las filas AC-MBX-001, AC-MBX-002, AC-MBX-003, AC-MBX-016.
+- Spec 05 `AC-MBX-1` (`05-ac-mbx-1.md`), por las filas AC-MBX-001, AC-MBX-002, AC-MBX-003.
 - Spec 04 `AC-REF-1` (`04-ac-ref-1.md`), por las filas AC-REF-002, AC-REF-018, AC-REF-019, AC-REF-020.
 - Spec 07 `AC-SCH-1` (`07-ac-sch-1.md`), por las filas AC-SCH-001.
 - Spec 06 `AC-DSP-1` (`06-ac-dsp-1.md`), por las filas AC-DSP-016.1, AC-DSP-016.2.
@@ -22,7 +22,7 @@ Filas ya `done` en esta unidad (no se reabren): AC-CELL-001, AC-CELL-004, AC-CEL
 Decisiones:
 
 - Bloqueantes: ninguna.
-- Propuestas aún sin decisión del Owner: `Q-CELL-12`, `Q-CELL-13`, `Q-CELL-14`, `Q-CELL-3`, `Q-CELL-4`, `Q-CELL-5`, `Q-DSP-8`, `Q-MBX-11`, `Q-MBX-17`, `Q-REF-2`, `Q-REF-5`, `Q-REF-6`, `Q-SUP-10`.
+- Propuestas aún sin decisión del Owner: `Q-CELL-12`, `Q-CELL-13`, `Q-CELL-14`, `Q-CELL-16`, `Q-CELL-3`, `Q-CELL-4`, `Q-CELL-5`, `Q-DSP-8`, `Q-MBX-11`, `Q-MBX-17`, `Q-REF-2`, `Q-REF-5`, `Q-REF-6`, `Q-SUP-10`.
 - Regla: una fila con decisión abierta se implementa hasta donde el contrato no depende de ella y queda `partial`; nunca se cierra sobre una recomendación no aceptada.
 
 ## Estrategia de oráculo y procedencia
@@ -82,7 +82,7 @@ Filas: AC-CELL-026, AC-CELL-027, AC-CELL-028, AC-CELL-029, AC-CELL-030, AC-CELL-
 | AC-CELL-009 | Fallo en postStop se loguea y no impide la terminación | capturar panic/Err del hook y publicar Error | actor-tests/src/test/scala/org/apache/pekko/actor/ActorLifeCycleSpec.scala:132-140 ;… | Q-CELL-2, Q-SUP-6, Q-X-5 |
 | AC-CELL-010 | stop(ref): context.stop y system.stop (asíncrono) | `ctx.stop(&ActorRef)`, `system.stop(&ActorRef)` | actor-tests/src/test/scala/org/apache/pekko/actor/ActorRefSpec.scala:422-440 ;… | - |
 | AC-CELL-013.1 | Prioridad de mensajes de sistema sobre los de usuario (bucle del mailbox) | dos colas por actor (sistema, usuario) y bucle: drenar sistema → un mensaje de usuario →… | actor-tests/src/test/scala/org/apache/pekko/actor/SupervisorSpec.scala:462-508 ;… | Q-CELL-14, Q-CELL-2, Q-X-4 |
-| AC-CELL-014 | Familia SystemMessage (Create, Recreate, Suspend, Resume, Terminate,… | `enum SystemMessage` + `VecDeque` | actor-tests/src/test/scala/org/apache/pekko/dispatch/sysmsg/SystemMessageListSpec.scala:2… | - |
+| AC-CELL-014 | Familia SystemMessage (Create, Recreate, Suspend, Resume, Terminate,… | `enum SystemMessage` + `VecDeque` | actor-tests/src/test/scala/org/apache/pekko/dispatch/sysmsg/SystemMessageListSpec.scala:2… | Q-CELL-16 |
 | AC-CELL-016 | Arranque de un hijo: reserva, uid nuevo, hereda suspensiones del padre,… | `make_child` con reserva atómica y suspensión heredada | actor-tests/src/test/scala/org/apache/pekko/actor/SupervisorMiscSpec.scala:86-99 ;… | Q-MBX-11, Q-REF-5 |
 | AC-CELL-017 | ReceiveTimeout | timer por actor en la celda (tarea cancelable) con `ReceiveTimeoutDeadline` | actor-tests/src/test/scala/org/apache/pekko/actor/ReceiveTimeoutSpec.scala:90-350 | Q-CELL-12, Q-CELL-13, Q-X-4 |
 | AC-CELL-018 | API de ActorContext: self, props, system, dispatcher, parent, getters Java | `Context` con métodos equivalentes | actor-tests/src/test/scala/org/apache/pekko/actor/ActorRefSpec.scala:367-388 ;… | Q-CELL-12, Q-X-4, Q-X-8 |

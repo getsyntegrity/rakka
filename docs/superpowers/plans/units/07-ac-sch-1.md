@@ -19,7 +19,7 @@ Filas ya `done` en esta unidad (no se reabren): AC-SCH-004, AC-SCH-005, AC-SCH-0
 Decisiones:
 
 - Bloqueantes: ninguna.
-- Propuestas aún sin decisión del Owner: `Q-SCH-3`, `Q-SCH-5`.
+- Propuestas aún sin decisión del Owner: `Q-SCH-13`, `Q-SCH-14`, `Q-SCH-3`, `Q-SCH-5`.
 - Regla: una fila con decisión abierta se implementa hasta donde el contrato no depende de ella y queda `partial`; nunca se cierra sobre una recomendación no aceptada.
 
 ## Estrategia de oráculo y procedencia
@@ -67,12 +67,12 @@ Filas: AC-SCH-013, AC-SCH-015. Contratos y aserciones: `docs/inventory/contracts
 | AC-SCH-008.1 | LARS: validación de tick-duration, ticks-per-wheel, shutdown-timeout y… | `SchedulerSettings::from_config` con los mismos mensajes y cfg!(windows) | actor-tests/src/test/scala/org/apache/pekko/actor/SchedulerSpec.scala:864-878 | Q-SCH-1, Q-SCH-6, Q-SCH-7, Q-X-4 |
 | AC-SCH-008.2 | LARS: redondeo al tick (roundUp), retardos <= 0, límite de retardo y de… | funciones puras round_up, check_period, check_max_delay con los mismos mensajes | actor-tests/src/test/scala/org/apache/pekko/actor/SchedulerSpec.scala:480-487 ;… | Q-SCH-1, Q-X-4 |
 | AC-SCH-008.3 | LARS: mecánica de la rueda (buckets, vueltas, tick y reloj que dan la vuelta,… | `WheelScheduler<Clock, Waiter>` con rueda portada y reloj/espera inyectables | actor-tests/src/test/scala/org/apache/pekko/actor/SchedulerSpec.scala:489-663 ;… | Q-SCH-1, Q-SCH-10, Q-SCH-11, Q-X-4 |
-| AC-SCH-009 | close() del scheduler: ejecuta TaskRunOnClose, rechaza nuevas tareas con… | - | actor-tests/src/test/scala/org/apache/pekko/actor/SchedulerSpec.scala:665-701 | Q-DSP-10, Q-SCH-1, Q-SCH-10, Q-SCH-11, Q-SCH-12, Q-SCH-8, Q-SCH-9 |
+| AC-SCH-009 | close() del scheduler: ejecuta TaskRunOnClose, rechaza nuevas tareas con… | - | actor-tests/src/test/scala/org/apache/pekko/actor/SchedulerSpec.scala:665-701 | Q-DSP-10, Q-SCH-1, Q-SCH-10, Q-SCH-11, Q-SCH-12, Q-SCH-13, Q-SCH-14, Q-SCH-8, Q-SCH-9 |
 | AC-SCH-010 | scheduler.implementation pluggable (constructor Config, LoggingAdapter,… | trait `Scheduler` inyectable en el builder | testkit/src/test/scala/org/apache/pekko/testkit/ExplicitlyTriggeredSchedulerSpec.scala:24… | Q-SCH-2, Q-X-2 |
 | AC-SCH-011 | Timers / TimerScheduler: startSingleTimer, startTimerWithFixedDelay,… | `ctx.timers()` con `HashMap<Key, (gen, Cancellable)>` | actor-tests/src/test/scala/org/apache/pekko/actor/TimerSpec.scala:201-307 | Q-SCH-3 |
 | AC-SCH-012 | Mensajes de timer: AutoReceivedMessage y NotInfluenceReceiveTimeout | - | actor-tests/src/test/scala/org/apache/pekko/actor/TimerSpec.scala:309-315 ;… | Q-SCH-3 |
 | AC-SCH-013 | Timers combinados con Stash | - | actor-tests/src/test/scala/org/apache/pekko/actor/TimerSpec.scala:423-452 | Q-SCH-3 |
-| AC-SCH-015 | Recuperación del hilo del timer ante excepción (LARS) | supervisión del hilo/tarea del reloj | derivada del código (ver bloque de contrato) | Q-SCH-11, Q-X-5 |
+| AC-SCH-015 | Recuperación del hilo del timer ante excepción (LARS) | supervisión del hilo/tarea del reloj | derivada del código (ver bloque de contrato) | Q-SCH-11, Q-SCH-14, Q-X-5 |
 
 ## Gates y criterio de cierre
 

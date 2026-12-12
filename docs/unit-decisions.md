@@ -110,7 +110,7 @@
 
 ## P07 CFG-HOCON
 
-12 filas; 18 decisiones distintas en sus filas: 13 respondidas, 0 bloqueantes, 5 propuestas.
+12 filas; 19 decisiones distintas en sus filas: 13 respondidas, 0 bloqueantes, 6 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -132,6 +132,7 @@
 | Q-CFG-18 | propuesta | 1: AC-CFG-019 | Bloquea: nada; las filas quedan `partial`. | — | `classic-foundation` |
 | Q-CFG-19 | propuesta | 1: AC-CFG-019 | Bloquea: nada; reversible. | — | `classic-foundation` |
 | Q-CFG-42 | propuesta | 1: AC-CFG-017.3 | — | — | `classic-foundation` |
+| Q-CFG-43 | propuesta | 1: AC-CFG-001 | — | — | `classic-foundation` |
 
 ## P08 CFG-AJUSTES
 
@@ -190,7 +191,7 @@
 
 ## P11 EVT-BUS
 
-11 filas; 11 decisiones distintas en sus filas: 10 respondidas, 0 bloqueantes, 1 propuestas.
+11 filas; 12 decisiones distintas en sus filas: 10 respondidas, 0 bloqueantes, 2 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -204,11 +205,12 @@
 | Q-X-25 | accepted (2026-11-29): Cierre por dependencias semánticas específicas, generalizado a todo el inventario Classic. «Generalizo este criterio a todo el inventario Classic. Un contrato… | 1: AC-EVT-004 | — | — | `classic-foundation` |
 | Q-X-3 | accepted (2026-11-18): aceptar (A). | 1: AC-EVT-008 | — | — | `transversal` |
 | Q-X-6 | accepted (2026-11-18): aceptar (A). | 2: AC-EVT-003, AC-EVT-006 | — | — | `transversal` |
+| Q-EVT-12 | propuesta | 1: AC-EVT-006 | — | — | `classic-system` |
 | Q-EVT-9 | propuesta | 1: AC-EVT-008 | Bloquea el cierre de AC-REF-016 y AC-MBX-021. | — | `classic-system` |
 
 ## P12 SCH-RUEDA
 
-13 filas; 16 decisiones distintas en sus filas: 15 respondidas, 0 bloqueantes, 1 propuestas.
+13 filas; 18 decisiones distintas en sus filas: 15 respondidas, 0 bloqueantes, 3 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -227,6 +229,8 @@
 | Q-X-25 | accepted (2026-11-29): Cierre por dependencias semánticas específicas, generalizado a todo el inventario Classic. «Generalizo este criterio a todo el inventario Classic. Un contrato… | 1: AC-SCH-005 | — | — | `classic-foundation` |
 | Q-X-4 | accepted_with_changes (2026-11-18): aceptar (A). virtualize y virtual-thread-start-number se aceptan y se ignoran con un warning. minimum-runnable sigue el default de 2.0.0 (-1). | 3: AC-SCH-008.1, AC-SCH-008.2, AC-SCH-008.3 | — | — | `transversal` |
 | Q-X-5 | accepted_with_changes (2026-11-18): aceptar (A). Documentar que con panic=abort no hay supervisión de panics. | 1: AC-SCH-015 | — | — | `transversal` |
+| Q-SCH-13 | propuesta | 1: AC-SCH-009 | — | — | `classic-dispatch` |
+| Q-SCH-14 | propuesta | 2: AC-SCH-009, AC-SCH-015 | — | — | `classic-dispatch` |
 | Q-SCH-5 | propuesta | 3: AC-SCH-001, AC-SCH-002, AC-SCH-003 | — | — | `classic-dispatch` |
 
 ## P13 MBX-COLAS
@@ -272,7 +276,7 @@
 
 ## P15 MBX-NUCLEO
 
-7 filas; 15 decisiones distintas en sus filas: 10 respondidas, 0 bloqueantes, 5 propuestas.
+7 filas; 16 decisiones distintas en sus filas: 10 respondidas, 0 bloqueantes, 6 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -291,10 +295,11 @@
 | Q-DSP-9 | propuesta | 2: AC-DSP-023, AC-MBX-001 | — | — | `classic-dispatch` |
 | Q-MBX-11 | propuesta | 2: AC-DSP-002, AC-MBX-002 | — | — | `classic-dispatch` |
 | Q-MBX-17 | propuesta | 1: AC-MBX-002 | — | — | `classic-dispatch` |
+| Q-SCH-13 | propuesta | 1: AC-DSP-001 | — | — | `classic-dispatch` |
 
 ## P16 DSP-EJECUTORES
 
-19 filas; 15 decisiones distintas en sus filas: 6 respondidas, 0 bloqueantes, 9 propuestas.
+19 filas; 17 decisiones distintas en sus filas: 6 respondidas, 0 bloqueantes, 11 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -307,12 +312,14 @@
 | Q-CFG-31 | propuesta | 2: AC-DSP-004, AC-DSP-010 | Bloquea: AC-CFG-016, AC-CFG-008 y AC-SYS-008 (cierre, quedan partial); puede avanzar: el resto. Reversible. | — | `classic-foundation` |
 | Q-CFG-32 | propuesta | 1: AC-DSP-006 | Bloquea: el cierre de AC-CFG-015 (queda partial); puede avanzar: lo demás. Reversible. | — | `classic-foundation` |
 | Q-DSP-1 | propuesta | 9: AC-DSP-005, AC-DSP-006, AC-DSP-008, AC-DSP-009, AC-DSP-010, AC-DSP-011 … (+3) | Bloquea la implementación de AC-DSP-008/009/013/014/019; puede avanzar: lectura/validación de claves y las funciones puras `scaledPoolSize` y `resolveMinimumRunnable`. | — | `classic-dispatch` |
+| Q-DSP-12 | propuesta | 3: AC-DSP-016.1, AC-DSP-017.1, AC-DSP-018 | — | — | `classic-dispatch` |
 | Q-DSP-2 | propuesta | 3: AC-DSP-004, AC-DSP-006, AC-DSP-010 | Bloquea sólo la carga por nombre (AC-DSP-004/010, AC-MBX-004); el registro programático puede avanzar. | — | `classic-dispatch` |
 | Q-DSP-3 | propuesta | 4: AC-DSP-016.1, AC-DSP-017.1, AC-DSP-017.2, AC-DSP-018 | Bloquea sólo AC-DSP-017.2. | — | `classic-dispatch` |
 | Q-DSP-4 | propuesta | 2: AC-DSP-004, AC-DSP-022 | — | — | `classic-dispatch` |
 | Q-DSP-6 | propuesta | 2: AC-DSP-008, AC-DSP-019 | — | — | `classic-dispatch` |
 | Q-DSP-7 | propuesta | 1: AC-DSP-016.2 | Bloquea la implementación de AC-DSP-016.2; no bloquea nada más. | — | `classic-dispatch` |
 | Q-DSP-8 | propuesta | 1: AC-DSP-010 | — | — | `classic-dispatch` |
+| Q-UTIL-33 | propuesta | 2: AC-DSP-008, AC-DSP-019 | — | — | `classic-foundation` |
 
 ## P17 REF-MUERTOS
 
@@ -325,7 +332,7 @@
 | Q-MBX-8 | accepted (2026-11-20): aceptar (b)+(c): Rust implementa un protocolo de cierre que impide el mensaje varado de CC-05 (el mensaje siempre es dead letter); el oráculo JVM acepta los… | 1: AC-MBX-003 | — | — | `classic-dispatch` |
 | Q-MBX-9 | accepted (2026-11-20): aceptar (B): estado del mailbox separado de las colas de sistema y de usuario (ADR-0001). No aprueba Q-MBX-1, Q-MBX-2, Q-MBX-3, Q-MBX-5 ni Q-MBX-6. | 1: AC-MBX-003 | — | — | `classic-dispatch` |
 | Q-REF-10 | accepted_with_changes (2026-11-30): «Apruebo las cuatro recomendaciones.» Opción (b). «Publicar SuppressedDeadLetter cuando corresponda. Reutilizá el tipo existente y preservá las condiciones… | 2: AC-REF-015, AC-REF-016 | Bloquea el cierre de AC-REF-014, AC-CELL-011 y AC-REF-016. | — | `classic-cell` |
-| Q-EVT-9 | propuesta | 2: AC-MBX-021, AC-REF-016 | Bloquea el cierre de AC-REF-016 y AC-MBX-021. | — | `classic-system` |
+| Q-EVT-9 | propuesta | 3: AC-MBX-021, AC-REF-015, AC-REF-016 | Bloquea el cierre de AC-REF-016 y AC-MBX-021. | — | `classic-system` |
 | Q-REF-7 | propuesta | 1: AC-REF-016 | Bloquea el cierre de AC-REF-013. | — | `classic-cell` |
 
 ## P18 CELL-HIJOS
@@ -342,7 +349,7 @@
 
 ## P19 CELL-EJECUCION
 
-11 filas; 16 decisiones distintas en sus filas: 9 respondidas, 0 bloqueantes, 7 propuestas.
+11 filas; 17 decisiones distintas en sus filas: 9 respondidas, 0 bloqueantes, 8 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -357,6 +364,7 @@
 | Q-X-8 | accepted (2026-11-18): aceptar (a): Typed sobre Classic. | 1: AC-CELL-018 | — | — | `transversal` |
 | Q-CELL-12 | propuesta | 2: AC-CELL-017, AC-CELL-018 | — | — | `classic-cell` |
 | Q-CELL-13 | propuesta | 1: AC-CELL-017 | — | — | `classic-cell` |
+| Q-CELL-16 | propuesta | 1: AC-CELL-014 | — | — | `classic-cell` |
 | Q-CELL-3 | propuesta | 1: AC-CELL-019 | Bloquea: nada de la documentación; el cierre de `validation` de AC-CELL-019. | Puede avanzar: todo. | `classic-cell` |
 | Q-CELL-4 | propuesta | 1: AC-CELL-002.1 | Bloquea: `validation` de AC-CELL-023 (impl puede avanzar). | Puede avanzar: el resto de CELL. | `classic-cell` |
 | Q-MBX-11 | propuesta | 1: AC-CELL-003 | — | — | `classic-dispatch` |
@@ -621,7 +629,7 @@
 
 ## P34 EVT-LOGGING
 
-11 filas; 13 decisiones distintas en sus filas: 7 respondidas, 0 bloqueantes, 6 propuestas.
+11 filas; 14 decisiones distintas en sus filas: 7 respondidas, 0 bloqueantes, 7 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -633,7 +641,8 @@
 | Q-X-4 | accepted_with_changes (2026-11-18): aceptar (A). virtualize y virtual-thread-start-number se aceptan y se ignoran con un warning. minimum-runnable sigue el default de 2.0.0 (-1). | 2: AC-EVT-005, AC-EVT-007 | — | — | `transversal` |
 | Q-X-7 | accepted (2026-11-18): aceptar (A). | 4: AC-EVT-009, AC-EVT-011, AC-EVT-017, AC-EVT-020 | — | — | `transversal` |
 | Q-EVT-10 | propuesta | 1: AC-EVT-009 | — | — | `classic-system` |
-| Q-EVT-2 | propuesta | 2: AC-EVT-011, AC-EVT-017 | Bloquea: AC-EVT-011/017 en su validación diferencial; el resto avanza. | — | `classic-system` |
+| Q-EVT-12 | propuesta | 1: AC-EVT-005 | — | — | `classic-system` |
+| Q-EVT-2 | propuesta | 3: AC-EVT-011, AC-EVT-017, AC-EVT-020 | Bloquea: AC-EVT-011/017 en su validación diferencial; el resto avanza. | — | `classic-system` |
 | Q-EVT-4 | propuesta | 1: AC-EVT-021 | Bloquea: nada; AC-EVT-021 avanza detrás de la feature `log-bridge`. | — | `classic-system` |
 | Q-EVT-6 | propuesta | 1: AC-EVT-013.3 | Bloquea: nada. | — | `classic-system` |
 | Q-EVT-7 | propuesta | 1: AC-EVT-019 | Bloquea: AC-EVT-019 (y el log de FSM con debug.fsm); relacionada con Q-X-3. | — | `classic-system` |
@@ -1175,12 +1184,13 @@ Sin decisiones asociadas a sus filas en `contract-map.tsv`.
 
 ## P73 UTIL-JFR
 
-2 filas; 2 decisiones distintas en sus filas: 2 respondidas, 0 bloqueantes, 0 propuestas.
+2 filas; 3 decisiones distintas en sus filas: 2 respondidas, 0 bloqueantes, 1 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
 | Q-CFG-7 | accepted (2026-11-18): aceptar tal cual la recomendación (lista ACEPTAR EN BLOQUE del lote 01). Criterio general del Owner: paridad con Pekko 2.0.0; donde 2.0.0 cambió respecto de… | 1: AC-UTIL-016.11 | Bloquea: AC-CFG-007 y AC-UTIL-016.11 (impl); puede avanzar: aceptar y validar las claves. | — | `classic-foundation` |
 | Q-UTIL-11 | accepted_with_changes (2026-11-18): aceptar (a) con la lista actualizada a 2.0.0. ReentrantGuard y ccompat se marcan como "eliminado en 2.0.0", no como exclusión. Crear filas para Clock y… | 2: AC-UTIL-016.10, AC-UTIL-016.11 | Bloquea: nada; puede avanzar: el resto con (a). | — | `classic-foundation` |
+| Q-UTIL-33 | propuesta | 1: AC-UTIL-016.10 | — | — | `classic-foundation` |
 
 ## P74 UTIL-TIPOS-DESERIALIZACION
 
@@ -1229,4 +1239,4 @@ Una agrupación (estado `group`) no admite respuesta ni impide cerrar. Estas fil
 
 ## Totales
 
-Total de pares unidad–decisión: 672 (379 respondidas, 0 bloqueantes, 293 propuestas).
+Total de pares unidad–decisión: 682 (379 respondidas, 0 bloqueantes, 303 propuestas).

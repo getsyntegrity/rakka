@@ -1509,7 +1509,7 @@ Convención de `impl`/`validation`: todas las filas del grupo están `pending` (
 
 **Orden / concurrencia / ciclo de vida.** Los adaptadores son baratos y sin estado compartido salvo el MDC del adaptador diagnóstico (no thread-safe: sólo dentro del actor). El `logSource` se calcula una vez al crear el adaptador.
 
-**Dependencias.** Filas: AC-EVT-013.2 ; AC-EVT-014 ; AC-EVT-015 ; AC-EVT-018 ; AC-PATH-015 ; AC-REF-001.3. Externas: reflexión JVM (`getClass`).
+**Dependencias.** Filas: AC-EVT-013.2 ; AC-EVT-014 ; AC-EVT-015 ; AC-EVT-018 ; AC-PATH-015. Externas: reflexión JVM (`getClass`).
 
 **Equivalente Rust propuesto.** `trait LogSource { fn gen_string(&self) -> String; fn gen_string_with_system(&self, system: &ActorSystem) -> String; fn log_class(&self) -> LogClass; }` con implementaciones para `&str`/`String` (clase marcadora `LogClass::StringSource`), `ActorRef` y el contexto/actor (path con dirección; clase = tipo del actor) y para tipos (`LogClass::of::<T>()` con `simple_name`). Fábricas `Logging::new(&system, &src)`, `Logging::on_bus(&bus, &src)`, `Logging::with_marker(..)`, `Logging::diagnostic(&ctx)`; `get_logger` se puede unificar con `new` mediante `&dyn LogSource`, preservando la discrepancia sobre la dirección del sistema sólo si el Owner decide mantenerla (ver Decisiones). `LogClass` es un token (`TypeId` + nombre) para filtrar y para el campo `logClass` (Q-EVT-1). Viabilidad alta.
 
