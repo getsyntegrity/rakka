@@ -55,8 +55,7 @@ pub const PENDING: &[(&str, &str)] = &[
     ),
 ];
 
-/// Differential evidence only: the Rust comparison of these lines is the obligation of AC-SCH-009 S-C1.1 and the entries leave this list with it.
-const RUN_ON_CLOSE: &str = "needs a scheduler over a live system with an observer of Logging.Error, internal to the crate: the Rust comparison with this line of cases/oracle-only/scheduler.golden, printed by Pekko 2.0.0, is pending (AC-SCH-009 S-C1.1)";
+const RUN_ON_CLOSE: &str = "needs run-on-close tasks, internal to the crate: actor::scheduler_tests compares the scheduler part of this line of cases/oracle-only/scheduler.golden, printed by Pekko 2.0.0 (AC-SCH-009 S-C1)";
 
 const SHUTDOWN_TIMEOUT: &str = "holds the timer with an internal task and reads the report outside the actors, internal to the crate: compared by actor::scheduler_tests with this line of cases/oracle-only/scheduler.golden, printed by Pekko 2.0.0 (AC-SCH-014)";
 

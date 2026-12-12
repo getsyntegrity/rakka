@@ -77,8 +77,9 @@ M4 one fatal root missing (TJ) · M5 `Ok` after aborting (TI, TJ) · M6 no `trac
 - [x] Base and Pekko pin verified; isolated worktree.
 - [x] RED tests written.
 - [x] External run of `bc46b260`: not a RED, 14 name-resolution errors (three `use tracing::…` lines missing); fixed. Not recompiled.
-- [ ] External RED (`rakka-pending-2026-12-12/sch009-c1-r2/s-c1-red-r3.sh`).
-- [ ] GREEN, REFACTOR, mutants, gate, review: not authorised.
+- [x] External RED observed on `985efbca` (6 planned failures, 3 controls pass; `evidence-red-20261212T105409Z`).
+- [x] GREEN written (Owner GO); not compiled or run in the session.
+- [ ] External GREEN, gate, independent review, mutants C1-M1…M5 (reviewer's plan).
 
 Tools: `rust-anything map` reports no Rust port and `analyze` does not accept Rust, so sources were read directly. Knowledge
 kit not used (no verified release of this base).
