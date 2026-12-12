@@ -287,7 +287,7 @@ Convención de `impl`/`validation`: todas las filas del grupo están `pending` (
 **Aserciones.**
 - A1: un callback de 50 ms (dilatado) registrado con registerOnTermination ya corrió cuando `Await.ready(whenTerminated)` vuelve — actor-tests/src/test/scala/org/apache/pekko/actor/ActorSystemSpec.scala:237-251.
 - A2: `whenTerminated.isCompleted` es true tras terminar y false antes — actor-tests/src/test/scala/org/apache/pekko/actor/ActorSystemSpec.scala:253-259.
-- A3: si la parada del scheduler se interrumpe, `whenTerminated` falla con `ExecutionException("Boxed Exception")` de Scala y la `InterruptedException` original como causa, sustituyendo un fallo previo, sin `Logging.Error` — actor/src/main/scala/org/apache/pekko/actor/ActorSystem.scala:1093,1193-1196,1354 (derivada del código; oráculo `SCH-RC-02`, sin la `ExecutionException` exterior que añade `CompletableFuture.get`) (Q-SYS-9).
+- A3: si la parada del scheduler se interrumpe, `whenTerminated` falla con `ExecutionException("Boxed Exception")` de Scala y la `InterruptedException` original como causa, sustituyendo un fallo previo, sin `Logging.Error` — actor/src/main/scala/org/apache/pekko/actor/ActorSystem.scala:1093,1193-1196,1354 (derivada del código). El diferencial `SCH-RC-02` respalda el envoltorio, la causa original y la sustitución de un resultado exitoso (sin la `ExecutionException` exterior que añade `CompletableFuture.get`). La sustitución de un fallo previo no la ejerce el oráculo: la respaldan la fuente (`ActorSystem.scala:1354`) y el test unitario `an_interrupted_scheduler_stop_replaces_a_failure_the_provider_already_had` (Q-SYS-9).
 
 **Oráculo.** Jar oficial: escenario propuesto `sys-terminate.jsh` (comparte con AC-SYS-004).
 

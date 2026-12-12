@@ -25,6 +25,8 @@ Consequences:
 - The outer `ExecutionException[java.util.concurrent.ExecutionException: Boxed Exception]` of `SCH-RC-02` is added by
   `CompletableFuture.get` in the oracle and is not part of the contract.
 - The failure replaces whatever the provider's future held, also an earlier failure.
+- Evidence: `SCH-RC-02` backs the wrapper, the original cause and the replacement of a success. Replacing an earlier
+  failure is backed only by the upstream source and the Rust unit test; the oracle does not exercise it.
 - Normal stop: success. Non-fatal from `close()` (the shutdown timeout): reported, success. Fatal: rethrown, the
   promise is never completed and the thread's uncaught handler decides (AC-SYS-015, not in this slice).
 - `handleFailure` also re-interrupts the dispatcher thread. Rust has no thread interruption; not ported.
@@ -76,12 +78,19 @@ The second observer (`when_terminated` after `terminate`) is asserted inside the
 
 ## Pending
 
-- AC-SYS-005 reopened as `partial` with A3, and `OWNER-SC1T-20261212` recorded as Q-SYS-9, in the source TSVs. The
-  generated files need `tools/package/generate.py`, an external run.
-- The texts of `AUTH-SC1T-01..04` are not recorded here: Q-SYS-9 states the authorised behaviour instead.
+- External verification of the final candidate, independent review, certification, mutants (not authorised).
 - `OWNER-SC1-20261212` (S-C1) is not in the decision register.
 - Mutation gap (AC-SYS-015): no test takes a fatal failure of `close()` through termination. The fatal cases
   (`scheduler_tests.rs`, TJ) call `close()` itself, so a guard that also failed `whenTerminated` for them survives.
+
+## Divergences found, not corrected here
+
+- AC-SYS-015: after a fatal failure of `close()` Pekko leaves `whenTerminated` pending; Rakka completes it. Not
+  authorised.
+- AC-SYS-006 follow-up (needs explicit Owner authorisation; the row is not reopened): a **user** termination callback
+  that throws `InterruptedException`. `andThen` does not catch it, so Pekko fails `whenTerminated`
+  (`ActorSystem.scala:1354`); `termination.rs` `run` reports every panic and goes on to success. From source reading;
+  no oracle case or test.
 
 ## Status
 
@@ -92,8 +101,10 @@ The second observer (`when_terminated` after `terminate`) is asserted inside the
   the `expect_err` that passes there because the provider had already failed. Script error; no test changed.
 - [x] External RED observed on `d549efb2` (`evidence-red-20261212T141913Z`, checksums verified): four tests fail at the
   planned assertions, both controls pass. The rejected `cc27ab91` run is kept.
-- [x] GREEN written (`termination.rs` `finish`); tests unchanged; not compiled or run.
-- [ ] External GREEN, gate, mutants, independent review.
+- [x] GREEN `8e479b18`: external GREEN (`evidence-green-20261212T142344Z`) and `SCH-RC-02` differential, three runs
+  (`evidence-differential-20261212T142541Z`). Valid for that SHA only.
+- [x] Independent review of `c237a6b4`: changes required; test, rustdoc, decision record and inventory notes corrected.
+- [ ] External GREEN and differential of the final candidate; independent review; certification.
 
 Tools: `rust-anything map` lists no Rust port (it analyses no Rust), so sources were read directly. Knowledge kit:
 release of `be0d39db` pending, not used.

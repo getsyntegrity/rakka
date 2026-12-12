@@ -1567,10 +1567,12 @@ fn closing_a_real_system_stops_running_tasks_after_an_interruption_as_pekko_does
         ("I2", Some(interruption()), true),
         ("I3", Some(interruption()), true),
     ]);
-    let (compared, _rest) = golden("SCH-RC-02").split_once(" reports=").unwrap();
+    let (compared, rest) = golden("SCH-RC-02").split_once(" reports=").unwrap();
     assert_eq!(format!("ranOfTasks={}/3", ran.len()), compared);
     let failure = outcome.expect_err("`whenTerminated` fails");
     assert_eq!(chain(&failure), recorded_termination_failure());
+    let (reports, _) = rest.split_once(' ').unwrap();
+    assert_eq!(published.len().to_string(), reports);
     assert_eq!(published.len(), 0, "{published:?}");
 }
 
