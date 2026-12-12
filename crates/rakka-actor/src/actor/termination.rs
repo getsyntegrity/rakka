@@ -76,7 +76,8 @@ impl TerminationCallbacks {
     }
 
     /// The provider terminated with `outcome`: the callbacks run one after another on the default dispatcher, then the
-    /// scheduler stops and `whenTerminated` gets `outcome`. Only the first call does anything.
+    /// scheduler stops and `whenTerminated` gets `outcome`, unless stopping it is interrupted. Only the first call does
+    /// anything.
     pub(crate) fn provider_terminated(self: &Arc<Self>, outcome: Outcome) {
         let registered = self
             .registered
@@ -117,11 +118,21 @@ impl TerminationCallbacks {
         self.finish(outcome);
     }
 
-    fn finish(&self, outcome: Outcome) {
-        if let Err(cause) = self.scheduler.close() {
-            // `stopScheduler` is a termination callback too, so `andThen` reports it and termination goes on
-            let class = "org.apache.pekko.dispatch.Dispatcher";
-            report_failure(&self.events, cause, class, class);
+    fn finish(&self, mut outcome: Outcome) {
+        // `stopScheduler` is a termination callback too (`andThen`)
+        match self.scheduler.close() {
+            Ok(()) => {}
+            // `andThen` does not catch it, so the future fails, wrapped by Scala's `Promise.resolve`; nothing is reported
+            Err(cause) if cause.is_interruption() => {
+                let class = "java.util.concurrent.ExecutionException";
+                let boxed = Throwable::new(class, Some("Boxed Exception"));
+                outcome = Err(boxed.with_cause(cause));
+            }
+            // non-fatal: reported, and termination goes on. Fatal ones too until AC-SYS-015 (Pekko leaves them pending)
+            Err(cause) => {
+                let class = "org.apache.pekko.dispatch.Dispatcher";
+                report_failure(&self.events, cause, class, class);
+            }
         }
         self.dispatcher.shutdown_for_good();
         self.done.complete(outcome);
