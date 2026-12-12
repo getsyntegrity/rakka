@@ -1636,6 +1636,13 @@ fn an_interrupted_scheduler_stop_fails_when_terminated_with_the_original_cause()
     let failure = outcome.expect_err("`whenTerminated` fails");
     assert_eq!(chain(&failure), recorded_termination_failure());
     assert_eq!(failure.cause(), Some(&interruption()));
+    // `chain` drops the package: the link `CompletableFuture.get` of the oracle adds spells the wrapper's class in full
+    let (_, printed) = golden("SCH-RC-02")
+        .split_once("terminated=failed <- ExecutionException[")
+        .unwrap();
+    let (recorded, _) = printed.split_once(']').unwrap();
+    let wrapper = format!("{}: {}", failure.class, failure.message().unwrap());
+    assert_eq!(wrapper, recorded);
 }
 
 #[test]
