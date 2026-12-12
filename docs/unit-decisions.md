@@ -713,7 +713,7 @@
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
-| Q-SYS-9 | accepted (2026-12-12): OWNER-SC1T-20261212 (ratifica AUTH-SC1T-01..04, cuyo texto no consta en el repositorio): la interrupción de la parada del scheduler hace fallar… | 1: AC-SYS-005 | — | — | `classic-system` |
+| Q-SYS-9 | accepted (2026-12-12): OWNER-SC1T-20261212. Registrada en representación del Owner por su instrucción. Texto del Owner (2026-12-12), completo: «AUTH-SC1T-01: Reproduce the… | 1: AC-SYS-005 | — | — | `classic-system` |
 | Q-X-1 | accepted_with_changes (2026-11-18): aceptar (A) (parser HOCON propio). Condición: antes de implementar P07, ampliar el golden con las claves del reference.conf de 2.0.0. | 1: AC-SYS-022 | — | — | `transversal` |
 | Q-X-2 | accepted_with_changes (2026-11-18): aceptar (A). El error de nombre no registrado es ConfigurationException del crate, como en Pekko. | 1: AC-SYS-021 | — | — | `transversal` |
 | Q-X-26 | accepted_with_changes (2026-11-29): CMPA-17 y comportamientos exclusivamente remotos: identificar antes su contrato responsable; no se eliminan. «Autorizo trasladar las aserciones de Ask a su… | 1: AC-SYS-011 | — | — | `classic-foundation` |
