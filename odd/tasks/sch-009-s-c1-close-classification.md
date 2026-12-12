@@ -34,12 +34,12 @@ Protected (AC-SCH-014): `run_timer`, `Stopping`, `Pending`, `stopped.wait`, `tim
 
 | Id | Layer | Test | RED on current code |
 |---|---|---|---|
-| TH | unit | `a_scheduler_exception_on_close_is_ignored_silently_…` | `:1313`, an `ErrorEvent` is published |
-| TI | unit | `an_interruption_on_close_aborts_it_with_that_cause_…` | `:1328`, `close()` is `Ok` |
-| TJ | unit | `every_fatal_root_aborts_close_…` | `:1356`, `close()` is `Ok` |
-| TL | unit | `only_a_non_fatal_failure_on_close_is_a_tracing_error_with_its_cause` | `:1431`, no `tracing` event |
-| TK1 | integration | `closing_a_real_system_publishes_each_non_fatal_failure_…` | `:1509`, `errors=2` |
-| TK2 | integration | `closing_a_real_system_stops_running_tasks_after_an_interruption_…` | `:1522`, `ranOfTasks=3/3` |
+| TH | unit | `a_scheduler_exception_on_close_is_ignored_silently_…` | `:1316`, an `ErrorEvent` is published |
+| TI | unit | `an_interruption_on_close_aborts_it_with_that_cause_…` | `:1331`, `close()` is `Ok` |
+| TJ | unit | `every_fatal_root_aborts_close_…` | `:1359`, `close()` is `Ok` |
+| TL | unit | `only_a_non_fatal_failure_on_close_is_a_tracing_error_with_its_cause` | `:1434`, no `tracing` event |
+| TK1 | integration | `closing_a_real_system_publishes_each_non_fatal_failure_…` | `:1512`, `errors=2` |
+| TK2 | integration | `closing_a_real_system_stops_running_tasks_after_an_interruption_…` | `:1525`, `ranOfTasks=3/3` |
 
 Positive controls (pass before and after): `failures_on_close_are_logged_by_the_system_and_the_next_tasks_still_run`,
 `a_close_that_times_out_is_reported_and_the_system_still_terminates`,
@@ -75,8 +75,9 @@ M4 one fatal root missing (TJ) · M5 `Ok` after aborting (TI, TJ) · M6 no `trac
 ## Status
 
 - [x] Base and Pekko pin verified; isolated worktree.
-- [x] RED tests written. Never compiled or run.
-- [ ] External RED (`rakka-pending-2026-12-12/sch009-c1-r2/s-c1-red.sh`).
+- [x] RED tests written.
+- [x] External run of `bc46b260`: not a RED, 14 name-resolution errors (three `use tracing::…` lines missing); fixed. Not recompiled.
+- [ ] External RED (`rakka-pending-2026-12-12/sch009-c1-r2/s-c1-red-r3.sh`).
 - [ ] GREEN, REFACTOR, mutants, gate, review: not authorised.
 
 Tools: `rust-anything map` reports no Rust port and `analyze` does not accept Rust, so sources were read directly. Knowledge

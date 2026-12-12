@@ -27,6 +27,9 @@ use crate::dispatch::sysmsg::SystemMessage;
 use crate::dispatch::turn::TurnPolicy;
 use crate::event::{Channel, ErrorEvent, EventStream};
 use crate::util::clock::Clock;
+use tracing::field::{Field, Visit};
+use tracing::span::{Attributes, Id, Record};
+use tracing::{Event, Metadata, Subscriber};
 
 const WAIT: Duration = Duration::from_secs(5);
 /// `step = TickDuration`.
