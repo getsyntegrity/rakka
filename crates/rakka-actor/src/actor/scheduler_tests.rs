@@ -20,10 +20,11 @@ use crate::actor::scheduler::{
     Cancellable, InternalTask, ParkWaiter, Scheduler, TimerHooks, Waiter,
 };
 use crate::actor::system::{ActorSystem, Settings, TerminationFuture};
+use crate::actor::termination::TerminationCallbacks;
 use crate::actor::{ActorPath, Address};
 use crate::config::Config;
 use crate::dispatch::dispatcher::{Dispatcher, Executor, Rejected, Task};
-use crate::dispatch::sysmsg::SystemMessage;
+use crate::dispatch::sysmsg::{SystemMessage, Terminated};
 use crate::dispatch::turn::TurnPolicy;
 use crate::event::{Channel, ErrorEvent, EventStream};
 use crate::util::clock::Clock;
@@ -1475,11 +1476,14 @@ fn only_a_non_fatal_failure_on_close_is_a_tracing_error_with_its_cause() {
 }
 
 /// A real system terminated with the tasks, `(name, thrown, on_close)`, pending an hour away. Returns the names in the order
-/// they ran and the errors published on its event stream. It waits for `whenTerminated` without judging its outcome, which
-/// is not the scheduler's (AC-SYS-005).
+/// they ran, the errors published on its event stream and what `whenTerminated` got, which every observer must agree on.
 fn terminate_with_pending(
     tasks: &[(&'static str, Option<Throwable>, bool)],
-) -> (Vec<&'static str>, Vec<ErrorEvent>) {
+) -> (
+    Vec<&'static str>,
+    Vec<ErrorEvent>,
+    Result<Terminated, Throwable>,
+) {
     let system = ActorSystem::create("closing").unwrap();
     let path = ActorPath::root(Address::local("pekko", "closing")).new_child("errors", 0);
     let errors = Arc::new(ErrorEvents(path, Mutex::default()));
@@ -1498,10 +1502,15 @@ fn terminate_with_pending(
         let task = task(on_close, body, &channel().0);
         let _ = system.scheduler().schedule_task(delay, task).unwrap();
     }
-    assert!(system.terminate().wait(WAIT).is_some(), "close() is over");
+    let outcome = system.terminate().wait(WAIT).expect("close() is over");
+    let again = system
+        .when_terminated()
+        .wait(WAIT)
+        .expect("stays completed");
+    assert_eq!(outcome.as_ref().err(), again.as_ref().err());
     let published = errors.1.lock().unwrap().clone();
     let ran = order.lock().unwrap().clone();
-    (ran, published)
+    (ran, published, outcome)
 }
 
 #[test]
@@ -1510,7 +1519,7 @@ fn closing_a_real_system_publishes_each_non_fatal_failure_and_no_scheduler_excep
     let root = Throwable::new("java.lang.RuntimeException", Some("root"));
     let boom = Throwable::illegal_state("boom").with_cause(root);
     let terminated_actor = Throwable::new(SCHEDULER_EXCEPTION, Some("terminated"));
-    let (mut ran, published) = terminate_with_pending(&[
+    let (mut ran, published, outcome) = terminate_with_pending(&[
         ("A", None, true),
         ("B", Some(boom.clone()), true),
         ("C", Some(terminated_actor), true),
@@ -1521,8 +1530,10 @@ fn closing_a_real_system_publishes_each_non_fatal_failure_and_no_scheduler_excep
     let ordinary_ran = ran.contains(&"E");
     ran.retain(|name| *name != "E");
     let scheduler_part = format!("ran=[{}] ordinaryRan={ordinary_ran}", ran.join(", "));
-    let (compared, _reports) = golden("SCH-RC-01").split_once(" reports=").unwrap();
+    let (compared, rest) = golden("SCH-RC-01").split_once(" reports=").unwrap();
     assert_eq!(scheduler_part, compared);
+    assert!(rest.ends_with("terminated=true"), "{rest}");
+    assert!(outcome.is_ok(), "{outcome:?}");
 
     let ignored = published
         .iter()
@@ -1551,11 +1562,104 @@ fn closing_a_real_system_publishes_each_non_fatal_failure_and_no_scheduler_excep
 #[test]
 fn closing_a_real_system_stops_running_tasks_after_an_interruption_as_pekko_does() {
     // TK2: `SCH-RC-02`, only what is the scheduler's: all three throw, so one runs whatever the order
-    let (ran, _published) = terminate_with_pending(&[
+    let (ran, published, outcome) = terminate_with_pending(&[
         ("I1", Some(interruption()), true),
         ("I2", Some(interruption()), true),
         ("I3", Some(interruption()), true),
     ]);
-    let (compared, _rest) = golden("SCH-RC-02").split_once(" reports=").unwrap();
+    let (compared, rest) = golden("SCH-RC-02").split_once(" reports=").unwrap();
     assert_eq!(format!("ranOfTasks={}/3", ran.len()), compared);
+    let failure = outcome.expect_err("`whenTerminated` fails");
+    assert_eq!(chain(&failure), recorded_termination_failure());
+    let (reports, _) = rest.split_once(' ').unwrap();
+    assert_eq!(published.len().to_string(), reports);
+    assert_eq!(published.len(), 0, "{published:?}");
+}
+
+/// Each link of a failure as the oracle prints it: `SimpleName[message]`.
+fn chain(failure: &Throwable) -> String {
+    std::iter::successors(Some(failure), |link| link.cause())
+        .map(|link| {
+            let name = link.class.rsplit('.').next().unwrap();
+            format!("{name}[{}]", link.message().unwrap_or("null"))
+        })
+        .collect::<Vec<_>>()
+        .join(" <- ")
+}
+
+/// What `whenTerminated` of `SCH-RC-02` holds. The first link the oracle prints is not part of it: it is what
+/// `CompletableFuture.get` of the oracle adds around the failure.
+fn recorded_termination_failure() -> &'static str {
+    let (_, printed) = golden("SCH-RC-02")
+        .split_once("terminated=failed <- ")
+        .unwrap();
+    printed.split_once(" <- ").unwrap().1
+}
+
+/// The `TerminationCallbacks` of a scheduler on manual time, with no callback registered, so that `provider_terminated` runs
+/// on the calling thread, after `thrown` was left pending to run on close. Returns what `whenTerminated` got and the errors
+/// published.
+fn stop_after_provider(
+    thrown: Throwable,
+    provider: impl FnOnce(ActorRef) -> Result<Terminated, Throwable>,
+) -> (Result<Terminated, Throwable>, Vec<ErrorEvent>) {
+    let mut fixture = Fixture::new(0, 0, 32);
+    let (_order, _guard) = pending_bodies(&fixture, &[("pending", Some(thrown))]);
+    let (_, time) = Driver::new(0);
+    let executor = Arc::new(OnTheTimerThread(Arc::default()));
+    let turns = TurnPolicy::new(1, Duration::ZERO);
+    let dispatcher = Dispatcher::with_executor(executor, turns, time);
+    let events = EventStream::new();
+    let published = Arc::new(ErrorEvents(
+        ActorPath::root(Address::local("pekko", "stop")),
+        Mutex::default(),
+    ));
+    events.subscribe(&ActorRef(published.clone()), Channel::Error);
+    let callbacks = TerminationCallbacks::new(dispatcher, fixture.scheduler.clone(), events);
+    fixture.driver.close();
+    callbacks.provider_terminated(provider(fixture.target.clone()));
+    let outcome = callbacks.done().wait(Duration::ZERO).expect("completed");
+    let errors = published.1.lock().unwrap().clone();
+    (outcome, errors)
+}
+
+fn terminated_normally(actor: ActorRef) -> Result<Terminated, Throwable> {
+    Ok(Terminated {
+        actor,
+        existence_confirmed: true,
+        address_terminated: true,
+    })
+}
+
+#[test]
+fn an_interrupted_scheduler_stop_fails_when_terminated_with_the_original_cause() {
+    // `ActorSystem.scala:1093,1193-1194,1354`: `andThen` does not catch an `InterruptedException`, so the future fails
+    let (outcome, _published) = stop_after_provider(interruption(), terminated_normally);
+    let failure = outcome.expect_err("`whenTerminated` fails");
+    assert_eq!(chain(&failure), recorded_termination_failure());
+    assert_eq!(failure.cause(), Some(&interruption()));
+    // `chain` drops the package: the link `CompletableFuture.get` of the oracle adds spells the wrapper's class in full
+    let (_, printed) = golden("SCH-RC-02")
+        .split_once("terminated=failed <- ExecutionException[")
+        .unwrap();
+    let (recorded, _) = printed.split_once(']').unwrap();
+    let wrapper = format!("{}: {}", failure.class, failure.message().unwrap());
+    assert_eq!(wrapper, recorded);
+}
+
+#[test]
+fn an_interrupted_scheduler_stop_publishes_no_error_event() {
+    // the failure goes to `whenTerminated`, not to `reportFailure` of the dispatcher: `SCH-RC-02` has `reports=0`
+    let (_outcome, published) = stop_after_provider(interruption(), terminated_normally);
+    assert_eq!(published.len(), 0, "{published:?}");
+}
+
+#[test]
+fn an_interrupted_scheduler_stop_replaces_a_failure_the_provider_already_had() {
+    // `ActorSystem.scala:1354`: what `andThen` does not catch is the result of the future, whatever it held before
+    let (outcome, _published) = stop_after_provider(interruption(), |_| {
+        Err(Throwable::illegal_state("guardian failed"))
+    });
+    let failure = outcome.expect_err("`whenTerminated` fails");
+    assert_eq!(failure.cause(), Some(&interruption()));
 }

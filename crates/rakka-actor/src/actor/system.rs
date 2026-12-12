@@ -68,8 +68,10 @@ impl<T: Clone> Promise<T> {
     }
 }
 
-/// `whenTerminated`: a `Future[Terminated]`, so one outcome: `wait` gives `None` on timeout, `Some(Ok(Terminated))` or `Some(Err(cause))`. It can only
-/// fail through the walker's `stop()` after a guardian failed (`terminationPromise.completeWith(causeOfTermination.future)`, `ActorRefProvider.scala:467`).
+/// `whenTerminated`: a `Future[Terminated]`, so one outcome: `wait` gives `None` on timeout, `Some(Ok(Terminated))` or `Some(Err(cause))`. It fails
+/// through the walker's `stop()` after a guardian failed (`terminationPromise.completeWith(causeOfTermination.future)`, `ActorRefProvider.scala:467`),
+/// or when stopping the scheduler is interrupted: `ExecutionException("Boxed Exception")` with the interruption as cause, replacing any earlier
+/// outcome (`ActorSystem.scala:1193-1196,1354`).
 pub type TerminationFuture = Arc<Promise<Result<Terminated, Throwable>>>;
 
 /// The few `pekko.actor.default-dispatcher` settings the port supports (no HOCON `Config` yet).
