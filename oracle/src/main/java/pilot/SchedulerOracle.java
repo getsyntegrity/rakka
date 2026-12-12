@@ -267,6 +267,157 @@ final class SchedulerOracle {
     }
   }
 
+  @SuppressWarnings("unchecked")
+  static <T extends Throwable> void thrown(Throwable t) throws T { throw (T) t; }
+
+  /**
+   * {@code SCH-RC-*}: a system with run-on-close tasks pending (an hour away) is terminated, so {@code close()} runs them in its
+   * {@code runTask} ({@code LightArrayRevolverScheduler.scala:188-197}). {@code thrown[i]} is what task {@code names[i]} throws;
+   * an ordinary {@code Runnable} (not a {@code TaskRunOnClose}) is never run. Pekko does not order the tasks, so the outcome is
+   * the sorted names that ran, or, with an interruption, how many of the tasks ran: every task throws it, so whichever runs first
+   * ends {@code close()} and the others were pending and did not run, whatever the order. Reports are the stdout logger's, as in
+   * {@code closeTimesOut}, without their source (the {@code SCH-ST-*} cases pin it), sorted.
+   */
+  static String closeClassifies(String[] names, Throwable[] thrown, boolean[] onClose, boolean interruption) throws Exception {
+    final java.io.PrintStream real = System.out;
+    final java.io.ByteArrayOutputStream printed = new java.io.ByteArrayOutputStream();
+    final List<Boolean> completedAtLine = new ArrayList<>();
+    final java.util.concurrent.atomic.AtomicReference<ActorSystem> closing = new java.util.concurrent.atomic.AtomicReference<>();
+    final List<Integer> levelsAtClose = Collections.synchronizedList(new ArrayList<>());
+    final List<String> ran = Collections.synchronizedList(new ArrayList<>());
+    System.setOut(new java.io.PrintStream(new java.io.OutputStream() {
+      int last = '\n';
+      @Override public synchronized void write(int b) {
+        if (last == '\n') completedAtLine.add(closing.get() != null && closing.get().whenTerminated().isCompleted());
+        printed.write(b);
+        last = b;
+      }
+    }, true));
+    try {
+      ActorSystem sys = ActorSystem.create("closing", ConfigFactory.parseString(
+          "pekko.loglevel = OFF\npekko.stdout-loglevel = ERROR\npekko.log-dead-letters = off"));
+      closing.set(sys);
+      scala.concurrent.ExecutionContext onTheCaller = scala.concurrent.ExecutionContext$.MODULE$.fromExecutor((java.util.concurrent.Executor) Runnable::run);
+      for (int i = 0; i < names.length; i++) {
+        final String name = names[i];
+        final Throwable fails = thrown[i];
+        Runnable body = () -> { levelsAtClose.add(sys.eventStream().logLevel()); ran.add(name); if (fails != null) SchedulerOracle.<RuntimeException>thrown(fails); };
+        Runnable task = onClose[i] ? new Scheduler.TaskRunOnClose() { public void run() { body.run(); } } : body;
+        sys.scheduler().scheduleOnce(Duration.create(1, TimeUnit.HOURS), task, onTheCaller);
+      }
+      sys.terminate();
+      // The outcome of whenTerminated is the result, not an oracle error (D4): a failed future is the chain of its causes.
+      String terminated;
+      try { sys.getWhenTerminated().toCompletableFuture().get(10, TimeUnit.SECONDS); terminated = "true"; }
+      catch (ExecutionException e) {
+        StringBuilder chain = new StringBuilder("failed");
+        for (Throwable t = e; t != null; t = t.getCause()) chain.append(" <- ").append(t.getClass().getSimpleName()).append('[').append(t.getMessage()).append(']');
+        terminated = chain.toString();
+      }
+      String[] lines = printed.toString(java.nio.charset.StandardCharsets.UTF_8).split("\n", -1);
+      // D4 diagnostics on stderr, off the golden line: log level seen by each task (OFF is Int.MinValue, ERROR is 1), every
+      // "[ERROR]" line whether or not the pattern below matches it, and whether the provider's own termination completed.
+      System.err.println("DIAG levelsAtClose=" + levelsAtClose + " rawErrorLines=" + Arrays.stream(lines).filter(l -> l.contains("[ERROR]")).count()
+          + " providerTerminated=" + ((ExtendedActorSystem) sys).provider().terminationFuture().isCompleted()
+          + " whenTerminatedCompleted=" + sys.whenTerminated().isCompleted() + " stdoutBytes=" + printed.size());
+      java.util.regex.Pattern error = java.util.regex.Pattern.compile("\\[ERROR\\] \\[[^\\]]*\\] \\[[^\\]]*\\] \\[[^\\]]*\\] (.*)");
+      List<String> reports = new ArrayList<>();
+      for (int i = 0; i < lines.length; i++) {
+        java.util.regex.Matcher m = error.matcher(lines[i]);
+        if (m.matches()) reports.add("message=" + m.group(1) + " cause=" + (i + 1 < lines.length ? lines[i + 1] : "none")
+            + " terminatedWhenReported=" + completedAtLine.get(i));
+      }
+      Collections.sort(reports);
+      List<String> sorted = new ArrayList<>(ran);
+      Collections.sort(sorted);
+      String outcome = interruption ? "ranOfTasks=" + ran.size() + "/" + names.length : "ran=" + sorted + " ordinaryRan=" + ran.contains("E");
+      return outcome + " reports=" + reports.size() + " " + String.join(" ; ", reports) + " terminated=" + terminated;
+    } finally {
+      System.setOut(real);
+    }
+  }
+
+  /** Collects the {@code Logging.Error} events of the system's event stream; each one counts down the latch of its source, if any. */
+  static final class ErrorObserver extends AbstractActor {
+    private final List<org.apache.pekko.event.Logging.Error> seen;
+    private final Map<String, CountDownLatch> latches;
+    ErrorObserver(List<org.apache.pekko.event.Logging.Error> seen, Map<String, CountDownLatch> latches) { this.seen = seen; this.latches = latches; }
+    @Override public Receive createReceive() {
+      return receiveBuilder().match(org.apache.pekko.event.Logging.Error.class, e -> {
+        seen.add(e);
+        CountDownLatch latch = latches.get(e.logSource());
+        if (latch != null) latch.countDown();
+      }).build();
+    }
+  }
+
+  /**
+   * {@code SCH-RC-03}: the {@code runTask} of {@code close()} ({@code LightArrayRevolverScheduler.scala:188-197}) on a scheduler
+   * built directly over a live system, whose {@code log} publishes {@code Logging.Error} to the event stream. An observer actor
+   * subscribed to {@code Logging.Error} sees what {@code log.error} published. Two independent synchronisations, both bounded:
+   * A) the subscription is established before {@code close()}: a probe error is published and awaited before any task is
+   * scheduled. B) every error published by {@code close()} was processed before the result is read: {@code close()} runs the
+   * tasks on the calling thread, so {@code log.error} enqueues into the observer's mailbox on that thread before it returns; a
+   * sentinel error published afterwards by the same thread is enqueued behind them (one producer, one FIFO mailbox) and one
+   * consumer processes in that order, so the observer having seen the sentinel implies it saw them all. An empty list proves
+   * nothing: only the sentinel does. Reports class, message and cause of each error and whether the cause is the thrown instance.
+   */
+  static String closeObserved() throws Exception {
+    final java.io.PrintStream real = System.out;
+    System.setOut(new java.io.PrintStream(java.io.OutputStream.nullOutputStream()));
+    ActorSystem sys = null;
+    LightArrayRevolverScheduler scheduler = null;
+    boolean closed = false;
+    try {
+      sys = ActorSystem.create("observed", ConfigFactory.parseString("pekko.loglevel = ERROR\npekko.stdout-loglevel = OFF\npekko.log-dead-letters = off"));
+      final List<org.apache.pekko.event.Logging.Error> seen = Collections.synchronizedList(new ArrayList<>());
+      final CountDownLatch probe = new CountDownLatch(1), sentinel = new CountDownLatch(1);
+      final Map<String, CountDownLatch> latches = Map.of("SCH-RC-03-probe", probe, "SCH-RC-03-sentinel", sentinel);
+      ActorRef observer = sys.actorOf(Props.create(ErrorObserver.class, () -> new ErrorObserver(seen, latches)), "observer");
+      if (!sys.eventStream().subscribe(observer, org.apache.pekko.event.Logging.Error.class)) throw new IllegalStateException("not subscribed");
+      org.apache.pekko.event.Logging.getLogger(sys.eventStream(), "SCH-RC-03-probe").error("probe");
+      if (!probe.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("synchronisation A: the observer did not receive the probe");
+      seen.clear();
+      scheduler = new LightArrayRevolverScheduler(sys.settings().config(), org.apache.pekko.event.Logging.getLogger(sys.eventStream(), "SCH-RC-03"),
+          Executors.defaultThreadFactory());
+      final Throwable root = new RuntimeException("root"), boom = new IllegalStateException("boom", root);
+      final List<String> ran = Collections.synchronizedList(new ArrayList<>());
+      scala.concurrent.ExecutionContext onTheCaller = scala.concurrent.ExecutionContext$.MODULE$.fromExecutor((java.util.concurrent.Executor) Runnable::run);
+      String[] names = {"A", "B", "C", "D", "E"};
+      Throwable[] thrown = {null, boom, new SchedulerException("terminated"), null, null};
+      for (int i = 0; i < names.length; i++) {
+        final String name = names[i];
+        final Throwable fails = thrown[i];
+        Runnable body = () -> { ran.add(name); if (fails != null) SchedulerOracle.<RuntimeException>thrown(fails); };
+        Runnable task = i < 4 ? new Scheduler.TaskRunOnClose() { public void run() { body.run(); } } : body;
+        scheduler.scheduleOnce(Duration.create(1, TimeUnit.HOURS), task, onTheCaller);
+      }
+      closed = true;
+      scheduler.close();
+      org.apache.pekko.event.Logging.getLogger(sys.eventStream(), "SCH-RC-03-sentinel").error("sentinel");
+      if (!sentinel.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("synchronisation B: the observer did not receive the sentinel");
+      List<String> sorted = new ArrayList<>(ran);
+      Collections.sort(sorted);
+      List<String> reports = new ArrayList<>();
+      int forSchedulerException = 0;
+      synchronized (seen) {
+        for (org.apache.pekko.event.Logging.Error e : seen) {
+          if (!"SCH-RC-03".equals(e.logSource())) continue;
+          if (e.cause() instanceof SchedulerException) forSchedulerException++;
+          reports.add("source=" + e.logSource() + " message=" + e.message() + " cause=" + e.cause().getClass().getName() + ": " + e.cause().getMessage()
+              + " causeOfCause=" + e.cause().getCause().getClass().getName() + ": " + e.cause().getCause().getMessage() + " sameInstance=" + (e.cause() == boom));
+        }
+      }
+      return "ran=" + sorted + " ordinaryRan=" + ran.contains("E") + " errors=" + reports.size() + " forSchedulerException=" + forSchedulerException
+          + " " + String.join(" ; ", reports);
+    } finally {
+      try {
+        if (scheduler != null && !closed) scheduler.close();
+        if (sys != null) { sys.terminate(); sys.getWhenTerminated().toCompletableFuture().get(10, TimeUnit.SECONDS); }
+      } finally { System.setOut(real); } // also when close() or the 10 s get fails
+    }
+  }
+
   static String state(Cancellable c) {
     boolean first = c.cancel(), after = c.isCancelled(), second = c.cancel();
     return "cancel=" + first + " isCancelled=" + after + " cancel=" + second + " isCancelled=" + c.isCancelled();
@@ -479,6 +630,14 @@ final class SchedulerOracle {
     run("SCH-ST-01 a close past a shutdown-timeout of 250 ms is reported before whenTerminated and runs nothing pending", () -> closeTimesOut("250ms"));
     run("SCH-ST-02 a close past a shutdown-timeout of 1 ms is reported before whenTerminated and runs nothing pending", () -> closeTimesOut("1ms"));
     run("SCH-ST-03 a close past a shutdown-timeout of 0 s is reported before whenTerminated and runs nothing pending", () -> closeTimesOut("0s"));
+    Throwable boom = new IllegalStateException("boom"), stop = new InterruptedException("stop");
+    run("SCH-RC-01 close runs the run-on-close tasks: neither a non-fatal failure nor a SchedulerException stops it, and an ordinary task is not run",
+        () -> closeClassifies(new String[] {"A", "B", "C", "D", "E"}, new Throwable[] {null, boom, new SchedulerException("terminated"), null, null},
+            new boolean[] {true, true, true, true, false}, false));
+    run("SCH-RC-02 an InterruptedException of a run-on-close task ends close: of three tasks that all throw it, only the first to run does",
+        () -> closeClassifies(new String[] {"I1", "I2", "I3"}, new Throwable[] {stop, stop, stop}, new boolean[] {true, true, true}, true));
+    run("SCH-RC-03 close on a scheduler over a live system publishes one Logging.Error per non-fatal failure with its original cause, none for a SchedulerException",
+        SchedulerOracle::closeObserved);
     run("SCH-CA-01 Cancellable.alreadyCancelled is cancelled, and cancelling it never succeeds", () -> {
       Cancellable c = Cancellable$.MODULE$.alreadyCancelled();
       return "isCancelled=" + c.isCancelled() + " " + state(c);

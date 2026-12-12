@@ -27,4 +27,7 @@ SCH-CF-05 a negative shutdown-timeout
 SCH-ST-01 a close past a shutdown-timeout of 250 ms is reported before whenTerminated and runs nothing pending
 SCH-ST-02 a close past a shutdown-timeout of 1 ms is reported before whenTerminated and runs nothing pending
 SCH-ST-03 a close past a shutdown-timeout of 0 s is reported before whenTerminated and runs nothing pending
+SCH-RC-01 close runs the run-on-close tasks: neither a non-fatal failure nor a SchedulerException stops it, and an ordinary task is not run
+SCH-RC-02 an InterruptedException of a run-on-close task ends close: of three tasks that all throw it, only the first to run does
+SCH-RC-03 close on a scheduler over a live system publishes one Logging.Error per non-fatal failure with its original cause, none for a SchedulerException
 SCH-CA-01 Cancellable.alreadyCancelled is cancelled, and cancelling it never succeeds
