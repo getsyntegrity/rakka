@@ -791,7 +791,7 @@ Orden **derivado** de las dependencias declaradas en las tablas de cada ola (esa
 - **Resultado verificable:** terminate/close/whenTerminated/abort y la fase actor-system-terminate.
 - **Filas (10; impl: pending 10):** asignacion explicita en `docs/unit-rows.tsv`: AC-SYS-004, AC-SYS-005, AC-SYS-006, AC-SYS-011, AC-SYS-014, AC-SYS-015, AC-SYS-021, AC-SYS-022, AC-CS-006.1, AC-CS-006.2.
 - **Exclusiones/costuras:** Resuelve R16/R49 (SYS-004/005/006 + CS-006).
-- **Decisiones:** 11 distintas en sus filas; respondidas: Q-SYS-9, Q-X-1, Q-X-2, Q-X-26, Q-X-4, Q-X-5; propuestas sin respuesta: Q-CS-5, Q-SYS-1, Q-SYS-2, Q-SYS-3, Q-SYS-5. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P39). <!-- generated:unit-decisions -->
+- **Decisiones:** 13 distintas en sus filas; respondidas: 7 (ver detalle); propuestas sin respuesta: Q-CS-5, Q-SYS-1, Q-SYS-10, Q-SYS-2, Q-SYS-3, Q-SYS-5. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P39). <!-- generated:unit-decisions -->
 - **Dependencias:** P08, P25, P38.
 - **Archivos previstos:** `crates/rakka-actor/src/system/termination.rs` (nuevos; nombres orientativos).
 - **Tests/oraculo:** ActorSystemSpec, CoordinatedShutdownSpec.
