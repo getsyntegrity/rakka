@@ -117,3 +117,8 @@ tasks registered before `close()` in the oracle source; RC-03 equal to the previ
 - [x] Stage A of the corrected RC-01/RC-02 and regenerated golden (see "Stage A result of the corrected candidate").
 - [ ] External PR gate and independent review of the final candidate (no RED/GREEN of production, no production mutant campaign:
   this slice is differential evidence only; no new exception).
+
+## Methodological exception (Owner, 2026-12-12)
+
+PR #727 (candidate `e7d64478`, merge `6c7f2f6b`) stays integrated, as the retrospective review recommends. Exception on
+record: that review was not done in a new session, and no earlier review of the final SHA was found. The gate is not rerun.

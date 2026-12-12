@@ -3,6 +3,7 @@
 //! Substituted: the dispatcher (`localEC`, on the timer thread) and the receiver (`TestProbe`); not in the last, real one.
 
 use std::cell::RefCell;
+use std::fmt;
 use std::panic::{AssertUnwindSafe, catch_unwind, panic_any};
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
@@ -26,6 +27,9 @@ use crate::dispatch::sysmsg::SystemMessage;
 use crate::dispatch::turn::TurnPolicy;
 use crate::event::{Channel, ErrorEvent, EventStream};
 use crate::util::clock::Clock;
+use tracing::field::{Field, Visit};
+use tracing::span::{Attributes, Id, Record};
+use tracing::{Event, Metadata, Subscriber};
 
 const WAIT: Duration = Duration::from_secs(5);
 /// `step = TickDuration`.
@@ -1266,4 +1270,292 @@ fn a_timed_out_close_releases_tasks_whose_destructors_panic_and_the_process_surv
     // only now can the test end: unguarded, the abort happens before the timer thread ends
     assert_eq!(ended.recv_timeout(WAIT), Ok(()), "the timer thread ended");
     assert_eq!(runs.load(Ordering::SeqCst), 0, "and no task ran");
+}
+
+const SCHEDULER_EXCEPTION: &str = "org.apache.pekko.actor.SchedulerException";
+
+fn interruption() -> Throwable {
+    Throwable::new("java.lang.InterruptedException", Some("stop"))
+}
+
+/// Run-on-close tasks, one per body, pending in `fixture`; each records its name, then throws what it is given. Returns the
+/// names in the order they ran, and a guard that only the tasks that were never run or dropped keep alive.
+fn pending_bodies(
+    fixture: &Fixture,
+    bodies: &[(&'static str, Option<Throwable>)],
+) -> (Arc<Mutex<Vec<&'static str>>>, Arc<()>) {
+    let (order, guard) = (Arc::new(Mutex::new(Vec::new())), Arc::new(()));
+    for (name, thrown) in bodies.iter().cloned() {
+        let (seen, held) = (order.clone(), guard.clone());
+        let body = move || {
+            let _held = held;
+            seen.lock().unwrap().push(name);
+            if let Some(thrown) = thrown {
+                throw(thrown);
+            }
+        };
+        fixture.schedule_task(ONE_SECOND, task(true, body, &channel().0));
+    }
+    (order, guard)
+}
+
+#[test]
+fn a_scheduler_exception_on_close_is_ignored_silently_and_the_next_tasks_still_run() {
+    // TH: `LightArrayRevolverScheduler.scala:192`, `case _: SchedulerException => // ignore terminated actors`
+    let mut fixture = Fixture::new(0, 0, 32);
+    let terminated_actor = Throwable::new(SCHEDULER_EXCEPTION, Some("terminated"));
+    let bodies = [
+        ("first", None),
+        ("terminated", Some(terminated_actor)),
+        ("third", None),
+    ];
+    let (order, _guard) = pending_bodies(&fixture, &bodies);
+    fixture.driver.close();
+    assert_eq!(fixture.scheduler.close(), Ok(()));
+    assert_eq!(*order.lock().unwrap(), ["first", "terminated", "third"]);
+    assert!(fixture.error_events.1.lock().unwrap().is_empty());
+}
+
+#[test]
+fn an_interruption_on_close_aborts_it_with_that_cause_and_a_second_close_does_nothing() {
+    // TI: `scala:191`, `case e: InterruptedException => throw e`: `close()` fails and the rest is not run
+    let mut fixture = Fixture::new(0, 0, 32);
+    let bodies = [
+        ("first", None),
+        ("interrupted", Some(interruption())),
+        ("never", None),
+        ("never either", None),
+    ];
+    let (order, guard) = pending_bodies(&fixture, &bodies);
+    fixture.driver.close();
+    assert_eq!(fixture.scheduler.close(), Err(interruption()));
+    assert_eq!(*order.lock().unwrap(), ["first", "interrupted"]);
+    assert_eq!(Arc::strong_count(&guard), 1, "what did not run is released");
+    assert_eq!(fixture.scheduler.close(), Ok(()));
+    assert!(fixture.error_events.1.lock().unwrap().is_empty());
+}
+
+#[test]
+fn an_aborted_close_releases_a_task_whose_destructor_panics_and_keeps_its_cause() {
+    // M-1 of the independent review, a regression test added after GREEN: it has no RED. One panicking destructor, so an
+    // unguarded release unwinds out of `close()` instead of aborting the process
+    let mut fixture = Fixture::new(0, 0, 32);
+    let interrupted = task(true, || throw(interruption()), &channel().0);
+    fixture.schedule_task(ONE_SECOND, interrupted);
+    let (released_tx, released) = channel();
+    let runs = Arc::new(AtomicUsize::new(0));
+    let (counter, panics) = (runs.clone(), PanicsOnDrop(released_tx));
+    let body = move || {
+        let _panics = panics;
+        counter.fetch_add(1, Ordering::SeqCst);
+    };
+    fixture.schedule_task(ONE_SECOND, task(true, body, &channel().0));
+    fixture.driver.close();
+    assert_eq!(fixture.scheduler.close(), Err(interruption()));
+    assert_eq!(released.try_recv(), Ok(()), "the pending task is released");
+    assert_eq!(runs.load(Ordering::SeqCst), 0, "and not run");
+}
+
+#[test]
+fn every_fatal_root_aborts_close_and_other_errors_are_reported_and_go_on() {
+    // TJ: `NonFatal` is false for `VirtualMachineError`, `ThreadDeath`, `LinkageError` and `ControlThrowable`, which the
+    // `runTask` of `scala:189-197` does not catch; `Error` and `AssertionError` are `NonFatal`
+    let fatal = [
+        Throwable::new("java.lang.VirtualMachineError", Some("fatal")),
+        Throwable::new("java.lang.ThreadDeath", Some("fatal")),
+        Throwable::new("java.lang.LinkageError", Some("fatal")),
+        Throwable::new("scala.util.control.ControlThrowable", Some("fatal")),
+        Throwable::new("java.lang.StackOverflowError", Some("fatal"))
+            .with_superclasses(["java.lang.VirtualMachineError", "java.lang.Error"]),
+    ];
+    for thrown in fatal {
+        let mut fixture = Fixture::new(0, 0, 32);
+        let bodies = [
+            ("before", None),
+            ("fatal", Some(thrown.clone())),
+            ("after", None),
+        ];
+        let (order, guard) = pending_bodies(&fixture, &bodies);
+        fixture.driver.close();
+        assert_eq!(fixture.scheduler.close(), Err(thrown.clone()), "{thrown}");
+        assert_eq!(*order.lock().unwrap(), ["before", "fatal"], "{thrown}");
+        assert_eq!(Arc::strong_count(&guard), 1, "{thrown}");
+        assert!(
+            fixture.error_events.1.lock().unwrap().is_empty(),
+            "{thrown}"
+        );
+    }
+    let mut fixture = Fixture::new(0, 0, 32);
+    let error = Throwable::new("java.lang.Error", Some("error"));
+    let assertion = Throwable::new("java.lang.AssertionError", Some("assertion"))
+        .with_superclasses(["java.lang.Error"]);
+    let bodies = [
+        ("error", Some(error.clone())),
+        ("assertion", Some(assertion.clone())),
+        ("last", None),
+    ];
+    let (order, _guard) = pending_bodies(&fixture, &bodies);
+    fixture.driver.close();
+    assert_eq!(fixture.scheduler.close(), Ok(()));
+    assert_eq!(*order.lock().unwrap(), ["error", "assertion", "last"]);
+    let events = fixture.error_events.1.lock().unwrap();
+    let causes: Vec<_> = events.iter().map(|event| event.cause.clone()).collect();
+    assert_eq!(causes, [error, assertion]);
+}
+
+/// What `tracing` reports, one line per event: `LEVEL target field=value ...`.
+#[derive(Clone, Default)]
+struct Diagnostics(Arc<Mutex<Vec<String>>>);
+
+struct Fields(String);
+
+impl Visit for Fields {
+    fn record_debug(&mut self, field: &Field, value: &dyn fmt::Debug) {
+        self.0.push_str(&format!(" {}={value:?}", field.name()));
+    }
+}
+
+impl Subscriber for Diagnostics {
+    fn enabled(&self, _: &Metadata<'_>) -> bool {
+        true
+    }
+    fn new_span(&self, _: &Attributes<'_>) -> Id {
+        Id::from_u64(1)
+    }
+    fn record(&self, _: &Id, _: &Record<'_>) {}
+    fn record_follows_from(&self, _: &Id, _: &Id) {}
+    fn event(&self, event: &Event<'_>) {
+        let metadata = event.metadata();
+        let mut fields = Fields(format!("{} {}", metadata.level(), metadata.target()));
+        event.record(&mut fields);
+        self.0.lock().unwrap().push(fields.0);
+    }
+    fn enter(&self, _: &Id) {}
+    fn exit(&self, _: &Id) {}
+}
+
+#[test]
+fn only_a_non_fatal_failure_on_close_is_a_tracing_error_with_its_cause() {
+    // TL: `scala:192-193`. The subscriber is that of this thread, the one `close()` runs the tasks on. `tracing` caches a
+    // callsite's interest per process: another test's `close()` can cache `never` meanwhile, so TL runs alone in a child
+    if std::env::var_os(IN_CHILD_PROCESS).is_none() {
+        let name = "actor::scheduler_tests::only_a_non_fatal_failure_on_close_is_a_tracing_error_with_its_cause";
+        let child = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", name, "--nocapture"])
+            .env(IN_CHILD_PROCESS, "1")
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&child.stderr);
+        assert!(child.status.success(), "{}: {said}", child.status);
+        let ran = String::from_utf8_lossy(&child.stdout);
+        assert!(ran.contains("running 1 test\n"), "{ran}");
+        return;
+    }
+    let mut fixture = Fixture::new(0, 0, 32);
+    let terminated_actor = Throwable::new(SCHEDULER_EXCEPTION, Some("terminated"));
+    let bodies = [
+        ("failed", Some(Throwable::illegal_state("boom"))),
+        ("terminated", Some(terminated_actor)),
+        ("last", None),
+    ];
+    let (order, _guard) = pending_bodies(&fixture, &bodies);
+    fixture.driver.close();
+    let diagnostics = Diagnostics::default();
+    let closed =
+        tracing::subscriber::with_default(diagnostics.clone(), || fixture.scheduler.close());
+    assert_eq!(closed, Ok(()));
+    assert_eq!(*order.lock().unwrap(), ["failed", "terminated", "last"]);
+    let lines = diagnostics.0.lock().unwrap();
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    let expected =
+        "ERROR rakka_actor::actor::scheduler message=exception while executing timer task";
+    assert!(lines[0].starts_with(expected), "{}", lines[0]);
+    let cause = "java.lang.IllegalStateException: boom";
+    assert!(lines[0].contains(cause), "{}", lines[0]);
+}
+
+/// A real system terminated with the tasks, `(name, thrown, on_close)`, pending an hour away. Returns the names in the order
+/// they ran and the errors published on its event stream. It waits for `whenTerminated` without judging its outcome, which
+/// is not the scheduler's (AC-SYS-005).
+fn terminate_with_pending(
+    tasks: &[(&'static str, Option<Throwable>, bool)],
+) -> (Vec<&'static str>, Vec<ErrorEvent>) {
+    let system = ActorSystem::create("closing").unwrap();
+    let path = ActorPath::root(Address::local("pekko", "closing")).new_child("errors", 0);
+    let errors = Arc::new(ErrorEvents(path, Mutex::default()));
+    let events = system.event_stream();
+    events.subscribe(&ActorRef(errors.clone()), Channel::Error);
+    let order = Arc::new(Mutex::new(Vec::new()));
+    for (name, thrown, on_close) in tasks.iter().cloned() {
+        let seen = order.clone();
+        let body = move || {
+            seen.lock().unwrap().push(name);
+            if let Some(thrown) = thrown {
+                throw(thrown);
+            }
+        };
+        let delay = nanos(Duration::from_secs(3600));
+        let task = task(on_close, body, &channel().0);
+        let _ = system.scheduler().schedule_task(delay, task).unwrap();
+    }
+    assert!(system.terminate().wait(WAIT).is_some(), "close() is over");
+    let published = errors.1.lock().unwrap().clone();
+    let ran = order.lock().unwrap().clone();
+    (ran, published)
+}
+
+#[test]
+fn closing_a_real_system_publishes_each_non_fatal_failure_and_no_scheduler_exception() {
+    // TK1: the tasks of `SCH-RC-01`, without its `reports`, and the publication that `SCH-RC-03` of the oracle observes
+    let root = Throwable::new("java.lang.RuntimeException", Some("root"));
+    let boom = Throwable::illegal_state("boom").with_cause(root);
+    let terminated_actor = Throwable::new(SCHEDULER_EXCEPTION, Some("terminated"));
+    let (mut ran, published) = terminate_with_pending(&[
+        ("A", None, true),
+        ("B", Some(boom.clone()), true),
+        ("C", Some(terminated_actor), true),
+        ("D", None, true),
+        ("E", None, false),
+    ]);
+    ran.sort_unstable();
+    let ordinary_ran = ran.contains(&"E");
+    ran.retain(|name| *name != "E");
+    let scheduler_part = format!("ran=[{}] ordinaryRan={ordinary_ran}", ran.join(", "));
+    let (compared, _reports) = golden("SCH-RC-01").split_once(" reports=").unwrap();
+    assert_eq!(scheduler_part, compared);
+
+    let ignored = published
+        .iter()
+        .filter(|e| e.cause.is_a(SCHEDULER_EXCEPTION));
+    let mut outcome = format!(
+        "{scheduler_part} errors={} forSchedulerException={}",
+        published.len(),
+        ignored.count()
+    );
+    for event in &published {
+        let message = event.message.as_deref().unwrap_or("null");
+        let cause = &event.cause;
+        outcome += &format!(" message={message} cause={cause}");
+        if let Some(of_cause) = cause.cause() {
+            outcome += &format!(" causeOfCause={of_cause}");
+        }
+    }
+    // the source is the logger of the oracle's case; identity is equality of values in Rust, asserted below
+    let observed = golden("SCH-RC-03")
+        .replace(" source=SCH-RC-03", "")
+        .replace(" sameInstance=true", "");
+    assert_eq!(outcome, observed);
+    assert_eq!(published[0].cause, boom);
+}
+
+#[test]
+fn closing_a_real_system_stops_running_tasks_after_an_interruption_as_pekko_does() {
+    // TK2: `SCH-RC-02`, only what is the scheduler's: all three throw, so one runs whatever the order
+    let (ran, _published) = terminate_with_pending(&[
+        ("I1", Some(interruption()), true),
+        ("I2", Some(interruption()), true),
+        ("I3", Some(interruption()), true),
+    ]);
+    let (compared, _rest) = golden("SCH-RC-02").split_once(" reports=").unwrap();
+    assert_eq!(format!("ranOfTasks={}/3", ran.len()), compared);
 }

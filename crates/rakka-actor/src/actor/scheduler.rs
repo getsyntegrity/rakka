@@ -473,9 +473,10 @@ impl Scheduler {
     }
 
     /// `close()`: stops the timer thread, then runs on the caller, with no lock held, the pending run-on-close tasks of
-    /// the wheel and of the queue, in that order; the rest is discarded, and a handle can still cancel it. A failure is
-    /// logged by the system and the next tasks still run. Only the first call does anything. Called before
-    /// `whenTerminated` completes. Past `shutdown-timeout` it fails with `TimeoutException` and runs nothing.
+    /// the wheel and of the queue, in that order; the rest is discarded, and a handle can still cancel it. A
+    /// `SchedulerException` is ignored; another non-fatal failure is logged; an interruption or a fatal error is returned
+    /// and the next tasks do not run. Only the first call does anything. Called before `whenTerminated` completes. Past
+    /// `shutdown-timeout` it fails with `TimeoutException` and runs nothing.
     pub(crate) fn close(&self) -> Result<(), Throwable> {
         self.queue.lock().unwrap().closed = true;
         let Some(thread) = self.thread.lock().unwrap().take() else {
@@ -491,7 +492,8 @@ impl Scheduler {
                 Vec::new()
             }
         };
-        for entry in pending {
+        let mut pending = pending.into_iter();
+        while let Some(entry) = pending.next() {
             // Q-SCH-8 (a): claimed, not read, so a concurrent cancel either wins or is told false
             let claimed = entry
                 .task
@@ -500,14 +502,24 @@ impl Scheduler {
             let Some(Job::Run(task)) = claimed else {
                 continue;
             };
-            if let Err(panic) = catch_unwind(AssertUnwindSafe(task.run)) {
-                self.events.publish_error(ErrorEvent {
-                    cause: throwable_of(panic),
-                    log_source: self.log_source.clone(),
-                    log_class: SYSTEM_CLASS.to_owned(),
-                    message: Some("exception while executing timer task".to_owned()),
-                });
+            let Err(panic) = catch_unwind(AssertUnwindSafe(task.run)) else {
+                continue;
+            };
+            let cause = throwable_of(panic);
+            if cause.is_interruption() || FATAL.iter().any(|class| cause.is_a(class)) {
+                pending.for_each(drop_guarded);
+                return Err(cause);
             }
+            if cause.is_a("org.apache.pekko.actor.SchedulerException") {
+                continue;
+            }
+            tracing::error!(error = %cause, "exception while executing timer task");
+            self.events.publish_error(ErrorEvent {
+                cause,
+                log_source: self.log_source.clone(),
+                log_class: SYSTEM_CLASS.to_owned(),
+                message: Some("exception while executing timer task".to_owned()),
+            });
         }
         Ok(())
     }
@@ -539,6 +551,14 @@ fn timed_out(timeout: Duration) -> Throwable {
     let message = format!("Future timed out after [{millis} millisecond{plural}]");
     Throwable::new("java.util.concurrent.TimeoutException", Some(&message))
 }
+
+/// What Scala's `NonFatal` does not catch, apart from `InterruptedException`.
+const FATAL: [&str; 4] = [
+    "java.lang.VirtualMachineError",
+    "java.lang.ThreadDeath",
+    "java.lang.LinkageError",
+    "scala.util.control.ControlThrowable",
+];
 
 /// The class of the system's `log`.
 const SYSTEM_CLASS: &str = "org.apache.pekko.actor.ActorSystemImpl";
