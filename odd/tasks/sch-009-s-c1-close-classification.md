@@ -45,7 +45,7 @@ Positive controls (pass before and after): `failures_on_close_are_logged_by_the_
 `a_close_that_times_out_is_reported_and_the_system_still_terminates`,
 `close_runs_once_only_the_pending_run_on_close_tasks_of_the_wheel_and_of_the_queue`.
 
-TL captures with `with_default`: thread-local, and `close()` runs the tasks on the calling thread. TK1/TK2 do not assert
+TL captures with `with_default` and runs alone in a child process (the callsite interest cache is process-wide). TK1/TK2 do not assert
 `tracing`, because a real system closes on another thread and no global subscriber is allowed.
 
 ## Traceability TK1 / TK2
@@ -66,11 +66,16 @@ S-C1t, owner row AC-SYS-005: `whenTerminated` must fail after an interrupted or 
 `termination.rs` reports the `Err` and completes `Ok`. Which links of the oracle's chain are contractual is undecided. The
 Owner authorised reopening AC-SYS-005 as `partial` in a separate documentary change. Next free id: `Q-SYS-9`.
 
-## Mutants (written against the GREEN, not before)
+## Independent review of `163d37ec` (CHANGES-REQUIRED, no production defect)
 
-C1-M1 SchedulerException reported (TH, TL, TK1) · M2 it aborts the loop (TH) · M3 interruption treated as non-fatal (TI, TK2) ·
-M4 one fatal root missing (TJ) · M5 `Ok` after aborting (TI, TJ) · M6 no `tracing` error (TL) · M7 `tracing` instead of the
-`ErrorEvent` (TK1). Recertify a2-M6 (adapted), M8–M11.
+M-1, no test of the guarded release: `an_aborted_close_releases_…`, added after GREEN (regression, no RED). Budget raised
+by the Owner to 450 lines, this slice only. Pending minor findings: the cause chain and `log_source` in diagnostics.
+
+## Mutants (14, selected by the reviewer; plan outside the repository, `mutation-plan-r2`)
+
+C1-M1 SchedulerException published · M2 it breaks the loop · M3 interruption non-fatal · M4 no `LinkageError` · M5 `Ok`
+after aborting · M6 no `tracing` error · M7 no `publish_error` · M8 exact class instead of `is_a` · M9 unguarded release
+(`for_each(drop)`: deleting the line trips `while_let_on_iterator` first) · a2-M6, M8–M11 adapted, same defects.
 
 ## Status
 
@@ -79,7 +84,9 @@ M4 one fatal root missing (TJ) · M5 `Ok` after aborting (TI, TJ) · M6 no `trac
 - [x] External run of `bc46b260`: not a RED, 14 name-resolution errors (three `use tracing::…` lines missing); fixed. Not recompiled.
 - [x] External RED observed on `985efbca` (6 planned failures, 3 controls pass; `evidence-red-20261212T105409Z`).
 - [x] GREEN written (Owner GO); not compiled or run in the session.
-- [ ] External GREEN, gate, independent review, mutants C1-M1…M5 (reviewer's plan).
+- [x] External GREEN of `163d37ec` (`evidence-green-20261212T111825Z`); independent review: CHANGES-REQUIRED.
+- [x] M-1 test and TL isolation written; not compiled or run in the session.
+- [ ] External GREEN of the new candidate, gate, the 14 mutants, review of the results.
 
 Tools: `rust-anything map` reports no Rust port and `analyze` does not accept Rust, so sources were read directly. Knowledge
 kit not used (no verified release of this base).

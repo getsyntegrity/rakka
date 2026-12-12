@@ -1336,6 +1336,27 @@ fn an_interruption_on_close_aborts_it_with_that_cause_and_a_second_close_does_no
 }
 
 #[test]
+fn an_aborted_close_releases_a_task_whose_destructor_panics_and_keeps_its_cause() {
+    // M-1 of the independent review, a regression test added after GREEN: it has no RED. One panicking destructor, so an
+    // unguarded release unwinds out of `close()` instead of aborting the process
+    let mut fixture = Fixture::new(0, 0, 32);
+    let interrupted = task(true, || throw(interruption()), &channel().0);
+    fixture.schedule_task(ONE_SECOND, interrupted);
+    let (released_tx, released) = channel();
+    let runs = Arc::new(AtomicUsize::new(0));
+    let (counter, panics) = (runs.clone(), PanicsOnDrop(released_tx));
+    let body = move || {
+        let _panics = panics;
+        counter.fetch_add(1, Ordering::SeqCst);
+    };
+    fixture.schedule_task(ONE_SECOND, task(true, body, &channel().0));
+    fixture.driver.close();
+    assert_eq!(fixture.scheduler.close(), Err(interruption()));
+    assert_eq!(released.try_recv(), Ok(()), "the pending task is released");
+    assert_eq!(runs.load(Ordering::SeqCst), 0, "and not run");
+}
+
+#[test]
 fn every_fatal_root_aborts_close_and_other_errors_are_reported_and_go_on() {
     // TJ: `NonFatal` is false for `VirtualMachineError`, `ThreadDeath`, `LinkageError` and `ControlThrowable`, which the
     // `runTask` of `scala:189-197` does not catch; `Error` and `AssertionError` are `NonFatal`
@@ -1415,7 +1436,21 @@ impl Subscriber for Diagnostics {
 
 #[test]
 fn only_a_non_fatal_failure_on_close_is_a_tracing_error_with_its_cause() {
-    // TL: `scala:192-193`. The subscriber is that of this thread, the one `close()` runs the tasks on
+    // TL: `scala:192-193`. The subscriber is that of this thread, the one `close()` runs the tasks on. `tracing` caches a
+    // callsite's interest per process: another test's `close()` can cache `never` meanwhile, so TL runs alone in a child
+    if std::env::var_os(IN_CHILD_PROCESS).is_none() {
+        let name = "actor::scheduler_tests::only_a_non_fatal_failure_on_close_is_a_tracing_error_with_its_cause";
+        let child = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", name, "--nocapture"])
+            .env(IN_CHILD_PROCESS, "1")
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&child.stderr);
+        assert!(child.status.success(), "{}: {said}", child.status);
+        let ran = String::from_utf8_lossy(&child.stdout);
+        assert!(ran.contains("running 1 test\n"), "{ran}");
+        return;
+    }
     let mut fixture = Fixture::new(0, 0, 32);
     let terminated_actor = Throwable::new(SCHEDULER_EXCEPTION, Some("terminated"));
     let bodies = [
