@@ -46,7 +46,7 @@ public API change is needed.
 AC-SYS-005 A3 (to add with GREEN): an interrupted stop of the scheduler fails `whenTerminated`, keeping the cause.
 
 Excluded: S-C2, S-C3, fatal failures, scheduler, dispatcher, public API, Q-SCH-13, Q-SCH-14 (HOLD). AC-SCH-009,
-SCH-RC-01 and SCH-RC-03 stay open. No new decision is needed and none is taken.
+SCH-RC-01 and SCH-RC-03 stay open. SCH-RC-02 stays pending until independent review and external certification.
 
 ## Tests (`scheduler_tests.rs`) and expected RED
 
@@ -76,9 +76,12 @@ The second observer (`when_terminated` after `terminate`) is asserted inside the
 
 ## Pending
 
-- AC-SYS-005 is `done` in the inventory; its reopening as `partial`, authorised per the S-C1 ODD, has not been made.
-  It and A3 need `tools/package/generate.py`, an external run.
-- `OWNER-SC1-20261212` is not in the decision register.
+- AC-SYS-005 reopened as `partial` with A3, and `OWNER-SC1T-20261212` recorded as Q-SYS-9, in the source TSVs. The
+  generated files need `tools/package/generate.py`, an external run.
+- The texts of `AUTH-SC1T-01..04` are not recorded here: Q-SYS-9 states the authorised behaviour instead.
+- `OWNER-SC1-20261212` (S-C1) is not in the decision register.
+- Mutation gap (AC-SYS-015): no test takes a fatal failure of `close()` through termination. The fatal cases
+  (`scheduler_tests.rs`, TJ) call `close()` itself, so a guard that also failed `whenTerminated` for them survives.
 
 ## Status
 
@@ -87,8 +90,9 @@ The second observer (`when_terminated` after `terminate`) is asserted inside the
 - [x] External run of `cc27ab91` (`evidence-red-20261212T141549Z`): not accepted. It compiled; the first two tests failed
   as planned; the third failed as planned too (`left: None`) but at `:1655`, the cause assertion. The script named `:1654`,
   the `expect_err` that passes there because the provider had already failed. Script error; no test changed.
-- [ ] External RED observed: the fourth test and the two controls have not run yet.
-- [ ] GREEN.
+- [x] External RED observed on `d549efb2` (`evidence-red-20261212T141913Z`, checksums verified): four tests fail at the
+  planned assertions, both controls pass. The rejected `cc27ab91` run is kept.
+- [x] GREEN written (`termination.rs` `finish`); tests unchanged; not compiled or run.
 - [ ] External GREEN, gate, mutants, independent review.
 
 Tools: `rust-anything map` lists no Rust port (it analyses no Rust), so sources were read directly. Knowledge kit:
