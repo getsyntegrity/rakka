@@ -32,7 +32,7 @@ Filas retiradas en Pekko 2.0.0 (`removed_upstream`; no se implementan ni cuentan
 Decisiones:
 
 - Bloqueantes: ninguna.
-- Propuestas aún sin decisión del Owner: `Q-CELL-4`, `Q-CFG-31`, `Q-CFG-32`, `Q-SYS-1`, `Q-SYS-2`, `Q-SYS-3`, `Q-SYS-4`, `Q-SYS-5`, `Q-SYS-6`.
+- Propuestas aún sin decisión del Owner: `Q-CFG-31`, `Q-CFG-32`, `Q-SYS-1`, `Q-SYS-2`, `Q-SYS-3`, `Q-SYS-4`, `Q-SYS-5`, `Q-SYS-6`.
 - Regla: una fila con decisión abierta se implementa hasta donde el contrato no depende de ella y queda `partial`; nunca se cierra sobre una recomendación no aceptada.
 
 ## Estrategia de oráculo y procedencia
@@ -97,7 +97,7 @@ Filas: AC-SYS-022, AC-SYS-023, AC-SYS-024, AC-SYS-025. Contratos y aserciones: `
 | AC-SYS-016 | LocalActorRefProvider.actorOf: merge de Deploy, ruta router vs no-router,… | fábrica en `provider::local::spawn` | actor-tests/src/test/scala/org/apache/pekko/actor/LocalActorRefProviderSpec.scala:131-197… | Q-X-2, Q-X-5 |
 | AC-SYS-017 | Actores temporales: tempPath, tempContainer,… | mapa concurrente nombre→ref con contador atómico | actor-tests/src/test/scala/org/apache/pekko/pattern/AskSpec.scala:248-266 ;… | - |
 | AC-SYS-018 | SPI ActorRefProvider (@DoNotInherit): rootGuardian, guardian, systemGuardian,… | trait sellado `ActorRefProvider` con impl local | actor-tests/src/test/scala/org/apache/pekko/actor/ProviderSelectionSpec.scala:38-43 ;… | Q-CFG-9, Q-SYS-6, Q-X-10, Q-X-2 |
-| AC-SYS-019 | terminationFuture del proveedor y 'bubble-walker'… | oneshot interno + ref mínimo | derivada del código (ver bloque de contrato) | Q-CELL-4 |
+| AC-SYS-019 | terminationFuture del proveedor y 'bubble-walker'… | oneshot interno + ref mínimo | derivada del código (ver bloque de contrato) | - |
 | AC-SYS-020 | ManifestInfo: chequeo de versiones mezcladas de módulos Pekko | verificación en tiempo de compilación (cargo resuelve una versión por crate) + `Version`… | actor-tests/src/test/scala/org/apache/pekko/util/ManifestInfoSpec.scala:21-33 ;… | Q-SYS-3 |
 | AC-SYS-022 | Settings.toString con redacción de datos sensibles (renderWithRedactions) | `Settings::to_redacted_string()` y `Display` | actor-tests/src/test/scala/org/apache/pekko/actor/ActorSystemSpec.scala:412-428 | Q-SYS-5, Q-X-1 |
 | AC-SYS-023 | assertInitialized: guardia contra uso del sistema durante la inicialización | `system.assert_initialized() -> Result<(), InitializationError>` | derivada del código (ver bloque de contrato) | Q-X-5 |

@@ -613,7 +613,7 @@ Orden **derivado** de las dependencias declaradas en las tablas de cada ola (esa
 - **Resultado verificable:** Proveedor local: actorOf con Deploy, systemActorOf, resolveActorRef y SPI.
 - **Filas (8; impl: pending 8):** asignacion explicita en `docs/unit-rows.tsv`: AC-UTIL-016.17, AC-REF-017, AC-SYS-010, AC-SYS-012, AC-SYS-016, AC-SYS-018, AC-SYS-019, AC-SYS-024.
 - **Exclusiones/costuras:** SYS-016 parte router->P37 (CFG-012.3), seleccion de dispatcher->P28. Desde 2026-11-01 incluye AC-UTIL-016.17 (constante `RemoteDeploymentConfigErrorPrefix`, consumida por AC-SYS-016), proveniente de P05.
-- **Decisiones:** 10 distintas en sus filas; respondidas: 7 (ver detalle); propuestas sin respuesta: Q-CELL-4, Q-SYS-5, Q-SYS-6. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P26). <!-- generated:unit-decisions -->
+- **Decisiones:** 9 distintas en sus filas; respondidas: 7 (ver detalle); propuestas sin respuesta: Q-SYS-5, Q-SYS-6. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P26). <!-- generated:unit-decisions -->
 - **Dependencias:** P09, P10, P16, P25.
 - **Archivos previstos:** `crates/rakka-actor/src/system/provider.rs` (nuevos; nombres orientativos).
 - **Tests/oraculo:** LocalActorRefProviderSpec.

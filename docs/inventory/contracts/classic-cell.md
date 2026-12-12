@@ -1237,7 +1237,7 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko` @ 9a54d1294c3ac7821bbed3c940769c3d5
 - **Fuente**: actor/src/main/scala/org/apache/pekko/actor/dungeon/Dispatch.scala:78-115
 - **Condiciones** (normales, límites, errores, efectos): el fallo se difiere al procesamiento de Create para tratarse como fallo normal de creación.
 - **Orden / concurrencia / ciclo de vida**: Create sigue siendo el primer mensaje de sistema.
-- **Dependencias**: AC-MBX-016 ; AC-CELL-002.2
+- **Dependencias**: AC-CELL-002.2
 - **Equivalente Rust propuesto**: comprobación de `RequiresMessageQueue` contra el tipo de cola del mailbox
 - **Diferencias observables**: ninguna.
 - **Aserciones**:

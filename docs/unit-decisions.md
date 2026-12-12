@@ -505,7 +505,7 @@
 
 ## P26 SYS-PROVEEDOR
 
-8 filas; 10 decisiones distintas en sus filas: 7 respondidas, 0 bloqueantes, 3 propuestas.
+8 filas; 9 decisiones distintas en sus filas: 7 respondidas, 0 bloqueantes, 2 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -516,7 +516,6 @@
 | Q-X-2 | accepted_with_changes (2026-11-18): aceptar (A). El error de nombre no registrado es ConfigurationException del crate, como en Pekko. | 2: AC-SYS-016, AC-SYS-018 | — | — | `transversal` |
 | Q-X-4 | accepted_with_changes (2026-11-18): aceptar (A). virtualize y virtual-thread-start-number se aceptan y se ignoran con un warning. minimum-runnable sigue el default de 2.0.0 (-1). | 1: AC-SYS-012 | — | — | `transversal` |
 | Q-X-5 | accepted_with_changes (2026-11-18): aceptar (A). Documentar que con panic=abort no hay supervisión de panics. | 1: AC-SYS-016 | — | — | `transversal` |
-| Q-CELL-4 | propuesta | 1: AC-SYS-019 | Bloquea: `validation` de AC-CELL-023 (impl puede avanzar). | Puede avanzar: el resto de CELL. | `classic-cell` |
 | Q-SYS-5 | propuesta | 1: AC-SYS-012 | Bloquea: nada; AC-SYS-022 y AC-SYS-012 avanzan con (a). | — | `classic-system` |
 | Q-SYS-6 | propuesta | 1: AC-SYS-018 | Bloquea: nada; AC-SYS-001.2/013/018 avanzan con (a). | — | `classic-system` |
 
@@ -1240,4 +1239,4 @@ Una agrupación (estado `group`) no admite respuesta ni impide cerrar. Estas fil
 
 ## Totales
 
-Total de pares unidad–decisión: 683 (379 respondidas, 0 bloqueantes, 304 propuestas).
+Total de pares unidad–decisión: 682 (379 respondidas, 0 bloqueantes, 303 propuestas).
