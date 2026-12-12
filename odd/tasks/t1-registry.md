@@ -59,3 +59,35 @@ Generators, tests and gates are not run in the session; generated files are not 
 
 History note: the round-1 and round-2 lines above are kept as written; their counts ("8 verified", "5 removals and 16 kept", "297 lines") are superseded by this round: 2 removals, 22 kept, size to be measured after regeneration.
 Methodological deviations kept: the ODD file was written after the first row edits (see above); round 3 is written before its edits.
+
+## Round 4 — targeted corrections to the independent review of round 3 (written BEFORE editing; documentary only)
+
+Candidate `839f1c8f`, base `6c7f2f6b`, worktree `rakka-wt-t1-registry`, PR #728. Pekko First: P0 (record, correct or narrow metadata). Owner authorization: only R1-R7 below.
+Seven Q stay `proposed`; nothing is ratified; no new decisions; no production, tools, scripts, `owner-decisions.tsv` or `consistency-baseline.tsv`; no contract status, `impl` or `validation` change.
+Nothing is run (generators, tests, gates); generated files are regenerated externally by the Owner. Limit: 400 lines accumulated vs base after that regeneration (306 at round 3).
+No subagents. Rust-Anything is mandatory: `map` was already shown to return no registered ports for this repo (round 2), so contracts are contrasted with Rust by reading the crate.
+
+- [x] R1 Q-SCH-13: evidence reanchored to `LightArrayRevolverScheduler.scala:188-209` (`close()`/`runTask`/`TaskRunOnClose`); `SchedulerSpec.scala:667,690` (`import system.dispatcher`) acknowledged as the implicit `ExecutionContext` required by `scheduleOnce`; scheduler/driver responsibilities vs `ExecutionContext` dependency told apart; AC-SCH-009 → AC-DSP-001 preserved
+- [x] R2 ODD: external HANDOFF = `/Users/pablogore/workspace/pablogore/rakka-pending-2026-12-11/t1-registry/HANDOFF.md` (outside the repository); summary of the 24 below
+- [x] R3 Q-UTIL-33: cross-reference Q-X-16 (accepted: oracle JDK fixed at 17), Q-X-19 (proposed: move the oracle to JDK 21/25), Q-UTIL-11 (accepted_with_changes; JVM-specific elements, `JavaVersion.scala` among them) and Q-X-4; JDK 17 is the current oracle baseline, not an independently authorized permanent restriction; none is resolved or ratified
+- [x] R4 Q-EVT-12: `startUnsubscriber()` returns `Unit` (`EventStream.scala:96-98`), `initUnsubscriber` returns `false` (`:104-106`); N-23/N-24/N-25 are identifiers of the external T1 campaign (`campaign-b/consolidation/divergences-T1.tsv:24-26`); the contradictory «en Rust no hace falta» of `AC-EVT-006.notes` removed; N-24 stays pending the Owner
+- [x] R5 Q-SCH-14: allocation of `:314`, `:316`, `:323`; thread restart (`:313-323`) vs rethrow (`:328`); decision boundaries unchanged
+- [x] R6 recorded as pre-existing technical debt pending Q-X-29 (historical contract untouched; see below)
+- [x] R7 history preserved: no squash, rebase or force-push; the round is left uncommitted for the Owner
+- [x] External regeneration and validation (Owner-reported; nothing run in the session): see "Round 4 — external validation" below
+
+### R2 — the 24 `VERIFIED_DROP` candidates (auditable summary; detail in the external HANDOFF section 4)
+Rule of round 1: drop a dependency only when neither the row's contract text nor its cited 2.0.0 lines use the dependency's subject.
+- Removed (2): AC-CELL-026 (AC-MBX-016; mailbox-type comparison is in `dungeon/Dispatch.scala:78-115`) and AC-EVT-013.3 (AC-REF-001.3; `LogSource[ActorRef]` uses `a.path.toString`, `Logging.scala:339-340`).
+- Preserved (22) = 16 rejected in round 1 + 6 restored by review. Restored: AC-CFG-017.2/.4/.5 (AC-CFG-001, round 2), AC-CELL-018 (AC-DSP-016), AC-SUP-005 (AC-SUP-006.1), AC-CELL-002.1 (AC-SUP-004) (round 3). Rejected in round 1 (dep): AC-SCH-011 (AC-SCH-001), AC-MBX-007 and AC-MBX-011 (AC-MBX-004), AC-REF-002 (AC-MBX-001), AC-REF-005 (AC-CELL-003), AC-CELL-002.2 (AC-SUP-004), AC-REF-007.1 and .2 (AC-CFG-013), AC-SYS-015 (AC-CFG-007, AC-EVT-015), AC-CELL-023 (AC-CFG-011), AC-DW-002 (AC-REF-015), AC-UTIL-022 (AC-UTIL-006.5), AC-MBX-021 (AC-MBX-003), AC-EVT-008 (AC-REF-016), AC-SER-010 (AC-IO-012), AC-JAPI-011 (AC-SER-002, AC-UTIL-020).
+- Limit of the claim: the 22 are preserved because removal was not proven (16 by the round-1 check, 6 by review); this does not claim that each was independently proven necessary.
+
+### R6 — pre-existing technical debt pending Q-X-29
+R6 is pre-existing technical debt that this slice neither introduced nor fixes; it waits on Q-X-29 (registro de contratos eliminados en 2.0.0, accepted_with_changes, `owner-decisions.tsv:121`). The historical contract is not changed. R6 is specifically the historical contract of AC-DSP-017.1 (Owner clarification at freeze). That contract and its state are not modified; the earlier reading that included AC-JAPI-004.3 is withdrawn for R6 (its round-2 evidence reanchor is unchanged and is not part of R6).
+
+### Round 4 — external validation (Owner-reported; nothing was run in the session)
+- generate.py PASS; unit_plan.py 77 units, 0 problems; check.py PASS `decision_consistency` known=11 new=0 stale=0.
+- Package tests: 156 PASS in 40.262 s; total 42 s.
+- Cumulative diff vs base `6c7f2f6b`: 23 files, +260/-73 = 333 lines (limit 400), measured on the validated tree before this ODD/HANDOFF sync.
+- Verified in the worktree: `owner-decisions.tsv`, `consistency-baseline.tsv`, `crates/`, `tools/`, `scripts/` and `upstream/pekko` (9fbd2283, v2.0.0) unchanged vs base; seven Q `proposed`, none ratified; 2 dependencies removed, 22 kept.
+- Pending methodological limitations: (1) the committed tree differs from the validated tree only by this ODD section, so the evidence does not cover that exact tree; (2) contracts contrasted with Rust by reading `crates/` (Rust-Anything `map` has `ports: []`); (3) Q-CELL-16, Q-UTIL-33, Q-EVT-12 and Q-CFG-43 have no `texto_propuesto` in `owner-answers-T1.tsv`, so the Owner must read their sources before ratifying; (4) N-24 (`sys == null`) stays pending the Owner; (5) the ODD was written after the first row edits (round 1); (6) the 22 kept dependencies are not each proven necessary; (7) independent review, `ratify-t1.sh`, gate on the final SHA and merge are pending.
