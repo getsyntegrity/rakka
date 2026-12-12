@@ -84,7 +84,10 @@ The second observer (`when_terminated` after `terminate`) is asserted inside the
 
 - [x] Base, pin and S-C1 merge verified; isolated worktree.
 - [x] RED tests written; not compiled or run.
-- [ ] External RED observed.
+- [x] External run of `cc27ab91` (`evidence-red-20261212T141549Z`): not accepted. It compiled; the first two tests failed
+  as planned; the third failed as planned too (`left: None`) but at `:1655`, the cause assertion. The script named `:1654`,
+  the `expect_err` that passes there because the provider had already failed. Script error; no test changed.
+- [ ] External RED observed: the fourth test and the two controls have not run yet.
 - [ ] GREEN.
 - [ ] External GREEN, gate, mutants, independent review.
 
