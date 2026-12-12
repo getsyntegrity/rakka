@@ -22,7 +22,7 @@ Filas ya `done` en esta unidad (no se reabren): AC-CFG-003, AC-CFG-012.2, AC-CFG
 Decisiones:
 
 - Bloqueantes: ninguna.
-- Propuestas aún sin decisión del Owner: `Q-CFG-14`, `Q-CFG-16`, `Q-CFG-17`, `Q-CFG-18`, `Q-CFG-19`, `Q-CFG-31`, `Q-CFG-32`, `Q-CFG-33`, `Q-CFG-34`, `Q-CFG-35`, `Q-CFG-36`, `Q-CFG-42`.
+- Propuestas aún sin decisión del Owner: `Q-CFG-14`, `Q-CFG-16`, `Q-CFG-17`, `Q-CFG-18`, `Q-CFG-19`, `Q-CFG-31`, `Q-CFG-32`, `Q-CFG-33`, `Q-CFG-34`, `Q-CFG-35`, `Q-CFG-36`, `Q-CFG-42`, `Q-CFG-43`.
 - Regla: una fila con decisión abierta se implementa hasta donde el contrato no depende de ella y queda `partial`; nunca se cierra sobre una recomendación no aceptada.
 
 ## Estrategia de oráculo y procedencia
@@ -80,7 +80,7 @@ Filas: AC-CFG-018, AC-CFG-019. Contratos y aserciones: `docs/inventory/contracts
 
 | Fila | Comportamiento | Equivalente Rust propuesto | Validación (fuente) | Decisiones |
 |---|---|---|---|---|
-| AC-CFG-001 | Carga de configuración: ConfigFactory.load + reference.conf como fallback;… | crate de HOCON (p. ej. `hocon` o parser propio) + `reference.conf` embebido con… | actor-tests/src/test/scala/org/apache/pekko/config/ConfigSpec.scala:31-206 ;… | Q-CFG-14, Q-CFG-15, Q-CFG-16, Q-CFG-6, Q-SYS-8, Q-X-1 |
+| AC-CFG-001 | Carga de configuración: ConfigFactory.load + reference.conf como fallback;… | crate de HOCON (p. ej. `hocon` o parser propio) + `reference.conf` embebido con… | actor-tests/src/test/scala/org/apache/pekko/config/ConfigSpec.scala:31-206 ;… | Q-CFG-14, Q-CFG-15, Q-CFG-16, Q-CFG-43, Q-CFG-6, Q-SYS-8, Q-X-1 |
 | AC-CFG-002 | ActorSystem.Settings: lectura fail-fast de todas las claves pekko.* al crear… | `struct Settings` construido con `TryFrom<&Config>` | actor-tests/src/test/scala/org/apache/pekko/config/ConfigSpec.scala:34-184 | Q-CFG-15, Q-CFG-17, Q-CFG-18, Q-CFG-19, Q-CFG-3, Q-CFG-31, Q-CFG-4, Q-SYS-7 |
 | AC-CFG-004 | Claves de logging: loggers, logging-filter, loggers-dispatcher,… | campos de Settings | actor-tests/src/test/scala/org/apache/pekko/event/LoggerSpec.scala:185,212,220 | Q-CFG-10, Q-CFG-15, Q-X-2, Q-X-7 |
 | AC-CFG-005 | Claves de dead letters: log-dead-letters (on/off/N),… | `enum LogDeadLetters { Off, Count(u32), Always }` | actor-tests/src/test/scala/org/apache/pekko/actor/DeadLetterSuspensionSpec.scala:70:46-103 | Q-CFG-15, Q-CFG-4 |

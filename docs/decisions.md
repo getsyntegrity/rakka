@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 342 decisiones: 0 bloqueantes, 198 propuestas, 98 aceptadas, 43 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 349 decisiones: 0 bloqueantes, 205 propuestas, 98 aceptadas, 43 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -345,7 +345,7 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/ActorCell.scala:569-570,655-656 ; actor-tests/src/test/scala/org/apache/pekko/event/LoggingReceiveSpec.scala:196-199,272-277
 - **Alternativas:** (a) usar el nombre de tipo Rust y Debug del envelope / (b) formato Scala exacto "Envelope(msg,sender)" / (c) campo estructurado
 - **Recomendación:** (b) para el prefijo fijo ("started (", "received AutoReceiveMessage Envelope(") y (a) para el resto; documentar la diferencia [2026-10-31 cierre documental] Clasificación: representación. Consecuencia: los specs de LoggingReceiveSpec comparan por prefijo ("received AutoReceiveMessage Envelope(PoisonPill", "now supervising TestActor[…]"); basta fijar prefijos y formato `Envelope(<msg>,<sender>)`. Bloquea: `validation` de AC-CELL-023 (impl puede avanzar). Puede avanzar: el resto de CELL.
-- **Filas afectadas:** AC-CELL-023
+- **Filas afectadas:** AC-CELL-023 ; AC-SYS-019
 - **Unidades afectadas:** CELL
 - **Origen:** classic-cell
 
@@ -386,6 +386,16 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Alternativas:** (a) conducta actual: publicar "Uncaught error from thread" como con cualquier otro fallo del turno (igual que Pekko con thread-pool-executor; distinto del fork-join por defecto) / (b) no publicar nada cuando lo que escapa del turno es InterruptedException (igual que el fork-join; distinto de thread-pool-executor) / (c) distinguirlo según el executor configurado
 - **Recomendación:** Sin recomendación: (a) es la conducta actual, anterior a este slice (#452), sin cambios. Observado (sonda desechable, JDK 17, Pekko 2.0.0, 5 corridas por combinación; Rakka, 5 corridas; no grabado): con `dequeue` los dos pierden el mensaje y procesan los siguientes; con `hasMessages` los dos dejan el mensaje que excede el turno en cola hasta el siguiente envío. Pekko con el dispatcher por defecto y con un fork-join de un hilo no publica ningún Error; con thread-pool-executor publica "Uncaught error from thread", como Rakka. Flag del hilo: con el fork-join de un hilo, tras `dequeue` los tres mensajes siguientes ven isInterrupted=true (los envíos posteriores ya no); en el resto no se observó. Impacto: sólo una MessageQueue propia que lance esa excepción; cambia un evento Error publicado, no la entrega. Falta decidir si el silencio del fork-join es semántica de interrupción de hilos (excluida por la instrucción citada en Q-CELL-2) o conducta observable a preservar. La decisión de Q-CELL-2 registrada el 2026-11-28 no cubre ésta
 - **Filas afectadas:** AC-CELL-013.1
+- **Unidades afectadas:** CELL
+- **Origen:** classic-cell
+
+### Q-CELL-16 — Listas intrusivas de SystemMessage (LatestFirst/EarliestFirstSystemMessageList) no aplicables
+
+- **Estado:** propuesta (sin decisión del Owner)
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/dispatch/sysmsg/SystemMessage.scala:29-197,274
+- **Alternativas:** (a) no se portan: son `private[pekko]`; el equivalente es el enum SystemMessage + SystemQueue (Q-MBX-5) y se prueba lo observable (orden de drenaje, NoMessage, un mensaje nunca para dos actores) / (b) portar la estructura intrusiva
+- **Recomendación:** (a) (E-19). SystemMessageListSpec no se porta. AC-CELL-014 sigue partial: necesita además el uid en Failed (compartido con AC-SUP-002; Q-SUP-16 HOLD)
+- **Filas afectadas:** AC-CELL-014
 - **Unidades afectadas:** CELL
 - **Origen:** classic-cell
 
@@ -506,6 +516,16 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Alternativas:** (a) diferencia aceptada: Rakka no reproduce cómputos de minutos ni el límite interno de BigInteger; (b) reproducir la excepción a partir de un límite fijado por Rakka; (c) mantener AC-CFG-017.3 `partial`
 - **Recomendación:** (a)
 - **Filas afectadas:** AC-CFG-017.3
+- **Unidades afectadas:** CFG
+- **Origen:** classic-foundation
+
+### Q-CFG-43 — Fuentes de load que Q-CFG-6 (a) no nombra: application.json y application.properties con un solo PropertiesParser
+
+- **Estado:** propuesta (sin decisión del Owner)
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/ActorSystem.scala:322-386 ; casos grabados INC-01..04 (Typesafe Config 1.4.9 sólo por su API pública y por el oráculo)
+- **Alternativas:** (a) `.json` y `.properties` completos; el `PropertiesParser` es un solo componente para las tres fuentes y el lector de `.properties` se escribe en sala limpia (Q-X-18) / (b) sólo `.conf` (divergencia individual)
+- **Recomendación:** (a). Q-CFG-6 (a) no se reabre; Q-CFG-14 (HOLD) y Q-CFG-16 siguen aparte
+- **Filas afectadas:** AC-CFG-001
 - **Unidades afectadas:** CFG
 - **Origen:** classic-foundation
 
@@ -669,6 +689,16 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Unidades afectadas:** DSP ; MBX
 - **Origen:** classic-dispatch
 
+### Q-DSP-12 — Trait ExecutionContext con exactamente execute y report_failure (traducción de scala.concurrent.ExecutionContext)
+
+- **Estado:** propuesta (sin decisión del Owner)
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/dispatch/AbstractDispatcher.scala:139-142,208-224 ; actor/src/main/scala/org/apache/pekko/actor/LightArrayRevolverScheduler.scala:403-411
+- **Alternativas:** (a) trait `ExecutionContext` con `execute` y `report_failure`; la struct actual pasa a ser la implementación del dispatcher y `ExecutionContext::parasitic` la segunda; sin runtime async (Q-X-4), pool ni motor de ejecución nuevos; el trait `Executor` del pool no se toca / (b) mantener la struct sin trait
+- **Recomendación:** (a). No decide Q-SCH-5, Q-ASK-1, Q-CS-2 ni Q-DSP-3; los pools siguen en Q-DSP-1 (HOLD)
+- **Filas afectadas:** AC-DSP-016.1 ; AC-DSP-017.1 ; AC-DSP-018
+- **Unidades afectadas:** DSP
+- **Origen:** classic-dispatch
+
 ### Q-DW-1 — Igualdad del mensaje Terminated y existenceConfirmed para actores ya muertos
 
 - **Estado:** propuesta (sin decisión del Owner)
@@ -685,7 +715,7 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Evidencia:** Logging.scala:993-1105 (formatos), Helpers.scala:108-113 (timestamp MM/dd/yyyy HH:mm:ss.SSS en zona del sistema), LoggerSpec.scala:319-345.
 - **Alternativas:** (a) byte-compatible con Pekko (thread = nombre de hilo del runtime); (b) formato propio con `tracing`; (c) ambos: StandardOutLogger fiel y puente opcional a `tracing`
 - **Recomendación:** [Clasificación: arquitectura (backend de logging)] (c), con (a) como default de DefaultLogger/StandardOutLogger. Consecuencias observables: formato byte a byte de stdout, hilo y marca de tiempo. Bloquea: AC-EVT-011/017 en su validación diferencial; el resto avanza.
-- **Filas afectadas:** AC-EVT-011 ; AC-EVT-017
+- **Filas afectadas:** AC-EVT-011 ; AC-EVT-017 ; AC-EVT-020
 - **Unidades afectadas:** EVT
 - **Origen:** classic-system
 
@@ -745,7 +775,7 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Evidencia:** ActorRef.scala:566-573 (trait publico que el usuario extiende); ActorRef.scala:688-695; DeadLetterSupressionSpec.scala:33,89-93 (`case object SuppressedMsg extends DeadLetterSuppression`). En Rakka el mensaje es `Arc<dyn Any>` y no se puede preguntar si implementa un trait. Caso sdl-user-marker contra 2.0.0.
 - **Alternativas:** (a) registro por tipo y sistema: `EventStream::suppress_dead_letters_of::<M>()`; (b) envoltorio publico alrededor del mensaje (el receptor veria el envoltorio); (c) trait con un envio propio (cambia el sobre y la SPI de colas); (d) registro global del proceso
 - **Recomendación:** (a), implementada provisionalmente: la marca es por TypeId, vale por sistema y no se puede deshacer. Consecuencia: un sistema al que no se le declara el tipo publica DeadLetter donde Pekko publica SuppressedDeadLetter; un subtipo se declara uno por uno. Coherente con la recomendacion (a) de Q-CELL-12. Declarar SuppressedDeadLetter no se rechaza (documentado: con deadLetters suscrito a su canal publicaria sin fin). Bloquea el cierre de AC-REF-016 y AC-MBX-021.
-- **Filas afectadas:** AC-REF-016;AC-MBX-021
+- **Filas afectadas:** AC-REF-016;AC-MBX-021;AC-REF-015
 - **Unidades afectadas:** EVT
 - **Origen:** classic-system
 
@@ -756,6 +786,16 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Alternativas:** (a) registro por tipo y sistema de como se muestra un mensaje del usuario; (b) exigir Debug o Display al enviar; (c) texto fijo
 - **Recomendación:** (a); hoy, sin registro, se imprime `<message without text>` para todo lo que no es texto, entero, booleano o caracter. Solo afecta al texto de logs.
 - **Filas afectadas:** AC-EVT-010, AC-EVT-009
+- **Unidades afectadas:** EVT
+- **Origen:** classic-system
+
+### Q-EVT-12 — null de suscriptor, clasificador y sistema en EventStream/EventBus no aplicable
+
+- **Estado:** propuesta (sin decisión del Owner)
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/event/EventStream.scala:51-54,61,72,85 ; actor/src/main/scala/org/apache/pekko/event/EventBus.scala:402-414
+- **Alternativas:** (a) no aplicable (N-23, N-24, N-25) con las tres condiciones de Q-REF-14/Q-REF-15/Q-CELL-15: los tipos (`&ActorRef`, sistema no opcional) impiden el estado; una entrada por cláusula en cases/not-applicable.tsv, cada una con su prueba de tipo / (b) modelar el null
+- **Recomendación:** (a)
+- **Filas afectadas:** AC-EVT-005 ; AC-EVT-006
 - **Unidades afectadas:** EVT
 - **Origen:** classic-system
 
@@ -1206,6 +1246,26 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Alternativas:** (a) `std::time::Duration` y sin parámetro de executor: el envío corre en el dispatcher por defecto; (b) duración con signo (i64 nanosegundos, como `Timeout`, Q-UTIL-1); (c) parámetro de executor explícito
 - **Recomendación:** (a), implementada provisionalmente: un retardo negativo no se puede expresar (en `scheduleOnce` y en el retardo inicial Pekko lo trata como cero; como `delay` de `scheduleWithFixedDelay` lanza `IllegalArgumentException`); el port aún no expone ningún ExecutionContext. Un retardo de más de i64::MAX ns (inexpresable en Pekko) se rechaza como demasiado lejano, con los segundos saturados en el texto. [2026-11-29, alcance ampliado] La misma forma tiene `schedule_at_fixed_rate` (AC-SCH-003): un intervalo o retardo inicial negativo no se puede expresar (un intervalo negativo es en Pekko `IllegalArgumentException`) y no hay parámetro de executor
 - **Filas afectadas:** AC-SCH-001,AC-SCH-003
+- **Unidades afectadas:** SCH
+- **Origen:** classic-dispatch
+
+### Q-SCH-13 — Reparto de aserciones entre AC-SCH-009 y AC-DSP-001: el TaskRunOnClose sólo necesita scheduler y driver
+
+- **Estado:** propuesta (sin decisión del Owner)
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/LightArrayRevolverScheduler.scala:307-329 ; actor-tests/src/test/scala/org/apache/pekko/actor/SchedulerSpec.scala:665-701
+- **Alternativas:** (a) la aserción «run TaskRunOnClose» de AC-SCH-009 sólo usa el scheduler y su driver, por lo que AC-SCH-009 no depende de AC-DSP-001 / (b) mantener la dependencia y cerrar AC-SCH-009 sólo con AC-DSP-001
+- **Recomendación:** (a). Se ratifica después de este registro; la corrección de depends_on de AC-SCH-009 la hace el lote documental de cierre de W-SCH (hoy se conserva AC-DSP-001)
+- **Filas afectadas:** AC-SCH-009 ; AC-DSP-001
+- **Unidades afectadas:** SCH
+- **Origen:** classic-dispatch
+
+### Q-SCH-14 — AC-SCH-009 = reinicio del hilo del timer + clearAll + log.error; log.info y relanzamiento pasan a AC-SCH-015
+
+- **Estado:** propuesta (sin decisión del Owner)
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/LightArrayRevolverScheduler.scala:307-329
+- **Alternativas:** (a) log.error en el hilo del timer, reinicio, clearAll con el scheduler parado (AC-SCH-009); log.info y `throw t` en AC-SCH-015 / (b) todo en AC-SCH-009
+- **Recomendación:** (a). S-C2 implementa el clearAll con el scheduler parado o AC-SCH-009 no cierra
+- **Filas afectadas:** AC-SCH-009 ; AC-SCH-015
 - **Unidades afectadas:** SCH
 - **Origen:** classic-dispatch
 
@@ -2196,6 +2256,16 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Alternativas:** (a) diferencia aceptada: soltar la causa es del tipo que la contiene / (b) desmontar también los envoltorios conocidos (Arc, Box, SettingsError) y aceptar como diferencia los tipos del usuario / (c) mantener las filas partial
 - **Recomendación:** (b): cubre lo que rakka construye; un tipo del usuario no puede desmontarse sin conocerlo
 - **Filas afectadas:** AC-UTIL-004.1, AC-UTIL-004.2
+- **Unidades afectadas:** UTIL
+- **Origen:** classic-foundation
+
+### Q-UTIL-33 — La JDK emulada es la del oráculo (17): minimum-runnable -1 resuelve a 1 y no hay hilos virtuales
+
+- **Estado:** propuesta (sin decisión del Owner)
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/util/JavaVersion.scala:22-26 ; actor/src/main/scala/org/apache/pekko/dispatch/AbstractDispatcher.scala:410-420 ; actor/src/main/scala/org/apache/pekko/dispatch/ForkJoinExecutorConfigurator.scala:39-45,103
+- **Alternativas:** (a) jdk_major = 17 (la JDK del oráculo oficial y la mínima de Pekko 2.0.0): minimum-runnable -1 → 1, `virtual-thread-executor` cae a su fallback y `virtualize` se ignora con el warning de Q-X-4 (Pekko en JDK 17 calla; ya aprobado en Q-X-4) / (b) otra JDK
+- **Recomendación:** (a). Fija la parte de hilos virtuales de Q-DSP-1; Q-DSP-1 (HOLD) queda reducida a los pools. Coordina con Q-DSP-6
+- **Filas afectadas:** AC-UTIL-016.10 ; AC-DSP-008 ; AC-DSP-019
 - **Unidades afectadas:** UTIL
 - **Origen:** classic-foundation
 

@@ -15,7 +15,7 @@ Filas retiradas en Pekko 2.0.0 (`removed_upstream`; no se implementan ni cuentan
 - Spec 02 `AC-UTIL-1` (`02-ac-util-1.md`), por las filas AC-UTIL-008.
 - Spec 11 `AC-SYS-1` (`11-ac-sys-1.md`), por las filas AC-SYS-010. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 13 `AC-DW-1` (`13-ac-dw-1.md`), por las filas AC-DW-002. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
-- Spec 04 `AC-REF-1` (`04-ac-ref-1.md`), por las filas AC-REF-001.3, AC-REF-016.
+- Spec 04 `AC-REF-1` (`04-ac-ref-1.md`), por las filas AC-REF-016.
 - Spec 03 `AC-CFG-1` (`03-ac-cfg-1.md`), por las filas AC-CFG-004, AC-CFG-005, AC-CFG-011.
 - Spec 09 `AC-TK-1` (`09-ac-tk-1.md`), por las filas AC-TK-005.2. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 01 `AC-PATH-1` (`01-ac-path-1.md`), por las filas AC-PATH-015.
@@ -26,7 +26,7 @@ Filas retiradas en Pekko 2.0.0 (`removed_upstream`; no se implementan ni cuentan
 Decisiones:
 
 - Bloqueantes: ninguna.
-- Propuestas aún sin decisión del Owner: `Q-EVT-10`, `Q-EVT-2`, `Q-EVT-5`, `Q-EVT-6`, `Q-EVT-7`, `Q-EVT-8`, `Q-EVT-9`.
+- Propuestas aún sin decisión del Owner: `Q-EVT-10`, `Q-EVT-12`, `Q-EVT-2`, `Q-EVT-5`, `Q-EVT-6`, `Q-EVT-7`, `Q-EVT-8`, `Q-EVT-9`.
 - Regla: una fila con decisión abierta se implementa hasta donde el contrato no depende de ella y queda `partial`; nunca se cierra sobre una recomendación no aceptada.
 
 ## Estrategia de oráculo y procedencia
@@ -77,8 +77,8 @@ Filas: AC-EVT-020, AC-EVT-022. Contratos y aserciones: `docs/inventory/contracts
 |---|---|---|---|---|
 | AC-EVT-001 | Contrato EventBus: subscribe/unsubscribe/publish con resultado booleano | trait `EventBus { type Event; type Classifier; type Subscriber; }` | actor-tests/src/test/scala/org/apache/pekko/event/EventBusSpec.scala:61-159 | - |
 | AC-EVT-003 | SubchannelClassification (jerarquía de clasificadores) | índice de subclasificación sobre `EventClass` (ver Q-X-6) | actor-tests/src/test/scala/org/apache/pekko/event/EventStreamSpec.scala:172-319 | Q-X-6 |
-| AC-EVT-005 | ManagedActorClassification (desuscripción automática al morir el suscriptor) y… | actor unsubscriber interno + mapa `ActorRef -> BTreeSet<ActorRef>` | actor-tests/src/test/scala/org/apache/pekko/event/EventBusSpec.scala:179-297 | Q-X-4 |
-| AC-EVT-006 | EventStream: subscribe por clase, unsubscribe, publish; null →… | `EventStream` con suscripciones por `EventClass`/`TypeId` (Q-X-6) | actor-tests/src/test/scala/org/apache/pekko/event/EventStreamSpec.scala:108-135 | Q-EVT-1, Q-REF-12, Q-X-6 |
+| AC-EVT-005 | ManagedActorClassification (desuscripción automática al morir el suscriptor) y… | actor unsubscriber interno + mapa `ActorRef -> BTreeSet<ActorRef>` | actor-tests/src/test/scala/org/apache/pekko/event/EventBusSpec.scala:179-297 | Q-EVT-12, Q-X-4 |
+| AC-EVT-006 | EventStream: subscribe por clase, unsubscribe, publish; null →… | `EventStream` con suscripciones por `EventClass`/`TypeId` (Q-X-6) | actor-tests/src/test/scala/org/apache/pekko/event/EventStreamSpec.scala:108-135 | Q-EVT-1, Q-EVT-12, Q-REF-12, Q-X-6 |
 | AC-EVT-007 | EventStreamUnsubscriber: quita suscriptores al terminar | actor interno `EventStreamUnsubscriber` | actor-tests/src/test/scala/org/apache/pekko/event/EventStreamSpec.scala:320-445 | Q-X-4 |
 | AC-EVT-008 | Tipos de dead letters: DeadLetter, SuppressedDeadLetter, Dropped,… | structs `DeadLetter`, `SuppressedDeadLetter`, `Dropped`; trait marker… | actor-tests/src/test/scala/org/apache/pekko/actor/DeadLetterSupressionSpec.scala:41-106 | Q-EVT-1, Q-EVT-9, Q-REF-10, Q-X-3 |
 | AC-EVT-009 | DeadLetterListener: log de dead letters con límite (log-dead-letters),… | actor de sistema `DeadLetterListener` | actor-tests/src/test/scala/org/apache/pekko/actor/DeadLetterSuspensionSpec.scala:70-103… | Q-EVT-1, Q-EVT-10, Q-X-7 |
@@ -93,7 +93,7 @@ Filas: AC-EVT-020, AC-EVT-022. Contratos y aserciones: `docs/inventory/contracts
 | AC-EVT-017 | DefaultLogger / StdOutLogger / StandardOutLogger: formato de salida,… | `StdOutFormatter` + `StandardOutLogger` | actor-tests/src/test/scala/org/apache/pekko/event/LoggerSpec.scala:283-346 | Q-CELL-11, Q-DW-6, Q-EVT-2, Q-EVT-8, Q-X-7 |
 | AC-EVT-018 | ActorLogging (log perezoso con logSource = path del actor) | `ctx.log()` | actor-tests/src/test/scala/org/apache/pekko/event/jul/JavaLoggerSpec.scala:36-43 (1.7.1)… | Q-EVT-1 |
 | AC-EVT-019 | LoggingReceive (decora receive con log Debug; activable por debug.receive) | `logging_receive(ctx, receive)` / `with_label`; exige un Receive con `is_defined_at`… | actor-tests/src/test/scala/org/apache/pekko/event/LoggingReceiveSpec.scala:75-95 ;… | Q-EVT-1, Q-EVT-7, Q-X-3 |
-| AC-EVT-020 | LoggerMailbox (vacía la cola de logs al cerrar) | mailbox del logger con drenaje final | actor-tests/src/test/scala/org/apache/pekko/event/LoggerSpec.scala:190-206 | Q-X-7 |
+| AC-EVT-020 | LoggerMailbox (vacía la cola de logs al cerrar) | mailbox del logger con drenaje final | actor-tests/src/test/scala/org/apache/pekko/event/LoggerSpec.scala:190-206 | Q-EVT-2, Q-X-7 |
 | AC-EVT-022 | API Java del EventBus (event/japi/EventBusJavaAPI.scala): clases abstractas… | mismas implementaciones; sin distinción Java/Scala (verificar paridad de puntos de… | docs/src/test/java/jdocs/event/EventBusDocTest.java:277-349 | Q-EVT-5 |
 
 ## Gates y criterio de cierre
