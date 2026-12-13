@@ -53,9 +53,29 @@ pub const PENDING: &[(&str, &str)] = &[
         "SCH-RC-03 close on a scheduler over a live system publishes one Logging.Error per non-fatal failure with its original cause, none for a SchedulerException",
         RUN_ON_CLOSE,
     ),
+    (
+        "SCH-TR-01 a failed timer thread is replaced by one that goes on with the same wheel",
+        RECOVERY_S_C2_2,
+    ),
+    (
+        "SCH-TR-02 a timer thread that fails once close has begun hands over what is pending and is not replaced",
+        RECOVERY_S_C2_2,
+    ),
+    (
+        "SCH-TR-03 a replacement thread that cannot start shuts the scheduler down and nothing pending runs",
+        RECOVERY_S_C2_3,
+    ),
+    (
+        "SCH-TR-04 a close that begins while the replacement thread is refused times out",
+        RECOVERY_S_C2_3,
+    ),
 ];
 
 const RUN_ON_CLOSE: &str = "needs run-on-close tasks, internal to the crate: actor::scheduler_tests compares the scheduler part of this line of cases/oracle-only/scheduler.golden, printed by Pekko 2.0.0 (AC-SCH-009 S-C1); of SCH-RC-02 also the failure of whenTerminated, without the ExecutionException that the oracle's CompletableFuture.get adds around Scala's (AC-SYS-005 S-C1t)";
+
+const RECOVERY_S_C2_2: &str = "fails the timer thread on a manual clock with internal tasks, out of reach of the public API: recorded from Pekko 2.0.0, to be compared by actor::scheduler_tests in S-C2-2 (AC-SCH-009; replay exception OD-2)";
+
+const RECOVERY_S_C2_3: &str = "fails the timer thread on a manual clock with internal tasks, out of reach of the public API: recorded from Pekko 2.0.0, to be compared by actor::scheduler_tests in S-C2-3 (AC-SCH-009; replay exception OD-2)";
 
 const SHUTDOWN_TIMEOUT: &str = "holds the timer with an internal task and reads the report outside the actors, internal to the crate: compared by actor::scheduler_tests with this line of cases/oracle-only/scheduler.golden, printed by Pekko 2.0.0 (AC-SCH-014)";
 

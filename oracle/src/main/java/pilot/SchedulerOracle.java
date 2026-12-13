@@ -418,6 +418,261 @@ final class SchedulerOracle {
     }
   }
 
+  /**
+   * {@code SCH-TR-*}: what the scheduler does when its timer thread fails ({@code LightArrayRevolverScheduler.scala:307-329}).
+   * A wheel of 4 ticks of 10 ms on a manual clock, logging to {@code sys.log()}. Threads are numbered from 1; an ordinary
+   * task records {@code name@thread}, a run-on-close task its name, a killer task nothing. Every wait is bounded by 10 s.
+   */
+  static final class Recovery {
+    static final long TICK = 10 * MS;
+    final long[] time = {0L};
+    final BlockingQueue<Long> waits = new LinkedBlockingQueue<>(), wakes = new LinkedBlockingQueue<>();
+    final List<Thread> threads = Collections.synchronizedList(new ArrayList<>());
+    final Map<Integer, String> uncaught = new ConcurrentSkipListMap<>();
+    final List<Throwable> thrown = Collections.synchronizedList(new ArrayList<>());
+    final List<String> ran = Collections.synchronizedList(new ArrayList<>());
+    final Set<Thread> ranOn = ConcurrentHashMap.newKeySet();
+    final List<org.apache.pekko.event.Logging.Error> errors = Collections.synchronizedList(new ArrayList<>());
+    final java.util.concurrent.atomic.AtomicInteger infos = new java.util.concurrent.atomic.AtomicInteger();
+    final CountDownLatch closing = new CountDownLatch(1), startEntered = new CountDownLatch(1), sentinel = new CountDownLatch(1);
+    final List<String> expired = Collections.synchronizedList(new ArrayList<>());
+    LightArrayRevolverScheduler scheduler;
+    boolean closed;
+
+    void await(CountDownLatch latch, String what) {
+      try { if (latch.await(10, TimeUnit.SECONDS)) return; } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+      expired.add(what);
+      throw new IllegalStateException("timed out: " + what);
+    }
+
+    void awaitWait() throws InterruptedException {
+      if (waits.poll(10, TimeUnit.SECONDS) == null) throw new IllegalStateException("the timer did not wait");
+    }
+
+    /** With {@code beforeRefusing}, the second thread runs it in {@code start()} and then fails to start. */
+    void start(ActorSystem sys, String overrides, java.util.function.Consumer<Recovery> beforeRefusing) throws InterruptedException {
+      ThreadFactory numbered = body -> {
+        int number = threads.size() + 1;
+        Thread thread = new Thread(body, String.valueOf(number)) {
+          @Override public void start() {
+            if (number != 2 || beforeRefusing == null) { super.start(); return; }
+            beforeRefusing.accept(Recovery.this);
+            Error refused = new Error("refused");
+            thrown.add(refused);
+            throw refused;
+          }
+        };
+        thread.setDaemon(true);
+        thread.setUncaughtExceptionHandler((failed, failure) -> uncaught.put(number, describe(failure)));
+        threads.add(thread);
+        return thread;
+      };
+      com.typesafe.config.Config config = ConfigFactory.parseString("pekko.scheduler.ticks-per-wheel = 4\npekko.scheduler.tick-duration = 10ms\n" + overrides)
+          .withFallback(sys.settings().config());
+      scheduler = new LightArrayRevolverScheduler(config, sys.log(), numbered) {
+        @Override public long clock() { synchronized (time) { return time[0]; } }
+        @Override public void waitNanos(long nanos) {
+          waits.add(nanos);
+          try {
+            Long passed = wakes.poll(10, TimeUnit.SECONDS);
+            if (passed == null) expired.add("wake-up");
+            else synchronized (time) { time[0] += passed; }
+          } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        }
+        // Read by close() right after stop() set its flag: an exact signal that the close has begun.
+        @Override public scala.concurrent.duration.FiniteDuration getShutdownTimeout() {
+          closing.countDown();
+          wakes.add(TICK);
+          return super.getShutdownTimeout();
+        }
+      };
+      awaitWait();
+    }
+
+    Cancellable schedule(long ticks, Runnable task, scala.concurrent.ExecutionContext on) {
+      return scheduler.scheduleOnce(Duration.fromNanos(ticks * TICK), task, on);
+    }
+
+    static scala.concurrent.ExecutionContext onTheCaller() {
+      return scala.concurrent.ExecutionContext$.MODULE$.fromExecutor((java.util.concurrent.Executor) Runnable::run);
+    }
+
+    Cancellable ordinary(String name, long ticks) {
+      return schedule(ticks, () -> ran.add(name + "@" + Thread.currentThread().getName()), onTheCaller());
+    }
+
+    Cancellable onClose(String name, long ticks) {
+      return schedule(ticks, new Scheduler.TaskRunOnClose() { public void run() { ran.add(name); ranOn.add(Thread.currentThread()); } }, onTheCaller());
+    }
+
+    /** A task whose context fails in {@code execute} and again in {@code reportFailure}, so the failure escapes the timer. */
+    void killer(int number, long ticks, Runnable body) {
+      schedule(ticks, body, new scala.concurrent.ExecutionContext() {
+        @Override public void execute(Runnable task) {
+          task.run();
+          throw new RuntimeException("root-" + number);
+        }
+        @Override public void reportFailure(Throwable failure) {
+          IllegalStateException killer = new IllegalStateException("killer-" + number, failure);
+          thrown.add(killer);
+          throw killer;
+        }
+      });
+    }
+
+    String attempt(long ticks) {
+      try { ordinary("late", ticks); return "accepted"; } catch (Throwable t) { return err(t); }
+    }
+
+    String closeScheduler() {
+      closed = true;
+      try { scheduler.close(); return "ok"; } catch (Throwable t) { return err(t); }
+    }
+
+    List<String> drain() {
+      synchronized (ran) {
+        List<String> drained = new ArrayList<>(ran);
+        ran.clear();
+        return drained;
+      }
+    }
+
+    void joinThreads() {
+      for (Thread thread : new ArrayList<>(threads)) {
+        try { thread.join(10_000); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        if (thread.isAlive()) throw new IllegalStateException("thread " + thread.getName() + " did not end");
+      }
+    }
+
+    static String describe(Throwable t) { return t == null ? "none" : t.getClass().getName() + ": " + t.getMessage(); }
+
+    static String handle(String name, Cancellable c) { return name + " isCancelled=" + c.isCancelled() + " " + state(c); }
+
+    /** The errors the timer published, then the evidence that Rakka does not compare. */
+    String report(ActorSystem sys) {
+      joinThreads();
+      org.apache.pekko.event.Logging.getLogger(sys.eventStream(), "recovery-sentinel").error("sentinel");
+      await(sentinel, "sentinel");
+      if (!expired.isEmpty()) throw new IllegalStateException("timed out: " + expired);
+      StringBuilder sb = new StringBuilder("errors=" + errors.size());
+      synchronized (errors) {
+        for (org.apache.pekko.event.Logging.Error e : errors) {
+          // U+2019 is spelled out: JDK 17 encodes standard output by locale.
+          String message = String.valueOf(e.message()).replace(String.valueOf((char) 0x2019), "\\u2019");
+          sb.append(" [source=").append(e.logSource()).append(" class=").append(e.logClass().getName()).append(" message=").append(message)
+              .append(" cause=").append(describe(e.cause())).append(" causeOfCause=").append(describe(e.cause().getCause()))
+              .append(" sameInstance=").append(thrown.contains(e.cause())).append(']');
+        }
+      }
+      return sb.append(" | evidence: infos=").append(infos.get()).append(" threads=").append(threads.size())
+          .append(" uncaught=").append(uncaught.values()).toString();
+    }
+  }
+
+  static final class RecoveryObserver extends AbstractActor {
+    private final Recovery recovery;
+    RecoveryObserver(Recovery recovery) { this.recovery = recovery; }
+    @Override public Receive createReceive() {
+      return receiveBuilder().match(org.apache.pekko.event.Logging.Error.class, e -> {
+        if (e.logSource().startsWith("org.apache.pekko.actor.ActorSystemImpl")) recovery.errors.add(e);
+        else if ("recovery-sentinel".equals(e.logSource())) recovery.sentinel.countDown();
+      }).match(org.apache.pekko.event.Logging.Info.class, e -> {
+        if ("starting new LARS thread".equals(e.message())) recovery.infos.incrementAndGet();
+      }).build();
+    }
+  }
+
+  interface RecoveryScript { String play(Recovery recovery) throws Exception; }
+
+  static String recover(String overrides, java.util.function.Consumer<Recovery> beforeRefusing, RecoveryScript script) throws Exception {
+    final java.io.PrintStream real = System.out;
+    System.setOut(new java.io.PrintStream(java.io.OutputStream.nullOutputStream()));
+    ActorSystem sys = null;
+    Recovery recovery = new Recovery();
+    try {
+      sys = ActorSystem.create("recovery", ConfigFactory.parseString("pekko.loglevel = INFO\npekko.stdout-loglevel = OFF\npekko.log-dead-letters = off\npekko.use-slf4j = off"));
+      ActorRef observer = sys.actorOf(Props.create(RecoveryObserver.class, () -> new RecoveryObserver(recovery)), "observer");
+      sys.eventStream().subscribe(observer, org.apache.pekko.event.Logging.Error.class);
+      sys.eventStream().subscribe(observer, org.apache.pekko.event.Logging.Info.class);
+      recovery.start(sys, overrides, beforeRefusing);
+      String contract = script.play(recovery);
+      return contract + recovery.report(sys);
+    } finally {
+      try {
+        if (recovery.scheduler != null && !recovery.closed) recovery.scheduler.close();
+        if (sys != null) { sys.terminate(); sys.getWhenTerminated().toCompletableFuture().get(10, TimeUnit.SECONDS); }
+      } finally { System.setOut(real); }
+    }
+  }
+
+  static String restartsOnTheSameWheel(Recovery r) throws Exception {
+    r.ordinary("P", 9);
+    r.ordinary("A", 1);
+    r.killer(1, 1, () -> {});
+    r.ordinary("B", 1);
+    r.ordinary("C", 2);
+    r.killer(2, 3, () -> {});
+    List<List<String>> perWake = new ArrayList<>();
+    for (int i = 0; i < 10; i++) {
+      r.wakes.add(Recovery.TICK);
+      r.awaitWait();
+      perWake.add(r.drain());
+    }
+    return "perWake=" + perWake + " close=" + r.closeScheduler() + " ";
+  }
+
+  static String failsOnceClosing(Recovery r) throws Exception {
+    CountDownLatch inKiller = new CountDownLatch(1);
+    Cancellable p = r.onClose("P", 5);
+    r.killer(1, 1, () -> {
+      r.onClose("Q", 1);
+      inKiller.countDown();
+      r.await(r.closing, "close");
+    });
+    r.onClose("R", 1);
+    r.onClose("F", 2);
+    Cancellable o = r.ordinary("O", 2);
+    r.wakes.add(Recovery.TICK);
+    r.awaitWait();
+    r.wakes.add(Recovery.TICK);
+    r.await(inKiller, "K1");
+    String close = r.closeScheduler();
+    List<String> ranOnClose = r.drain();
+    System.err.println("DIAG ranOnClose in order=" + ranOnClose);
+    Collections.sort(ranOnClose);
+    return "ranOnClose=" + ranOnClose + " onTheCaller=" + r.ranOn.equals(Set.of(Thread.currentThread())) + " close=" + close
+        + " | " + Recovery.handle("P", p) + " | " + Recovery.handle("O", o) + " | ";
+  }
+
+  static String replacementRefused(Recovery r) throws Exception {
+    var q = new java.util.concurrent.atomic.AtomicReference<Cancellable>();
+    Cancellable s = r.onClose("S", 5);
+    r.killer(1, 1, () -> q.set(r.onClose("Q", 1)));
+    Cancellable inBucket = r.onClose("R", 1), l = r.onClose("L", 2), o = r.ordinary("O", 2);
+    r.wakes.add(Recovery.TICK);
+    r.awaitWait();
+    r.wakes.add(Recovery.TICK);
+    r.joinThreads();
+    return "zero => " + r.attempt(0) + " | one tick => " + r.attempt(1) + " | close=" + r.closeScheduler() + " | ran=" + r.drain()
+        + " | " + Recovery.handle("S", s) + " | " + Recovery.handle("R", inBucket) + " | " + Recovery.handle("L", l)
+        + " | " + Recovery.handle("O", o) + " | " + Recovery.handle("Q", q.get()) + " | ";
+  }
+
+  static String closesWhileRefused(Recovery r) throws Exception {
+    r.killer(1, 1, () -> {});
+    Cancellable inBucket = r.onClose("R", 1), l = r.onClose("L", 2);
+    r.wakes.add(Recovery.TICK);
+    r.awaitWait();
+    r.wakes.add(Recovery.TICK);
+    r.await(r.startEntered, "start");
+    long began = System.nanoTime();
+    String close = r.closeScheduler();
+    boolean early = System.nanoTime() - began < 250 * MS;
+    r.joinThreads();
+    return "close=" + close + " early=" + early + " | second close=" + r.closeScheduler() + " | one tick => " + r.attempt(1)
+        + " | ran=" + r.drain() + " | " + Recovery.handle("R", inBucket) + " | " + Recovery.handle("L", l) + " | ";
+  }
+
   static String state(Cancellable c) {
     boolean first = c.cancel(), after = c.isCancelled(), second = c.cancel();
     return "cancel=" + first + " isCancelled=" + after + " cancel=" + second + " isCancelled=" + c.isCancelled();
@@ -638,6 +893,15 @@ final class SchedulerOracle {
         () -> closeClassifies(new String[] {"I1", "I2", "I3"}, new Throwable[] {stop, stop, stop}, new boolean[] {true, true, true}, true));
     run("SCH-RC-03 close on a scheduler over a live system publishes one Logging.Error per non-fatal failure with its original cause, none for a SchedulerException",
         SchedulerOracle::closeObserved);
+    run("SCH-TR-01 a failed timer thread is replaced by one that goes on with the same wheel",
+        () -> recover("", null, SchedulerOracle::restartsOnTheSameWheel));
+    run("SCH-TR-02 a timer thread that fails once close has begun hands over what is pending and is not replaced",
+        () -> recover("", null, SchedulerOracle::failsOnceClosing));
+    run("SCH-TR-03 a replacement thread that cannot start shuts the scheduler down and nothing pending runs",
+        () -> recover("", r -> {}, SchedulerOracle::replacementRefused));
+    run("SCH-TR-04 a close that begins while the replacement thread is refused times out",
+        () -> recover("pekko.scheduler.shutdown-timeout = 250ms", r -> { r.startEntered.countDown(); r.await(r.closing, "close"); },
+            SchedulerOracle::closesWhileRefused));
     run("SCH-CA-01 Cancellable.alreadyCancelled is cancelled, and cancelling it never succeeds", () -> {
       Cancellable c = Cancellable$.MODULE$.alreadyCancelled();
       return "isCancelled=" + c.isCancelled() + " " + state(c);

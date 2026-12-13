@@ -30,4 +30,8 @@ SCH-ST-03 a close past a shutdown-timeout of 0 s is reported before whenTerminat
 SCH-RC-01 close runs the run-on-close tasks: neither a non-fatal failure nor a SchedulerException stops it, and an ordinary task is not run
 SCH-RC-02 an InterruptedException of a run-on-close task ends close: of three tasks that all throw it, only the first to run does
 SCH-RC-03 close on a scheduler over a live system publishes one Logging.Error per non-fatal failure with its original cause, none for a SchedulerException
+SCH-TR-01 a failed timer thread is replaced by one that goes on with the same wheel
+SCH-TR-02 a timer thread that fails once close has begun hands over what is pending and is not replaced
+SCH-TR-03 a replacement thread that cannot start shuts the scheduler down and nothing pending runs
+SCH-TR-04 a close that begins while the replacement thread is refused times out
 SCH-CA-01 Cancellable.alreadyCancelled is cancelled, and cancelling it never succeeds
