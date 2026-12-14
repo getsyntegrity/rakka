@@ -67,4 +67,7 @@ Base `59067d9b`, branch `slice/sch-009-s-c2-a-recovery`. Contract `S-C2-A-PARTIT
 The four tests are the `scheduler_tests.rs` half of the joint RED `a4311a15`, unchanged (patch-id `d2a7480a`).
 
 - [ ] External RED certification of this commit
-- [ ] P11 decided by the Owner (needed before GREEN)
+- [x] P11 approved (`OWNER-SC2-A2-P11-20261214`), for a failure with no `close()` asked: what leaves the publication of
+      L1 follows Pekko in A2 (first `close()` times out, the second is `Ok`); a publication that returns stays as today,
+      pinned by no test, and its thread recovery waits for S-C2-B. No mechanism that Pekko lacks
+- [x] Fifth RED in `scheduler_tests.rs` for the first case, beyond the four of `a4311a15`

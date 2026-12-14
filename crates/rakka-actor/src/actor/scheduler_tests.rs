@@ -1880,3 +1880,35 @@ fn a_fatal_failure_of_a_subscriber_leaves_close_waiting_until_it_times_out() {
 fn a_non_fatal_failure_that_leaves_the_publication_leaves_close_waiting_until_it_times_out() {
     close_times_out_when_thrown(Throwable::new("java.lang.RuntimeException", Some("plain")));
 }
+
+#[test]
+fn a_publication_failure_before_close_is_asked_times_out_the_first_close_and_not_the_second() {
+    // `LightArrayRevolverScheduler.scala:309-311`: what leaves `log.error` skips `stopped.get`, so no thread replaces this one
+    // and `stopped` stays unset; `:255-265`: the first `close()` awaits a promise nobody completes, a later one gets `Nil`
+    let fixture = Fixture::with(0, 0, 4, STEP, Duration::from_millis(250));
+    let path = ActorPath::root(Address::local("pekko", "manual")).new_child("thrower", 0);
+    let thrown = Throwable::new("java.lang.RuntimeException", Some("plain"));
+    let thrower = Arc::new(ErrorEvents(path, Mutex::default(), Some(thrown)));
+    let subscriber = ActorRef(thrower.clone());
+    fixture.events.subscribe(&subscriber, Channel::Error);
+    let (ended_tx, ended) = channel();
+    let run = move || {
+        UNTIL_THE_THREAD_ENDS.with(|slot| *slot.borrow_mut() = Some(OnDrop(ended_tx)));
+        throw(Throwable::new("java.lang.RuntimeException", Some("root-1")));
+    };
+    let killer = InternalTask {
+        run: Box::new(run),
+        report_failure: Box::new(|cause| throw(cause)),
+        on_close: false,
+    };
+    fixture.schedule_task(nanos(STEP), killer);
+    fixture.driver.wake_up_expecting(STEP, STEP);
+    fixture.driver.wake_up(STEP);
+    // no `close()` yet: the timer thread has to be gone before the first one
+    ended.recv_timeout(WAIT).expect("the timer thread ends");
+    let message = "Future timed out after [250 milliseconds]";
+    let never_stopped = Throwable::new("java.util.concurrent.TimeoutException", Some(message));
+    assert_eq!(fixture.scheduler.close(), Err(never_stopped));
+    assert_eq!(thrower.1.lock().unwrap().len(), 1, "L1 reached it");
+    assert_eq!(fixture.scheduler.close(), Ok(()));
+}
