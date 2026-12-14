@@ -5,7 +5,7 @@
 `rakka-evidence-archive/japi-005-3-java-first-pilot/`, `cases.jsonl` SHA256
 `abf1c4ab8b4560adaf4e2cf9b7a5b9670358a112fd6060ff4604d9dfe4131497`.
 
-| Set | Cases | What it is | Where it is verified |
+| Set | Cases | What it is | Verified by (pending the external run) |
 |---|---|---|---|
 | Recorded | 500 | 250 per function | `rust-anything diff` against the production methods |
 | Committed | 78 | the 39 hand-picked class names per function, byte-identical lines of the 500 | `tests/japi_throwables.rs` |
