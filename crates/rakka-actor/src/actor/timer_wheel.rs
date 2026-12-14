@@ -2,6 +2,7 @@
 //! The revolving wheel of `LightArrayRevolverScheduler` for one-shot tasks, without its thread: whoever drives it passes the time
 //! in, so tests move the clock by hand. The thread and the public `Scheduler` are built on top of this.
 
+use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 
 /// The state of a `TaskHolder`: its task can be taken once, either to run it or to cancel it.
@@ -77,7 +78,7 @@ pub(crate) struct Entry<T> {
 }
 
 /// The state of the timer thread. One turn of that thread: if [`Wheel::sleep_nanos`] is positive, [`Wheel::place`] the new tasks
-/// and sleep that long; otherwise [`Wheel::advance`] one tick. Both return the tasks that are due.
+/// and sleep that long; otherwise call [`Wheel::advance`] until it returns `None`, which ends one tick.
 pub(crate) struct Wheel<T> {
     start: i64,
     tick_nanos: i64,
@@ -85,7 +86,9 @@ pub(crate) struct Wheel<T> {
     tick: i32,
     /// Does not wrap around: used for the sleep time.
     total_tick: i64,
-    buckets: Vec<Vec<Entry<T>>>,
+    buckets: Vec<VecDeque<Entry<T>>>,
+    /// `spareTaskQueue`: what the current bucket keeps for a later round; it goes back when the bucket is empty.
+    set_aside: VecDeque<Entry<T>>,
 }
 
 impl<T> Wheel<T> {
@@ -96,7 +99,8 @@ impl<T> Wheel<T> {
             tick_nanos,
             tick: start_tick,
             total_tick: i64::from(start_tick),
-            buckets: (0..slots).map(|_| Vec::new()).collect(),
+            buckets: (0..slots).map(|_| VecDeque::new()).collect(),
+            set_aside: VecDeque::new(),
         }
     }
 
@@ -125,33 +129,33 @@ impl<T> Wheel<T> {
             let future_tick = (since_start / self.tick_nanos) as i32;
             entry.ticks = future_tick.wrapping_sub(self.tick);
             let bucket = self.bucket_of(future_tick);
-            self.buckets[bucket].push(entry);
+            self.buckets[bucket].push_back(entry);
         }
         due
     }
 
-    /// `executeBucket`: the due tasks of the current bucket; those with more rounds to go stay, cancelled ones are discarded.
-    pub(crate) fn advance(&mut self) -> Vec<Arc<TimerTask<T>>> {
+    /// `executeBucket`, one entry at a time: the next due task of the current bucket; those with more rounds to go are set
+    /// aside, cancelled ones are discarded. `None` once the bucket is empty, and only then does the tick move.
+    pub(crate) fn advance(&mut self) -> Option<Arc<TimerTask<T>>> {
         let bucket = self.bucket_of(self.tick);
         let rotation = self.buckets.len() as i32;
-        let mut due = Vec::new();
-        for mut entry in std::mem::take(&mut self.buckets[bucket]) {
+        while let Some(mut entry) = self.buckets[bucket].pop_front() {
             if entry.task.is_cancelled() {
                 continue;
             }
-            if entry.ticks >= rotation {
-                entry.ticks -= rotation;
-                self.buckets[bucket].push(entry);
-            } else {
-                due.push(entry.task);
+            if entry.ticks < rotation {
+                return Some(entry.task);
             }
+            entry.ticks -= rotation;
+            self.set_aside.push_back(entry);
         }
+        std::mem::swap(&mut self.buckets[bucket], &mut self.set_aside);
         self.tick = self.tick.wrapping_add(1);
         self.total_tick = self.total_tick.wrapping_add(1);
-        due
+        None
     }
 
-    /// `clearAll`: every task still in the wheel, when the scheduler closes.
+    /// `clearAll`: every task still in the buckets, when the scheduler closes; like Pekko, not what is set aside.
     pub(crate) fn clear(&mut self) -> Vec<Entry<T>> {
         self.buckets.iter_mut().flat_map(std::mem::take).collect()
     }
@@ -183,7 +187,7 @@ mod tests {
             let due = if sleep > 0 {
                 wheel.place(now, std::mem::take(&mut new))
             } else {
-                wheel.advance()
+                std::iter::from_fn(|| wheel.advance()).collect()
             };
             ran.extend(
                 due.iter()
@@ -207,7 +211,7 @@ mod tests {
         // scheduled at time 5, between the ticks 0 and 10
         for (delay, expected) in [(1, 20), (10, 20), (11, 30), (25, 40)] {
             let mut wheel = Wheel::new(0, TICK, 4, 0);
-            assert!(wheel.advance().is_empty());
+            assert!(wheel.advance().is_none());
             let ran = run(&mut wheel, 5, 100, vec![entry(delay, 1)]);
             assert_eq!(ran, [(expected, 1)], "delay {delay}");
         }
@@ -218,6 +222,13 @@ mod tests {
         let mut wheel = Wheel::new(0, TICK, 4, 0);
         let new = vec![entry(130, 1), entry(10, 2), entry(40, 3)];
         assert_eq!(run(&mut wheel, 0, 300, new), [(10, 2), (40, 3), (130, 1)]);
+    }
+
+    #[test]
+    fn tasks_left_for_a_later_round_run_in_the_order_they_were_placed() {
+        let mut wheel = Wheel::new(0, TICK, 4, 0);
+        let new = vec![entry(50, 1), entry(50, 2)];
+        assert_eq!(run(&mut wheel, 0, 100, new), [(50, 1), (50, 2)]);
     }
 
     #[test]
@@ -261,5 +272,37 @@ mod tests {
         assert_eq!(ran.take_to_execute(), Some(2));
         assert_eq!((ran.cancel(), ran.take_to_execute()), (None, None));
         assert!(!ran.is_cancelled());
+    }
+
+    fn next_due(wheel: &mut Wheel<u32>) -> Option<Arc<TimerTask<u32>>> {
+        wheel.advance()
+    }
+
+    #[test]
+    fn a_bucket_left_in_the_middle_keeps_its_tick_and_what_it_set_aside() {
+        // `executeBucket` takes one entry at a time, and `clearAll` does not read `spareTaskQueue`
+        // (`LightArrayRevolverScheduler.scala:274-282,342-359`)
+        let placed = || {
+            let mut wheel = Wheel::new(0, TICK, 4, 0);
+            assert!(next_due(&mut wheel).is_none());
+            let new = [entry(50, 1), entry(10, 2), entry(10, 3), entry(20, 4)];
+            let later_round = new[0].task.clone();
+            assert!(wheel.place(0, new.into()).is_empty());
+            (wheel, later_round)
+        };
+        let due = |wheel: &mut Wheel<u32>| next_due(wheel).and_then(|task| task.take_to_execute());
+        let left = |wheel: &mut Wheel<u32>| -> Vec<u32> {
+            let entries = wheel.clear().into_iter();
+            entries.filter_map(|e| e.task.take_to_execute()).collect()
+        };
+        let (mut wheel, later_round) = placed();
+        assert_eq!(due(&mut wheel), Some(2));
+        assert_eq!(wheel.sleep_nanos(TICK), 0);
+        assert_eq!(left(&mut wheel), [3, 4]);
+        assert_eq!(later_round.take_to_execute(), Some(1));
+        let (mut wheel, _) = placed();
+        assert_eq!([(); 3].map(|()| due(&mut wheel)), [Some(2), Some(3), None]);
+        assert_eq!(wheel.sleep_nanos(TICK), TICK);
+        assert_eq!(left(&mut wheel), [1, 4]);
     }
 }

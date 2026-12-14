@@ -603,8 +603,8 @@ fn run_timer(queue: &Mutex<Queue>, dispatcher: &Dispatcher, hooks: &TimerHooks) 
         hooks.ticks_per_wheel,
         hooks.start_tick,
     );
-    let run_due = |due: Vec<Arc<TimerTask<Job>>>| {
-        for job in due.iter().filter_map(|task| task.take_to_execute()) {
+    let run = |task: Arc<TimerTask<Job>>| {
+        if let Some(job) = task.take_to_execute() {
             execute(dispatcher, job);
         }
     };
@@ -619,11 +619,14 @@ fn run_timer(queue: &Mutex<Queue>, dispatcher: &Dispatcher, hooks: &TimerHooks) 
                 if new.is_empty() {
                     break;
                 }
-                run_due(wheel.place(now, new));
+                wheel.place(now, new).into_iter().for_each(run);
             }
             hooks.waiter.wait_nanos(sleep);
         } else {
-            run_due(wheel.advance());
+            // the whole bucket before `closed` is read, never between two of its tasks
+            while let Some(task) = wheel.advance() {
+                run(task);
+            }
         }
         // Q-SCH-12 (a): right after the wait or the bucket, so a close during a wait skips the bucket it waited for
         if queue.lock().unwrap().closed {
