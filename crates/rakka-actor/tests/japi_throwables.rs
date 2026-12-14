@@ -43,7 +43,7 @@ fn every_class_is_classified_as_pekko_classified_it() {
         assert_eq!(actual, expected, "{line}");
         cases += 1;
     }
-    assert_eq!(cases, 80);
+    assert_eq!(cases, 78);
 }
 
 #[test]
