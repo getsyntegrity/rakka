@@ -5,7 +5,7 @@ use super::*;
 use Ordering::*;
 
 /// Oracle cases whose output depends on reference identity
-/// (`same_instance`, test-only), checked here instead of through the
+/// (`same_instance`, crate-private), checked here instead of through the
 /// recorded `path-address-case` replay, which lists them as `UNIT_TESTED`.
 /// The fixture holds Pekko 2.0.0's output for them (JDK 17).
 #[test]
@@ -582,6 +582,22 @@ fn paths_that_differ_only_in_uid_are_equal_and_hash_alike() {
     let (a1, a2) = (child_of(&r0, "a#1"), child_of(&r0, "a#2"));
     assert_eq!(cmp(&a1, &a2), (Equal, Equal, true, true));
     assert_eq!(hasher.hash_one(&a1), hasher.hash_one(&a2));
+}
+
+#[test]
+fn instance_identity_is_not_path_and_uid_equality() {
+    let root = ActorPath::root(mysys());
+    let (a, b) = (child_of(&root, "a#1"), child_of(&root, "a#1"));
+    // Alike by every value, so no identity computed from path and uid tells them apart.
+    assert_eq!(a, b);
+    assert_eq!(a.uid(), b.uid());
+    assert_eq!(a.to_serialization_format(), b.to_serialization_format());
+    assert!(!a.same_instance(&b));
+
+    assert!(a.clone().same_instance(&a));
+    let parent = a.new_child("c", 2).parent();
+    assert!(parent.same_instance(&a));
+    assert!(!parent.same_instance(&b));
 }
 
 #[test]
