@@ -407,7 +407,7 @@ impl ActorPath {
     pub fn pekko_compare(&self, other: &ActorPath) -> Ordering {
         let (mut left, mut right) = (self, other);
         loop {
-            if Arc::ptr_eq(&left.0, &right.0) {
+            if left.same_instance(right) {
                 return Ordering::Equal;
             }
             match (&*left.0, &*right.0) {
@@ -456,8 +456,7 @@ impl ActorPath {
         }
     }
 
-    /// Reference identity (Java `==`). Test-only: Pekko exposes no such API.
-    #[cfg(test)]
+    /// Reference identity (Java `eq`). Crate-private: not part of the public API.
     pub(crate) fn same_instance(&self, other: &ActorPath) -> bool {
         Arc::ptr_eq(&self.0, &other.0)
     }
@@ -467,7 +466,7 @@ impl PartialEq for ActorPath {
     fn eq(&self, other: &Self) -> bool {
         let (mut left, mut right) = (self, other);
         loop {
-            if Arc::ptr_eq(&left.0, &right.0) {
+            if left.same_instance(right) {
                 return true;
             }
             match (&*left.0, &*right.0) {
