@@ -39,10 +39,11 @@ records again and compares the 78 committed lines byte for byte.
 | User subclass of each of the 5 roots, and of `OutOfMemoryError` | fatal | shapes |
 | `NoStackTrace` without `ControlThrowable` | non-fatal | shapes |
 | Fatal cause inside a non-fatal exception | non-fatal | shapes |
+| `ActorKilledException`, a class the runtime knows: same supertypes and verdict without declaring any | non-fatal | shapes |
 | Non-fatal `Error`s: user's, `AssertionError`, `IOError`, `ServiceConfigurationError`, `AnnotationFormatError`, `scala.NotImplementedError` | non-fatal | shapes |
 | `ControlThrowable` mixed into a `RuntimeException` | cannot exist: it is a class, not a trait | `javac` refuses it |
 
-Shapes: `tests/oracle/japi-throwables-shapes.tsv`, 14 JVM instances. They passed on first run: `is_fatal` already
+Shapes: `tests/oracle/japi-throwables-shapes.tsv`, 15 JVM instances. They passed on first run: `is_fatal` already
 answered them, so they have no RED of their own; the external negative control shows the tests can fail.
 
 A declaration that no JVM class can have, such as `ControlThrowable` after `java.lang.RuntimeException`, is ignored like
@@ -50,7 +51,12 @@ any other declaration over a class the runtime knows.
 
 Known limit: a sweep of `java.*`, `scala.*` and `org.apache.pekko.*` found 37 fatal classes. The 10 that `FATAL` does not
 name are compiler output, not API (`NonLocalReturnControl$mc?$sp`, 9; `JavaCollectionWrappers$$anon$7`, 1): given by name
-alone, without superclasses, they read as non-fatal.
+alone, without superclasses, they read as non-fatal. This is the unknown-class representation of Q-SUP-1(d):
+`Exception` by default, hierarchies declared explicitly, no general emulation of Java's exception system.
+
+`sneakyThrow` (`Throwables.scala:60`) is `actor::fault::throw`: it unwinds with the given `Throwable`, and its `-> !`
+fits any result type. Payload tests: `event/logging/tests.rs`, `tests/classic_watch_with_typed.rs`.
+`ThrowablesTest.testSneakyThrow` has no 1:1 port.
 
 ## Follow-up (not in this slice): the scheduler's fatal list
 

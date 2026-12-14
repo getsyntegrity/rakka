@@ -72,7 +72,13 @@ fn every_jvm_shape_is_classified_as_pekko_classified_it() {
         }
         assert_eq!(thrown.is_fatal().to_string(), fatal, "{line}");
         assert_eq!(thrown.is_non_fatal().to_string(), non_fatal, "{line}");
+        // A class the runtime knows needs no declaration to have the JVM's supertypes and verdict.
+        if class.starts_with("org.apache.pekko.") {
+            let undeclared = of(class);
+            assert!(supertypes.split(',').all(|s| undeclared.is_a(s)), "{line}");
+            assert_eq!(undeclared.is_fatal().to_string(), fatal, "{line}");
+        }
         cases += 1;
     }
-    assert_eq!(cases, 14);
+    assert_eq!(cases, 15);
 }

@@ -12,3 +12,4 @@ java.io.IOError	java.lang.Error,java.lang.Throwable	-	false	true
 java.util.ServiceConfigurationError	java.lang.Error,java.lang.Throwable	-	false	true
 java.lang.annotation.AnnotationFormatError	java.lang.Error,java.lang.Throwable	-	false	true
 scala.NotImplementedError	java.lang.Error,java.lang.Throwable	-	false	true
+org.apache.pekko.actor.ActorKilledException	org.apache.pekko.PekkoException,java.lang.RuntimeException,java.lang.Exception,java.lang.Throwable,scala.util.control.NoStackTrace	-	false	true
