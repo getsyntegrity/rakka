@@ -30,3 +30,16 @@ gate input). `scripts/` reads neither file.
 
 Nothing was compiled, formatted, tested or run: deterministic runs are external. No RED is claimed, since no behaviour
 changes. The overrides of `getShutdownTimeout` and `Thread.start` and the Java typing are checked by run 1's build.
+
+## S-C2-A1 — the wheel (RED)
+
+Base `11b2317c`, branch `slice/sch-009-s-c2-a1-wheel`. Contract `S-C2-A-PARTITION-CONTRACT.md`
+(SHA256 `c9f5704bc0699ed8947b862ddd1d9abf96889db301d480a2f1e179dfc1c35a98`), authorization `OWNER-SC2-A1-20261214`.
+The wheel test comes unchanged from the joint RED `a4311a15` (never observed externally).
+
+- [x] RED in `timer_wheel.rs`; control I1 in `scheduler_tests.rs` (not a RED: passes before and after GREEN)
+- [ ] External RED certification
+- [ ] GREEN (needs its own authorization)
+
+CA-2 and CA-3 are not met by this slice; no inventory row changes. `rust-anything` 5.2.0 does not analyse Rust or
+Scala sources: both were read directly.

@@ -262,4 +262,36 @@ mod tests {
         assert_eq!((ran.cancel(), ran.take_to_execute()), (None, None));
         assert!(!ran.is_cancelled());
     }
+
+    fn next_due(wheel: &mut Wheel<u32>) -> Option<Arc<TimerTask<u32>>> {
+        wheel.advance().into_iter().next()
+    }
+
+    #[test]
+    fn a_bucket_left_in_the_middle_keeps_its_tick_and_what_it_set_aside() {
+        // `executeBucket` takes one entry at a time, and `clearAll` does not read `spareTaskQueue`
+        // (`LightArrayRevolverScheduler.scala:274-282,342-359`)
+        let placed = || {
+            let mut wheel = Wheel::new(0, TICK, 4, 0);
+            assert!(next_due(&mut wheel).is_none());
+            let new = [entry(50, 1), entry(10, 2), entry(10, 3), entry(20, 4)];
+            let later_round = new[0].task.clone();
+            assert!(wheel.place(0, new.into()).is_empty());
+            (wheel, later_round)
+        };
+        let due = |wheel: &mut Wheel<u32>| next_due(wheel).and_then(|task| task.take_to_execute());
+        let left = |wheel: &mut Wheel<u32>| -> Vec<u32> {
+            let entries = wheel.clear().into_iter();
+            entries.filter_map(|e| e.task.take_to_execute()).collect()
+        };
+        let (mut wheel, later_round) = placed();
+        assert_eq!(due(&mut wheel), Some(2));
+        assert_eq!(wheel.sleep_nanos(TICK), 0);
+        assert_eq!(left(&mut wheel), [3, 4]);
+        assert_eq!(later_round.take_to_execute(), Some(1));
+        let (mut wheel, _) = placed();
+        assert_eq!([(); 3].map(|()| due(&mut wheel)), [Some(2), Some(3), None]);
+        assert_eq!(wheel.sleep_nanos(TICK), TICK);
+        assert_eq!(left(&mut wheel), [1, 4]);
+    }
 }

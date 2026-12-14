@@ -1055,6 +1055,35 @@ fn a_close_during_a_wait_lets_the_wait_end_and_stops_before_the_bucket_it_waited
     assert_eq!((on_close.is_cancelled(), on_close.cancel()), (false, false));
 }
 
+#[test]
+fn a_close_that_begins_inside_a_bucket_lets_the_rest_of_it_run_on_the_timer_thread() {
+    // `LightArrayRevolverScheduler.scala:344-364`: the whole bucket is executed before `stopped` is read
+    let fixture = Fixture::new(0, 0, 4);
+    let ((entered_tx, entered), (seen_tx, seen)) = (channel(), channel());
+    let scheduler = fixture.scheduler.clone();
+    let holding = move || {
+        entered_tx.send(()).unwrap();
+        seen_tx.send(until_closing(&scheduler)).unwrap();
+    };
+    let _ = fixture.schedule_task(nanos(STEP), task(false, holding, &channel().0));
+    let (ran_tx, ran) = channel();
+    let _ = fixture.schedule_task(nanos(STEP), ran_on(false, &ran_tx));
+    let next_bucket = fixture.schedule_task(nanos(STEP * 2), ran_on(false, &ran_tx));
+    fixture.driver.wake_up_expecting(STEP, STEP);
+    fixture.driver.wake_up(STEP);
+    entered.recv_timeout(WAIT).expect("the bucket has begun");
+    assert_eq!(fixture.scheduler.close(), Ok(()));
+    let refused = Some((ErrorClass::IllegalState, SHUT_DOWN.to_owned()));
+    assert_eq!(seen.try_recv(), Ok(refused), "close() began inside it");
+    let ran: Vec<_> = ran.try_iter().collect();
+    assert_eq!(ran, [Some("manual-scheduler-1".to_owned())]);
+    let discarded = (false, true);
+    assert_eq!(
+        (next_bucket.is_cancelled(), next_bucket.cancel()),
+        discarded
+    );
+}
+
 /// Sends once dropped, so a test sees a task released.
 struct OnDrop(Sender<()>);
 
