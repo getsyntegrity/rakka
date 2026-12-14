@@ -3,7 +3,9 @@
 
 use rakka_actor::actor::fault::Throwable;
 
-/// Recorded from Pekko 2.0.0 on the JVM with `rust-anything record`; never edited by hand.
+/// Recorded from Pekko 2.0.0 on the JVM with `rust-anything record`; never edited by hand. 39 names, asked both ways:
+/// 38 name a JVM or Scala type (`ControlThrowable` and `BreakControl` are recorded through the same class) and one,
+/// `com.example.UserError`, names none.
 const RECORDED: &str = include_str!("oracle/japi-throwables.jsonl");
 
 fn of(class: &str) -> Throwable {

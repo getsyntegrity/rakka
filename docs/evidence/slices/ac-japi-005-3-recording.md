@@ -11,6 +11,11 @@
 | Committed | 78 | the 39 hand-picked class names per function, byte-identical lines of the 500 | `tests/japi_throwables.rs` |
 | Not committed | 422 | 211 generated random strings per function; none names a JVM class; all non-fatal | `rust-anything diff` only |
 
+**Semantic coverage is the 38 named JVM/Scala types, not 500 cases.** `isNonFatal` is the negation of `isFatal`, so
+the two functions give one verdict per type; the `ControlThrowable` row is answered by a `BreakControl`, so 37
+distinct runtime classes were observed. Of the 500 cases, 76 name such a type and 424 name no class at all (422
+generated strings and `com.example.UserError` twice).
+
 The 422 exercise one branch (a name that is no class, which the adapter turns into a user `Exception`), so committing
 them would add no behaviour and would exceed the 400-line slice. Nothing was deleted or re-recorded.
 

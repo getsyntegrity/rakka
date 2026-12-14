@@ -10,10 +10,11 @@ Java adapter that only builds the throwable and calls Pekko.
 
 Agents run no cargo (Owner policy 2026-12-08): RED and GREEN are observed externally.
 
-One external run does the development loop; GREEN is a patch applied by that run only after RED is confirmed.
-The first `record`, `build`, `diff` and a `rustfmt` ran inside the agent session, against the policy of 2026-12-08.
+Owner authorization RAKKA-PILOT-JAVA1 (2026-12-14): development runs of cargo and rust-anything inside the session, for
+this row and worktree only. They are development evidence; certification stays external. Earlier `record`, `build`,
+`diff` and `rustfmt` ran before that authorization, against the policy of 2026-12-08.
 
-- [ ] External: RED (E0599), patch, GREEN, fmt, clippy, `generate.py`, `check.py`
-- [ ] External: rust-anything re-record, `diff`, `fuzz`, `gate` on a crate that calls the production methods
-- [ ] Independent review
-- [ ] External certification of the published SHA: PR gate, then the reviewer's mutants
+- [ ] Development loop: RED (E0599), GREEN, fmt, check, clippy, tests, `generate.py`, `check.py`
+- [ ] rust-anything re-record, `diff` (with a negative control), `fuzz`, `gate` on a crate calling the production methods
+- [ ] Independent review (separate read-only session)
+- [ ] External certification of the published SHA, then the reviewer's mutants
