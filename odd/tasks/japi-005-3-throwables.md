@@ -14,7 +14,10 @@ Owner authorization RAKKA-PILOT-JAVA1 (2026-12-14): development runs of cargo an
 this row and worktree only. They are development evidence; certification stays external. Earlier `record`, `build`,
 `diff` and `rustfmt` ran before that authorization, against the policy of 2026-12-08.
 
-- [ ] Development loop: RED (E0599), GREEN, fmt, check, clippy, tests, `generate.py`, `check.py`
-- [ ] rust-anything re-record, `diff` (with a negative control), `fuzz`, `gate` on a crate calling the production methods
+- [x] Provisional development loop (in session, not evidence): RED E0599, GREEN, fmt, check, clippy,
+      1520 rakka-actor tests passed / 2 ignored, `generate.py`, `unit_plan.py`, `check.py` failures=0
+- [x] Provisional rust-anything on a crate calling the production methods: re-record reproduces the 78, `diff` 500/500,
+      `fuzz` 1586/1586 (seed 643058557; generated strings, no added JVM type coverage)
+- [ ] Official, external: RED, GREEN, rust-anything `gate`
 - [ ] Independent review (separate read-only session)
 - [ ] External certification of the published SHA, then the reviewer's mutants

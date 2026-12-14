@@ -186,6 +186,38 @@ fn superclass_of(class: &str) -> Option<&'static str> {
     known_superclass(class).unwrap_or(Some("java.lang.Exception"))
 }
 
+/// What Scala's `NonFatal` rejects, with the subclasses the Java SE and Scala APIs document, so that those need no
+/// declaration. Only [`is_fatal`](Throwable::is_fatal) reads it: deciders classify as before (Q-SUP-19).
+const FATAL: &[&str] = &[
+    "java.lang.VirtualMachineError",
+    "java.lang.InternalError",
+    "java.lang.OutOfMemoryError",
+    "java.lang.StackOverflowError",
+    "java.lang.UnknownError",
+    "java.util.zip.ZipError",
+    "java.lang.ThreadDeath",
+    "java.lang.InterruptedException",
+    "java.lang.LinkageError",
+    "java.lang.BootstrapMethodError",
+    "java.lang.ClassCircularityError",
+    "java.lang.ClassFormatError",
+    "java.lang.UnsupportedClassVersionError",
+    "java.lang.reflect.GenericSignatureFormatError",
+    "java.lang.ExceptionInInitializerError",
+    "java.lang.IncompatibleClassChangeError",
+    "java.lang.AbstractMethodError",
+    "java.lang.IllegalAccessError",
+    "java.lang.InstantiationError",
+    "java.lang.NoSuchFieldError",
+    "java.lang.NoSuchMethodError",
+    "java.lang.NoClassDefFoundError",
+    "java.lang.UnsatisfiedLinkError",
+    "java.lang.VerifyError",
+    "scala.util.control.ControlThrowable",
+    "scala.util.control.BreakControl",
+    "scala.runtime.NonLocalReturnControl",
+];
+
 impl Throwable {
     /// A throwable of `class` with an optional `message`.
     pub fn new(class: impl Into<String>, message: Option<&str>) -> Self {
@@ -345,6 +377,16 @@ impl Throwable {
             }
         }
         std::iter::successors(superclass_of(furthest), |c| superclass_of(c)).any(|c| c == class)
+    }
+
+    /// `japi.Throwables.isFatal` (`Throwables.scala:36-42`).
+    pub fn is_fatal(&self) -> bool {
+        FATAL.iter().any(|class| self.is_a(class))
+    }
+
+    /// `japi.Throwables.isNonFatal`: what Scala's `NonFatal` catches.
+    pub fn is_non_fatal(&self) -> bool {
+        !self.is_fatal()
     }
 
     /// `new IllegalStateException(message)`.

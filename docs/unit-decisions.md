@@ -373,7 +373,7 @@
 
 ## P20 SUP-ESTRATEGIAS
 
-10 filas; 17 decisiones distintas en sus filas: 12 respondidas, 0 bloqueantes, 5 propuestas.
+10 filas; 18 decisiones distintas en sus filas: 12 respondidas, 0 bloqueantes, 6 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -393,6 +393,7 @@
 | Q-SUP-10 | propuesta | 1: AC-SUP-017 | — | — | `classic-cell` |
 | Q-SUP-17 | propuesta | 1: AC-SUP-013 | — | — | `classic-cell` |
 | Q-SUP-18 | propuesta | 2: AC-SUP-013, AC-SUP-021 | — | — | `classic-cell` |
+| Q-SUP-19 | propuesta | 1: AC-SUP-004 | — | — | `classic-cell` |
 | Q-SUP-5 | propuesta | 4: AC-SUP-004, AC-SUP-005, AC-SUP-012, AC-SUP-017 | — | — | `classic-cell` |
 
 ## P21 SUP-FALLO
@@ -709,7 +710,7 @@
 
 ## P39 TERMINACION
 
-10 filas; 13 decisiones distintas en sus filas: 7 respondidas, 0 bloqueantes, 6 propuestas.
+10 filas; 14 decisiones distintas en sus filas: 7 respondidas, 0 bloqueantes, 7 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -721,6 +722,7 @@
 | Q-X-4 | accepted_with_changes (2026-11-18): aceptar (A). virtualize y virtual-thread-start-number se aceptan y se ignoran con un warning. minimum-runnable sigue el default de 2.0.0 (-1). | 3: AC-SYS-004, AC-SYS-005, AC-SYS-006 | — | — | `transversal` |
 | Q-X-5 | accepted_with_changes (2026-11-18): aceptar (A). Documentar que con panic=abort no hay supervisión de panics. | 1: AC-SYS-015 | — | — | `transversal` |
 | Q-CS-5 | propuesta | 2: AC-CS-006.1, AC-CS-006.2 | Bloquea AC-CS-006.1 A2/A3; AC-CS-006.2 puede avanzar. | — | `classic-patterns` |
+| Q-SUP-19 | propuesta | 1: AC-SYS-015 | — | — | `classic-cell` |
 | Q-SYS-1 | propuesta | 1: AC-SYS-014 | Bloquea: sólo AC-SYS-014 (política de Drop); puede avanzar todo lo demás con close()/terminate() explícitos. | — | `classic-system` |
 | Q-SYS-10 | propuesta | 2: AC-SYS-005, AC-SYS-006 | — | — | `classic-system` |
 | Q-SYS-2 | propuesta | 1: AC-SYS-015 | Bloquea: AC-SYS-015; el resto avanza. | — | `classic-system` |
@@ -831,7 +833,7 @@
 
 ## P46 JAPI-ACTORES
 
-16 filas; 4 decisiones distintas en sus filas: 1 respondidas, 0 bloqueantes, 3 propuestas.
+16 filas; 5 decisiones distintas en sus filas: 1 respondidas, 0 bloqueantes, 4 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -839,6 +841,7 @@
 | Q-JAPI-1 | propuesta | 13: AC-JAPI-001, AC-JAPI-002, AC-JAPI-003, AC-JAPI-004.2, AC-JAPI-004.3, AC-JAPI-005.1 … (+7) | — | — | `classic-io-ser` |
 | Q-JAPI-2 | propuesta | 5: AC-JAPI-003, AC-JAPI-004.1, AC-JAPI-004.2, AC-JAPI-004.4, AC-JAPI-012 | — | — | `classic-io-ser` |
 | Q-JAPI-4 | propuesta | 3: AC-JAPI-001, AC-JAPI-008, AC-JAPI-012 | — | — | `classic-io-ser` |
+| Q-SUP-19 | propuesta | 1: AC-JAPI-005.3 | — | — | `classic-cell` |
 
 ## P47 JAPI-EXTRA
 
@@ -1242,4 +1245,4 @@ Una agrupación (estado `group`) no admite respuesta ni impide cerrar. Estas fil
 
 ## Totales
 
-Total de pares unidad–decisión: 685 (381 respondidas, 0 bloqueantes, 304 propuestas).
+Total de pares unidad–decisión: 688 (381 respondidas, 0 bloqueantes, 307 propuestas).

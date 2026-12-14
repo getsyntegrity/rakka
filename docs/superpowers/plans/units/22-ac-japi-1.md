@@ -22,7 +22,7 @@ Filas retiradas en Pekko 2.0.0 (`removed_upstream`; no se implementan ni cuentan
 Decisiones:
 
 - Bloqueantes: ninguna.
-- Propuestas aún sin decisión del Owner: `Q-EVT-5`, `Q-JAPI-1`, `Q-JAPI-2`, `Q-JAPI-4`.
+- Propuestas aún sin decisión del Owner: `Q-EVT-5`, `Q-JAPI-1`, `Q-JAPI-2`, `Q-JAPI-4`, `Q-SUP-19`.
 - Regla: una fila con decisión abierta se implementa hasta donde el contrato no depende de ella y queda `partial`; nunca se cierra sobre una recomendación no aceptada.
 
 ## Estrategia de oráculo y procedencia
@@ -71,7 +71,7 @@ Filas: AC-JAPI-007, AC-JAPI-008, AC-JAPI-010, AC-JAPI-011, AC-JAPI-012. Contrato
 | AC-JAPI-004.4 | japi.pf DeciderBuilder: decider de supervisión por tipo de Throwable | `Decider` por tipo de error (Q-X-5) | derivada del código (ver bloque de contrato) | Q-JAPI-2, Q-X-5 |
 | AC-JAPI-005.1 | japi.function: Function, Function2, Procedure, Effect, Predicate (+ identity),… | Closures `Fn`; `Option<T>`; tuplas | actor-tests/src/test/java/org/apache/pekko/japi/JavaAPITestBase.java:23-25 ;… | Q-JAPI-1 |
 | AC-JAPI-005.2 | Funciones y tuplas generadas (japi.function.Functions, japi.tuple.Tuple1..22)… | tuplas nativas | actor-tests/src/test/java/org/apache/pekko/actor/JavaAPI.java:141-145 | Q-JAPI-1 |
-| AC-JAPI-005.3 | japi.Throwables: isFatal / isNonFatal con la semántica de… | `is_fatal(&panic_payload)` / clasificación de fallos | actor-tests/src/test/java/org/apache/pekko/japi/ThrowablesTest.java:21-42 | Q-X-5 |
+| AC-JAPI-005.3 | japi.Throwables: isFatal / isNonFatal con la semántica de… | `is_fatal(&panic_payload)` / clasificación de fallos | actor-tests/src/test/java/org/apache/pekko/japi/ThrowablesTest.java:21-42 | Q-SUP-19, Q-X-5 |
 | AC-JAPI-013 | JavaPartialFunction: función parcial pura para Java (noMatch, isCheck,… | Fn(&A) -> Option<B> (las dos fases isCheck se sustituyen por Option) | derivada del código (ver bloque de contrato) | Q-JAPI-1 |
 | AC-JAPI-006 | Props Java (Props.create con clase/args o Creator) y AbstractProps:… | `Props::new(\|\| Actor)` (closure) y `Props::with_args` | actor-tests/src/test/scala/org/apache/pekko/actor/PropsCreationSpec.scala:51-75 ;… | Q-JAPI-1 |
 | AC-JAPI-007 | EventBus Java (EventBus, LookupEventBus, SubchannelEventBus, ScanningEventBus,… | Traits de bus de eventos de AC-EVT | derivada del código (ver bloque de contrato) | Q-EVT-5, Q-JAPI-1 |

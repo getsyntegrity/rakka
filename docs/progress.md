@@ -7,9 +7,9 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 
 | Módulo | En alcance | done | partial | pending | removed_upstream | excluded | % done | % done + partial |
 |---|---|---|---|---|---|---|---|---|
-| Classic (`rakka-actor`) | 520 | 104 | 140 | 270 | 6 | 5 | 20.0 % | 46.9 % |
+| Classic (`rakka-actor`) | 520 | 104 | 141 | 269 | 6 | 5 | 20.0 % | 47.1 % |
 | Typed (`rakka-actor-typed`) | 260 | 0 | 0 | 260 | 0 | 0 | 0.0 % | 0.0 % |
-| **Total** | 780 | 104 | 140 | 530 | 6 | 5 | 13.3 % | 31.3 % |
+| **Total** | 780 | 104 | 141 | 529 | 6 | 5 | 13.3 % | 31.4 % |
 
 ## Por ola
 
@@ -21,7 +21,7 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 | 3 - sistema, proveedor, referencias y extensiones | 45 | 4 | 18 | 23 | 0 | 0 | 8.9 % | 48.9 % |
 | 4 - patrones, routers y logging | 81 | 0 | 0 | 80 | 1 | 0 | 0.0 % | 0.0 % |
 | 5 - apagado, serializacion e IO | 84 | 2 | 14 | 67 | 1 | 0 | 2.4 % | 19.0 % |
-| 6 - testkit Classic y superficie Java | 50 | 0 | 0 | 46 | 4 | 0 | 0.0 % | 0.0 % |
+| 6 - testkit Classic y superficie Java | 50 | 0 | 1 | 45 | 4 | 0 | 0.0 % | 2.0 % |
 | 7 - Typed: nucleo, adaptador y sistema | 105 | 0 | 0 | 105 | 0 | 0 | 0.0 % | 0.0 % |
 | 8 - Typed: contexto, supervision, receptionist y entrega fiable | 96 | 0 | 0 | 96 | 0 | 0 | 0.0 % | 0.0 % |
 | 9 - Typed: javadsl y testkits | 59 | 0 | 0 | 59 | 0 | 0 | 0.0 % | 0.0 % |
@@ -75,7 +75,7 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 | P43 IO-UDP-DNS | 5 | 19 | 0 | 1 | 18 | 0 | 0 | 0.0 % | 5.3 % | no |
 | P44 TK-DISPATCHER-REF | 6 | 5 | 0 | 0 | 5 | 0 | 0 | 0.0 % | 0.0 % | no |
 | P45 TK-API | 6 | 22 | 0 | 0 | 22 | 0 | 0 | 0.0 % | 0.0 % | no |
-| P46 JAPI-ACTORES | 6 | 16 | 0 | 0 | 15 | 1 | 0 | 0.0 % | 0.0 % | no |
+| P46 JAPI-ACTORES | 6 | 16 | 0 | 1 | 14 | 1 | 0 | 0.0 % | 6.2 % | no |
 | P47 JAPI-EXTRA | 6 | 7 | 0 | 0 | 4 | 3 | 0 | 0.0 % | 0.0 % | no |
 | P48 T-COMPORTAMIENTO-NUCLEO | 7 | 21 | 0 | 0 | 21 | 0 | 0 | 0.0 % | 0.0 % | parcial |
 | P49 T-ADAPTADOR-CLASICO | 7 | 19 | 0 | 0 | 19 | 0 | 0 | 0.0 % | 0.0 % | parcial |
@@ -114,7 +114,7 @@ Orden por (done + ½·partial) / filas. Entre las atrasadas hay empates en 0 %: 
 
 **5 más avanzadas:** P77 UTIL-FRONTERAS (3 done, 0 partial de 3), P05 UTIL-GLOB (1 done, 0 partial de 1), P65 UTIL-HASHCODE (1 done, 0 partial de 1), P66 UTIL-PEKKOVERSION (1 done, 0 partial de 1), P67 UTIL-VERSION (1 done, 0 partial de 1)
 
-**5 más atrasadas:** P55 T-SUPERVISION (31 filas), P50 T-SISTEMA-TIPADO (25 filas), P45 TK-API (22 filas), P48 T-COMPORTAMIENTO-NUCLEO (21 filas), P53 T-INTERCEPTORES-TIMERS-STASH (21 filas). Unidades en 0 %: 34 de 75.
+**5 más atrasadas:** P55 T-SUPERVISION (31 filas), P50 T-SISTEMA-TIPADO (25 filas), P45 TK-API (22 filas), P48 T-COMPORTAMIENTO-NUCLEO (21 filas), P53 T-INTERCEPTORES-TIMERS-STASH (21 filas). Unidades en 0 %: 33 de 75.
 
 ## Por área del inventario y comparación aserción por aserción
 
@@ -132,7 +132,7 @@ Un área figura como comparada cuando se contrastaron las aserciones de cada una
 | AC-EXT | 5 | 0 | 0 | 5 | 0 | 0 | 0.0 % | 0.0 % | no |
 | AC-FSM | 11 | 0 | 0 | 11 | 0 | 0 | 0.0 % | 0.0 % | no |
 | AC-IO | 35 | 0 | 2 | 33 | 0 | 0 | 0.0 % | 5.7 % | no |
-| AC-JAPI | 21 | 0 | 0 | 17 | 4 | 0 | 0.0 % | 0.0 % | no |
+| AC-JAPI | 21 | 0 | 1 | 16 | 4 | 0 | 0.0 % | 4.8 % | no |
 | AC-MBX | 23 | 2 | 10 | 11 | 0 | 0 | 8.7 % | 52.2 % | sí |
 | AC-PATH | 16 | 13 | 3 | 0 | 0 | 0 | 81.2 % | 100.0 % | sí |
 | AC-REF | 32 | 4 | 14 | 14 | 0 | 0 | 12.5 % | 56.2 % | sí |
@@ -185,8 +185,8 @@ Cada fila del inventario figura en exactamente una categoría; las excluidas est
 | Done sin implementación propia: eliminado en 2.0.0 | 4 | 0 | 4 |
 | Done sin implementación propia: equivalencia documentada | 3 | 0 | 3 |
 | Retiradas en upstream (no cuentan como done) | 6 | 0 | 6 |
-| Parciales | 140 | 0 | 140 |
-| Pendientes | 270 | 260 | 530 |
+| Parciales | 141 | 0 | 141 |
+| Pendientes | 269 | 260 | 529 |
 | Excluidas por el Owner (no aplicables) | 5 | 0 | 5 |
 
 ## Filas done sin implementación propia
@@ -200,7 +200,7 @@ Cerradas por decisión del Owner (la nota de la fila la cita). **Están incluida
 
 ## Filas con nota «revisar contra 2.0.0»
 
-539 filas (52 done, 95 partial, 386 pending, 6 removed_upstream): su texto citado cambió entre 1.7.1 y 2.0.0 (ver `docs/inventory/pekko-2.0.0-reanchor.md`). Se revisan cuando un slice toma su unidad; su estado no se tocó al reanclar.
+539 filas (52 done, 96 partial, 385 pending, 6 removed_upstream): su texto citado cambió entre 1.7.1 y 2.0.0 (ver `docs/inventory/pekko-2.0.0-reanchor.md`). Se revisan cuando un slice toma su unidad; su estado no se tocó al reanclar.
 
 ## Casos grabados y filas que cubren
 
