@@ -51,8 +51,9 @@ any other declaration over a class the runtime knows.
 
 Known limit: a sweep of `java.*`, `scala.*` and `org.apache.pekko.*` found 37 fatal classes. The 10 that `FATAL` does not
 name are compiler output, not API (`NonLocalReturnControl$mc?$sp`, 9; `JavaCollectionWrappers$$anon$7`, 1): given by name
-alone, without superclasses, they read as non-fatal. This is the unknown-class representation of Q-SUP-1(d):
-`Exception` by default, hierarchies declared explicitly, no general emulation of Java's exception system.
+alone, without superclasses, they read as non-fatal. **Unresolved:** Q-SUP-1(d) ratifies, for deciders, `Exception` by
+default, declared hierarchies and no general emulation of Java's exceptions; whether that covers `isFatal` is not
+decided. AC-JAPI-005.3 stays partial.
 
 `sneakyThrow` (`Throwables.scala:60`) is `actor::fault::throw`: it unwinds with the given `Throwable`, and its `-> !`
 fits any result type. Payload tests: `event/logging/tests.rs`, `tests/classic_watch_with_typed.rs`.
