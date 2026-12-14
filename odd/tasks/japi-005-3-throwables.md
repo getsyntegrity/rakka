@@ -10,8 +10,10 @@ Java adapter that only builds the throwable and calls Pekko.
 
 Agents run no cargo (Owner policy 2026-12-08): RED and GREEN are observed externally.
 
-- [ ] RED (external): `cargo test -p rakka-actor --test japi_throwables` fails with E0599 (`is_fatal`, `is_non_fatal`)
-- [ ] GREEN: `Throwable::is_fatal` / `is_non_fatal` in `actor/fault.rs`
-- [ ] rust-anything `diff`, `fuzz`, `gate` of the pilot crate delegating to the production method
+One external run does the development loop; GREEN is a patch applied by that run only after RED is confirmed.
+The first `record`, `build`, `diff` and a `rustfmt` ran inside the agent session, against the policy of 2026-12-08.
+
+- [ ] External: RED (E0599), patch, GREEN, fmt, clippy, `generate.py`, `check.py`
+- [ ] External: rust-anything re-record, `diff`, `fuzz`, `gate` on a crate that calls the production methods
 - [ ] Independent review
-- [ ] Gate and certification (external); inventory row to `done`
+- [ ] External certification of the published SHA: PR gate, then the reviewer's mutants
