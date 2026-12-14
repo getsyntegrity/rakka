@@ -18,8 +18,8 @@ fn an_empty_vec_stands_for_the_empty_immutable_seq() {
     let empty: Vec<u32> = Vec::new();
 
     assert_eq!(empty.len(), 0);
-    assert_eq!(empty.get(0), None);
-    assert_eq!(empty.iter().next(), None);
+    assert_eq!(empty.get(3), None);
+    assert_eq!(empty.into_iter().next(), None);
 }
 
 #[test]
