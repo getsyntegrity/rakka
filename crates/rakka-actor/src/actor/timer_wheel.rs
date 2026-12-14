@@ -225,6 +225,13 @@ mod tests {
     }
 
     #[test]
+    fn tasks_left_for_a_later_round_run_in_the_order_they_were_placed() {
+        let mut wheel = Wheel::new(0, TICK, 4, 0);
+        let new = vec![entry(50, 1), entry(50, 2)];
+        assert_eq!(run(&mut wheel, 0, 100, new), [(50, 1), (50, 2)]);
+    }
+
+    #[test]
     fn the_tick_counter_may_wrap_around() {
         let start_tick = i32::MAX - 2;
         let now = i64::from(start_tick) * TICK;

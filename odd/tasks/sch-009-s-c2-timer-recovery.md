@@ -42,8 +42,21 @@ The wheel test comes unchanged from the joint RED `a4311a15` (never observed ext
       `7c7dd712bd9c48f766d71ae72bdec15f1cf6abc7e44cd6e12bf9f0535cfba5ef`
 - [x] GREEN written (Owner's authorization of 2026-12-14): `advance` hands out one task, `set_aside`, `closed` read after
       the bucket. Assertions unchanged; `next_due` reduced to `wheel.advance()`
-- [ ] External GREEN certification
-- [ ] Independent review
+- [x] External GREEN certification of `9d48f872`: `GREEN_CONFIRMED`; `SHA256SUMS`
+      `1deea77fe9078105f0aa3f7eded3cb541931355e84b1f3cd5d048e61fdaf4db6`
+- [x] Independent review of `9d48f872`: `REQUEST CHANGES` (P2-1, order of `set_aside` untested); findings accepted by the
+      Owner, who authorized correction R1
+- [x] R1: `tasks_left_for_a_later_round_run_in_the_order_they_were_placed`, a positive control of existing behaviour (not a
+      RED, not yet run); production code identical to `9d48f872`
+- [ ] PR gate `APPROVED` for the final SHA (CA-7 waits for it)
+- [ ] Mutant campaign `PASS` for the final SHA (the review's nine)
+
+Pending external verification: `scheduler.rs` went from 4 of 343 uncovered lines (base) to 5 of 344 (`9d48f872`). The
+saved coverage log has only per-file totals, so the extra line is not identified.
+
+Implementation difference: the `VecDeque`s of the buckets and `set_aside` keep their peak capacity (`swap` moves it between
+them). The base allocated the kept entries anew on each visit, and Pekko's `TaskQueue` is a linked `AbstractNodeQueue`
+(`LightArrayRevolverScheduler.scala:382`). Memory only; no behaviour differs.
 
 CA-2 and CA-3 are not met by this slice; no inventory row changes. `rust-anything` 5.2.0 does not analyse Rust or
 Scala sources: both were read directly.
