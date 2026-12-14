@@ -53,3 +53,26 @@ fn a_class_declared_under_a_fatal_one_is_fatal() {
     let declared = of("com.example.Broken").with_superclasses(["java.lang.LinkageError"]);
     assert!(declared.is_fatal());
 }
+
+/// Real JVM instances and Pekko's verdicts on them: class, supertypes, cause, `isFatal`, `isNonFatal`. Recorded by the
+/// pilot's `ThrowableShapes.java`; never edited by hand.
+const SHAPES: &str = include_str!("oracle/japi-throwables-shapes.tsv");
+
+#[test]
+fn every_jvm_shape_is_classified_as_pekko_classified_it() {
+    let mut cases = 0;
+    for line in SHAPES.lines() {
+        let [class, supertypes, cause, fatal, non_fatal] = line.split('\t').collect::<Vec<_>>()[..]
+        else {
+            panic!("{line}")
+        };
+        let mut thrown = of(class).with_superclasses(supertypes.split(','));
+        if cause != "-" {
+            thrown = thrown.with_cause(of(cause));
+        }
+        assert_eq!(thrown.is_fatal().to_string(), fatal, "{line}");
+        assert_eq!(thrown.is_non_fatal().to_string(), non_fatal, "{line}");
+        cases += 1;
+    }
+    assert_eq!(cases, 14);
+}

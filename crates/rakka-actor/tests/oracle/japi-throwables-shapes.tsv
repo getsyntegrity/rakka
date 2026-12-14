@@ -1,0 +1,14 @@
+ThrowableShapes$UserControl	scala.util.control.ControlThrowable,java.lang.Throwable	-	true	false
+ThrowableShapes$StackTraceFree	java.lang.RuntimeException,java.lang.Exception,java.lang.Throwable,scala.util.control.NoStackTrace	-	false	true
+ThrowableShapes$UserVirtualMachineError	java.lang.VirtualMachineError,java.lang.Error,java.lang.Throwable	-	true	false
+ThrowableShapes$UserOutOfMemory	java.lang.OutOfMemoryError,java.lang.VirtualMachineError,java.lang.Error,java.lang.Throwable	-	true	false
+ThrowableShapes$UserLinkageError	java.lang.LinkageError,java.lang.Error,java.lang.Throwable	-	true	false
+ThrowableShapes$UserThreadDeath	java.lang.ThreadDeath,java.lang.Error,java.lang.Throwable	-	true	false
+ThrowableShapes$UserInterrupted	java.lang.InterruptedException,java.lang.Exception,java.lang.Throwable	-	true	false
+ThrowableShapes$UserError	java.lang.Error,java.lang.Throwable	-	false	true
+ThrowableShapes$UserAssertion	java.lang.AssertionError,java.lang.Error,java.lang.Throwable	-	false	true
+java.lang.RuntimeException	java.lang.Exception,java.lang.Throwable	java.lang.StackOverflowError	false	true
+java.io.IOError	java.lang.Error,java.lang.Throwable	-	false	true
+java.util.ServiceConfigurationError	java.lang.Error,java.lang.Throwable	-	false	true
+java.lang.annotation.AnnotationFormatError	java.lang.Error,java.lang.Throwable	-	false	true
+scala.NotImplementedError	java.lang.Error,java.lang.Throwable	-	false	true
