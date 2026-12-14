@@ -60,3 +60,11 @@ them). The base allocated the kept entries anew on each visit, and Pekko's `Task
 
 CA-2 and CA-3 are not met by this slice; no inventory row changes. `rust-anything` 5.2.0 does not analyse Rust or
 Scala sources: both were read directly.
+
+## S-C2-A2 — failure during close (RED)
+
+Base `59067d9b`, branch `slice/sch-009-s-c2-a-recovery`. Contract `S-C2-A-PARTITION-CONTRACT.md` sections 3 and 5.
+The four tests are the `scheduler_tests.rs` half of the joint RED `a4311a15`, unchanged (patch-id `d2a7480a`).
+
+- [ ] External RED certification of this commit
+- [ ] P11 decided by the Owner (needed before GREEN)
