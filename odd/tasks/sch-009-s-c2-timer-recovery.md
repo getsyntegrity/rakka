@@ -38,8 +38,12 @@ Base `11b2317c`, branch `slice/sch-009-s-c2-a1-wheel`. Contract `S-C2-A-PARTITIO
 The wheel test comes unchanged from the joint RED `a4311a15` (never observed externally).
 
 - [x] RED in `timer_wheel.rs`; control I1 in `scheduler_tests.rs` (not a RED: passes before and after GREEN)
-- [ ] External RED certification
-- [ ] GREEN (needs its own authorization)
+- [x] External RED certification of `22424a8a`: `RED_CONFIRMED`, I1 passed; `SHA256SUMS`
+      `7c7dd712bd9c48f766d71ae72bdec15f1cf6abc7e44cd6e12bf9f0535cfba5ef`
+- [x] GREEN written (Owner's authorization of 2026-12-14): `advance` hands out one task, `set_aside`, `closed` read after
+      the bucket. Assertions unchanged; `next_due` reduced to `wheel.advance()`
+- [ ] External GREEN certification
+- [ ] Independent review
 
 CA-2 and CA-3 are not met by this slice; no inventory row changes. `rust-anything` 5.2.0 does not analyse Rust or
 Scala sources: both were read directly.
