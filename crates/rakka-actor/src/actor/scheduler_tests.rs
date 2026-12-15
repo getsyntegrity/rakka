@@ -1946,7 +1946,9 @@ fn a_non_fatal_failure_of_a_subscriber_does_not_change_the_hand_over() {
                 Err(TryRecvError::Empty),
                 "{report}: exactly one report"
             );
-            terminated.expect("the system terminates within the bound");
+            terminated
+                .expect("the system terminates within the bound")
+                .expect("the system terminates successfully");
         }
     }
 }
