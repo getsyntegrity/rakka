@@ -1933,10 +1933,14 @@ struct FailsOnTimerFailureQueue(FailsOnTimerFailure, Box<dyn MessageQueue>);
 
 impl MessageQueue for FailsOnTimerFailureQueue {
     fn enqueue(&self, receiver: &ActorRef, envelope: Envelope) -> bool {
-        let l1 = envelope.message.downcast_ref::<ErrorEvent>().is_some_and(|event| {
-            event.log_source.starts_with("org.apache.pekko.actor.ActorSystemImpl")
-                && event.message.as_deref() == Some("exception on LARS\u{2019} timer thread")
+        let event = envelope.message.downcast_ref::<ErrorEvent>();
+        let from_the_system = event.is_some_and(|e| {
+            e.log_source
+                .starts_with("org.apache.pekko.actor.ActorSystemImpl")
         });
+        let timer_thread_message = Some("exception on LARS\u{2019} timer thread");
+        let l1 =
+            from_the_system && event.is_some_and(|e| e.message.as_deref() == timer_thread_message);
         if l1 {
             self.0.attempts.fetch_add(1, Ordering::SeqCst);
             throw(self.0.thrown.clone());
@@ -1995,6 +1999,8 @@ fn compare_with_a_failing_queue(id: &str, thrown: Throwable) {
             event.message.as_deref().unwrap_or("null"),
         );
     }
+    let terminated = system.terminate().wait(WAIT);
+    assert!(matches!(terminated, Some(Ok(_))), "{terminated:?}");
     let (compared, _) = golden(id).split_once(" | evidence: ").unwrap();
     let expected = compared
         .replace("(recovery)", "(manual)")

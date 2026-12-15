@@ -444,7 +444,7 @@ final class SchedulerOracle {
     final java.util.concurrent.atomic.AtomicInteger failedEnqueues = new java.util.concurrent.atomic.AtomicInteger();
     final List<org.apache.pekko.event.Logging.Error> dispatch = Collections.synchronizedList(new ArrayList<>());
 
-    void subscribeThrower(Throwable fails) throws Exception {
+    void subscribeThrowerActor(Throwable fails) throws Exception {
       enqueueFails = fails;
       throwerOf = this;
       ActorRef thrower = sys.actorOf(Props.create(Thrower.class, Thrower::new).withMailbox("thrower-mailbox"), "thrower");
@@ -466,7 +466,6 @@ final class SchedulerOracle {
 
     /** With {@code beforeRefusing}, the second thread runs it in {@code start()} and then fails to start. */
     void start(ActorSystem sys, String overrides, java.util.function.Consumer<Recovery> beforeRefusing) throws InterruptedException {
-      this.sys = sys;
       ThreadFactory numbered = body -> {
         int number = threads.size() + 1;
         Thread thread = new Thread(body, String.valueOf(number)) {
@@ -656,6 +655,7 @@ final class SchedulerOracle {
       ActorRef observer = sys.actorOf(Props.create(RecoveryObserver.class, () -> new RecoveryObserver(recovery)), "observer");
       sys.eventStream().subscribe(observer, org.apache.pekko.event.Logging.Error.class);
       sys.eventStream().subscribe(observer, org.apache.pekko.event.Logging.Info.class);
+      recovery.sys = sys;
       recovery.start(sys, overrides, beforeRefusing);
       String contract = script.play(recovery);
       return contract + recovery.report(sys);
@@ -707,7 +707,7 @@ final class SchedulerOracle {
   }
 
   static String failsOnceClosingWithAThrower(Recovery r, Throwable fails) throws Exception {
-    r.subscribeThrower(fails);
+    r.subscribeThrowerActor(fails);
     String pending = failsOnceClosing(r);
     return pending + "enqueued L1=" + r.failedEnqueues.get() + " | ";
   }

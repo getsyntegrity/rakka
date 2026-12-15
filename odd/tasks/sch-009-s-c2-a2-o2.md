@@ -25,7 +25,8 @@ the recursion guard of that report, or the order between `L1` and the report as 
 only normalizations are `pekko://recovery/` to `pekko://subscriber/` and `(recovery)` to `(manual)`.
 
 `InterruptedException`: Pekko also sets the interrupt flag of the timer thread; Rakka has no such flag. Nothing in the
-compared line observes it.
+compared line observes it. This is the thread re-interruption adaptation of Q-CELL-2 (extended to the scheduler
+termination path by the Owner, 2026-12-12); it changes no observable failure semantics. Q-CELL-14 stays proposed.
 
 Uncaught failures: Rakka has no handler, so there is nothing to record. The difference stays open (AC-SCH-015 /
 AC-SYS-015).
@@ -35,3 +36,9 @@ AC-SYS-015).
 Nothing was compiled, formatted, tested or run. The new test and the Java cases have never executed; no golden line
 exists yet and none is written by hand. No RED is claimed: the comparisons are characterisation of code already in A2,
 and the control with the production of `3d0be04a` is external. No inventory row changes.
+
+## Integration with O-1
+
+Both slices touch `SchedulerOracle.java`, `scheduler_tests.rs`, `scheduler_cases.rs`, `oracle-ids/scheduler.txt` and the golden.
+Conflicts are resolved by union only, in the id order `05, 06, 07, 10, 08, 09`; no line of either side is dropped or edited.
+After the union `SCH-TR-01..10` are recorded again three times and both controls run again (contract section 7).
