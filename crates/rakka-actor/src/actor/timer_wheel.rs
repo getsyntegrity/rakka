@@ -159,6 +159,11 @@ impl<T> Wheel<T> {
     pub(crate) fn clear(&mut self) -> Vec<Entry<T>> {
         self.buckets.iter_mut().flat_map(std::mem::take).collect()
     }
+
+    /// What `clear` leaves behind, for its owner to release.
+    pub(crate) fn take_set_aside(&mut self) -> Vec<Entry<T>> {
+        std::mem::take(&mut self.set_aside).into()
+    }
 }
 
 #[cfg(test)]
