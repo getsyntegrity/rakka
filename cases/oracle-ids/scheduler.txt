@@ -35,3 +35,5 @@ SCH-TR-02 a timer thread that fails once close has begun hands over what is pend
 SCH-TR-03 a replacement thread that cannot start shuts the scheduler down and nothing pending runs
 SCH-TR-04 a close that begins while the replacement thread is refused times out
 SCH-CA-01 Cancellable.alreadyCancelled is cancelled, and cancelling it never succeeds
+SCH-TR-08 a subscriber whose queue fails to take the timer failure does not change the hand-over
+SCH-TR-09 a subscriber whose queue is interrupted taking the timer failure does not change the hand-over

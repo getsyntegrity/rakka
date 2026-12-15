@@ -438,6 +438,21 @@ final class SchedulerOracle {
     final List<String> expired = Collections.synchronizedList(new ArrayList<>());
     LightArrayRevolverScheduler scheduler;
     boolean closed;
+    ActorSystem sys;
+    /** What the queue of {@code thrower} throws when handed the timer failure; {@code null} without a {@code thrower}. */
+    Throwable enqueueFails;
+    final java.util.concurrent.atomic.AtomicInteger failedEnqueues = new java.util.concurrent.atomic.AtomicInteger();
+    final List<org.apache.pekko.event.Logging.Error> dispatch = Collections.synchronizedList(new ArrayList<>());
+
+    void subscribeThrower(Throwable fails) throws Exception {
+      enqueueFails = fails;
+      throwerOf = this;
+      ActorRef thrower = sys.actorOf(Props.create(Thrower.class, Thrower::new).withMailbox("thrower-mailbox"), "thrower");
+      // answered once the actor runs: Identify goes through the queue, which takes it
+      org.apache.pekko.pattern.Patterns.ask(thrower, new Identify(1), java.time.Duration.ofSeconds(10))
+          .toCompletableFuture().get(10, TimeUnit.SECONDS);
+      sys.eventStream().subscribe(thrower, org.apache.pekko.event.Logging.Error.class);
+    }
 
     void await(CountDownLatch latch, String what) {
       try { if (latch.await(10, TimeUnit.SECONDS)) return; } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
@@ -451,6 +466,7 @@ final class SchedulerOracle {
 
     /** With {@code beforeRefusing}, the second thread runs it in {@code start()} and then fails to start. */
     void start(ActorSystem sys, String overrides, java.util.function.Consumer<Recovery> beforeRefusing) throws InterruptedException {
+      this.sys = sys;
       ThreadFactory numbered = body -> {
         int number = threads.size() + 1;
         Thread thread = new Thread(body, String.valueOf(number)) {
@@ -564,9 +580,53 @@ final class SchedulerOracle {
               .append(" sameInstance=").append(thrown.contains(e.cause())).append(']');
         }
       }
+      if (enqueueFails != null) {
+        synchronized (dispatch) {
+          sb.append(" | dispatch=").append(dispatch.size());
+          for (org.apache.pekko.event.Logging.Error e : dispatch) {
+            sb.append(" [source=").append(e.logSource()).append(" message=").append(e.message())
+                .append(" cause=").append(describe(e.cause())).append(" causeOfCause=").append(describe(e.cause().getCause())).append(']');
+          }
+        }
+      }
       return sb.append(" | evidence: infos=").append(infos.get()).append(" threads=").append(threads.size())
           .append(" uncaught=").append(uncaught.values()).toString();
     }
+  }
+
+  /** The case whose {@code thrower} is being created. The cases run one after another. */
+  static volatile Recovery throwerOf;
+
+  /** A FIFO queue that throws only when handed the timer failure, and counts those attempts. */
+  static final class ThrowerQueue implements org.apache.pekko.dispatch.MessageQueue {
+    final ConcurrentLinkedQueue<org.apache.pekko.dispatch.Envelope> queued = new ConcurrentLinkedQueue<>();
+    final Recovery recovery = throwerOf;
+    @Override public void enqueue(ActorRef receiver, org.apache.pekko.dispatch.Envelope envelope) {
+      if (envelope.message() instanceof org.apache.pekko.event.Logging.Error e
+          && e.logSource().startsWith("org.apache.pekko.actor.ActorSystemImpl")
+          && ("exception on LARS" + (char) 0x2019 + " timer thread").equals(e.message())) {
+        recovery.failedEnqueues.incrementAndGet();
+        SchedulerOracle.<RuntimeException>thrown(recovery.enqueueFails);
+      }
+      queued.add(envelope);
+    }
+    @Override public org.apache.pekko.dispatch.Envelope dequeue() { return queued.poll(); }
+    @Override public int numberOfMessages() { return queued.size(); }
+    @Override public boolean hasMessages() { return !queued.isEmpty(); }
+    @Override public void cleanUp(ActorRef owner, org.apache.pekko.dispatch.MessageQueue deadLetters) {
+      for (org.apache.pekko.dispatch.Envelope e; (e = queued.poll()) != null; ) deadLetters.enqueue(owner, e);
+    }
+  }
+
+  public static final class ThrowerType implements org.apache.pekko.dispatch.MailboxType {
+    public ThrowerType(ActorSystem.Settings settings, com.typesafe.config.Config config) {}
+    @Override public org.apache.pekko.dispatch.MessageQueue create(scala.Option<ActorRef> owner, scala.Option<ActorSystem> system) {
+      return new ThrowerQueue();
+    }
+  }
+
+  static final class Thrower extends AbstractActor {
+    @Override public Receive createReceive() { return receiveBuilder().matchAny(m -> {}).build(); }
   }
 
   static final class RecoveryObserver extends AbstractActor {
@@ -576,6 +636,7 @@ final class SchedulerOracle {
       return receiveBuilder().match(org.apache.pekko.event.Logging.Error.class, e -> {
         if (e.logSource().startsWith("org.apache.pekko.actor.ActorSystemImpl")) recovery.errors.add(e);
         else if ("recovery-sentinel".equals(e.logSource())) recovery.sentinel.countDown();
+        else if (e.logSource().endsWith("/user/thrower")) recovery.dispatch.add(e);
       }).match(org.apache.pekko.event.Logging.Info.class, e -> {
         if ("starting new LARS thread".equals(e.message())) recovery.infos.incrementAndGet();
       }).build();
@@ -590,7 +651,8 @@ final class SchedulerOracle {
     ActorSystem sys = null;
     Recovery recovery = new Recovery();
     try {
-      sys = ActorSystem.create("recovery", ConfigFactory.parseString("pekko.loglevel = INFO\npekko.stdout-loglevel = OFF\npekko.log-dead-letters = off\npekko.use-slf4j = off"));
+      sys = ActorSystem.create("recovery", ConfigFactory.parseString("pekko.loglevel = INFO\npekko.stdout-loglevel = OFF\npekko.log-dead-letters = off\npekko.use-slf4j = off"
+          + "\nthrower-mailbox.mailbox-type = \"pilot.SchedulerOracle$ThrowerType\""));
       ActorRef observer = sys.actorOf(Props.create(RecoveryObserver.class, () -> new RecoveryObserver(recovery)), "observer");
       sys.eventStream().subscribe(observer, org.apache.pekko.event.Logging.Error.class);
       sys.eventStream().subscribe(observer, org.apache.pekko.event.Logging.Info.class);
@@ -642,6 +704,12 @@ final class SchedulerOracle {
     Collections.sort(ranOnClose);
     return "ranOnClose=" + ranOnClose + " onTheCaller=" + r.ranOn.equals(Set.of(Thread.currentThread())) + " close=" + close
         + " | " + Recovery.handle("P", p) + " | " + Recovery.handle("O", o) + " | ";
+  }
+
+  static String failsOnceClosingWithAThrower(Recovery r, Throwable fails) throws Exception {
+    r.subscribeThrower(fails);
+    String pending = failsOnceClosing(r);
+    return pending + "enqueued L1=" + r.failedEnqueues.get() + " | ";
   }
 
   static String replacementRefused(Recovery r) throws Exception {
@@ -906,5 +974,9 @@ final class SchedulerOracle {
       Cancellable c = Cancellable$.MODULE$.alreadyCancelled();
       return "isCancelled=" + c.isCancelled() + " " + state(c);
     });
+    run("SCH-TR-08 a subscriber whose queue fails to take the timer failure does not change the hand-over",
+        () -> recover("", null, r -> failsOnceClosingWithAThrower(r, new RuntimeException("enqueue fails"))));
+    run("SCH-TR-09 a subscriber whose queue is interrupted taking the timer failure does not change the hand-over",
+        () -> recover("", null, r -> failsOnceClosingWithAThrower(r, new InterruptedException("stop"))));
   }
 }
