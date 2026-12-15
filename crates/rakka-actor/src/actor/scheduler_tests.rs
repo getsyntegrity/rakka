@@ -1711,9 +1711,11 @@ struct FailedClose {
     left: [Cancellable; 2],
 }
 
+type Runs = Arc<Mutex<Vec<(&'static str, Option<String>)>>>;
+
 /// `K1` ends the timer thread once `close()` has begun, with a task in each place `clearAll` may or may not look at.
 fn fail_once_close_has_begun(fixture: &Fixture) -> FailedClose {
-    let runs: Arc<Mutex<Vec<(&str, Option<String>)>>> = Arc::default();
+    let runs: Runs = Arc::default();
     let recorded = |name: &'static str, on_close: bool| {
         let seen = runs.clone();
         let body = move || seen.lock().unwrap().push((name, thread_name()));
