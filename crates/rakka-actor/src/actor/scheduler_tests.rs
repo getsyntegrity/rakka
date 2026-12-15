@@ -1869,35 +1869,69 @@ impl MailboxType for RefusingQueue {
     }
 }
 
+/// Hands each `ErrorEvent` it receives to the test over a channel, so that the test waits for the report instead of polling.
+struct ReportedEvents(ActorPath, Mutex<Sender<ErrorEvent>>);
+
+impl InternalActorRef for ReportedEvents {
+    fn path(&self) -> &ActorPath {
+        &self.0
+    }
+    fn tell(&self, msg: AnyMessage, _sender: Option<ActorRef>) {
+        if let Some(event) = msg.downcast_ref::<ErrorEvent>() {
+            self.1.lock().unwrap().send(event.clone()).ok();
+        }
+    }
+    fn send_system(&self, _msg: SystemMessage) {}
+    fn stop(&self) {}
+    fn is_terminated(&self) -> bool {
+        false
+    }
+}
+
 #[test]
 fn a_non_fatal_failure_of_a_subscriber_does_not_change_the_hand_over() {
     // `Dispatch.scala:136-148`: the cell of the subscriber absorbs it. Upstream source evidence: no golden covers it.
-    let cases = [
+    // The report is published on the subscriber's own turn, after `L1` is handed over to its cell: `pre_start` does not
+    // show that the reference was pointed (`RepointableActorRef.scala:112-135`), so the test waits for the report itself.
+    let failures = [
         (None, "swallowing exception during message send"),
         (Some(interruption()), "interrupted during message send"),
     ];
-    for (thrown, report) in cases {
-        let fixture = Fixture::new(0, 0, 4);
-        let system = ActorSystem::create("subscriber").unwrap();
-        let path = ActorPath::root(Address::local("pekko", "subscriber"));
-        let reports = Arc::new(ErrorEvents(path, Mutex::default(), None));
-        let events = system.event_stream();
-        events.subscribe(&ActorRef(reports.clone()), Channel::Error);
-        // the subscriber is still unstarted when `L1` is published: the guardian has not pointed its reference yet
-        let gate = StartGate::closed();
-        let _opens_at_the_end = OpensOnDrop(gate.clone());
-        let queue = RefusingQueue(thrown, Some(gate));
-        let props = Props::new(|| Forward(Mutex::new(channel().0))).with_mailbox(queue);
-        let subscriber = system.actor_of(props).unwrap();
-        fixture.events.subscribe(&subscriber, Channel::Error);
-        let failed = fail_once_close_has_begun(&fixture);
-        let handed_over = (failed.closed, failed.ran);
-        assert_eq!(handed_over, (Ok(()), vec!["F", "Q", "R"]), "{report}");
-        // positive control: without it the test would pass with a queue that never failed
-        let said = reports.1.lock().unwrap().clone();
-        assert_eq!(said.len(), 1, "{said:?}");
-        assert_eq!(said[0].message.as_deref(), Some(report));
-        let _ = system.terminate().wait(WAIT);
+    for (thrown, report) in failures {
+        for gated in [true, false] {
+            let fixture = Fixture::new(0, 0, 4);
+            let system = ActorSystem::create("subscriber").unwrap();
+            let path = ActorPath::root(Address::local("pekko", "subscriber"));
+            let (reported_tx, reported) = channel();
+            let reports = Arc::new(ReportedEvents(path, Mutex::new(reported_tx)));
+            system.event_stream().subscribe(&ActorRef(reports), Channel::Error);
+            // gated: the subscriber is still unstarted when `L1` is published, the guardian has not pointed its reference
+            let gate = StartGate::closed();
+            let _opens_at_the_end = OpensOnDrop(gate.clone());
+            let queue = RefusingQueue(thrown.clone(), Some(gate.clone()));
+            let props = Props::new(|| Forward(Mutex::new(channel().0))).with_mailbox(queue);
+            let subscriber = system.actor_of(props).unwrap();
+            if !gated {
+                gate.open();
+            }
+            fixture.events.subscribe(&subscriber, Channel::Error);
+            let failed = fail_once_close_has_begun(&fixture);
+            let handed_over = (failed.closed, failed.ran);
+            assert_eq!(handed_over, (Ok(()), vec!["F", "Q", "R"]), "{report} gated={gated}");
+            if gated {
+                let before_opening = reported.try_recv().map(|event| event.message);
+                assert_eq!(before_opening, Err(TryRecvError::Empty), "{report}: no report while unstarted");
+                gate.open();
+            }
+            // positive control: without it the test would pass with a queue that never failed
+            let said = reported.recv_timeout(WAIT).expect("the subscriber reports its failure");
+            assert_eq!(said.message.as_deref(), Some(report), "gated={gated}");
+            let terminated = system.terminate().wait(WAIT);
+            // the sender is held by the event stream, so an empty channel is "no second report", not a disconnection
+            let after_termination = reported.try_recv().map(|event| event.message);
+            assert_eq!(after_termination, Err(TryRecvError::Empty), "{report}: exactly one report");
+            terminated.expect("the system terminates within the bound");
+        }
     }
 }
 
