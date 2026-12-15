@@ -1904,7 +1904,9 @@ fn a_non_fatal_failure_of_a_subscriber_does_not_change_the_hand_over() {
             let path = ActorPath::root(Address::local("pekko", "subscriber"));
             let (reported_tx, reported) = channel();
             let reports = Arc::new(ReportedEvents(path, Mutex::new(reported_tx)));
-            system.event_stream().subscribe(&ActorRef(reports), Channel::Error);
+            system
+                .event_stream()
+                .subscribe(&ActorRef(reports), Channel::Error);
             // gated: the subscriber is still unstarted when `L1` is published, the guardian has not pointed its reference
             let gate = StartGate::closed();
             let _opens_at_the_end = OpensOnDrop(gate.clone());
@@ -1917,19 +1919,33 @@ fn a_non_fatal_failure_of_a_subscriber_does_not_change_the_hand_over() {
             fixture.events.subscribe(&subscriber, Channel::Error);
             let failed = fail_once_close_has_begun(&fixture);
             let handed_over = (failed.closed, failed.ran);
-            assert_eq!(handed_over, (Ok(()), vec!["F", "Q", "R"]), "{report} gated={gated}");
+            assert_eq!(
+                handed_over,
+                (Ok(()), vec!["F", "Q", "R"]),
+                "{report} gated={gated}"
+            );
             if gated {
                 let before_opening = reported.try_recv().map(|event| event.message);
-                assert_eq!(before_opening, Err(TryRecvError::Empty), "{report}: no report while unstarted");
+                assert_eq!(
+                    before_opening,
+                    Err(TryRecvError::Empty),
+                    "{report}: no report while unstarted"
+                );
                 gate.open();
             }
             // positive control: without it the test would pass with a queue that never failed
-            let said = reported.recv_timeout(WAIT).expect("the subscriber reports its failure");
+            let said = reported
+                .recv_timeout(WAIT)
+                .expect("the subscriber reports its failure");
             assert_eq!(said.message.as_deref(), Some(report), "gated={gated}");
             let terminated = system.terminate().wait(WAIT);
             // the sender is held by the event stream, so an empty channel is "no second report", not a disconnection
             let after_termination = reported.try_recv().map(|event| event.message);
-            assert_eq!(after_termination, Err(TryRecvError::Empty), "{report}: exactly one report");
+            assert_eq!(
+                after_termination,
+                Err(TryRecvError::Empty),
+                "{report}: exactly one report"
+            );
             terminated.expect("the system terminates within the bound");
         }
     }
