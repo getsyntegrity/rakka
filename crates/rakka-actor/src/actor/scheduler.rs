@@ -1,7 +1,7 @@
 // Derived from Apache Pekko 2.0.0 actor/src/main/scala/org/apache/pekko/actor/Scheduler.scala, actor/src/main/scala/org/apache/pekko/actor/LightArrayRevolverScheduler.scala and actor/src/main/scala/org/apache/pekko/actor/ActorSystem.scala (Apache-2.0).
 //! `system.scheduler`: scheduling of messages, once, with a fixed delay or at a fixed rate, on the revolving wheel driven by
 //! one thread per actor system. Not here yet: tasks that are not messages (`Runnable`, `SchedulerTask`, `TaskRunOnClose`), a
-//! pluggable implementation and the recovery of the timer thread.
+//! pluggable implementation and the replacement of a failed timer thread.
 //!
 //! Q-SCH-1 (a): the timer thread takes its time from the system's `Clock` (`NanoClock` in production) and waits through a
 //! `Waiter` ([`TimerHooks`]). Both seams are internal: replacing the scheduler from outside the crate is AC-SCH-010.
@@ -308,12 +308,44 @@ impl Scheduler {
         let (clock, tick_nanos) = (hooks.clock.clone(), hooks.tick_nanos);
         let shutdown_timeout = hooks.shutdown_timeout;
         let stopped = Promise::new();
-        let stopping = Stopping(stopped.clone());
+        let log_source = format!("{SYSTEM_CLASS}({system_name})");
+        let (done, log, source) = (stopped.clone(), events.clone(), log_source.clone());
+        let mut wheel = Wheel::new(
+            hooks.clock.current_time(),
+            hooks.tick_nanos,
+            hooks.ticks_per_wheel,
+            hooks.start_tick,
+        );
         let thread = thread::Builder::new()
             .name(format!("{system_name}-scheduler-1"))
             .spawn(move || {
-                let _stopping = stopping;
-                Pending(run_timer(&timer_queue, &timer_dispatcher, &hooks))
+                let ran = catch_unwind(AssertUnwindSafe(|| {
+                    run_timer(&mut wheel, &timer_queue, &timer_dispatcher, &hooks)
+                }));
+                if let Err(panic) = ran {
+                    let cause = throwable_of(panic);
+                    let published = catch_unwind(AssertUnwindSafe(|| {
+                        publish_timer_failure(&log, source, cause)
+                    }));
+                    // `log.error` has no `try` (`LightArrayRevolverScheduler.scala:310-311`): what leaves it skips `stopped`
+                    if let Err(escaped) = published {
+                        drop_guarded(escaped);
+                        release(&mut wheel);
+                        return Pending(Vec::new());
+                    }
+                    // shortcut: Pekko starts another thread here, S-C2-B
+                    if !timer_queue.lock().unwrap().closed {
+                        release(&mut wheel);
+                        done.complete(());
+                        return Pending(Vec::new());
+                    }
+                }
+                // `clearAll`: the wheel, then the queue, not what is set aside; `close()` decides what runs
+                let new = std::mem::take(&mut timer_queue.lock().unwrap().new);
+                let pending = wheel.clear().into_iter().chain(new).collect();
+                release(&mut wheel);
+                done.complete(());
+                Pending(pending)
             })
             .expect("spawn scheduler thread");
         Scheduler {
@@ -325,7 +357,7 @@ impl Scheduler {
             stopped,
             shutdown_timeout,
             events,
-            log_source: format!("{SYSTEM_CLASS}({system_name})"),
+            log_source,
         }
     }
 
@@ -525,15 +557,6 @@ impl Scheduler {
     }
 }
 
-/// Completes the `stopped` promise when the timer thread ends, by a panic too.
-struct Stopping(Arc<Promise<()>>);
-
-impl Drop for Stopping {
-    fn drop(&mut self) {
-        self.0.complete(());
-    }
-}
-
 /// What the timer left pending, released one guard each by whoever lets go of it last: a late timer, once `close()`
 /// timed out.
 struct Pending(Vec<Entry<Job>>);
@@ -542,6 +565,22 @@ impl Drop for Pending {
     fn drop(&mut self) {
         self.0.drain(..).for_each(drop_guarded);
     }
+}
+
+/// Releases everything the wheel still holds, one guard each: a wheel is never dropped with entries in it.
+fn release(wheel: &mut Wheel<Job>) {
+    drop(Pending(wheel.clear()));
+    drop(Pending(wheel.take_set_aside()));
+}
+
+/// `log.error(t, "exception on LARS’ timer thread")` of the system's `log`.
+fn publish_timer_failure(events: &EventStream, log_source: String, cause: Throwable) {
+    events.publish_error(ErrorEvent {
+        cause,
+        log_source,
+        log_class: SYSTEM_CLASS.to_owned(),
+        message: Some("exception on LARS\u{2019} timer thread".to_owned()),
+    });
 }
 
 /// `Await.result` past `timeout`, read in whole milliseconds as Scala prints a `FiniteDuration`.
@@ -594,15 +633,14 @@ fn too_far(delay_nanos: i64, tick_nanos: i64) -> ActorError {
     )
 }
 
-/// The timer thread (`nextTick`).
-fn run_timer(queue: &Mutex<Queue>, dispatcher: &Dispatcher, hooks: &TimerHooks) -> Vec<Entry<Job>> {
+/// The timer thread (`nextTick`), until the scheduler closes.
+fn run_timer(
+    wheel: &mut Wheel<Job>,
+    queue: &Mutex<Queue>,
+    dispatcher: &Dispatcher,
+    hooks: &TimerHooks,
+) {
     let clock = &*hooks.clock;
-    let mut wheel = Wheel::new(
-        clock.current_time(),
-        hooks.tick_nanos,
-        hooks.ticks_per_wheel,
-        hooks.start_tick,
-    );
     let run = |task: Arc<TimerTask<Job>>| {
         if let Some(job) = task.take_to_execute() {
             execute(dispatcher, job);
@@ -633,7 +671,4 @@ fn run_timer(queue: &Mutex<Queue>, dispatcher: &Dispatcher, hooks: &TimerHooks) 
             break;
         }
     }
-    // `clearAll`: the wheel, then the queue; `close()` decides what runs
-    let new = std::mem::take(&mut queue.lock().unwrap().new);
-    wheel.clear().into_iter().chain(new).collect()
 }

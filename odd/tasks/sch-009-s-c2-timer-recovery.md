@@ -66,8 +66,15 @@ Scala sources: both were read directly.
 Base `59067d9b`, branch `slice/sch-009-s-c2-a-recovery`. Contract `S-C2-A-PARTITION-CONTRACT.md` sections 3 and 5.
 The four tests are the `scheduler_tests.rs` half of the joint RED `a4311a15`, unchanged (patch-id `d2a7480a`).
 
-- [ ] External RED certification of this commit
+- [x] External RED certification of `97f2a390`: `RED_CONFIRMED`; `SHA256SUMS`
+      `36b6d484885eaf0773329c002894da7ccc46e5303055cb37713121c69822e6d2`
 - [x] P11 approved (`OWNER-SC2-A2-P11-20261214`), for a failure with no `close()` asked: what leaves the publication of
       L1 follows Pekko in A2 (first `close()` times out, the second is `Ok`); a publication that returns stays as today,
       pinned by no test, and its thread recovery waits for S-C2-B. No mechanism that Pekko lacks
 - [x] Fifth RED in `scheduler_tests.rs` for the first case, beyond the four of `a4311a15`
+- [x] GREEN written (Owner's authorization of 2026-12-14): L1, hand-over when `close()` was asked, no `stopped` when the
+      publication lets something out, one guard per released task. RED assertions unchanged
+- [ ] External GREEN certification
+
+Limits: CA-4, CA-5 and P11 rest on the upstream source, not on a differential case. Only `SCH-TR-02` is compared;
+`SCH-TR-01/03/04` and the replacement of the thread are S-C2-B. No inventory row changes.

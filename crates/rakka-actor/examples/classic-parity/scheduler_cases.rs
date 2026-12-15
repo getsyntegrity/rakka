@@ -59,7 +59,7 @@ pub const PENDING: &[(&str, &str)] = &[
     ),
     (
         "SCH-TR-02 a timer thread that fails once close has begun hands over what is pending and is not replaced",
-        RECOVERY_S_C2_2,
+        RECOVERY_CLOSING,
     ),
     (
         "SCH-TR-03 a replacement thread that cannot start shuts the scheduler down and nothing pending runs",
@@ -74,6 +74,8 @@ pub const PENDING: &[(&str, &str)] = &[
 const RUN_ON_CLOSE: &str = "needs run-on-close tasks, internal to the crate: actor::scheduler_tests compares the scheduler part of this line of cases/oracle-only/scheduler.golden, printed by Pekko 2.0.0 (AC-SCH-009 S-C1); of SCH-RC-02 also the failure of whenTerminated, without the ExecutionException that the oracle's CompletableFuture.get adds around Scala's (AC-SYS-005 S-C1t)";
 
 const RECOVERY_S_C2_2: &str = "fails the timer thread on a manual clock with internal tasks, out of reach of the public API: recorded from Pekko 2.0.0, to be compared by actor::scheduler_tests in S-C2-2 (AC-SCH-009; replay exception OD-2)";
+
+const RECOVERY_CLOSING: &str = "fails the timer thread on a manual clock with internal tasks, out of reach of the public API: compared by actor::scheduler_tests with the contract part of this line of cases/oracle-only/scheduler.golden, printed by Pekko 2.0.0 (AC-SCH-009 S-C2-A2; replay exception OD-2)";
 
 const RECOVERY_S_C2_3: &str = "fails the timer thread on a manual clock with internal tasks, out of reach of the public API: recorded from Pekko 2.0.0, to be compared by actor::scheduler_tests in S-C2-3 (AC-SCH-009; replay exception OD-2)";
 
