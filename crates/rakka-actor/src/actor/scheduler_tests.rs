@@ -7,7 +7,7 @@ use std::fmt;
 use std::panic::{AssertUnwindSafe, catch_unwind, panic_any};
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -1798,8 +1798,44 @@ fn a_timer_thread_that_fails_once_close_has_begun_hands_over_what_is_pending() {
     assert_eq!(line, compared.replace("(recovery)", "(manual)"));
 }
 
+/// Holds the start of an actor made by `actorOf`: its mailbox is made by `point` on the guardian's turn, so until the gate
+/// opens the reference is still unstarted (`RepointableActorRef.scala:112-135`). `actorOf` itself never makes the mailbox, the
+/// props name its type.
+struct StartGate {
+    opened: Mutex<bool>,
+    changed: Condvar,
+}
+
+impl StartGate {
+    fn closed() -> Arc<StartGate> {
+        Arc::new(StartGate {
+            opened: Mutex::new(false),
+            changed: Condvar::new(),
+        })
+    }
+
+    fn open(&self) {
+        *self.opened.lock().unwrap() = true;
+        self.changed.notify_all();
+    }
+
+    fn hold(&self) {
+        let opened = self.opened.lock().unwrap();
+        drop(self.changed.wait_while(opened, |opened| !*opened).unwrap());
+    }
+}
+
+/// Opens its gate when the test ends, also by a failure, so that the guardian is never left holding.
+struct OpensOnDrop(Arc<StartGate>);
+
+impl Drop for OpensOnDrop {
+    fn drop(&mut self) {
+        self.0.open();
+    }
+}
+
 /// A user's queue that takes nothing: it throws what it holds, or panics plainly.
-struct RefusingQueue(Option<Throwable>);
+struct RefusingQueue(Option<Throwable>, Option<Arc<StartGate>>);
 
 impl MessageQueue for RefusingQueue {
     fn enqueue(&self, _receiver: &ActorRef, _envelope: Envelope) -> bool {
@@ -1822,36 +1858,176 @@ impl MessageQueue for RefusingQueue {
 
 impl MailboxType for RefusingQueue {
     fn create(&self, _dead_letters: &ActorRef) -> Box<dyn MessageQueue> {
-        Box::new(RefusingQueue(self.0.clone()))
+        if let Some(gate) = &self.1 {
+            gate.hold();
+        }
+        Box::new(RefusingQueue(self.0.clone(), None))
     }
 }
 
+/// Hands each `ErrorEvent` it receives to the test over a channel, with the name of the thread that published it, so that
+/// the test waits for the report instead of polling.
+struct ReportedEvents(ActorPath, Mutex<Sender<(ErrorEvent, Option<String>)>>);
+
+impl InternalActorRef for ReportedEvents {
+    fn path(&self) -> &ActorPath {
+        &self.0
+    }
+    fn tell(&self, msg: AnyMessage, _sender: Option<ActorRef>) {
+        if let Some(event) = msg.downcast_ref::<ErrorEvent>() {
+            self.1
+                .lock()
+                .unwrap()
+                .send((event.clone(), thread_name()))
+                .ok();
+        }
+    }
+    fn send_system(&self, _msg: SystemMessage) {}
+    fn stop(&self) {}
+    fn is_terminated(&self) -> bool {
+        false
+    }
+}
+
+/// The name of the timer thread of the scheduler of `Fixture`.
+const TIMER_THREAD: &str = "manual-scheduler-1";
+
+/// The two failures of a subscriber's queue that its cell absorbs, and what each is reported as (`Dispatch.scala:136-148`).
+fn absorbed_failures() -> [(Option<Throwable>, &'static str); 2] {
+    [
+        (None, "swallowing exception during message send"),
+        (Some(interruption()), "interrupted during message send"),
+    ]
+}
+
+/// A subscriber of `Error` events whose queue refuses everything, in a system of its own whose `Error` events the test reads.
+struct RefusingSubscriber {
+    /// Declared first so that it is dropped, and the gate opened, before the system is.
+    _opens_at_the_end: Option<OpensOnDrop>,
+    system: ActorSystem,
+    subscriber: ActorRef,
+    reported: Receiver<(ErrorEvent, Option<String>)>,
+}
+
+impl RefusingSubscriber {
+    fn new(thrown: Option<Throwable>, gate: Option<Arc<StartGate>>) -> RefusingSubscriber {
+        let system = ActorSystem::create("subscriber").unwrap();
+        let path = ActorPath::root(Address::local("pekko", "subscriber"));
+        let (reported_tx, reported) = channel();
+        let reports = Arc::new(ReportedEvents(path, Mutex::new(reported_tx)));
+        system
+            .event_stream()
+            .subscribe(&ActorRef(reports), Channel::Error);
+        let opens_at_the_end = gate.clone().map(OpensOnDrop);
+        let props = Props::new(|| Forward(Mutex::new(channel().0)))
+            .with_mailbox(RefusingQueue(thrown, gate));
+        let subscriber = system.actor_of(props).unwrap();
+        RefusingSubscriber {
+            _opens_at_the_end: opens_at_the_end,
+            system,
+            subscriber,
+            reported,
+        }
+    }
+
+    /// Waits until `point` has made the real cell, handed it what was sent while the reference was unstarted, and installed it
+    /// (`replaceWith`'s `finally { swapCell(cell) }`, `RepointableActorRef.scala:112-135`): `is_started` turns true only then.
+    /// A bounded wait for a state, as `until_closing`.
+    fn until_started(&self) {
+        let reference = self
+            .subscriber
+            .0
+            .as_repointable()
+            .expect("made by an asynchronous `actorOf`");
+        let deadline = Instant::now() + WAIT;
+        while !reference.is_started() {
+            assert!(Instant::now() < deadline, "the subscriber is installed");
+            std::thread::yield_now();
+        }
+    }
+
+    /// The report is the one of the subscriber's own failure: its exact message and the source it is attributed to.
+    fn assert_is_its_report(&self, event: &ErrorEvent, report: &str) {
+        assert_eq!(
+            (event.message.as_deref(), event.log_source.as_str()),
+            (Some(report), self.subscriber.path().to_string().as_str())
+        );
+    }
+
+    /// The system ends within the bound and successfully, and only then is the absence of a second report asserted.
+    fn assert_no_second_report(self, report: &str) {
+        let terminated = self.system.terminate().wait(WAIT);
+        terminated
+            .expect("the system terminates within the bound")
+            .expect("the system terminates successfully");
+        // the sender is held by the event stream, so an empty channel is "no second report", not a disconnection
+        let after_termination = self.reported.try_recv().map(|(event, _)| event.message);
+        assert_eq!(
+            after_termination,
+            Err(TryRecvError::Empty),
+            "{report}: exactly one report"
+        );
+    }
+}
+
+/// Contract A, an unstarted subscriber. `L1` is published by the timer thread while the reference is still unstarted: the
+/// reference queues it, so no report exists. Once the guardian points the reference, the queued `L1` is handed to the real
+/// cell on the guardian's turn, the enqueue fails there and the report is made there, which the test awaits.
 #[test]
 fn a_non_fatal_failure_of_a_subscriber_does_not_change_the_hand_over() {
     // `Dispatch.scala:136-148`: the cell of the subscriber absorbs it. Upstream source evidence: no golden covers it.
-    let cases = [
-        (None, "swallowing exception during message send"),
-        (Some(interruption()), "interrupted during message send"),
-    ];
-    for (thrown, report) in cases {
+    // `RepointableActorRef.scala:112-135`: `pre_start` does not show that the reference was pointed.
+    for (thrown, report) in absorbed_failures() {
         let fixture = Fixture::new(0, 0, 4);
-        let system = ActorSystem::create("subscriber").unwrap();
-        let path = ActorPath::root(Address::local("pekko", "subscriber"));
-        let reports = Arc::new(ErrorEvents(path, Mutex::default(), None));
-        let events = system.event_stream();
-        events.subscribe(&ActorRef(reports.clone()), Channel::Error);
-        let props =
-            Props::new(|| Forward(Mutex::new(channel().0))).with_mailbox(RefusingQueue(thrown));
-        let subscriber = system.actor_of(props).unwrap();
-        fixture.events.subscribe(&subscriber, Channel::Error);
+        let gate = StartGate::closed();
+        let refusing = RefusingSubscriber::new(thrown, Some(gate.clone()));
+        fixture
+            .events
+            .subscribe(&refusing.subscriber, Channel::Error);
         let failed = fail_once_close_has_begun(&fixture);
         let handed_over = (failed.closed, failed.ran);
         assert_eq!(handed_over, (Ok(()), vec!["F", "Q", "R"]), "{report}");
+        let before_opening = refusing.reported.try_recv().map(|(event, _)| event.message);
+        assert_eq!(
+            before_opening,
+            Err(TryRecvError::Empty),
+            "{report}: no report while unstarted"
+        );
+        gate.open();
         // positive control: without it the test would pass with a queue that never failed
-        let said = reports.1.lock().unwrap().clone();
-        assert_eq!(said.len(), 1, "{said:?}");
-        assert_eq!(said[0].message.as_deref(), Some(report));
-        let _ = system.terminate().wait(WAIT);
+        let (event, thread) = refusing
+            .reported
+            .recv_timeout(WAIT)
+            .expect("the subscriber reports its failure");
+        refusing.assert_is_its_report(&event, report);
+        assert_ne!(thread.as_deref(), Some(TIMER_THREAD), "{report}");
+        refusing.assert_no_second_report(report);
+    }
+}
+
+/// Contract B, a started subscriber. `L1` is published by the timer thread to a reference that is installed, so the enqueue fails
+/// on the timer thread, which reports it before it stops, and `close()` waits for the timer thread (`LightArrayRevolverScheduler
+/// .scala:307-327`, `Dispatch.scala:172-179`, `AbstractDispatcher.scala:91-103`). Nothing is awaited: the report is there when
+/// `close()` returns.
+#[test]
+fn a_non_fatal_failure_of_a_started_subscriber_is_reported_before_close_returns() {
+    for (thrown, report) in absorbed_failures() {
+        let fixture = Fixture::new(0, 0, 4);
+        let refusing = RefusingSubscriber::new(thrown, None);
+        refusing.until_started();
+        fixture
+            .events
+            .subscribe(&refusing.subscriber, Channel::Error);
+        let failed = fail_once_close_has_begun(&fixture);
+        let handed_over = (failed.closed, failed.ran);
+        assert_eq!(handed_over, (Ok(()), vec!["F", "Q", "R"]), "{report}");
+        let (event, thread) = refusing
+            .reported
+            .try_recv()
+            .expect("the report is made before close() returns");
+        refusing.assert_is_its_report(&event, report);
+        assert_eq!(thread.as_deref(), Some(TIMER_THREAD), "{report}");
+        refusing.assert_no_second_report(report);
     }
 }
 
