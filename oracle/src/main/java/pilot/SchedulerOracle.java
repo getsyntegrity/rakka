@@ -445,7 +445,7 @@ final class SchedulerOracle {
 
     /**
      * Replaces the observer of {@code Logging.Error} by a subscriber with no cell ({@code MailboxOracle.java:2217-2229}) that
-     * records each event and throws {@code failure} on the report of the failed timer thread only.
+     * records what the observer would and throws {@code failure} on the report of the failed timer thread only.
      */
     void subscribeThrower(Throwable failure) throws Exception {
       throwing = true;
@@ -454,11 +454,12 @@ final class SchedulerOracle {
       org.apache.pekko.pattern.Patterns.ask(host, new Identify(1), java.time.Duration.ofSeconds(10)).toCompletableFuture().get(); // until then its cell is unstarted
       FunctionRef thrower = ((ActorCell) ((ActorRefWithCell) host).underlying()).addFunctionRef((sender, message) -> {
         org.apache.pekko.event.Logging.Error e = (org.apache.pekko.event.Logging.Error) message;
-        if (e.logSource().startsWith("org.apache.pekko.actor.ActorSystemImpl")
-            && ("exception on LARS" + (char) 0x2019 + " timer thread").equals(e.message())) {
-          received.incrementAndGet();
+        if (e.logSource().startsWith("org.apache.pekko.actor.ActorSystemImpl")) {
           errors.add(e);
-          SchedulerOracle.<RuntimeException>thrown(failure);
+          if (("exception on LARS" + (char) 0x2019 + " timer thread").equals(e.message())) {
+            received.incrementAndGet();
+            SchedulerOracle.<RuntimeException>thrown(failure);
+          }
         }
         return scala.runtime.BoxedUnit.UNIT;
       }, "");

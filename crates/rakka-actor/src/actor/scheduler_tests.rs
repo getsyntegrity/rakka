@@ -725,6 +725,18 @@ fn a_delay_of_zero_or_less_runs_on_the_caller_and_a_closed_scheduler_refuses_eve
 /// The `Error` events published while a test runs, whole; then it throws what it was given, if anything.
 struct ErrorEvents(ActorPath, Mutex<Vec<ErrorEvent>>, Option<Throwable>);
 
+/// `L1`, the report of the failed timer thread: the only event a thrower of [`ErrorEvents`] throws on.
+fn is_timer_failure(event: &ErrorEvent) -> bool {
+    event.message.as_deref() == Some("exception on LARS\u{2019} timer thread")
+}
+
+fn timer_failures(published: &[ErrorEvent]) -> usize {
+    published
+        .iter()
+        .filter(|event| is_timer_failure(event))
+        .count()
+}
+
 impl InternalActorRef for ErrorEvents {
     fn path(&self) -> &ActorPath {
         &self.0
@@ -732,7 +744,7 @@ impl InternalActorRef for ErrorEvents {
     fn tell(&self, msg: AnyMessage, _sender: Option<ActorRef>) {
         if let Some(event) = msg.downcast_ref::<ErrorEvent>() {
             self.1.lock().unwrap().push(event.clone());
-            if let Some(thrown) = &self.2 {
+            if let Some(thrown) = self.2.as_ref().filter(|_| is_timer_failure(event)) {
                 throw(thrown.clone());
             }
         }
@@ -1937,7 +1949,7 @@ fn close_times_out_when_thrown(thrown: Throwable) -> String {
         "close={} | second close={} | L1 received={} | timer=ended | ran=[{}] | {} | {} | {}",
         close_line(&failed.closed),
         close_line(&second),
-        published.len(),
+        timer_failures(&published),
         failed.ran.join(", "),
         handle_line("P", &failed.left[0]),
         handle_line("O", &failed.left[1]),
@@ -2033,7 +2045,7 @@ fn a_failure_before_any_close_leaves_the_scheduler_as_in_pekko() {
         "timer=ended | late={late} | first close={} | second close={} | L1 received={} | ran=[{}] | {} | {} | {}",
         close_line(&first),
         close_line(&second),
-        published.len(),
+        timer_failures(&published),
         ran.join(", "),
         handle_line("P", &apart),
         handle_line("O", &ordinary),
