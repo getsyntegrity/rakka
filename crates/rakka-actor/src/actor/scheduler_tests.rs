@@ -7,8 +7,8 @@ use std::fmt;
 use std::panic::{AssertUnwindSafe, catch_unwind, panic_any};
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
-use std::sync::{Arc, Mutex};
-use std::thread::JoinHandle;
+use std::sync::{Arc, Condvar, Mutex};
+use std::thread::{JoinHandle, ThreadId};
 use std::time::{Duration, Instant};
 
 use crate::actor::actor_ref::{ActorRef, InternalActorRef};
@@ -1798,8 +1798,48 @@ fn a_timer_thread_that_fails_once_close_has_begun_hands_over_what_is_pending() {
     assert_eq!(line, compared.replace("(recovery)", "(manual)"));
 }
 
+/// Holds the start of an actor made by `actorOf`: its mailbox is made by `point` on the guardian's turn, so until the gate
+/// opens the reference is still unstarted (`RepointableActorRef.scala:112-135`). The thread that built the gate is not held,
+/// it makes the mailbox once itself while `actorOf` selects it.
+struct StartGate {
+    builder: ThreadId,
+    opened: Mutex<bool>,
+    changed: Condvar,
+}
+
+impl StartGate {
+    fn closed() -> Arc<StartGate> {
+        Arc::new(StartGate {
+            builder: std::thread::current().id(),
+            opened: Mutex::new(false),
+            changed: Condvar::new(),
+        })
+    }
+
+    fn open(&self) {
+        *self.opened.lock().unwrap() = true;
+        self.changed.notify_all();
+    }
+
+    fn hold_unless_builder(&self) {
+        if std::thread::current().id() != self.builder {
+            let opened = self.opened.lock().unwrap();
+            drop(self.changed.wait_while(opened, |opened| !*opened).unwrap());
+        }
+    }
+}
+
+/// Opens its gate when the test ends, also by a failure, so that the guardian is never left holding.
+struct OpensOnDrop(Arc<StartGate>);
+
+impl Drop for OpensOnDrop {
+    fn drop(&mut self) {
+        self.0.open();
+    }
+}
+
 /// A user's queue that takes nothing: it throws what it holds, or panics plainly.
-struct RefusingQueue(Option<Throwable>);
+struct RefusingQueue(Option<Throwable>, Option<Arc<StartGate>>);
 
 impl MessageQueue for RefusingQueue {
     fn enqueue(&self, _receiver: &ActorRef, _envelope: Envelope) -> bool {
@@ -1822,7 +1862,10 @@ impl MessageQueue for RefusingQueue {
 
 impl MailboxType for RefusingQueue {
     fn create(&self, _dead_letters: &ActorRef) -> Box<dyn MessageQueue> {
-        Box::new(RefusingQueue(self.0.clone()))
+        if let Some(gate) = &self.1 {
+            gate.hold_unless_builder();
+        }
+        Box::new(RefusingQueue(self.0.clone(), None))
     }
 }
 
@@ -1840,8 +1883,11 @@ fn a_non_fatal_failure_of_a_subscriber_does_not_change_the_hand_over() {
         let reports = Arc::new(ErrorEvents(path, Mutex::default(), None));
         let events = system.event_stream();
         events.subscribe(&ActorRef(reports.clone()), Channel::Error);
-        let props =
-            Props::new(|| Forward(Mutex::new(channel().0))).with_mailbox(RefusingQueue(thrown));
+        // the subscriber is still unstarted when `L1` is published: the guardian has not pointed its reference yet
+        let gate = StartGate::closed();
+        let _opens_at_the_end = OpensOnDrop(gate.clone());
+        let queue = RefusingQueue(thrown, Some(gate));
+        let props = Props::new(|| Forward(Mutex::new(channel().0))).with_mailbox(queue);
         let subscriber = system.actor_of(props).unwrap();
         fixture.events.subscribe(&subscriber, Channel::Error);
         let failed = fail_once_close_has_begun(&fixture);
