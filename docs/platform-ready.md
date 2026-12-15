@@ -14,7 +14,7 @@ Registro documental de PR-01 (2026-12-15). Base certificada: `319ed2c1c610a4a2b6
 | D-PR-8 | Se autoriza extender el oráculo JVM con pekko-persistence 2.0.0 cuando haga falta (persistence primero, JVM única, inmem). Stream/query/plugin y Postgres no quedan autorizados aquí. |
 | D-PR-11 | Se difieren, sin quitarlos del inventario de la migración completa: journal leveldb, PersistentFSM, PersistencePluginProxy/AsyncWriteProxy y DurableState. Cambia el orden, no es una divergencia. |
 | D-PR-12 | Dentro de Stream se prioriza el subconjunto que importan persistence-query, el plugin fijado y Projection; el inventario completo de Stream se escribe igual. |
-| D-PR-13 | Corregida la referencia errónea a Q-MBX-1 en AC-MBX-016 (Q-MBX-1 trata del enqueue de BoundedMailbox, no de Stash; auditoría 51bde807 §1.7). |
+| D-PR-13 | Q-MBX-1 no bloquea Stash core sobre deque no acotado. Se conserva como dependencia para la semántica de deque acotado; no se autoriza ninguna divergencia. |
 | D-PR-14 | Las filas TestKit (AC-TK-001.1, AC-TK-006.2) que dependen de AC-DSP-001 se juzgan por su semántica real (precedente Q-CFG-38); el revisor independiente registra un veredicto por fila. |
 | D-PR-15 | Se autoriza implementar por oleadas. Cada merge sigue exigiendo PR y SHA autorizados explícitamente. |
 

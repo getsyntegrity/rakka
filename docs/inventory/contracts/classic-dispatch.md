@@ -372,7 +372,7 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko`, 9a54d129). Las citas `path:line` d
 - **Equivalente Rust**: `StashBuffer<Envelope>` en el contexto con `Vec` y `push_front` del mailbox deque.
 - **Aserciones**: A1 stash + unstashAll + become procesa "bye" tras "hello" — `ActorWithStashSpec.scala:121-127`; A2 protocolo open/write/close con unstash — `:129-139`; A3 doble stash => IllegalStateException — `:141-147`; A4 Terminated estachado se re-recibe (2 veces) — `:186-192`; A5 desborde de mailbox al unstashAll => DeadLetter del primero — `ActorWithBoundedStashSpec.scala:119-128`; A6 stash-capacity=20: el 21 lanza StashOverflowException — `:134-146` (por dispatcher y por mailbox `:151-169`; alias `:171-174`).
 - **Oráculo**: no aplica.
-- **Decisiones**: ninguna (la referencia a Q-MBX-1 era errónea; D-PR-13).
+- **Decisiones**: Q-MBX-1, limitada a la semántica de deque acotado; no bloquea Stash core sobre deque no acotado.
 
 ## AC-MBX-017 Stash en restart y stop
 
