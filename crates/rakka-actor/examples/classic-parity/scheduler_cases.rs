@@ -85,6 +85,14 @@ pub const PENDING: &[(&str, &str)] = &[
         "SCH-TR-10 close hands over what is left in the wheel and then what is queued, each in its order",
         RECOVERY_ESCAPED,
     ),
+    (
+        "SCH-TR-08 a subscriber whose queue fails to take the timer failure does not change the hand-over",
+        RECOVERY_CELL,
+    ),
+    (
+        "SCH-TR-09 a subscriber whose queue is interrupted taking the timer failure does not change the hand-over",
+        RECOVERY_CELL,
+    ),
 ];
 
 const RUN_ON_CLOSE: &str = "needs run-on-close tasks, internal to the crate: actor::scheduler_tests compares the scheduler part of this line of cases/oracle-only/scheduler.golden, printed by Pekko 2.0.0 (AC-SCH-009 S-C1); of SCH-RC-02 also the failure of whenTerminated, without the ExecutionException that the oracle's CompletableFuture.get adds around Scala's (AC-SYS-005 S-C1t)";
@@ -96,6 +104,8 @@ const RECOVERY_CLOSING: &str = "fails the timer thread on a manual clock with in
 const RECOVERY_S_C2_3: &str = "fails the timer thread on a manual clock with internal tasks, out of reach of the public API: recorded from Pekko 2.0.0, to be compared by actor::scheduler_tests in S-C2-3 (AC-SCH-009; replay exception OD-2)";
 
 const RECOVERY_ESCAPED: &str = "internal to the crate (timer thread failed on a manual clock): compared by actor::scheduler_tests with the contract part of this line of cases/oracle-only/scheduler.golden, printed by Pekko 2.0.0 (AC-SCH-009 S-C2-A2-O-1; replay exception OD-2 extended, OWNER-SC2-A2-O-20261215)";
+
+const RECOVERY_CELL: &str = "fails the timer thread on a manual clock with internal tasks, internal to the crate: compared by actor::scheduler_tests with the contract part of this line of cases/oracle-only/scheduler.golden, printed by Pekko 2.0.0 (AC-SCH-009 S-C2-A2-O-2; replay exception OD-2 extended, OWNER-SC2-A2-O-20261215)";
 
 const SHUTDOWN_TIMEOUT: &str = "holds the timer with an internal task and reads the report outside the actors, internal to the crate: compared by actor::scheduler_tests with this line of cases/oracle-only/scheduler.golden, printed by Pekko 2.0.0 (AC-SCH-014)";
 

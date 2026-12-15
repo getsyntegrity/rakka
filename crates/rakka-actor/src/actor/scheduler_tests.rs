@@ -24,7 +24,7 @@ use crate::actor::termination::TerminationCallbacks;
 use crate::actor::{ActorPath, Address};
 use crate::config::Config;
 use crate::dispatch::dispatcher::{Dispatcher, Executor, Rejected, Task};
-use crate::dispatch::message_queue::{Envelope, MailboxType, MessageQueue};
+use crate::dispatch::message_queue::{Envelope, MailboxType, MessageQueue, UnboundedMailbox};
 use crate::dispatch::sysmsg::{SystemMessage, Terminated};
 use crate::dispatch::turn::TurnPolicy;
 use crate::event::{Channel, ErrorEvent, EventStream};
@@ -1823,12 +1823,9 @@ fn errors_line(published: &[ErrorEvent]) -> String {
     line
 }
 
-#[test]
-fn a_timer_thread_that_fails_once_close_has_begun_hands_over_what_is_pending() {
-    // `LightArrayRevolverScheduler.scala:307-327`, `SCH-TR-02`
-    let fixture = Fixture::new(0, 0, 4);
-    let failed = fail_once_close_has_begun(&fixture);
-    let error = failed.closed.err().map(|e| e.to_string());
+/// The compared part of a `SCH-TR` line for what `close()` left, with `before_errors` between the handles and the errors.
+fn closing_line(fixture: &Fixture, failed: &FailedClose, before_errors: &str) -> String {
+    let error = failed.closed.as_ref().err().map(ToString::to_string);
     let mut line = format!(
         "ranOnClose=[{}] onTheCaller={} close={}",
         failed.ran.join(", "),
@@ -1836,30 +1833,18 @@ fn a_timer_thread_that_fails_once_close_has_begun_hands_over_what_is_pending() {
         error.as_deref().unwrap_or("ok")
     );
     for (name, handle) in ["P", "O"].iter().zip(&failed.left) {
-        line += &format!(
-            " | {name} isCancelled={} cancel={} isCancelled={} cancel={} isCancelled={}",
-            handle.is_cancelled(),
-            handle.cancel(),
-            handle.is_cancelled(),
-            handle.cancel(),
-            handle.is_cancelled()
-        );
+        line += &format!(" | {}", handle_line(name, handle));
     }
     let published = fixture.error_events.1.lock().unwrap().clone();
-    let root = Throwable::new("java.lang.RuntimeException", Some("root-1"));
-    let thrown = Throwable::illegal_state("killer-1").with_cause(root);
-    line += &format!(" | errors={}", published.len());
-    for event in &published {
-        let (cause, message) = (&event.cause, event.message.as_deref().unwrap_or("null"));
-        let of_cause = cause.cause().map_or("none".to_owned(), ToString::to_string);
-        line += &format!(
-            " [source={} class={} message={} cause={cause} causeOfCause={of_cause} sameInstance={}]",
-            event.log_source,
-            event.log_class,
-            message.replace('\u{2019}', "\\u2019"),
-            *cause == thrown
-        );
-    }
+    line + before_errors + &format!(" | {}", errors_line(&published))
+}
+
+#[test]
+fn a_timer_thread_that_fails_once_close_has_begun_hands_over_what_is_pending() {
+    // `LightArrayRevolverScheduler.scala:307-327`, `SCH-TR-02`
+    let fixture = Fixture::new(0, 0, 4);
+    let failed = fail_once_close_has_begun(&fixture);
+    let line = closing_line(&fixture, &failed, "");
     let (compared, _) = golden("SCH-TR-02").split_once(" | evidence: ").unwrap();
     assert_eq!(line, compared.replace("(recovery)", "(manual)"));
 }
@@ -1966,6 +1951,21 @@ fn absorbed_failures() -> [(Option<Throwable>, &'static str); 2] {
     ]
 }
 
+/// Waits until `point` has made the real cell, handed it what was sent while the reference was unstarted, and installed it
+/// (`replaceWith`'s `finally { swapCell(cell) }`, `RepointableActorRef.scala:112-135`): `is_started` turns true only then.
+/// A bounded wait for a state, as `until_closing`.
+fn until_started(subscriber: &ActorRef) {
+    let reference = subscriber
+        .0
+        .as_repointable()
+        .expect("made by an asynchronous `actorOf`");
+    let deadline = Instant::now() + WAIT;
+    while !reference.is_started() {
+        assert!(Instant::now() < deadline, "the subscriber is installed");
+        std::thread::yield_now();
+    }
+}
+
 /// A subscriber of `Error` events whose queue refuses everything, in a system of its own whose `Error` events the test reads.
 struct RefusingSubscriber {
     /// Declared first so that it is dropped, and the gate opened, before the system is.
@@ -2000,16 +2000,7 @@ impl RefusingSubscriber {
     /// (`replaceWith`'s `finally { swapCell(cell) }`, `RepointableActorRef.scala:112-135`): `is_started` turns true only then.
     /// A bounded wait for a state, as `until_closing`.
     fn until_started(&self) {
-        let reference = self
-            .subscriber
-            .0
-            .as_repointable()
-            .expect("made by an asynchronous `actorOf`");
-        let deadline = Instant::now() + WAIT;
-        while !reference.is_started() {
-            assert!(Instant::now() < deadline, "the subscriber is installed");
-            std::thread::yield_now();
-        }
+        until_started(&self.subscriber);
     }
 
     /// The report is the one of the subscriber's own failure: its exact message and the source it is attributed to.
@@ -2277,4 +2268,104 @@ fn close_hands_over_the_wheel_and_then_the_queue_in_the_order_of_pekko() {
         errors_line(&published)
     );
     assert_eq!(line, recovery_golden("SCH-TR-10 "));
+}
+
+/// A user's mailbox type whose queue throws `thrown` only when handed `L1`, counting those attempts in `attempts`.
+#[derive(Clone)]
+struct FailsOnTimerFailure {
+    thrown: Throwable,
+    attempts: Arc<AtomicUsize>,
+}
+
+struct FailsOnTimerFailureQueue(FailsOnTimerFailure, Box<dyn MessageQueue>);
+
+impl MessageQueue for FailsOnTimerFailureQueue {
+    fn enqueue(&self, receiver: &ActorRef, envelope: Envelope) -> bool {
+        let event = envelope.message.downcast_ref::<ErrorEvent>();
+        let from_the_system = event.is_some_and(|e| {
+            e.log_source
+                .starts_with("org.apache.pekko.actor.ActorSystemImpl")
+        });
+        let timer_thread_message = Some("exception on LARS\u{2019} timer thread");
+        let l1 =
+            from_the_system && event.is_some_and(|e| e.message.as_deref() == timer_thread_message);
+        if l1 {
+            self.0.attempts.fetch_add(1, Ordering::SeqCst);
+            throw(self.0.thrown.clone());
+        }
+        self.1.enqueue(receiver, envelope)
+    }
+    fn dequeue(&self) -> Option<Envelope> {
+        self.1.dequeue()
+    }
+    fn number_of_messages(&self) -> usize {
+        self.1.number_of_messages()
+    }
+    fn has_messages(&self) -> bool {
+        self.1.has_messages()
+    }
+    fn clean_up(&self, owner: &ActorRef, dead_letters: &dyn MessageQueue) {
+        self.1.clean_up(owner, dead_letters);
+    }
+}
+
+impl MailboxType for FailsOnTimerFailure {
+    fn create(&self, dead_letters: &ActorRef) -> Box<dyn MessageQueue> {
+        let rest = MailboxType::create(&UnboundedMailbox, dead_letters);
+        Box::new(FailsOnTimerFailureQueue(self.clone(), rest))
+    }
+}
+
+/// The scenario of `SCH-TR-08` and `SCH-TR-09`: the queue of the subscriber `thrower` throws `thrown` when handed `L1`.
+fn compare_with_a_failing_queue(id: &str, thrown: Throwable) {
+    let fixture = Fixture::new(0, 0, 4);
+    let system = ActorSystem::create("subscriber").unwrap();
+    let path = ActorPath::root(Address::local("pekko", "subscriber"));
+    let reports = Arc::new(ErrorEvents(path, Mutex::default(), None));
+    let events = system.event_stream();
+    events.subscribe(&ActorRef(reports.clone()), Channel::Error);
+    let attempts = Arc::new(AtomicUsize::new(0));
+    let mailbox = FailsOnTimerFailure {
+        thrown,
+        attempts: attempts.clone(),
+    };
+    let props = Props::new(|| Forward(Mutex::new(channel().0))).with_mailbox(mailbox);
+    let subscriber = system.actor_of_named(props, "thrower").unwrap();
+    until_started(&subscriber); // so that `L1` is enqueued, and fails, on the timer thread
+    fixture.events.subscribe(&subscriber, Channel::Error);
+    let failed = fail_once_close_has_begun(&fixture);
+    let enqueued = format!(" | enqueued L1={}", attempts.load(Ordering::SeqCst));
+    let mut line = closing_line(&fixture, &failed, &enqueued);
+    let mut said = reports.1.lock().unwrap().clone();
+    said.retain(|event| event.log_source.ends_with("/user/thrower"));
+    line += &format!(" | dispatch={}", said.len());
+    for event in &said {
+        let cause = &event.cause;
+        let of_cause = cause.cause().map_or("none".to_owned(), ToString::to_string);
+        line += &format!(
+            " [source={} message={} cause={cause} causeOfCause={of_cause}]",
+            event.log_source,
+            event.message.as_deref().unwrap_or("null"),
+        );
+    }
+    let terminated = system.terminate().wait(WAIT);
+    assert!(matches!(terminated, Some(Ok(_))), "{terminated:?}");
+    let (compared, _) = golden(id).split_once(" | evidence: ").unwrap();
+    let expected = compared
+        .replace("(recovery)", "(manual)")
+        .replace("source=pekko://recovery/", "source=pekko://subscriber/");
+    assert_eq!(line, expected, "{id}");
+}
+
+#[test]
+fn a_subscriber_whose_queue_fails_on_the_timer_failure_is_reported_as_in_pekko() {
+    // `dungeon/Dispatch.scala` `handleException`, `SCH-TR-08`
+    let thrown = Throwable::new("java.lang.RuntimeException", Some("enqueue fails"));
+    compare_with_a_failing_queue("SCH-TR-08", thrown);
+}
+
+#[test]
+fn a_subscriber_whose_queue_is_interrupted_on_the_timer_failure_is_reported_as_in_pekko() {
+    // `dungeon/Dispatch.scala` `handleException`, `SCH-TR-09`
+    compare_with_a_failing_queue("SCH-TR-09", interruption());
 }

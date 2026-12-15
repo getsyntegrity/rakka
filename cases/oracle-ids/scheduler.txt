@@ -39,3 +39,5 @@ SCH-TR-06 a non-fatal failure that leaves the publication once close has begun l
 SCH-TR-07 a fatal failure that leaves the publication once close has begun leaves close waiting until it times out
 SCH-TR-10 close hands over what is left in the wheel and then what is queued, each in its order
 SCH-CA-01 Cancellable.alreadyCancelled is cancelled, and cancelling it never succeeds
+SCH-TR-08 a subscriber whose queue fails to take the timer failure does not change the hand-over
+SCH-TR-09 a subscriber whose queue is interrupted taking the timer failure does not change the hand-over
