@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 351 decisiones: 0 bloqueantes, 206 propuestas, 99 aceptadas, 43 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 352 decisiones: 0 bloqueantes, 207 propuestas, 99 aceptadas, 43 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -1406,6 +1406,16 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Alternativas:** (a) quedan sólo como campos de OneForOneStrategy y AllForOneStrategy / (b) restaurarlos en el enum devolviendo Option (None para Custom; decide necesitaría además un ActorContext), que cambia sus tipos de retorno y no es compatible
 - **Recomendación:** (a), conducta actual: Pekko no tiene esos accesores en SupervisorStrategy (maxNrOfRetries es de cada estrategia) y ninguno puede restaurarse sin romper la firma. Sin consumidores fuera de las pruebas del crate
 - **Filas afectadas:** AC-SUP-013 ; AC-SUP-021
+- **Unidades afectadas:** SUP
+- **Origen:** classic-cell
+
+### Q-SUP-19 — Errores fatales de la JVM sin superclases declaradas: el decider los trata como Exception
+
+- **Estado:** propuesta (sin decisión del Owner)
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/ActorCell.scala:542,579 ; actor/src/main/scala/org/apache/pekko/actor/dungeon/FaultHandling.scala:353-359 ; actor/src/main/scala/org/apache/pekko/actor/ActorSystem.scala:875-895 ; crates/rakka-actor/src/actor/supervision.rs (default_decider)
+- **Alternativas:** (a) mantener: un nombre no declarado es Exception (Q-SUP-1) y el decider por defecto responde Restart / (b) dar a las clases fatales de la JDK su jerarquía también para los deciders (escalan, como un fatal declarado según Q-SUP-6) / (c) no supervisar errores fatales (revisa Q-SUP-6)
+- **Recomendación:** (b), en una slice propia. Pekko no supervisa un StackOverflowError: handleNonFatalOrInterruptedException no lo atrapa y llega al uncaughtExceptionHandler, que con jvm-exit-on-fatal-error=on termina la JVM. Q-SUP-6 ya acepta que Rakka escale un fatal declarado; no cubre el no declarado, que hoy se reinicia aunque is_fatal responda true
+- **Filas afectadas:** AC-SUP-004 ; AC-SYS-015
 - **Unidades afectadas:** SUP
 - **Origen:** classic-cell
 
