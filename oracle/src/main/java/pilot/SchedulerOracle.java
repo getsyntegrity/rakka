@@ -439,6 +439,33 @@ final class SchedulerOracle {
     LightArrayRevolverScheduler scheduler;
     boolean closed;
     ActorSystem sys;
+    ActorRef observer;
+    boolean throwing;
+    final java.util.concurrent.atomic.AtomicInteger received = new java.util.concurrent.atomic.AtomicInteger();
+
+    /**
+     * Replaces the observer of {@code Logging.Error} by a subscriber with no cell ({@code MailboxOracle.java:2217-2229}) that
+     * records what the observer would and throws {@code failure} on the report of the failed timer thread only.
+     */
+    void subscribeThrower(Throwable failure) throws Exception {
+      throwing = true;
+      sys.eventStream().unsubscribe(observer, org.apache.pekko.event.Logging.Error.class);
+      ActorRef host = ((ExtendedActorSystem) sys).systemActorOf(Props.create(Recorder.class, () -> new Recorder(new LinkedBlockingQueue<>())), "thrower-host");
+      org.apache.pekko.pattern.Patterns.ask(host, new Identify(1), java.time.Duration.ofSeconds(10)).toCompletableFuture().get(); // until then its cell is unstarted
+      FunctionRef thrower = ((ActorCell) ((ActorRefWithCell) host).underlying()).addFunctionRef((sender, message) -> {
+        org.apache.pekko.event.Logging.Error e = (org.apache.pekko.event.Logging.Error) message;
+        if (e.logSource().startsWith("org.apache.pekko.actor.ActorSystemImpl")) {
+          errors.add(e);
+          if (("exception on LARS" + (char) 0x2019 + " timer thread").equals(e.message())) {
+            received.incrementAndGet();
+            SchedulerOracle.<RuntimeException>thrown(failure);
+          }
+        }
+        return scala.runtime.BoxedUnit.UNIT;
+      }, "");
+      sys.eventStream().subscribe(thrower, org.apache.pekko.event.Logging.Error.class);
+    }
+
     /** What the queue of {@code thrower} throws when handed the timer failure; {@code null} without a {@code thrower}. */
     Throwable enqueueFails;
     final java.util.concurrent.atomic.AtomicInteger failedEnqueues = new java.util.concurrent.atomic.AtomicInteger();
@@ -566,7 +593,8 @@ final class SchedulerOracle {
     /** The errors the timer published, then the evidence that Rakka does not compare. */
     String report(ActorSystem sys) {
       joinThreads();
-      org.apache.pekko.event.Logging.getLogger(sys.eventStream(), "recovery-sentinel").error("sentinel");
+      var log = org.apache.pekko.event.Logging.getLogger(sys.eventStream(), "recovery-sentinel");
+      if (throwing) log.info("sentinel"); else log.error("sentinel"); // the observer no longer gets errors once it throws
       await(sentinel, "sentinel");
       if (!expired.isEmpty()) throw new IllegalStateException("timed out: " + expired);
       StringBuilder sb = new StringBuilder("errors=" + errors.size());
@@ -638,6 +666,7 @@ final class SchedulerOracle {
         else if (e.logSource().endsWith("/user/thrower")) recovery.dispatch.add(e);
       }).match(org.apache.pekko.event.Logging.Info.class, e -> {
         if ("starting new LARS thread".equals(e.message())) recovery.infos.incrementAndGet();
+        else if ("recovery-sentinel".equals(e.logSource())) recovery.sentinel.countDown();
       }).build();
     }
   }
@@ -656,6 +685,7 @@ final class SchedulerOracle {
       sys.eventStream().subscribe(observer, org.apache.pekko.event.Logging.Error.class);
       sys.eventStream().subscribe(observer, org.apache.pekko.event.Logging.Info.class);
       recovery.sys = sys;
+      recovery.observer = observer;
       recovery.start(sys, overrides, beforeRefusing);
       String contract = script.play(recovery);
       return contract + recovery.report(sys);
@@ -683,7 +713,10 @@ final class SchedulerOracle {
     return "perWake=" + perWake + " close=" + r.closeScheduler() + " ";
   }
 
-  static String failsOnceClosing(Recovery r) throws Exception {
+  record Closing(Cancellable p, Cancellable o, String close) {}
+
+  /** {@code SCH-TR-02, 06, 07}: a killer ends the timer thread once {@code close()} has begun. */
+  static Closing closeWhileKillerRuns(Recovery r) throws Exception {
     CountDownLatch inKiller = new CountDownLatch(1);
     Cancellable p = r.onClose("P", 5);
     r.killer(1, 1, () -> {
@@ -698,12 +731,59 @@ final class SchedulerOracle {
     r.awaitWait();
     r.wakes.add(Recovery.TICK);
     r.await(inKiller, "K1");
-    String close = r.closeScheduler();
+    return new Closing(p, o, r.closeScheduler());
+  }
+
+  static String failsOnceClosing(Recovery r) throws Exception {
+    Closing c = closeWhileKillerRuns(r);
     List<String> ranOnClose = r.drain();
     System.err.println("DIAG ranOnClose in order=" + ranOnClose);
     Collections.sort(ranOnClose);
-    return "ranOnClose=" + ranOnClose + " onTheCaller=" + r.ranOn.equals(Set.of(Thread.currentThread())) + " close=" + close
-        + " | " + Recovery.handle("P", p) + " | " + Recovery.handle("O", o) + " | ";
+    return "ranOnClose=" + ranOnClose + " onTheCaller=" + r.ranOn.equals(Set.of(Thread.currentThread())) + " close=" + c.close()
+        + " | " + Recovery.handle("P", c.p()) + " | " + Recovery.handle("O", c.o()) + " | ";
+  }
+
+  static String failsBeforeAnyClose(Recovery r) throws Exception {
+    r.subscribeThrower(new RuntimeException("plain"));
+    r.killer(1, 1, () -> {});
+    Cancellable p = r.onClose("P", 5), o = r.ordinary("O", 2);
+    r.wakes.add(Recovery.TICK);
+    r.awaitWait();
+    r.wakes.add(Recovery.TICK);
+    r.joinThreads();
+    return "timer=ended | late=" + r.attempt(1) + " | first close=" + r.closeScheduler() + " | second close=" + r.closeScheduler()
+        + " | L1 received=" + r.received.get() + " | ran=" + r.drain() + " | " + Recovery.handle("P", p) + " | " + Recovery.handle("O", o) + " | ";
+  }
+
+  static String timesOutOnceClosing(Recovery r, Throwable failure) throws Exception {
+    r.subscribeThrower(failure);
+    Closing c = closeWhileKillerRuns(r);
+    String second = r.closeScheduler();
+    r.joinThreads();
+    return "close=" + c.close() + " | second close=" + second + " | L1 received=" + r.received.get() + " | timer=ended | ran=" + r.drain()
+        + " | " + Recovery.handle("P", c.p()) + " | " + Recovery.handle("O", c.o()) + " | ";
+  }
+
+  /** {@code SCH-TR-10}: what is left of the wheel and of the queue, run by {@code close()} in the order it is handed over. */
+  static String handsOverInOrder(Recovery r) throws Exception {
+    CountDownLatch inKiller = new CountDownLatch(1);
+    r.onClose("F", 2);
+    r.onClose("Y", 4);
+    r.killer(1, 1, () -> {
+      r.onClose("Q1", 1);
+      r.onClose("Q2", 1);
+      inKiller.countDown();
+      r.await(r.closing, "close");
+    });
+    r.onClose("R1", 1);
+    r.onClose("W", 3);
+    r.onClose("R2", 1);
+    r.wakes.add(Recovery.TICK);
+    r.awaitWait();
+    r.wakes.add(Recovery.TICK);
+    r.await(inKiller, "K1");
+    String close = r.closeScheduler();
+    return "ran=" + r.drain() + " onTheCaller=" + r.ranOn.equals(Set.of(Thread.currentThread())) + " close=" + close + " | ";
   }
 
   static String failsOnceClosingWithAThrower(Recovery r, Throwable fails) throws Exception {
@@ -970,6 +1050,14 @@ final class SchedulerOracle {
     run("SCH-TR-04 a close that begins while the replacement thread is refused times out",
         () -> recover("pekko.scheduler.shutdown-timeout = 250ms", r -> { r.startEntered.countDown(); r.await(r.closing, "close"); },
             SchedulerOracle::closesWhileRefused));
+    run("SCH-TR-05 a failure that leaves the publication before any close is asked times out the first close only",
+        () -> recover("pekko.scheduler.shutdown-timeout = 250ms", null, SchedulerOracle::failsBeforeAnyClose));
+    run("SCH-TR-06 a non-fatal failure that leaves the publication once close has begun leaves close waiting until it times out",
+        () -> recover("pekko.scheduler.shutdown-timeout = 250ms", null, r -> timesOutOnceClosing(r, new RuntimeException("plain"))));
+    run("SCH-TR-07 a fatal failure that leaves the publication once close has begun leaves close waiting until it times out",
+        () -> recover("pekko.scheduler.shutdown-timeout = 250ms", null, r -> timesOutOnceClosing(r, new OutOfMemoryError("fatal"))));
+    run("SCH-TR-10 close hands over what is left in the wheel and then what is queued, each in its order",
+        () -> recover("", null, SchedulerOracle::handsOverInOrder));
     run("SCH-CA-01 Cancellable.alreadyCancelled is cancelled, and cancelling it never succeeds", () -> {
       Cancellable c = Cancellable$.MODULE$.alreadyCancelled();
       return "isCancelled=" + c.isCancelled() + " " + state(c);

@@ -34,6 +34,10 @@ SCH-TR-01 a failed timer thread is replaced by one that goes on with the same wh
 SCH-TR-02 a timer thread that fails once close has begun hands over what is pending and is not replaced
 SCH-TR-03 a replacement thread that cannot start shuts the scheduler down and nothing pending runs
 SCH-TR-04 a close that begins while the replacement thread is refused times out
+SCH-TR-05 a failure that leaves the publication before any close is asked times out the first close only
+SCH-TR-06 a non-fatal failure that leaves the publication once close has begun leaves close waiting until it times out
+SCH-TR-07 a fatal failure that leaves the publication once close has begun leaves close waiting until it times out
+SCH-TR-10 close hands over what is left in the wheel and then what is queued, each in its order
 SCH-CA-01 Cancellable.alreadyCancelled is cancelled, and cancelling it never succeeds
 SCH-TR-08 a subscriber whose queue fails to take the timer failure does not change the hand-over
 SCH-TR-09 a subscriber whose queue is interrupted taking the timer failure does not change the hand-over

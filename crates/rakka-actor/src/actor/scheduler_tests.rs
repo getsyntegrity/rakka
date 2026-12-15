@@ -7,7 +7,7 @@ use std::fmt;
 use std::panic::{AssertUnwindSafe, catch_unwind, panic_any};
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -725,6 +725,18 @@ fn a_delay_of_zero_or_less_runs_on_the_caller_and_a_closed_scheduler_refuses_eve
 /// The `Error` events published while a test runs, whole; then it throws what it was given, if anything.
 struct ErrorEvents(ActorPath, Mutex<Vec<ErrorEvent>>, Option<Throwable>);
 
+/// `L1`, the report of the failed timer thread: the only event a thrower of [`ErrorEvents`] throws on.
+fn is_timer_failure(event: &ErrorEvent) -> bool {
+    event.message.as_deref() == Some("exception on LARS\u{2019} timer thread")
+}
+
+fn timer_failures(published: &[ErrorEvent]) -> usize {
+    published
+        .iter()
+        .filter(|event| is_timer_failure(event))
+        .count()
+}
+
 impl InternalActorRef for ErrorEvents {
     fn path(&self) -> &ActorPath {
         &self.0
@@ -732,7 +744,7 @@ impl InternalActorRef for ErrorEvents {
     fn tell(&self, msg: AnyMessage, _sender: Option<ActorRef>) {
         if let Some(event) = msg.downcast_ref::<ErrorEvent>() {
             self.1.lock().unwrap().push(event.clone());
-            if let Some(thrown) = &self.2 {
+            if let Some(thrown) = self.2.as_ref().filter(|_| is_timer_failure(event)) {
                 throw(thrown.clone());
             }
         }
@@ -1709,6 +1721,8 @@ struct FailedClose {
     on_the_caller: bool,
     /// `P`, then `O`.
     left: [Cancellable; 2],
+    /// Receives once the timer thread ended.
+    ended: Receiver<()>,
 }
 
 type Runs = Arc<Mutex<Vec<(&'static str, Option<String>)>>>;
@@ -1716,16 +1730,14 @@ type Runs = Arc<Mutex<Vec<(&'static str, Option<String>)>>>;
 /// `K1` ends the timer thread once `close()` has begun, with a task in each place `clearAll` may or may not look at.
 fn fail_once_close_has_begun(fixture: &Fixture) -> FailedClose {
     let runs: Runs = Arc::default();
-    let recorded = |name: &'static str, on_close: bool| {
-        let seen = runs.clone();
-        let body = move || seen.lock().unwrap().push((name, thread_name()));
-        task(on_close, body, &channel().0)
-    };
+    let recorded = |name, on_close| recording(&runs, name, on_close);
     let schedule = |ticks: u32, task| fixture.schedule_task(nanos(STEP * ticks), task);
     let apart = schedule(5, recorded("P", true));
     let (started, running) = channel();
     let (scheduler, queued) = (fixture.scheduler.clone(), recorded("Q", true));
+    let (ended_tx, ended) = channel();
     let run = move || {
+        UNTIL_THE_THREAD_ENDS.with(|slot| *slot.borrow_mut() = Some(OnDrop(ended_tx)));
         scheduler.schedule_task(nanos(STEP), queued).unwrap();
         started.send(()).unwrap();
         until_closing(&scheduler);
@@ -1754,34 +1766,50 @@ fn fail_once_close_has_begun(fixture: &Fixture) -> FailedClose {
         ran,
         on_the_caller: runs.iter().all(|(_, thread)| *thread == thread_name()),
         left: [apart, ordinary],
+        ended,
     }
 }
 
-/// The compared part of a `SCH-TR` line for what `close()` left, with `before_errors` between the handles and the errors.
-fn closing_line(fixture: &Fixture, failed: &FailedClose, before_errors: &str) -> String {
-    let error = failed.closed.as_ref().err().map(ToString::to_string);
-    let mut line = format!(
-        "ranOnClose=[{}] onTheCaller={} close={}",
-        failed.ran.join(", "),
-        failed.on_the_caller,
-        error.as_deref().unwrap_or("ok")
-    );
-    for (name, handle) in ["P", "O"].iter().zip(&failed.left) {
-        line += &format!(
-            " | {name} isCancelled={} cancel={} isCancelled={} cancel={} isCancelled={}",
-            handle.is_cancelled(),
-            handle.cancel(),
-            handle.is_cancelled(),
-            handle.cancel(),
-            handle.is_cancelled()
-        );
-    }
-    line += before_errors;
-    let published = fixture.error_events.1.lock().unwrap().clone();
+/// An internal task that records its name and the thread it runs on.
+fn recording(runs: &Runs, name: &'static str, on_close: bool) -> InternalTask {
+    let seen = runs.clone();
+    let body = move || seen.lock().unwrap().push((name, thread_name()));
+    task(on_close, body, &channel().0)
+}
+
+/// What the Pekko 2.0.0 JVM printed for `SCH-TR-*`, up to its evidence, with the address of the manual scheduler.
+fn recovery_golden(id: &str) -> String {
+    let (compared, _) = golden(id).split_once(" | evidence: ").unwrap();
+    compared.replace("(recovery)", "(manual)")
+}
+
+/// How `close()` ended, as `SchedulerOracle.closeScheduler` prints it.
+fn close_line(closed: &Result<(), Throwable>) -> String {
+    let Err(failure) = closed else {
+        return "ok".to_owned();
+    };
+    let simple = failure.class.rsplit('.').next().unwrap();
+    format!("ERR {simple} [{}]", failure.message().unwrap_or("null"))
+}
+
+/// `SchedulerOracle.Recovery.handle`; it cancels the task.
+fn handle_line(name: &str, handle: &Cancellable) -> String {
+    format!(
+        "{name} isCancelled={} cancel={} isCancelled={} cancel={} isCancelled={}",
+        handle.is_cancelled(),
+        handle.cancel(),
+        handle.is_cancelled(),
+        handle.cancel(),
+        handle.is_cancelled()
+    )
+}
+
+/// The errors of `SchedulerOracle.Recovery.report`, for a timer thread that `K1` ended.
+fn errors_line(published: &[ErrorEvent]) -> String {
     let root = Throwable::new("java.lang.RuntimeException", Some("root-1"));
     let thrown = Throwable::illegal_state("killer-1").with_cause(root);
-    line += &format!(" | errors={}", published.len());
-    for event in &published {
+    let mut line = format!("errors={}", published.len());
+    for event in published {
         let (cause, message) = (&event.cause, event.message.as_deref().unwrap_or("null"));
         let of_cause = cause.cause().map_or("none".to_owned(), ToString::to_string);
         line += &format!(
@@ -1795,6 +1823,22 @@ fn closing_line(fixture: &Fixture, failed: &FailedClose, before_errors: &str) ->
     line
 }
 
+/// The compared part of a `SCH-TR` line for what `close()` left, with `before_errors` between the handles and the errors.
+fn closing_line(fixture: &Fixture, failed: &FailedClose, before_errors: &str) -> String {
+    let error = failed.closed.as_ref().err().map(ToString::to_string);
+    let mut line = format!(
+        "ranOnClose=[{}] onTheCaller={} close={}",
+        failed.ran.join(", "),
+        failed.on_the_caller,
+        error.as_deref().unwrap_or("ok")
+    );
+    for (name, handle) in ["P", "O"].iter().zip(&failed.left) {
+        line += &format!(" | {}", handle_line(name, handle));
+    }
+    let published = fixture.error_events.1.lock().unwrap().clone();
+    line + before_errors + &format!(" | {}", errors_line(&published))
+}
+
 #[test]
 fn a_timer_thread_that_fails_once_close_has_begun_hands_over_what_is_pending() {
     // `LightArrayRevolverScheduler.scala:307-327`, `SCH-TR-02`
@@ -1805,8 +1849,44 @@ fn a_timer_thread_that_fails_once_close_has_begun_hands_over_what_is_pending() {
     assert_eq!(line, compared.replace("(recovery)", "(manual)"));
 }
 
+/// Holds the start of an actor made by `actorOf`: its mailbox is made by `point` on the guardian's turn, so until the gate
+/// opens the reference is still unstarted (`RepointableActorRef.scala:112-135`). `actorOf` itself never makes the mailbox, the
+/// props name its type.
+struct StartGate {
+    opened: Mutex<bool>,
+    changed: Condvar,
+}
+
+impl StartGate {
+    fn closed() -> Arc<StartGate> {
+        Arc::new(StartGate {
+            opened: Mutex::new(false),
+            changed: Condvar::new(),
+        })
+    }
+
+    fn open(&self) {
+        *self.opened.lock().unwrap() = true;
+        self.changed.notify_all();
+    }
+
+    fn hold(&self) {
+        let opened = self.opened.lock().unwrap();
+        drop(self.changed.wait_while(opened, |opened| !*opened).unwrap());
+    }
+}
+
+/// Opens its gate when the test ends, also by a failure, so that the guardian is never left holding.
+struct OpensOnDrop(Arc<StartGate>);
+
+impl Drop for OpensOnDrop {
+    fn drop(&mut self) {
+        self.0.open();
+    }
+}
+
 /// A user's queue that takes nothing: it throws what it holds, or panics plainly.
-struct RefusingQueue(Option<Throwable>);
+struct RefusingQueue(Option<Throwable>, Option<Arc<StartGate>>);
 
 impl MessageQueue for RefusingQueue {
     fn enqueue(&self, _receiver: &ActorRef, _envelope: Envelope) -> bool {
@@ -1829,42 +1909,188 @@ impl MessageQueue for RefusingQueue {
 
 impl MailboxType for RefusingQueue {
     fn create(&self, _dead_letters: &ActorRef) -> Box<dyn MessageQueue> {
-        Box::new(RefusingQueue(self.0.clone()))
+        if let Some(gate) = &self.1 {
+            gate.hold();
+        }
+        Box::new(RefusingQueue(self.0.clone(), None))
     }
 }
 
+/// Hands each `ErrorEvent` it receives to the test over a channel, with the name of the thread that published it, so that
+/// the test waits for the report instead of polling.
+struct ReportedEvents(ActorPath, Mutex<Sender<(ErrorEvent, Option<String>)>>);
+
+impl InternalActorRef for ReportedEvents {
+    fn path(&self) -> &ActorPath {
+        &self.0
+    }
+    fn tell(&self, msg: AnyMessage, _sender: Option<ActorRef>) {
+        if let Some(event) = msg.downcast_ref::<ErrorEvent>() {
+            self.1
+                .lock()
+                .unwrap()
+                .send((event.clone(), thread_name()))
+                .ok();
+        }
+    }
+    fn send_system(&self, _msg: SystemMessage) {}
+    fn stop(&self) {}
+    fn is_terminated(&self) -> bool {
+        false
+    }
+}
+
+/// The name of the timer thread of the scheduler of `Fixture`.
+const TIMER_THREAD: &str = "manual-scheduler-1";
+
+/// The two failures of a subscriber's queue that its cell absorbs, and what each is reported as (`Dispatch.scala:136-148`).
+fn absorbed_failures() -> [(Option<Throwable>, &'static str); 2] {
+    [
+        (None, "swallowing exception during message send"),
+        (Some(interruption()), "interrupted during message send"),
+    ]
+}
+
+/// Waits until `point` has made the real cell, handed it what was sent while the reference was unstarted, and installed it
+/// (`replaceWith`'s `finally { swapCell(cell) }`, `RepointableActorRef.scala:112-135`): `is_started` turns true only then.
+/// A bounded wait for a state, as `until_closing`.
+fn until_started(subscriber: &ActorRef) {
+    let reference = subscriber
+        .0
+        .as_repointable()
+        .expect("made by an asynchronous `actorOf`");
+    let deadline = Instant::now() + WAIT;
+    while !reference.is_started() {
+        assert!(Instant::now() < deadline, "the subscriber is installed");
+        std::thread::yield_now();
+    }
+}
+
+/// A subscriber of `Error` events whose queue refuses everything, in a system of its own whose `Error` events the test reads.
+struct RefusingSubscriber {
+    /// Declared first so that it is dropped, and the gate opened, before the system is.
+    _opens_at_the_end: Option<OpensOnDrop>,
+    system: ActorSystem,
+    subscriber: ActorRef,
+    reported: Receiver<(ErrorEvent, Option<String>)>,
+}
+
+impl RefusingSubscriber {
+    fn new(thrown: Option<Throwable>, gate: Option<Arc<StartGate>>) -> RefusingSubscriber {
+        let system = ActorSystem::create("subscriber").unwrap();
+        let path = ActorPath::root(Address::local("pekko", "subscriber"));
+        let (reported_tx, reported) = channel();
+        let reports = Arc::new(ReportedEvents(path, Mutex::new(reported_tx)));
+        system
+            .event_stream()
+            .subscribe(&ActorRef(reports), Channel::Error);
+        let opens_at_the_end = gate.clone().map(OpensOnDrop);
+        let props = Props::new(|| Forward(Mutex::new(channel().0)))
+            .with_mailbox(RefusingQueue(thrown, gate));
+        let subscriber = system.actor_of(props).unwrap();
+        RefusingSubscriber {
+            _opens_at_the_end: opens_at_the_end,
+            system,
+            subscriber,
+            reported,
+        }
+    }
+
+    /// Waits until `point` has made the real cell, handed it what was sent while the reference was unstarted, and installed it
+    /// (`replaceWith`'s `finally { swapCell(cell) }`, `RepointableActorRef.scala:112-135`): `is_started` turns true only then.
+    /// A bounded wait for a state, as `until_closing`.
+    fn until_started(&self) {
+        until_started(&self.subscriber);
+    }
+
+    /// The report is the one of the subscriber's own failure: its exact message and the source it is attributed to.
+    fn assert_is_its_report(&self, event: &ErrorEvent, report: &str) {
+        assert_eq!(
+            (event.message.as_deref(), event.log_source.as_str()),
+            (Some(report), self.subscriber.path().to_string().as_str())
+        );
+    }
+
+    /// The system ends within the bound and successfully, and only then is the absence of a second report asserted.
+    fn assert_no_second_report(self, report: &str) {
+        let terminated = self.system.terminate().wait(WAIT);
+        terminated
+            .expect("the system terminates within the bound")
+            .expect("the system terminates successfully");
+        // the sender is held by the event stream, so an empty channel is "no second report", not a disconnection
+        let after_termination = self.reported.try_recv().map(|(event, _)| event.message);
+        assert_eq!(
+            after_termination,
+            Err(TryRecvError::Empty),
+            "{report}: exactly one report"
+        );
+    }
+}
+
+/// Contract A, an unstarted subscriber. `L1` is published by the timer thread while the reference is still unstarted: the
+/// reference queues it, so no report exists. Once the guardian points the reference, the queued `L1` is handed to the real
+/// cell on the guardian's turn, the enqueue fails there and the report is made there, which the test awaits.
 #[test]
 fn a_non_fatal_failure_of_a_subscriber_does_not_change_the_hand_over() {
     // `Dispatch.scala:136-148`: the cell of the subscriber absorbs it. Upstream source evidence: no golden covers it.
-    let cases = [
-        (None, "swallowing exception during message send"),
-        (Some(interruption()), "interrupted during message send"),
-    ];
-    for (thrown, report) in cases {
+    // `RepointableActorRef.scala:112-135`: `pre_start` does not show that the reference was pointed.
+    for (thrown, report) in absorbed_failures() {
         let fixture = Fixture::new(0, 0, 4);
-        let system = ActorSystem::create("subscriber").unwrap();
-        let path = ActorPath::root(Address::local("pekko", "subscriber"));
-        let reports = Arc::new(ErrorEvents(path, Mutex::default(), None));
-        let events = system.event_stream();
-        events.subscribe(&ActorRef(reports.clone()), Channel::Error);
-        let props =
-            Props::new(|| Forward(Mutex::new(channel().0))).with_mailbox(RefusingQueue(thrown));
-        let subscriber = system.actor_of(props).unwrap();
-        fixture.events.subscribe(&subscriber, Channel::Error);
+        let gate = StartGate::closed();
+        let refusing = RefusingSubscriber::new(thrown, Some(gate.clone()));
+        fixture
+            .events
+            .subscribe(&refusing.subscriber, Channel::Error);
         let failed = fail_once_close_has_begun(&fixture);
         let handed_over = (failed.closed, failed.ran);
         assert_eq!(handed_over, (Ok(()), vec!["F", "Q", "R"]), "{report}");
+        let before_opening = refusing.reported.try_recv().map(|(event, _)| event.message);
+        assert_eq!(
+            before_opening,
+            Err(TryRecvError::Empty),
+            "{report}: no report while unstarted"
+        );
+        gate.open();
         // positive control: without it the test would pass with a queue that never failed
-        let said = reports.1.lock().unwrap().clone();
-        assert_eq!(said.len(), 1, "{said:?}");
-        assert_eq!(said[0].message.as_deref(), Some(report));
-        let _ = system.terminate().wait(WAIT);
+        let (event, thread) = refusing
+            .reported
+            .recv_timeout(WAIT)
+            .expect("the subscriber reports its failure");
+        refusing.assert_is_its_report(&event, report);
+        assert_ne!(thread.as_deref(), Some(TIMER_THREAD), "{report}");
+        refusing.assert_no_second_report(report);
+    }
+}
+
+/// Contract B, a started subscriber. `L1` is published by the timer thread to a reference that is installed, so the enqueue fails
+/// on the timer thread, which reports it before it stops, and `close()` waits for the timer thread (`LightArrayRevolverScheduler
+/// .scala:307-327`, `Dispatch.scala:172-179`, `AbstractDispatcher.scala:91-103`). Nothing is awaited: the report is there when
+/// `close()` returns.
+#[test]
+fn a_non_fatal_failure_of_a_started_subscriber_is_reported_before_close_returns() {
+    for (thrown, report) in absorbed_failures() {
+        let fixture = Fixture::new(0, 0, 4);
+        let refusing = RefusingSubscriber::new(thrown, None);
+        refusing.until_started();
+        fixture
+            .events
+            .subscribe(&refusing.subscriber, Channel::Error);
+        let failed = fail_once_close_has_begun(&fixture);
+        let handed_over = (failed.closed, failed.ran);
+        assert_eq!(handed_over, (Ok(()), vec!["F", "Q", "R"]), "{report}");
+        let (event, thread) = refusing
+            .reported
+            .try_recv()
+            .expect("the report is made before close() returns");
+        refusing.assert_is_its_report(&event, report);
+        assert_eq!(thread.as_deref(), Some(TIMER_THREAD), "{report}");
+        refusing.assert_no_second_report(report);
     }
 }
 
 /// A subscriber with no cell lets `thrown` out of the publication of `L1`. Upstream source evidence, no golden: no `try`
 /// around `log.error` (`LightArrayRevolverScheduler.scala:310-311`); `FunctionRef.!` catches nothing (`ActorRef.scala:868-873`).
-fn close_times_out_when_thrown(thrown: Throwable) {
+fn close_times_out_when_thrown(thrown: Throwable) -> String {
     let fixture = Fixture::with(0, 0, 4, STEP, Duration::from_millis(250));
     let path = ActorPath::root(Address::local("pekko", "manual")).new_child("thrower", 0);
     let thrower = Arc::new(ErrorEvents(path, Mutex::default(), Some(thrown)));
@@ -1876,18 +2102,41 @@ fn close_times_out_when_thrown(thrown: Throwable) {
     assert_eq!(failed.closed, Err(timed_out));
     assert_eq!(thrower.1.lock().unwrap().len(), 1, "L1 reached it");
     assert!(failed.ran.is_empty(), "{:?}", failed.ran);
-    assert_eq!(failed.left.map(|handle| handle.is_cancelled()), [false; 2]);
+    assert_eq!(
+        failed.left.each_ref().map(Cancellable::is_cancelled),
+        [false; 2]
+    );
+    let second = fixture.scheduler.close();
+    failed
+        .ended
+        .recv_timeout(WAIT)
+        .expect("the timer thread ends");
+    let published = thrower.1.lock().unwrap().clone();
+    format!(
+        "close={} | second close={} | L1 received={} | timer=ended | ran=[{}] | {} | {} | {}",
+        close_line(&failed.closed),
+        close_line(&second),
+        timer_failures(&published),
+        failed.ran.join(", "),
+        handle_line("P", &failed.left[0]),
+        handle_line("O", &failed.left[1]),
+        errors_line(&published)
+    )
 }
 
 #[test]
 fn a_fatal_failure_of_a_subscriber_leaves_close_waiting_until_it_times_out() {
     let fatal = Throwable::new("java.lang.OutOfMemoryError", Some("fatal"));
-    close_times_out_when_thrown(fatal.with_superclasses(["java.lang.VirtualMachineError"]));
+    let fatal = fatal.with_superclasses(["java.lang.VirtualMachineError"]);
+    let line = close_times_out_when_thrown(fatal);
+    assert_eq!(line, recovery_golden("SCH-TR-07 "));
 }
 
 #[test]
 fn a_non_fatal_failure_that_leaves_the_publication_leaves_close_waiting_until_it_times_out() {
-    close_times_out_when_thrown(Throwable::new("java.lang.RuntimeException", Some("plain")));
+    let plain = Throwable::new("java.lang.RuntimeException", Some("plain"));
+    let line = close_times_out_when_thrown(plain);
+    assert_eq!(line, recovery_golden("SCH-TR-06 "));
 }
 
 #[test]
@@ -1920,6 +2169,105 @@ fn a_publication_failure_before_close_is_asked_times_out_the_first_close_and_not
     assert_eq!(fixture.scheduler.close(), Err(never_stopped));
     assert_eq!(thrower.1.lock().unwrap().len(), 1, "L1 reached it");
     assert_eq!(fixture.scheduler.close(), Ok(()));
+}
+
+#[test]
+fn a_failure_before_any_close_leaves_the_scheduler_as_in_pekko() {
+    // `LightArrayRevolverScheduler.scala:255-265,307-327`, `SCH-TR-05`
+    let fixture = Fixture::with(0, 0, 4, STEP, Duration::from_millis(250));
+    let path = ActorPath::root(Address::local("pekko", "manual")).new_child("thrower", 0);
+    let plain = Throwable::new("java.lang.RuntimeException", Some("plain"));
+    let thrower = Arc::new(ErrorEvents(path, Mutex::default(), Some(plain)));
+    let subscriber = ActorRef(thrower.clone());
+    fixture.events.subscribe(&subscriber, Channel::Error);
+    let runs: Runs = Arc::default();
+    let (ended_tx, ended) = channel();
+    let run = move || {
+        UNTIL_THE_THREAD_ENDS.with(|slot| *slot.borrow_mut() = Some(OnDrop(ended_tx)));
+        throw(Throwable::new("java.lang.RuntimeException", Some("root-1")));
+    };
+    let killer = InternalTask {
+        run: Box::new(run),
+        report_failure: Box::new(|cause| {
+            throw(Throwable::illegal_state("killer-1").with_cause(cause))
+        }),
+        on_close: false,
+    };
+    fixture.schedule_task(nanos(STEP), killer);
+    let apart = fixture.schedule_task(nanos(STEP * 5), recording(&runs, "P", true));
+    let ordinary = fixture.schedule_task(nanos(STEP * 2), recording(&runs, "O", false));
+    fixture.driver.wake_up_expecting(STEP, STEP);
+    fixture.driver.wake_up(STEP);
+    ended.recv_timeout(WAIT).expect("the timer thread ends");
+    let late = recording(&runs, "late", false);
+    let late = match fixture.scheduler.schedule_task(nanos(STEP), late) {
+        Ok(_) => "accepted".to_owned(),
+        Err(refused) => format!("ERR {refused:?}"),
+    };
+    let first = fixture.scheduler.close();
+    let second = fixture.scheduler.close();
+    let published = thrower.1.lock().unwrap().clone();
+    let ran: Vec<&str> = runs.lock().unwrap().iter().map(|(name, _)| *name).collect();
+    let line = format!(
+        "timer=ended | late={late} | first close={} | second close={} | L1 received={} | ran=[{}] | {} | {} | {}",
+        close_line(&first),
+        close_line(&second),
+        timer_failures(&published),
+        ran.join(", "),
+        handle_line("P", &apart),
+        handle_line("O", &ordinary),
+        errors_line(&published)
+    );
+    assert_eq!(line, recovery_golden("SCH-TR-05 "));
+}
+
+#[test]
+fn close_hands_over_the_wheel_and_then_the_queue_in_the_order_of_pekko() {
+    // `LightArrayRevolverScheduler.scala:274-282`, `SCH-TR-10`: `ran` is compared as it ran
+    let fixture = Fixture::new(0, 0, 4);
+    let runs: Runs = Arc::default();
+    let schedule = |ticks: u32, name| {
+        fixture.schedule_task(nanos(STEP * ticks), recording(&runs, name, true));
+    };
+    schedule(2, "F");
+    schedule(4, "Y");
+    let (started, running) = channel();
+    let scheduler = fixture.scheduler.clone();
+    let queued = [recording(&runs, "Q1", true), recording(&runs, "Q2", true)];
+    let run = move || {
+        for task in queued {
+            scheduler.schedule_task(nanos(STEP), task).unwrap();
+        }
+        started.send(()).unwrap();
+        until_closing(&scheduler);
+        throw(Throwable::new("java.lang.RuntimeException", Some("root-1")));
+    };
+    let killer = InternalTask {
+        run: Box::new(run),
+        report_failure: Box::new(|cause| {
+            throw(Throwable::illegal_state("killer-1").with_cause(cause))
+        }),
+        on_close: false,
+    };
+    fixture.schedule_task(nanos(STEP), killer);
+    schedule(1, "R1");
+    schedule(3, "W");
+    schedule(1, "R2");
+    fixture.driver.wake_up_expecting(STEP, STEP);
+    fixture.driver.wake_up(STEP);
+    running.recv_timeout(WAIT).expect("K1 runs");
+    let closed = fixture.scheduler.close();
+    let runs = runs.lock().unwrap();
+    let ran: Vec<&str> = runs.iter().map(|(name, _)| *name).collect();
+    let published = fixture.error_events.1.lock().unwrap().clone();
+    let line = format!(
+        "ran=[{}] onTheCaller={} close={} | {}",
+        ran.join(", "),
+        runs.iter().all(|(_, thread)| *thread == thread_name()),
+        close_line(&closed),
+        errors_line(&published)
+    );
+    assert_eq!(line, recovery_golden("SCH-TR-10 "));
 }
 
 /// A user's mailbox type whose queue throws `thrown` only when handed `L1`, counting those attempts in `attempts`.
@@ -1983,6 +2331,7 @@ fn compare_with_a_failing_queue(id: &str, thrown: Throwable) {
     };
     let props = Props::new(|| Forward(Mutex::new(channel().0))).with_mailbox(mailbox);
     let subscriber = system.actor_of_named(props, "thrower").unwrap();
+    until_started(&subscriber); // so that `L1` is enqueued, and fails, on the timer thread
     fixture.events.subscribe(&subscriber, Channel::Error);
     let failed = fail_once_close_has_begun(&fixture);
     let enqueued = format!(" | enqueued L1={}", attempts.load(Ordering::SeqCst));

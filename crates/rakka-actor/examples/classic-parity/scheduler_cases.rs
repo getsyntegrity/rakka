@@ -70,6 +70,22 @@ pub const PENDING: &[(&str, &str)] = &[
         RECOVERY_S_C2_3,
     ),
     (
+        "SCH-TR-05 a failure that leaves the publication before any close is asked times out the first close only",
+        RECOVERY_ESCAPED,
+    ),
+    (
+        "SCH-TR-06 a non-fatal failure that leaves the publication once close has begun leaves close waiting until it times out",
+        RECOVERY_ESCAPED,
+    ),
+    (
+        "SCH-TR-07 a fatal failure that leaves the publication once close has begun leaves close waiting until it times out",
+        RECOVERY_ESCAPED,
+    ),
+    (
+        "SCH-TR-10 close hands over what is left in the wheel and then what is queued, each in its order",
+        RECOVERY_ESCAPED,
+    ),
+    (
         "SCH-TR-08 a subscriber whose queue fails to take the timer failure does not change the hand-over",
         RECOVERY_CELL,
     ),
@@ -86,6 +102,8 @@ const RECOVERY_S_C2_2: &str = "fails the timer thread on a manual clock with int
 const RECOVERY_CLOSING: &str = "fails the timer thread on a manual clock with internal tasks, out of reach of the public API: compared by actor::scheduler_tests with the contract part of this line of cases/oracle-only/scheduler.golden, printed by Pekko 2.0.0 (AC-SCH-009 S-C2-A2; replay exception OD-2)";
 
 const RECOVERY_S_C2_3: &str = "fails the timer thread on a manual clock with internal tasks, out of reach of the public API: recorded from Pekko 2.0.0, to be compared by actor::scheduler_tests in S-C2-3 (AC-SCH-009; replay exception OD-2)";
+
+const RECOVERY_ESCAPED: &str = "internal to the crate (timer thread failed on a manual clock): compared by actor::scheduler_tests with the contract part of this line of cases/oracle-only/scheduler.golden, printed by Pekko 2.0.0 (AC-SCH-009 S-C2-A2-O-1; replay exception OD-2 extended, OWNER-SC2-A2-O-20261215)";
 
 const RECOVERY_CELL: &str = "fails the timer thread on a manual clock with internal tasks, internal to the crate: compared by actor::scheduler_tests with the contract part of this line of cases/oracle-only/scheduler.golden, printed by Pekko 2.0.0 (AC-SCH-009 S-C2-A2-O-2; replay exception OD-2 extended, OWNER-SC2-A2-O-20261215)";
 

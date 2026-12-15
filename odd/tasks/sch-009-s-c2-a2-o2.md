@@ -11,6 +11,7 @@ Replay exception (OD-2, extended): `SCH-TR-08` and `SCH-TR-09`. Recording from P
 - [x] `thrower` with its own mailbox type and cases `SCH-TR-08`, `SCH-TR-09` in `SchedulerOracle.java`, after the existing ones
 - [x] Two ids in `cases/oracle-ids/scheduler.txt` and two `PENDING` entries
 - [x] `closing_line` extracted from T1 with its assertion unchanged; T2 untouched; one new test for both cases
+- [x] Union with `cd31a84b` resolved, not compiled
 - [ ] Independent review
 - [ ] External run: record three times, write the golden, compare, both controls, seal
 
@@ -37,8 +38,25 @@ Nothing was compiled, formatted, tested or run. The new test and the Java cases 
 exists yet and none is written by hand. No RED is claimed: the comparisons are characterisation of code already in A2,
 and the control with the production of `3d0be04a` is external. No inventory row changes.
 
-## Integration with O-1
+## Integration onto `cd31a84b` (O-1 and #739 merged)
 
-Both slices touch `SchedulerOracle.java`, `scheduler_tests.rs`, `scheduler_cases.rs`, `oracle-ids/scheduler.txt` and the golden.
-Conflicts are resolved by union only, in the id order `05, 06, 07, 10, 08, 09`; no line of either side is dropped or edited.
-After the union `SCH-TR-01..10` are recorded again three times and both controls run again (contract section 7).
+Frozen candidate `b2a0d73c` (tree `7e4ed76e`) is a parent of this branch; its history and evidence are untouched. Base
+`cd31a84b` (tree `31ca234a`). The union follows contract section 7, in the id order `05, 06, 07, 10, 08, 09`:
+
+- Java: the fields and `subscribeThrower` of O-1 and the fields and `subscribeThrowerActor` of O-2 sit side by side; the
+  observer is kept for both (`recovery.observer`, `RecoveryObserver` already splits the `/user/thrower` reports).
+- Rust: the helpers `close_line`, `handle_line`, `errors_line` of O-1 stay; `closing_line` (T1, same assertion) now builds
+  its handles and errors with them, so no second copy of the `errors=` assembly exists.
+- `PENDING`, `oracle-ids` and golden: union, `TR-05, 06, 07, 10` then `TR-08, 09`. No golden line is edited.
+
+Synchronization: the #739 contract B (a started subscriber) applies. `until_started` is now a free function with the
+same body and the `RefusingSubscriber` method delegates to it; `compare_with_a_failing_queue` calls it right after
+`actor_of_named`, so `L1` is enqueued, fails and is reported on the timer thread, not later on the guardian's turn
+(`RepointableActorRef.scala:112-135`). Without it the report could be read before it exists. No sleep, no production change.
+
+Historical vs new: the golden lines of `TR-08` and `TR-09` were recorded from the JVM with the O-2 oracle before the union
+(evidence `evidence-o2-8e01acfdee86-*`). They are historical. Nothing has been recorded again, compiled or run on the union.
+
+## Not verified
+
+Nothing was compiled, formatted, tested or run on the union. Differential PASS and certification need the external run.
