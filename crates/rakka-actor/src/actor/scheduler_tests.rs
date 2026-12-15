@@ -1709,6 +1709,8 @@ struct FailedClose {
     on_the_caller: bool,
     /// `P`, then `O`.
     left: [Cancellable; 2],
+    /// Receives once the timer thread ended.
+    ended: Receiver<()>,
 }
 
 type Runs = Arc<Mutex<Vec<(&'static str, Option<String>)>>>;
@@ -1716,16 +1718,14 @@ type Runs = Arc<Mutex<Vec<(&'static str, Option<String>)>>>;
 /// `K1` ends the timer thread once `close()` has begun, with a task in each place `clearAll` may or may not look at.
 fn fail_once_close_has_begun(fixture: &Fixture) -> FailedClose {
     let runs: Runs = Arc::default();
-    let recorded = |name: &'static str, on_close: bool| {
-        let seen = runs.clone();
-        let body = move || seen.lock().unwrap().push((name, thread_name()));
-        task(on_close, body, &channel().0)
-    };
+    let recorded = |name, on_close| recording(&runs, name, on_close);
     let schedule = |ticks: u32, task| fixture.schedule_task(nanos(STEP * ticks), task);
     let apart = schedule(5, recorded("P", true));
     let (started, running) = channel();
     let (scheduler, queued) = (fixture.scheduler.clone(), recorded("Q", true));
+    let (ended_tx, ended) = channel();
     let run = move || {
+        UNTIL_THE_THREAD_ENDS.with(|slot| *slot.borrow_mut() = Some(OnDrop(ended_tx)));
         scheduler.schedule_task(nanos(STEP), queued).unwrap();
         started.send(()).unwrap();
         until_closing(&scheduler);
@@ -1754,7 +1754,61 @@ fn fail_once_close_has_begun(fixture: &Fixture) -> FailedClose {
         ran,
         on_the_caller: runs.iter().all(|(_, thread)| *thread == thread_name()),
         left: [apart, ordinary],
+        ended,
     }
+}
+
+/// An internal task that records its name and the thread it runs on.
+fn recording(runs: &Runs, name: &'static str, on_close: bool) -> InternalTask {
+    let seen = runs.clone();
+    let body = move || seen.lock().unwrap().push((name, thread_name()));
+    task(on_close, body, &channel().0)
+}
+
+/// What the Pekko 2.0.0 JVM printed for `SCH-TR-*`, up to its evidence, with the address of the manual scheduler.
+fn recovery_golden(id: &str) -> String {
+    let (compared, _) = golden(id).split_once(" | evidence: ").unwrap();
+    compared.replace("(recovery)", "(manual)")
+}
+
+/// How `close()` ended, as `SchedulerOracle.closeScheduler` prints it.
+fn close_line(closed: &Result<(), Throwable>) -> String {
+    let Err(failure) = closed else {
+        return "ok".to_owned();
+    };
+    let simple = failure.class.rsplit('.').next().unwrap();
+    format!("ERR {simple} [{}]", failure.message().unwrap_or("null"))
+}
+
+/// `SchedulerOracle.Recovery.handle`; it cancels the task.
+fn handle_line(name: &str, handle: &Cancellable) -> String {
+    format!(
+        "{name} isCancelled={} cancel={} isCancelled={} cancel={} isCancelled={}",
+        handle.is_cancelled(),
+        handle.cancel(),
+        handle.is_cancelled(),
+        handle.cancel(),
+        handle.is_cancelled()
+    )
+}
+
+/// The errors of `SchedulerOracle.Recovery.report`, for a timer thread that `K1` ended.
+fn errors_line(published: &[ErrorEvent]) -> String {
+    let root = Throwable::new("java.lang.RuntimeException", Some("root-1"));
+    let thrown = Throwable::illegal_state("killer-1").with_cause(root);
+    let mut line = format!("errors={}", published.len());
+    for event in published {
+        let (cause, message) = (&event.cause, event.message.as_deref().unwrap_or("null"));
+        let of_cause = cause.cause().map_or("none".to_owned(), ToString::to_string);
+        line += &format!(
+            " [source={} class={} message={} cause={cause} causeOfCause={of_cause} sameInstance={}]",
+            event.log_source,
+            event.log_class,
+            message.replace('\u{2019}', "\\u2019"),
+            *cause == thrown
+        );
+    }
+    line
 }
 
 #[test]
@@ -1857,7 +1911,7 @@ fn a_non_fatal_failure_of_a_subscriber_does_not_change_the_hand_over() {
 
 /// A subscriber with no cell lets `thrown` out of the publication of `L1`. Upstream source evidence, no golden: no `try`
 /// around `log.error` (`LightArrayRevolverScheduler.scala:310-311`); `FunctionRef.!` catches nothing (`ActorRef.scala:868-873`).
-fn close_times_out_when_thrown(thrown: Throwable) {
+fn close_times_out_when_thrown(thrown: Throwable) -> String {
     let fixture = Fixture::with(0, 0, 4, STEP, Duration::from_millis(250));
     let path = ActorPath::root(Address::local("pekko", "manual")).new_child("thrower", 0);
     let thrower = Arc::new(ErrorEvents(path, Mutex::default(), Some(thrown)));
@@ -1869,18 +1923,41 @@ fn close_times_out_when_thrown(thrown: Throwable) {
     assert_eq!(failed.closed, Err(timed_out));
     assert_eq!(thrower.1.lock().unwrap().len(), 1, "L1 reached it");
     assert!(failed.ran.is_empty(), "{:?}", failed.ran);
-    assert_eq!(failed.left.map(|handle| handle.is_cancelled()), [false; 2]);
+    assert_eq!(
+        failed.left.each_ref().map(Cancellable::is_cancelled),
+        [false; 2]
+    );
+    let second = fixture.scheduler.close();
+    failed
+        .ended
+        .recv_timeout(WAIT)
+        .expect("the timer thread ends");
+    let published = thrower.1.lock().unwrap().clone();
+    format!(
+        "close={} | second close={} | L1 received={} | timer=ended | ran=[{}] | {} | {} | {}",
+        close_line(&failed.closed),
+        close_line(&second),
+        published.len(),
+        failed.ran.join(", "),
+        handle_line("P", &failed.left[0]),
+        handle_line("O", &failed.left[1]),
+        errors_line(&published)
+    )
 }
 
 #[test]
 fn a_fatal_failure_of_a_subscriber_leaves_close_waiting_until_it_times_out() {
     let fatal = Throwable::new("java.lang.OutOfMemoryError", Some("fatal"));
-    close_times_out_when_thrown(fatal.with_superclasses(["java.lang.VirtualMachineError"]));
+    let fatal = fatal.with_superclasses(["java.lang.VirtualMachineError"]);
+    let line = close_times_out_when_thrown(fatal);
+    assert_eq!(line, recovery_golden("SCH-TR-07 "));
 }
 
 #[test]
 fn a_non_fatal_failure_that_leaves_the_publication_leaves_close_waiting_until_it_times_out() {
-    close_times_out_when_thrown(Throwable::new("java.lang.RuntimeException", Some("plain")));
+    let plain = Throwable::new("java.lang.RuntimeException", Some("plain"));
+    let line = close_times_out_when_thrown(plain);
+    assert_eq!(line, recovery_golden("SCH-TR-06 "));
 }
 
 #[test]
@@ -1913,4 +1990,103 @@ fn a_publication_failure_before_close_is_asked_times_out_the_first_close_and_not
     assert_eq!(fixture.scheduler.close(), Err(never_stopped));
     assert_eq!(thrower.1.lock().unwrap().len(), 1, "L1 reached it");
     assert_eq!(fixture.scheduler.close(), Ok(()));
+}
+
+#[test]
+fn a_failure_before_any_close_leaves_the_scheduler_as_in_pekko() {
+    // `LightArrayRevolverScheduler.scala:255-265,307-327`, `SCH-TR-05`
+    let fixture = Fixture::with(0, 0, 4, STEP, Duration::from_millis(250));
+    let path = ActorPath::root(Address::local("pekko", "manual")).new_child("thrower", 0);
+    let plain = Throwable::new("java.lang.RuntimeException", Some("plain"));
+    let thrower = Arc::new(ErrorEvents(path, Mutex::default(), Some(plain)));
+    let subscriber = ActorRef(thrower.clone());
+    fixture.events.subscribe(&subscriber, Channel::Error);
+    let runs: Runs = Arc::default();
+    let (ended_tx, ended) = channel();
+    let run = move || {
+        UNTIL_THE_THREAD_ENDS.with(|slot| *slot.borrow_mut() = Some(OnDrop(ended_tx)));
+        throw(Throwable::new("java.lang.RuntimeException", Some("root-1")));
+    };
+    let killer = InternalTask {
+        run: Box::new(run),
+        report_failure: Box::new(|cause| {
+            throw(Throwable::illegal_state("killer-1").with_cause(cause))
+        }),
+        on_close: false,
+    };
+    fixture.schedule_task(nanos(STEP), killer);
+    let apart = fixture.schedule_task(nanos(STEP * 5), recording(&runs, "P", true));
+    let ordinary = fixture.schedule_task(nanos(STEP * 2), recording(&runs, "O", false));
+    fixture.driver.wake_up_expecting(STEP, STEP);
+    fixture.driver.wake_up(STEP);
+    ended.recv_timeout(WAIT).expect("the timer thread ends");
+    let late = recording(&runs, "late", false);
+    let late = match fixture.scheduler.schedule_task(nanos(STEP), late) {
+        Ok(_) => "accepted".to_owned(),
+        Err(refused) => format!("ERR {refused:?}"),
+    };
+    let first = fixture.scheduler.close();
+    let second = fixture.scheduler.close();
+    let published = thrower.1.lock().unwrap().clone();
+    let ran: Vec<&str> = runs.lock().unwrap().iter().map(|(name, _)| *name).collect();
+    let line = format!(
+        "timer=ended | late={late} | first close={} | second close={} | L1 received={} | ran=[{}] | {} | {} | {}",
+        close_line(&first),
+        close_line(&second),
+        published.len(),
+        ran.join(", "),
+        handle_line("P", &apart),
+        handle_line("O", &ordinary),
+        errors_line(&published)
+    );
+    assert_eq!(line, recovery_golden("SCH-TR-05 "));
+}
+
+#[test]
+fn close_hands_over_the_wheel_and_then_the_queue_in_the_order_of_pekko() {
+    // `LightArrayRevolverScheduler.scala:274-282`, `SCH-TR-10`: `ran` is compared as it ran
+    let fixture = Fixture::new(0, 0, 4);
+    let runs: Runs = Arc::default();
+    let schedule = |ticks: u32, name| {
+        fixture.schedule_task(nanos(STEP * ticks), recording(&runs, name, true));
+    };
+    schedule(2, "F");
+    schedule(4, "Y");
+    let (started, running) = channel();
+    let scheduler = fixture.scheduler.clone();
+    let queued = [recording(&runs, "Q1", true), recording(&runs, "Q2", true)];
+    let run = move || {
+        for task in queued {
+            scheduler.schedule_task(nanos(STEP), task).unwrap();
+        }
+        started.send(()).unwrap();
+        until_closing(&scheduler);
+        throw(Throwable::new("java.lang.RuntimeException", Some("root-1")));
+    };
+    let killer = InternalTask {
+        run: Box::new(run),
+        report_failure: Box::new(|cause| {
+            throw(Throwable::illegal_state("killer-1").with_cause(cause))
+        }),
+        on_close: false,
+    };
+    fixture.schedule_task(nanos(STEP), killer);
+    schedule(1, "R1");
+    schedule(3, "W");
+    schedule(1, "R2");
+    fixture.driver.wake_up_expecting(STEP, STEP);
+    fixture.driver.wake_up(STEP);
+    running.recv_timeout(WAIT).expect("K1 runs");
+    let closed = fixture.scheduler.close();
+    let runs = runs.lock().unwrap();
+    let ran: Vec<&str> = runs.iter().map(|(name, _)| *name).collect();
+    let published = fixture.error_events.1.lock().unwrap().clone();
+    let line = format!(
+        "ran=[{}] onTheCaller={} close={} | {}",
+        ran.join(", "),
+        runs.iter().all(|(_, thread)| *thread == thread_name()),
+        close_line(&closed),
+        errors_line(&published)
+    );
+    assert_eq!(line, recovery_golden("SCH-TR-10 "));
 }
