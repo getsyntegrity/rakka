@@ -69,6 +69,22 @@ pub const PENDING: &[(&str, &str)] = &[
         "SCH-TR-04 a close that begins while the replacement thread is refused times out",
         RECOVERY_S_C2_3,
     ),
+    (
+        "SCH-TR-05 a failure that leaves the publication before any close is asked times out the first close only",
+        RECOVERY_ESCAPED,
+    ),
+    (
+        "SCH-TR-06 a non-fatal failure that leaves the publication once close has begun leaves close waiting until it times out",
+        RECOVERY_ESCAPED,
+    ),
+    (
+        "SCH-TR-07 a fatal failure that leaves the publication once close has begun leaves close waiting until it times out",
+        RECOVERY_ESCAPED,
+    ),
+    (
+        "SCH-TR-10 close hands over what is left in the wheel and then what is queued, each in its order",
+        RECOVERY_ESCAPED,
+    ),
 ];
 
 const RUN_ON_CLOSE: &str = "needs run-on-close tasks, internal to the crate: actor::scheduler_tests compares the scheduler part of this line of cases/oracle-only/scheduler.golden, printed by Pekko 2.0.0 (AC-SCH-009 S-C1); of SCH-RC-02 also the failure of whenTerminated, without the ExecutionException that the oracle's CompletableFuture.get adds around Scala's (AC-SYS-005 S-C1t)";
@@ -78,6 +94,8 @@ const RECOVERY_S_C2_2: &str = "fails the timer thread on a manual clock with int
 const RECOVERY_CLOSING: &str = "fails the timer thread on a manual clock with internal tasks, out of reach of the public API: compared by actor::scheduler_tests with the contract part of this line of cases/oracle-only/scheduler.golden, printed by Pekko 2.0.0 (AC-SCH-009 S-C2-A2; replay exception OD-2)";
 
 const RECOVERY_S_C2_3: &str = "fails the timer thread on a manual clock with internal tasks, out of reach of the public API: recorded from Pekko 2.0.0, to be compared by actor::scheduler_tests in S-C2-3 (AC-SCH-009; replay exception OD-2)";
+
+const RECOVERY_ESCAPED: &str = "internal to the crate (timer thread failed on a manual clock): compared by actor::scheduler_tests with the contract part of this line of cases/oracle-only/scheduler.golden, printed by Pekko 2.0.0 (AC-SCH-009 S-C2-A2-O-1; replay exception OD-2 extended, OWNER-SC2-A2-O-20261215)";
 
 const SHUTDOWN_TIMEOUT: &str = "holds the timer with an internal task and reads the report outside the actors, internal to the crate: compared by actor::scheduler_tests with this line of cases/oracle-only/scheduler.golden, printed by Pekko 2.0.0 (AC-SCH-014)";
 
