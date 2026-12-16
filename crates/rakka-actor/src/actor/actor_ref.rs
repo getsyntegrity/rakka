@@ -9,6 +9,7 @@ use std::sync::Arc;
 use crate::actor::ActorPath;
 use crate::actor::props::AnyMessage;
 use crate::dispatch::mailbox_view::MailboxView;
+use crate::dispatch::message_queue::Envelope;
 use crate::dispatch::sysmsg::SystemMessage;
 use crate::event::EventStream;
 
@@ -25,6 +26,10 @@ pub(crate) trait InternalActorRef: Send + Sync {
         }
     }
     fn tell(&self, msg: AnyMessage, sender: Option<ActorRef>);
+    /// `sendMessage(envelope)`: a local reference keeps this very envelope; any other takes its content.
+    fn send_message(&self, envelope: Envelope) {
+        self.tell(envelope.message, envelope.sender);
+    }
     fn send_system(&self, msg: SystemMessage);
     /// `stop()`: asks the actor to terminate (a `Terminate` system message).
     fn stop(&self);
