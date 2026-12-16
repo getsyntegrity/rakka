@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 352 decisiones: 0 bloqueantes, 207 propuestas, 99 aceptadas, 43 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 353 decisiones: 0 bloqueantes, 207 propuestas, 100 aceptadas, 43 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -2819,6 +2819,17 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Unidades afectadas:** MBX
 - **Origen:** classic-dispatch
 - **Respuesta del Owner:** ACCEPTED, opción (c), con condiciones. La exclusión del límite de 30 segundos del gate habitual es provisional. El criterio original de Pekko debe conservarse. Investigar y corregir la contención del ThreadPool mediante TDD, con mediciones antes y después. Las pruebas de rendimiento no deben quedar permanentemente ignoradas. Reevaluar la reincorporación del límite de 30 segundos al gate después de corregir el ThreadPool. La política definitiva de rendimiento requiere aprobación del Owner. Registrada en representación del Owner por su autorización expresa. (Owner (instrucción en la sesión), 2026-11-27)
+
+### Q-MBX-22 — Identidad de referencia de Envelope
+
+- **Estado:** aceptada
+- **Evidencia:** actor/Stash.scala:177-188,253-281 ; dispatch/AbstractDispatcher.scala:35-56 ; dispatch/Mailbox.scala:618-621
+- **Alternativas:** (a) cambiar la API de Envelope en lo necesario para conservar una identidad intrinseca (constructor publico y representacion privada); (b) no conservar la identidad
+- **Recomendación:** [Clasificacion: adaptacion Rust] (a). La construccion mediante literal y la desestructuracion exhaustiva de Envelope dejan de compilar fuera del modulo que define Envelope.
+- **Filas afectadas:** AC-MBX-016
+- **Unidades afectadas:** MBX
+- **Origen:** classic-dispatch
+- **Respuesta del Owner:** Texto del Owner (copia literal): «Decisiones Owner PR-02a: D1 AUTORIZADA; D2 AUTORIZADA; D3 PENDIENTE. Continuemos con el primer RED autorizado.» Alcance de D1: "the necessary Envelope API change to preserve intrinsic envelope identity". (Owner (instrucción en la sesión), 2026-12-15)
 
 ### Q-PATH-1 — Cómo ordenar listas de Address con un comparador que no es orden total
 

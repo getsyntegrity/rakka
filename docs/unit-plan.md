@@ -579,7 +579,7 @@ Orden **derivado** de las dependencias declaradas en las tablas de cada ola (esa
 - **Resultado verificable:** Stash (stash/unstash/unstashAll) y su interaccion con restart/stop/Terminated.
 - **Filas (5; impl: pending 5):** asignacion explicita en `docs/unit-rows.tsv`: AC-MBX-016, AC-MBX-017, AC-MBX-018, AC-MBX-023, AC-DW-013.
 - **Exclusiones/costuras:** MBX-013 (tipo de mailbox exigido) se valida en P28.
-- **Decisiones:** 3 distintas en sus filas; respondidas: Q-X-1; propuestas sin respuesta: Q-MBX-1, Q-MBX-2. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P24). <!-- generated:unit-decisions -->
+- **Decisiones:** 4 distintas en sus filas; respondidas: Q-MBX-22, Q-X-1; propuestas sin respuesta: Q-MBX-1, Q-MBX-2. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P24). <!-- generated:unit-decisions -->
 - **Dependencias:** P13, P22, P23.
 - **Archivos previstos:** `crates/rakka-actor/src/actor/stash.rs` (nuevos; nombres orientativos).
 - **Tests/oraculo:** StashSpec 1:1.
