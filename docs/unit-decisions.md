@@ -473,10 +473,11 @@
 
 ## P24 MBX-STASH
 
-5 filas; 3 decisiones distintas en sus filas: 1 respondidas, 0 bloqueantes, 2 propuestas.
+5 filas; 4 decisiones distintas en sus filas: 2 respondidas, 0 bloqueantes, 2 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
+| Q-MBX-22 | accepted (2026-12-15): Texto del Owner (copia literal): «Decisiones Owner PR-02a: D1 AUTORIZADA; D2 AUTORIZADA; D3 PENDIENTE. Continuemos con el primer RED autorizado.» Alcance de… | 1: AC-MBX-016 | — | — | `classic-dispatch` |
 | Q-X-1 | accepted_with_changes (2026-11-18): aceptar (A) (parser HOCON propio). Condición: antes de implementar P07, ampliar el golden con las claves del reference.conf de 2.0.0. | 1: AC-MBX-023 | — | — | `transversal` |
 | Q-MBX-1 | propuesta | 1: AC-MBX-016 | Bloquea la implementación de: AC-MBX-007 y las variantes acotadas de AC-MBX-009/010/011/012 con timeout>0 y AC-MBX-016 (overflow del stash en deque acotado). | Puede avanzar: todas las colas no acotadas, NonBlockingBoundedMailbox (AC-MBX-008) y las acotadas con timeout 0. Requiere decisión del Owner (Q-X-4). | `classic-dispatch` |
 | Q-MBX-2 | propuesta | 1: AC-MBX-018 | — | — | `classic-dispatch` |
@@ -1246,4 +1247,4 @@ Una agrupación (estado `group`) no admite respuesta ni impide cerrar. Estas fil
 
 ## Totales
 
-Total de pares unidad–decisión: 689 (382 respondidas, 0 bloqueantes, 307 propuestas).
+Total de pares unidad–decisión: 690 (383 respondidas, 0 bloqueantes, 307 propuestas).

@@ -264,3 +264,13 @@ Clasificación:
 - **Paridad con upstream:** AUTH-SC1T-01 y 02. AUTH-SC1T-03 es trazabilidad.
 - **Adaptación Rust:** Q-CELL-2 (no hay interrupción de hilos; Pekko además re-interrumpe el hilo del dispatcher). El Owner autorizó el 2026-12-12 su extensión a la terminación del scheduler sin cambiar la semántica observable del fallo (fila Q-CELL-2 de `owner-decisions.tsv`).
 - **Divergencia autorizada:** ninguna. No están aceptadas la de AC-SYS-015 (fallo fatal; AUTH-SC1T-04 sólo la deja fuera de S-C1t) ni la de Q-SYS-10.
+
+## PR-02a (2026-12-15): Q-MBX-22, identidad de `Envelope`
+
+| Decisión | Recomendada | Consecuencia observable | Evidencia contra Pekko 2.0.0 (⚠ si cambió) | Riesgo si resulta mal |
+|---|---|---|---|---|
+| Q-MBX-22 — Identidad de referencia de `Envelope` | PROPUESTA (a), autorizada por el Owner el 2026-12-15 como D1: cambiar la API de `Envelope` en lo necesario para conservar una identidad intrínseca (constructor público y representación privada) | La construcción mediante literal y la desestructuración exhaustiva de `Envelope` dejan de compilar fuera del módulo que define `Envelope` | `Stash.scala:177-188,253-281`; `AbstractDispatcher.scala:35-56`; `Mailbox.scala:618-621` | Medio |
+
+Texto del Owner (copia literal): «Decisiones Owner PR-02a: D1 AUTORIZADA; D2 AUTORIZADA; D3 PENDIENTE. Continuemos con el primer RED autorizado.» Alcance de D1: "the necessary Envelope API change to preserve intrinsic envelope identity". D2 queda fuera de esta slice y D3 no se implementa. La fila en `owner-decisions.tsv` la escribe el Owner.
+
+PR-02a P2a-0: esta slice registra la decisión; no incorpora código productivo. P2a-1 incorporará la identidad intrínseca de Envelope. La identidad seguirá incompleta hasta P2b. El traspaso de `RepointableActorRef` (`replace_with`) todavía reconstruye el `Envelope` y pierde la identidad; Pekko pasa el mismo (`RepointableActorRef.scala`, `replaceWith`). Lo corrige P2b, con su propio RED de comportamiento. Hasta integrarlo no se añade ningún consumidor público de la identidad y AC-MBX-016 no cambia de estado.
