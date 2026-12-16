@@ -2,6 +2,8 @@
 
 Registro documental de PR-01 (2026-12-15). Base certificada: `319ed2c1c610a4a2b6241dc0cb90a5f8fd02a35b`. Paquete de planificación (fuera del repositorio): `rakka-pending-2026-12-15/platform-ready/` (`ROADMAP.md` revisión 1, `decisions.tsv`, `slices.tsv`, `contract-matrix.tsv`; sumas SHA-256 en `SHA256SUMS`, verificadas). Fuente de las ratificaciones: instrucción del Owner de PR-01, 2026-12-15. Este archivo no sustituye a `docs/decisions/owner-decisions.tsv` (sólo lo edita el Owner) ni a `docs/decisions.md` (generado).
 
+> **Sustitución parcial (STR-001 S0, 2026-12-16).** El Owner ratificó Q-X-35 a Q-X-45. Sustituyen D-PR-1, D-PR-3 y la tabla de hitos; modifican D-PR-6, y D-PR-4 y D-PR-15 se leen con los nuevos hitos. El texto de abajo se conserva literal como historial; lo vigente y la correspondencia están en la sección [Sustitución (STR-001, 2026-12-16)](#sustitución-str-001-2026-12-16).
+
 ## Decisiones ratificadas
 
 | ID | Decisión |
@@ -41,3 +43,49 @@ Un hito cierra sólo si todas sus filas están `done` sin `Q:` abierta, con spec
 | TYPED | Después de M2 y sólo si D-PR-3 lo pide. |
 
 Ninguna fila se promueve a `done` en este PR.
+
+## Sustitución (STR-001, 2026-12-16)
+
+Registro de STR-001 S0 (issue #746). El Owner ratificó Q-X-35 a Q-X-45 el 2026-12-16, con precisiones (texto literal en `docs/owner-batch-02.md`, sección STR-001 S0). Las secciones anteriores no se editan: quedan como historial. Las filas de `docs/decisions/owner-decisions.tsv` las escribe el Owner.
+
+### Estado de las decisiones D-PR
+
+| ID | Estado desde 2026-12-16 | Por |
+|---|---|---|
+| D-PR-1 | Sustituida: DEV-W, DEV-CQRS y PROD-1 quedan como hitos históricos | Q-X-36 |
+| D-PR-2 | Vigente; el alcance de M3 la amplía a todos los módulos de Pekko 2.0.0 | Q-X-38 |
+| D-PR-3 | Sustituida: cierre transitivo de dependencias; Typed obligatorio en M1 | Q-X-37 |
+| D-PR-4 | Vigente; la cadena suspendida entra en el hito en cuyo cierre aparezca (M1 o M2), si no en M3 | Q-X-40 |
+| D-PR-6 | Modificada: la distribución entra en M2 sólo si la producción de Syntegrity lo exige | Q-X-39 |
+| D-PR-8, D-PR-11, D-PR-12, D-PR-13, D-PR-14 | Vigentes sin cambios | — |
+| D-PR-15 | Vigente; se aplica a las oleadas del nuevo M1 | Q-X-40 |
+| D-PR-5, D-PR-7, D-PR-9, D-PR-10 | Siguen abiertas; D-PR-5 debe resolverse antes de calcular el cierre de M1 | Q-X-42 |
+
+Q-X-8, Q-X-11 y Q-X-12 no cambian. Q-X-10 queda ampliada por Q-X-38; Q-X-13 queda modificada por Q-X-37: las unidades y filas de `docs/unit-plan.md` siguen valiendo y el orden de sus olas deja de ser normativo.
+
+### Hitos vigentes (Q-X-36)
+
+| Hito | Entrega |
+|---|---|
+| M0 Certified Baseline | Un SHA de `feat/pekko-rust-pilot-migration` elegido por el Owner, certificado con el gate PR externo y con la evidencia local conciliada. Se reutilizan certificaciones existentes del SHA y árbol exactos que satisfagan la política vigente; no se repiten (Q-X-41). |
+| M0.1 Strategic Architecture & Planning | STR-001 a STR-006 (Q-X-42). Cada STR se abre con autorización del Owner. |
+| M1 Syntegrity Development Ready | El cierre transitivo C(R) de las capacidades que Syntegrity usa para desarrollar, con Typed como API principal sobre el kernel Classic (Q-X-8, Q-X-37). |
+| M2 Syntegrity Production Ready | El cierre de producción de Syntegrity; la distribución sólo si ese requisito la exige (Q-X-39). |
+| M3 Pekko Migration Complete | Todos los módulos de Apache Pekko 2.0.0, cada uno inventariado; adaptaciones, sustituciones y exclusiones con evidencia y autorización del Owner (Q-X-38). |
+| M4 Rakka Distributed Execution Platform | Ejecución durable, workflows, agentes, workers, servidor y herramientas operativas. M3 y M4 no son necesariamente secuenciales. |
+
+Rige el criterio de cierre de la sección "Hitos" de arriba: todas las filas `done` sin `Q:` abierta, specs de Pekko portados 1:1, casos de oráculo sin divergencias no aprobadas, cobertura ≥95 % por crate, gate PR externo APROBADO sobre el SHA de integración, campañas de mutantes pedidas por el revisor en PASS (Q-X-31) y revisión independiente registrada.
+
+### Correspondencia con los hitos históricos
+
+Los identificadores de la tabla "Hitos" de arriba se citan desde ahora como PR-M0 a PR-M5, para no confundirlos con los vigentes.
+
+| Histórico | Pasa a |
+|---|---|
+| PR-M0 (cumplido en `319ed2c1`) | Historial; M0 se certifica de nuevo según Q-X-41 |
+| PR-M1, PR-M2 (DEV-W), PR-M3, PR-M4 (DEV-CQRS) | M1, en la medida en que C(R) los incluya; el resto, M3 |
+| PR-M5 (PROD-1) | M2, si está en el cierre de producción; el resto, M3 |
+| SCALE | M2 si la producción de Syntegrity lo exige (Q-X-39); si no, M3 o M4 |
+| TYPED | M1 (Typed es obligatorio en M1, Q-X-37); lo que quede fuera de C(R), M3 |
+
+Las notas del inventario que citan D-PR-4 (AC-SCH-009) o D-PR-13 (AC-MBX-016) siguen siendo correctas y se leen con esta tabla.
