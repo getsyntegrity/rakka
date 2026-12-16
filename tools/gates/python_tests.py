@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The `python-tests` gate of the PR tier: the Python tests of tools/gates, tools/package, tools/parity and tools/certify.
+"""The `python-tests` gate of the PR tier: the Python tests of tools/gates, tools/package, tools/parity, tools/certify and tools/architecture.
 
   python3.12 tools/gates/python_tests.py        (not with -I: the test modules import their neighbours from the working directory)
 
@@ -11,7 +11,7 @@ import os, subprocess, sys
 
 import gates
 
-SUITES = ("tools/gates", "tools/package/tests", "tools/parity", "tools/certify")
+SUITES = ("tools/gates", "tools/package/tests", "tools/parity", "tools/certify", "tools/architecture/tests")
 
 
 def test_modules(suite):
