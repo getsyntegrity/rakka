@@ -11,7 +11,15 @@ Estado: propuesta; las decisiones aceptadas existentes siguen vigentes.
 - P8 Calidad: mantener TDD/ODD, oráculo (Q-X-12), cobertura >=95% por crate, presupuestos de gates y mutantes, slices de implementación <=400 líneas y reglas de merge del Owner.
 
 ## Decisiones abiertas
-Executor y propiedad del runtime; fronteras de persistencia; modelo de workflow; cierre exacto de dependencias M1; adaptación por módulo y aceptación productiva. Este documento no autoriza implementación.
+| Seguimiento | Sin resolver |
+|---|---|
+| STR-002 | ADX de Tokio: selección del executor y propiedad del runtime |
+| STR-003 | Arquitectura objetivo y adaptación JVM/Rust módulo por módulo |
+| STR-004 | Fronteras de durabilidad: interfaces de persistencia y almacenamiento, modelo de ejecución de workflows |
+| STR-005 | Ruta crítica: cierre exacto de dependencias M1 y umbrales de aceptación productiva |
+| STR-006 | Reconciliación del backlog |
+
+Son etiquetas para issues futuros; aquí no se abre ninguno. Este documento no autoriza implementación.
 
 ## Referencias
 [Decisiones](../../decisions.md), [política de testing](../../testing-policy.md), [upstream](../../upstream.md), [visión](../vision/vision.md).

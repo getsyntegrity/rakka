@@ -101,6 +101,14 @@ class CheckBilingualTest(unittest.TestCase):
             self.edit(f"docs/{locale}/page.md", "M1", f"M1 {decision}")
         self.assertReports("Identifier mismatch")
 
+    def test_adr_and_ratified_milestone_identifiers_differ(self):
+        for en, es in (("ADR-0001", "ADR-0002"), ("DEV-W", "DEV-CQRS"), ("PROD-1", "PROD-2")):
+            with self.subTest(en):
+                self.setUp()
+                self.edit("docs/en/page.md", "M1", f"M1 {en}")
+                self.edit("docs/es/page.md", "M1", f"M1 {es}")
+                self.assertReports("Identifier mismatch")
+
     def test_translation_drops_a_table_row(self):
         self.edit("docs/es/page.md", "| M2 | x |\n", "M2\n")
         self.assertReports("Structure mismatch")

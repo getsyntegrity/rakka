@@ -11,7 +11,15 @@ Status: proposed; existing accepted decisions remain binding.
 - P8 Quality: existing TDD/ODD, oracle (Q-X-12), coverage >=95% per crate, gate and mutation budgets, <=400-line implementation slices and Owner merge rules remain unchanged.
 
 ## Open decisions
-Executor and runtime ownership; persistence boundaries; workflow model; exact M1 dependency closure; module-level adaptation and production acceptance. No implementation authorization follows from this document.
+| Follow-up | Unresolved |
+|---|---|
+| STR-002 | Tokio ADX: executor selection and runtime ownership |
+| STR-003 | Target architecture and module-by-module JVM/Rust adaptation |
+| STR-004 | Durability boundaries: persistence and storage interfaces, workflow execution model |
+| STR-005 | Critical path: exact M1 dependency closure and production acceptance thresholds |
+| STR-006 | Backlog reconciliation |
+
+These are labels for future issues; none is opened here. No implementation authorization follows from this document.
 
 ## References
 [Decisions](../../decisions.md), [testing policy](../../testing-policy.md), [upstream](../../upstream.md), [vision](../vision/vision.md).
