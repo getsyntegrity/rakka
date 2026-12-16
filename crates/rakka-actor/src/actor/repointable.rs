@@ -273,7 +273,7 @@ impl RepointableActorRef {
         while let Some(next) = self.next_to_hand_over() {
             match next {
                 Queued::System(message) => cell.send_system(message),
-                Queued::User(envelope) => cell.tell(envelope.message, envelope.sender),
+                Queued::User(envelope) => cell.send_message(envelope),
             }
         }
         true
