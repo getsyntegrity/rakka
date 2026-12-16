@@ -28,15 +28,15 @@ class Running(unittest.TestCase):
             return python_tests.main(), calls
 
     def test_each_suite_runs_in_its_own_directory(self):
-        code, calls = self.run_main([0, 0, 0, 0])
+        code, calls = self.run_main([0, 0, 0, 0, 0])
         self.assertEqual(code, 0)
         self.assertEqual([options["cwd"] for _command, options in calls], [os.path.join(gates.ROOT, suite) for suite in python_tests.SUITES])
         for command, options in calls:
             self.assertEqual(command[1:], ["-m", "unittest", "test_a"])
 
     def test_a_failing_suite_fails_the_run_and_the_others_still_run(self):
-        code, calls = self.run_main([1, 0, 0, 0])
-        self.assertEqual((code, len(calls)), (1, 4))
+        code, calls = self.run_main([1, 0, 0, 0, 0])
+        self.assertEqual((code, len(calls)), (1, 5))
 
     def test_a_suite_with_no_test_file_is_a_failure_and_never_runs_a_discovery(self):
         code, calls = self.run_main([], modules=())
