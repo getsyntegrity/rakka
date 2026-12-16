@@ -4,6 +4,8 @@
 This is structural parity only; semantic equivalence still needs a human review.
 By default a tree absent in both languages is skipped, so STR-001 can land in slices;
 --strict is the final validation and requires every STR-001 document and model.
+Duplicate ids and unknown endpoints inside a model are rejected by `archify deliver`
+(Q-X-46, CA-17, Archify 3.3.5), so they are not checked here.
 """
 import argparse
 import json
@@ -53,14 +55,6 @@ def model_errors(path, locale, model):
         yield f"Output mismatch: {where}: expected {output}"
     if not meta["title"].startswith(path.stem.upper() + " "):
         yield f"Title id mismatch: {where}"
-    nodes = [node["id"] for node in model["components"]]
-    edges = model.get("connections", [])
-    for ids in (nodes, [edge["id"] for edge in edges]):
-        for repeated in [i for i, count in Counter(ids).items() if count > 1]:
-            yield f"Duplicate id: {where}: {repeated}"
-    for edge in edges:
-        if edge["from"] not in nodes or edge["to"] not in nodes:
-            yield f"Unknown endpoint: {where}: {edge['id']}"
 
 
 def document_errors(path, pair, texts, decisions):

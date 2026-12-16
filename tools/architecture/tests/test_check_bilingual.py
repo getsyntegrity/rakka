@@ -76,16 +76,6 @@ class CheckBilingualTest(unittest.TestCase):
         self.edit(self.model_path("es"), '"sublabel": "M1"', '"sublabel": "M4"')
         self.assertReports("Model mismatch")
 
-    def test_dangling_relationship_in_both_languages(self):
-        for locale in ("en", "es"):
-            self.edit(self.model_path(locale), '"to": "b"', '"to": "gone"')
-        self.assertReports("Unknown endpoint")
-
-    def test_repeated_identifier_in_both_languages(self):
-        for locale in ("en", "es"):
-            self.edit(self.model_path(locale), '"id": "b"', '"id": "a"')
-        self.assertReports("Duplicate id")
-
     def test_output_outside_its_language(self):
         self.edit(self.model_path("es"), "generated/es/", "generated/en/")
         self.assertReports("Output mismatch")
