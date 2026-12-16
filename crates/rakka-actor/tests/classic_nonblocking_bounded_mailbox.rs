@@ -210,10 +210,7 @@ fn spec_twenty_enqueued_and_ten_dequeued_leave_ten_dead_letters() {
     thread::scope(|scope| {
         scope.spawn(|| {
             for text in &produced {
-                let envelope = Envelope {
-                    message: Arc::new(text.clone()),
-                    sender: Some(scenario.sender.clone()),
-                };
+                let envelope = Envelope::new(Arc::new(text.clone()), Some(scenario.sender.clone()));
                 queue.enqueue(&scenario.actor, envelope);
             }
         });

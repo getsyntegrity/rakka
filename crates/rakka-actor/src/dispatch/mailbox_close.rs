@@ -59,10 +59,7 @@ mod tests {
     use std::thread;
 
     fn envelope(text: &str) -> Envelope {
-        Envelope {
-            message: Arc::new(text.to_owned()),
-            sender: None,
-        }
+        Envelope::new(Arc::new(text.to_owned()), None)
     }
 
     fn receiver() -> ActorRef {

@@ -10,16 +10,52 @@
 
 use std::collections::VecDeque;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 
 use crate::actor::actor_ref::ActorRef;
 use crate::actor::props::AnyMessage;
 use crate::dispatch::deque_mailbox::DequeBasedMessageQueue;
 use crate::dispatch::queue_semantics::{MessageQueueSemantics, ProducedQueue};
 
-/// `Envelope`: a user message and its sender.
+/// The next envelope identity, process-wide.
+static NEXT_IDENTITY: AtomicU64 = AtomicU64::new(0);
+
+/// `Envelope`: a user message and its sender. Pekko compares envelopes by reference (`currMsg eq theStash.last`,
+/// `Stash.scala:177-188`); the private identity stands for that reference.
 pub struct Envelope {
     pub message: AnyMessage,
     pub sender: Option<ActorRef>,
+    identity: u64,
+}
+
+impl Envelope {
+    /// A new envelope, distinct from every other one, also from one with the same message and sender.
+    pub fn new(message: AnyMessage, sender: Option<ActorRef>) -> Envelope {
+        let identity = NEXT_IDENTITY
+            .try_update(Relaxed, Relaxed, |next| next.checked_add(1))
+            .expect("envelope identities exhausted");
+        Envelope {
+            message,
+            sender,
+            identity,
+        }
+    }
+
+    /// Stays the same while the envelope is moved, queued or shared.
+    /// Not yet across the hand-over of a repointable reference, which still rebuilds the envelope (PR-02a P2b).
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(crate) fn identity(&self) -> u64 {
+        self.identity
+    }
+
+    /// A second handle on this very envelope (Pekko's shared reference). To be read, not edited: other content is a new envelope.
+    pub(crate) fn duplicate(&self) -> Envelope {
+        Envelope {
+            message: self.message.clone(),
+            sender: self.sender.clone(),
+            identity: self.identity,
+        }
+    }
 }
 
 /// `org.apache.pekko.dispatch.MessageQueue`.
@@ -196,10 +232,7 @@ mod tests {
     }
 
     fn envelope(text: &str) -> Envelope {
-        Envelope {
-            message: Arc::new(text.to_owned()),
-            sender: None,
-        }
+        Envelope::new(Arc::new(text.to_owned()), None)
     }
 
     fn text(envelope: &Envelope) -> &str {
@@ -268,13 +301,7 @@ mod tests {
     fn an_envelope_keeps_its_message_and_sender() {
         let queue = UnboundedMailbox.create();
         let message: AnyMessage = Arc::new(7_u32);
-        queue.enqueue(
-            &receiver(),
-            Envelope {
-                message: Arc::clone(&message),
-                sender: None,
-            },
-        );
+        queue.enqueue(&receiver(), Envelope::new(Arc::clone(&message), None));
         let out = queue.dequeue().unwrap();
         assert!(Arc::ptr_eq(&out.message, &message));
         assert!(out.sender.is_none());

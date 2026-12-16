@@ -188,10 +188,7 @@ mod tests {
     }
 
     fn envelope(text: &str, sender: Option<&ActorRef>) -> Envelope {
-        Envelope {
-            message: Arc::new(text.to_owned()),
-            sender: sender.cloned(),
-        }
+        Envelope::new(Arc::new(text.to_owned()), sender.cloned())
     }
 
     fn text(envelope: &Envelope) -> String {
@@ -329,13 +326,8 @@ mod tests {
             sender: snd.clone(),
             recipient: f.owner.clone(),
         };
-        f.queue.enqueue(
-            &f.owner,
-            Envelope {
-                message: Arc::new(inner),
-                sender: Some(snd),
-            },
-        );
+        f.queue
+            .enqueue(&f.owner, Envelope::new(Arc::new(inner), Some(snd)));
 
         let dead = &dead_letters_told(&f.dead_letters)[0];
         let wrapped = dead.message.downcast_ref::<DeadLetter>().unwrap();
@@ -651,14 +643,14 @@ mod tests {
         f.queue.enqueue(&f.owner, envelope("noSender", None));
         f.queue.enqueue(
             &f.owner,
-            Envelope {
-                message: Arc::new(DeadLetter {
+            Envelope::new(
+                Arc::new(DeadLetter {
                     message: Arc::new("inner".to_owned()),
                     sender: snd.clone(),
                     recipient: f.owner.clone(),
                 }),
-                sender: Some(snd),
-            },
+                Some(snd),
+            ),
         );
         let line = format!("dead={} queue={}", show_dead(&f), show(drain(&*f.queue)));
         assert_eq!(line, golden_line("NB-QU-04"));

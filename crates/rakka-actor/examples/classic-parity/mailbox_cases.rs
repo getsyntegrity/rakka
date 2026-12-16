@@ -455,13 +455,7 @@ fn receiver() -> ActorRef {
 }
 
 fn put(queue: &dyn MessageQueue, text: &str) {
-    queue.enqueue(
-        &receiver(),
-        Envelope {
-            message: Arc::new(text.to_owned()),
-            sender: None,
-        },
-    );
+    queue.enqueue(&receiver(), Envelope::new(Arc::new(text.to_owned()), None));
 }
 
 fn counts(queue: &dyn MessageQueue) -> String {
@@ -833,10 +827,7 @@ fn clean_up_moves_to_dead_letters() -> String {
 }
 
 fn put_first(queue: &dyn MessageQueue, text: &str) {
-    let envelope = Envelope {
-        message: Arc::new(text.to_owned()),
-        sender: None,
-    };
+    let envelope = Envelope::new(Arc::new(text.to_owned()), None);
     queue
         .as_deque()
         .expect("a deque based queue")

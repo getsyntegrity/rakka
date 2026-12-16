@@ -107,10 +107,7 @@ mod tests {
     }
 
     fn envelope(text: &str) -> Envelope {
-        Envelope {
-            message: Arc::new(text.to_owned()),
-            sender: None,
-        }
+        Envelope::new(Arc::new(text.to_owned()), None)
     }
 
     fn drain(queue: &dyn MessageQueue) -> Vec<String> {

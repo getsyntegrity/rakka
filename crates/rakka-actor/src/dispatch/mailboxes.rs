@@ -222,13 +222,7 @@ mod tests {
         let queue = mailbox_type.create(&dead_letters);
         (0..100)
             .take_while(|number| {
-                queue.enqueue(
-                    &dead_letters,
-                    Envelope {
-                        message: Arc::new(*number),
-                        sender: None,
-                    },
-                )
+                queue.enqueue(&dead_letters, Envelope::new(Arc::new(*number), None))
             })
             .count()
     }
@@ -294,10 +288,7 @@ mod tests {
         // the props still name the id they selected, which is what an error or a log reports
         assert_eq!(resolved.mailbox_id(), "two");
         let queue = resolved.new_message_queue(&dead_letters);
-        let envelope = || Envelope {
-            message: Arc::new(0),
-            sender: None,
-        };
+        let envelope = || Envelope::new(Arc::new(0), None);
         assert!(queue.enqueue(&dead_letters, envelope()));
         assert!(queue.enqueue(&dead_letters, envelope()));
         assert!(!queue.enqueue(&dead_letters, envelope()));
@@ -342,13 +333,7 @@ mod tests {
         let queue = resolved.new_message_queue(&dead_letters);
         Ok((0..100)
             .take_while(|number| {
-                queue.enqueue(
-                    &dead_letters,
-                    Envelope {
-                        message: Arc::new(*number),
-                        sender: None,
-                    },
-                )
+                queue.enqueue(&dead_letters, Envelope::new(Arc::new(*number), None))
             })
             .count())
     }
@@ -868,15 +853,7 @@ mod tests {
             .unwrap()
             .new_message_queue(&dead_letters);
         let accepted = (0..10)
-            .filter(|number| {
-                queue.enqueue(
-                    &dead_letters,
-                    Envelope {
-                        message: Arc::new(*number),
-                        sender: None,
-                    },
-                )
-            })
+            .filter(|number| queue.enqueue(&dead_letters, Envelope::new(Arc::new(*number), None)))
             .count();
         assert_eq!(accepted, 3);
     }

@@ -278,10 +278,7 @@ mod tests {
         let mailbox = Mailboxes::from_config(config).lookup(id).unwrap();
         let (_, dead_letters): (_, ActorRef) = recorder("pekko://sys/deadLetters");
         let queue = mailbox.create(&dead_letters);
-        let envelope = || Envelope {
-            message: Arc::new(0),
-            sender: None,
-        };
+        let envelope = || Envelope::new(Arc::new(0), None);
         let taken = (0..100)
             .take_while(|_| queue.enqueue(&dead_letters, envelope()))
             .count();
