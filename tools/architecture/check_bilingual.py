@@ -3,6 +3,7 @@
 
 This is structural parity only; semantic equivalence still needs a human review.
 """
+import argparse
 import json
 import re
 from collections import Counter
@@ -74,7 +75,7 @@ def document_errors(path, pair, texts, decisions):
             yield f"Unknown decision: {document}: {decision}"
 
 
-def check(repo=ROOT):
+def check(repo=ROOT, strict=False):
     errors = []
     register = (repo / "docs/decisions/register.tsv").read_text(encoding="utf-8")
     decisions = {line.split("\t")[0] for line in register.splitlines()}
@@ -98,8 +99,15 @@ def check(repo=ROOT):
     return errors
 
 
-if __name__ == "__main__":
-    failures = check()
+def main(argv=None, repo=ROOT):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--strict", action="store_true",
+                        help="require every STR-001 document and model")
+    failures = check(repo, parser.parse_args(argv).strict)
     for failure in failures:
         print(failure)
-    raise SystemExit(1 if failures else 0)
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
