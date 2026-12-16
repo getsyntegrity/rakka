@@ -1,0 +1,13 @@
+{
+  "repository": "https://github.com/tt-a1i/archify",
+  "version": "3.3.5",
+  "tag_commit": "9045d28304f325409b5170198633bb653fc203b9",
+  "license": "Apache-2.0",
+  "archive_sha256": "9bd02384334090925b39bd08475b08853969c123bd8d120e85eefcc11c903277",
+  "outputs": {
+    "en/arc-001.html": "8db618b5a8ac9420060dd7b956c812c9ff17e7dffecd18bcb805b63a35bbe067",
+    "en/arc-002.html": "8786863e1a810013fc9a8432e4854a436b3d4440a9e80f1c49885e15f5aca6b2",
+    "es/arc-001.html": "020d661e66a4db51902600da88fea09fc44054a23257e6895dbd39cbbc9baa1e",
+    "es/arc-002.html": "34d3286be351763feec51b79946cccb6a592cd067d0560a36d49d89edb786371"
+  }
+}

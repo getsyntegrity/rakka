@@ -99,6 +99,19 @@
       ]
     },
     {
+      "id": "version",
+      "type": "backend",
+      "label": "pekko_version",
+      "sublabel": "Exported module",
+      "sources": [
+        {
+          "path": "crates/rakka-actor/src/lib.rs",
+          "line": 15,
+          "end_line": 15
+        }
+      ]
+    },
+    {
       "id": "serialization",
       "type": "backend",
       "label": "serialization",
@@ -154,6 +167,12 @@
       "id": "classic-event",
       "from": "classic",
       "to": "event",
+      "label": "Exports"
+    },
+    {
+      "id": "classic-version",
+      "from": "classic",
+      "to": "version",
       "label": "Exports"
     },
     {
