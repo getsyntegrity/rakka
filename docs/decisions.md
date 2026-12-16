@@ -3841,7 +3841,7 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Filas afectadas:** ninguna fila del inventario (estrategia y planificación)
 - **Unidades afectadas:** todas
 - **Origen:** classic-foundation
-- **Respuesta del Owner:** Se ratifica (a). STR-001, ratificación del Owner del 2026-12-16 (texto literal también en docs/owner-batch-02.md, sección STR-001 S0). «No ampliar infraestructura de gates en STR-001.» (Owner (instrucción en la sesión), 2026-12-16)
+- **Respuesta del Owner:** Se ratifica (a). STR-001, ratificación del Owner del 2026-12-16 (texto literal también en docs/owner-batch-02.md, sección STR-001 S0). «No ampliar infraestructura de gates en STR-001.» Precisión del Owner (2026-12-16): «Q-X-45 prohíbe agregar gates, niveles, runners o infraestructura nueva, y ejecutar check_bilingual.py contra la documentación dentro de un gate. No prohíbe registrar tools/architecture/tests en la tupla SUITES de tools/gates/python_tests.py, el gate python-tests existente, para conservar el invariante de completitud de suites (test_every_test_file_of_the_suites_runs). Sin exclusiones.» (Owner (instrucción en la sesión), 2026-12-16)
 
 ### Q-X-46 — Minimalismo operativo (Operational Minimalism)
 
