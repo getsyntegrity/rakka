@@ -67,7 +67,7 @@ Q-X-8, Q-X-11 y Q-X-12 no cambian. Q-X-10 queda ampliada por Q-X-38; Q-X-13 qued
 
 | Hito | Entrega |
 |---|---|
-| M0 Certified Baseline | Un SHA de `feat/pekko-rust-pilot-migration` elegido por el Owner, certificado con el gate PR externo y con la evidencia local conciliada. Se reutilizan certificaciones existentes del SHA y árbol exactos que satisfagan la política vigente; no se repiten (Q-X-41). |
+| M0 Certified Baseline | Un SHA de `feat/pekko-rust-pilot-migration` elegido por el Owner, certificado con el gate PR externo y con la evidencia local conciliada. Se reutilizan certificaciones existentes del SHA y árbol exactos que satisfagan la política vigente; no se repiten, y la coincidencia de árbol sola no reutiliza la certificación de otro SHA (Q-X-41). |
 | M0.1 Strategic Architecture & Planning | STR-001 a STR-006 (Q-X-42). Cada STR se abre con autorización del Owner. |
 | M1 Syntegrity Development Ready | El cierre transitivo C(R) de las capacidades que Syntegrity usa para desarrollar, con Typed como API principal sobre el kernel Classic (Q-X-8, Q-X-37). |
 | M2 Syntegrity Production Ready | El cierre de producción de Syntegrity; la distribución sólo si ese requisito la exige (Q-X-39). |

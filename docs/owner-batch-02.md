@@ -287,9 +287,9 @@ Ratificadas por el Owner el 2026-12-16 (issue #746, PR #747, candidato `8ae9d2bb
 | Q-X-38 — Alcance de M3 | Recomendada (a); el Owner eligió (b) | Todos los módulos de Pekko 2.0.0 entran en M3; amplía Q-X-10 | Q-X-10; D-PR-2 | Alto |
 | Q-X-39 — Distribución en M2 | (a), ratificada | Modifica D-PR-6 | ADR-0009 de Syntegrity (Proposed) | Medio |
 | Q-X-40 — D-PR-4 y D-PR-15 | (a), ratificada | Referencias a los hitos vigentes | nota de AC-SCH-009 | Bajo |
-| Q-X-41 — M0 Certified Baseline | (a), ratificada con precisiones | Reutilización de certificaciones por SHA y árbol exactos | Q-X-20 | Bajo |
+| Q-X-41 — M0 Certified Baseline | (a), ratificada con precisiones | Sólo se reutiliza la certificación del mismo SHA y árbol; la coincidencia de árbol sola no basta | Q-X-20 | Bajo |
 | Q-X-42 — M0.1 = STR-001 a STR-006 | (a), ratificada con precisiones | Diagramas de secuencia, despliegue y evolución a STR-003 | issue #746 | Bajo |
-| Q-X-43 — División de #747 | (a), ratificada con precisiones | Cuatro PR de hasta 400 líneas tras S0 (plan corregido abajo) | PR #747 | Medio |
+| Q-X-43 — División de #747 | (a), ratificada con precisiones | Cuatro PR de hasta 400 líneas tras S0 (plan corregido abajo); validador parcial en los intermedios y estricto al final | PR #747 | Medio |
 | Q-X-44 — Incumplimiento de ejecución en sesión | (a), ratificada | Lo ejecutado en sesión no certifica; recertificación externa | PR #747, sección Evidence | Medio |
 | Q-X-45 — Sin ampliar gates en STR-001 | (a), ratificada | `check_bilingual.py` no entra en ningún gate | `tools/gates` | Bajo |
 
@@ -306,18 +306,34 @@ Texto del Owner (copia literal):
 >
 > Principios estratégicos: Pekko First. Rust Native. Syntegrity First como prioridad de entrega. Tokio como candidato de infraestructura async sujeto a ADX-001. Temporal como referencia arquitectónica de ejecución durable. Agentic Native como evolución de plataforma. Mantener documentación EN/ES equivalente. Archify es una herramienta documental, no un proyecto independiente.
 
+Precisiones del Owner al autorizar la certificación externa de S0 (2026-12-16, copia literal):
+
+> Precisar Q-X-43: El validador puede admitir inicialización parcial durante los slices intermedios. La validación final de STR-001 debe exigir la existencia de ambos árboles documentales y los modelos obligatorios. Eliminar ambos árboles no puede producir PASS en modo estricto. Registrar los tests negativos correspondientes para PR-1, sin implementarlos todavía.
+>
+> Precisar Q-X-41: No reutilizar automáticamente una certificación por coincidencia de árbol. Respetar la identidad y las reglas de reutilización autorizadas por la política vigente.
+
 ### Plan de división de #747 (Q-X-43), corregido
 
-Dependencia circular encontrada en `8ae9d2bb`: `check()` de `tools/architecture/check_bilingual.py` falla con "Missing or unmatched pairs" si `docs/en|es` o `docs/shared/architecture/models/en|es` no tienen archivos, y `documentation.md` describe el validador, el lock y ARC-002. Con ese código ningún orden de los cuatro PR deja pasar al validador en los intermedios. Corrección (en PR-1, con su propio RED externo): un árbol bilingüe que no existe en ningún idioma no tiene nada que comparar; un árbol presente sin archivos o con pares desparejados sigue fallando. Los fixtures de los tests ya son autónomos (repositorios temporales con su propio `register.tsv`).
+Dependencia circular encontrada en `8ae9d2bb`: `check()` de `tools/architecture/check_bilingual.py` falla con "Missing or unmatched pairs" si `docs/en|es` o `docs/shared/architecture/models/en|es` no tienen archivos, y `documentation.md` describe el validador, el lock y ARC-002. Con ese código ningún orden de los cuatro PR deja pasar al validador en los intermedios. Corrección (en PR-1, con su propio RED externo): un árbol bilingüe que no existe en ningún idioma no tiene nada que comparar; un árbol presente sin archivos o con pares desparejados sigue fallando. Esa admisión es sólo del modo parcial (por defecto, PR-1 a PR-3); `check_bilingual.py --strict` (validación final de STR-001, PR-4) exige `docs/en` y `docs/es` con archivos y los modelos obligatorios `arc-001.json` y `arc-002.json` en `docs/shared/architecture/models/en` y `es`. Los fixtures de los tests ya son autónomos (repositorios temporales con su propio `register.tsv`).
 
 | PR | Rama | Contenido | Líneas | Requiere |
 |---|---|---|---|---|
-| PR-1 | `chore/str-001-validator` | Commit RED: tests de `8ae9d2bb` y la comprobación de topología de `97aea270`. Commit GREEN: `check_bilingual.py` de `8ae9d2bb`. Después RED y GREEN de la corrección de árboles ausentes | ~250 | — |
+| PR-1 | `chore/str-001-validator` | Commit RED: tests de `8ae9d2bb` y la comprobación de topología de `97aea270`. Commit GREEN: `check_bilingual.py` de `8ae9d2bb`. Después RED y GREEN de la corrección de árboles ausentes y del modo `--strict`, con los tests negativos N-1 a N-5 | ~300 | — |
 | PR-2 | `chore/str-001-archify-arc-001` | RED: `test_generate.py` contra un `generate()` mínimo. GREEN: `generate.py`. `.gitignore`, `archify.lock.json` sólo con el archivo y las salidas de ARC-001, `arc-001.json` EN y ES | ~320 | PR-1 |
 | PR-3 | `chore/str-001-arc-002` | `arc-002.json` EN y ES y sus dos salidas del lock | ~384 | PR-2 |
 | PR-4 | `chore/str-001-charter` | `vision`, `principles`, `documentation`, `migration` EN y ES; tabla de hitos según Q-X-36, sección de conflicto sustituida por la referencia a Q-X-36 a Q-X-38, principios según la ratificación, DOC-06 según Q-X-42 | ~260 | S0, PR-1, PR-3 |
 
 Cada rama sale de `origin/feat/pekko-rust-pilot-migration` después de integrar la anterior. En cada SHA intermedio pasan los tests de `tools/architecture`, `check_bilingual.py`, `generate.py` (cuando existe) y `tools/package/check.py`. Los hashes de salida del lock salen de la corrida externa de cada PR; si difieren de `8ae9d2bb`, el Owner los registra en ese PR. La rama `docs/str-001-strategic-charter` y el candidato `8ae9d2bb` se conservan; #747 queda abierto como referencia y lo cierra el Owner.
+
+Tests negativos de PR-1 (registrados; se implementan en PR-1 con RED externo, no antes). Cada uno usa un repositorio temporal propio:
+
+| ID | Estado del repositorio | Modo | Esperado |
+|---|---|---|---|
+| N-1 | Sin `docs/en`, `docs/es` ni `docs/shared/architecture/models/en` y `es` (ambos árboles eliminados) | `--strict` | exit ≠ 0; nombra los árboles ausentes |
+| N-2 | Árboles documentales completos; sin modelos en ningún idioma | `--strict` | exit ≠ 0; nombra los modelos obligatorios ausentes |
+| N-3 | Todo completo salvo `arc-002.json` en `es` | `--strict` | exit ≠ 0; nombra `arc-002.json` (`es`) |
+| N-4 | `docs/en` con archivos y `docs/es` ausente | parcial y `--strict` | exit ≠ 0 en ambos modos (par desparejado) |
+| N-5 | `docs/en` y `docs/es` presentes y vacíos | parcial y `--strict` | exit ≠ 0 en ambos modos |
 
 ### Criterios de aceptación de STR-001 (Q-X-42)
 
@@ -327,7 +343,7 @@ Cada rama sale de `origin/feat/pekko-rust-pilot-migration` después de integrar 
 | CA-2 | Texto de D-PR y de los hitos conservado literal; sustitución trazable | S0 |
 | CA-3 | `tools/package/check.py` en verde externo, con el submódulo inicializado | S0, PR-1 a PR-4 |
 | CA-4 | RED externo observado y después GREEN externo | PR-1, PR-2 |
-| CA-5 | `check_bilingual.py` con exit 0 en la punta | PR-1 a PR-4 |
+| CA-5 | `check_bilingual.py` con exit 0 en la punta (modo parcial); en PR-4 además `--strict` con exit 0; N-1 a N-5 en verde | PR-1 a PR-4 |
 | CA-6 | `generate.py` reproduce los hashes del lock; versión de Node registrada | PR-2, PR-3 |
 | CA-7 | `archify browser-check` y revisión visual | PR-2, PR-3 |
 | CA-8 | Auditoría de Archify: licencia, NOTICE, procedencia (Q-X-18), SHA del archivo, sin chequeo de actualizaciones | PR-2 |
@@ -344,4 +360,4 @@ Cada rama sale de `origin/feat/pekko-rust-pilot-migration` después de integrar 
 
 Durante la preparación de `8ae9d2bb` la sesión del agente ejecutó en su propio entorno el RED de los tests (validador: 12 de 15 contra la comprobación de topología; generador: 4 de 4 contra un stub; identificadores D-PR y ADR/DEV/PROD), el GREEN (21 de 21), `check_bilingual.py` y `generate.py` con Node 26.13.1. Eso contradice la política del Owner del 2026-12-08: toda ejecución determinista, incluido el TDD, va fuera de las sesiones IA. El PR lo declaró como "in-session feedback, not certification"; `tools/package/check.py` no llegó a ejecutarse. Efecto: `8ae9d2bb` no tiene certificación y esos resultados no se citan como evidencia.
 
-Recertificación: sobre los SHA de PR-1 a PR-4, nunca sobre `8ae9d2bb`. El Owner ejecuta fuera de las sesiones, en un checkout limpio: en el commit RED, `python3.12 -I -m unittest discover -s tools/architecture/tests` con exit distinto de 0 y los tests que fallan por la razón esperada; en el commit GREEN, el mismo comando, `check_bilingual.py`, `generate.py --archive` (con `ARCHIFY_DIR` fuera del repositorio), `git submodule update --init upstream/pekko`, `tools/package/check.py` y `git status --porcelain` vacío. La evidencia registra SHA, árbol limpio, comando, exit, duración, `python3.12 -V`, `node -v`, SHA-256 de `archify.zip` y configuración del gate (Q-X-20). Se reutiliza sólo si coinciden SHA y árbol exactos (Q-X-41).
+Recertificación: sobre los SHA de PR-1 a PR-4, nunca sobre `8ae9d2bb`. El Owner ejecuta fuera de las sesiones, en un checkout limpio: en el commit RED, `python3.12 -I -m unittest discover -s tools/architecture/tests` con exit distinto de 0 y los tests que fallan por la razón esperada; en el commit GREEN, el mismo comando, `check_bilingual.py`, `generate.py --archive` (con `ARCHIFY_DIR` fuera del repositorio), `git submodule update --init upstream/pekko`, `tools/package/check.py` y `git status --porcelain` vacío. La evidencia registra SHA, árbol limpio, comando, exit, duración, `python3.12 -V`, `node -v`, SHA-256 de `archify.zip` y configuración del gate (Q-X-20). Una certificación sólo vale para su SHA y su árbol: la coincidencia de árbol sola no reutiliza la de otro SHA (Q-X-41); dentro del gate rige la reutilización de Q-X-20.
