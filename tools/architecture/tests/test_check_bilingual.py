@@ -96,6 +96,11 @@ class CheckBilingualTest(unittest.TestCase):
         self.edit("docs/es/page.md", "M1", "M3")
         self.assertReports("Identifier mismatch")
 
+    def test_ratified_platform_decision_differs(self):
+        for locale, decision in (("en", "D-PR-3"), ("es", "D-PR-4")):
+            self.edit(f"docs/{locale}/page.md", "M1", f"M1 {decision}")
+        self.assertReports("Identifier mismatch")
+
     def test_translation_drops_a_table_row(self):
         self.edit("docs/es/page.md", "| M2 | x |\n", "M2\n")
         self.assertReports("Structure mismatch")

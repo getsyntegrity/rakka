@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 TRANSLATED = {"title", "subtitle", "label", "sublabel", "explanation"}
 STABLE_ID = re.compile(
-    r"\b(?:DOC-\d+|ARC-\d+|ADX-\d+|STR-\d+(?:\.[A-Z])?|Q-[A-Z]+-\d+|AC-[A-Z]+-\d+|M\d+(?:\.\d+)?|P\d+)\b")
+    r"\b(?:DOC-\d+|D-PR-\d+|ARC-\d+|ADX-\d+|STR-\d+(?:\.[A-Z])?|Q-[A-Z]+-\d+|AC-[A-Z]+-\d+|M\d+(?:\.\d+)?|P\d+)\b")
 LINK = re.compile(r"\]\(([^)\s]+)\)")
 
 
