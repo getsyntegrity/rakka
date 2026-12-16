@@ -82,10 +82,7 @@ mod tests {
 
         mailbox.enqueue(
             &receiver,
-            Envelope {
-                message: Arc::new("late".to_owned()),
-                sender: Some(sender.clone()),
-            },
+            Envelope::new(Arc::new("late".to_owned()), Some(sender.clone())),
         );
 
         let forwarded = dead_letter_told(&dead_letters, 0);
@@ -100,13 +97,7 @@ mod tests {
         let (_, receiver) = recorder("pekko://sys/user/receiver");
         let mailbox = DeadLetterMailbox::new(dead_letters_ref.clone());
 
-        mailbox.enqueue(
-            &receiver,
-            Envelope {
-                message: Arc::new(1_u8),
-                sender: None,
-            },
-        );
+        mailbox.enqueue(&receiver, Envelope::new(Arc::new(1_u8), None));
 
         assert!(dead_letter_told(&dead_letters, 0).sender == dead_letters_ref);
     }
@@ -122,13 +113,7 @@ mod tests {
             recipient: receiver.clone(),
         };
 
-        mailbox.enqueue(
-            &receiver,
-            Envelope {
-                message: Arc::new(again),
-                sender: None,
-            },
-        );
+        mailbox.enqueue(&receiver, Envelope::new(Arc::new(again), None));
 
         assert!(dead_letters.told.lock().unwrap().is_empty());
     }

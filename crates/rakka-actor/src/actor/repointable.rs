@@ -449,10 +449,9 @@ impl InternalActorRef for RepointableActorRef {
         };
         let started = match &mut *underlying {
             Underlying::Unstarted(unstarted) | Underlying::HandingOver { unstarted, .. } => {
-                unstarted.user_messages.push_back(Envelope {
-                    message: msg,
-                    sender,
-                });
+                unstarted
+                    .user_messages
+                    .push_back(Envelope::new(msg, sender));
                 return;
             }
             Underlying::Started(cell) => cell.clone(),

@@ -255,10 +255,7 @@ impl InternalActorRef for LocalActorRef {
         &self.0.path
     }
     fn tell(&self, msg: AnyMessage, sender: Option<ActorRef>) {
-        self.0.enqueue_user(Envelope {
-            message: msg,
-            sender,
-        });
+        self.0.enqueue_user(Envelope::new(msg, sender));
     }
     fn send_system(&self, msg: SystemMessage) {
         self.0.system_dispatch(msg);
@@ -1012,10 +1009,7 @@ impl ActorCell {
     fn invoke(self: &Arc<Self>, env: Envelope) {
         let influences = influences_receive_timeout(&env.message);
         self.receive_timer.message_starts(influences);
-        self.set_current(Some(Envelope {
-            message: env.message.clone(),
-            sender: env.sender.clone(),
-        }));
+        self.set_current(Some(env.duplicate()));
         match self.process_message(env) {
             Ok(()) => self.set_current(None),
             Err(cause) => self.handle_invoke_failure(cause),
@@ -1060,10 +1054,7 @@ impl ActorCell {
             };
             if let Some(custom) = custom {
                 msg = custom.message.clone();
-                self.set_current(Some(Envelope {
-                    message: msg.clone(),
-                    sender: env.sender.clone(),
-                }));
+                self.set_current(Some(Envelope::new(msg.clone(), env.sender.clone())));
             }
         }
         // `receiveMessage`: `aroundReceive` with the top of the behavior stack, kept alive here while it runs. An instance that
@@ -1240,10 +1231,7 @@ impl ActorCell {
             cause: cause.clone(),
         };
         // set before the child is looked up, and not cleared afterwards
-        self.set_current(Some(Envelope {
-            message: Arc::new(failed),
-            sender: Some(child.clone()),
-        }));
+        self.set_current(Some(Envelope::new(Arc::new(failed), Some(child.clone()))));
         if self.children.lock().unwrap().get_by_ref(&child).is_none() {
             return; // not (or no longer) our child: the failure is dropped
         }
@@ -2210,6 +2198,10 @@ impl Dispatcher {
             .push(format!("resume {}", cell.path.name()));
     }
 }
+
+#[cfg(test)]
+#[path = "envelope_identity_cell_tests.rs"]
+mod envelope_identity_cell_tests;
 
 #[cfg(test)]
 #[path = "dispatcher_suspension_tests.rs"]
