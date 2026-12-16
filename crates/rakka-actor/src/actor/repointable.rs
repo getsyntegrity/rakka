@@ -273,7 +273,7 @@ impl RepointableActorRef {
         while let Some(next) = self.next_to_hand_over() {
             match next {
                 Queued::System(message) => cell.send_system(message),
-                Queued::User(envelope) => cell.tell(envelope.message, envelope.sender),
+                Queued::User(envelope) => cell.send_message(envelope),
             }
         }
         true
@@ -555,6 +555,7 @@ mod unit {
     /// The real cell's stand-in: it records what it is handed, in order (the one fact these tests are about).
     #[derive(Default)]
     struct RecordingCell {
+        identities: StdMutex<Vec<u64>>,
         path: Option<ActorPath>,
         events: StdMutex<Vec<String>>,
         terminated: AtomicBool,
@@ -579,6 +580,11 @@ mod unit {
                 panic!("the cell fails on {text}");
             }
             self.events.lock().unwrap().push(format!("user:{text}"));
+        }
+        fn send_message(&self, envelope: Envelope) {
+            let identity = envelope.identity();
+            self.identities.lock().unwrap().push(identity);
+            self.tell(envelope.message, envelope.sender);
         }
         fn send_system(&self, msg: SystemMessage) {
             self.events
@@ -653,6 +659,20 @@ mod unit {
             ),
             (0, 0, true)
         );
+    }
+
+    /// `replaceWith` passes on the queued `Envelope` itself (`cell.sendMessage(queue.poll())`).
+    #[test]
+    fn the_hand_over_passes_on_the_very_envelope_that_waited() {
+        let reference = unstarted("a");
+        say(&reference, "m1");
+        let waiting = match &*reference.lock() {
+            Underlying::Unstarted(unstarted) => unstarted.user_messages[0].identity(),
+            _ => unreachable!("no cell yet"),
+        };
+        let cell = Arc::new(RecordingCell::default());
+        reference.replace_with(cell.clone());
+        assert_eq!(*cell.identities.lock().unwrap(), [waiting]);
     }
 
     #[test]

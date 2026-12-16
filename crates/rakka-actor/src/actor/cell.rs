@@ -257,6 +257,9 @@ impl InternalActorRef for LocalActorRef {
     fn tell(&self, msg: AnyMessage, sender: Option<ActorRef>) {
         self.0.enqueue_user(Envelope::new(msg, sender));
     }
+    fn send_message(&self, envelope: Envelope) {
+        self.0.enqueue_user(envelope);
+    }
     fn send_system(&self, msg: SystemMessage) {
         self.0.system_dispatch(msg);
     }

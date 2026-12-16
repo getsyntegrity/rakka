@@ -1,6 +1,7 @@
 // Derived from Apache Pekko 2.0.0 actor/src/main/scala/org/apache/pekko/actor/ActorCell.scala (`invoke`) and actor/Stash.scala:177-188 (Apache-2.0).
 //! `currentMessage` is the dequeued envelope itself, which is what a stash keeps. Integration: real actor, mailbox and dispatcher.
 
+use std::sync::Arc;
 use std::sync::mpsc::{Sender, channel};
 use std::time::Duration;
 
@@ -66,5 +67,38 @@ fn the_current_message_is_the_envelope_that_was_dequeued() {
         let delivered = handed_out.recv_timeout(Duration::from_secs(5)).unwrap();
         assert_eq!(seen.recv_timeout(Duration::from_secs(5)), Ok(delivered));
     }
+    system.terminate().wait(Duration::from_secs(5));
+}
+
+/// Sends itself one envelope through its local reference, as the hand-over does, and reports which it was.
+struct SendsItself(Sender<String>);
+
+impl Actor for SendsItself {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+        if msg.is::<&str>() {
+            let envelope = Envelope::new(Arc::new(1_u8), None);
+            self.0.send(format!("{:?}", envelope.identity())).unwrap();
+            ctx.cell.local_ref().0.send_message(envelope);
+        }
+        true
+    }
+}
+
+#[test]
+fn a_local_reference_enqueues_the_envelope_it_is_given() {
+    let system = ActorSystem::create("envelope-handover").unwrap();
+    let (dequeued, handed_out) = channel();
+    let (sent, built) = channel();
+    let props = Props::new(move || SendsItself(sent.clone()));
+    let worker = system
+        .actor_of_named(props.with_mailbox(ReportingMailbox(dequeued)), "worker")
+        .unwrap();
+    worker.tell("go", None);
+    let _go = handed_out.recv_timeout(Duration::from_secs(5)).unwrap();
+    let identity = built.recv_timeout(Duration::from_secs(5)).unwrap();
+    assert_eq!(
+        handed_out.recv_timeout(Duration::from_secs(5)),
+        Ok(identity)
+    );
     system.terminate().wait(Duration::from_secs(5));
 }
