@@ -1,6 +1,6 @@
 # AGENTS.md — rakka
 
-Port a Rust de los módulos de actores de Apache Pekko 2.0.0: `rakka-actor` (Classic, antes `pekko-actor`) y `rakka-actor-typed` (Typed, antes `pekko-actor-typed`). Apache Pekko 2.0.0 es la fuente de verdad (Q-X-11); goPekko (`/home/pablog/workspace/getsyntegrity/gopekko`) sólo aporta aprendizajes.
+Rakka es una plataforma de ejecución distribuida nativa de Rust que porta Apache Pekko 2.0.0 (Q-X-35). Hoy: `rakka-actor` (Classic, antes `pekko-actor`) y `rakka-actor-typed` (Typed, antes `pekko-actor-typed`). Todos los módulos de Pekko 2.0.0 entran en el alcance de evaluación y migración de M3 (Q-X-38); el orden lo fija el cierre transitivo de dependencias de Syntegrity, con Typed obligatorio en M1 (Q-X-37; hitos en `docs/platform-ready.md`). Los crates nuevos y los cambios de `Cargo.toml` requieren tarea explícita. Apache Pekko 2.0.0 es la fuente de verdad (Q-X-11); goPekko (`/home/pablog/workspace/getsyntegrity/gopekko`) sólo aporta aprendizajes.
 
 ## Estructura
 
@@ -13,7 +13,7 @@ Port a Rust de los módulos de actores de Apache Pekko 2.0.0: `rakka-actor` (Cla
 - `crates/rakka-actor-typed/` — Typed (vacío hasta el slice correspondiente).
 - `crates/rakka-actor/tests/oracle/config-hocon.golden` — golden de HOCON grabado con el CLI del oráculo (`oracle/run.sh config-hocon-all`, Q-CFG-4), con los casos de contrato y una línea `KEY` por clave de los `reference.conf` de 2.0.0 (`docs/evidence/config-hocon-golden.md`); P07 lo convierte a casos `rust-anything`. Los de PATH y UTIL ya son casos grabados.
 - `tools/oracle/` (jshell, jars 1.7.1) se eliminó (Q-X-12); su historia está en git.
-- `docs/inventory/` — inventario de alcance (`actor-classic.tsv`, `actor-typed.tsv` + resúmenes `.md`) y `contracts/` (contrato, fuente `path:line`, aserciones y oráculo de cada fila). Es la definición de "100%". Convenciones en `docs/inventory/README.md`.
+- `docs/inventory/` — inventario de alcance (`actor-classic.tsv`, `actor-typed.tsv` + resúmenes `.md`) y `contracts/` (contrato, fuente `path:line`, aserciones y oráculo de cada fila). Es la definición de "100%" de Classic y Typed, no de M3: todos los módulos de Apache Pekko 2.0.0 deben evaluarse e inventariarse (Q-X-38); un módulo sin inventario no está excluido, y toda exclusión requiere evidencia y autorización del Owner. Convenciones en `docs/inventory/README.md`.
 - `docs/decisions.md` (+ `docs/decisions/register.tsv`) — registro único de decisiones del Owner: autorizadas, propuestas y bloqueantes.
 - `docs/implementation-order.md` — orden de ejecución; `docs/superpowers/plans/units/` — 49 specs preliminares generadas (agrupaciones de filas, máximo 5 tareas cada una; requieren revisión de atomicidad y dependencias antes de considerarse ejecutables); `docs/contract-map.tsv` — fila → spec → validación.
 - `tools/package/generate.py` y `check.py` — regeneran y verifican el paquete documental desde los TSV (no editar a mano los archivos generados).
@@ -95,6 +95,7 @@ La lectura obligatoria está en el "Índice de skills". Reglas esenciales (el de
 - Push y PR: autorizados (Owner, 2026-11-19) para ramas `slice/*`, `fix/*` y `chore/*`, con PR contra `feat/pekko-rust-pilot-migration`. Nunca push a `main` ni a `develop`, ni directo a `feat/pekko-rust-pilot-migration`; sin force push. Cualquier otra rama o destino requiere autorización del Owner.
 - Las decisiones `Q-*` siguen siendo del Owner (ver "Reglas para agentes y subagentes").
 - Cada archivo Rust que traduzca un archivo de Pekko lleva el encabezado de atribución de `docs/upstream.md`.
+- **Operational Minimalism (Q-X-46).** Reutilizar herramientas, comandos y certificación existentes; no añadir scripts auxiliares Python, Shell o JavaScript, crates de tooling ni gates. Toda herramienta operativa nueva se justifica y la autoriza el Owner; para las permanentes se prefiere Rust, salvo las excepciones que autoriza Q-X-46. Elimina duplicación, no garantías. `tools/architecture/check_bilingual.py` es una excepción que no es precedente.
 
 ## Reglas para agentes y subagentes (Owner, 2026-11-19)
 
