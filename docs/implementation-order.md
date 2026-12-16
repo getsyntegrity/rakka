@@ -1,6 +1,8 @@
 # Orden de implementación
 
 > **Cierre documental 2026-10-31:** el plan de unidades vigente es `docs/unit-plan.md` (77 unidades en 10 olas tras la particion documental de P05 del 2026-11-01, sin ciclos entre unidades; asignación en `docs/unit-rows.tsv`; costuras en `docs/cycles.md`). Las 50 specs generadas de abajo siguen siendo agrupaciones preliminares por unidad de inventario y no deben ejecutarse.
+>
+> **STR-001 S0 (2026-12-16):** el orden por fases y olas de este documento deja de ser normativo. Rige el cierre transitivo de dependencias de Q-X-37 con los hitos de Q-X-36 (`docs/platform-ready.md`, sección Sustitución); Typed sigue montado sobre Classic (Q-X-8).
 
 Este documento ordena las 785 filas del inventario (525 de Classic en `docs/inventory/actor-classic.tsv`, 260 de Typed en `docs/inventory/actor-typed.tsv`) en 50 specs **preliminares**: son agrupaciones de filas que aún requieren revisión de atomicidad y de dependencias antes de considerarse ejecutables. Cada spec tiene como máximo 5 tareas y vive en `docs/superpowers/plans/units/` (índice con estado y dependencias: `docs/superpowers/plans/units/README.md`, generado por `tools/package/generate.py`). Las 492 filas del inventario inicial se revisaron contra el código, los cuerpos de los specs y `reference.conf` de Pekko 1.7.1 (`9a54d129…`); 69 se descompusieron en hijos y se agregaron las omisiones detectadas. **La documentación completa no es implementación ni paridad**: las columnas `impl` y `validation` del inventario son la única medida de avance.
 
@@ -18,7 +20,7 @@ En Pekko, un actor tipado corre dentro de una celda clásica (`ActorAdapter`, `A
 
 ## Decisiones bloqueantes
 
-El registro único está en `docs/decisions.md` (353 decisiones: 0 bloqueantes, 207 propuestas, 100 aceptadas, 43 aceptadas con cambios, 3 rechazadas). Las transversales `Q-X-1` a `Q-X-10` (HOCON, registro de fábricas, mensajes dinámicos, runtime, fallos, EventStream, loggers, Typed sobre Classic, `Done`/`Timeout`, límites del módulo) condicionan a casi todas las specs.
+El registro único está en `docs/decisions.md` (365 decisiones: 0 bloqueantes, 207 propuestas, 106 aceptadas, 49 aceptadas con cambios, 3 rechazadas). Las transversales `Q-X-1` a `Q-X-10` (HOCON, registro de fábricas, mensajes dinámicos, runtime, fallos, EventStream, loggers, Typed sobre Classic, `Done`/`Timeout`, límites del módulo) condicionan a casi todas las specs.
 
 ## Orden de las specs
 

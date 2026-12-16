@@ -274,3 +274,135 @@ Clasificación:
 Texto del Owner (copia literal): «Decisiones Owner PR-02a: D1 AUTORIZADA; D2 AUTORIZADA; D3 PENDIENTE. Continuemos con el primer RED autorizado.» Alcance de D1: "the necessary Envelope API change to preserve intrinsic envelope identity". D2 queda fuera de esta slice y D3 no se implementa. La fila en `owner-decisions.tsv` la escribe el Owner.
 
 PR-02a P2a-0: esta slice registra la decisión; no incorpora código productivo. P2a-1 incorporará la identidad intrínseca de Envelope. La identidad seguirá incompleta hasta P2b. El traspaso de `RepointableActorRef` (`replace_with`) todavía reconstruye el `Envelope` y pierde la identidad; Pekko pasa el mismo (`RepointableActorRef.scala`, `replaceWith`). Lo corrige P2b, con su propio RED de comportamiento. Hasta integrarlo no se añade ningún consumidor público de la identidad y AC-MBX-016 no cambia de estado.
+
+## STR-001 S0 (2026-12-16): Q-X-35 a Q-X-45, reconciliación estratégica
+
+Ratificadas por el Owner el 2026-12-16 (issue #746, PR #747, candidato `8ae9d2bb80d1ba6a64ff0b48eaea52b675d82d02`). Identificadores verificados libres en todas las ramas de `origin` y en los PR abiertos el 2026-12-16. Las filas de `owner-decisions.tsv` las escribe el Owner; hasta entonces el registro las muestra propuestas. La sustitución de D-PR-1, D-PR-3 y de los hitos, con su correspondencia, está en `docs/platform-ready.md`, sección Sustitución (STR-001, 2026-12-16).
+
+| Decisión | Recomendada | Consecuencia observable | Evidencia | Riesgo si resulta mal |
+|---|---|---|---|---|
+| Q-X-35 — Charter estratégico | (a), ratificada | Rakka pasa de port de actores a plataforma; la migración de Pekko sigue en alcance | PR #747 (`vision.md`, `principles.md`) | Alto |
+| Q-X-36 — Hitos M0 a M4 | (a), ratificada | Los hitos de `platform-ready.md` pasan a PR-M0 a PR-M5 (históricos) | `docs/platform-ready.md` | Medio |
+| Q-X-37 — Cierre transitivo; Typed obligatorio en M1 | (a), ratificada con precisiones | Sustituye D-PR-3; el orden de olas de Q-X-13 deja de ser normativo | ROADMAP Platform Ready §4; Q-X-8 | Alto |
+| Q-X-38 — Alcance de M3 | Recomendada (a); el Owner eligió (b) | Todos los módulos de Pekko 2.0.0 entran en M3; amplía Q-X-10 | Q-X-10; D-PR-2 | Alto |
+| Q-X-39 — Distribución en M2 | (a), ratificada | Modifica D-PR-6 | ADR-0009 de Syntegrity (Proposed) | Medio |
+| Q-X-40 — D-PR-4 y D-PR-15 | (a), ratificada | Referencias a los hitos vigentes | nota de AC-SCH-009 | Bajo |
+| Q-X-41 — M0 Certified Baseline | (a), ratificada con precisiones | Sólo se reutiliza la certificación del mismo SHA y árbol; la coincidencia de árbol sola no basta | Q-X-20 | Bajo |
+| Q-X-42 — M0.1 = STR-001 a STR-006 | (a), ratificada con precisiones | Diagramas de secuencia, despliegue y evolución a STR-003 | issue #746 | Bajo |
+| Q-X-43 — División de #747 | (a), ratificada con precisiones | Cuatro PR de hasta 400 líneas tras S0 (plan corregido abajo); validador parcial en los intermedios y estricto al final | PR #747 | Medio |
+| Q-X-44 — Incumplimiento de ejecución en sesión | (a), ratificada | Lo ejecutado en sesión no certifica; recertificación externa | PR #747, sección Evidence | Medio |
+| Q-X-45 — Sin ampliar gates en STR-001 | (a), ratificada | `check_bilingual.py` no entra en ningún gate | `tools/gates` | Bajo |
+
+Texto del Owner (copia literal):
+
+> Se ratifican las propuestas Q-X-35 a Q-X-45, sujetas a verificar la disponibilidad de sus identificadores, con las siguientes precisiones obligatorias:
+>
+> 1. Q-X-37: Typed es obligatorio en M1 y constituye la API principal para Syntegrity. Classic proporciona el kernel necesario, según Q-X-8. Se sustituye el orden Classic-first por el cierre transitivo de dependencias. No se requiere completar Classic antes de comenzar Typed.
+> 2. Q-X-38: se elige la opción B. Todos los módulos de Apache Pekko 2.0.0 forman parte del alcance de evaluación y migración de M3. Cada módulo debe inventariarse. Las adaptaciones, sustituciones y exclusiones requieren evidencia y autorización del Owner. No se exige reproducir mecanismos específicos de JVM cuando exista una adaptación Rust autorizada.
+> 3. Q-X-41: Reutilizar certificaciones existentes cuando correspondan al SHA y árbol exactos y satisfagan la política vigente. No repetir certificaciones innecesariamente.
+> 4. Q-X-42: M0.1 comprende STR-001 a STR-006. Los diagramas adicionales de secuencia, despliegue y evolución se transfieren explícitamente a STR-003. Actualizar los criterios de aceptación de STR-001 para reflejar esa transferencia, sin perder trazabilidad.
+> 5. Q-X-43: Preservar el candidato 8ae9d2bb y su rama. Dividir #747 según el plan propuesto, con máximo 400 líneas por PR. Verificar que cada candidato intermedio sea autónomo y certificable. Corregir cualquier dependencia circular entre el validador, los documentos, los modelos y sus fixtures. No permitir PRs intermedios que fallen por ausencia de entregables de slices posteriores.
+> 6. Q-X-44 y Q-X-45: Registrar el incumplimiento de ejecución determinista dentro de sesión. RED, GREEN, gates y certificación fuera de las sesiones IA. No ampliar infraestructura de gates en STR-001.
+>
+> Principios estratégicos: Pekko First. Rust Native. Syntegrity First como prioridad de entrega. Tokio como candidato de infraestructura async sujeto a ADX-001. Temporal como referencia arquitectónica de ejecución durable. Agentic Native como evolución de plataforma. Mantener documentación EN/ES equivalente. Archify es una herramienta documental, no un proyecto independiente.
+
+Precisiones del Owner al autorizar la certificación externa de S0 (2026-12-16, copia literal):
+
+> Precisar Q-X-43: El validador puede admitir inicialización parcial durante los slices intermedios. La validación final de STR-001 debe exigir la existencia de ambos árboles documentales y los modelos obligatorios. Eliminar ambos árboles no puede producir PASS en modo estricto. Registrar los tests negativos correspondientes para PR-1, sin implementarlos todavía.
+>
+> Precisar Q-X-41: No reutilizar automáticamente una certificación por coincidencia de árbol. Respetar la identidad y las reglas de reutilización autorizadas por la política vigente.
+
+### Plan de división de #747 (Q-X-43), corregido
+
+Dependencia circular encontrada en `8ae9d2bb`: `check()` de `tools/architecture/check_bilingual.py` falla con "Missing or unmatched pairs" si `docs/en|es` o `docs/shared/architecture/models/en|es` no tienen archivos, y `documentation.md` describe el validador, el lock y ARC-002. Con ese código ningún orden de los cuatro PR deja pasar al validador en los intermedios. Corrección (en PR-1, con su propio RED externo): un árbol bilingüe que no existe en ningún idioma no tiene nada que comparar; un árbol presente sin archivos o con pares desparejados sigue fallando. Esa admisión es sólo del modo parcial (por defecto, PR-1 a PR-3); `check_bilingual.py --strict` (validación final de STR-001, PR-4) exige `docs/en` y `docs/es` con archivos y los modelos obligatorios `arc-001.json` y `arc-002.json` en `docs/shared/architecture/models/en` y `es`, y además, en `docs/en` y `docs/es`, `vision/vision.md` y `architecture/{principles,documentation,migration}.md`. Los fixtures de los tests ya son autónomos (repositorios temporales con su propio `register.tsv`).
+
+| PR | Rama | Contenido | Líneas | Requiere |
+|---|---|---|---|---|
+| PR-1 | `chore/str-001-validator` | Commit RED: tests de `8ae9d2bb` (sin los de identificador duplicado y extremo desconocido, salvo que la sonda demuestre cobertura) y la comprobación de topología de `97aea270`. Commit GREEN: `check_bilingual.py` de `8ae9d2bb` reducido según Q-X-46. Después RED y GREEN de la corrección de árboles ausentes y del modo `--strict`, con los tests negativos N-1 a N-9 | ≤340 | Sonda de Archify (Q-X-46) |
+| PR-2 | `chore/str-001-archify-arc-001` | Sólo datos (sin código ni RED/GREEN): `.gitignore`, `tools/architecture/archify.sha256` con el archivo y las salidas de ARC-001, `arc-001.json` EN y ES | ~195 | PR-1 |
+| PR-3 | `chore/str-001-arc-002` | `arc-002.json` EN y ES y sus dos líneas de `archify.sha256` | ~384 | PR-2 |
+| PR-4 | `chore/str-001-charter` | `vision`, `principles`, `documentation`, `migration` EN y ES; tabla de hitos según Q-X-36, sección de conflicto sustituida por la referencia a Q-X-36 a Q-X-38, principios según la ratificación, DOC-06 según Q-X-42 | ~260 | S0, PR-1, PR-3 |
+
+Cada rama sale de `origin/feat/pekko-rust-pilot-migration` después de integrar la anterior. En cada SHA intermedio pasan los tests de `tools/architecture`, `check_bilingual.py`, los comandos de Archify de Q-X-46 (desde PR-2) y `tools/package/check.py`. Los hashes de salida de `archify.sha256` salen de la corrida externa de cada PR; los de `8ae9d2bb` se obtuvieron en sesión (Q-X-44) y no son evidencia. La rama `docs/str-001-strategic-charter` y el candidato `8ae9d2bb` se conservan; #747 queda abierto como referencia y lo cierra el Owner.
+
+Tests negativos de PR-1 (registrados; se implementan en PR-1 con RED externo, no antes). Cada uno usa un repositorio temporal propio:
+
+| ID | Estado del repositorio | Modo | Esperado |
+|---|---|---|---|
+| N-1 | Sin `docs/en`, `docs/es` ni `docs/shared/architecture/models/en` y `es` (ambos árboles eliminados) | `--strict` | exit ≠ 0; nombra los árboles ausentes |
+| N-2 | Árboles documentales completos; sin modelos en ningún idioma | `--strict` | exit ≠ 0; nombra los modelos obligatorios ausentes |
+| N-3 | Todo completo salvo `arc-002.json` en `es` | `--strict` | exit ≠ 0; nombra `arc-002.json` (`es`) |
+| N-4 | `docs/en` con archivos y `docs/es` ausente | parcial y `--strict` | exit ≠ 0 en ambos modos (par desparejado) |
+| N-5 | `docs/en` y `docs/es` presentes y vacíos | parcial y `--strict` | exit ≠ 0 en ambos modos |
+| N-6 | Todo completo salvo `vision/vision.md` en ambos idiomas | `--strict` | exit ≠ 0; nombra el par ausente |
+| N-7 | Todo completo salvo `architecture/principles.md` en ambos idiomas | `--strict` | exit ≠ 0; nombra el par ausente |
+| N-8 | Todo completo salvo `architecture/documentation.md` en ambos idiomas | `--strict` | exit ≠ 0; nombra el par ausente |
+| N-9 | Todo completo salvo `architecture/migration.md` en ambos idiomas | `--strict` | exit ≠ 0; nombra el par ausente |
+
+### Criterios de aceptación de STR-001 (Q-X-42)
+
+| ID | Criterio | Slice |
+|---|---|---|
+| CA-1 | Ratificación de Q-X-35 a Q-X-46 y filas del Owner en `owner-decisions.tsv` | S0 |
+| CA-2 | Texto de D-PR y de los hitos conservado literal; sustitución trazable | S0 |
+| CA-3 | `tools/package/check.py` en verde externo, con el submódulo inicializado | S0, PR-1 a PR-4 |
+| CA-4 | RED externo observado y después GREEN externo | PR-1 |
+| CA-5 | `check_bilingual.py` con exit 0 en la punta (modo parcial); en PR-4 además `--strict` con exit 0; N-1 a N-9 en verde | PR-1 a PR-4 |
+| CA-6 | `shasum -a 256` de las páginas generadas sin diferencias con `archify.sha256`; versión de Node registrada | PR-2, PR-3 |
+| CA-7 | `archify browser-check` y revisión visual | PR-2, PR-3 |
+| CA-8 | Auditoría de Archify: versión y commit de la etiqueta, licencia, NOTICE, procedencia (Q-X-18), SHA del archivo, sin chequeo de actualizaciones | PR-2 |
+| CA-9 | Equivalencia semántica EN/ES con revisión independiente | PR-2 a PR-4 |
+| CA-10 | Hitos y etiquetas M según Q-X-36 y Q-X-37 | PR-2, PR-4 |
+| CA-11 | Módulos de ARC-002 reverificados contra la base del PR | PR-3 |
+| CA-12 | `git status --porcelain` vacío después de generar | PR-2, PR-3 |
+| CA-13 | Validador fuera de los gates (Q-X-45) | PR-1 |
+| CA-14 | Hasta 400 líneas por PR, sin excepciones; el árbol final difiere de `8ae9d2bb` sólo en lo ratificado | PR-1 a PR-4 |
+| CA-15 | Revisión independiente registrada; gate dentro del presupuesto (Q-X-33) | S0, PR-1 a PR-4 |
+| CA-16 | Diagramas de secuencia, despliegue y evolución | **Transferido a STR-003** (Q-X-42); deja de ser criterio de STR-001 |
+| CA-17 | Q-X-46: única herramienta nueva `check_bilingual.py` y sus tests; ninguna comprobación retirada sin cobertura equivalente; Archify verificado antes de ejecutarse; `SHA256SUMS` cubre parches y `COMMANDS.md` | S0, PR-1 a PR-4 |
+
+### Incumplimiento registrado (Q-X-44)
+
+Durante la preparación de `8ae9d2bb` la sesión del agente ejecutó en su propio entorno el RED de los tests (validador: 12 de 15 contra la comprobación de topología; generador: 4 de 4 contra un stub; identificadores D-PR y ADR/DEV/PROD), el GREEN (21 de 21), `check_bilingual.py` y `generate.py` con Node 26.13.1. Eso contradice la política del Owner del 2026-12-08: toda ejecución determinista, incluido el TDD, va fuera de las sesiones IA. El PR lo declaró como "in-session feedback, not certification"; `tools/package/check.py` no llegó a ejecutarse. Efecto: `8ae9d2bb` no tiene certificación y esos resultados no se citan como evidencia.
+
+Recertificación: sobre los SHA de PR-1 a PR-4, nunca sobre `8ae9d2bb`. El Owner ejecuta fuera de las sesiones, en un checkout limpio: en el commit RED, `python3.12 -I -m unittest discover -s tools/architecture/tests` con exit distinto de 0 y los tests que fallan por la razón esperada; en el commit GREEN, el mismo comando y `check_bilingual.py`; desde PR-2, los comandos de Archify de Q-X-46; y `tools/certify/gate_pr.py` sobre el SHA publicado, con `git status --porcelain` vacío. La evidencia registra SHA, árbol limpio, comando, exit, duración, `python3.12 -V`, `node -v`, SHA-256 de `archify.zip` y configuración del gate (Q-X-20). Una certificación sólo vale para su SHA y su árbol: la coincidencia de árbol sola no reutiliza la de otro SHA (Q-X-41); dentro del gate rige la reutilización de Q-X-20.
+
+## Q-X-46 (2026-12-16): minimalismo operativo, ratificada
+
+Ratificada por el Owner el 2026-12-16 con precisiones; su texto literal es la fila Q-X-46 de `owner-decisions.tsv`, que escribe el Owner. Identificador verificado libre ese día en las 1201 referencias de `origin` y locales. Principios: en `classic-foundation.decisions.tsv`, fila Q-X-46.
+
+- **Única herramienta nueva:** `tools/architecture/check_bilingual.py` y sus tests, excepción Python que no es precedente.
+- **Se eliminan del plan:** `generate.py`, `test_generate.py`, `archify.lock.json` (lo sustituye `archify.sha256`) y `certify-s0.sh`. Se usan el CLI de Archify, `gh`, `shasum`, `unzip`, `node`, `git` y `tools/certify/gate_pr.py`. `SHA256SUMS` sigue verificando los parches del Owner e incluye `COMMANDS.md`.
+- **Comprobaciones que conserva el validador** (equivalencia estructural EN/ES e integridad documental): pares presentes (parcial y `--strict`, N-1 a N-9), identificadores, estructura, enlaces idénticos, modelos iguales salvo texto traducido, y `locale` y `output` de cada modelo (los campos que la comparación excluye).
+- Identificador duplicado y extremo desconocido se retiran sólo si la sonda externa previa a PR-1 muestra que `archify deliver` los rechaza. Enlaces rotos, decisiones conocidas e identificador en el título se conservan: ninguna herramienta existente los cubre y no se crea otro validador.
+- El texto literal de las precisiones del Owner tras la revisión de `f70217a6` está en `owner-decisions.tsv` (Q-X-35, Q-X-37, Q-X-38, Q-X-43 y Q-X-46).
+- **PR-4:** DOC-04 y DOC-05 de `documentation.md` EN y ES citan `archify.sha256` y estos comandos en lugar del lock y de `generate.py`.
+
+Comandos de Archify (PR-2 y PR-3; desde la raíz del repositorio, con la extracción en un directorio temporal nuevo). `archify.sha256` tiene una línea `<sha>  archify.zip` (`9bd02384334090925b39bd08475b08853969c123bd8d120e85eefcc11c903277`) y una por página generada:
+
+```sh
+(
+set -euo pipefail
+export LC_ALL=C
+[ "$(gh api repos/tt-a1i/archify/commits/v3.3.5 -q .sha)" = 9045d28304f325409b5170198633bb653fc203b9 ]
+[ "$(gh api 'repos/tt-a1i/archify/license?ref=v3.3.5' -q .license.spdx_id)" = Apache-2.0 ]
+D=$(mktemp -d)
+gh release download v3.3.5 -R tt-a1i/archify -p archify.zip -D "$D"
+[ "$(shasum -a 256 "$D/archify.zip" | cut -d' ' -f1)" = 9bd02384334090925b39bd08475b08853969c123bd8d120e85eefcc11c903277 ]
+grep -qx '9bd02384334090925b39bd08475b08853969c123bd8d120e85eefcc11c903277  archify.zip' tools/architecture/archify.sha256
+unzip -q "$D/archify.zip" -d "$D"
+rm -rf docs/shared/architecture/generated
+mkdir -p docs/shared/architecture/generated/en docs/shared/architecture/generated/es
+for m in docs/shared/architecture/models/*/*.json; do
+  o=${m/models/generated}
+  ARCHIFY_UPDATE_CHECK_DISABLED=1 node "$D/archify/bin/archify.mjs" deliver architecture "$m" "${o%.json}.html" --repo-root . --no-update-notice
+done
+node -v
+shasum -a 256 docs/shared/architecture/generated/*/*.html | sort -k 2 > "$D/actual"
+cat "$D/actual"
+grep '  docs/shared/architecture/generated/' tools/architecture/archify.sha256 | sort -k 2 | diff - "$D/actual"
+)
+echo "exit=$?"
+```
+
+La primera vez, sin líneas de páginas en `archify.sha256`, termina con error después de imprimir los hashes que hay que copiar. Tras un cambio intencionado de modelo, el Owner sustituye las líneas de páginas por los hashes impresos en el mismo PR.
