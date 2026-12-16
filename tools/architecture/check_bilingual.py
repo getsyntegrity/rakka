@@ -2,6 +2,8 @@
 """Check that the EN and ES documents and Archify models say the same thing.
 
 This is structural parity only; semantic equivalence still needs a human review.
+By default a tree absent in both languages is skipped, so STR-001 can land in slices;
+--strict is the final validation and requires every STR-001 document and model.
 """
 import argparse
 import json
@@ -14,6 +16,9 @@ TRANSLATED = {"title", "subtitle", "label", "sublabel", "explanation"}
 STABLE_ID = re.compile(
     r"\b(?:DOC-\d+|ADR-\d+|DEV-[A-Z]+|PROD-\d+|D-PR-\d+|ARC-\d+|ADX-\d+|STR-\d+(?:\.[A-Z])?|Q-[A-Z]+-\d+|AC-[A-Z]+-\d+|M\d+(?:\.\d+)?|P\d+)\b")
 LINK = re.compile(r"\]\(([^)\s]+)\)")
+DOCUMENTS = ["vision/vision.md", "architecture/principles.md",
+             "architecture/documentation.md", "architecture/migration.md"]
+MODELS = ["arc-001.json", "arc-002.json"]
 
 
 def files(root, suffix):
@@ -79,9 +84,15 @@ def check(repo=ROOT, strict=False):
     errors = []
     register = (repo / "docs/decisions/register.tsv").read_text(encoding="utf-8")
     decisions = {line.split("\t")[0] for line in register.splitlines()}
-    for root, suffix in [(repo / "docs", ".md"),
-                         (repo / "docs/shared/architecture/models", ".json")]:
+    for root, suffix, required in [(repo / "docs", ".md", DOCUMENTS),
+                                   (repo / "docs/shared/architecture/models", ".json", MODELS)]:
         en, es = root / "en", root / "es"
+        if strict:
+            errors.extend(f"Missing required file: {folder / name}"
+                          for folder in (en, es) for name in required
+                          if not (folder / name).is_file())
+        elif not en.exists() and not es.exists():
+            continue
         left, right = files(en, suffix), files(es, suffix)
         if not left or left != right:
             errors.append(f"Missing or unmatched pairs: {root}: {sorted(map(str, left ^ right))}")
