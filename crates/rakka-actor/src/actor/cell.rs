@@ -2212,6 +2212,10 @@ impl Dispatcher {
 }
 
 #[cfg(test)]
+#[path = "envelope_identity_cell_tests.rs"]
+mod envelope_identity_cell_tests;
+
+#[cfg(test)]
 #[path = "dispatcher_suspension_tests.rs"]
 mod dispatcher_suspension_tests;
 
