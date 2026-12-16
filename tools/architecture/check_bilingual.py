@@ -1,39 +1,102 @@
 #!/usr/bin/env python3
-"""Check bilingual document paths and Archify model topology."""
+"""Check that the EN and ES documents and Archify models say the same thing.
+
+This is structural parity only; semantic equivalence still needs a human review.
+"""
 import json
+import re
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+TRANSLATED = {"title", "subtitle", "label", "sublabel", "explanation"}
+STABLE_ID = re.compile(
+    r"\b(?:DOC-\d+|ADR-\d+|DEV-[A-Z]+|PROD-\d+|D-PR-\d+|ARC-\d+|ADX-\d+|STR-\d+(?:\.[A-Z])?|Q-[A-Z]+-\d+|AC-[A-Z]+-\d+|M\d+(?:\.\d+)?|P\d+)\b")
+LINK = re.compile(r"\]\(([^)\s]+)\)")
+
 
 def files(root, suffix):
     return {p.relative_to(root) for p in root.rglob("*" + suffix)}
 
-def topology(model):
-    return (
-        model["schema_version"], model["diagram_type"],
-        sorted((n["id"], n["type"], json.dumps(n.get("sources", []), sort_keys=True))
-               for n in model["components"]),
-        sorted((e["id"], e["from"], e["to"]) for e in model["connections"]),
-        model["meta"].get("repository"),
-    )
+
+def identifiers(text):
+    return sorted(Counter(STABLE_ID.findall(text)).items())
+
+
+def outline(text):
+    """Heading levels, list items and table rows, in order."""
+    return [m.group(1) for m in re.finditer(r"(?m)^(#+|-|\d+\.|\|)(?=[ -])", text)]
+
+
+def neutral(value, key=None):
+    """A model with every translated string reduced to the identifiers it cites."""
+    if isinstance(value, dict):
+        return {k: neutral(v, k) for k, v in value.items() if k not in ("locale", "output")}
+    if isinstance(value, list):
+        return [neutral(item, key) for item in value]
+    return identifiers(value) if key in TRANSLATED else value
+
+
+def model_errors(path, locale, model):
+    where = f"{locale}/{path}"
+    meta = model["meta"]
+    if meta.get("locale") != locale:
+        yield f"Locale mismatch: {where}"
+    output = f"docs/shared/architecture/generated/{locale}/{path.with_suffix('.html').as_posix()}"
+    if meta.get("output") != output:
+        yield f"Output mismatch: {where}: expected {output}"
+    if not meta["title"].startswith(path.stem.upper() + " "):
+        yield f"Title id mismatch: {where}"
+    nodes = [node["id"] for node in model["components"]]
+    edges = model.get("connections", [])
+    for ids in (nodes, [edge["id"] for edge in edges]):
+        for repeated in [i for i, count in Counter(ids).items() if count > 1]:
+            yield f"Duplicate id: {where}: {repeated}"
+    for edge in edges:
+        if edge["from"] not in nodes or edge["to"] not in nodes:
+            yield f"Unknown endpoint: {where}: {edge['id']}"
+
+
+def document_errors(path, pair, texts, decisions):
+    left, right = texts
+    if identifiers(left) != identifiers(right):
+        yield f"Identifier mismatch: {path}"
+    if outline(left) != outline(right):
+        yield f"Structure mismatch: {path}"
+    if LINK.findall(left) != LINK.findall(right):
+        yield f"Link mismatch: {path}"
+    for document, text in zip(pair, texts):
+        for link in LINK.findall(text):
+            target = link.split("#")[0]
+            if target and "://" not in target and not (document.parent / target).exists():
+                yield f"Broken link: {document}: {link}"
+        for decision in sorted(set(re.findall(r"\bQ-[A-Z]+-\d+\b", text)) - decisions):
+            yield f"Unknown decision: {document}: {decision}"
+
 
 def check(repo=ROOT):
     errors = []
+    register = (repo / "docs/decisions/register.tsv").read_text(encoding="utf-8")
+    decisions = {line.split("\t")[0] for line in register.splitlines()}
     for root, suffix in [(repo / "docs", ".md"),
                          (repo / "docs/shared/architecture/models", ".json")]:
         en, es = root / "en", root / "es"
         left, right = files(en, suffix), files(es, suffix)
         if not left or left != right:
-            errors.append(f"Missing or unmatched pairs: {root}: {left ^ right}")
-        if suffix == ".json":
-            for path in sorted(left & right):
-                a, b = (json.loads((folder / path).read_text(encoding="utf-8"))
-                        for folder in (en, es))
-                if topology(a) != topology(b):
-                    errors.append(f"Topology mismatch: {path}")
-                if (a["meta"].get("locale"), b["meta"].get("locale")) != ("en", "es"):
-                    errors.append(f"Locale mismatch: {path}")
+            errors.append(f"Missing or unmatched pairs: {root}: {sorted(map(str, left ^ right))}")
+        for path in sorted(left & right):
+            pair = [en / path, es / path]
+            texts = [document.read_text(encoding="utf-8") for document in pair]
+            if suffix == ".md":
+                errors.extend(document_errors(path, pair, texts, decisions))
+                continue
+            models = [json.loads(text) for text in texts]
+            for locale, model in zip(("en", "es"), models):
+                errors.extend(model_errors(path, locale, model))
+            if neutral(models[0]) != neutral(models[1]):
+                errors.append(f"Model mismatch: {path}")
     return errors
+
 
 if __name__ == "__main__":
     failures = check()
