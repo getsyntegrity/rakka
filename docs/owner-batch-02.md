@@ -314,11 +314,11 @@ Precisiones del Owner al autorizar la certificación externa de S0 (2026-12-16, 
 
 ### Plan de división de #747 (Q-X-43), corregido
 
-Dependencia circular encontrada en `8ae9d2bb`: `check()` de `tools/architecture/check_bilingual.py` falla con "Missing or unmatched pairs" si `docs/en|es` o `docs/shared/architecture/models/en|es` no tienen archivos, y `documentation.md` describe el validador, el lock y ARC-002. Con ese código ningún orden de los cuatro PR deja pasar al validador en los intermedios. Corrección (en PR-1, con su propio RED externo): un árbol bilingüe que no existe en ningún idioma no tiene nada que comparar; un árbol presente sin archivos o con pares desparejados sigue fallando. Esa admisión es sólo del modo parcial (por defecto, PR-1 a PR-3); `check_bilingual.py --strict` (validación final de STR-001, PR-4) exige `docs/en` y `docs/es` con archivos y los modelos obligatorios `arc-001.json` y `arc-002.json` en `docs/shared/architecture/models/en` y `es`. Los fixtures de los tests ya son autónomos (repositorios temporales con su propio `register.tsv`).
+Dependencia circular encontrada en `8ae9d2bb`: `check()` de `tools/architecture/check_bilingual.py` falla con "Missing or unmatched pairs" si `docs/en|es` o `docs/shared/architecture/models/en|es` no tienen archivos, y `documentation.md` describe el validador, el lock y ARC-002. Con ese código ningún orden de los cuatro PR deja pasar al validador en los intermedios. Corrección (en PR-1, con su propio RED externo): un árbol bilingüe que no existe en ningún idioma no tiene nada que comparar; un árbol presente sin archivos o con pares desparejados sigue fallando. Esa admisión es sólo del modo parcial (por defecto, PR-1 a PR-3); `check_bilingual.py --strict` (validación final de STR-001, PR-4) exige `docs/en` y `docs/es` con archivos y los modelos obligatorios `arc-001.json` y `arc-002.json` en `docs/shared/architecture/models/en` y `es`, y además, en `docs/en` y `docs/es`, `vision/vision.md` y `architecture/{principles,documentation,migration}.md`. Los fixtures de los tests ya son autónomos (repositorios temporales con su propio `register.tsv`).
 
 | PR | Rama | Contenido | Líneas | Requiere |
 |---|---|---|---|---|
-| PR-1 | `chore/str-001-validator` | Commit RED: tests de `8ae9d2bb` (sin los de las comprobaciones que Q-X-46 retira) y la comprobación de topología de `97aea270`. Commit GREEN: `check_bilingual.py` de `8ae9d2bb` reducido según Q-X-46. Después RED y GREEN de la corrección de árboles ausentes y del modo `--strict`, con los tests negativos N-1 a N-5 | ≤300 | Sonda de Archify (Q-X-46) |
+| PR-1 | `chore/str-001-validator` | Commit RED: tests de `8ae9d2bb` (sin los de identificador duplicado y extremo desconocido, salvo que la sonda demuestre cobertura) y la comprobación de topología de `97aea270`. Commit GREEN: `check_bilingual.py` de `8ae9d2bb` reducido según Q-X-46. Después RED y GREEN de la corrección de árboles ausentes y del modo `--strict`, con los tests negativos N-1 a N-9 | ≤340 | Sonda de Archify (Q-X-46) |
 | PR-2 | `chore/str-001-archify-arc-001` | Sólo datos (sin código ni RED/GREEN): `.gitignore`, `tools/architecture/archify.sha256` con el archivo y las salidas de ARC-001, `arc-001.json` EN y ES | ~195 | PR-1 |
 | PR-3 | `chore/str-001-arc-002` | `arc-002.json` EN y ES y sus dos líneas de `archify.sha256` | ~384 | PR-2 |
 | PR-4 | `chore/str-001-charter` | `vision`, `principles`, `documentation`, `migration` EN y ES; tabla de hitos según Q-X-36, sección de conflicto sustituida por la referencia a Q-X-36 a Q-X-38, principios según la ratificación, DOC-06 según Q-X-42 | ~260 | S0, PR-1, PR-3 |
@@ -334,16 +334,20 @@ Tests negativos de PR-1 (registrados; se implementan en PR-1 con RED externo, no
 | N-3 | Todo completo salvo `arc-002.json` en `es` | `--strict` | exit ≠ 0; nombra `arc-002.json` (`es`) |
 | N-4 | `docs/en` con archivos y `docs/es` ausente | parcial y `--strict` | exit ≠ 0 en ambos modos (par desparejado) |
 | N-5 | `docs/en` y `docs/es` presentes y vacíos | parcial y `--strict` | exit ≠ 0 en ambos modos |
+| N-6 | Todo completo salvo `vision/vision.md` en ambos idiomas | `--strict` | exit ≠ 0; nombra el par ausente |
+| N-7 | Todo completo salvo `architecture/principles.md` en ambos idiomas | `--strict` | exit ≠ 0; nombra el par ausente |
+| N-8 | Todo completo salvo `architecture/documentation.md` en ambos idiomas | `--strict` | exit ≠ 0; nombra el par ausente |
+| N-9 | Todo completo salvo `architecture/migration.md` en ambos idiomas | `--strict` | exit ≠ 0; nombra el par ausente |
 
 ### Criterios de aceptación de STR-001 (Q-X-42)
 
 | ID | Criterio | Slice |
 |---|---|---|
-| CA-1 | Ratificación de Q-X-35 a Q-X-45 y filas del Owner en `owner-decisions.tsv` | S0 |
+| CA-1 | Ratificación de Q-X-35 a Q-X-46 y filas del Owner en `owner-decisions.tsv` | S0 |
 | CA-2 | Texto de D-PR y de los hitos conservado literal; sustitución trazable | S0 |
 | CA-3 | `tools/package/check.py` en verde externo, con el submódulo inicializado | S0, PR-1 a PR-4 |
 | CA-4 | RED externo observado y después GREEN externo | PR-1 |
-| CA-5 | `check_bilingual.py` con exit 0 en la punta (modo parcial); en PR-4 además `--strict` con exit 0; N-1 a N-5 en verde | PR-1 a PR-4 |
+| CA-5 | `check_bilingual.py` con exit 0 en la punta (modo parcial); en PR-4 además `--strict` con exit 0; N-1 a N-9 en verde | PR-1 a PR-4 |
 | CA-6 | `shasum -a 256` de las páginas generadas sin diferencias con `archify.sha256`; versión de Node registrada | PR-2, PR-3 |
 | CA-7 | `archify browser-check` y revisión visual | PR-2, PR-3 |
 | CA-8 | Auditoría de Archify: versión y commit de la etiqueta, licencia, NOTICE, procedencia (Q-X-18), SHA del archivo, sin chequeo de actualizaciones | PR-2 |
@@ -352,9 +356,10 @@ Tests negativos de PR-1 (registrados; se implementan en PR-1 con RED externo, no
 | CA-11 | Módulos de ARC-002 reverificados contra la base del PR | PR-3 |
 | CA-12 | `git status --porcelain` vacío después de generar | PR-2, PR-3 |
 | CA-13 | Validador fuera de los gates (Q-X-45) | PR-1 |
-| CA-14 | Hasta 400 líneas por PR; el árbol final difiere de `8ae9d2bb` sólo en lo ratificado | PR-1 a PR-4 |
+| CA-14 | Hasta 400 líneas por PR, sin excepciones; el árbol final difiere de `8ae9d2bb` sólo en lo ratificado | PR-1 a PR-4 |
 | CA-15 | Revisión independiente registrada; gate dentro del presupuesto (Q-X-33) | S0, PR-1 a PR-4 |
 | CA-16 | Diagramas de secuencia, despliegue y evolución | **Transferido a STR-003** (Q-X-42); deja de ser criterio de STR-001 |
+| CA-17 | Q-X-46: única herramienta nueva `check_bilingual.py` y sus tests; ninguna comprobación retirada sin cobertura equivalente; Archify verificado antes de ejecutarse; `SHA256SUMS` cubre parches y `COMMANDS.md` | S0, PR-1 a PR-4 |
 
 ### Incumplimiento registrado (Q-X-44)
 
@@ -367,21 +372,37 @@ Recertificación: sobre los SHA de PR-1 a PR-4, nunca sobre `8ae9d2bb`. El Owner
 Ratificada por el Owner el 2026-12-16 con precisiones; su texto literal es la fila Q-X-46 de `owner-decisions.tsv`, que escribe el Owner. Identificador verificado libre ese día en las 1201 referencias de `origin` y locales. Principios: en `classic-foundation.decisions.tsv`, fila Q-X-46.
 
 - **Única herramienta nueva:** `tools/architecture/check_bilingual.py` y sus tests, excepción Python que no es precedente.
-- **Se eliminan del plan:** `generate.py`, `test_generate.py`, `archify.lock.json` (lo sustituye `archify.sha256`) y `certify-s0.sh`. Se usan el CLI de Archify, `gh`, `shasum`, `unzip`, `node`, `git` y `tools/certify/gate_pr.py`. `SHA256SUMS` sigue verificando los parches del Owner.
-- **Comprobaciones que conserva el validador** (equivalencia estructural EN/ES): pares presentes (parcial y `--strict`, N-1 a N-5), identificadores, estructura, enlaces idénticos, modelos iguales salvo texto traducido, y `locale` y `output` de cada modelo (los campos que la comparación excluye).
-- **Comprobaciones que se retiran:** identificador en el título, enlace roto y decisión desconocida (no son equivalencia). Identificador duplicado y extremo desconocido se retiran sólo si la sonda externa, antes de PR-1, muestra que `archify deliver` los rechaza; si no, se conservan.
+- **Se eliminan del plan:** `generate.py`, `test_generate.py`, `archify.lock.json` (lo sustituye `archify.sha256`) y `certify-s0.sh`. Se usan el CLI de Archify, `gh`, `shasum`, `unzip`, `node`, `git` y `tools/certify/gate_pr.py`. `SHA256SUMS` sigue verificando los parches del Owner e incluye `COMMANDS.md`.
+- **Comprobaciones que conserva el validador** (equivalencia estructural EN/ES e integridad documental): pares presentes (parcial y `--strict`, N-1 a N-9), identificadores, estructura, enlaces idénticos, modelos iguales salvo texto traducido, y `locale` y `output` de cada modelo (los campos que la comparación excluye).
+- Identificador duplicado y extremo desconocido se retiran sólo si la sonda externa previa a PR-1 muestra que `archify deliver` los rechaza. Enlaces rotos, decisiones conocidas e identificador en el título se conservan: ninguna herramienta existente los cubre y no se crea otro validador.
+- El texto literal de las precisiones del Owner tras la revisión de `f70217a6` está en `owner-decisions.tsv` (Q-X-35, Q-X-37, Q-X-38, Q-X-43 y Q-X-46).
 - **PR-4:** DOC-04 y DOC-05 de `documentation.md` EN y ES citan `archify.sha256` y estos comandos en lugar del lock y de `generate.py`.
 
-Comandos de Archify (PR-2 y PR-3; `ARCHIFY_DIR` fuera del repositorio). `archify.sha256` tiene una línea `<sha>  archify.zip` (`9bd02384334090925b39bd08475b08853969c123bd8d120e85eefcc11c903277`) y una por página generada:
+Comandos de Archify (PR-2 y PR-3; desde la raíz del repositorio, con la extracción en un directorio temporal nuevo). `archify.sha256` tiene una línea `<sha>  archify.zip` (`9bd02384334090925b39bd08475b08853969c123bd8d120e85eefcc11c903277`) y una por página generada:
 
 ```sh
-gh api repos/tt-a1i/archify/commits/v3.3.5 -q .sha            # 9045d28304f325409b5170198633bb653fc203b9
-gh api 'repos/tt-a1i/archify/license?ref=v3.3.5' -q .license.spdx_id   # Apache-2.0
-gh release download v3.3.5 -R tt-a1i/archify -p archify.zip -D "$ARCHIFY_DIR"
-grep ' archify.zip$' tools/architecture/archify.sha256 | (cd "$ARCHIFY_DIR" && shasum -a 256 -c -) && unzip -q "$ARCHIFY_DIR/archify.zip" -d "$ARCHIFY_DIR"
-rm -rf docs/shared/architecture/generated && mkdir -p docs/shared/architecture/generated/en docs/shared/architecture/generated/es
-for m in docs/shared/architecture/models/*/*.json; do o=${m/models/generated}; ARCHIFY_UPDATE_CHECK_DISABLED=1 node "$ARCHIFY_DIR/archify/bin/archify.mjs" deliver architecture "$m" "${o%.json}.html" --repo-root . --no-update-notice || break; done
-shasum -a 256 docs/shared/architecture/generated/*/*.html | diff <(grep /generated/ tools/architecture/archify.sha256) -
+(
+set -euo pipefail
+export LC_ALL=C
+[ "$(gh api repos/tt-a1i/archify/commits/v3.3.5 -q .sha)" = 9045d28304f325409b5170198633bb653fc203b9 ]
+[ "$(gh api 'repos/tt-a1i/archify/license?ref=v3.3.5' -q .license.spdx_id)" = Apache-2.0 ]
+D=$(mktemp -d)
+gh release download v3.3.5 -R tt-a1i/archify -p archify.zip -D "$D"
+[ "$(shasum -a 256 "$D/archify.zip" | cut -d' ' -f1)" = 9bd02384334090925b39bd08475b08853969c123bd8d120e85eefcc11c903277 ]
+grep -qx '9bd02384334090925b39bd08475b08853969c123bd8d120e85eefcc11c903277  archify.zip' tools/architecture/archify.sha256
+unzip -q "$D/archify.zip" -d "$D"
+rm -rf docs/shared/architecture/generated
+mkdir -p docs/shared/architecture/generated/en docs/shared/architecture/generated/es
+for m in docs/shared/architecture/models/*/*.json; do
+  o=${m/models/generated}
+  ARCHIFY_UPDATE_CHECK_DISABLED=1 node "$D/archify/bin/archify.mjs" deliver architecture "$m" "${o%.json}.html" --repo-root . --no-update-notice
+done
+node -v
+shasum -a 256 docs/shared/architecture/generated/*/*.html | sort -k 2 > "$D/actual"
+cat "$D/actual"
+grep '  docs/shared/architecture/generated/' tools/architecture/archify.sha256 | sort -k 2 | diff - "$D/actual"
+)
+echo "exit=$?"
 ```
 
-Tras un cambio intencionado de modelo, el Owner sustituye las líneas de páginas por la salida del último `shasum` en el mismo PR.
+La primera vez, sin líneas de páginas en `archify.sha256`, termina con error después de imprimir los hashes que hay que copiar. Tras un cambio intencionado de modelo, el Owner sustituye las líneas de páginas por los hashes impresos en el mismo PR.
