@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 353 decisiones: 0 bloqueantes, 207 propuestas, 100 aceptadas, 43 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 365 decisiones: 0 bloqueantes, 207 propuestas, 106 aceptadas, 49 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -3721,4 +3721,136 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Unidades afectadas:** todas
 - **Origen:** classic-foundation
 - **Respuesta del Owner:** Opción 1, autorizada explícitamente por el Owner el 2026-12-09 (evidencia literal: rakka-evidence-archive/2026-12-09-q-x-34-owner-authorization.md). 1) El presupuesto incremental de mutantes es acumulativo entre commits de una misma rama. 2) No se permite recuperar presupuesto consumido mediante rebase, amend, reset ni otra reescritura del historial. 3) Es una restricción procedimental de la Software Factory, no una garantía implementada automáticamente por scripts/mutate. 4) Los presupuestos extraordinarios permanecen asociados al candidato. 5) El Owner acepta el riesgo residual de que la reescritura del historial pueda excluir consumo previamente registrado. 6) No se autoriza infraestructura adicional (persistencia, identidad de rama ni de árbol) ni modificaciones de lógica para resolver ese riesgo en este PR. (Owner (instrucción en la sesión), 2026-12-09)
+
+### Q-X-35 — Charter estratégico de Rakka (STR-001)
+
+- **Estado:** aceptada
+- **Evidencia:** Issue #746; PR #747, candidato 8ae9d2bb80d1ba6a64ff0b48eaea52b675d82d02 (docs/en|es/vision/vision.md, docs/en|es/architecture/principles.md); ratificación del Owner del 2026-12-16
+- **Alternativas:** (a) ratificar el North Star: Rakka es una plataforma de ejecución distribuida nativa de Rust para aplicaciones, workflows durables y agentes; el objetivo inmediato es habilitar el desarrollo de Syntegrity; la migración de Pekko sigue en alcance / (b) mantener sólo el port de los módulos de actores descrito en AGENTS.md
+- **Recomendación:** (a). Principios: Pekko First (Q-X-11); Rust Native; Syntegrity First como prioridad de entrega; Evidence Driven; Tokio como candidato de infraestructura async sujeto a ADX-001; Temporal como referencia arquitectónica de ejecución durable; Agentic Native como evolución de plataforma; documentación EN/ES equivalente; Archify es una herramienta documental, no un proyecto independiente. La redacción de AGENTS.md la aplica el Owner (archivo reservado).
+- **Filas afectadas:** ninguna fila del inventario (estrategia y planificación)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Se ratifica (a). STR-001, ratificación del Owner del 2026-12-16 (texto literal también en docs/owner-batch-02.md, sección STR-001 S0). Principios: «Pekko First. Rust Native. Syntegrity First como prioridad de entrega. Tokio como candidato de infraestructura async sujeto a ADX-001. Temporal como referencia arquitectónica de ejecución durable. Agentic Native como evolución de plataforma. Mantener documentación EN/ES equivalente. Archify es una herramienta documental, no un proyecto independiente.» Precisión del Owner tras la revisión de f70217a6 (2026-12-16): «7. m6: incorporar explícitamente Evidence Driven entre los principios estratégicos.» (Owner (instrucción en la sesión), 2026-12-16)
+
+### Q-X-36 — Hitos M0, M0.1, M1, M2, M3 y M4; los hitos de docs/platform-ready.md pasan a históricos
+
+- **Estado:** aceptada
+- **Evidencia:** docs/platform-ready.md (D-PR-1 y tabla de hitos); docs/en|es/vision/vision.md del candidato 8ae9d2bb
+- **Alternativas:** (a) adoptar M0 Certified Baseline, M0.1 Strategic Architecture & Planning, M1 Syntegrity Development Ready, M2 Syntegrity Production Ready, M3 Pekko Migration Complete y M4 Rakka Distributed Execution Platform; los hitos ratificados M0 a M5 se citan como PR-M0 a PR-M5 y, con DEV-W, DEV-CQRS, PROD-1, SCALE y TYPED, quedan como históricos / (b) conservar los hitos de docs/platform-ready.md
+- **Recomendación:** (a). Sustituye D-PR-1 y la tabla de hitos de docs/platform-ready.md, cuyo texto se conserva literal. Rige el criterio de cierre de hito de docs/platform-ready.md. M3 y M4 no son necesariamente secuenciales. Definiciones y correspondencia: docs/platform-ready.md, sección Sustitución (STR-001, 2026-12-16).
+- **Filas afectadas:** ninguna fila del inventario (estrategia y planificación)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Se ratifica (a). STR-001, ratificación del Owner del 2026-12-16 (texto literal también en docs/owner-batch-02.md, sección STR-001 S0). (Owner (instrucción en la sesión), 2026-12-16)
+
+### Q-X-37 — Orden por cierre transitivo de dependencias de Syntegrity; Typed obligatorio en M1
+
+- **Estado:** aceptada con cambios
+- **Evidencia:** D-PR-3; Q-X-13 (docs/unit-plan.md, olas 0 a 9); Q-X-8; ROADMAP Platform Ready revisión 1, sección 4 (rakka-pending-2026-12-15/platform-ready)
+- **Alternativas:** (a) sustituir el orden Classic primero por el cierre transitivo de las dependencias que Syntegrity necesita / (b) mantener D-PR-3
+- **Recomendación:** (a), con precisiones del Owner: Typed es obligatorio en M1 y es la API principal para Syntegrity; Classic proporciona el kernel necesario según Q-X-8; no se requiere completar Classic antes de comenzar Typed. R son las capacidades observables de Pekko que usa Syntegrity, ratificadas en M0.1; C(R) es el cierre de depends_on sobre los inventarios, podado por cláusula según Q-X-25 y Q-X-27 sólo en el inventario Classic, su alcance original: extender la poda a Typed u otros módulos requiere evidencia y autorización del Owner; el trabajo sigue el orden topológico de C(R). Cada fila de C(R) conserva la semántica de Pekko 2.0.0 (Q-X-11), sin API temporal ni divergencia sin decisión del Owner. Las filas fuera de C(R) no se excluyen. C(R) se calcula de forma determinista fuera de las sesiones IA y lo verifica un revisor independiente; STR-005 determina el mecanismo mínimo reutilizando herramientas existentes, sin prescribir un script nuevo (Q-X-46). Sustituye D-PR-3; modifica Q-X-13: las unidades y filas de docs/unit-plan.md siguen valiendo y el orden de sus olas deja de ser normativo.
+- **Filas afectadas:** ninguna fila del inventario (estrategia y planificación)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Se ratifica (a) con precisiones. STR-001, ratificación del Owner del 2026-12-16 (texto literal también en docs/owner-batch-02.md, sección STR-001 S0). «Typed es obligatorio en M1 y constituye la API principal para Syntegrity. Classic proporciona el kernel necesario, según Q-X-8. Se sustituye el orden Classic-first por el cierre transitivo de dependencias. No se requiere completar Classic antes de comenzar Typed.» Precisión del Owner tras la revisión de f70217a6 (2026-12-16): «2. m1: Q-X-25 y Q-X-27 mantienen su alcance original. No extender automáticamente la poda de contratos a Typed ni a otros módulos. Cualquier extensión requiere evidencia y autorización Owner. 3. m2: Q-X-37 exige calcular y verificar el cierre transitivo, pero no prescribe crear un script nuevo. STR-005 determinará el mecanismo mínimo reutilizando herramientas existentes. Q-X-46 sigue vigente.» (Owner (instrucción en la sesión), 2026-12-16)
+
+### Q-X-38 — Alcance de M3: todos los módulos de Apache Pekko 2.0.0
+
+- **Estado:** aceptada con cambios
+- **Evidencia:** Q-X-10; D-PR-2; D-PR-11; D-PR-12; Q-X-29
+- **Alternativas:** (a) M3 = docs/inventory/actor-classic.tsv y actor-typed.tsv al 100 % más los módulos admitidos por decisión / (b) todos los módulos de Apache Pekko 2.0.0
+- **Recomendación:** Recomendación del análisis de STR-001: (a). Elección del Owner: (b), con precisiones: todos los módulos de Apache Pekko 2.0.0 forman parte del alcance de evaluación y migración de M3; cada módulo debe inventariarse; las adaptaciones, sustituciones y exclusiones requieren evidencia y autorización del Owner; no se exige reproducir mecanismos específicos de la JVM cuando exista una adaptación Rust autorizada. Amplía Q-X-10. Las filas eliminadas en 2.0.0 siguen Q-X-29.
+- **Filas afectadas:** ninguna fila del inventario (estrategia y planificación)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Se elige (b), no la recomendación (a). STR-001, ratificación del Owner del 2026-12-16 (texto literal también en docs/owner-batch-02.md, sección STR-001 S0). «Todos los módulos de Apache Pekko 2.0.0 forman parte del alcance de evaluación y migración de M3. Cada módulo debe inventariarse. Las adaptaciones, sustituciones y exclusiones requieren evidencia y autorización del Owner. No se exige reproducir mecanismos específicos de JVM cuando exista una adaptación Rust autorizada.» Precisión del Owner tras la revisión de f70217a6 (2026-12-16): «1. M1: corregir el parche Owner de AGENTS.md para que el inventario Classic + Typed deje de representar el 100% de M3. Todos los módulos de Apache Pekko 2.0.0 deben evaluarse e inventariarse. No autorizar exclusiones implícitas.» (Owner (instrucción en la sesión), 2026-12-16)
+
+### Q-X-39 — Distribución en M2 sólo si la producción de Syntegrity la exige
+
+- **Estado:** aceptada
+- **Evidencia:** D-PR-6; ADR-0009 de Syntegrity (Proposed)
+- **Alternativas:** (a) modificar D-PR-6: Remote, Cluster, Sharding, IO y FSM entran en M2 sólo si el requisito de producción ratificado de Syntegrity lo exige; si no, quedan en M3 (Q-X-38) o M4 / (b) mantener SCALE como hito diferido
+- **Recomendación:** (a). Modifica D-PR-6; SCALE pasa a histórico (Q-X-36).
+- **Filas afectadas:** ninguna fila del inventario (estrategia y planificación)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Se ratifica (a). STR-001, ratificación del Owner del 2026-12-16 (texto literal también en docs/owner-batch-02.md, sección STR-001 S0). (Owner (instrucción en la sesión), 2026-12-16)
+
+### Q-X-40 — Referencias de D-PR-4 y D-PR-15 a los hitos vigentes
+
+- **Estado:** aceptada
+- **Evidencia:** D-PR-4; D-PR-15; nota de AC-SCH-009
+- **Alternativas:** (a) la cadena suspendida del scheduler (S-C2-B, S-C2-B2, S-C3, S-B1/AC-DSP-001, AC-SCH-015) entra en el hito en cuyo cierre aparezca (M1 o M2), y si no en M3; hasta entonces sigue suspendida y AC-SCH-009 sigue partial; la autorización por oleadas de D-PR-15 se aplica a las oleadas del nuevo M1 y cada merge sigue exigiendo PR y SHA autorizados / (b) mantener las referencias a PR-M5
+- **Recomendación:** (a). D-PR-4 y D-PR-15 siguen vigentes con estas referencias.
+- **Filas afectadas:** ninguna fila del inventario (estrategia y planificación)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Se ratifica (a). STR-001, ratificación del Owner del 2026-12-16 (texto literal también en docs/owner-batch-02.md, sección STR-001 S0). (Owner (instrucción en la sesión), 2026-12-16)
+
+### Q-X-41 — M0 Certified Baseline
+
+- **Estado:** aceptada con cambios
+- **Evidencia:** docs/platform-ready.md (PR-M0 cumplido en 319ed2c1); Q-X-20 (reutilización de evidencia por SHA)
+- **Alternativas:** (a) M0 = un SHA de feat/pekko-rust-pilot-migration elegido por el Owner, certificado con el gate PR externo y con la evidencia local conciliada / (b) tomar PR-M0 como línea base
+- **Recomendación:** (a), con precisiones del Owner: se reutilizan las certificaciones existentes cuando corresponden al SHA y al árbol exactos y satisfacen la política vigente; no se repiten certificaciones innecesariamente. La coincidencia de árbol por sí sola nunca reutiliza una certificación: la certificación pertenece a la identidad de su SHA (un SHA nuevo necesita la suya aunque su árbol coincida) y la evidencia sólo se reutiliza según las reglas autorizadas por la política vigente (Q-X-20). PR-M0 (319ed2c1) queda como historial.
+- **Filas afectadas:** ninguna fila del inventario (estrategia y planificación)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Se ratifica (a) con precisiones. STR-001, ratificación del Owner del 2026-12-16 (texto literal también en docs/owner-batch-02.md, sección STR-001 S0). «Reutilizar certificaciones existentes cuando correspondan al SHA y árbol exactos y satisfagan la política vigente. No repetir certificaciones innecesariamente.» Precisión del Owner al autorizar la certificación externa de S0 (2026-12-16): «No reutilizar automáticamente una certificación por coincidencia de árbol. Respetar la identidad y las reglas de reutilización autorizadas por la política vigente.» (Owner (instrucción en la sesión), 2026-12-16)
+
+### Q-X-42 — M0.1 Strategic Architecture & Planning: STR-001 a STR-006
+
+- **Estado:** aceptada con cambios
+- **Evidencia:** Issue #746; docs/en|es/architecture/principles.md del candidato 8ae9d2bb (tabla STR-002 a STR-006)
+- **Alternativas:** (a) M0.1 comprende STR-001 (charter y arquitectura documental), STR-002 (ADX de Tokio: executor y propiedad del runtime), STR-003 (arquitectura objetivo y adaptación JVM/Rust por módulo), STR-004 (límites de durabilidad), STR-005 (camino crítico: C(R) de M1 y umbrales de aceptación de producción) y STR-006 (reconciliación del backlog); cada uno se abre con autorización del Owner / (b) planificar sin M0.1
+- **Recomendación:** (a), con precisiones del Owner: los diagramas adicionales de secuencia, despliegue y evolución se transfieren explícitamente a STR-003; los criterios de aceptación de STR-001 se actualizan para reflejarlo sin perder trazabilidad (docs/owner-batch-02.md, sección STR-001 S0). D-PR-5 y R se resuelven antes de calcular C(R).
+- **Filas afectadas:** ninguna fila del inventario (estrategia y planificación)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Se ratifica (a) con precisiones. STR-001, ratificación del Owner del 2026-12-16 (texto literal también en docs/owner-batch-02.md, sección STR-001 S0). «M0.1 comprende STR-001 a STR-006. Los diagramas adicionales de secuencia, despliegue y evolución se transfieren explícitamente a STR-003. Actualizar los criterios de aceptación de STR-001 para reflejar esa transferencia, sin perder trazabilidad.» (Owner (instrucción en la sesión), 2026-12-16)
+
+### Q-X-43 — División del PR #747 en PR de hasta 400 líneas
+
+- **Estado:** aceptada con cambios
+- **Evidencia:** PR #747, candidato 8ae9d2bb80d1ba6a64ff0b48eaea52b675d82d02 (1175 líneas, 18 archivos), rama docs/str-001-strategic-charter
+- **Alternativas:** (a) S0 y cuatro PR (validador; Archify y ARC-001; ARC-002; documentos del charter), ramas chore/str-001-* desde origin/feat/pekko-rust-pilot-migration / (b) revisar #747 completo
+- **Recomendación:** (a), con precisiones del Owner: se preservan el candidato 8ae9d2bb y su rama; cada candidato intermedio es autónomo y certificable; se corrige toda dependencia circular entre validador, documentos, modelos y fixtures; ningún PR intermedio puede fallar por ausencia de entregables de slices posteriores. El validador admite inicialización parcial en los slices intermedios; la validación final de STR-001 usa el modo estricto, que exige ambos árboles documentales (docs/en y docs/es) y los modelos obligatorios (arc-001.json y arc-002.json en EN y ES), y eliminar ambos árboles nunca da PASS en modo estricto. Los tests negativos se registran para PR-1 y se implementan allí. El plan corregido está en docs/owner-batch-02.md, sección STR-001 S0. El PR #747 queda abierto como referencia hasta integrar los cuatro PR y lo cierra el Owner.
+- **Filas afectadas:** ninguna fila del inventario (estrategia y planificación)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Se ratifica (a) con precisiones. STR-001, ratificación del Owner del 2026-12-16 (texto literal también en docs/owner-batch-02.md, sección STR-001 S0). «Preservar el candidato 8ae9d2bb y su rama. Dividir #747 según el plan propuesto, con máximo 400 líneas por PR. Verificar que cada candidato intermedio sea autónomo y certificable. Corregir cualquier dependencia circular entre el validador, los documentos, los modelos y sus fixtures. No permitir PRs intermedios que fallen por ausencia de entregables de slices posteriores.» Precisión del Owner al autorizar la certificación externa de S0 (2026-12-16): «El validador puede admitir inicialización parcial durante los slices intermedios. La validación final de STR-001 debe exigir la existencia de ambos árboles documentales y los modelos obligatorios. Eliminar ambos árboles no puede producir PASS en modo estricto. Registrar los tests negativos correspondientes para PR-1, sin implementarlos todavía.» Tests negativos N-1 a N-9 en docs/owner-batch-02.md, sección STR-001 S0. Precisión del Owner tras la revisión de f70217a6 (2026-12-16): «9. o2: la validación estricta final debe exigir los cuatro pares documentales obligatorios — vision, principles, documentation y migration — y los modelos ARC-001 y ARC-002 en ambos idiomas. Registrar el criterio y los tests negativos para PR-1. No implementarlos ahora. 10. o3: mantener el límite de 400 líneas sin excepciones.» (Owner (instrucción en la sesión), 2026-12-16)
+
+### Q-X-44 — Incumplimiento: ejecución determinista dentro de una sesión IA en STR-001
+
+- **Estado:** aceptada
+- **Evidencia:** PR #747 (sección Evidence: in-session feedback, not certification); política del Owner del 2026-12-08 (toda ejecución determinista fuera de las sesiones IA, sin excepción para TDD)
+- **Alternativas:** (a) registrar el incumplimiento; los resultados obtenidos en sesión son feedback sin valor de certificación; RED, GREEN, gates y certificación se ejecutan fuera de las sesiones IA sobre los SHA de los PR derivados / (b) aceptar la evidencia en sesión
+- **Recomendación:** (a). Registro y recertificación externa en docs/owner-batch-02.md, sección STR-001 S0.
+- **Filas afectadas:** ninguna fila del inventario (estrategia y planificación)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Se ratifica (a). STR-001, ratificación del Owner del 2026-12-16 (texto literal también en docs/owner-batch-02.md, sección STR-001 S0). «Registrar el incumplimiento de ejecución determinista dentro de sesión. RED, GREEN, gates y certificación fuera de las sesiones IA.» (Owner (instrucción en la sesión), 2026-12-16)
+
+### Q-X-45 — Sin ampliación de la infraestructura de gates en STR-001
+
+- **Estado:** aceptada
+- **Evidencia:** tools/gates; Q-X-20
+- **Alternativas:** (a) tools/architecture/check_bilingual.py no se conecta a ningún gate en STR-001; conectarlo es una tarea aparte que autoriza el Owner / (b) conectarlo en STR-001
+- **Recomendación:** (a), con precisión del Owner: no se amplía la infraestructura de gates en STR-001.
+- **Filas afectadas:** ninguna fila del inventario (estrategia y planificación)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Se ratifica (a). STR-001, ratificación del Owner del 2026-12-16 (texto literal también en docs/owner-batch-02.md, sección STR-001 S0). «No ampliar infraestructura de gates en STR-001.» (Owner (instrucción en la sesión), 2026-12-16)
+
+### Q-X-46 — Minimalismo operativo (Operational Minimalism)
+
+- **Estado:** aceptada con cambios
+- **Evidencia:** Directiva del Owner del 2026-12-16; herramientas nuevas de STR-001 (candidato 8ae9d2bb80d1ba6a64ff0b48eaea52b675d82d02: tools/architecture/check_bilingual.py, generate.py, archify.lock.json, tests/) y rakka-pending-2026-12-16/str-001-s0/certify-s0.sh; tools/certify/gate_pr.py; tools/gates; Q-X-44; Q-X-45; política del Owner del 2026-12-08
+- **Alternativas:** (a) adoptar los principios de la directiva y aplicarlos a las herramientas nuevas de STR-001 según docs/owner-batch-02.md, sección Q-X-46: se conserva sólo check_bilingual.py y sus tests como excepción Python autorizada, que no es precedente, limitada a equivalencia estructural EN/ES e integridad documental sin cobertura equivalente demostrada; generate.py, test_generate.py y certify-s0.sh se eliminan del plan y archify.lock.json se sustituye por archify.sha256; se usan el CLI de Archify, gh, shasum, unzip, node, git y tools/certify/gate_pr.py; SHA256SUMS se conserva e incluye COMMANDS.md / (b) adoptar los principios sin modificar el plan de STR-001
+- **Recomendación:** (a). Principios: minimizar la superficie operativa y de mantenimiento; eliminar duplicación, no garantías; no proliferar scripts auxiliares Python, Shell o JavaScript; reutilizar herramientas, comandos y mecanismos de certificación existentes; preferir CLI oficiales frente a wrappers propios; toda herramienta operativa nueva se justifica y la autoriza el Owner; preferencia por Rust para herramientas propias permanentes justificadas, sin contradecir las excepciones que autoriza Q-X-46; sin migrar las herramientas existentes; sin xtask ni crates de tooling en esta etapa; ejecución determinista fuera de las sesiones IA.
+- **Filas afectadas:** ninguna fila del inventario (operación y herramientas)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Se ratifica Q-X-46 y la propuesta de simplificación, con precisiones. Texto del Owner (copia literal): «1. Autorizo excepcionalmente check_bilingual.py y sus tests como única herramienta permanente nueva de STR-001. Esta autorización no constituye precedente para incorporar otros scripts Python. 2. Eliminar del plan de los PRs derivados: generate.py de tools/architecture; test_generate.py; archify.lock.json, sustituido por archify.sha256; certify-s0.sh. 3. Conservar SHA256SUMS para verificar la integridad de los parches Owner. No requiere ningún script adicional. 4. Utilizar directamente Archify CLI y el certificador existente tools/certify/gate_pr.py. 5. Las validaciones propias de Archify no deben duplicarse en check_bilingual.py cuando exista evidencia externa de que el CLI las cubre. Mantener únicamente las comprobaciones adicionales necesarias para la equivalencia estructural EN/ES. 6. Conservar la validación estricta final y los tests negativos N-1 a N-5. 7. Mantener la verificación de versión, procedencia, licencia, integridad del artefacto y reproducibilidad de Archify.» Precisión del Owner tras la revisión de f70217a6 (2026-12-16): «4. m3: corregir los comandos Archify para garantizar: - Detención ante cualquier fallo. - Ninguna ejecución de artefactos cuya integridad no haya sido verificada. - Ausencia de reutilización accidental de extracciones anteriores. - Propagación correcta de errores. - Orden determinista de hashes. 6. m5: Operational Minimalism elimina duplicación, no garantías. Mantener las comprobaciones de enlaces, decisiones conocidas e identificadores documentales cuando no exista cobertura equivalente demostrada mediante herramientas existentes. No crear otro validador. 8. o1: incorporar Operational Minimalism a AGENTS.md mediante el parche reservado al Owner. 11. o4: incluir COMMANDS.md en SHA256SUMS. Evitar nuevas dependencias operativas innecesarias.» Precisión del Owner al autorizar la implementación de la remediación (2026-12-16): «Mantener la preferencia por Rust para herramientas permanentes, sin convertirla en una obligación absoluta que contradiga las excepciones autorizadas por Q-X-46.» (Owner (instrucción en la sesión), 2026-12-16)
 
