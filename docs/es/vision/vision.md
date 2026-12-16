@@ -16,6 +16,9 @@ Rakka es una plataforma de ejecución distribuida nativa de Rust para aplicacion
 
 M3 y M4 no necesitan ser secuenciales. Validar M1 contra los requisitos reales de Syntegrity, incluyendo distribución anticipada si es necesaria. No se autoriza implementación paralela.
 
+## Conflicto abierto con los hitos ratificados
+[Platform Ready](../../platform-ready.md) ya ratifica M0 a M5, DEV-W, DEV-CQRS, PROD-1, SCALE y TYPED. Sus M1 a M4 no significan lo mismo que los hitos de arriba, y D-PR-3 ordena Classic primero y Typed después. Hasta que el Owner decida, siguen vigentes las definiciones ratificadas y esta tabla es una propuesta que no sustituye nada.
+
 ## Alcance
 Pekko define la semántica observable; Tokio es candidato de infraestructura async; Temporal orienta la ejecución durable. La plataforma es primero embebible. HTTP, gRPC, MCP, A2A y workers políglotas son adaptadores futuros, no prerrequisitos de M1 por defecto.
 

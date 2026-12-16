@@ -16,6 +16,9 @@ Rakka is a Rust-native distributed execution platform for applications, durable 
 
 M3 and M4 need not be sequential. Validate M1 against actual Syntegrity requirements, including earlier distribution if needed. No parallel implementation is authorized.
 
+## Open conflict with ratified milestones
+[Platform Ready](../../platform-ready.md) already ratifies M0 to M5, DEV-W, DEV-CQRS, PROD-1, SCALE and TYPED. Its M1 to M4 do not mean the same as the milestones above, and D-PR-3 orders Classic first and Typed later. Until the Owner decides, the ratified definitions remain in force and this table is a proposal that supersedes nothing.
+
 ## Scope
 Pekko defines observable semantics; Tokio is an async infrastructure candidate; Temporal informs durable execution. The platform is embeddable first. HTTP, gRPC, MCP, A2A and polyglot workers are future adapters, not M1 prerequisites by default.
 
