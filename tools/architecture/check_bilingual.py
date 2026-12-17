@@ -38,7 +38,7 @@ def identifiers(text):
 def outline(text):
     """Heading levels, list items with their indentation and table rows, in order."""
     # shortcut: nesting is compared by indentation width, so EN and ES must indent alike.
-    found = re.finditer(r"(?m)^(#+|\||[ \t]*(?:[-*+]|\d+\.))(?=[ -])", text)
+    found = re.finditer(r"(?m)^(#+|\||[ \t]*(?:[-*+]|\d+[.)]))(?=[ -])", text)
     # "-", "*" and "+" are the same list item.
     return [m.group(1).replace("*", "-").replace("+", "-") for m in found]
 
