@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 366 decisiones: 0 bloqueantes, 207 propuestas, 107 aceptadas, 49 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 373 decisiones: 0 bloqueantes, 207 propuestas, 111 aceptadas, 51 aceptadas con cambios, 4 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -3864,4 +3864,81 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Unidades afectadas:** todas
 - **Origen:** classic-foundation
 - **Respuesta del Owner:** Se ratifica (a). Rakka conserva la semántica de ejecución de actores; los executors intercambiables aportan el mecanismo. Se mantiene el executor nativo; Tokio u otros podrán incorporarse después sin cambiar los contratos de actor de los consumidores ni bloquear M1. Selección por configuración o inyección al construir; sin reemplazo en caliente. Ver issue #753. (Owner (instrucción en la sesión), 2026-12-17)
+
+### Q-X-48 — Carpeta de los registros de ingeniería activos
+
+- **Estado:** aceptada
+- **Evidencia:** DOC-000.S0 (D1); odd/tasks/doc-000-s0-inventory.md
+- **Alternativas:** (a) engineering/ / (b) dentro de odd/ / (c) quedan en docs/
+- **Recomendación:** (a). docs/ queda sólo para documentación humana EN/ES; odd/ sigue como seguimiento por tarea; docsold/ conserva lo histórico.
+- **Filas afectadas:** ninguna fila del inventario (documentación)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** ACCEPTED — engineering/ for active engineering records. (Owner (instrucción en la sesión), 2026-12-17)
+
+### Q-X-49 — Organización interna de engineering/
+
+- **Estado:** aceptada con cambios
+- **Evidencia:** DOC-000.S0 (D2); odd/tasks/doc-000-s0-inventory.md
+- **Alternativas:** (a) conservar las rutas relativas / (b) reorganizar durante el traslado
+- **Recomendación:** (a), como estrategia de migración; no aprueba de forma permanente la organización actual.
+- **Filas afectadas:** ninguna fila del inventario (documentación)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** ACCEPTED WITH CONSTRAINT — preserve relative paths during relocation. This is a migration strategy, not a permanent endorsement of the current internal organization. (Owner (instrucción en la sesión), 2026-12-17)
+
+### Q-X-50 — Ubicación de los registros legales y de sala limpia
+
+- **Estado:** aceptada
+- **Evidencia:** DOC-000.S0 (D3); odd/tasks/doc-000-s0-inventory.md
+- **Alternativas:** (a) engineering/legal/ / (b) excepción permanente en docs/legal/
+- **Recomendación:** (a), conservando contenido y procedencia, con la validación de sala limpia igual de estricta.
+- **Filas afectadas:** ninguna fila del inventario (documentación)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** ACCEPTED — engineering/legal/, preserving content, provenance and strict cleanroom validation. (Owner (instrucción en la sesión), 2026-12-17)
+
+### Q-X-51 — Destino de platform-ready
+
+- **Estado:** aceptada con cambios
+- **Evidencia:** DOC-000.S0 (D4); odd/tasks/doc-000-s0-inventory.md
+- **Alternativas:** (a) documentación oficial bilingüe / (b) registro en engineering/
+- **Recomendación:** (a), conciliando lo sustituido por STR-001 sin restaurar decisiones obsoletas.
+- **Filas afectadas:** ninguna fila del inventario (documentación)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** ACCEPTED — platform-ready documentation belongs in the official bilingual documentation. Reconcile superseded content with accepted STR-001 decisions; do not silently restore obsolete decisions. (Owner (instrucción en la sesión), 2026-12-17)
+
+### Q-X-52 — Excepción al límite de 400 líneas para el núcleo del paquete (S7)
+
+- **Estado:** rechazada
+- **Evidencia:** DOC-000.S0 (D5); odd/tasks/doc-000-s0-inventory.md
+- **Alternativas:** (a) excepción para sustituir rutas y regenerar / (b) slices incrementales dentro del límite
+- **Recomendación:** (a) excepción atómica.
+- **Filas afectadas:** ninguna fila del inventario (documentación)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** NOT APPROVED — no exception to the 400-line limit at this stage. Analyze incremental alternatives for S7. Distinguish pure renames, mechanical reference updates, deterministic generated output and tooling modifications. If an atomic exception is unavoidable, return evidence and request separate Owner authorization. (Owner (instrucción en la sesión), 2026-12-17)
+
+### Q-X-53 — Destino de la evidencia del piloto
+
+- **Estado:** aceptada
+- **Evidencia:** DOC-000.S0 (D6); odd/tasks/doc-000-s0-inventory.md
+- **Alternativas:** (a) engineering/evidence/pilot/ / (b) docsold/
+- **Recomendación:** (a), conservando la evidencia y actualizando AGENTS.md por el proceso que controla el Owner.
+- **Filas afectadas:** ninguna fila del inventario (documentación)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** ACCEPTED — engineering/evidence/pilot/, preserving evidence and updating AGENTS.md through the existing Owner-controlled process. (Owner (instrucción en la sesión), 2026-12-17)
+
+### Q-X-54 — Registro formal de estas decisiones
+
+- **Estado:** aceptada
+- **Evidencia:** DOC-000.S0 (D7); odd/tasks/doc-000-s0-inventory.md
+- **Alternativas:** (a) registrarlas con el mecanismo de decisiones / (b) dejarlas sólo en el plan
+- **Recomendación:** (a).
+- **Filas afectadas:** ninguna fila del inventario (documentación)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** ACCEPTED — record the decisions through the existing formal decision mechanism. (Owner (instrucción en la sesión), 2026-12-17)
 
