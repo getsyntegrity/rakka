@@ -9,7 +9,7 @@ Estado: la **documentación de migración** (inventario, contratos, decisiones y
 - **Decisiones:** `docs/decisions.md` (373 decisiones: 0 bloqueantes, 207 propuestas, 111 aceptadas, 51 aceptadas con cambios, 4 rechazadas).
 
 - Alcance y estado por funcionalidad: `docs/inventory/`
-- Cierre documental 2026-10-31: plan final de 77 unidades (P05 particionada el 2026-11-01) `docs/unit-plan.md` (asignación fila→unidad en `docs/unit-rows.tsv`), ciclos y costuras `docs/cycles.md`, paquete de decisiones para el Owner `docs/owner-decision-package.md`.
+- Cierre documental 2026-10-31: plan final de 77 unidades (P05 particionada el 2026-11-01) `docs/unit-plan.md` (asignación fila→unidad en `docs/unit-rows.tsv`), ciclos y costuras `docs/cycles.md`, paquete de decisiones para el Owner [`docsold/owner-decision-package.md`](docsold/owner-decision-package.md) (histórico).
 - Orden de trabajo y specs preliminares (no ejecutables hasta su revisión de atomicidad y dependencias): `docs/implementation-order.md`, `docs/superpowers/plans/units/`
 - Decisiones pendientes del Owner: `docs/decisions.md`
 - Referencia upstream y licencia: `docs/upstream.md`, `LICENSE`, `NOTICE`
