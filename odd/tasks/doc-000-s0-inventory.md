@@ -1,6 +1,6 @@
-# DOC-000.S0 — inventario y plan de reubicación (revisión 2)
+# DOC-000.S0 — inventario y plan de reubicación (revisión 3)
 
-Base: `feat/pekko-rust-pilot-migration` @ `8ef338a0dc80364af362af92df4146f42c7db6c9`. 302 archivos en `docs/`. Sin PR abiertos. No existe `docsold/`: no hay colisiones. No hay CI.
+Base: `feat/pekko-rust-pilot-migration` @ `8ef338a0dc80364af362af92df4146f42c7db6c9`. 302 archivos en `docs/`. Sin PR abiertos al tomar la base. No existe `docsold/`: no hay colisiones. No hay CI.
 
 ## Árbol actual y clasificación
 - Lista por archivo: `git ls-tree -r --name-only 8ef338a0 -- docs`.
@@ -22,15 +22,15 @@ Base: `feat/pekko-rust-pilot-migration` @ `8ef338a0dc80364af362af92df4146f42c7db
 - AGENTS.md (sólo lo mergea el Owner), README.md, `skills/`, `.claude/`: testing-policy, upstream, decisions, inventory, research, evidence/pilot.
 - Enlaces Markdown: los de `en/es` suben a `../../decisions.md`, `testing-policy.md`, `upstream.md`, `platform-ready.md`; `units/README.md` tiene 46.
 
-## Árbol destino (propuesta, reemplaza a la revisión 1)
-- `docs/en/`, `docs/es/`: sólo documentación humana oficial, con equivalencia EN/ES (DOC-01).
-- `engineering/`: registros activos, en una sola copia y sin traducir, con la misma ruta relativa que hoy tienen bajo `docs/`.
+## Árbol destino (Q-X-48 y Q-X-49)
+- `docs/`: exclusivamente `en/` y `es/`, documentación humana oficial con equivalencia EN/ES (DOC-01).
+- `engineering/`: registros activos y datos fuente canónicos, en una sola copia y sin traducir, con la misma ruta relativa que hoy tienen bajo `docs/` (estrategia de migración, no una organización definitiva).
 - `docsold/`: histórico, con la misma ruta relativa. Nada de lo que está ahí se edita ni se cita como norma.
 - `odd/` no cambia: es el seguimiento por tarea (ODD), no un archivo de registros. `rust/`, `cases/` y `skills/` tampoco.
 
 ## Ubicación definitiva por categoría
 - `docs/en`, `docs/es`: se quedan.
-- `testing-policy.md`, `upstream.md`, `adr/`, `platform-ready.md` → `docs/es/<ruta>` más traducción en `docs/en/<ruta>`. Siguen siendo normativos; no queda copia en la ruta vieja.
+- `testing-policy.md`, `upstream.md`, `adr/`, `platform-ready.md` (Q-X-51) → `docs/es/<ruta>` más traducción en `docs/en/<ruta>`. Siguen siendo normativos; no queda copia en la ruta vieja.
 - `inventory/` (con README, reanchor y contratos) → `engineering/inventory/`.
 - `decisions/`, `decisions.md`, `owner-batch-02.md`, `unit-decisions.md` → `engineering/` (misma ruta).
 - `unit-plan.md`, `unit-rows.tsv`, `contract-map.tsv`, `cycles.md`, `implementation-order.md`, `progress.md`, `superpowers/` → `engineering/` (misma ruta).
@@ -44,6 +44,10 @@ Base: `feat/pekko-rust-pilot-migration` @ `8ef338a0dc80364af362af92df4146f42c7db
 - Consumidores: encabezados de `jstring.rs` y `uri.rs` (sólo comentario), la regex y los mensajes de `check.py`, `generate.py`, `deny.toml` y AGENTS.md (línea 72, incluida la regla "sólo `docs/legal/` puede mencionar GPL").
 - La regex pasa a exigir la ruta nueva y deja de aceptar la vieja: la comprobación no se afloja. Un PR atómico que mergea el Owner.
 
+## Platform Ready (Q-X-51)
+- La versión EN/ES conserva la sección de sustitución de STR-001: D-PR-1, D-PR-3 y la tabla de hitos quedan marcadas como historia (PR-M0 a PR-M5), D-PR-6 modificada, y D-PR-4 y D-PR-15 leídas con los hitos vigentes.
+- Ningún texto sustituido pasa a presentarse como vigente. Si la traducción necesita decidir algo, se detiene y se pregunta.
+
 ## Consumidores de las rutas destino
 - `gates.py`: agregar `engineering` a las entradas de `package-check` y `python-tests` antes de mover nada. Sin esto se reutilizaría evidencia vieja: sería debilitar la validación.
 - `tools/package/tests/package_sandbox.py`: copiar también `engineering`. Unos 20 tests de `tools/` arman rutas `docs/...` y cambian en el mismo PR que su consumidor.
@@ -54,18 +58,34 @@ Base: `feat/pekko-rust-pilot-migration` @ `8ef338a0dc80364af362af92df4146f42c7db
 - `owner-decisions.tsv`: se mueve sin tocar su contenido; las rutas viejas que cita quedan como texto histórico, igual que en lo que se genera de él.
 - Sin symlinks ni copias puente: ocultarían cambios al hash `HEAD:docs` de los gates.
 
-## Secuencia (cada PR deja todos los consumidores funcionando)
-- S0: este plan (PR #754).
-- S1 (ola segura, se conserva): los 10 archivos de `proposals/` y `owner-batch-01.md` a `docsold/`, referencias en `unit-plan.md` y `migration.md` EN+ES, índice `docsold/README.md`.
+## Secuencia (cada PR ≤400 líneas y con sus consumidores funcionando)
+- S0: este plan y el registro de decisiones (PR #754).
+- S1: `proposals/` y `owner-batch-01.md` a `docsold/` (PR #755, abierto, sin ampliar).
 - S2: `owner-decision-package.md` y su enlace en README.md.
-- S3: preparación: entradas de gates y sandbox aceptan `engineering/` (RED primero). Sólo amplía.
-- S4: `research/` (comentario del oráculo, AGENTS.md).
-- S5: `evidence/` (cases, `api_markers.py`, perf, comentarios de crates, AGENTS.md).
-- S6: `legal/`.
-- S7: núcleo del paquete (inventario, decisiones, planes, progreso) junto con `tools/package`, atómico. No cabe en 400 líneas: ver D5.
+- S3: entradas de gates y sandbox aceptan `engineering/` (RED primero). Sólo amplía.
+- S4 `research/`; S5 `evidence/`, incluida `pilot/` (Q-X-53); S6 `legal/` (Q-X-50).
+- S7a a S7n: núcleo del paquete por familias, ver abajo.
 - S8: modelos de Archify y validador bilingüe.
-- S9+: un documento normativo por PR a `docs/en|es`; si supera 400 líneas, PR encadenados con la ruta vieja como única fuente hasta el último.
-- Los renombres puros no suman líneas cambiadas. S4 a S9 tocan AGENTS.md o rutas que AGENTS.md nombra.
+- S9+: un documento normativo por PR a `docs/en|es`; si supera 400 líneas, PR encadenados con la ruta vieja como única fuente hasta el último. Incluye actualizar `migration.md`.
+
+## S7 sin excepción (Q-X-52)
+Líneas con la ruta en `8ef338a0`, sin contar `upstream/`, `docsold/` ni `odd/`. Un reemplazo cuenta doble en el diff (una baja y un alta).
+- Renombres puros (`git mv`): 0 líneas.
+- Referencias escritas a mano, herramientas y salida generada se cuentan juntas en el límite: no se supone que lo generado quede fuera.
+- Contratos, uno de los 8 grupos por PR: generadas 77 (dispatch), 92 (patterns, system), 93 (io-ser), 120 (cell), 132 (foundation), 135 (typed-core) y 179 (typed-extended); a mano entre 0 y 5. Peor caso, unas 360 líneas de diff.
+- Para eso, un PR previo hace que `generate.py` y `check.py` lean los contratos en la ruta vieja y en la nueva, y que fallen si un mismo nombre está en las dos. El último PR de la serie quita la ruta vieja.
+- `decisions/` y `decisions.md`: 178 líneas (69 a mano, 43 en herramientas, 61 generadas, 5 mixtas), unas 356 de diff. Margen chico.
+- Resto de `inventory/`: 134 líneas (40 a mano, 35 herramientas, 58 generadas, 1 mixta).
+- `unit-*`: 229 líneas (26 a mano, 36 herramientas, 8 generadas, 159 mixtas en `unit-plan.md` y `unit-decisions.md`): un PR por archivo.
+- `owner-batch-02.md` 67, `implementation-order.md` 66, planes a mano y `units/` 45, `contract-map.tsv` 25, `progress.md` 20, `cycles.md` 8: PR chicos.
+- Conclusión: con estas cifras no hace falta excepción. Son estimaciones: no se generó ningún diff. Cada PR mide el suyo; si uno no cabe, se detiene y pide autorización aparte con esa medición.
+
+## Conciliación con STR-001
+- Coincide: DOC-01 (paridad y fuente única de inventarios, decisiones y evidencia) y DOC-02 (inventariar consumidores antes de mover).
+- Cambia la ola 2 de `migration.md`: `inventory/README.md` y el reanclaje van a `engineering/` sin traducir.
+- Cambia la ola 3: contratos, planes y generados van a `engineering/` sin versión bilingüe; `tools/package` no necesita producir dos idiomas.
+- Cambian las filas "se queda" de `legal/`, datos de máquina y `shared/`, y "traducir al modificar" de los registros de trabajo.
+- `migration.md` (EN y ES) sigue describiendo el plan anterior salvo la fila que cambió S1; se actualiza en un slice posterior.
 
 ## AGENTS.md: intervención del Owner
 - Líneas 3 (platform-ready), 11 (evidence/pilot), 12 (upstream, reanchor), 14 (evidence), 16 a 18 (inventory, decisiones, orden, units, contract-map), 20 (planes), 21 (research).
@@ -74,22 +94,26 @@ Base: `feat/pekko-rust-pilot-migration` @ `8ef338a0dc80364af362af92df4146f42c7db
 - Cada cambio va en el mismo PR que el movimiento; esos PR los mergea el Owner.
 
 ## Riesgos
-- S7: unas 1900 líneas con `docs/` en datos y generados más unas 170 en `tools/package`; el PR es grande aunque sea mecánico.
-- Mientras duren S4 a S8 conviven `docs/` y `engineering/`, cada archivo en un solo sitio.
-- Difiere del plan aceptado de STR-001 (olas a `en/es`, fuentes únicas en su sitio): hay que actualizar `migration.md` en EN y ES.
-- Ramas abiertas que citen rutas viejas tendrán conflictos; hacer S7 sin otros PR abiertos.
+- La lectura doble de contratos es un cambio temporal en `tools/package`: necesita RED y no puede relajar ninguna comprobación.
+- Mientras duren S4 a S8 conviven `docs/` y `engineering/`, con cada archivo en un solo sitio.
+- Ramas abiertas que citen rutas viejas tendrán conflictos.
 - Los conteos valen para `8ef338a0`.
 
-## Decisiones sin resolver (propuestas)
-- D1: adoptar `engineering/` como carpeta aparte de `odd/`. Recomiendo sí.
-- D2: rutas 1:1 dentro de `engineering/`, sin reorganizar. Recomiendo sí; la alternativa es `engineering/architecture/models`.
-- D3: `legal/` a `engineering/legal/`. Recomiendo sí; la alternativa es una excepción permanente en `docs/legal/`.
-- D4: `platform-ready.md` como normativa bilingüe o como registro en `engineering/`. Recomiendo bilingüe, como dice STR-001.
-- D5: excepción al límite de 400 líneas para S7, sólo por sustitución de rutas y regeneración. Recomiendo sí, con el diff separado en commit de renombres y commit de rutas. Sin excepción, el núcleo se queda en `docs/`.
-- D6: `evidence/pilot/` va a `engineering/`, no a `docsold/`, porque AGENTS.md lo declara evidencia histórica citada. Recomiendo sí.
-- D7: registrar estas decisiones como `Q-X-n` en `owner-batch-02.md` y su TSV, como pide AGENTS.md; requiere regenerar fuera de la sesión.
+## Decisiones
+Resueltas por el Owner en la sesión del 2026-12-17; registro formal propuesto en `docs/owner-batch-02.md`.
+- Q-X-48 (D1): aceptada, `engineering/`.
+- Q-X-49 (D2): aceptada con la restricción de que es estrategia de migración.
+- Q-X-50 (D3): aceptada, `engineering/legal/`.
+- Q-X-51 (D4): aceptada, bilingüe y conciliada con STR-001.
+- Q-X-52 (D5): excepción no aprobada; sin resolver sólo si un slice de S7 no cabe.
+- Q-X-53 (D6): aceptada, `engineering/evidence/pilot/`.
+- Q-X-54 (D7): aceptada, registro formal.
+
+## Bloqueos antes de fusionar
+- El Owner agrega las filas a `owner-decisions.tsv`.
+- Fuera de la sesión: `generate.py` (regenera `register.tsv`, `decisions.md` y conteos) y `check.py`.
+- Revisión independiente.
 
 ## Estado
-- La revisión 1 se aprobó y se publicó en PR #754; el Owner pidió revisar el árbol destino.
-- El 2026-12-17 el Owner indicó empezar el plan revisado. D1 a D7 no se respondieron por separado y siguen propuestas; S1 no depende de ellas.
-- S0 no movió ningún documento ni ejecutó ningún gate. S1 va en su propio PR.
+- S0: sólo documentación y registro; no se movió ningún documento ni se ejecutó ningún gate.
+- S1: publicado en PR #755, sin ampliar ni fusionar.
