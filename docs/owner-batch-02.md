@@ -448,3 +448,20 @@ Q-X-52	rejected	2026-12-17	Owner (instrucción en la sesión)	NOT APPROVED — n
 Q-X-53	accepted	2026-12-17	Owner (instrucción en la sesión)	ACCEPTED — engineering/evidence/pilot/, preserving evidence and updating AGENTS.md through the existing Owner-controlled process.
 Q-X-54	accepted	2026-12-17	Owner (instrucción en la sesión)	ACCEPTED — record the decisions through the existing formal decision mechanism.
 ```
+
+## Q-X-55 y Q-X-56 (2026-12-17): certificación integral posterior al merge y movimientos R100
+
+Consolidación normativa previa a DOC-000.S3. Las filas de `owner-decisions.tsv` las escribe el Owner; hasta entonces quedan propuestas. Identificadores sobre el máximo (Q-X-54) visto en las referencias locales y de `origin` ese día. La corrección del Owner del mismo día retira del primer borrador la autorización de merge por SHA y el squash como método universal: las reglas de merge existentes y sus métodos no cambian.
+
+Texto literal del Owner:
+
+- **Q-X-55:** «Q-X-55 debe establecer que una certificación integral post-merge puede omitirse exclusivamente cuando: la certificación integral pre-merge es APPROVED; la revisión independiente está aprobada; el candidato autorizado no cambió; la base certificada no cambió; el árbol integrado es idéntico al certificado; los submódulos son idénticos; la identidad del commit integrado y sus padres se verifican contra el método de merge; el HEAD remoto y la trazabilidad de evidencias están verificados; los controles dependientes del SHA, historial o entorno están satisfechos; no existe un incidente de reproducibilidad relevante sin resolver que invalide la equivalencia. Si el árbol o la base difieren, o la evidencia es insuficiente, la certificación integral es obligatoria. No dejarlo como evaluación discrecional. Preservar Q-X-41. La equivalencia de árbol no convierte automáticamente el nuevo SHA en un baseline de hito certificado.»
+- **Q-X-55 (instrucción original, vigente):** «Mandatory pre-merge certification remains unchanged. No validation may be weakened or removed from the pre-merge gate. Interrupted certifications must not be reported as APPROVED.»
+- **Q-X-56:** «Registrar también la decisión R100 ratificada por el Owner: movimientos puros con blob y modo idénticos contabilizan cero líneas efectivas. Mantener el límite de 400 líneas y los reportes raw y rename-aware.»
+
+Filas para `docs/decisions/owner-decisions.tsv` (columnas `id`, `status`, `decided_on`, `decided_by`, `decision`, separadas por tabulador; la fecha de la ratificación de Q-X-56 no consta en la instrucción, se usa la de hoy):
+
+```text
+Q-X-55	accepted	2026-12-17	Owner (instrucción en la sesión)	Se ratifica (a). La certificación integral posterior al merge puede omitirse exclusivamente cuando se cumplen todas estas condiciones: certificación integral pre-merge APPROVED; revisión independiente aprobada; candidato autorizado sin cambios; base certificada sin cambios; árbol integrado idéntico al certificado; submódulos idénticos; identidad del commit integrado y de sus padres verificada contra el método de merge; HEAD remoto y trazabilidad de evidencias verificados; controles dependientes del SHA, del historial o del entorno satisfechos; sin incidente de reproducibilidad relevante sin resolver que invalide la equivalencia. Si el árbol o la base difieren, o la evidencia es insuficiente, la certificación integral es obligatoria. No se modifican la autorización de merges ni sus métodos. La certificación pre-merge no cambia y no se debilita ninguna de sus validaciones. La equivalencia de árbol no convierte el nuevo SHA en baseline de hito certificado (Q-X-41). Una certificación interrumpida no se informa como APPROVED.
+Q-X-56	accepted	2026-12-17	Owner (instrucción en la sesión)	Se ratifica (a). Los movimientos puros con blob y modo idénticos (R100) cuentan cero líneas efectivas. Se mantiene el límite de 400 líneas y se informan los conteos raw y rename-aware.
+```

@@ -71,6 +71,20 @@ Ninguna diferencia semántica con Pekko se acepta sin decisión explícita del O
 - **Compatibilidad semver (AC-UTIL-021, Owner 2026-11-18).** Los filtros MiMa de Pekko no se excluyen: su equivalente es `cargo semver-checks`, que entra en los gates **a partir del primer release** (hasta entonces no hay versión publicada contra la que comparar).
 - **Procedencia (Q-X-18).** Está **prohibido leer o portar código de OpenJDK u otras fuentes GPL/LGPL o sin licencia**: la conducta del JDK se toma sólo de su documentación pública (Javadoc de Java SE), de los RFC y estándares, y del oráculo (casos grabados). Todo archivo de `crates/` lleva un encabezado `Derived from Apache Pekko 2.0.0 <paths> (Apache-2.0)` o `Clean-room implementation from docs/legal/cleanroom/<archivo>-spec.md (Apache-2.0)`; `check.py` falla si falta, o si algún archivo de `crates/`, `tools/` u `oracle/` menciona OpenJDK, GPL o Classpath exception (sólo `docs/legal/` puede). Lo derivado de fuentes dudosas se reescribe en sala limpia (`docs/legal/provenance-audit.md`, `docs/legal/cleanroom/`). No se publica ningún release hasta cerrar las reescrituras pendientes.
 
+## Certificación integral posterior al merge (Q-X-55)
+
+La certificación integral posterior al merge puede omitirse exclusivamente cuando se cumplen todas estas condiciones, verificadas y registradas:
+
+- La certificación integral pre-merge es APPROVED y la revisión independiente está aprobada.
+- El candidato autorizado y la base certificada no cambiaron.
+- El árbol integrado es idéntico al certificado y los submódulos son idénticos.
+- La identidad del commit integrado y de sus padres se verifica contra el método de merge usado.
+- El HEAD remoto y la trazabilidad de las evidencias están verificados.
+- Los controles que dependen del SHA, del historial o del entorno están satisfechos.
+- No hay un incidente de reproducibilidad relevante sin resolver que invalide la equivalencia.
+
+Si el árbol o la base difieren, o la evidencia es insuficiente, la certificación integral es obligatoria. La equivalencia de árbol no convierte el nuevo SHA en un baseline de hito certificado (Q-X-41). No cambian la autorización de merges ni sus métodos, ni ninguna validación pre-merge. Una certificación interrumpida no se informa como APPROVED.
+
 ## Índice de skills
 
 Las skills son archivos del repositorio y se leen directamente por ruta desde la raíz; no se presupone soporte nativo de skills ni descubrimiento automático. Estructura y acceso por herramienta: [`skills/README.md`](skills/README.md).
