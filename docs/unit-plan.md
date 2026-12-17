@@ -10,7 +10,7 @@ Sustituye a las 50 specs preliminares de `docs/superpowers/plans/units/` (no se 
 
 ### Particion de P05 (2026-11-01)
 
-Reasignacion documental autorizada por el Owner; **no** aprueba alternativas semanticas, exclusiones ni respuestas a decisiones. Las 26 filas de P05 pasan a: P05 (016.6), P65 (016.15), P66 (005.1), P67 (005.2), P68 (016.5), P69 (016.14), P70 (016.16), P71 (016.7, 016.13), P72 (016.9), P73 (016.10, 016.11), P74 (016.12), P75 (016.8), P76 (016.1, 016.2, 016.3, 016.18, 019), P77 (018.1, 018.2, 018.3), P02 (004.3), P16 (018.4, 018.5) y P26 (016.17). P76 y P77 son **resolucion documental**. Detalle, dudas y preguntas abiertas: `docs/proposals/p05-partition.md`. Dependencias de fila corregidas por contrato: Reflect consume BoxedType; AC-SER-013 consume ClassLoaderObjectInputStream. La atomicidad de las unidades nuevas sigue sin acreditarse.
+Reasignacion documental autorizada por el Owner; **no** aprueba alternativas semanticas, exclusiones ni respuestas a decisiones. Las 26 filas de P05 pasan a: P05 (016.6), P65 (016.15), P66 (005.1), P67 (005.2), P68 (016.5), P69 (016.14), P70 (016.16), P71 (016.7, 016.13), P72 (016.9), P73 (016.10, 016.11), P74 (016.12), P75 (016.8), P76 (016.1, 016.2, 016.3, 016.18, 019), P77 (018.1, 018.2, 018.3), P02 (004.3), P16 (018.4, 018.5) y P26 (016.17). P76 y P77 son **resolucion documental**. Detalle, dudas y preguntas abiertas: `docsold/proposals/p05-partition.md`. Dependencias de fila corregidas por contrato: Reflect consume BoxedType; AC-SER-013 consume ClassLoaderObjectInputStream. La atomicidad de las unidades nuevas sigue sin acreditarse.
 
 ## Plantilla comun (aplica a todas las unidades; no se repite)
 
@@ -183,7 +183,7 @@ Orden **derivado** de las dependencias declaradas en las tablas de cada ola (esa
 
 - **Resultado verificable:** `glob_matches(patron, entrada)`: `?` = exactamente un caracter, `*` = cualquier secuencia (incluida vacia), el resto literal, `**` equivale a `*`; algoritmo lineal con retroceso al ultimo `*`, sin retroceso explosivo.
 - **Filas (1; impl: pending 1):** asignacion explicita en `docs/unit-rows.tsv`: AC-UTIL-016.6.
-- **Exclusiones/costuras:** no reproduce `Helpers.makePattern` (AC-UTIL-023, otra fila, P06); la unidad de caracter (UTF-16 o punto de codigo) depende de Q-UTIL-8. Antes de la particion del 2026-11-01 esta unidad tenia 26 filas; sus otras 25 se repartieron en P02, P16, P26 y P65..P77 (`docs/proposals/p05-partition.md`).
+- **Exclusiones/costuras:** no reproduce `Helpers.makePattern` (AC-UTIL-023, otra fila, P06); la unidad de caracter (UTF-16 o punto de codigo) depende de Q-UTIL-8. Antes de la particion del 2026-11-01 esta unidad tenia 26 filas; sus otras 25 se repartieron en P02, P16, P26 y P65..P77 (`docsold/proposals/p05-partition.md`).
 - **Decisiones:** 1 distintas en sus filas; respondidas: Q-UTIL-8. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P05). <!-- generated:unit-decisions -->
 - **Dependencias:** ninguna.
 - **Archivos previstos:** `crates/rakka-actor/src/util/glob.rs` (nuevo; nombre orientativo).
