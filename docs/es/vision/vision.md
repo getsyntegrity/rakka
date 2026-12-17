@@ -7,9 +7,9 @@ Rakka es una plataforma de ejecución distribuida nativa de Rust para aplicacion
 ## Hitos (Q-X-36)
 | ID | Resultado |
 |---|---|
-| M0 | Línea base certificada; la evidencia sólo se reutiliza para el SHA y árbol exactos (Q-X-41) |
+| M0 | Línea base certificada; la evidencia sólo se reutiliza para el SHA y árbol exactos y sólo si satisface la política de certificación vigente (Q-X-41) |
 | M0.1 | STR-001 a STR-006: arquitectura estratégica y planificación; cada uno se abre con autorización del Owner (Q-X-42) |
-| M1 | Listo para el desarrollo de Syntegrity: cierre transitivo de las capacidades que usa, con Typed obligatorio (Q-X-37) |
+| M1 | Listo para el desarrollo de Syntegrity: cierre transitivo de las capacidades que usa, con Typed como API principal de Syntegrity; completar Classic no es requisito previo (Q-X-37) |
 | M2 | Listo para la producción de Syntegrity; distribución sólo si eso la exige (Q-X-39) |
 | M3 | Migración completa: cada módulo de Apache Pekko 2.0.0 inventariado; adaptaciones y exclusiones requieren evidencia y autorización del Owner (Q-X-38) |
 | M4 | Plataforma de ejecución distribuida: workflows durables, agentes, workers, servidor, herramientas operativas |
@@ -22,7 +22,7 @@ Aceptado: la dirección, los hitos y su orden. Propuesto, no implementado: las c
 [Platform Ready](../../platform-ready.md) conserva sus hitos anteriores como historial, citados como PR-M0 a PR-M5.
 
 ## Alcance
-Pekko define la semántica observable. Tokio es candidato de infraestructura async y no está ratificado: la elección espera ADX-001. Temporal es referencia arquitectónica para la ejecución durable. La plataforma es primero embebible.
+Pekko define la semántica observable. Tokio es candidato de infraestructura async y no está ratificado: la elección espera ADX-001. Temporal es referencia arquitectónica para la ejecución durable. La plataforma es primero embebible. Agentic Native es la dirección ratificada de evolución de la plataforma (Q-X-35); no es un sexto principio.
 
 ## Gobernanza
 Ver [principios](../architecture/principles.md), [documentación](../architecture/documentation.md), [decisiones existentes](../../decisions.md) y [STR-001](https://github.com/getsyntegrity/rakka/issues/746).
