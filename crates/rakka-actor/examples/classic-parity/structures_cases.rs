@@ -149,9 +149,6 @@ fn is_asked_for(only: Option<&str>, id: &str) -> bool {
 /// A caller that needs only the case `only` (as the single-case CLI does) does not pay for the expensive concurrent cases it did not ask for; every other case is
 /// evaluated as always, and `None` evaluates everything.
 pub fn cases_for(only: Option<&str>) -> Vec<(String, String)> {
-    // A panicking action is part of the cases: keep it off the standard error.
-    let previous_hook = panic::take_hook();
-    panic::set_hook(Box::new(|_| {}));
     let mut out = Vec::new();
     for line in SCRIPTS.lines() {
         if line.trim().is_empty() || line.starts_with('#') {
@@ -170,7 +167,6 @@ pub fn cases_for(only: Option<&str>) -> Vec<(String, String)> {
         SCRIPTS_EVALUATED.with(|evaluated| evaluated.set(evaluated.get() + 1));
         out.push((id.to_owned(), run_script(&mut *interpreter(family), script)));
     }
-    panic::set_hook(previous_hook);
     out.extend(concurrent_cases(only));
     // `ReentrantGuard` (AC-UTIL-015.2) no longer exists in 2.0.0 and never existed here: `Mutex` replaces it.
     out.push((
@@ -759,7 +755,9 @@ impl SwitchInterp {
 
     fn boom(&self) {
         self.note("boom");
-        panic!("boom");
+        // The panic of the action is part of the case. Raised this way it never runs the panic hook, which is
+        // shared by the whole process and so is not replaced to keep the report off the standard error.
+        panic::resume_unwind(Box::new("boom"));
     }
 
     fn threw(outcome: std::thread::Result<bool>) -> String {
