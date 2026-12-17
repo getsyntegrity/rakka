@@ -9,7 +9,7 @@ Rakka es una plataforma de ejecución distribuida nativa de Rust para aplicacion
 |---|---|
 | M0 | Línea base certificada; la evidencia sólo se reutiliza para el SHA y árbol exactos y sólo si satisface la política de certificación vigente (Q-X-41) |
 | M0.1 | STR-001 a STR-006: arquitectura estratégica y planificación; cada uno se abre con autorización del Owner (Q-X-42) |
-| M1 | Listo para el desarrollo de Syntegrity: cierre transitivo de las capacidades que usa, con Typed como API principal de Syntegrity; completar Classic no es requisito previo (Q-X-37) |
+| M1 | Listo para el desarrollo de Syntegrity: cierre transitivo de las capacidades que usa, con Typed obligatorio y como API principal de Syntegrity; no se requiere completar Classic antes de comenzar Typed (Q-X-37) |
 | M2 | Listo para la producción de Syntegrity; distribución sólo si eso la exige (Q-X-39) |
 | M3 | Migración completa: cada módulo de Apache Pekko 2.0.0 inventariado; adaptaciones y exclusiones requieren evidencia y autorización del Owner (Q-X-38) |
 | M4 | Plataforma de ejecución distribuida: workflows durables, agentes, workers, servidor, herramientas operativas |
