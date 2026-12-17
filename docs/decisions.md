@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 373 decisiones: 0 bloqueantes, 207 propuestas, 111 aceptadas, 51 aceptadas con cambios, 4 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 375 decisiones: 0 bloqueantes, 207 propuestas, 113 aceptadas, 51 aceptadas con cambios, 4 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -3941,4 +3941,26 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Unidades afectadas:** todas
 - **Origen:** classic-foundation
 - **Respuesta del Owner:** ACCEPTED — record the decisions through the existing formal decision mechanism. (Owner (instrucción en la sesión), 2026-12-17)
+
+### Q-X-55 — Certificación integral posterior al merge: cuándo puede omitirse
+
+- **Estado:** aceptada
+- **Evidencia:** Instrucción explícita del Owner del 2026-12-17 (texto literal en docs/owner-batch-02.md, sección Q-X-55 y Q-X-56); Q-X-41; Q-X-20
+- **Alternativas:** (a) omitirla exclusivamente cuando se cumplen todas las condiciones enumeradas y exigirla en cualquier otro caso / (b) exigirla siempre tras cada merge
+- **Recomendación:** (a), por instrucción del Owner. Condiciones: certificación integral pre-merge APPROVED; revisión independiente aprobada; candidato autorizado y base certificada sin cambios; árbol integrado y submódulos idénticos a los certificados; identidad del commit integrado y de sus padres verificada contra el método de merge; HEAD remoto y trazabilidad de evidencias verificados; controles dependientes del SHA, del historial o del entorno satisfechos; sin incidente de reproducibilidad relevante sin resolver que invalide la equivalencia. Si el árbol o la base difieren, o la evidencia es insuficiente, la certificación integral es obligatoria. No cambia la autorización de merges ni sus métodos ni ninguna validación pre-merge; no convierte el nuevo SHA en baseline de hito certificado (Q-X-41); una certificación interrumpida no se informa como APPROVED.
+- **Filas afectadas:** ninguna fila del inventario (política de gates)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Se ratifica (a). La certificación integral posterior al merge puede omitirse exclusivamente cuando se cumplen todas estas condiciones: certificación integral pre-merge APPROVED; revisión independiente aprobada; candidato autorizado sin cambios; base certificada sin cambios; árbol integrado idéntico al certificado; submódulos idénticos; identidad del commit integrado y de sus padres verificada contra el método de merge; HEAD remoto y trazabilidad de evidencias verificados; controles dependientes del SHA, del historial o del entorno satisfechos; sin incidente de reproducibilidad relevante sin resolver que invalide la equivalencia. Si el árbol o la base difieren, o la evidencia es insuficiente, la certificación integral es obligatoria. No se modifican la autorización de merges ni sus métodos. La certificación pre-merge no cambia y no se debilita ninguna de sus validaciones. La equivalencia de árbol no convierte el nuevo SHA en baseline de hito certificado (Q-X-41). Una certificación interrumpida no se informa como APPROVED. (Owner (instrucción en la sesión), 2026-12-17)
+
+### Q-X-56 — Los movimientos puros R100 cuentan cero líneas efectivas
+
+- **Estado:** aceptada
+- **Evidencia:** Instrucción explícita del Owner del 2026-12-17 (texto literal en docs/owner-batch-02.md, sección Q-X-55 y Q-X-56); Q-X-43; Q-X-52
+- **Alternativas:** (a) los movimientos puros con blob y modo idénticos (R100) cuentan cero líneas efectivas y el límite de 400 líneas no cambia / (b) contar todo movimiento como líneas añadidas y borradas
+- **Recomendación:** (a), ratificada por el Owner. Se mantiene el límite de 400 líneas y se informan tanto el conteo raw como el rename-aware. No es una excepción al límite (Q-X-52 sigue rechazada).
+- **Filas afectadas:** ninguna fila del inventario (política de tamaño de PR)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Se ratifica (a). Los movimientos puros con blob y modo idénticos (R100) cuentan cero líneas efectivas. Se mantiene el límite de 400 líneas y se informan los conteos raw y rename-aware. (Owner (instrucción en la sesión), 2026-12-17)
 
