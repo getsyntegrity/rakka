@@ -410,3 +410,41 @@ echo "exit=$?"
 ```
 
 La primera vez, sin líneas de páginas en `archify.sha256`, termina con error después de imprimir los hashes que hay que copiar. Tras un cambio intencionado de modelo, el Owner sustituye las líneas de páginas por los hashes impresos en el mismo PR.
+
+## STR-002 (2026-12-17): Q-X-47, arquitectura de ejecución conectable
+
+Ratificada por el Owner el 2026-12-17 (issue #753). Identificador verificado libre ese día en las ramas locales y de `origin`. La fila de `owner-decisions.tsv` la escribe el Owner; hasta entonces el registro la muestra propuesta. Análisis y contrato de aceptación: `docs/en|es/architecture/execution.md`.
+
+| Decisión | Recomendada | Consecuencia observable | Evidencia | Riesgo si resulta mal |
+|---|---|---|---|---|
+| Q-X-47 — Executors conectables | (a), ratificada | Ninguna hoy: sólo documentación | `execution.md`; `dispatch/dispatcher.rs:20` | Medio |
+
+Fila propuesta para el Owner (campos separados por tabuladores: `id`, `status`, `decided_on`, `decided_by`, `decision`):
+
+    Q-X-47	accepted	2026-12-17	Owner (instrucción en la sesión)	Se ratifica (a). Rakka conserva la semántica de ejecución de actores; los executors intercambiables aportan el mecanismo. Se mantiene el executor nativo; Tokio u otros podrán incorporarse después sin cambiar los contratos de actor de los consumidores ni bloquear M1. Selección por configuración o inyección al construir; sin reemplazo en caliente. Ver issue #753.
+
+## DOC-000.S0 (2026-12-17): Q-X-48 a Q-X-54, arquitectura documental
+
+Plan: `odd/tasks/doc-000-s0-inventory.md` (PR #754). El Owner resolvió D1 a D7 en la sesión del 2026-12-17. Las filas de `owner-decisions.tsv` las escribe el Owner; hasta entonces quedan propuestas. Identificadores sobre el máximo (Q-X-47) visto en las referencias locales y de `origin` ese día.
+
+Texto literal de la resolución:
+
+- **Q-X-48 (D1):** «ACCEPTED — engineering/ for active engineering records.»
+- **Q-X-49 (D2):** «ACCEPTED WITH CONSTRAINT — preserve relative paths during relocation. This is a migration strategy, not a permanent endorsement of the current internal organization.»
+- **Q-X-50 (D3):** «ACCEPTED — engineering/legal/, preserving content, provenance and strict cleanroom validation.»
+- **Q-X-51 (D4):** «ACCEPTED — platform-ready documentation belongs in the official bilingual documentation. Reconcile superseded content with accepted STR-001 decisions; do not silently restore obsolete decisions.»
+- **Q-X-52 (D5):** «NOT APPROVED — no exception to the 400-line limit at this stage. Analyze incremental alternatives for S7. Distinguish pure renames, mechanical reference updates, deterministic generated output and tooling modifications. If an atomic exception is unavoidable, return evidence and request separate Owner authorization.»
+- **Q-X-53 (D6):** «ACCEPTED — engineering/evidence/pilot/, preserving evidence and updating AGENTS.md through the existing Owner-controlled process.»
+- **Q-X-54 (D7):** «ACCEPTED — record the decisions through the existing formal decision mechanism.»
+
+Filas para `docs/decisions/owner-decisions.tsv` (columnas `id`, `status`, `decided_on`, `decided_by`, `decision`, separadas por tabulador):
+
+```text
+Q-X-48	accepted	2026-12-17	Owner (instrucción en la sesión)	ACCEPTED — engineering/ for active engineering records.
+Q-X-49	accepted_with_changes	2026-12-17	Owner (instrucción en la sesión)	ACCEPTED WITH CONSTRAINT — preserve relative paths during relocation. This is a migration strategy, not a permanent endorsement of the current internal organization.
+Q-X-50	accepted	2026-12-17	Owner (instrucción en la sesión)	ACCEPTED — engineering/legal/, preserving content, provenance and strict cleanroom validation.
+Q-X-51	accepted_with_changes	2026-12-17	Owner (instrucción en la sesión)	ACCEPTED — platform-ready documentation belongs in the official bilingual documentation. Reconcile superseded content with accepted STR-001 decisions; do not silently restore obsolete decisions.
+Q-X-52	rejected	2026-12-17	Owner (instrucción en la sesión)	NOT APPROVED — no exception to the 400-line limit at this stage. Analyze incremental alternatives for S7. Distinguish pure renames, mechanical reference updates, deterministic generated output and tooling modifications. If an atomic exception is unavoidable, return evidence and request separate Owner authorization.
+Q-X-53	accepted	2026-12-17	Owner (instrucción en la sesión)	ACCEPTED — engineering/evidence/pilot/, preserving evidence and updating AGENTS.md through the existing Owner-controlled process.
+Q-X-54	accepted	2026-12-17	Owner (instrucción en la sesión)	ACCEPTED — record the decisions through the existing formal decision mechanism.
+```
