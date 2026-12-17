@@ -411,6 +411,18 @@ echo "exit=$?"
 
 La primera vez, sin líneas de páginas en `archify.sha256`, termina con error después de imprimir los hashes que hay que copiar. Tras un cambio intencionado de modelo, el Owner sustituye las líneas de páginas por los hashes impresos en el mismo PR.
 
+## STR-002 (2026-12-17): Q-X-47, arquitectura de ejecución conectable
+
+Ratificada por el Owner el 2026-12-17 (issue #753). Identificador verificado libre ese día en las ramas locales y de `origin`. La fila de `owner-decisions.tsv` la escribe el Owner; hasta entonces el registro la muestra propuesta. Análisis y contrato de aceptación: `docs/en|es/architecture/execution.md`.
+
+| Decisión | Recomendada | Consecuencia observable | Evidencia | Riesgo si resulta mal |
+|---|---|---|---|---|
+| Q-X-47 — Executors conectables | (a), ratificada | Ninguna hoy: sólo documentación | `execution.md`; `dispatch/dispatcher.rs:20` | Medio |
+
+Fila propuesta para el Owner (campos separados por tabuladores: `id`, `status`, `decided_on`, `decided_by`, `decision`):
+
+    Q-X-47	accepted	2026-12-17	Owner (instrucción en la sesión)	Se ratifica (a). Rakka conserva la semántica de ejecución de actores; los executors intercambiables aportan el mecanismo. Se mantiene el executor nativo; Tokio u otros podrán incorporarse después sin cambiar los contratos de actor de los consumidores ni bloquear M1. Selección por configuración o inyección al construir; sin reemplazo en caliente. Ver issue #753.
+
 ## DOC-000.S0 (2026-12-17): Q-X-48 a Q-X-54, arquitectura documental
 
 Plan: `odd/tasks/doc-000-s0-inventory.md` (PR #754). El Owner resolvió D1 a D7 en la sesión del 2026-12-17. Las filas de `owner-decisions.tsv` las escribe el Owner; hasta entonces quedan propuestas. Identificadores sobre el máximo (Q-X-47) visto en las referencias locales y de `origin` ese día.

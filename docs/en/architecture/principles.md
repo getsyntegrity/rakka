@@ -18,7 +18,7 @@ No implementation is authorized by this table.
 
 | Follow-up | Unresolved |
 |---|---|
-| STR-002 | Tokio decision (ADX-001): executor and runtime ownership |
+| STR-002 | Executor boundary ratified (Q-X-47, [execution](execution.md)); Tokio adoption and runtime ownership wait for ADX-001 |
 | STR-003 | Target architecture, module-by-module JVM/Rust adaptation, sequence, deployment and evolution diagrams |
 | STR-004 | Durability: domain events, workflow and agent history, storage interfaces; external effects need idempotency or reconciliation; no blanket exactly-once guarantee may be claimed |
 | STR-005 | Critical path: exact M1 closure and production acceptance thresholds |

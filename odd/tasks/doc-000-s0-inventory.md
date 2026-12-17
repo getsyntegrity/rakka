@@ -117,3 +117,8 @@ Resueltas por el Owner en la sesión del 2026-12-17; registro formal propuesto e
 ## Estado
 - S0: sólo documentación y registro; no se movió ningún documento ni se ejecutó ningún gate.
 - S1: publicado en PR #755, sin ampliar ni fusionar.
+
+## Reconciliación con `0bbe8694` (STR-002)
+- Base integrada por merge local, sin reescribir historia; Q-X-47 queda byte a byte y Q-X-48 a Q-X-54 se agregan después.
+- STR-002 suma `docs/{en,es}/architecture/execution.md`: ya están en su destino, no se mueven. Los conteos del plan siguen siendo los de `8ef338a0`; cada slice de S7 vuelve a medir.
+- Pendiente fuera de la sesión: filas del Owner, `generate.py`, `check.py` y medición del diff contra `0bbe8694`.
