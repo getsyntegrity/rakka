@@ -1,0 +1,191 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "ARC-002 — Rakka: existing modules",
+    "locale": "en",
+    "output": "docs/shared/architecture/generated/en/arc-002.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/getsyntegrity/rakka",
+      "revision": "fdf1cb56b85c3c9b55acabb80e2f7edbdc328e3c"
+    }
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "typed",
+      "type": "backend",
+      "label": "rakka-actor-typed",
+      "sublabel": "Classic re-export",
+      "sources": [
+        {
+          "path": "crates/rakka-actor-typed/src/lib.rs",
+          "line": 1,
+          "end_line": 7
+        },
+        {
+          "path": "crates/rakka-actor-typed/Cargo.toml",
+          "line": 9,
+          "end_line": 10
+        }
+      ]
+    },
+    {
+      "id": "classic",
+      "type": "backend",
+      "label": "rakka-actor",
+      "sublabel": "Classic crate",
+      "sources": [
+        {
+          "path": "crates/rakka-actor/src/lib.rs",
+          "line": 1,
+          "end_line": 17
+        }
+      ]
+    },
+    {
+      "id": "actor",
+      "type": "backend",
+      "label": "actor",
+      "sublabel": "Exported module",
+      "sources": [
+        {
+          "path": "crates/rakka-actor/src/lib.rs",
+          "line": 6,
+          "end_line": 6
+        }
+      ]
+    },
+    {
+      "id": "dispatch",
+      "type": "backend",
+      "label": "dispatch",
+      "sublabel": "Exported module",
+      "sources": [
+        {
+          "path": "crates/rakka-actor/src/lib.rs",
+          "line": 8,
+          "end_line": 8
+        }
+      ]
+    },
+    {
+      "id": "config",
+      "type": "backend",
+      "label": "config",
+      "sublabel": "Exported module",
+      "sources": [
+        {
+          "path": "crates/rakka-actor/src/lib.rs",
+          "line": 7,
+          "end_line": 7
+        }
+      ]
+    },
+    {
+      "id": "event",
+      "type": "backend",
+      "label": "event",
+      "sublabel": "Exported module",
+      "sources": [
+        {
+          "path": "crates/rakka-actor/src/lib.rs",
+          "line": 10,
+          "end_line": 10
+        }
+      ]
+    },
+    {
+      "id": "version",
+      "type": "backend",
+      "label": "pekko_version",
+      "sublabel": "Exported module",
+      "sources": [
+        {
+          "path": "crates/rakka-actor/src/lib.rs",
+          "line": 15,
+          "end_line": 15
+        }
+      ]
+    },
+    {
+      "id": "serialization",
+      "type": "backend",
+      "label": "serialization",
+      "sublabel": "Exported module",
+      "sources": [
+        {
+          "path": "crates/rakka-actor/src/lib.rs",
+          "line": 16,
+          "end_line": 16
+        }
+      ]
+    },
+    {
+      "id": "util",
+      "type": "backend",
+      "label": "util",
+      "sublabel": "Exported module",
+      "sources": [
+        {
+          "path": "crates/rakka-actor/src/lib.rs",
+          "line": 17,
+          "end_line": 17
+        }
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "typed-classic",
+      "from": "typed",
+      "to": "classic",
+      "label": "Depends on"
+    },
+    {
+      "id": "classic-actor",
+      "from": "classic",
+      "to": "actor",
+      "label": "Exports"
+    },
+    {
+      "id": "classic-dispatch",
+      "from": "classic",
+      "to": "dispatch",
+      "label": "Exports"
+    },
+    {
+      "id": "classic-config",
+      "from": "classic",
+      "to": "config",
+      "label": "Exports"
+    },
+    {
+      "id": "classic-event",
+      "from": "classic",
+      "to": "event",
+      "label": "Exports"
+    },
+    {
+      "id": "classic-version",
+      "from": "classic",
+      "to": "version",
+      "label": "Exports"
+    },
+    {
+      "id": "classic-serialization",
+      "from": "classic",
+      "to": "serialization",
+      "label": "Exports"
+    },
+    {
+      "id": "classic-util",
+      "from": "classic",
+      "to": "util",
+      "label": "Exports"
+    }
+  ]
+}
