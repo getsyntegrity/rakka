@@ -291,7 +291,7 @@ Ratificadas por el Owner el 2026-12-16 (issue #746, PR #747, candidato `8ae9d2bb
 | Q-X-42 — M0.1 = STR-001 a STR-006 | (a), ratificada con precisiones | Diagramas de secuencia, despliegue y evolución a STR-003 | issue #746 | Bajo |
 | Q-X-43 — División de #747 | (a), ratificada con precisiones | Cuatro PR de hasta 400 líneas tras S0 (plan corregido abajo); validador parcial en los intermedios y estricto al final | PR #747 | Medio |
 | Q-X-44 — Incumplimiento de ejecución en sesión | (a), ratificada | Lo ejecutado en sesión no certifica; recertificación externa | PR #747, sección Evidence | Medio |
-| Q-X-45 — Sin ampliar gates en STR-001 | (a), ratificada | `check_bilingual.py` no entra en ningún gate (precisión propuesta abajo) | `tools/gates` | Bajo |
+| Q-X-45 — Sin ampliar gates en STR-001 | (a), ratificada | `check_bilingual.py` no entra en ningún gate (precisión del Owner abajo) | `tools/gates` | Bajo |
 
 Texto del Owner (copia literal):
 
@@ -312,7 +312,7 @@ Precisiones del Owner al autorizar la certificación externa de S0 (2026-12-16, 
 >
 > Precisar Q-X-41: No reutilizar automáticamente una certificación por coincidencia de árbol. Respetar la identidad y las reglas de reutilización autorizadas por la política vigente.
 
-Precisión de Q-X-45: **PROPUESTA** por Architect (2026-12-16), pendiente de que el Owner la escriba en `owner-decisions.tsv`. Motivo: en `b56c902d` el gate `python-tests` falló en `test_every_test_file_of_the_suites_runs`, porque `tools/architecture/tests` no estaba registrado. Texto propuesto:
+Precisión de Q-X-45: propuesta por Architect y **aceptada** por el Owner (2026-12-16), registrada en `owner-decisions.tsv`. Motivo: en `b56c902d` el gate `python-tests` falló en `test_every_test_file_of_the_suites_runs`, porque `tools/architecture/tests` no estaba registrado. Texto aceptado:
 
 > Precisión del Owner (2026-12-16): «Q-X-45 prohíbe agregar gates, niveles, runners o infraestructura nueva, y ejecutar check_bilingual.py contra la documentación dentro de un gate. No prohíbe registrar tools/architecture/tests en la tupla SUITES de tools/gates/python_tests.py, el gate python-tests existente, para conservar el invariante de completitud de suites (test_every_test_file_of_the_suites_runs). Sin exclusiones.»
 
@@ -359,7 +359,7 @@ Tests negativos de PR-1 (registrados; se implementan en PR-1 con RED externo, no
 | CA-10 | Hitos y etiquetas M según Q-X-36 y Q-X-37 | PR-2, PR-4 |
 | CA-11 | Módulos de ARC-002 reverificados contra la base del PR | PR-3 |
 | CA-12 | `git status --porcelain` vacío después de generar | PR-2, PR-3 |
-| CA-13 | Ningún gate ejecuta el validador contra la documentación; sus tests corren en el gate existente `python-tests` (Q-X-45, precisión propuesta) | PR-1 |
+| CA-13 | Ningún gate ejecuta el validador contra la documentación; sus tests corren en el gate existente `python-tests` (Q-X-45, con la precisión del Owner) | PR-1 |
 | CA-14 | Hasta 400 líneas por PR, sin excepciones; el árbol final difiere de `8ae9d2bb` sólo en lo ratificado | PR-1 a PR-4 |
 | CA-15 | Revisión independiente registrada; gate dentro del presupuesto (Q-X-33) | S0, PR-1 a PR-4 |
 | CA-16 | Diagramas de secuencia, despliegue y evolución | **Transferido a STR-003** (Q-X-42); deja de ser criterio de STR-001 |
@@ -389,7 +389,7 @@ Comandos de Archify (PR-2 y PR-3; desde la raíz del repositorio, con la extracc
 set -euo pipefail
 export LC_ALL=C
 [ "$(gh api repos/tt-a1i/archify/commits/v3.3.5 -q .sha)" = 9045d28304f325409b5170198633bb653fc203b9 ]
-[ "$(gh api 'repos/tt-a1i/archify/license?ref=v3.3.5' -q .license.spdx_id)" = Apache-2.0 ]
+[ "$(gh api 'repos/tt-a1i/archify/contents/LICENSE?ref=v3.3.5' -q .sha)" = d645695673349e3947e8e5ae42332d0ac3164cd7 ]
 D=$(mktemp -d)
 gh release download v3.3.5 -R tt-a1i/archify -p archify.zip -D "$D"
 [ "$(shasum -a 256 "$D/archify.zip" | cut -d' ' -f1)" = 9bd02384334090925b39bd08475b08853969c123bd8d120e85eefcc11c903277 ]
