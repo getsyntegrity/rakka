@@ -410,3 +410,15 @@ echo "exit=$?"
 ```
 
 La primera vez, sin líneas de páginas en `archify.sha256`, termina con error después de imprimir los hashes que hay que copiar. Tras un cambio intencionado de modelo, el Owner sustituye las líneas de páginas por los hashes impresos en el mismo PR.
+
+## STR-002 (2026-12-17): Q-X-47, arquitectura de ejecución conectable
+
+Ratificada por el Owner el 2026-12-17 (issue #753). Identificador verificado libre ese día en las ramas locales y de `origin`. La fila de `owner-decisions.tsv` la escribe el Owner; hasta entonces el registro la muestra propuesta. Análisis y contrato de aceptación: `docs/en|es/architecture/execution.md`.
+
+| Decisión | Recomendada | Consecuencia observable | Evidencia | Riesgo si resulta mal |
+|---|---|---|---|---|
+| Q-X-47 — Executors conectables | (a), ratificada | Ninguna hoy: sólo documentación | `execution.md`; `dispatch/dispatcher.rs:20` | Medio |
+
+Fila propuesta para el Owner (campos separados por tabuladores: `id`, `status`, `decided_on`, `decided_by`, `decision`):
+
+    Q-X-47	accepted	2026-12-17	Owner (instrucción en la sesión)	Se ratifica (a). Rakka conserva la semántica de ejecución de actores; los executors intercambiables aportan el mecanismo. Se mantiene el executor nativo; Tokio u otros podrán incorporarse después sin cambiar los contratos de actor de los consumidores ni bloquear M1. Selección por configuración o inyección al construir; sin reemplazo en caliente. Ver issue #753.
