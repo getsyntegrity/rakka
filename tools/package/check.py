@@ -114,19 +114,24 @@ for src in [] if upstream_unusable else glob.glob("docs/inventory/contracts/*.md
                 if n is None and m.group(1).startswith("actor/") and nlines("upstream/pekko/" + pre + m.group(1)[6:]) is not None: n = nlines("upstream/pekko/" + pre + m.group(1)[6:])
                 if n is not None: break
         if n is None or int(m.group(2)) > n or (m.group(3) and int(m.group(3)) > n): bad += 1; fail.append(f"{src}: citation {m.group(0)} out of range or missing") if bad <= 15 else None
-# summaries and README numbers
+# summaries and README numbers (the README is English; its Spanish wording stays accepted)
 cl = [r for i, r in rows.items() if i.startswith("AC-")]
 ty = [r for i, r in rows.items() if i.startswith("AT-")]
+read = lambda p: open(p, encoding="utf-8").read()
 for p, need in (("docs/inventory/actor-classic.md", f"**{len(cl)} filas**"), ("docs/inventory/actor-typed.md", f"**{len(ty)} filas**"),
-                ("docs/implementation-order.md", f"{len(rows)} filas del inventario ({len(cl)} de Classic"), ("README.md", f"{len(rows)} filas ({len(cl)} Classic, {len(ty)} Typed)")):
-    check(need in open(p, encoding="utf-8").read(), f"{p}: stale count (expected '{need}')")
+                ("docs/implementation-order.md", f"{len(rows)} filas del inventario ({len(cl)} de Classic")):
+    check(need in read(p), f"{p}: stale count (expected '{need}')")
+check(f"{len(rows)} filas ({len(cl)} Classic, {len(ty)} Typed)" in read("README.md") or f"{len(rows)} rows ({len(cl)} Classic, {len(ty)} Typed)" in read("README.md"),
+      f"README.md: stale count (expected '{len(rows)} rows ({len(cl)} Classic, {len(ty)} Typed)')")
 ext = sum(r["analysis"] == "extracted" for r in rows.values())
-check(f"{ext} `extracted` y {len(rows)-ext} `listed`" in open("README.md", encoding="utf-8").read(), "README.md: stale extracted/listed")
+check(f"{ext} `extracted` y {len(rows)-ext} `listed`" in read("README.md") or f"{ext} `extracted` and {len(rows)-ext} `listed`" in read("README.md"), "README.md: stale extracted/listed")
 c = collections.Counter(x[2] for x in reg.values() if x[2] != "group")
 counts_text = (f"{sum(c.values())} decisiones: {c['blocking']} bloqueantes, {c['proposed']} propuestas, {c['accepted']} aceptadas, "
                f"{c['accepted_with_changes']} aceptadas con cambios, {c['rejected']} rechazadas")
+counts_text_en = (f"{sum(c.values())} decisions: {c['blocking']} blocking, {c['proposed']} proposed, {c['accepted']} accepted, "
+                  f"{c['accepted_with_changes']} accepted with changes, {c['rejected']} rejected")
 for doc in ("docs/implementation-order.md", "README.md", "docs/decisions.md"):
-    check(counts_text in open(doc, encoding="utf-8").read(), f"{doc}: stale decision counts (expected '{counts_text}')")
+    check(counts_text in read(doc) or (doc == "README.md" and counts_text_en in read(doc)), f"{doc}: stale decision counts (expected '{counts_text}')")
 # unit plan: explicit row -> unit assignment (docs/unit-rows.tsv)
 if os.path.exists("docs/unit-rows.tsv"):
     map_ids = [x[0] for x in R("docs/contract-map.tsv")[1:]]

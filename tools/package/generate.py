@@ -126,9 +126,13 @@ def counts_text():
     return (f"{sum(counts.values())} decisiones: {counts['blocking']} bloqueantes, {counts['proposed']} propuestas, {counts['accepted']} aceptadas, "
             f"{counts['accepted_with_changes']} aceptadas con cambios, {counts['rejected']} rechazadas")
 COUNTS_RE = r"\d+ decisiones: \d+ bloqueantes, \d+ propuestas, \d+ aceptadas(?:, \d+ aceptadas con cambios, \d+ rechazadas)?"
+def counts_text_en():   # the root README is English; the other generated documents stay Spanish
+    return (f"{sum(counts.values())} decisions: {counts['blocking']} blocking, {counts['proposed']} proposed, {counts['accepted']} accepted, "
+            f"{counts['accepted_with_changes']} accepted with changes, {counts['rejected']} rejected")
+COUNTS_RE_EN = r"\d+ decisions: \d+ blocking, \d+ proposed, \d+ accepted(?:, \d+ accepted with changes, \d+ rejected)?"
 for doc in ("README.md", "docs/implementation-order.md"):
     s = open(doc, encoding="utf-8").read()
-    s2 = re.sub(COUNTS_RE, counts_text(), s)
+    s2 = re.sub(COUNTS_RE_EN, counts_text_en(), re.sub(COUNTS_RE, counts_text(), s))
     if s2 != s: open(doc, "w", encoding="utf-8").write(s2)
 
 os.makedirs("docs/decisions", exist_ok=True)

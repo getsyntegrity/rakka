@@ -35,7 +35,7 @@ class IndependentDecisions(PackageSandbox):
         self.assertEqual("group", register["Q-X-9"]["status"])
         for member in MEMBERS:
             self.assertIn(member, register["Q-X-9"]["recommendation"] + register["Q-X-9"]["title"])
-        self.assertIn(f"{len(register) - 1} decisiones", self.read("README.md"))
+        self.assertIn(f"{len(register) - 1} decisions", self.read("README.md"))
 
     def test_two_different_answers_persist_across_two_regenerations(self):
         self.regenerate()
@@ -62,8 +62,10 @@ class IndependentDecisions(PackageSandbox):
         self.assertEqual((1, 1), (counts["accepted"], counts["rejected"]))
         expected = (f"{sum(n for status, n in counts.items() if status != 'group')} decisiones: {counts['blocking']} bloqueantes, "
                     f"{counts['proposed']} propuestas, 1 aceptadas, 0 aceptadas con cambios, 1 rechazadas")
-        for document in ("README.md", "docs/decisions.md", "docs/implementation-order.md"):
+        for document in ("docs/decisions.md", "docs/implementation-order.md"):
             self.assertIn(expected, self.read(document), document)
+        self.assertIn(f"{sum(n for status, n in counts.items() if status != 'group')} decisions: {counts['blocking']} blocking, "
+                      f"{counts['proposed']} proposed, 1 accepted, 0 accepted with changes, 1 rejected", self.read("README.md"))
         decisions_doc = self.read("docs/decisions.md")
         self.assertIn("fixture-owner-a, 2031-03-04", decisions_doc)
         self.assertIn("fixture-owner-b, 2031-03-05", decisions_doc)
