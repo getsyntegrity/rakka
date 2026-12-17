@@ -12,8 +12,8 @@ Las cantidades son archivos versionados en el commit `636134eee1dff9a25a67a9f37c
 | `docs/inventory/pekko-2.0.0-reanchor.md`, `docs/inventory/README.md` | 2 | Referencia escrita a mano | Ola 2 |
 | `docs/decisions.md`, `docs/progress.md`, `docs/implementation-order.md`, `docs/inventory/actor-classic.md`, `docs/inventory/actor-typed.md` | 5 | Generados o verificados por `tools/package` | Ola 3 |
 | `docs/inventory/contracts/`, `docs/superpowers/` | 66 | Contratos, planes y specs generadas | Ola 3 |
-| `docs/unit-plan.md`, `docs/unit-decisions.md`, `docs/cycles.md`, `docs/owner-batch-02.md`, `docs/owner-decision-package.md`, `docs/research/` | 9 | Registros de trabajo | Traducir sólo cuando se vuelvan a modificar |
-| `docsold/owner-batch-01.md`, `docsold/proposals/` | 11 | Registros históricos | Movidos por DOC-000.S1; no se editan ni se traducen |
+| `docs/unit-plan.md`, `docs/unit-decisions.md`, `docs/cycles.md`, `docs/owner-batch-02.md`, `docs/research/` | 8 | Registros de trabajo | Traducir sólo cuando se vuelvan a modificar |
+| `docsold/owner-batch-01.md`, `docsold/owner-decision-package.md`, `docsold/proposals/` | 12 | Registros históricos | Movidos por DOC-000.S1 y S2; no se editan ni se traducen |
 | `docs/evidence/`, `odd/`, `rust/` | 15804 | Evidencia histórica | Fuente única, nunca se traduce |
 | `docs/legal/` | 8 | Procedencia, citada por encabezados de crates | Se queda |
 | `docs/decisions/`, `docs/contract-map.tsv`, `docs/unit-rows.tsv`, `docs/inventory/actor-classic.tsv`, `docs/inventory/actor-typed.tsv`, `docs/inventory/compared-areas.txt` | 9 | Datos legibles por máquina | Fuente única, nunca se traducen |
