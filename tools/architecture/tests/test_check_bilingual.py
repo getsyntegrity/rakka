@@ -154,6 +154,11 @@ class CheckBilingualTest(unittest.TestCase):
                 ignored.append(marker)
         self.assertEqual([], ignored)
 
+    def test_translation_drops_a_parenthesis_numbered_item(self):
+        self.write("docs/en/peer.md", "# Peer\n\n1) x\n")
+        self.write("docs/es/peer.md", "# Peer\n\nx\n")
+        self.assertReports("Structure mismatch")
+
     def test_links_with_titles_and_angle_brackets_are_validated(self):
         self.append("page.md", '\n[a](missing.md "T") [b](<peer.md>) [c](<missing page.md>)\n')
         broken = [e for e in check(self.repo) if e.startswith("Broken link")]
