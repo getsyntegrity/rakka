@@ -1,4 +1,4 @@
-# DOC-000.S0 — inventario y plan de reubicación (revisión 3)
+# DOC-000.S0 — inventario y plan de reubicación (revisión 4)
 
 Base: `feat/pekko-rust-pilot-migration` @ `8ef338a0dc80364af362af92df4146f42c7db6c9`. 302 archivos en `docs/`. Sin PR abiertos al tomar la base. No existe `docsold/`: no hay colisiones. No hay CI.
 
@@ -64,7 +64,7 @@ Base: `feat/pekko-rust-pilot-migration` @ `8ef338a0dc80364af362af92df4146f42c7db
 - S2: `owner-decision-package.md` y su enlace en README.md.
 - S3: entradas de gates y sandbox aceptan `engineering/` (RED primero). Sólo amplía.
 - S4 `research/`; S5 `evidence/`, incluida `pilot/` (Q-X-53); S6 `legal/` (Q-X-50).
-- S7a a S7n: núcleo del paquete por familias, ver abajo.
+- S7-0, S7a a S7n y S7-R: núcleo del paquete por familias, ver abajo.
 - S8: modelos de Archify y validador bilingüe.
 - S9+: un documento normativo por PR a `docs/en|es`; si supera 400 líneas, PR encadenados con la ruta vieja como única fuente hasta el último. Incluye actualizar `migration.md`.
 
@@ -73,12 +73,30 @@ Líneas con la ruta en `8ef338a0`, sin contar `upstream/`, `docsold/` ni `odd/`.
 - Renombres puros (`git mv`): 0 líneas.
 - Referencias escritas a mano, herramientas y salida generada se cuentan juntas en el límite: no se supone que lo generado quede fuera.
 - Contratos, uno de los 8 grupos por PR: generadas 77 (dispatch), 92 (patterns, system), 93 (io-ser), 120 (cell), 132 (foundation), 135 (typed-core) y 179 (typed-extended); a mano entre 0 y 5. Peor caso, unas 360 líneas de diff.
-- Para eso, un PR previo hace que `generate.py` y `check.py` lean los contratos en la ruta vieja y en la nueva, y que fallen si un mismo nombre está en las dos. El último PR de la serie quita la ruta vieja.
+- Para eso, S7-0 agrega una lectura doble temporal y S7-R la quita; los dos se detallan abajo.
 - `decisions/` y `decisions.md`: 178 líneas (69 a mano, 43 en herramientas, 61 generadas, 5 mixtas), unas 356 de diff. Margen chico.
 - Resto de `inventory/`: 134 líneas (40 a mano, 35 herramientas, 58 generadas, 1 mixta).
 - `unit-*`: 229 líneas (26 a mano, 36 herramientas, 8 generadas, 159 mixtas en `unit-plan.md` y `unit-decisions.md`): un PR por archivo.
 - `owner-batch-02.md` 67, `implementation-order.md` 66, planes a mano y `units/` 45, `contract-map.tsv` 25, `progress.md` 20, `cycles.md` 8: PR chicos.
 - Conclusión: con estas cifras no hace falta excepción. Son estimaciones: no se generó ningún diff. Cada PR mide el suyo; si uno no cabe, se detiene y pide autorización aparte con esa medición.
+
+### Doble ruta temporal: S7-0 (alta) y S7-R (retiro)
+- Orden: S7-0, después los grupos de contratos (S7a a S7h) y después S7-R. S7-R es obligatorio y S7 no se cierra hasta que se fusione.
+- Ningún slice de S7 agrega herramientas, scripts, dependencias ni crates: sólo se editan archivos existentes, y los tests van en archivos existentes de `tools/package/tests/`.
+- Consumidores de los contratos, a verificar en S7-0 y otra vez en S7-R:
+  - `generate.py`: encabezados, `*.decisions.tsv`, declaraciones, la ruta de `contract-map.tsv` y de `units/`, y el texto de `decisions.md`.
+  - `check.py`: ids de decisión, declaraciones, encabezados y citas `path:line`.
+  - `reanchor.py`: reescribe las citas de los contratos (cada archivo donde lo leyó) y recorre `inventory/` para buscar archivos sin cita.
+  - `contract_decisions.py` (recibe texto; su docstring cita la ruta) y `select_slices.py` (abre la ruta escrita en `contract-map.tsv`).
+  - Tests: `package_sandbox.py`, `test_contract_headings.py`, `test_contract_location.py`, `test_decision_traceability.py`, `test_deferred_contract.py`, `test_select_slices.py`.
+  - Citas: `skills/testing/SKILL.md` y AGENTS.md (sólo lo mergea el Owner). El script de `proposals/evidence/` es histórico y no se mantiene.
+- Identidad de contrato: el id de fila de un encabezado definidor y el id de decisión de un `*.decisions.tsv`. Sobre la unión de las dos rutas, cada identidad se define una sola vez, aunque los nombres de archivo difieran; `generate.py` y `check.py` fallan si no. Hoy `check.py` sólo exige que el bloque exista.
+- Ubicación ambigua: el mismo nombre de archivo en las dos rutas falla, sea `.md` o `.decisions.tsv`, aunque el contenido sea idéntico.
+- RED de S7-0, con salida guardada antes de cambiar las herramientas:
+  - identidad duplicada entre las dos rutas, en archivos de distinto nombre (fila y decisión);
+  - mismo nombre de archivo en las dos rutas;
+  - preservación: con contratos repartidos, la salida generada sólo cambia en las rutas, y en la ruta nueva siguen fallando bloque faltante, bloque doble, decisión no definida o no trazada y cita fuera de rango; `reanchor.py` también la lee.
+- RED de S7-R: un contrato que quede en la ruta vieja falla, no se ignora en silencio. Las pruebas de identidad y preservación se mantienen sobre la ruta única.
 
 ## Conciliación con STR-001
 - Coincide: DOC-01 (paridad y fuente única de inventarios, decisiones y evidencia) y DOC-02 (inventariar consumidores antes de mover).
@@ -94,7 +112,7 @@ Líneas con la ruta en `8ef338a0`, sin contar `upstream/`, `docsold/` ni `odd/`.
 - Cada cambio va en el mismo PR que el movimiento; esos PR los mergea el Owner.
 
 ## Riesgos
-- La lectura doble de contratos es un cambio temporal en `tools/package`: necesita RED y no puede relajar ninguna comprobación.
+- La lectura doble de contratos es temporal (S7-0 a S7-R): no puede relajar ninguna comprobación.
 - Mientras duren S4 a S8 conviven `docs/` y `engineering/`, con cada archivo en un solo sitio.
 - Ramas abiertas que citen rutas viejas tendrán conflictos.
 - Los conteos valen para `8ef338a0`.
