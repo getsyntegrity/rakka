@@ -8,3 +8,4 @@ __pycache__/
 /tools/certify/gate-runs/
 /tools/certify/post-merge/
 /tools/certify/runs/
+/docs/shared/architecture/generated/
