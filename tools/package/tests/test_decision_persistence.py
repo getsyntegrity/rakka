@@ -27,7 +27,7 @@ class DecisionPersistence(PackageSandbox):
         self.assertIn(f"{proposed_before - 1} propuestas, 1 aceptadas, 0 aceptadas con cambios, 0 rechazadas", decisions_doc)
         self.assertNotIn(f"{proposed_before} propuestas, 0 aceptadas", decisions_doc)
         self.assertIn("(test-owner, 2030-01-02)", decisions_doc)
-        self.assertIn(f"{proposed_before - 1} propuestas, 1 aceptadas", self.read("README.md"))
+        self.assertIn(f"{proposed_before - 1} proposed, 1 accepted", self.read("README.md"))
 
         self.regenerate()
         self.assertEqual(after_first, tree_digest(self.root))
