@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": { "title": "ARC-004 — Persistence: kernel and contract boundaries", "locale": "en", "output": "docs/shared/architecture/generated/en/arc-004.html", "quality_profile": "showcase" },
+  "layout": { "mode": "auto" },
+  "components": [
+    { "id": "domain", "type": "backend", "label": "Domain behavior", "sublabel": "Commands, events, state" },
+    { "id": "runtime", "type": "backend", "label": "Persistence runtime", "sublabel": "Persist, recover, snapshot" },
+    { "id": "kernel", "type": "backend", "label": "Actor kernel", "sublabel": "Mailbox, dispatch, supervision" },
+    { "id": "journal", "type": "security", "label": "Journal", "sublabel": "Write, replay, highest seq nr" },
+    { "id": "snapshots", "type": "security", "label": "Snapshot Store", "sublabel": "Load, save, delete" },
+    { "id": "state", "type": "security", "label": "Durable State", "sublabel": "Get, upsert, delete by revision" },
+    { "id": "query", "type": "security", "label": "Persistence Query", "sublabel": "Read journal, offsets" },
+    { "id": "projections", "type": "external", "label": "Projections", "sublabel": "Read side" }
+  ],
+  "boundaries": [
+    { "kind": "region", "label": "Rakka", "wraps": ["runtime", "kernel"] },
+    { "kind": "security-group", "label": "Common contracts", "wraps": ["journal", "snapshots", "state", "query"] }
+  ],
+  "connections": [
+    { "id": "domain-runtime", "from": "domain", "to": "runtime", "label": "Persist, recover" },
+    { "id": "runtime-kernel", "from": "runtime", "to": "kernel", "label": "Runs on" },
+    { "id": "runtime-journal", "from": "runtime", "to": "journal", "label": "Write, replay" },
+    { "id": "runtime-snapshots", "from": "runtime", "to": "snapshots", "label": "Snapshots" },
+    { "id": "runtime-state", "from": "runtime", "to": "state", "label": "Get, upsert" },
+    { "id": "projections-query", "from": "projections", "to": "query", "label": "Events by offset" }
+  ]
+}

@@ -20,7 +20,7 @@ Esta tabla no autoriza ninguna implementación.
 |---|---|
 | STR-002 | Límite del executor ratificado (Q-X-47, [ejecución](execution.md)); adoptar Tokio y la propiedad del runtime esperan ADX-001 |
 | STR-003 | Arquitectura objetivo, adaptación JVM/Rust módulo por módulo, diagramas de secuencia, despliegue y evolución |
-| STR-004 | Durabilidad: eventos de dominio, historial de workflow y de agente, interfaces de almacenamiento; los efectos externos requieren idempotencia o reconciliación; está prohibido prometer exactly-once de forma general |
+| STR-004 | Durabilidad: eventos de dominio, historial de workflow y de agente, interfaces de almacenamiento (independencia del almacenamiento propuesta, Q-X-57, [persistencia](persistence.md)); los efectos externos requieren idempotencia o reconciliación; está prohibido prometer exactly-once de forma general |
 | STR-005 | Ruta crítica: cierre exacto de M1 y umbrales de aceptación productiva |
 | STR-006 | Reconciliación del backlog |
 

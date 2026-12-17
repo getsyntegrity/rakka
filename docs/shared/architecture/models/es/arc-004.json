@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": { "title": "ARC-004 — Persistencia: límites del kernel y de los contratos", "locale": "es", "output": "docs/shared/architecture/generated/es/arc-004.html", "quality_profile": "showcase" },
+  "layout": { "mode": "auto" },
+  "components": [
+    { "id": "domain", "type": "backend", "label": "Comportamiento de dominio", "sublabel": "Comandos, eventos, estado" },
+    { "id": "runtime", "type": "backend", "label": "Runtime de persistencia", "sublabel": "Persistir, recuperar, snapshot" },
+    { "id": "kernel", "type": "backend", "label": "Kernel de actores", "sublabel": "Mailbox, dispatch, supervisión" },
+    { "id": "journal", "type": "security", "label": "Journal", "sublabel": "Escritura, replay, secuencia más alta" },
+    { "id": "snapshots", "type": "security", "label": "Snapshot Store", "sublabel": "Cargar, guardar, borrar" },
+    { "id": "state", "type": "security", "label": "Durable State", "sublabel": "Leer, upsert, borrar por revisión" },
+    { "id": "query", "type": "security", "label": "Persistence Query", "sublabel": "Lectura del journal y offsets" },
+    { "id": "projections", "type": "external", "label": "Proyecciones", "sublabel": "Lado de lectura" }
+  ],
+  "boundaries": [
+    { "kind": "region", "label": "Rakka", "wraps": ["runtime", "kernel"] },
+    { "kind": "security-group", "label": "Contratos comunes", "wraps": ["journal", "snapshots", "state", "query"] }
+  ],
+  "connections": [
+    { "id": "domain-runtime", "from": "domain", "to": "runtime", "label": "Persistir, recuperar" },
+    { "id": "runtime-kernel", "from": "runtime", "to": "kernel", "label": "Corre sobre" },
+    { "id": "runtime-journal", "from": "runtime", "to": "journal", "label": "Escritura, replay" },
+    { "id": "runtime-snapshots", "from": "runtime", "to": "snapshots", "label": "Snapshots" },
+    { "id": "runtime-state", "from": "runtime", "to": "state", "label": "Leer, upsert" },
+    { "id": "projections-query", "from": "projections", "to": "query", "label": "Eventos por offset" }
+  ]
+}
