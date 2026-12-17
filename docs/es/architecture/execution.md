@@ -19,6 +19,7 @@ Las rutas son relativas a `crates/rakka-actor/src`.
 - Dispatchers por defecto e interno: `Dispatcher::start_with` (`actor/system.rs:585`, `:590`). Dispatchers configurados: una fábrica de `ThreadPool` pasada a `with_factory` (`dispatch/dispatchers.rs:167-176`).
 - `with_executor` inyecta un executor sin generación posterior (`dispatch/dispatcher.rs:328`). Sólo lo alcanzan los tests, con `create_with_executor` (`actor/system.rs:548`).
 - `default-executor` (a través de su fallback), `fork-join-executor` y `thread-pool-executor` dimensionan el pool nativo; cualquier otro nombre es una `ConfigurationException` (`dispatch/configured.rs:47-77`).
+- El pool nativo también rechaza, con una `ConfigurationException`, un `thread-pool-executor.task-queue-size` positivo (`dispatch/configured.rs:66-69`) y un tamaño de pool de cero o menos (`:79-83`).
 - Los consumidores ven `ExecutionContext::execute` (`actor/execution_context.rs:31`) e ids de dispatcher, nunca el executor.
 
 ## Mecanismos de extensión de Pekko
@@ -31,7 +32,7 @@ Las rutas son relativas a `upstream/pekko/actor/src/main/scala/org/apache/pekko/
 rakka no tiene ninguno de los dos puntos de extensión por nombre de clase.
 
 ## Hallazgo
-La costura interna es suficiente: un executor dentro de `rakka-actor`, incluido uno sobre Tokio, puede implementar `Executor` y llegar a `with_factory` sin cambiar los contratos de actor de los consumidores. No es un contrato público de extensión. No se cambia el runtime ahora.
+La costura interna parece suficiente: un executor dentro de `rakka-actor`, incluido uno sobre Tokio, podría en principio implementar `Executor` y llegar a `with_factory` sin cambiar los contratos de actor de los consumidores. Es una evaluación arquitectónica a partir del código fuente, no una implementación validada: no existe prototipo ni benchmark. La costura no es un contrato público de extensión. No se cambia el runtime ahora.
 
 | Carencia | Tipo | Consecuencia |
 |---|---|---|
@@ -44,12 +45,22 @@ Ninguna es una carencia de corrección del executor nativo.
 ## Contrato de aceptación de un executor futuro
 El kernel ya da turnos serializados (`set_as_scheduled`), orden del mailbox, tratamiento de mensajes de sistema, throughput y plazo del turno, suspensión y supervisión. Un executor no debe romperlos:
 
-- Ejecutar exactamente una vez cada trabajo aceptado: un turno de mailbox perdido deja ese mailbox programado para siempre.
-- Rechazar de forma síncrona con `Rejected` sin ejecutar el trabajo; el kernel reintenta una vez y después lo publica.
-- No ejecutar nunca un trabajo en línea en el hilo que lo envía.
+- Ejecutar cada trabajo aceptado como mucho una vez y, mientras tenga workers, acabar ejecutándolo: un turno de mailbox perdido deja ese mailbox programado para siempre. No es una garantía de durabilidad: el pool nativo descarta sus trabajos encolados si su último worker muere por un panic (`dispatch/dispatcher.rs:96-104`). Los turnos serializados, la aceptación de un trabajo y su ejecución son propiedades distintas.
+- Rechazar de forma síncrona con `Rejected` sin ejecutar el trabajo. Lo que ocurre después depende de quién lo envió (siguiente lista).
+- Mantener el contrato de rechazo ratificado que le sea aplicable.
+- Ejecución en línea: el pool nativo nunca ejecuta un trabajo en el hilo que lo envía. La política de rechazo por defecto de Pekko para pools de hilos sí lo hace cuando el pool no puede aceptar una tarea y no está apagado, como con una cola acotada llena; si está apagado, lanza una excepción (`ThreadPoolBuilder.scala:316-321`). Que rakka la adopte sigue abierto (Q-DSP-1); este documento no lo exige ni lo prohíbe.
 - Tolerar turnos que bloquean, como un envío a un `BoundedMailbox` lleno (Q-X-4).
 - Implementar `run` para las tareas (el valor por defecto del trait rechaza) y contener sus panics; sin ningún worker, rechazar.
 - Al hacer `shutdown`, terminar el trabajo aceptado y rechazar los envíos posteriores; una fábrica crea la generación siguiente y puede fallar.
+
+Lo que rakka hace hoy ante un rechazo:
+
+| Envío | Si se rechaza | Fuente |
+|---|---|---|
+| Turno de mailbox | Reintenta una vez, después publica un `Error` y devuelve el rechazo | `actor/cell.rs:579-596` |
+| Tarea de `ExecutionContext` | Devuelve `RejectedExecutionException`; sin reintento | `actor/execution_context.rs:39-41` |
+| Callbacks de terminación | Se ejecutan en el hilo que llama | `actor/termination.rs:93-103` |
+| Envío programado | Se descarta en silencio | `actor/scheduler.rs:222-223` |
 
 La adopción exige evidencia de equivalencia semántica: los tests de dispatch, el oráculo diferencial (Q-X-12) y los gates, sin cambios, más escenarios de terminación y apagado. Las diferencias de nombres de hilo u orden que lleguen a ser observables requieren una decisión del Owner. El apagado al terminar es aún temporal (Q-DSP-10), así que la equivalencia del apagado se juzga contra su forma final.
 

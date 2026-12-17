@@ -19,6 +19,7 @@ Paths are relative to `crates/rakka-actor/src`.
 - Default and internal dispatchers: `Dispatcher::start_with` (`actor/system.rs:585`, `:590`). Configured dispatchers: a `ThreadPool` factory passed to `with_factory` (`dispatch/dispatchers.rs:167-176`).
 - `with_executor` injects one executor with no later generation (`dispatch/dispatcher.rs:328`). Only tests reach it, through `create_with_executor` (`actor/system.rs:548`).
 - `default-executor` (through its fallback), `fork-join-executor` and `thread-pool-executor` all size the native pool; any other name is a `ConfigurationException` (`dispatch/configured.rs:47-77`).
+- The native pool also rejects, with a `ConfigurationException`, a positive `thread-pool-executor.task-queue-size` (`dispatch/configured.rs:66-69`) and a pool size of zero or less (`:79-83`).
 - Consumers see `ExecutionContext::execute` (`actor/execution_context.rs:31`) and dispatcher ids, never the executor.
 
 ## Pekko extension mechanisms
@@ -31,7 +32,7 @@ Paths are relative to `upstream/pekko/actor/src/main/scala/org/apache/pekko/disp
 rakka has neither class-name extension point.
 
 ## Finding
-The internal seam is sufficient: an executor inside `rakka-actor`, a Tokio-backed one included, can implement `Executor` and reach `with_factory` without changing consumer actor contracts. It is not a public extension contract. No runtime change is made now.
+The internal seam appears sufficient: an executor inside `rakka-actor`, a Tokio-backed one included, could in principle implement `Executor` and reach `with_factory` without changing consumer actor contracts. This is a source-level architectural assessment, not a validated implementation: no prototype or benchmark exists. The seam is not a public extension contract. No runtime change is made now.
 
 | Gap | Kind | Consequence |
 |---|---|---|
@@ -44,12 +45,22 @@ Neither is a correctness gap of the native executor.
 ## Future executor acceptance contract
 The kernel already gives serialized turns (`set_as_scheduled`), mailbox order, system message handling, throughput and turn deadline, suspension and supervision. An executor must not break them:
 
-- Run every accepted job exactly once: a lost mailbox turn leaves that mailbox scheduled for ever.
-- Refuse synchronously with `Rejected` without running the job; the kernel retries once and then reports it.
-- Never run a job inline on the submitting thread.
+- Run each accepted job at most once and, while it has workers, eventually: a lost mailbox turn leaves that mailbox scheduled for ever. This is not a durability guarantee: the native pool discards its queued jobs if its last worker dies by panic (`dispatch/dispatcher.rs:96-104`). Serialized turns, acceptance of a job and its execution are separate properties.
+- Refuse synchronously with `Rejected` without running the job. What follows depends on who submitted it (next list).
+- Keep the ratified rejection contract that applies to it.
+- Inline execution: the native pool never runs a job on the submitting thread. Pekko's default rejection policy for thread pools does, when the pool cannot take a task and is not shut down, as with a full bounded queue; once shut down it throws (`ThreadPoolBuilder.scala:316-321`). Whether rakka adopts this is open (Q-DSP-1); this document neither requires nor forbids it.
 - Tolerate turns that block, such as a send to a full `BoundedMailbox` (Q-X-4).
 - Implement `run` for tasks (the trait default refuses) and contain their panics; with no worker left, refuse.
 - On `shutdown`, finish accepted work and refuse later submissions; a factory makes the next generation and may fail.
+
+What rakka does today with a refusal:
+
+| Submitted | On refusal | Source |
+|---|---|---|
+| Mailbox turn | Retries once, then reports an `Error` and returns the rejection | `actor/cell.rs:579-596` |
+| `ExecutionContext` task | Returns `RejectedExecutionException`; no retry | `actor/execution_context.rs:39-41` |
+| Termination callbacks | Run on the calling thread | `actor/termination.rs:93-103` |
+| Scheduled send | Dropped silently | `actor/scheduler.rs:222-223` |
 
 Adoption requires evidence of semantic equivalence: the dispatch tests, the differential oracle (Q-X-12) and the gates, unchanged, plus termination and shutdown scenarios. Differences in thread names or order that become observable need an Owner decision. The termination shutdown is still temporary (Q-DSP-10), so shutdown equivalence is judged against its final form.
 
