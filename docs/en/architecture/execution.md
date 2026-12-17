@@ -45,7 +45,7 @@ Neither is a correctness gap of the native executor.
 ## Future executor acceptance contract
 The kernel already gives serialized turns (`set_as_scheduled`), mailbox order, system message handling, throughput and turn deadline, suspension and supervision. An executor must not break them:
 
-- Run each accepted job at most once and, while it has workers, eventually: a lost mailbox turn leaves that mailbox scheduled for ever. This is not a durability guarantee: the native pool discards its queued jobs if its last worker dies by panic (`dispatch/dispatcher.rs:96-104`). Serialized turns, acceptance of a job and its execution are separate properties.
+- Run each accepted job at most once, and do not discard it while a worker survives: a lost mailbox turn leaves that mailbox scheduled for ever. Eventual execution is not guaranteed: it needs a worker to become free, so jobs that block for ever can stall those queued behind them. This is not a durability guarantee either: the native pool discards its queued jobs if its last worker dies by panic (`dispatch/dispatcher.rs:96-104`). Serialized turns, acceptance of a job and its execution are separate properties.
 - Refuse synchronously with `Rejected` without running the job. What follows depends on who submitted it (next list).
 - Keep the ratified rejection contract that applies to it.
 - Inline execution: the native pool never runs a job on the submitting thread. Pekko's default rejection policy for thread pools does, when the pool cannot take a task and is not shut down, as with a full bounded queue; once shut down it throws (`ThreadPoolBuilder.scala:316-321`). Whether rakka adopts this is open (Q-DSP-1); this document neither requires nor forbids it.
