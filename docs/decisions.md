@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 365 decisiones: 0 bloqueantes, 207 propuestas, 106 aceptadas, 49 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 366 decisiones: 0 bloqueantes, 207 propuestas, 107 aceptadas, 49 aceptadas con cambios, 3 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -3853,4 +3853,15 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Unidades afectadas:** todas
 - **Origen:** classic-foundation
 - **Respuesta del Owner:** Se ratifica Q-X-46 y la propuesta de simplificación, con precisiones. Texto del Owner (copia literal): «1. Autorizo excepcionalmente check_bilingual.py y sus tests como única herramienta permanente nueva de STR-001. Esta autorización no constituye precedente para incorporar otros scripts Python. 2. Eliminar del plan de los PRs derivados: generate.py de tools/architecture; test_generate.py; archify.lock.json, sustituido por archify.sha256; certify-s0.sh. 3. Conservar SHA256SUMS para verificar la integridad de los parches Owner. No requiere ningún script adicional. 4. Utilizar directamente Archify CLI y el certificador existente tools/certify/gate_pr.py. 5. Las validaciones propias de Archify no deben duplicarse en check_bilingual.py cuando exista evidencia externa de que el CLI las cubre. Mantener únicamente las comprobaciones adicionales necesarias para la equivalencia estructural EN/ES. 6. Conservar la validación estricta final y los tests negativos N-1 a N-5. 7. Mantener la verificación de versión, procedencia, licencia, integridad del artefacto y reproducibilidad de Archify.» Precisión del Owner tras la revisión de f70217a6 (2026-12-16): «4. m3: corregir los comandos Archify para garantizar: - Detención ante cualquier fallo. - Ninguna ejecución de artefactos cuya integridad no haya sido verificada. - Ausencia de reutilización accidental de extracciones anteriores. - Propagación correcta de errores. - Orden determinista de hashes. 6. m5: Operational Minimalism elimina duplicación, no garantías. Mantener las comprobaciones de enlaces, decisiones conocidas e identificadores documentales cuando no exista cobertura equivalente demostrada mediante herramientas existentes. No crear otro validador. 8. o1: incorporar Operational Minimalism a AGENTS.md mediante el parche reservado al Owner. 11. o4: incluir COMMANDS.md en SHA256SUMS. Evitar nuevas dependencias operativas innecesarias.» Precisión del Owner al autorizar la implementación de la remediación (2026-12-16): «Mantener la preferencia por Rust para herramientas permanentes, sin convertirla en una obligación absoluta que contradiga las excepciones autorizadas por Q-X-46.» (Owner (instrucción en la sesión), 2026-12-16)
+
+### Q-X-47 — Arquitectura de ejecución conectable (STR-002)
+
+- **Estado:** aceptada
+- **Evidencia:** Issue #753; docs/en|es/architecture/execution.md; crates/rakka-actor/src/dispatch/dispatcher.rs:20 (Executor, privado del crate)
+- **Alternativas:** (a) Rakka conserva la semántica de ejecución de actores y los executors intercambiables aportan el mecanismo / (b) ligar el runtime de actores a un único executor o runtime
+- **Recomendación:** (a). El executor nativo es la implementación inicial; dispatchers distintos pueden usar executors distintos; selección por configuración o inyección al construir, sin reemplazo en caliente; reutilizar las interfaces existentes; Pekko First y Q-X-8; un executor nuevo demuestra equivalencia semántica antes de adoptarse; Tokio, la propiedad del runtime async y el rendimiento esperan evidencia (ADX-001); M1 no depende de un segundo executor. No autoriza cambios de runtime.
+- **Filas afectadas:** ninguna fila del inventario (arquitectura de ejecución)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Se ratifica (a). Rakka conserva la semántica de ejecución de actores; los executors intercambiables aportan el mecanismo. Se mantiene el executor nativo; Tokio u otros podrán incorporarse después sin cambiar los contratos de actor de los consumidores ni bloquear M1. Selección por configuración o inyección al construir; sin reemplazo en caliente. Ver issue #753. (Owner (instrucción en la sesión), 2026-12-17)
 
