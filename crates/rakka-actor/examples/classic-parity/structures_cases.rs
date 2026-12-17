@@ -2444,4 +2444,78 @@ mod tests {
             offered_to_full_queue_outcome(|queue| queue.offer_timeout(item("c"), Duration::MAX));
         assert_eq!(outcome, "later=t content=[c]");
     }
+
+    /// The panic hook is shared by every test of the process, so a test that looks at it runs itself again alone:
+    /// `true` in that process, which makes the checks. The parent only reports what the child printed.
+    fn in_own_process(test: &str) -> bool {
+        const CHILD: &str = "RAKKA_STRUCTURES_HOOK_CHILD";
+        if std::env::var_os(CHILD).is_some() {
+            return true;
+        }
+        let module = module_path!().split_once("::").map_or("", |(_, path)| path);
+        let child = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", &format!("{module}::{test}")])
+            .env(CHILD, "1")
+            .output()
+            .unwrap();
+        let report = String::from_utf8_lossy(&child.stdout);
+        assert!(
+            child.status.success() && report.contains("1 passed"),
+            "the checks failed in the child process:\n{report}\n{}",
+            String::from_utf8_lossy(&child.stderr)
+        );
+        false
+    }
+
+    /// How many times the panic hook ran during `action`. The default hook is back afterwards, so a failed
+    /// assertion of the caller still reports itself.
+    fn panic_hook_runs_during(action: impl FnOnce()) -> usize {
+        let runs = Arc::new(AtomicUsize::new(0));
+        let counted = runs.clone();
+        panic::set_hook(Box::new(move |_| {
+            counted.fetch_add(1, Ordering::SeqCst);
+        }));
+        action();
+        drop(panic::take_hook());
+        runs.load(Ordering::SeqCst)
+    }
+
+    #[test]
+    fn the_expected_panic_of_a_switch_action_does_not_run_the_panic_hook() {
+        let name = "the_expected_panic_of_a_switch_action_does_not_run_the_panic_hook";
+        if !in_own_process(name) {
+            return;
+        }
+        let mut interpreter = SwitchInterp::default();
+        let mut shown = String::new();
+        let hook_runs = panic_hook_runs_during(|| shown = run_script(&mut interpreter, "onX"));
+        assert_eq!(shown, "threw:boom");
+        assert_eq!(hook_runs, 0, "the panic of the action reached the hook");
+    }
+
+    #[test]
+    fn cases_evaluated_in_parallel_leave_the_panic_hook_in_place() {
+        let name = "cases_evaluated_in_parallel_leave_the_panic_hook_in_place";
+        if !in_own_process(name) {
+            return;
+        }
+        let id = "SC-03 an exception in the action reverts the switch";
+        let start_together = Barrier::new(2);
+        let hook_runs = panic_hook_runs_during(|| {
+            thread::scope(|scope| {
+                for _ in 0..2 {
+                    scope.spawn(|| {
+                        for _ in 0..200 {
+                            start_together.wait();
+                            cases_for(Some(id));
+                        }
+                    });
+                }
+            });
+            let _ = panic::catch_unwind(|| {
+                panic!("a panic that belongs to no case");
+            });
+        });
+        assert_eq!(hook_runs, 1, "the hook of the process was replaced or lost");
+    }
 }
