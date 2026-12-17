@@ -120,6 +120,50 @@ class CheckBilingualTest(unittest.TestCase):
             self.edit(f"docs/{locale}/page.md", "Q-X-8", "Q-X-999")
         self.assertReports("Unknown decision")
 
+    def append(self, path, text):
+        for locale in ("en", "es"):
+            target = self.repo / f"docs/{locale}/{path}"
+            self.write(target, target.read_text(encoding="utf-8") + text)
+
+    def test_locale_and_output_outside_meta_are_compared(self):
+        ignored = []
+        for field in ("locale", "output"):
+            changed = model("es", "Actores")
+            changed["connections"][0][field] = "x"
+            self.write(self.model_path("es"), json.dumps(changed))
+            if not any("Model mismatch" in e for e in check(self.repo)):
+                ignored.append(field)
+        self.assertEqual([], ignored)
+
+    def test_unregistered_decision_in_a_model(self):
+        for locale in ("en", "es"):
+            self.edit(self.model_path(locale), '"sublabel": "M1"', '"sublabel": "M1 Q-X-999"')
+        self.assertReports("Unknown decision")
+
+    def test_nested_list_depth_differs(self):
+        self.edit("docs/en/page.md", "| M2 | x |\n", "| M2 | x |\n\n- a\n  - b\n    - c\n")
+        self.edit("docs/es/page.md", "| M2 | x |\n", "| M2 | x |\n\n- a\n  - b\n  - c\n")
+        self.assertReports("Structure mismatch")
+
+    def test_translation_drops_an_alternative_list_marker(self):
+        ignored = []
+        for marker in ("*", "+"):
+            self.write("docs/en/peer.md", f"# Peer\n\n{marker} x\n")
+            self.write("docs/es/peer.md", "# Peer\n\nx\n")
+            if not any("Structure mismatch" in e for e in check(self.repo)):
+                ignored.append(marker)
+        self.assertEqual([], ignored)
+
+    def test_links_with_titles_and_angle_brackets_are_validated(self):
+        self.append("page.md", '\n[a](missing.md "T") [b](<peer.md>) [c](<missing page.md>)\n')
+        broken = [e for e in check(self.repo) if e.startswith("Broken link")]
+        self.assertEqual(4, len(broken), broken)
+        self.assertFalse([e for e in broken if "peer.md" in e])
+
+    def test_broken_reference_definition(self):
+        self.append("page.md", "\n[a][ref]\n\n[ref]: missing.md\n")
+        self.assertReports("Broken link")
+
 
 PAIRS = ["vision/vision.md", "architecture/principles.md",
          "architecture/documentation.md", "architecture/migration.md"]
@@ -190,6 +234,13 @@ class PartialAndStrictTest(unittest.TestCase):
                 self.setUp()
                 self.remove(f"docs/en/{name}", f"docs/es/{name}")
                 self.assertRun(["--strict"], 1, f"docs/en/{name}", f"docs/es/{name}")
+
+    def test_strict_names_missing_directories_without_empty_pair_lists(self):
+        self.remove("docs/en", "docs/es", MODELS)
+        errors = check(self.repo, strict=True)
+        self.assertFalse([e for e in errors if e.endswith(": []")], errors)
+        for folder in ("docs/en", "docs/es", f"{MODELS}/en", f"{MODELS}/es"):
+            self.assertIn(f"Missing directory: {self.repo / folder}", errors)
 
 
 if __name__ == "__main__":
