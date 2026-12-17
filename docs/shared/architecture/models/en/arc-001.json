@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "ARC-001 — Rakka: proposed target architecture",
+    "locale": "en",
+    "output": "docs/shared/architecture/generated/en/arc-001.html",
+    "quality_profile": "showcase"
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "app",
+      "type": "external",
+      "label": "Syntegrity",
+      "sublabel": "Application"
+    },
+    {
+      "id": "typed",
+      "type": "backend",
+      "label": "Typed actors",
+      "sublabel": "M1 · required"
+    },
+    {
+      "id": "kernel",
+      "type": "backend",
+      "label": "Classic kernel",
+      "sublabel": "Existing foundation"
+    },
+    {
+      "id": "durability",
+      "type": "backend",
+      "label": "Persistence / CQRS",
+      "sublabel": "M1 · proposed"
+    },
+    {
+      "id": "store",
+      "type": "database",
+      "label": "Durable storage",
+      "sublabel": "Undecided"
+    },
+    {
+      "id": "workflow",
+      "type": "backend",
+      "label": "Workflows / Agents",
+      "sublabel": "M4 · future"
+    },
+    {
+      "id": "tokio",
+      "type": "backend",
+      "label": "Tokio",
+      "sublabel": "Async candidate"
+    }
+  ],
+  "connections": [
+    {
+      "id": "app-typed",
+      "from": "app",
+      "to": "typed",
+      "label": "Uses"
+    },
+    {
+      "id": "typed-kernel",
+      "from": "typed",
+      "to": "kernel",
+      "label": "Reuses"
+    },
+    {
+      "id": "typed-durability",
+      "from": "typed",
+      "to": "durability",
+      "label": "Proposed integration"
+    },
+    {
+      "id": "durability-store",
+      "from": "durability",
+      "to": "store",
+      "label": "Proposed persistence"
+    },
+    {
+      "id": "workflow-durability",
+      "from": "workflow",
+      "to": "durability",
+      "label": "Boundary TBD"
+    },
+    {
+      "id": "durability-tokio",
+      "from": "durability",
+      "to": "tokio",
+      "label": "I/O candidate"
+    }
+  ]
+}
