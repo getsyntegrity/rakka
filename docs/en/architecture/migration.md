@@ -12,7 +12,8 @@ Counts are tracked files at commit `636134eee1dff9a25a67a9f37ce29c2464ae8354`. R
 | `docs/inventory/pekko-2.0.0-reanchor.md`, `docs/inventory/README.md` | 2 | Hand-written reference | Wave 2 |
 | `docs/decisions.md`, `docs/progress.md`, `docs/implementation-order.md`, `docs/inventory/actor-classic.md`, `docs/inventory/actor-typed.md` | 5 | Generated or checked by `tools/package` | Wave 3 |
 | `docs/inventory/contracts/`, `docs/superpowers/` | 66 | Contracts, plans and generated specs | Wave 3 |
-| `docs/unit-plan.md`, `docs/unit-decisions.md`, `docs/cycles.md`, `docs/owner-batch-01.md`, `docs/owner-batch-02.md`, `docs/owner-decision-package.md`, `docs/proposals/`, `docs/research/` | 20 | Working records | Translate only when next modified |
+| `docs/unit-plan.md`, `docs/unit-decisions.md`, `docs/cycles.md`, `docs/owner-batch-02.md`, `docs/owner-decision-package.md`, `docs/research/` | 9 | Working records | Translate only when next modified |
+| `docsold/owner-batch-01.md`, `docsold/proposals/` | 11 | Historical records | Moved by DOC-000.S1; never edited or translated |
 | `docs/evidence/`, `odd/`, `rust/` | 15804 | Historical evidence | Single source, never translated |
 | `docs/legal/` | 8 | Provenance, cited by crate headers | Stays |
 | `docs/decisions/`, `docs/contract-map.tsv`, `docs/unit-rows.tsv`, `docs/inventory/actor-classic.tsv`, `docs/inventory/actor-typed.tsv`, `docs/inventory/compared-areas.txt` | 9 | Machine-readable data | Single source, never translated |
