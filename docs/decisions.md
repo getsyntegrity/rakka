@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 376 decisiones: 0 bloqueantes, 208 propuestas, 113 aceptadas, 51 aceptadas con cambios, 4 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 382 decisiones: 0 bloqueantes, 208 propuestas, 116 aceptadas, 54 aceptadas con cambios, 4 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -2841,6 +2841,17 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Origen:** classic-dispatch
 - **Respuesta del Owner:** Texto del Owner (copia literal): «Decisiones Owner PR-02a: D1 AUTORIZADA; D2 AUTORIZADA; D3 PENDIENTE. Continuemos con el primer RED autorizado.» Alcance de D1: "the necessary Envelope API change to preserve intrinsic envelope identity". (Owner (instrucción en la sesión), 2026-12-15)
 
+### Q-MBX-24 — Stash con errores tipados y sin envelope nulo
+
+- **Estado:** aceptada
+- **Evidencia:** docs/en|es/adr/0002-native-failure-model.md; upstream/pekko actor/src/main/scala/org/apache/pekko/actor/Stash.scala:181-186,244-251 y ActorCell.scala:450,578,738; worktree rakka-wt-mbx-016-stash-core en 5fa182bf (decisión anterior del Stash registrada en 34b29082)
+- **Alternativas:** (a) ActorContext::stash devuelve Result<(), StashError> con NoCurrentMessage y AlreadyStashed, StashError no es exhaustivo, unstash_all no devuelve error sobre un deque no acotado y no se modela el envelope nulo; mb-0054 se graba en la JVM y queda como diferencia autorizada / (b) igual, con un tipo de contexto que sólo existe dentro de receive / (c) conservar throw y Option<Envelope>
+- **Recomendación:** (a). Sustituye la parte (a) de Q-MBX-23 y la elección de Option<Envelope> en la sesión; conserva su parte (b), el texto del envelope. (b) cambia 320 firmas e impide apartar el mensaje fallido desde preRestart, que Pekko permite. El worktree y su evidencia no se tocan. Q-MBX-23 existe sólo en la rama preservada slice/mbx-016-stash-core: antes de reanudar Stash es obligatorio registrarla en la rama de integración con (a) sustituida y (b) vigente.
+- **Filas afectadas:** AC-MBX-016; AC-MBX-017
+- **Unidades afectadas:** MBX
+- **Origen:** classic-dispatch
+- **Respuesta del Owner:** Se aprueba (a). «Approve the explicit null-envelope divergence under Q-MBX-24.» «Preserve all original JVM oracle recordings.» «Resume functional Stash development immediately after NF-2 is integrated and its prerequisites are satisfied.» Registrada en representación del Owner por su autorización expresa. (Owner (instrucción en la sesión), 2026-12-18)
+
 ### Q-PATH-1 — Cómo ordenar listas de Address con un comparador que no es orden total
 
 - **Estado:** aceptada
@@ -3973,4 +3984,59 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Unidades afectadas:** todas
 - **Origen:** classic-foundation
 - **Respuesta del Owner:** Se ratifica (a). Los movimientos puros con blob y modo idénticos (R100) cuentan cero líneas efectivas. Se mantiene el límite de 400 líneas y se informan los conteos raw y rename-aware. (Owner (instrucción en la sesión), 2026-12-17)
+
+### Q-X-58 — Canal de los fallos recuperables: Result en los callbacks del actor
+
+- **Estado:** aceptada
+- **Evidencia:** docs/en|es/adr/0002-native-failure-model.md; crates/rakka-actor/src/actor/props.rs:54-142, actor/cell.rs:885-958, actor/fault.rs:620; upstream/pekko actor/src/main/scala/org/apache/pekko/actor/dungeon/FaultHandling.scala:212-245; Q-X-5; Q-X-11; Q-CELL-9
+- **Alternativas:** (a) receive devuelve Result<Handled, Failure> y los behaviors, unhandled, los hooks de ciclo de vida, SupervisorHooks y Props::try_new devuelven Result<_, Failure>; Handled::Yes y Handled::No sustituyen al bool; catch_unwind queda como frontera de aislamiento y throw sale de los caminos recuperables de producción / (b) conservar el desenrollado como canal / (c) Result conservando bool como valor de éxito
+- **Recomendación:** (a). Handled evita invertir el sentido de un bool y lleva must_use; su coste es nulo porque la firma cambia igual. La semántica de supervisión no cambia.
+- **Filas afectadas:** ninguna fila cambia de estado (arquitectura)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Se aprueba (a). «Owner approves Q-X-58 through Q-X-62 and Q-MBX-24, with Panic → Restart as the default supervision directive.» «Preserve existing NonFatal behavior, supervision guarantees, lifecycle semantics and cause-chain safety.» No autoriza todavía implementación de producción. Registrada en representación del Owner por su autorización expresa. (Owner (instrucción en la sesión), 2026-12-18)
+
+### Q-X-59 — Representación de un fallo: Failure y FailureKind
+
+- **Estado:** aceptada con cambios
+- **Evidencia:** docs/en|es/adr/0002-native-failure-model.md; prototipo de sólo compilación en rakka-pending-2026-12-18/str-003-native-failure/prototype (prototype-check.log); crates/rakka-actor/src/actor/fault.rs:86,189-215,383-385,506-560, actor/cell.rs:115-127,203-215,1164-1179; upstream/pekko actor/src/main/scala/org/apache/pekko/actor/Actor.scala:225-236; Q-CELL-6; Q-SUP-1; Q-SUP-6; Q-SUP-7; Q-DW-5
+- **Alternativas:** (a) Failure clonable de una palabra que no implementa Error, con From genérico para errores del usuario, as_error, downcast_ref, is_same, severe y from_boxed, más FailureKind no exhaustivo (Recoverable, Severe, Panic, Killed, DeathPact, Initialization con fase, causa, fallo original y, en PreRestart, el tipo del mensaje en proceso); diagnóstico nativo sin texto estable / (b) Failure que implementa Error y sin From genérico / (c) tipo de error asociado en Actor
+- **Recomendación:** (a). (b) obliga a map_err para errores de otros crates y (c) impide guardar un dyn Actor. Sustituye en parte la forma pública de Q-SUP-7; conserva la clasificación de Q-SUP-1 y los datos de Q-DW-5. No hay kind nativo para lo que NonFatal rechaza (Q-SUP-6). [Corrección 2026-12-18 tras la revisión independiente] PreRestart lleva message: Option<MessageType>, el TypeId del mensaje y no el mensaje: es lo mínimo que necesitan las ocho grabaciones cuyo texto nombra su clase o None. Q-SUP-10 (conservar el mensaje completo) sigue propuesta y no se responde aquí. El prototipo es anterior a este campo. Un panic conserva sólo su texto, como hoy.
+- **Filas afectadas:** ninguna fila cambia de estado (arquitectura)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Se aprueba (a) con condiciones. «The native Failure API must not expose JVM exception names as the application programming model.» «Long cause-chain destruction safety must be demonstrated through runtime tests, not merely compile-only prototypes.» Registrada en representación del Owner por su autorización expresa. (Owner (instrucción en la sesión), 2026-12-18)
+
+### Q-X-60 — Directiva por defecto de FailureKind::Panic
+
+- **Estado:** aceptada
+- **Evidencia:** docs/en|es/adr/0002-native-failure-model.md; crates/rakka-actor/tests/classic_throwable_classification.rs:133 (un panic reinicia hoy) y :156 (un Error que escala por /user termina el sistema); Q-SUP-1; Q-X-5; upstream/pekko actor/src/main/scala/org/apache/pekko/actor/FaultHandling.scala:218-223 y ActorRefProvider.scala:525-529
+- **Alternativas:** (a) Escalate: un panic equivale a un Error; un panic en un actor de nivel superior con las estrategias por defecto termina el sistema; cambia la conducta actual / (b) Restart: un panic equivale a una RuntimeException; conserva la conducta actual; una estrategia propia puede escalar con kind()
+- **Recomendación:** (b), recomendada por el análisis; la dirección inicial del Owner era (a), sujeta a su ratificación explícita. Los panics habituales de Rust (índice, aritmética, valor ausente) son RuntimeException en Pekko y reinician, y (a) deja que el defecto de un actor termine el sistema, contra el aislamiento que motivó Q-X-5.
+- **Filas afectadas:** AC-SUP-004
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Se aprueba (b), Restart. «Owner approves Q-X-58 through Q-X-62 and Q-MBX-24, with Panic → Restart as the default supervision directive.» Registrada en representación del Owner por su autorización expresa. (Owner (instrucción en la sesión), 2026-12-18)
+
+### Q-X-61 — Throwable como infraestructura interna y acceso del arnés a la vista JVM
+
+- **Estado:** aceptada con cambios
+- **Evidencia:** docs/en|es/adr/0002-native-failure-model.md; crates/rakka-actor/Cargo.toml; tools/parity/replay.py:15; prototipo (n8: una aplicación no ve la vista en el build por defecto); Q-X-12; Q-X-46; Q-SUP-7
+- **Alternativas:** (a) módulo privado siempre compilado, reexportado sólo con la feature privada __jvm-compat, que los tests y ejemplos activan con una dev-dependency de rakka-actor sobre sí mismo; un único cfg y ninguna conducta condicionada / (b) módulo público con doc(hidden) / (c) crate aparte de compatibilidad
+- **Recomendación:** (a). Autoriza sólo ese cambio de Cargo.toml. (b) sigue siendo API alcanzable por una aplicación en el build por defecto; (c) necesita abrir las partes internas. Los comandos de tests, cobertura y replay no cambian. [Corrección 2026-12-18 tras la revisión independiente] Con (a) una dependencia que active la feature explícitamente sí ve la vista, sin soporte. Faltan por demostrar, en el slice que la añada, que no cambia la conducta (los mismos escenarios con ella y sin ella) y que cargo llvm-cov funciona con la dev-dependency. Throwable sigue público mientras una firma pública lo nombre y deja de serlo al eliminar el trait antiguo (Q-X-62).
+- **Filas afectadas:** ninguna fila cambia de estado (arquitectura)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Se aprueba (a) con condiciones. «Approve the narrowly scoped compatibility feature and dev-dependency described in Q-X-61.» «The compatibility feature must not change runtime behavior.» Registrada en representación del Owner por su autorización expresa. (Owner (instrucción en la sesión), 2026-12-18)
+
+### Q-X-62 — Transición temporal al modelo nativo y criterio de salida obligatorio
+
+- **Estado:** aceptada con cambios
+- **Evidencia:** docs/en|es/architecture/failure-migration.md; docs/en|es/adr/0002-native-failure-model.md; prototipo (puente genérico, n6 y n7); Q-X-52; Q-X-37
+- **Alternativas:** (a) trait nativo en actor::Actor y trait antiguo en su ruta actual, adaptado por una única implementación genérica; cada actor se toca una vez; NF-20 elimina el trait antiguo antes del primer slice de supervisión de Typed, del cierre de M1 y de cualquier release / (b) métodos try_* temporales en el mismo trait, con un segundo pase de renombrado / (c) cambio rompedor directo
+- **Recomendación:** (a). (b) toca dos veces 626 métodos; (c) no cabe en 400 líneas y Q-X-52 no admite excepciones. 20 slices y unas 5750 líneas estimadas, no 8 a 12. El plan llega en el segundo PR documental de STR-003, obligatorio, inmediato al primero y previo a todo slice de implementación.
+- **Filas afectadas:** ninguna fila cambia de estado (arquitectura)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Se aprueba (a) con condiciones. «Approve the temporary dual-trait migration strategy, with mandatory elimination of the legacy trait.» «Approve the proposed 20-slice migration plan as a planning baseline, subject to measured slice sizes.» «The legacy Actor model must be removed before the first Typed supervision slice, M1 completion or any release, whichever occurs first.» Registrada en representación del Owner por su autorización expresa. (Owner (instrucción en la sesión), 2026-12-18)
 
