@@ -166,12 +166,12 @@ impl Actor for Boss {
 struct SenderSeen(Sender<String>);
 
 impl SupervisorHooks for SenderSeen {
-    fn decide(&self, context: &mut ActorContext, cause: &Failure) -> Directive {
+    fn decide(&self, context: &mut ActorContext, cause: &Failure) -> Result<Directive, Failure> {
         let sender = name_of(&context.sender());
         let _ = self
             .0
             .send(format!("decide {sender} {}", Jvm::of(cause).class()));
-        Directive::Stop
+        Ok(Directive::Stop)
     }
     fn process_failure(
         &self,
@@ -181,8 +181,9 @@ impl SupervisorHooks for SenderSeen {
         _: &Failure,
         _: &ChildRestartStats,
         _: &SupervisedChildren,
-    ) {
+    ) -> Result<(), Failure> {
         context.stop(child);
+        Ok(())
     }
 }
 
@@ -215,10 +216,10 @@ impl Scenario {
 }
 
 impl SupervisorHooks for Scenario {
-    fn decide(&self, context: &mut ActorContext, cause: &Failure) -> Directive {
+    fn decide(&self, context: &mut ActorContext, cause: &Failure) -> Result<Directive, Failure> {
         match (self.name, Jvm::of(cause).message()) {
-            ("escalate", Some("resume")) => Directive::Resume,
-            ("escalate", Some("escalate")) => Directive::Escalate,
+            ("escalate", Some("resume")) => Ok(Directive::Resume),
+            ("escalate", Some("escalate")) => Ok(Directive::Escalate),
             _ => self.inner.decide(context, cause),
         }
     }
@@ -230,7 +231,7 @@ impl SupervisorHooks for Scenario {
         cause: &Failure,
         stats: &ChildRestartStats,
         children: &SupervisedChildren,
-    ) -> bool {
+    ) -> Result<bool, Failure> {
         match self.name {
             "order" => self.event(format!(
                 "handle {} {}",
@@ -239,7 +240,7 @@ impl SupervisorHooks for Scenario {
             )),
             "escalate" if Jvm::of(cause).message() == Some("manual") => {
                 resume_child(child, cause);
-                return true;
+                return Ok(true);
             }
             _ => {}
         }
@@ -252,10 +253,11 @@ impl SupervisorHooks for Scenario {
         child: &ActorRef,
         _: &Failure,
         decision: Directive,
-    ) {
+    ) -> Result<(), Failure> {
         if self.name == "order" {
             self.event(format!("log {} {decision:?}", name_of(child)));
         }
+        Ok(())
     }
 
     fn process_failure(
@@ -266,21 +268,22 @@ impl SupervisorHooks for Scenario {
         cause: &Failure,
         stats: &ChildRestartStats,
         children: &SupervisedChildren,
-    ) {
+    ) -> Result<(), Failure> {
         if self.name == "order" {
             let (child_name, all) = (name_of(child), children.stats().len());
             self.event(format!("process {child_name} restart={restart} of {all}"));
             self.inner
-                .process_failure(context, restart, child, cause, stats, children);
+                .process_failure(context, restart, child, cause, stats, children)?;
             self.event(format!("counted {}", stats.max_nr_of_retries_count()));
-            return;
+            return Ok(());
         }
         if Jvm::of(cause).message() == Some("hook") {
-            throw(Throwable::illegal_state("process_failure failed"));
+            return Err(Throwable::illegal_state("process_failure failed").into());
         }
         for each in children.stats() {
             restart_child(each.child(), cause, each.child() != child);
         }
+        Ok(())
     }
 }
 

@@ -24,14 +24,14 @@ use rakka_actor::dispatch::Terminated;
 struct SenderSeen(Events);
 
 impl SupervisorHooks for SenderSeen {
-    fn decide(&self, context: &mut ActorContext, cause: &Failure) -> Directive {
+    fn decide(&self, context: &mut ActorContext, cause: &Failure) -> Result<Directive, Failure> {
         let seen = format!(
             "decide {} {}",
             name(&context.sender()),
             Jvm::of(cause).class()
         );
         self.0.send(seen).unwrap();
-        Directive::Stop
+        Ok(Directive::Stop)
     }
     fn process_failure(
         &self,
@@ -41,8 +41,9 @@ impl SupervisorHooks for SenderSeen {
         _: &Failure,
         _: &ChildRestartStats,
         _: &SupervisedChildren,
-    ) {
+    ) -> Result<(), Failure> {
         context.stop(child);
+        Ok(())
     }
 }
 
@@ -67,7 +68,7 @@ struct Observed {
 }
 
 impl SupervisorHooks for Observed {
-    fn decide(&self, context: &mut ActorContext, cause: &Failure) -> Directive {
+    fn decide(&self, context: &mut ActorContext, cause: &Failure) -> Result<Directive, Failure> {
         self.inner.decide(context, cause)
     }
     fn process_failure(
@@ -78,14 +79,15 @@ impl SupervisorHooks for Observed {
         cause: &Failure,
         stats: &ChildRestartStats,
         children: &SupervisedChildren,
-    ) {
+    ) -> Result<(), Failure> {
         let all = children.stats().len();
         let call = format!("process {} restart={restart} of {all}", name(child));
         self.events.send(call).unwrap();
         self.inner
-            .process_failure(context, restart, child, cause, stats, children);
+            .process_failure(context, restart, child, cause, stats, children)?;
         let counted = stats.max_nr_of_retries_count();
         self.events.send(format!("counted {counted}")).unwrap();
+        Ok(())
     }
     fn handle_failure(
         &self,
@@ -94,7 +96,7 @@ impl SupervisorHooks for Observed {
         cause: &Failure,
         stats: &ChildRestartStats,
         children: &SupervisedChildren,
-    ) -> bool {
+    ) -> Result<bool, Failure> {
         let call = format!("handle {} {}", name(child), Jvm::of(cause).class());
         self.events.send(call).unwrap();
         rakka_actor::actor::supervision::default_handle_failure(
@@ -107,9 +109,10 @@ impl SupervisorHooks for Observed {
         child: &ActorRef,
         _: &Failure,
         decision: Directive,
-    ) {
+    ) -> Result<(), Failure> {
         let call = format!("log {} {decision:?}", name(child));
         self.events.send(call).unwrap();
+        Ok(())
     }
 }
 
@@ -172,7 +175,7 @@ impl Actor for Monitor {
 struct TellsFailures(Events);
 
 impl SupervisorHooks for TellsFailures {
-    fn decide(&self, context: &mut ActorContext, cause: &Failure) -> Directive {
+    fn decide(&self, context: &mut ActorContext, cause: &Failure) -> Result<Directive, Failure> {
         OneForOneStrategy::default_strategy().decide(context, cause)
     }
     fn process_failure(
@@ -183,9 +186,10 @@ impl SupervisorHooks for TellsFailures {
         cause: &Failure,
         stats: &ChildRestartStats,
         children: &SupervisedChildren,
-    ) {
+    ) -> Result<(), Failure> {
         OneForOneStrategy::default_strategy()
-            .process_failure(context, restart, child, cause, stats, children);
+            .process_failure(context, restart, child, cause, stats, children)?;
+        Ok(())
     }
     fn handle_failure(
         &self,
@@ -194,7 +198,7 @@ impl SupervisorHooks for TellsFailures {
         cause: &Failure,
         stats: &ChildRestartStats,
         children: &SupervisedChildren,
-    ) -> bool {
+    ) -> Result<bool, Failure> {
         let dead = Jvm::of(cause).dead().map(name);
         let event = format!("failed {} {} {dead:?}", name(child), Jvm::of(cause).class());
         self.0.send(event).unwrap();

@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
-use rakka_actor::actor::fault::{Throwable, throw};
+use rakka_actor::actor::fault::Throwable;
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Kill, Props};
 use rakka_actor::actor::supervision::{
     ChildRestartStats, Directive, OneForOneStrategy, SupervisedChildren, SupervisorHooks,
@@ -51,7 +51,7 @@ impl Scenario {
 }
 
 impl SupervisorHooks for Scenario {
-    fn decide(&self, context: &mut ActorContext, cause: &Failure) -> Directive {
+    fn decide(&self, context: &mut ActorContext, cause: &Failure) -> Result<Directive, Failure> {
         if self.name.starts_with("restart-")
             && Jvm::of(cause).class() != "java.lang.IllegalStateException"
         {
@@ -61,9 +61,9 @@ impl SupervisorHooks for Scenario {
             let resumed =
                 self.name == "restart-then-resume" && cause.is_a("java.lang.AssertionError");
             return if resumed {
-                Directive::Resume
+                Ok(Directive::Resume)
             } else {
-                Directive::Stop
+                Ok(Directive::Stop)
             };
         }
         self.inner.decide(context, cause)
@@ -77,15 +77,16 @@ impl SupervisorHooks for Scenario {
         cause: &Failure,
         stats: &ChildRestartStats,
         children: &SupervisedChildren,
-    ) {
+    ) -> Result<(), Failure> {
         match context.child("b") {
             Some(sibling) if restart && self.name.starts_with("restart-") => {
                 restart_child(&sibling, cause, false);
             }
             _ => self
                 .inner
-                .process_failure(context, restart, child, cause, stats, children),
+                .process_failure(context, restart, child, cause, stats, children)?,
         }
+        Ok(())
     }
 
     fn handle_failure(
@@ -95,7 +96,7 @@ impl SupervisorHooks for Scenario {
         cause: &Failure,
         stats: &ChildRestartStats,
         children: &SupervisedChildren,
-    ) -> bool {
+    ) -> Result<bool, Failure> {
         if self.name == "death-pact" {
             let dead = Jvm::of(cause).dead().map(name_of);
             let child = name_of(child);
@@ -112,12 +113,12 @@ impl SupervisorHooks for Scenario {
         context: &mut ActorContext,
         child: &ActorRef,
         children: &SupervisedChildren,
-    ) {
+    ) -> Result<(), Failure> {
         let left = children.refs().len();
         match self.name {
             "similar-kid" => {
                 let kid = context.actor_of_named(Props::new(|| Idle), &name_of(child));
-                let kid = kid.unwrap_or_else(|e| throw(Throwable::illegal_state(e.message())));
+                let kid = kid.map_err(|e| Throwable::illegal_state(e.message()))?;
                 let green = kid != *child && kid.path() == child.path();
                 self.event(format!("similar kid green={green} left={left}"));
             }
@@ -129,6 +130,7 @@ impl SupervisorHooks for Scenario {
             }
             _ => {}
         }
+        Ok(())
     }
 }
 

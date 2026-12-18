@@ -1185,13 +1185,14 @@ impl ActorCell {
         }
     }
 
-    /// Runs a hook of a strategy with the context of this actor. `Err` is what it threw.
+    /// Runs a hook of a strategy with the context of this actor. `Err` is what it returned, or its panic.
     fn run_hook<T>(
         self: &Arc<Self>,
-        hook: impl FnOnce(&mut ActorContext) -> T,
+        hook: impl FnOnce(&mut ActorContext) -> Result<T, Failure>,
     ) -> Result<T, Failure> {
         // AssertUnwindSafe: no lock of the cell is held, and what the hook did through the context stays done, as in Pekko
-        catch_unwind(AssertUnwindSafe(|| hook(&mut ActorContext { cell: self }))).map_err(caught)
+        catch_unwind(AssertUnwindSafe(|| hook(&mut ActorContext { cell: self })))
+            .unwrap_or_else(|panic| Err(caught(panic)))
     }
 
     fn supervised_children(self: &Arc<Self>) -> SupervisedChildren {
@@ -1862,7 +1863,7 @@ impl ActorCell {
             strategy.and_then(|strategy| {
                 let told = self.run_hook(|context| {
                     let hooks = strategy.hooks();
-                    hooks.handle_child_terminated(context, child, &children);
+                    hooks.handle_child_terminated(context, child, &children)
                 });
                 drop_guarded(strategy);
                 told

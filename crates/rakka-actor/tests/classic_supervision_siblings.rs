@@ -110,8 +110,8 @@ fn a_healthy_sibling_is_suspended_before_it_is_restarted() {
 struct ReportsOrder(Sender<Vec<String>>);
 
 impl SupervisorHooks for ReportsOrder {
-    fn decide(&self, _: &mut ActorContext, _: &Failure) -> Directive {
-        Directive::Restart
+    fn decide(&self, _: &mut ActorContext, _: &Failure) -> Result<Directive, Failure> {
+        Ok(Directive::Restart)
     }
     fn process_failure(
         &self,
@@ -121,7 +121,7 @@ impl SupervisorHooks for ReportsOrder {
         _: &Failure,
         _: &ChildRestartStats,
         children: &SupervisedChildren,
-    ) {
+    ) -> Result<(), Failure> {
         let names = |actors: Vec<ActorRef>| {
             let name = |actor: &ActorRef| actor.path().name().to_owned();
             actors.iter().map(name).collect::<Vec<_>>()
@@ -130,6 +130,7 @@ impl SupervisorHooks for ReportsOrder {
         let of_stats = of_stats.iter().map(|stats| stats.child().clone());
         self.0.send(names(children.refs())).unwrap();
         self.0.send(names(of_stats.collect())).unwrap();
+        Ok(())
     }
 }
 

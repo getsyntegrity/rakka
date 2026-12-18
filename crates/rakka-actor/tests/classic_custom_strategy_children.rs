@@ -18,7 +18,7 @@ use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
-use rakka_actor::actor::fault::{Throwable, throw};
+use rakka_actor::actor::fault::Throwable;
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
 use rakka_actor::actor::supervision::{
     ChildRestartStats, Directive, OneForOneStrategy, SupervisedChildren, SupervisorHooks,
@@ -30,7 +30,7 @@ use rakka_actor::event::{Channel, ErrorEvent, WarningEvent};
 struct SimilarKid(Events);
 
 impl SupervisorHooks for SimilarKid {
-    fn decide(&self, context: &mut ActorContext, cause: &Failure) -> Directive {
+    fn decide(&self, context: &mut ActorContext, cause: &Failure) -> Result<Directive, Failure> {
         OneForOneStrategy::default_strategy().decide(context, cause)
     }
     fn handle_child_terminated(
@@ -38,7 +38,7 @@ impl SupervisorHooks for SimilarKid {
         context: &mut ActorContext,
         child: &ActorRef,
         children: &SupervisedChildren,
-    ) {
+    ) -> Result<(), Failure> {
         let left = children.refs().len();
         match context.actor_of_named(Props::new(|| Idle), &name(child)) {
             Ok(kid) => {
@@ -46,8 +46,9 @@ impl SupervisorHooks for SimilarKid {
                 let event = format!("similar kid green={green} left={left}");
                 self.0.send(event).unwrap();
             }
-            Err(refused) => throw(Throwable::illegal_state(refused.message())),
+            Err(refused) => return Err(Throwable::illegal_state(refused.message()).into()),
         }
+        Ok(())
     }
     fn process_failure(
         &self,
@@ -57,7 +58,8 @@ impl SupervisorHooks for SimilarKid {
         _: &Failure,
         _: &ChildRestartStats,
         _: &SupervisedChildren,
-    ) {
+    ) -> Result<(), Failure> {
+        Ok(())
     }
 }
 
@@ -119,11 +121,11 @@ fn handle_child_terminated_can_create_a_child_and_what_it_throws_is_reported() {
 struct RestartsEveryone;
 
 impl SupervisorHooks for RestartsEveryone {
-    fn decide(&self, _: &mut ActorContext, cause: &Failure) -> Directive {
+    fn decide(&self, _: &mut ActorContext, cause: &Failure) -> Result<Directive, Failure> {
         match Jvm::of(cause).message() {
-            Some("resume") => Directive::Resume,
-            Some("escalate") => Directive::Escalate,
-            _ => Directive::Restart,
+            Some("resume") => Ok(Directive::Resume),
+            Some("escalate") => Ok(Directive::Escalate),
+            _ => Ok(Directive::Restart),
         }
     }
     fn process_failure(
@@ -134,13 +136,14 @@ impl SupervisorHooks for RestartsEveryone {
         cause: &Failure,
         _: &ChildRestartStats,
         children: &SupervisedChildren,
-    ) {
+    ) -> Result<(), Failure> {
         if Jvm::of(cause).message() == Some("hook") {
-            throw(Throwable::illegal_state("process_failure failed"));
+            return Err(Throwable::illegal_state("process_failure failed").into());
         }
         for stats in children.stats() {
             restart_child(stats.child(), cause, stats.child() != child);
         }
+        Ok(())
     }
     fn handle_failure(
         &self,
@@ -149,10 +152,10 @@ impl SupervisorHooks for RestartsEveryone {
         cause: &Failure,
         stats: &ChildRestartStats,
         children: &SupervisedChildren,
-    ) -> bool {
+    ) -> Result<bool, Failure> {
         if Jvm::of(cause).message() == Some("manual") {
             resume_child(child, cause);
-            return true;
+            return Ok(true);
         }
         rakka_actor::actor::supervision::default_handle_failure(
             self, context, child, cause, stats, children,
@@ -223,8 +226,8 @@ fn restart_resume_escalate_and_a_hook_that_throws() {
 struct Quiet;
 
 impl SupervisorHooks for Quiet {
-    fn decide(&self, _: &mut ActorContext, _: &Failure) -> Directive {
-        Directive::Resume
+    fn decide(&self, _: &mut ActorContext, _: &Failure) -> Result<Directive, Failure> {
+        Ok(Directive::Resume)
     }
     fn process_failure(
         &self,
@@ -234,7 +237,8 @@ impl SupervisorHooks for Quiet {
         _: &Failure,
         _: &ChildRestartStats,
         _: &SupervisedChildren,
-    ) {
+    ) -> Result<(), Failure> {
+        Ok(())
     }
     fn logging_enabled(&self) -> bool {
         false
@@ -245,8 +249,8 @@ impl SupervisorHooks for Quiet {
 struct Named;
 
 impl SupervisorHooks for Named {
-    fn decide(&self, _: &mut ActorContext, _: &Failure) -> Directive {
-        Directive::Resume
+    fn decide(&self, _: &mut ActorContext, _: &Failure) -> Result<Directive, Failure> {
+        Ok(Directive::Resume)
     }
     fn process_failure(
         &self,
@@ -256,7 +260,8 @@ impl SupervisorHooks for Named {
         _: &Failure,
         _: &ChildRestartStats,
         _: &SupervisedChildren,
-    ) {
+    ) -> Result<(), Failure> {
+        Ok(())
     }
 }
 
@@ -297,18 +302,18 @@ fn logging_enabled_decides_whether_the_default_log_failure_publishes() {
 struct RestartsTheWrongChild(Events, Directive);
 
 impl SupervisorHooks for RestartsTheWrongChild {
-    fn decide(&self, _: &mut ActorContext, cause: &Failure) -> Directive {
+    fn decide(&self, _: &mut ActorContext, cause: &Failure) -> Result<Directive, Failure> {
         if Jvm::of(cause).class() == "java.lang.IllegalStateException" {
-            return Directive::Restart;
+            return Ok(Directive::Restart);
         }
         let seen = Jvm::of(cause);
         let message = seen.message().unwrap_or("null");
         let event = format!("decide {} {message}", Jvm::of(cause).class());
         self.0.send(event).unwrap();
         if Jvm::of(cause).class() == "java.lang.AssertionError" {
-            self.1
+            Ok(self.1)
         } else {
-            Directive::Stop
+            Ok(Directive::Stop)
         }
     }
     fn process_failure(
@@ -319,12 +324,13 @@ impl SupervisorHooks for RestartsTheWrongChild {
         cause: &Failure,
         _: &ChildRestartStats,
         _: &SupervisedChildren,
-    ) {
+    ) -> Result<(), Failure> {
         if restart {
             restart_child(&context.child("b").unwrap(), cause, false);
         } else {
             context.stop(child);
         }
+        Ok(())
     }
 }
 
