@@ -39,7 +39,7 @@ Criterios comunes: como mucho 400 líneas efectivas, RED visto antes de GREEN, n
 
 | Slice | Contenido | Necesita | Existentes | Tamaño |
 |---|---|---|---|---|
-| NF-1 | `Failure`, `FailureKind`, liberación iterativa, tests en ejecución de 100 000 eslabones sobre una pila de 128 KiB | — | 0 | 350 |
+| NF-1 | `Failure`, `FailureKind`, liberación iterativa, tests en ejecución de 100 000 eslabones sobre una pila de 128 KiB | — | 0 | 595 |
 | NF-2 | `Actor` nativo, `Handled`, puente desde el trait antiguo; la celda llama sólo al nativo | NF-1 | 14 | 380 |
 | NF-3 | `Props::try_new`, behaviors falibles | NF-2 | 4 | 200 |
 | NF-4 | Los mensajes de sistema y el estado de la celda guardan `Failure`; `is_same` hasta el abuelo | NF-2 | 56 | 300 |

@@ -39,7 +39,7 @@ Common criteria: at most 400 effective lines, RED seen before GREEN, no recordin
 
 | Slice | Content | Needs | Existing | Size |
 |---|---|---|---|---|
-| NF-1 | `Failure`, `FailureKind`, iterative drop, runtime tests of 100 000 links on a 128 KiB stack | — | 0 | 350 |
+| NF-1 | `Failure`, `FailureKind`, iterative drop, runtime tests of 100 000 links on a 128 KiB stack | — | 0 | 595 |
 | NF-2 | Native `Actor`, `Handled`, bridge from the old trait; the cell calls only the native one | NF-1 | 14 | 380 |
 | NF-3 | `Props::try_new`, fallible behaviors | NF-2 | 4 | 200 |
 | NF-4 | System messages and cell state hold `Failure`; `is_same` up to the grandparent | NF-2 | 56 | 300 |
