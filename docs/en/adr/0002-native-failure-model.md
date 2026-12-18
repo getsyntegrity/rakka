@@ -1,5 +1,5 @@
 # ADR-0002 — Native failure and supervision model
-Status: accepted by the Owner on 2026-12-18 (Q-X-58 to Q-X-62, Q-MBX-24). It is the failure part of STR-003 (JVM/Rust adaptation) inside M0.1 and no implementation starts without a separate authorization. Source inspected at `6c73965c924c7ccad78cafaa07d07d7a951739e4`; Rust paths are relative to `crates/rakka-actor/src`, Pekko paths to `upstream/pekko/actor/src/main/scala/org/apache/pekko/actor` (v2.0.0).
+Status: accepted by the Owner on 2026-12-18 (Q-X-58 to Q-X-62, Q-MBX-24). It is the failure part of STR-003 (JVM/Rust adaptation) inside M0.1 and no implementation starts without a separate authorization. Corrected the same day after an independent review, without changing any of the six decisions. Source inspected at `6c73965c924c7ccad78cafaa07d07d7a951739e4`; Rust paths are relative to `crates/rakka-actor/src`, Pekko paths to `upstream/pekko/actor/src/main/scala/org/apache/pekko/actor` (v2.0.0).
 
 ## Context
 Pekko First (Q-X-11) fixes the observable contract, not the JVM mechanism. Today an actor fails by unwinding with a `Throwable` (`actor/fault.rs:620`), hooks return nothing and `receive` returns `bool` (`actor/props.rs:54-142`), and deciders match JVM class names (`actor/supervision.rs:33-60`). In production there are 13 `throw` calls, 35 `catch_unwind` and 5 `resume_unwind`. There is no published release.
@@ -10,8 +10,8 @@ Pekko First (Q-X-11) fixes the observable contract, not the JVM mechanism. Today
 | Channel | A recoverable failure is a returned value in `receive`, behaviors, `unhandled`, lifecycle hooks, `SupervisorHooks` and fallible factories. `Handled` replaces `bool`. A panic is isolated at the cell boundary and is never a channel | Q-X-58 |
 | Value | `Failure` with a non-exhaustive `FailureKind`; user errors enter with `?` | Q-X-59 |
 | Panic | The default directive of `FailureKind::Panic` is Restart | Q-X-60 |
-| JVM view | `Throwable` becomes crate-private; a private feature shows it to the oracle harness | Q-X-61 |
-| Transition | The old trait lives beside the native one behind one bridge, removed before the first Typed supervision slice, the end of M1 or any release, whichever comes first | Q-X-62 |
+| JVM view | `Throwable` ends crate-private, in the slice that removes the old trait and not before; a private feature shows the JVM view to the oracle harness | Q-X-61 |
+| Transition | The old trait lives beside the native one behind one bridge, removed before the first Typed supervision slice, the end of M1 or any release, whichever comes first. The migration plan accepted as the planning baseline is delivered by the second documentary PR of STR-003 (`architecture/failure-migration.md`), which cannot be omitted or reordered: it follows this one directly and is merged before any implementation slice starts | Q-X-62 |
 | Stash | `StashError`, without a null envelope | Q-MBX-24 |
 
 ```rust
@@ -24,7 +24,8 @@ pub enum FailureKind {
     Initialization { actor: ActorRef, phase: InitializationPhase, cause: Failure },
 }
 #[non_exhaustive]
-pub enum InitializationPhase { Creation, PreRestart { original: Failure }, PostRestart { original: Failure } }
+pub enum InitializationPhase { Creation, PreRestart { original: Failure, message: Option<MessageType> }, PostRestart { original: Failure } }
+pub struct MessageType(TypeId); // Copy, opaque: the type of the message, never the message
 impl<E: Error + Send + Sync + 'static> From<E> for Failure { /* Recoverable */ }
 // Failure: kind(), downcast_ref::<E>(), as_error(), is_same(), severe(e), from_boxed(e)
 
@@ -37,7 +38,7 @@ pub type Decider = Arc<dyn Fn(&Failure) -> Directive + Send + Sync>; // Supervis
 ```
 
 ## Representation
-A compile-only prototype outside the repository (`rakka-pending-2026-12-18/str-003-native-failure/prototype`, rustc 1.100.0) accepted the proposed shape and refused ten negative controls. It was not run: there are no timings and no runtime evidence.
+A compile-only prototype outside the repository (`rakka-pending-2026-12-18/str-003-native-failure/prototype`, rustc 1.100.0) accepted the proposed shape and refused ten negative controls. It was not run: there are no timings and no runtime evidence. It predates `MessageType`, which has not been compiled.
 
 | Question | Result |
 |---|---|
@@ -51,7 +52,7 @@ A compile-only prototype outside the repository (`rakka-pending-2026-12-18/str-0
 ## Classification
 | `FailureKind` | Pekko 2.0.0 | Default directive | Data kept |
 |---|---|---|---|
-| `Initialization`, every phase | `ActorInitializationException` and its two subtypes | Stop | actor, cause, original failure |
+| `Initialization`, every phase | `ActorInitializationException` and its two subtypes | Stop | actor, cause, original failure, and the type of the message in `PreRestart` |
 | `Killed` | `ActorKilledException` | Stop | — |
 | `DeathPact` | `DeathPactException` | Stop | dead actor |
 | `Recoverable` | any other `Exception` | Restart | user error |
@@ -61,6 +62,14 @@ A compile-only prototype outside the repository (`rakka-pending-2026-12-18/str-0
 Custom deciders match `kind()` or `downcast_ref`, and matching `Initialization { .. }` covers its subtypes, as in Pekko. Deciders stay total: the directive Pekko applies where a decider is undefined (`FaultHandling.scala:371`) is written by the author. A decider that can fail is written as `SupervisorHooks::decide`; its failure is one of the supervisor, as today. The class-list helpers of AC-SUP-012 have no native form; that row decides its adaptation in its own slice.
 
 A panic restarts the child, as today (`tests/classic_throwable_classification.rs:133`), and stops it under the stopping strategy, as today too. The bugs a Rust panic reports (index, arithmetic, absent value) are `RuntimeException` in Pekko and restart. Escalate was considered and rejected: one `unwrap` in a top-level actor would fail `/user` and end the whole system, as line 156 of that file shows for an `Error`, against the isolation behind Q-X-5. A strategy that wants to escalate matches `kind()`.
+
+A panic keeps only its text, when the payload is a `&str` or a `String`. Any other payload type is dropped, `message` is `None` and `downcast_ref` finds nothing: that is what the runtime does today (`actor/cell.rs:115-127`), so it is not a new divergence. The only payload read by type today is `Throwable`, the old channel that Q-X-58 and Q-X-62 replace. A failure that a decider must recognize by type is returned as an `Err`.
+
+## Message of a failed pre_restart
+- Pekko keeps the message in `PreRestartException`, but its text uses only the class of the message, or `None` without one (`Actor.scala:225-236`). `PostRestartException` names no message. The failure goes to the event stream and never to a decider (`dungeon/FaultHandling.scala:101-108`). Rakka writes the same text today from the type of the message (`actor/cell.rs:203-215`, `:1164-1179`) and does not keep the message (`actor/fault.rs:86`).
+- Eight recordings contain that text: `mr-stop-throws`, `xp-pre-restart-original`, `rc-ctor-and-hook-fail`, `rt-class-in-restart`, `tc-pre-restart`, `he-pre-restart`, `ie-pre-restart` and `cm-hook-error-class`. Between them they name a string, `Kill`, `ReceiveTimeout`, `Failed` and no message. Without this data they could not replay.
+- The minimum is therefore whether there was a message, and its type. `MessageType` holds the `TypeId` of the value inside the `Arc`, read when the hook fails. The message itself is not kept, as today: no recording reads it from the failure, and it would prolong the life of user data. In Pekko a subscriber can read it and it takes part in equality; that known difference is Q-SUP-10, still proposed, which this ADR neither answers nor widens.
+- The JVM name table turns the known types into today's class names and any other into `?` (Q-CELL-6). The native table gives the Rust names of the same types and `?` for the rest, because a `dyn Any` carries no name. Every conversion between the two models carries this data, so the eight recordings replay unchanged at each slice.
 
 ## What NonFatal does
 - In Pekko it is behavior, not text: it decides whether a failure is supervised at all (`dungeon/FaultHandling.scala:353-359`). What it rejects leaves the actor and reaches the uncaught handler, which logs, exits the JVM or terminates the system (`ActorSystem.scala:875-900`).
@@ -84,11 +93,21 @@ A panic restarts the child, as today (`tests/classic_throwable_classification.rs
 - Both start from one renderer with two name tables, so a message is not written twice.
 
 ## Access to the JVM view
-- The module is always compiled and private. The feature `__jvm-compat` only re-exports it, hidden from the documentation: exactly one `cfg` on it, so tests and applications run the same kernel and the feature changes no behavior.
-- `rakka-actor` depends on itself as a dev-dependency with that feature. Integration tests and the parity example see the view with today's commands; an application does not (E0432). This changes `Cargo.toml`, which Q-X-61 authorizes for this purpose only.
+- The module is always compiled and private. The feature `__jvm-compat` only re-exports it, hidden from the documentation: exactly one `cfg` on it, so tests and applications are meant to run the same kernel.
+- `rakka-actor` depends on itself as a dev-dependency with that feature. Integration tests and the parity example see the view with today's commands. This changes `Cargo.toml`, which Q-X-61 authorizes for this purpose only.
+- In the default build an application does not see the view (E0432). The feature is not a barrier: a dependent that activates it explicitly does see it. Its name and the documentation mark it as unsupported and outside any compatibility promise.
+- That the feature changes no behavior is proven by tests and not by the single `cfg`: the slice that adds it runs the same scenarios with and without it and compares directives, events and states. The self dev-dependency activates it for every test of the crate, so that slice also defines the build without it. Whether `cargo llvm-cov` works with the self dev-dependency is unverified until that slice runs the coverage gate.
+- `Throwable` and `throw` stay public at their current path while a public signature needs them: the old trait, whose implementors must name the type in their hooks, `Decider`, `SupervisorHooks`, `resume_child`, `restart_child`, `Failed`, `TerminationFuture`, `ExecutionContext::execute` and `ErrorEvent`. They leave the public API with the old trait (Q-X-62); the final native API contains neither.
+
+## Deferred boundaries
+These boundaries also carry a `Throwable` and are not actor callbacks. This ADR sets no API for them; each one needs its own architectural resolution before its native migration slice, and all of them before `Throwable` becomes private.
+- Scheduler (Q-SCH-10, Q-SCH-11): internal tasks report through `report_failure`; `close()` stops on a fatal list; a failure ends the timer thread (`actor/scheduler.rs:109`, `:541`, `:325`).
+- Dispatcher (Q-MBX-17): a panic of a pool task is dropped (`dispatch/dispatcher.rs:217`); what the user's queue throws in a turn is reported as uncaught (`actor/cell.rs:777-795`).
+- `ExecutionContext`: `execute` returns `Result<(), Throwable>` and publishes the panic of a task (`actor/execution_context.rs:31-41`).
+- Event subscribers: `ErrorEvent` exposes its cause as a `Throwable`; what a subscriber throws while the runtime reports an error is swallowed (`event/mod.rs:86`, `:279`).
 
 ## Stash
-`stash()` returns `Result<(), StashError>` with `NoCurrentMessage` and `AlreadyStashed`; with `?` the second stash of a message reaches the supervisor and restarts by default, as in Pekko (`Stash.scala:181-186`). `unstash_all()` has no failure of its own over an unbounded deque. A context type that only exists inside `receive` was rejected: it changes 320 signatures and forbids stashing the failed message from `pre_restart`, which Pekko allows.
+`stash()` returns `Result<(), StashError>` with `NoCurrentMessage` and `AlreadyStashed`; with `?` the second stash of a message reaches the supervisor and restarts by default, as in Pekko (`Stash.scala:181-186`). `unstash_all()` has no failure of its own over an unbounded deque. A context type that only exists inside `receive` was rejected: it changes 320 signatures and forbids stashing the failed message from `pre_restart`, which Pekko allows. An earlier Owner decision on Stash exists only on the preserved branch `slice/mbx-016-stash-core` (registered in `34b29082`, not integrated), so its id is not in this register; `docs/owner-batch-02.md` names it. Before Stash resumes it is mandatory to bring its record to the integration branch with part (a), the thrown failure, superseded by Q-MBX-24, and part (b), the text of the envelope, in force.
 
 ## Authorized divergences and recordings
 Recordings are never edited: 491 recorded outputs name a JVM exception class and must replay unchanged. A divergence is a row of `cases/approved-differences.tsv` with its decision and the expected Rust output, beside the untouched recording. The only new one is the null envelope of Stash, approved by Q-MBX-24. An ordinary panic has no JVM recording.
@@ -97,7 +116,10 @@ Recordings are never edited: 491 recorded outputs name a JVM exception class and
 - An ignored failure is a compiler lint, and errors are handled with `match` where Pekko uses `catch`.
 - Rejected: keeping unwinding as the channel; a side channel `ctx.fail(e)`, which loses `?`; a direct breaking change, which does not fit the 400-line limit.
 - Rejected: `try_*` methods in the same trait. Freeing the final names would touch 626 methods twice.
-- Partly superseded: Q-SUP-7 (public form), Q-SUP-1 and Q-DW-5 (mechanism, not classification). Still open and limited to the JVM view: Q-SUP-4, Q-SUP-5, Q-SUP-19. Still open for Typed, with this model as a precedent: Q-T-CTX-3 and Q-T-SUP-1.
+- Q-SUP-1, partly superseded by Q-X-59 and Q-X-61: keeping `Throwable` and declaring hierarchies of class names as the model of an application. In force: the classification, its default directives and matching by subtype.
+- Q-SUP-7, partly superseded by Q-X-59 and Q-X-61: the public constructors and accessors of `Throwable`. In force for `Failure`: private fields, the invariants of Q-SUP-1, cause chains and API tests from outside the crate.
+- Q-DW-5, partly superseded by Q-X-59: the typed payload inside `Throwable`, and its part in equality, since `Failure` offers identity (`is_same`) and not equality by value. In force: the data, `dead` and the original failure. Each of these three applies in full until the slice that replaces its part, and its Owner answer is not edited.
+- Still open and limited to the JVM view: Q-SUP-4, Q-SUP-5, Q-SUP-19. Still open and not limited to it: Q-SUP-10, whether a failure keeps the whole message. Still open for Typed, with this model as a precedent: Q-T-CTX-3 and Q-T-SUP-1.
 - Unchanged: Q-X-5, Q-X-8, Q-X-21, Q-SUP-6, Q-CELL-9, Q-CELL-10, Q-SCH-10, Q-DW-4, Q-SYS-2.
 
 ## References

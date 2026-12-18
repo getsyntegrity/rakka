@@ -2846,7 +2846,7 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Estado:** aceptada
 - **Evidencia:** docs/en|es/adr/0002-native-failure-model.md; upstream/pekko actor/src/main/scala/org/apache/pekko/actor/Stash.scala:181-186,244-251 y ActorCell.scala:450,578,738; worktree rakka-wt-mbx-016-stash-core en 5fa182bf (decisión anterior del Stash registrada en 34b29082)
 - **Alternativas:** (a) ActorContext::stash devuelve Result<(), StashError> con NoCurrentMessage y AlreadyStashed, StashError no es exhaustivo, unstash_all no devuelve error sobre un deque no acotado y no se modela el envelope nulo; mb-0054 se graba en la JVM y queda como diferencia autorizada / (b) igual, con un tipo de contexto que sólo existe dentro de receive / (c) conservar throw y Option<Envelope>
-- **Recomendación:** (a). Sustituye la parte (a) de Q-MBX-23 y la elección de Option<Envelope> en la sesión; conserva su parte (b), el texto del envelope. (b) cambia 320 firmas e impide apartar el mensaje fallido desde preRestart, que Pekko permite. El worktree y su evidencia no se tocan.
+- **Recomendación:** (a). Sustituye la parte (a) de Q-MBX-23 y la elección de Option<Envelope> en la sesión; conserva su parte (b), el texto del envelope. (b) cambia 320 firmas e impide apartar el mensaje fallido desde preRestart, que Pekko permite. El worktree y su evidencia no se tocan. Q-MBX-23 existe sólo en la rama preservada slice/mbx-016-stash-core: antes de reanudar Stash es obligatorio registrarla en la rama de integración con (a) sustituida y (b) vigente.
 - **Filas afectadas:** AC-MBX-016; AC-MBX-017
 - **Unidades afectadas:** MBX
 - **Origen:** classic-dispatch
@@ -3999,9 +3999,9 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 ### Q-X-59 — Representación de un fallo: Failure y FailureKind
 
 - **Estado:** aceptada con cambios
-- **Evidencia:** docs/en|es/adr/0002-native-failure-model.md; prototipo de sólo compilación en rakka-pending-2026-12-18/str-003-native-failure/prototype (prototype-check.log); crates/rakka-actor/src/actor/fault.rs:189-215,383-385,506-560; Q-SUP-1; Q-SUP-6; Q-SUP-7; Q-DW-5
-- **Alternativas:** (a) Failure clonable de una palabra que no implementa Error, con From genérico para errores del usuario, as_error, downcast_ref, is_same, severe y from_boxed, más FailureKind no exhaustivo (Recoverable, Severe, Panic, Killed, DeathPact, Initialization con fase, causa y fallo original); diagnóstico nativo sin texto estable / (b) Failure que implementa Error y sin From genérico / (c) tipo de error asociado en Actor
-- **Recomendación:** (a). (b) obliga a map_err para errores de otros crates y (c) impide guardar un dyn Actor. Sustituye en parte la forma pública de Q-SUP-7; conserva la clasificación de Q-SUP-1 y los datos de Q-DW-5. No hay kind nativo para lo que NonFatal rechaza (Q-SUP-6).
+- **Evidencia:** docs/en|es/adr/0002-native-failure-model.md; prototipo de sólo compilación en rakka-pending-2026-12-18/str-003-native-failure/prototype (prototype-check.log); crates/rakka-actor/src/actor/fault.rs:86,189-215,383-385,506-560, actor/cell.rs:115-127,203-215,1164-1179; upstream/pekko actor/src/main/scala/org/apache/pekko/actor/Actor.scala:225-236; Q-CELL-6; Q-SUP-1; Q-SUP-6; Q-SUP-7; Q-DW-5
+- **Alternativas:** (a) Failure clonable de una palabra que no implementa Error, con From genérico para errores del usuario, as_error, downcast_ref, is_same, severe y from_boxed, más FailureKind no exhaustivo (Recoverable, Severe, Panic, Killed, DeathPact, Initialization con fase, causa, fallo original y, en PreRestart, el tipo del mensaje en proceso); diagnóstico nativo sin texto estable / (b) Failure que implementa Error y sin From genérico / (c) tipo de error asociado en Actor
+- **Recomendación:** (a). (b) obliga a map_err para errores de otros crates y (c) impide guardar un dyn Actor. Sustituye en parte la forma pública de Q-SUP-7; conserva la clasificación de Q-SUP-1 y los datos de Q-DW-5. No hay kind nativo para lo que NonFatal rechaza (Q-SUP-6). [Corrección 2026-12-18 tras la revisión independiente] PreRestart lleva message: Option<MessageType>, el TypeId del mensaje y no el mensaje: es lo mínimo que necesitan las ocho grabaciones cuyo texto nombra su clase o None. Q-SUP-10 (conservar el mensaje completo) sigue propuesta y no se responde aquí. El prototipo es anterior a este campo. Un panic conserva sólo su texto, como hoy.
 - **Filas afectadas:** ninguna fila cambia de estado (arquitectura)
 - **Unidades afectadas:** todas
 - **Origen:** classic-foundation
@@ -4021,9 +4021,9 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 ### Q-X-61 — Throwable como infraestructura interna y acceso del arnés a la vista JVM
 
 - **Estado:** aceptada con cambios
-- **Evidencia:** docs/en|es/adr/0002-native-failure-model.md; crates/rakka-actor/Cargo.toml; tools/parity/replay.py:15; prototipo (n8: una aplicación no ve la vista); Q-X-12; Q-X-46; Q-SUP-7
+- **Evidencia:** docs/en|es/adr/0002-native-failure-model.md; crates/rakka-actor/Cargo.toml; tools/parity/replay.py:15; prototipo (n8: una aplicación no ve la vista en el build por defecto); Q-X-12; Q-X-46; Q-SUP-7
 - **Alternativas:** (a) módulo privado siempre compilado, reexportado sólo con la feature privada __jvm-compat, que los tests y ejemplos activan con una dev-dependency de rakka-actor sobre sí mismo; un único cfg y ninguna conducta condicionada / (b) módulo público con doc(hidden) / (c) crate aparte de compatibilidad
-- **Recomendación:** (a). Autoriza sólo ese cambio de Cargo.toml. (b) sigue siendo API alcanzable por una aplicación; (c) necesita abrir las partes internas. Los comandos de tests, cobertura y replay no cambian.
+- **Recomendación:** (a). Autoriza sólo ese cambio de Cargo.toml. (b) sigue siendo API alcanzable por una aplicación en el build por defecto; (c) necesita abrir las partes internas. Los comandos de tests, cobertura y replay no cambian. [Corrección 2026-12-18 tras la revisión independiente] Con (a) una dependencia que active la feature explícitamente sí ve la vista, sin soporte. Faltan por demostrar, en el slice que la añada, que no cambia la conducta (los mismos escenarios con ella y sin ella) y que cargo llvm-cov funciona con la dev-dependency. Throwable sigue público mientras una firma pública lo nombre y deja de serlo al eliminar el trait antiguo (Q-X-62).
 - **Filas afectadas:** ninguna fila cambia de estado (arquitectura)
 - **Unidades afectadas:** todas
 - **Origen:** classic-foundation
@@ -4034,7 +4034,7 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Estado:** aceptada con cambios
 - **Evidencia:** docs/en|es/architecture/failure-migration.md; docs/en|es/adr/0002-native-failure-model.md; prototipo (puente genérico, n6 y n7); Q-X-52; Q-X-37
 - **Alternativas:** (a) trait nativo en actor::Actor y trait antiguo en su ruta actual, adaptado por una única implementación genérica; cada actor se toca una vez; NF-20 elimina el trait antiguo antes del primer slice de supervisión de Typed, del cierre de M1 y de cualquier release / (b) métodos try_* temporales en el mismo trait, con un segundo pase de renombrado / (c) cambio rompedor directo
-- **Recomendación:** (a). (b) toca dos veces 626 métodos; (c) no cabe en 400 líneas y Q-X-52 no admite excepciones. 20 slices y unas 5750 líneas estimadas, no 8 a 12.
+- **Recomendación:** (a). (b) toca dos veces 626 métodos; (c) no cabe en 400 líneas y Q-X-52 no admite excepciones. 20 slices y unas 5750 líneas estimadas, no 8 a 12. El plan llega en el segundo PR documental de STR-003, obligatorio, inmediato al primero y previo a todo slice de implementación.
 - **Filas afectadas:** ninguna fila cambia de estado (arquitectura)
 - **Unidades afectadas:** todas
 - **Origen:** classic-foundation
