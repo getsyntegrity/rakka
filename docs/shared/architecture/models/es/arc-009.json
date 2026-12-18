@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": { "title": "ARC-009 — Fallos y errores de dominio", "locale": "es", "output": "docs/shared/architecture/generated/es/arc-009.html", "quality_profile": "showcase" },
+  "components": [
+    { "id": "actor", "type": "external", "label": "Código del actor", "sublabel": "receive, hooks, fábricas", "pos": [360, 40], "size": [200, 60] },
+    { "id": "boundary", "type": "security", "label": "Frontera de la celda", "sublabel": "Contiene los panics", "pos": [360, 200], "size": [200, 60] },
+    { "id": "failure", "type": "backend", "label": "Failure", "sublabel": "Ejecución y supervisión", "pos": [360, 330], "size": [200, 60] },
+    { "id": "supervisor", "type": "backend", "label": "Supervisor", "sublabel": "Decider y directiva", "pos": [710, 330], "size": [200, 60] },
+    { "id": "lifecycle", "type": "backend", "label": "Ciclo de vida del hijo", "sublabel": "Resume, restart, stop", "pos": [710, 200], "size": [200, 60] },
+    { "id": "domains", "type": "backend", "label": "Otras fronteras", "sublabel": "Scheduler, executor, contexto", "pos": [70, 460], "size": [200, 60] },
+    { "id": "errors", "type": "backend", "label": "Errores de dominio", "sublabel": "Un tipo por frontera", "pos": [70, 590], "size": [200, 60] },
+    { "id": "events", "type": "backend", "label": "Eventos de error", "sublabel": "Causa y acción, como datos", "pos": [70, 330], "size": [200, 60] },
+    { "id": "harness", "type": "external", "label": "Arnés del oráculo", "sublabel": "Escribe los textos de Pekko", "pos": [70, 40], "size": [200, 60] }
+  ],
+  "boundaries": [
+    { "kind": "region", "label": "rakka-actor, build por defecto", "wraps": ["boundary", "failure", "supervisor", "lifecycle", "domains", "errors", "events"] }
+  ],
+  "connections": [
+    { "id": "actor-boundary", "from": "actor", "to": "boundary", "label": "Devuelve Err, o entra en panic", "fromSide": "bottom", "toSide": "top", "labelDx": 83, "labelDy": 48 },
+    { "id": "boundary-failure", "from": "boundary", "to": "failure", "label": "Construye o deja pasar", "fromSide": "bottom", "toSide": "top", "labelDx": 64, "labelDy": 48 },
+    { "id": "failure-supervisor", "from": "failure", "to": "supervisor", "label": "Se informa con Failed", "fromSide": "right", "toSide": "left" },
+    { "id": "supervisor-lifecycle", "from": "supervisor", "to": "lifecycle", "label": "Aplica la directiva", "fromSide": "top", "toSide": "bottom", "labelDx": 62, "labelDy": -22 },
+    { "id": "supervisor-failure", "from": "supervisor", "to": "failure", "label": "Escala el mismo valor", "fromSide": "bottom", "toSide": "bottom", "via": [[810, 434], [460, 434]] },
+    { "id": "failure-events", "from": "failure", "to": "events", "label": "Se publica", "fromSide": "left", "toSide": "right" },
+    { "id": "domains-errors", "from": "domains", "to": "errors", "label": "Devuelven", "fromSide": "bottom", "toSide": "top", "labelDx": 33, "labelDy": 48 },
+    { "id": "domains-events", "from": "domains", "to": "events", "label": "Informan panics contenidos", "fromSide": "top", "toSide": "bottom", "labelDx": 74, "labelDy": -22 },
+    { "id": "harness-events", "from": "harness", "to": "events", "label": "Lee valores públicos", "variant": "dashed", "fromSide": "bottom", "toSide": "top", "labelDx": 60, "labelDy": 48 }
+  ]
+}

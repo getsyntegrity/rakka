@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": { "title": "ARC-009 — Failures and domain errors", "locale": "en", "output": "docs/shared/architecture/generated/en/arc-009.html", "quality_profile": "showcase" },
+  "components": [
+    { "id": "actor", "type": "external", "label": "Actor code", "sublabel": "receive, hooks, factories", "pos": [360, 40], "size": [200, 60] },
+    { "id": "boundary", "type": "security", "label": "Cell boundary", "sublabel": "Contains panics", "pos": [360, 200], "size": [200, 60] },
+    { "id": "failure", "type": "backend", "label": "Failure", "sublabel": "Execution and supervision", "pos": [360, 330], "size": [200, 60] },
+    { "id": "supervisor", "type": "backend", "label": "Supervisor", "sublabel": "Decider and directive", "pos": [710, 330], "size": [200, 60] },
+    { "id": "lifecycle", "type": "backend", "label": "Child lifecycle", "sublabel": "Resume, restart, stop", "pos": [710, 200], "size": [200, 60] },
+    { "id": "domains", "type": "backend", "label": "Other boundaries", "sublabel": "Scheduler, executor, context", "pos": [70, 460], "size": [200, 60] },
+    { "id": "errors", "type": "backend", "label": "Domain errors", "sublabel": "One type per boundary", "pos": [70, 590], "size": [200, 60] },
+    { "id": "events", "type": "backend", "label": "Error events", "sublabel": "Cause and action, as data", "pos": [70, 330], "size": [200, 60] },
+    { "id": "harness", "type": "external", "label": "Oracle harness", "sublabel": "Writes the Pekko texts", "pos": [70, 40], "size": [200, 60] }
+  ],
+  "boundaries": [
+    { "kind": "region", "label": "rakka-actor, default build", "wraps": ["boundary", "failure", "supervisor", "lifecycle", "domains", "errors", "events"] }
+  ],
+  "connections": [
+    { "id": "actor-boundary", "from": "actor", "to": "boundary", "label": "Returns Err, or panics", "fromSide": "bottom", "toSide": "top", "labelDx": 83, "labelDy": 48 },
+    { "id": "boundary-failure", "from": "boundary", "to": "failure", "label": "Builds or passes on", "fromSide": "bottom", "toSide": "top", "labelDx": 64, "labelDy": 48 },
+    { "id": "failure-supervisor", "from": "failure", "to": "supervisor", "label": "Reported with Failed", "fromSide": "right", "toSide": "left" },
+    { "id": "supervisor-lifecycle", "from": "supervisor", "to": "lifecycle", "label": "Applies the directive", "fromSide": "top", "toSide": "bottom", "labelDx": 62, "labelDy": -22 },
+    { "id": "supervisor-failure", "from": "supervisor", "to": "failure", "label": "Escalates the same value", "fromSide": "bottom", "toSide": "bottom", "via": [[810, 434], [460, 434]] },
+    { "id": "failure-events", "from": "failure", "to": "events", "label": "Published", "fromSide": "left", "toSide": "right" },
+    { "id": "domains-errors", "from": "domains", "to": "errors", "label": "Return", "fromSide": "bottom", "toSide": "top", "labelDx": 33, "labelDy": 48 },
+    { "id": "domains-events", "from": "domains", "to": "events", "label": "Report contained panics", "fromSide": "top", "toSide": "bottom", "labelDx": 74, "labelDy": -22 },
+    { "id": "harness-events", "from": "harness", "to": "events", "label": "Reads public values", "variant": "dashed", "fromSide": "bottom", "toSide": "top", "labelDx": 60, "labelDy": 48 }
+  ]
+}

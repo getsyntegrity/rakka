@@ -76,6 +76,10 @@ Q-X-8, Q-X-11 y Q-X-12 no cambian. Q-X-10 queda ampliada por Q-X-38; Q-X-13 qued
 
 Rige el criterio de cierre de la sección "Hitos" de arriba: todas las filas `done` sin `Q:` abierta, specs de Pekko portados 1:1, casos de oráculo sin divergencias no aprobadas, cobertura ≥95 % por crate, gate PR externo APROBADO sobre el SHA de integración, campañas de mutantes pedidas por el revisor en PASS (Q-X-31) y revisión independiente registrada.
 
+### Modelo nativo de fallos en la ruta crítica de M1 (Q-X-62, 2026-12-18)
+
+Dirección del Owner «PEKKO FIRST — RUST NATIVE». La decisión forma parte de STR-003 en M0.1 ([ADR-0002](es/adr/0002-native-failure-model.md)) y sus slices NF-1 a NF-35, de la ruta crítica de M1 ([plan](es/architecture/failure-migration.md)): NF-1 y NF-2 van antes de Stash, NF-3 a NF-8 antes del adaptador de Typed, y la eliminación del modelo antiguo (NF-32 a NF-35) cierra antes del primer slice de supervisión de Typed, de M1 o de cualquier release, lo que ocurra primero. Stash (AC-MBX-016) se reanuda al integrar NF-2. La implementación espera autorización aparte.
+
 ### Correspondencia con los hitos históricos
 
 Los identificadores de la tabla "Hitos" de arriba se citan desde ahora como PR-M0 a PR-M5, para no confundirlos con los vigentes.
