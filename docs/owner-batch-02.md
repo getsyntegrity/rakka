@@ -525,3 +525,16 @@ Instrucción del Owner: «Owner approves alternative 1: one coordinated native f
 - **Q-X-69 (a):** excepción al límite de 400 líneas sólo para STR-003. Riesgo medio: un diff final grande, que se revisa en cuatro puntos de control.
 - **Q-X-70 (a):** seis bloques en `slice/str-003-native-failure`, sin segundo trait ni puente. Ninguna decisión de arquitectura de ADR-0002 cambia, ni el plazo de eliminación. Stash se reanuda al integrar la rama.
 - Las preguntas de API de B5, Q-MBX-17 incluida, siguen abiertas y se presentan en un lote aparte.
+
+## STR-003, bloque B5 (2026-12-18): lote de decisiones pendientes
+
+Ninguna está respondida. Bloquean B5, salvo Q-SUP-22, que conviene responder antes del gate de C2. Alternativas completas en los `*.decisions.tsv`.
+
+| Decisión | Recomendada | Qué cambia | Riesgo si resulta mal |
+|---|---|---|---|
+| Q-SUP-22 — Subclases del usuario de los fallos del runtime | (a) | El decider por defecto reinicia un error que en Pekko se detendría por herencia; dos grabaciones lo muestran | Medio |
+| Q-MBX-17 — Fallos de la cola del usuario (ya propuesta) | (a) | Nada: todo panic se contiene y se informa; Pekko termina la JVM con los fatales | Medio |
+| Q-DSP-13 — Rechazo del executor | (a) | `execute` y `actor_of` devuelven un error tipado; un nombre más en `ErrorClass` hasta el primer release | Bajo |
+| Q-SYS-11 — Error de la terminación | (a) | `TerminationError` y `AlreadyTerminated` sustituyen a `Throwable` | Bajo |
+| Q-SCH-17 — `SchedulerException` al cerrar | (a) | Una regla sin productor desaparece | Bajo |
+| Q-EVT-13 — Loggers | (a) | La causa es `&(dyn Error)`; un nivel inválido es un error devuelto | Bajo |
