@@ -11,7 +11,7 @@ Pekko First (Q-X-11) fixes the observable contract, not the JVM mechanism. Today
 | Value | `Failure` with a non-exhaustive `FailureKind`; user errors enter with `?` | Q-X-59 |
 | Panic | The default directive of `FailureKind::Panic` is Restart | Q-X-60 |
 | JVM view | Once the old trait is removed, `Throwable` does not exist in the default build. JVM names and texts live only in the oracle harness, and no native module depends on it | Q-X-61, Q-X-63, Q-X-64 |
-| Transition | The old trait lives beside the native one behind one bridge, removed before the first Typed supervision slice, the end of M1 or any release, whichever comes first. The migration plan (`architecture/failure-migration.md`), whose 35 measured slices are a planning baseline and not a commitment, is delivered by PR2b of STR-003. PR2b cannot be omitted or reordered: it directly follows PR2a, which amends this ADR, and is merged before any implementation slice starts | Q-X-62, Q-X-67 |
+| Transition | One `Actor` trait, changed in place in one coordinated refactoring of six blocks, without a second trait or a bridge. `Throwable` is gone before the first Typed supervision slice, the end of M1 or any release, whichever comes first. Plan: `architecture/failure-migration.md`. It replaces the two traits of Q-X-62 and the 35 slices of Q-X-67 | Q-X-62, Q-X-67, Q-X-69, Q-X-70 |
 | Stash | `StashError`, without a null envelope | Q-MBX-24 |
 
 ```rust
@@ -118,7 +118,7 @@ These boundaries also carry a `Throwable` and are not actor callbacks. Except fo
 
 ## Consequences and rejected alternatives
 - An ignored failure is a compiler lint, and errors are handled with `match` where Pekko uses `catch`.
-- Rejected: keeping unwinding as the channel; a side channel `ctx.fail(e)`, which loses `?`; a direct breaking change, which does not fit the 400-line limit.
+- Rejected: keeping unwinding as the channel; a side channel `ctx.fail(e)`, which loses `?`. The direct breaking change, first rejected only for the 400-line limit, is the one adopted since Q-X-69 and Q-X-70.
 - Rejected: `try_*` methods in the same trait. Freeing the final names would touch 626 methods twice.
 - Q-SUP-1, partly superseded by Q-X-59 and Q-X-61: keeping `Throwable` and declaring hierarchies of class names as the model of an application. In force: the classification, its default directives and matching by subtype.
 - Q-SUP-7, partly superseded by Q-X-59 and Q-X-61: the public constructors and accessors of `Throwable`. In force for `Failure`: private fields, the invariants of Q-SUP-1, cause chains and API tests from outside the crate.

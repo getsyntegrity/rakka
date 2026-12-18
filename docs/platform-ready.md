@@ -78,7 +78,7 @@ Rige el criterio de cierre de la sección "Hitos" de arriba: todas las filas `do
 
 ### Modelo nativo de fallos en la ruta crítica de M1 (Q-X-62, 2026-12-18)
 
-Dirección del Owner «PEKKO FIRST — RUST NATIVE». La decisión forma parte de STR-003 en M0.1 ([ADR-0002](es/adr/0002-native-failure-model.md)) y sus slices NF-1 a NF-35, de la ruta crítica de M1 ([plan](es/architecture/failure-migration.md)): NF-1 y NF-2 van antes de Stash, NF-3 a NF-8 antes del adaptador de Typed, y la eliminación del modelo antiguo (NF-32 a NF-35) cierra antes del primer slice de supervisión de Typed, de M1 o de cualquier release, lo que ocurra primero. Stash (AC-MBX-016) se reanuda al integrar NF-2. La implementación espera autorización aparte.
+Dirección del Owner «PEKKO FIRST — RUST NATIVE». La decisión forma parte de STR-003 en M0.1 ([ADR-0002](es/adr/0002-native-failure-model.md)) y es de la ruta crítica de M1 ([plan](es/architecture/failure-migration.md)): una única refactorización coordinada de seis bloques (Q-X-69, Q-X-70), antes de Stash y del adaptador de Typed, que elimina el modelo antiguo antes del primer slice de supervisión de Typed, de M1 o de cualquier release, lo que ocurra primero. Stash (AC-MBX-016) se reanuda al integrarla.
 
 ### Correspondencia con los hitos históricos
 

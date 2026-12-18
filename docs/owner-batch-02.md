@@ -517,3 +517,11 @@ Q-X-65, texto: en `ie-receive-restart`, `ie-receive-resume`, `ie-receive-twice`,
 Ninguna de estas decisiones bloquea NF-1 ni NF-2. Q-MBX-17 debe responderse antes de NF-15.
 
 **Enmienda de alcance, Q-X-68 (a), 2026-12-18:** la iniciativa de Q-X-66 cubre todos los errores de dominio verificados con nombres Java, 25 tipos y no once. Su hito, antes del primer release, y que no bloquea M1 no cambian. La lista está en `docs/es/architecture/failure-migration.md`.
+
+## STR-003, ejecución (2026-12-18): Q-X-69 y Q-X-70
+
+Instrucción del Owner: «Owner approves alternative 1: one coordinated native failure refactoring initiative.» El texto literal está en las filas de `owner-decisions.tsv`.
+
+- **Q-X-69 (a):** excepción al límite de 400 líneas sólo para STR-003. Riesgo medio: un diff final grande, que se revisa en cuatro puntos de control.
+- **Q-X-70 (a):** seis bloques en `slice/str-003-native-failure`, sin segundo trait ni puente. Ninguna decisión de arquitectura de ADR-0002 cambia, ni el plazo de eliminación. Stash se reanuda al integrar la rama.
+- Las preguntas de API de B5, Q-MBX-17 incluida, siguen abiertas y se presentan en un lote aparte.

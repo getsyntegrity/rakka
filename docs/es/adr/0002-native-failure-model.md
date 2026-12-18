@@ -11,7 +11,7 @@ Pekko First (Q-X-11) fija el contrato observable, no el mecanismo de la JVM. Hoy
 | Valor | `Failure` con un `FailureKind` no exhaustivo; los errores del usuario entran con `?` | Q-X-59 |
 | Panic | La directiva por defecto de `FailureKind::Panic` es Restart | Q-X-60 |
 | Vista JVM | Una vez eliminado el trait antiguo, `Throwable` no existe en el build por defecto. Los nombres y textos de la JVM viven sólo en el arnés del oráculo, y ningún módulo nativo depende de él | Q-X-61, Q-X-63, Q-X-64 |
-| Transición | El trait antiguo convive con el nativo tras un único puente, y se elimina antes del primer slice de supervisión de Typed, del cierre de M1 o de cualquier release, lo que ocurra primero. El plan de migración (`architecture/failure-migration.md`), cuyos 35 slices medidos son una línea base de planificación y no un compromiso, lo entrega el PR2b de STR-003. El PR2b no puede omitirse ni reordenarse: sigue directamente al PR2a, que enmienda este ADR, y se integra antes de que empiece cualquier slice de implementación | Q-X-62, Q-X-67 |
+| Transición | Un solo trait `Actor`, cambiado en su lugar en una única refactorización coordinada de seis bloques, sin segundo trait ni puente. `Throwable` desaparece antes del primer slice de supervisión de Typed, del cierre de M1 o de cualquier release, lo que ocurra primero. Plan: `architecture/failure-migration.md`. Sustituye los dos traits de Q-X-62 y los 35 slices de Q-X-67 | Q-X-62, Q-X-67, Q-X-69, Q-X-70 |
 | Stash | `StashError`, sin envelope nulo | Q-MBX-24 |
 
 ```rust
@@ -118,7 +118,7 @@ Estas fronteras también llevan un `Throwable` y no son callbacks de un actor. S
 
 ## Consecuencias y alternativas rechazadas
 - Un fallo ignorado es un lint del compilador, y los errores se tratan con `match` donde Pekko usa `catch`.
-- Rechazado: conservar el desenrollado como canal; un canal lateral `ctx.fail(e)`, que pierde `?`; un cambio rompedor directo, que no cabe en el límite de 400 líneas.
+- Rechazado: conservar el desenrollado como canal; un canal lateral `ctx.fail(e)`, que pierde `?`. El cambio rompedor directo, rechazado al principio sólo por el límite de 400 líneas, es el que se adopta desde Q-X-69 y Q-X-70.
 - Rechazado: métodos `try_*` en el mismo trait. Liberar los nombres definitivos obligaría a tocar 626 métodos dos veces.
 - Q-SUP-1, sustituida en parte por Q-X-59 y Q-X-61: mantener `Throwable` y declarar jerarquías de nombres de clase como modelo de una aplicación. Vigente: la clasificación, sus directivas por defecto y la comparación por subtipo.
 - Q-SUP-7, sustituida en parte por Q-X-59 y Q-X-61: los constructores y accesores públicos de `Throwable`. Vigente para `Failure`: campos privados, las invariantes de Q-SUP-1, las cadenas de causas y los tests de la API desde fuera del crate.
