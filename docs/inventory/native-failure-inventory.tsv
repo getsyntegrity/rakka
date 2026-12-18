@@ -1,0 +1,47 @@
+slice	domain	target	reference	throw	catch_unwind	resume_unwind	sites
+NF-2	actor execution	hook returns Result<(), Failure>; old trait until REMOVAL	5	0	0	0	actor/props.rs: pre_restart 85, post_restart 91, around_pre_restart 132, around_post_restart 139, default_pre_restart 176
+NF-2	actor execution	native trait of the two guardians	2	0	0	0	actor/system.rs: pre_restart 486,511
+NF-3	actor execution	Err: the behavior is of another actor type	1	1	0	0	actor/behavior.rs: apply 86, apply 86 throw
+NF-3	actor execution	factory returns Err	1	1	0	0	actor/props.rs: terminated 272, terminated 272 throw
+NF-4	supervision	Failure	25	0	0	0	actor/cell.rs: CellState 73, LocalActorRef, body 336, ActorCell, multi-line signatures 347,369,888,1169,1267,1715, handle_invoke_failure 906, fail 916, suspend_and_report 932, create 1102, escalate 1328, fault_resume 1345, finish_recreate 1516, restart_survivor 1551, fail_restart 1565,1566; actor/repointable.rs: resume 314, restart 321; dispatch/sysmsg.rs: enum SystemMessage 11,16,20,25, Failed 78
+NF-5	supervision	Decider over &Failure; match on kind() or type	5	0	0	0	actor/supervision.rs: Decider 33, default_decider 38, stopping_decider 52, new 76,129
+NF-6	supervision	SupervisorHooks over &Failure, returning Result	14	0	0	0	actor/cell.rs: current_strategy 1197, handle_failure 1231; actor/supervision/hooks.rs: decide 23,157,189, process_failure 31,166,198, handle_failure 51, log_failure 68, default_handle_failure 85, default_log_failure 108, resume_child 119, restart_child 127
+NF-7	actor creation	FailureKind::Initialization; the mailbox type may panic	5	0	0	0	actor/cell.rs: enum NewMailbox 152, created_for 157, new_with_failure 391,393, build 448
+NF-7	actor execution	Failure: Killed; missing behavior	3	0	0	0	actor/cell.rs: process_message 1027,1036,1072
+NF-7	panic containment	Failure from a panic payload: text only	3	0	0	0	actor/cell.rs: throwable_of 115,116,124
+NF-7	supervision	Err with FailureKind::DeathPact	1	1	0	0	actor/props.rs: default_unhandled 162, default_unhandled 162 throw
+NF-7	supervision	FailureKind::Initialization with its phase	8	0	0	0	actor/cell.rs: creation_failure 1132,1136,1151, pre_restart_failure 1166,1167,1176, post_restart_failure 1183,1184
+NF-7	supervision	FailureKind::Unrecoverable with a typed error: broken invariant of the runtime, Q-SUP-20	3	0	0	0	actor/cell.rs: fault_recreate 1371,1407, fault_create 1478
+NF-8	diagnostics	structured report with the failure as data	11	0	0	0	actor/cell.rs: logged_message 217, no_stack_trace_text 232, swallow_failed_send 713, report_uncaught 798, emergency_stop 962, log_failure 1294, change_into_create 1431, publish_error 1457, publish_caused_error 1462; actor/system.rs: log_provider_error 454; event/mod.rs: ErrorEvent 86
+NF-10	logging	&(dyn Error + 'static): a cause to print	6	0	0	0	event/logging.rs: notify_error_with_cause 69, notify_warning_with_cause 73, error_with_cause 89, warning_with_cause 101; event/marker.rs: notify_error_marked_with_cause 115, error_marked_with_cause 133
+NF-10	logging	invalid level: a typed error or a type that excludes it	1	1	0	0	event/logging.rs: notify_log 145, notify_log 145 throw
+NF-11	system termination	typed termination error	7	0	0	0	actor/system.rs: TerminationFuture 75, BubbleWalker 332, register_on_termination 851; actor/termination.rs: Outcome 19, add 58,70, finish 128
+NF-12	contained panic of a task	report of the panic, no failure type	1	0	0	0	actor/execution_context.rs: report_failure 52
+NF-12	executor refusal	typed refusal of the executor	4	0	0	0	actor/cell.rs: rejected_execution 246,247; actor/execution_context.rs: execute 31,41
+NF-13	contained panic of a task	report of the panic, no failure type	1	0	0	0	actor/scheduler.rs: InternalTask 109
+NF-13	scheduler refusal	returned to run_mailbox and reported; no unwinding	0	1	0	0	actor/cell.rs: invoke 1023 throw
+NF-13	scheduler refusal	the ActorError the scheduler already returns	2	0	0	0	actor/receive_timeout.rs: check_receive_timeout 72,88
+NF-13	shutdown of the scheduler	CloseError: TimedOut or Stopped(cause); no fatal list, Q-SCH-15, Q-SCH-16	3	0	0	0	actor/scheduler.rs: close 512, timed_out 587,591
+NF-14	contained panic of a task	report of the panic, no failure type	1	0	0	0	actor/scheduler.rs: publish_timer_failure 577
+NF-15	broken invariant	panic! after the report; the panic hook now runs	1	1	0	0	actor/cell.rs: add_inhabitants 2162, add_inhabitants 2174 throw
+NF-16	actor context	typed error of unbecome	1	1	0	0	actor/cell.rs: pop_behavior 654, pop_behavior 654 throw
+NF-16	actor context	typed error of watch	1	1	0	0	actor/watching.rs: check_watching_same 126, check_watching_same 126 throw
+NF-16	executor refusal	typed error of actor_of	0	1	0	0	actor/cell.rs: attach_child_made_by 1863 throw
+NF-16	system creation	CreateError with ?	0	2	0	0	actor/system.rs: create_with 657,671 throw
+NF-17	ByteString	ordinary panic of an index or an assertion; no class name	2	2	0	0	util/byte_string/builder.rs: temporary 102, temporary 102 throw, result 294, result 294 throw
+PER-SITE	cleanup	kept: finishes, then continues the same panic	0	0	8	4	actor/cell.rs: emergency_stop 971,978 catch [NF-4], emergency_stop 999 resume [NF-4], resume_after_failure 1503 catch [NF-4], resume_after_failure 1510 resume [NF-4], finish_terminate 1623,1625,1633,1634 catch [NF-4], finish_terminate 1646 resume [NF-4]; util/switch.rs: transcend 102 catch, transcend 104 resume
+PER-SITE	containment: actor	kept	0	0	3	0	actor/cell.rs: install_actor 614 catch [NF-4], new_instance 631 catch [NF-4], with_actor 896 catch [NF-4]
+PER-SITE	containment: mailbox type	kept	0	0	2	0	actor/cell.rs: created_for 161 catch [NF-7], attach_child_made_by 1803 catch [NF-16]
+PER-SITE	containment: queue	kept	0	0	5	0	actor/cell.rs: system_dispatch 741 catch [NF-15], enqueue_user 753 catch [NF-15], run_mailbox 779,787 catch [NF-15], detach_mailbox 1658 catch [NF-15]
+PER-SITE	containment: strategy or its hook	kept	0	0	2	0	actor/cell.rs: current_strategy 1206 catch [NF-6], run_hook 1269 catch [NF-6]
+PER-SITE	containment: subscriber	kept	0	0	2	0	actor/cell.rs: publish_unguarded 1323 catch [NF-8]; event/mod.rs: report_dispatch_failure 279 catch [NF-8]
+PER-SITE	containment: task	kept	0	0	4	0	actor/execution_context.rs: execute 34 catch [NF-12]; actor/scheduler.rs: execute 203 catch [NF-13], close 537 catch [NF-13]; dispatch/dispatcher.rs: start_spawning 217 catch [NF-15]
+PER-SITE	containment: termination callback	kept	0	0	1	0	actor/termination.rs: run 112 catch [NF-11]
+PER-SITE	containment: timer thread; subscriber	kept	0	0	2	0	actor/scheduler.rs: start 322,327 catch [NF-14]
+PER-SITE	containment: user code reached by a send to a dead child	kept	0	0	2	0	actor/cell.rs: fail 921 catch [NF-4], restart_survivor 1553 catch [NF-4]
+PER-SITE	containment: user code reached by a system message	kept	0	0	1	0	actor/cell.rs: process_all_system_messages 831 catch [NF-4]
+PER-SITE	guarded drop	kept	0	0	3	0	actor/cell.rs: drop_guarded 132 catch; actor/scheduler.rs: execute 223 catch [NF-13]; actor/watching.rs: drop 100 catch
+REMOVAL	legacy mechanism	deleted; its data is in Failure, FailureKind and typed errors	36	0	0	0	actor/fault.rs: type Throwable and its impls 22,129,134,139,140,157,163,221,224,244,275,284,308,321,334,339,343,394,398,403,411,423,424,438,446,506,517,520,528,538,539,571,573,581,590,609
+REMOVAL	legacy mechanism	deleted; nothing replaces it	1	0	0	1	actor/fault.rs: throw 620, throw 621 resume
+REMOVAL	supervision	interruption wrapper: deleted with the old trait, Q-X-65	1	0	0	0	actor/cell.rs: suspend_and_report 956
+WITH-FILE	-	goes with the uses of the file	17	0	0	0	actor/behavior.rs: 7; actor/cell.rs: 18; actor/execution_context.rs: 11; actor/props.rs: 13; actor/receive_timeout.rs: 12; actor/repointable.rs: 30; actor/scheduler.rs: 20; actor/supervision.rs: 11; actor/supervision/hooks.rs: 8; actor/system.rs: 5; actor/termination.rs: 9; actor/watching.rs: 11; dispatch/sysmsg.rs: 6; event/logging.rs: 6; event/marker.rs: 6; event/mod.rs: 26; util/byte_string/builder.rs: 15
