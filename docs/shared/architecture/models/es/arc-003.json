@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": { "title": "ARC-003 — Persistencia: contexto del sistema", "locale": "es", "output": "docs/shared/architecture/generated/es/arc-003.html", "quality_profile": "showcase" },
+  "layout": { "mode": "auto" },
+  "components": [
+    { "id": "app", "type": "external", "label": "Syntegrity Platform", "sublabel": "Aplicación" },
+    { "id": "domain", "type": "backend", "label": "Comportamiento de dominio", "sublabel": "Actores persistentes" },
+    { "id": "rakka", "type": "backend", "label": "Kernel de Rakka", "sublabel": "Actores + runtime de persistencia" },
+    { "id": "contracts", "type": "security", "label": "Contratos de persistencia", "sublabel": "APIs de plugin de Pekko 2.0.0" },
+    { "id": "adapters", "type": "backend", "label": "Adaptadores de proveedor", "sublabel": "Elegidos por id de plugin" },
+    { "id": "engines", "type": "database", "label": "Motores de almacenamiento", "sublabel": "Ilustrativos" },
+    { "id": "readers", "type": "external", "label": "Proyecciones y lectores", "sublabel": "Persistence Query" }
+  ],
+  "boundaries": [
+    { "kind": "region", "label": "Independiente del almacenamiento", "wraps": ["domain", "rakka", "contracts"] }
+  ],
+  "connections": [
+    { "id": "app-domain", "from": "app", "to": "domain", "label": "Define" },
+    { "id": "domain-rakka", "from": "domain", "to": "rakka", "label": "Corre sobre" },
+    { "id": "rakka-contracts", "from": "rakka", "to": "contracts", "label": "Llama" },
+    { "id": "adapters-contracts", "from": "adapters", "to": "contracts", "label": "Implementan" },
+    { "id": "adapters-engines", "from": "adapters", "to": "engines", "label": "Guardan en" },
+    { "id": "readers-contracts", "from": "readers", "to": "contracts", "label": "Consultan" }
+  ]
+}

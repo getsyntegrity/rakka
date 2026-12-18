@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": { "title": "ARC-003 — Persistence: system context", "locale": "en", "output": "docs/shared/architecture/generated/en/arc-003.html", "quality_profile": "showcase" },
+  "layout": { "mode": "auto" },
+  "components": [
+    { "id": "app", "type": "external", "label": "Syntegrity Platform", "sublabel": "Application" },
+    { "id": "domain", "type": "backend", "label": "Domain behavior", "sublabel": "Persistent actors" },
+    { "id": "rakka", "type": "backend", "label": "Rakka kernel", "sublabel": "Actors + persistence runtime" },
+    { "id": "contracts", "type": "security", "label": "Persistence contracts", "sublabel": "Pekko 2.0.0 plugin APIs" },
+    { "id": "adapters", "type": "backend", "label": "Provider adapters", "sublabel": "Chosen by plugin id" },
+    { "id": "engines", "type": "database", "label": "Storage engines", "sublabel": "Illustrative" },
+    { "id": "readers", "type": "external", "label": "Projections and readers", "sublabel": "Persistence Query" }
+  ],
+  "boundaries": [
+    { "kind": "region", "label": "Storage-independent", "wraps": ["domain", "rakka", "contracts"] }
+  ],
+  "connections": [
+    { "id": "app-domain", "from": "app", "to": "domain", "label": "Defines" },
+    { "id": "domain-rakka", "from": "domain", "to": "rakka", "label": "Runs on" },
+    { "id": "rakka-contracts", "from": "rakka", "to": "contracts", "label": "Calls" },
+    { "id": "adapters-contracts", "from": "adapters", "to": "contracts", "label": "Implement" },
+    { "id": "adapters-engines", "from": "adapters", "to": "engines", "label": "Store in" },
+    { "id": "readers-contracts", "from": "readers", "to": "contracts", "label": "Query" }
+  ]
+}

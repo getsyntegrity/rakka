@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 375 decisiones: 0 bloqueantes, 207 propuestas, 113 aceptadas, 51 aceptadas con cambios, 4 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 376 decisiones: 0 bloqueantes, 208 propuestas, 113 aceptadas, 51 aceptadas con cambios, 4 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -2296,6 +2296,16 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Alternativas:** (a) Seguir en JDK 17 (Q-X-16) con excepciones por familia: hoy NUM-RENDER y NUM-SHORT en JDK 21. (b) Pasar el oráculo y todo el corpus a JDK 21 y regrabarlo. (c) Pasar a JDK 25 LTS y regrabarlo.
 - **Recomendación:** (b), sin regrabar nada hasta que el Owner responda. Clasificación: infraestructura del oráculo; no cambia el contrato de Pekko 2.0.0, pero puede cambiar los esperados de los casos que dependen de la JDK (p. ej. el texto de excepciones del JDK y el render de doubles). Bloquea: nada hoy; deja de mezclar JDK 17 y 21 y elimina la excepción de #266 y el clasificador NA:Q-CFG-30 si se elige (b) o (c). Reversible.
 - **Filas afectadas:** todas las filas con casos grabados
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+
+### Q-X-57 — Persistencia independiente del almacenamiento (STR-004.A)
+
+- **Estado:** propuesta (sin decisión del Owner)
+- **Evidencia:** docs/en|es/architecture/persistence.md; upstream/pekko persistence/src/main/scala/org/apache/pekko/persistence/journal/AsyncWriteJournal.scala:443-520, snapshot/SnapshotStore.scala:137-181, state/scaladsl/DurableStateUpdateStore.scala:29-63; persistence-query/src/main/scala/org/apache/pekko/persistence/query/ReadJournalProvider.scala:17-40; Q-X-10; Q-X-11; Q-X-38
+- **Alternativas:** (a) adoptar el principio: Journal, Snapshot Store, Persistence Query y Durable State de Pekko 2.0.0 son contratos separados; kernel y dominio dependen sólo de ellos; los proveedores son adaptadores elegidos por configuración y conformes con el port del TCK de Pekko de cada contrato que declaran; reemplazo transparente sólo entre garantías declaradas iguales; migración de datos y transacciones quedan fuera de los contratos / (b) ligar la persistencia a un motor concreto desde el inicio / (c) no fijar principio hasta abrir STR-004 completo
+- **Recomendación:** (a). Sólo documentación: no autoriza implementación, crates, proveedor ni base de datos de actores; PostgreSQL, Oracle, RocksDB y una base orientada a actores son ilustrativos; sin interfaces más allá de Pekko.
+- **Filas afectadas:** ninguna fila del inventario (arquitectura de persistencia)
 - **Unidades afectadas:** todas
 - **Origen:** classic-foundation
 

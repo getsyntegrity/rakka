@@ -20,7 +20,7 @@ No implementation is authorized by this table.
 |---|---|
 | STR-002 | Executor boundary ratified (Q-X-47, [execution](execution.md)); Tokio adoption and runtime ownership wait for ADX-001 |
 | STR-003 | Target architecture, module-by-module JVM/Rust adaptation, sequence, deployment and evolution diagrams |
-| STR-004 | Durability: domain events, workflow and agent history, storage interfaces; external effects need idempotency or reconciliation; no blanket exactly-once guarantee may be claimed |
+| STR-004 | Durability: domain events, workflow and agent history, storage interfaces (storage independence proposed, Q-X-57, [persistence](persistence.md)); external effects need idempotency or reconciliation; no blanket exactly-once guarantee may be claimed |
 | STR-005 | Critical path: exact M1 closure and production acceptance thresholds |
 | STR-006 | Backlog reconciliation |
 

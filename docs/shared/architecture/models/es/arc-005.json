@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": { "title": "ARC-005 — Persistencia: adaptadores de proveedor y dirección de dependencias", "locale": "es", "output": "docs/shared/architecture/generated/es/arc-005.html", "quality_profile": "showcase" },
+  "layout": { "mode": "auto" },
+  "components": [
+    { "id": "runtime", "type": "backend", "label": "Runtime de persistencia", "sublabel": "Sin dependencia de motor" },
+    { "id": "selection", "type": "backend", "label": "Selección del plugin", "sublabel": "Id de plugin, clave class" },
+    { "id": "contracts", "type": "security", "label": "Contratos de persistencia", "sublabel": "Journal, snapshots, query, estado" },
+    { "id": "postgres", "type": "backend", "label": "Adaptador PostgreSQL", "sublabel": "Ilustrativo" },
+    { "id": "oracle", "type": "backend", "label": "Adaptador Oracle", "sublabel": "Ilustrativo" },
+    { "id": "rocksdb", "type": "backend", "label": "Adaptador RocksDB", "sublabel": "Ilustrativo" },
+    { "id": "actordb", "type": "backend", "label": "Adaptador de base de actores", "sublabel": "Futuro, ilustrativo" }
+  ],
+  "boundaries": [
+    { "kind": "region", "label": "Propio del proveedor, nunca hacia arriba", "wraps": ["postgres", "oracle", "rocksdb", "actordb"] }
+  ],
+  "connections": [
+    { "id": "runtime-contracts", "from": "runtime", "to": "contracts", "label": "Depende de" },
+    { "id": "runtime-selection", "from": "runtime", "to": "selection", "label": "Resuelve por configuración" },
+    { "id": "postgres-contracts", "from": "postgres", "to": "contracts", "label": "Implementa" },
+    { "id": "oracle-contracts", "from": "oracle", "to": "contracts", "label": "Implementa" },
+    { "id": "rocksdb-contracts", "from": "rocksdb", "to": "contracts", "label": "Implementa" },
+    { "id": "actordb-contracts", "from": "actordb", "to": "contracts", "label": "Implementa", "variant": "dashed" }
+  ]
+}
