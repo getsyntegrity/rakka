@@ -9,7 +9,7 @@ use crate::actor::fault::{Throwable, throw};
 use crate::actor::props::{Actor, ActorContext, AnyMessage, Props};
 use crate::actor::system::{ActorSystem, Settings};
 use crate::dispatch::dispatcher::{Executor, Rejected, ThreadPool};
-use crate::event::{Channel, ErrorEvent};
+use crate::event::{Activity, Channel, ErrorEvent};
 use crate::util::clock::NanoClock;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -160,6 +160,7 @@ fn restart_send_throws(thrower: Thrower) -> String {
         log_source: "marker".into(),
         log_class: "marker".into(),
         message: Some("marker".into()),
+        activity: Activity::Other,
     });
     let marker = |e: &String| e.starts_with("marker|");
     wait_until("the marker", || {

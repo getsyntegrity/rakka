@@ -3,6 +3,9 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::{Gate, RunningSystem, snapshot_of, wait_until};
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -135,7 +138,8 @@ struct Observer(Log);
 impl Actor for Observer {
     fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
         let seen = if let Some(error) = msg.downcast_ref::<ErrorEvent>() {
-            let message = error.message.as_deref().unwrap_or("null");
+            let message = jvm_view::message(error);
+            let message = message.as_deref().unwrap_or("null");
             let thread_number: &[char] = &['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', ']'];
             let message = message.trim_end_matches(thread_number);
             format!("{}|{}|{message}", error.log_source, error.cause)

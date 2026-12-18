@@ -145,7 +145,7 @@ mod tests {
     use crate::actor::actor_ref::ActorRef;
     use crate::actor::guardian_failure_tests::record_errors;
     use crate::actor::system::ActorSystem;
-    use crate::event::ErrorEvent;
+    use crate::event::{Activity, ErrorEvent};
     use std::time::{Duration, Instant};
 
     const WAIT: Duration = Duration::from_secs(10);
@@ -190,6 +190,7 @@ mod tests {
                     log_source: "callback".to_owned(),
                     log_class: "callback".to_owned(),
                     message: None,
+                    activity: Activity::Other,
                 };
                 let target = ActorRef(heard.clone());
                 let delay = Duration::from_millis(1);

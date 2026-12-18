@@ -22,7 +22,7 @@ use crate::actor::props::AnyMessage;
 use crate::actor::system::Promise;
 use crate::actor::timer_wheel::{Entry, TimerTask, Wheel, round_up};
 use crate::dispatch::dispatcher::{Dispatcher, Task};
-use crate::event::{ErrorEvent, EventStream};
+use crate::event::{Activity, ErrorEvent, EventStream};
 use crate::util::clock::Clock;
 
 /// `pekko.scheduler.tick-duration` (10 ms) and `ticks-per-wheel` (512), the `reference.conf` defaults.
@@ -551,6 +551,7 @@ impl Scheduler {
                 log_source: self.log_source.clone(),
                 log_class: SYSTEM_CLASS.to_owned(),
                 message: Some("exception while executing timer task".to_owned()),
+                activity: Activity::RunningTask,
             });
         }
         Ok(())
@@ -580,6 +581,7 @@ fn publish_timer_failure(events: &EventStream, log_source: String, cause: Throwa
         log_source,
         log_class: SYSTEM_CLASS.to_owned(),
         message: Some("exception on LARS\u{2019} timer thread".to_owned()),
+        activity: Activity::Other,
     });
 }
 

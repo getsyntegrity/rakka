@@ -857,13 +857,13 @@ fn the_reports_made_while_a_pre_restart_failure_is_published_reach_the_subscribe
 
 #[test]
 fn the_reports_made_while_a_resume_turned_into_create_is_published_reach_the_subscribers() {
-    let published = "pekko://mbx/user/parent/child|org.apache.pekko.event.Logging$Error$NoCause$|changing Resume into Create after ";
+    let published = "pekko://mbx/user/parent/child|org.apache.pekko.event.Logging$Error$NoCause$|changing Resume into Create";
     assert_rejection_reports_precede(published, |f| supervise(f, Publication::ResumeIntoCreate));
 }
 
 #[test]
 fn the_reports_made_while_a_resume_turned_into_restart_is_published_reach_the_subscribers() {
-    let published = "pekko://mbx/user/parent/child|org.apache.pekko.event.Logging$Error$NoCause$|changing Resume into Restart after ";
+    let published = "pekko://mbx/user/parent/child|org.apache.pekko.event.Logging$Error$NoCause$|changing Resume into Restart";
     assert_rejection_reports_precede(published, |f| supervise(f, Publication::ResumeIntoRestart));
 }
 

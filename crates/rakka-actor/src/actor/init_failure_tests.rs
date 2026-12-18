@@ -17,7 +17,7 @@ use crate::actor::fault::{Throwable, throw};
 use crate::actor::props::{Actor, ActorContext, AnyMessage, Props};
 use crate::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use crate::actor::system::SystemInner;
-use crate::event::{Channel, DeadLetter};
+use crate::event::{Activity, Channel, DeadLetter};
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -481,12 +481,17 @@ fn published_errors(errors: &Mutex<Vec<crate::event::ErrorEvent>>) -> Vec<String
         .iter()
         .filter(|error| error.cause.class != "org.apache.pekko.actor.ActorInitializationException")
         .map(|error| {
-            format!(
-                "{}|{}|{}",
-                error.log_source,
-                error.cause.class,
-                error.message.as_deref().unwrap()
-            )
+            let said = error.message.as_deref().unwrap();
+            // the sentence of Pekko, which names the directive by its system message and ends with the failure
+            let said = match &error.activity {
+                Activity::IntoCreate { failure, .. } => format!(
+                    "{} after {}",
+                    said.replace("Restart", "Recreate"),
+                    failure.as_ref().unwrap()
+                ),
+                _ => said.to_owned(),
+            };
+            format!("{}|{}|{said}", error.log_source, error.cause.class)
         })
         .collect()
 }

@@ -140,7 +140,7 @@ impl std::panic::UnwindSafe for Throwable {}
 impl std::panic::RefUnwindSafe for Throwable {}
 
 /// `scala.util.control.NoStackTrace`, a trait rather than a superclass: see [`has_no_stack_trace`].
-pub(crate) const NO_STACK_TRACE: &str = "scala.util.control.NoStackTrace";
+const NO_STACK_TRACE: &str = "scala.util.control.NoStackTrace";
 
 /// Whether the runtime's `class` has the [`NO_STACK_TRACE`] trait (`Actor.scala:177,281-284`; Q-CELL-11).
 fn has_no_stack_trace(class: &str) -> bool {

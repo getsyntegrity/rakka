@@ -149,6 +149,7 @@ impl RepointableActorRef {
                 "dropping message of type{} due to lock timeout",
                 jvm_class_of(&msg)
             )),
+            cause: None,
         });
         if let Some(recipient) = self.me.upgrade() {
             policy.dead_letters.tell_any(

@@ -35,6 +35,8 @@ mod hooked;
 #[path = "../examples/classic-parity/json.rs"]
 #[allow(dead_code)]
 mod json;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+mod jvm_view;
 #[path = "../examples/classic-parity/lifecycle_cases.rs"]
 mod lifecycle_cases;
 #[path = "../examples/classic-parity/lifecycle_context_cases.rs"]

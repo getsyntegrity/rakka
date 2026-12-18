@@ -12,7 +12,7 @@ use crate::actor::fault::Throwable;
 use crate::actor::props::{ActorContext, Props};
 use crate::actor::system::ActorSystem;
 use crate::dispatch::dispatcher::Dispatcher;
-use crate::event::{ErrorEvent, EventStream};
+use crate::event::{Activity, ErrorEvent, EventStream};
 
 /// `ExecutionContextExecutor`: runs tasks on the threads of a dispatcher.
 #[derive(Clone)]
@@ -55,6 +55,7 @@ pub(crate) fn report_failure(events: &EventStream, cause: Throwable, source: &st
         cause,
         log_source: source.to_owned(),
         log_class: class.to_owned(),
+        activity: Activity::RunningTask,
     });
 }
 

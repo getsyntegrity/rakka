@@ -14,6 +14,7 @@ use rakka_actor::actor::supervision::{
 use rakka_actor::dispatch::Terminated;
 use rakka_actor::event::{Channel, ErrorEvent};
 
+use crate::jvm_view;
 use crate::supervision_hooks_cases::{Run, Spawn, Stop, name_of, worker};
 
 pub fn run(name: &str, run: &Run, log: &mut Vec<String>) -> Result<(), String> {
@@ -181,7 +182,8 @@ impl Actor for LogProbe {
         if let Some(error) = msg.downcast_ref::<ErrorEvent>()
             && error.log_source.contains("/user/boss")
         {
-            let message = error.message.as_deref().unwrap_or("null");
+            let message = jvm_view::message(error);
+            let message = message.as_deref().unwrap_or("null");
             let _ = self.0.send(format!("error {message}"));
         }
         true

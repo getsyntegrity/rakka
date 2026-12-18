@@ -9,6 +9,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Barrier, Mutex};
 use std::time::{Duration, Instant};
 
+use crate::jvm_view;
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, PoisonPill, Props};
@@ -1326,7 +1327,7 @@ struct SpiErrors(Arc<SpiEnv>);
 impl Actor for SpiErrors {
     fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
         if let Some(error) = msg.downcast_ref::<ErrorEvent>() {
-            let mut message = error.message.clone().unwrap_or_else(|| "null".to_owned());
+            let mut message = jvm_view::message(error).unwrap_or_else(|| "null".to_owned());
             // the uncaught-error report names the pool thread, whose number depends on scheduling
             if let Some((head, tail)) = message.split_once("default-dispatcher-") {
                 let rest = tail.trim_start_matches(|c: char| c.is_ascii_digit());

@@ -24,6 +24,7 @@ mod fronteras_cases;
 mod guardian_strategies;
 mod hooked;
 mod json;
+mod jvm_view;
 mod lifecycle_cases;
 mod lifecycle_context_cases;
 mod lifecycle_system_cases;

@@ -27,7 +27,7 @@ use crate::dispatch::queue_semantics::MessageQueueSemantics;
 use crate::dispatch::sysmsg::{StopChild, SystemMessage, Terminated};
 use crate::dispatch::turn::TurnPolicy;
 use crate::event::unhandled_forwarder::{UNHANDLED_FORWARDER_NAME, UnhandledForwarder};
-use crate::event::{Channel, DeadLetter, ErrorEvent, EventStream, SuppressedDeadLetter};
+use crate::event::{Activity, Channel, DeadLetter, ErrorEvent, EventStream, SuppressedDeadLetter};
 use crate::util::clock::{Clock, NanoClock};
 
 /// A write-once value other threads can wait for (`Promise`/`Future`).
@@ -457,6 +457,7 @@ fn log_provider_error(events: &EventStream, cause: &Throwable, message: String) 
         log_source: "LocalActorRefProvider".to_owned(),
         log_class: "org.apache.pekko.actor.LocalActorRefProvider".to_owned(),
         message: Some(message),
+        activity: Activity::Supervising,
     });
 }
 

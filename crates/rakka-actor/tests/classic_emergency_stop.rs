@@ -8,6 +8,9 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::{Gate, RunningSystem, snapshot_of, wait_until};
 
 use std::sync::{Arc, Mutex, Weak};
@@ -257,7 +260,8 @@ struct Errors(Log);
 impl Actor for Errors {
     fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
         let error = msg.downcast_ref::<ErrorEvent>().unwrap();
-        let message = error.message.as_deref().unwrap_or("null");
+        let message = jvm_view::message(error);
+        let message = message.as_deref().unwrap_or("null");
         let source = error.log_source.rsplit('/').next().unwrap();
         let source = source.split('#').next().unwrap();
         note(&self.0, format!("{source}|{}|{message}", error.cause));

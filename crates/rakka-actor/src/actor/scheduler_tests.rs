@@ -27,7 +27,7 @@ use crate::dispatch::dispatcher::{Dispatcher, Executor, Rejected, Task};
 use crate::dispatch::message_queue::{Envelope, MailboxType, MessageQueue, UnboundedMailbox};
 use crate::dispatch::sysmsg::{SystemMessage, Terminated};
 use crate::dispatch::turn::TurnPolicy;
-use crate::event::{Channel, ErrorEvent, EventStream};
+use crate::event::{Activity, Channel, ErrorEvent, EventStream};
 use crate::util::clock::Clock;
 use tracing::field::{Field, Visit};
 use tracing::span::{Attributes, Id, Record};
@@ -946,6 +946,7 @@ fn failures_on_close_are_logged_by_the_system_and_the_next_tasks_still_run() {
         log_source: "org.apache.pekko.actor.ActorSystemImpl(manual)".to_owned(),
         log_class: "org.apache.pekko.actor.ActorSystemImpl".to_owned(),
         message: Some("exception while executing timer task".to_owned()),
+        activity: Activity::RunningTask,
     };
     assert_eq!(
         *fixture.error_events.1.lock().unwrap(),
@@ -1947,7 +1948,10 @@ const TIMER_THREAD: &str = "manual-scheduler-1";
 fn absorbed_failures() -> [(Option<Throwable>, &'static str); 2] {
     [
         (None, "swallowing exception during message send"),
-        (Some(interruption()), "interrupted during message send"),
+        (
+            Some(interruption()),
+            "swallowing exception during message send",
+        ),
     ]
 }
 
@@ -2342,10 +2346,15 @@ fn compare_with_a_failing_queue(id: &str, thrown: Throwable) {
     for event in &said {
         let cause = &event.cause;
         let of_cause = cause.cause().map_or("none".to_owned(), ToString::to_string);
+        // Pekko tells an interrupted send apart in the sentence; here the cause does
+        let message = match cause.class() {
+            "java.lang.InterruptedException" => Some("interrupted during message send"),
+            _ => event.message.as_deref(),
+        };
         line += &format!(
             " [source={} message={} cause={cause} causeOfCause={of_cause}]",
             event.log_source,
-            event.message.as_deref().unwrap_or("null"),
+            message.unwrap_or("null"),
         );
     }
     let terminated = system.terminate().wait(WAIT);

@@ -15,6 +15,7 @@ use rakka_actor::actor::system::ActorSystem;
 use rakka_actor::dispatch::Terminated;
 use rakka_actor::event::{Channel, ErrorEvent, UnhandledMessage};
 
+use crate::jvm_view;
 use crate::lifecycle_cases::{Log, WAIT};
 
 fn wait<T>(receiver: &Receiver<T>) -> Result<T, String> {
@@ -44,7 +45,8 @@ impl Actor for Heard {
                 .log_source
                 .find("/user/")
                 .map_or(error.log_source.as_str(), |at| &error.log_source[at..]);
-            let message = error.message.as_deref().unwrap_or("null");
+            let message = jvm_view::message(error);
+            let message = message.as_deref().unwrap_or("null");
             self.0
                 .line(format!("error source={source} message={message}"));
         }

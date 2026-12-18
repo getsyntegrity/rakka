@@ -17,6 +17,7 @@ use std::time::{Duration, Instant};
 
 use crate::child_names::{self, Held};
 use crate::json::{Value, parse_value, write_str, write_text};
+use crate::jvm_view;
 use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{
     Actor, ActorContext, ActorIdentity, AnyMessage, Identify, Kill, PoisonPill, Props,
@@ -1583,12 +1584,13 @@ impl Actor for Collector {
             );
             true
         } else if let Some(e) = msg.downcast_ref::<ErrorEvent>() {
-            let text = e.message.as_deref().unwrap_or("null");
+            let message = jvm_view::message(e);
+            let text = message.as_deref().unwrap_or("null");
             if text.starts_with(&self.prefix) {
                 let mut o = String::from("{\"ev\":\"error\",\"source\":");
                 js(&mut o, &e.log_source);
                 o.push_str(",\"message\":");
-                match &e.message {
+                match &message {
                     Some(message) => js(&mut o, &without_thread_number(message)),
                     None => o.push_str("null"),
                 }
