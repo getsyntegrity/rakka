@@ -13,6 +13,7 @@ mod deployer;
 mod deployment;
 mod errors;
 pub mod execution_context;
+pub mod failure;
 pub mod fault;
 #[cfg(test)]
 pub(crate) mod guardian_failure_tests;
