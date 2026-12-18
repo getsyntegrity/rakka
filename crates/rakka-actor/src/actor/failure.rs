@@ -71,9 +71,12 @@ impl Failure {
         Self::with(FailureKind::Unrecoverable, Some(Box::new(error)))
     }
 
-    /// `Box<dyn Error>` is not an `Error`, so `?` cannot take one.
+    /// `Box<dyn Error>` is not an `Error`, so `?` cannot take one. A box made from a `Failure` gives that same failure back.
     pub fn from_boxed(error: BoxedError) -> Self {
-        Self::with(FailureKind::Recoverable, Some(error))
+        match error.downcast::<Arc<Inner>>() {
+            Ok(failure) => Failure(*failure),
+            Err(error) => Self::with(FailureKind::Recoverable, Some(error)),
+        }
     }
 
     fn with(kind: FailureKind, error: Option<BoxedError>) -> Self {

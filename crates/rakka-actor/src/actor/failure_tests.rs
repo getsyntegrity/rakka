@@ -145,6 +145,17 @@ fn failure_converts_into_a_boxed_error_keeping_its_text_and_source() {
     assert_eq!(source_text(&*boxed), Some(fmt::Error.to_string()));
 }
 
+/// A helper of the user that returns `Box<dyn Error>` must not turn a declared kind into `Recoverable`.
+#[test]
+fn a_failure_that_comes_back_from_a_box_is_the_same_failure() {
+    let failure = Failure::unrecoverable(layered("declared"));
+    let boxed: Box<dyn Error + Send + Sync> = failure.clone().into();
+    let back = Failure::from_boxed(boxed);
+    assert!(back.is_same(&failure));
+    assert!(matches!(back.kind(), FailureKind::Unrecoverable));
+    assert!(back.downcast_ref::<Layer>().is_some());
+}
+
 #[test]
 fn a_failure_is_one_word_and_shareable() {
     const fn shareable<T: Send + Sync + 'static>() {}
