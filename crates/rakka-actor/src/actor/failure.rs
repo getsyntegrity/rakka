@@ -1,17 +1,19 @@
 // Derived from Apache Pekko 2.0.0 actor/src/main/scala/org/apache/pekko/actor/Actor.scala and actor/src/main/scala/org/apache/pekko/actor/FaultHandling.scala (Apache-2.0).
 //! The native failure value (ADR-0002, NF-1). Nothing in the runtime uses it yet.
 
-use std::any::TypeId;
+use std::any::{Any, TypeId};
+use std::cell::RefCell;
 use std::error::Error;
 use std::fmt;
 use std::sync::Arc;
 
 use crate::actor::actor_ref::ActorRef;
+use crate::actor::cell::drop_guarded;
 
 type BoxedError = Box<dyn Error + Send + Sync + 'static>;
 
-/// What went wrong in an actor, as a value. Cloning shares one allocation, and [`is_same`](Failure::is_same) is the identity an
-/// escalation keeps. It is not an `Error`: that keeps `?` working for every user error.
+/// What went wrong in an actor, as a value. Cloning shares one allocation and `is_same` is the
+/// identity an escalation keeps. It is not an `Error`, so `?` takes every user error.
 #[derive(Clone)]
 pub struct Failure(Arc<Inner>);
 
@@ -27,17 +29,30 @@ pub enum FailureKind {
     Recoverable,
     Unrecoverable,
     Killed,
-    Panic { message: Option<String> },
-    DeathPact { dead: ActorRef },
-    Initialization { actor: ActorRef, phase: InitializationPhase, cause: Failure },
+    Panic {
+        message: Option<String>,
+    },
+    DeathPact {
+        dead: ActorRef,
+    },
+    Initialization {
+        actor: ActorRef,
+        phase: InitializationPhase,
+        cause: Failure,
+    },
 }
 
 #[non_exhaustive]
 #[derive(Debug, Clone)]
 pub enum InitializationPhase {
     Creation,
-    PreRestart { original: Failure, message: Option<MessageType> },
-    PostRestart { original: Failure },
+    PreRestart {
+        original: Failure,
+        message: Option<MessageType>,
+    },
+    PostRestart {
+        original: Failure,
+    },
 }
 
 /// The type of a message, never the message: it must not prolong the life of user data.
@@ -51,12 +66,12 @@ impl MessageType {
 }
 
 impl Failure {
-    /// A failure the default strategies do not cover. The same error through `?` is `Recoverable`.
+    /// A failure the default strategies do not cover. Through `?` the same error is `Recoverable`.
     pub fn unrecoverable(error: impl Error + Send + Sync + 'static) -> Self {
         Self::with(FailureKind::Unrecoverable, Some(Box::new(error)))
     }
 
-    /// `Box<dyn Error>` does not implement `Error`, so `?` cannot take one.
+    /// `Box<dyn Error>` is not an `Error`, so `?` cannot take one.
     pub fn from_boxed(error: BoxedError) -> Self {
         Self::with(FailureKind::Recoverable, Some(error))
     }
@@ -90,25 +105,31 @@ impl<E: Error + Send + Sync + 'static> From<E> for Failure {
     }
 }
 
-/// Only its own level: the rest is read with `source()`, so printing a chain costs no stack frame per link.
+/// `Arc<Inner>` is an `Error` that keeps the text and the `source()` of the failure.
+impl From<Failure> for BoxedError {
+    fn from(failure: Failure) -> Self {
+        Box::new(failure.0)
+    }
+}
+
+/// Only its own level: the rest is read with `source()`, so no link costs a stack frame.
 impl fmt::Display for Inner {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let phase = |phase: &InitializationPhase| match phase {
-            InitializationPhase::Creation => "creation",
-            InitializationPhase::PreRestart { .. } => "pre_restart",
-            InitializationPhase::PostRestart { .. } => "post_restart",
-        };
         match (&self.error, &self.kind) {
             (Some(error), _) => fmt::Display::fmt(error, f),
-            (None, FailureKind::Recoverable) => f.write_str("recoverable failure"),
-            (None, FailureKind::Unrecoverable) => f.write_str("unrecoverable failure"),
-            (None, FailureKind::Killed) => f.write_str("actor killed"),
-            (None, FailureKind::Panic { message: Some(text) }) => write!(f, "panic: {text}"),
-            (None, FailureKind::Panic { message: None }) => f.write_str("panic"),
-            (None, FailureKind::DeathPact { dead }) => write!(f, "monitored actor {} terminated", dead.path()),
-            (None, FailureKind::Initialization { actor, phase: at, .. }) => {
-                write!(f, "actor {} failed in {}", actor.path(), phase(at))
+            (_, FailureKind::Killed) => f.write_str("actor killed"),
+            (
+                _,
+                FailureKind::Panic {
+                    message: Some(text),
+                },
+            ) => write!(f, "panic: {text}"),
+            (_, FailureKind::Panic { .. }) => f.write_str("panic"),
+            (_, FailureKind::DeathPact { dead }) => write!(f, "{} terminated", dead.path()),
+            (_, FailureKind::Initialization { actor, .. }) => {
+                write!(f, "{} failed to initialize", actor.path())
             }
+            _ => f.write_str("failure"),
         }
     }
 }
@@ -123,7 +144,7 @@ impl Error for Inner {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match (&self.error, &self.kind) {
             (Some(error), _) => error.source(),
-            (None, FailureKind::Initialization { cause, .. }) => Some(cause.as_error()),
+            (_, FailureKind::Initialization { cause, .. }) => Some(cause.as_error()),
             _ => None,
         }
     }
@@ -135,33 +156,41 @@ impl fmt::Display for Failure {
     }
 }
 
-/// As shallow as `Display`, so the `Debug` of a [`FailureKind`] holding a cause is too.
+/// As shallow as `Display`, so the `Debug` of a `FailureKind` holding a cause is too.
 impl fmt::Debug for Failure {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        fmt::Debug::fmt(&self.0, f)
+        fmt::Display::fmt(&self.0, f)
     }
 }
 
-/// An owned `Error` for a type that keeps a failure as its `source()`.
-impl From<Failure> for BoxedError {
-    fn from(failure: Failure) -> Self {
-        struct Owned(Failure);
-        impl fmt::Display for Owned {
-            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-                fmt::Display::fmt(&self.0, f)
-            }
+type Held = Box<dyn Any + Send>;
+
+thread_local! {
+    /// `Some` while a failure of this thread is dropped: nested drops queue here for the outermost.
+    static DETACHED: RefCell<Option<Vec<Held>>> = const { RefCell::new(None) };
+}
+
+/// A chain of any length, also through user errors holding a `Failure`, costs no frame per link.
+/// `Inner` drops, not `Failure`: only the last clone runs it, even when two threads race for it.
+impl Drop for Inner {
+    fn drop(&mut self) {
+        let kind = std::mem::replace(&mut self.kind, FailureKind::Killed);
+        let mut held: Vec<Held> = vec![Box::new(kind)];
+        held.extend(self.error.take().map(|error| Box::new(error) as Held));
+        let outermost = DETACHED.try_with(|queue| {
+            let mut queue = queue.borrow_mut();
+            let nested = queue.is_some();
+            queue.get_or_insert_default().append(&mut held);
+            !nested
+        });
+        // `Err`: the thread is ending, and `held` is dropped here in place
+        if outermost != Ok(true) {
+            return;
         }
-        impl fmt::Debug for Owned {
-            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-                fmt::Debug::fmt(&self.0, f)
-            }
+        while let Some(next) = DETACHED.with_borrow_mut(|queue| queue.as_mut()?.pop()) {
+            drop_guarded(next); // a user `Drop` that panics must not leave the queue open
         }
-        impl Error for Owned {
-            fn source(&self) -> Option<&(dyn Error + 'static)> {
-                self.0.as_error().source()
-            }
-        }
-        Box::new(Owned(failure))
+        DETACHED.with_borrow_mut(|queue| *queue = None);
     }
 }
 
