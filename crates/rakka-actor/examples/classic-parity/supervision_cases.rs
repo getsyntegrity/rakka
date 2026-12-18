@@ -1,12 +1,12 @@
 // Derived from Apache Pekko 2.0.0 actor/src/main/scala/org/apache/pekko/actor/FaultHandling.scala (Apache-2.0).
 //! The `supervision` command: drives Rakka as `SupervisionOracle.java` drives Pekko; stdin is the name of one scenario.
 
+use crate::jvm_view::Thrown;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
-use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::supervision::{
     AllForOneStrategy, ChildRestartStats, Directive, OneForOneStrategy, SupervisorStrategy,
@@ -151,10 +151,7 @@ impl Actor for Employee {
         Ok(())
     }
     fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
-        throw(Throwable::new(
-            "java.lang.RuntimeException",
-            Some("Crashing..."),
-        ))
+        Err(Thrown::new("java.lang.RuntimeException", Some("Crashing...")).raised())
     }
 }
 

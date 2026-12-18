@@ -1,13 +1,12 @@
 // Derived from Apache Pekko 2.0.0 actor/src/main/scala/org/apache/pekko/actor/FaultHandling.scala (Apache-2.0).
 //! The `hooks-*` scenarios of the `supervision` command: drives Rakka as `SupervisionHooksOracle.java` drives Pekko.
 
-use crate::jvm_view::Jvm;
+use crate::jvm_view::{Jvm, Thrown};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
-use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Kill, Props};
 use rakka_actor::actor::supervision::{
     ChildRestartStats, Directive, OneForOneStrategy, SupervisedChildren, SupervisorHooks,
@@ -113,7 +112,7 @@ impl Actor for Worker {
     fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         match msg.downcast_ref::<&str>() {
             Some(&"ping") => self.report(ctx, "pong"),
-            Some(text) => throw(Throwable::illegal_state(text)),
+            Some(text) => return Err(Thrown::illegal_state(text).raised()),
             None => return Ok(Handled::No),
         }
         Ok(Handled::Yes)
@@ -167,7 +166,7 @@ impl Actor for Boss {
         } else if let Some(Stop(child)) = msg.downcast_ref::<Stop>() {
             ctx.stop(child);
         } else if let Some(text) = msg.downcast_ref::<&str>() {
-            throw(Throwable::illegal_state(text));
+            return Err(Thrown::illegal_state(text).raised());
         }
         Ok(Handled::Yes)
     }
@@ -289,7 +288,7 @@ impl SupervisorHooks for Scenario {
             return Ok(());
         }
         if Jvm::of(cause).message() == Some("hook") {
-            return Err(Throwable::illegal_state("process_failure failed").into());
+            return Err(Thrown::illegal_state("process_failure failed").into());
         }
         for each in children.stats() {
             restart_child(each.child(), cause, each.child() != child);

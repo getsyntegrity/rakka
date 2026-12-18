@@ -3,13 +3,16 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::{RunningSystem, owned_strings, settle_for_absence, snapshot_of, wait_until};
+use jvm_view::Thrown;
 
 use std::sync::{Arc, Mutex};
 
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
-use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Kill, Props};
 use rakka_actor::actor::system::ActorSystem;
 use rakka_actor::dispatch::Terminated;
@@ -37,7 +40,7 @@ impl Actor for Probe {
     fn pre_start(&mut self, _ctx: &mut ActorContext) -> Result<(), Failure> {
         self.log.lock().unwrap().push("pre-start".into());
         if self.prestart_throws {
-            throw(Throwable::illegal_state("init"));
+            return Err(Thrown::illegal_state("init").raised());
         }
         Ok(())
     }
@@ -77,7 +80,7 @@ impl Actor for Probe {
         self.seen += 1;
         self.log.lock().unwrap().push(format!("{m}#{}", self.seen));
         if m == "boom" {
-            throw(Throwable::illegal_state("boom"));
+            return Err(Thrown::illegal_state("boom").raised());
         }
         Ok(Handled::Yes)
     }
@@ -187,7 +190,7 @@ fn restart_stops_the_children_and_does_not_recreate_them() {
                         .unwrap();
                     Ok(Handled::Yes)
                 }
-                Some("boom") => throw(Throwable::illegal_state("boom")),
+                Some("boom") => Err(Thrown::illegal_state("boom").raised()),
                 Some("count") => {
                     self.0
                         .lock()

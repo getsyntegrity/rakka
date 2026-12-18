@@ -3,12 +3,12 @@
 
 #![allow(dead_code)] // each test binary uses only some of them
 
+use crate::jvm_view::Thrown;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
-use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::supervision::{SupervisorHooks, SupervisorStrategy};
 
@@ -55,7 +55,7 @@ impl Actor for Worker {
     fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         match msg.downcast_ref::<&str>() {
             Some(&"ping") => self.report(ctx, "pong"),
-            Some(text) => throw(Throwable::illegal_state(text)),
+            Some(text) => return Err(Thrown::illegal_state(text).raised()),
             None => return Ok(Handled::No),
         }
         Ok(Handled::Yes)

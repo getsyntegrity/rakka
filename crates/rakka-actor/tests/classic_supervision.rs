@@ -7,14 +7,13 @@ mod common;
 #[allow(dead_code)]
 mod jvm_view;
 use common::{RunningSystem, owned_strings, settle_for_absence, snapshot_of, wait_until};
-use jvm_view::Jvm;
+use jvm_view::{Jvm, Thrown};
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
-use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use rakka_actor::event::{Channel, ErrorEvent, WarningEvent};
@@ -63,11 +62,12 @@ impl Actor for Kid {
         self.seen += 1;
         self.log.lock().unwrap().push(format!("{m}#{}", self.seen));
         match m.as_str() {
-            "bres" | "brst" | "bstp" | "other" => throw(Throwable::illegal_state(m)),
-            "kill-me" => throw(Throwable::new(
+            "bres" | "brst" | "bstp" | "other" => Err(Thrown::illegal_state(m).raised()),
+            "kill-me" => Err(Thrown::new(
                 "org.apache.pekko.actor.ActorKilledException",
                 Some("kill-me"),
-            )),
+            )
+            .raised()),
             _ => Ok(Handled::Yes),
         }
     }

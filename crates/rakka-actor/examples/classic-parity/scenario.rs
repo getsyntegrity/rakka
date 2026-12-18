@@ -16,10 +16,9 @@ use std::time::{Duration, Instant};
 
 use crate::child_names::{self, Held};
 use crate::json::{Value, parse_value, write_str, write_text};
-use crate::jvm_view::{self, Jvm};
+use crate::jvm_view::{self, Jvm, Thrown};
 use rakka_actor::actor::WatchError;
 use rakka_actor::actor::failure::Failure;
-use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{
     Actor, ActorContext, ActorIdentity, AnyMessage, Handled, Identify, Kill, PoisonPill, Props,
     ReceiveTimeout, default_pre_restart,
@@ -327,8 +326,8 @@ fn directive_named(name: &str) -> Option<Directive> {
 }
 
 /// `throw-class`: the classes of the oracle's `ThrownClasses`, with the superclasses a user would declare. `checked` declares nothing.
-fn thrown_class(kind: &str, message: &str) -> Throwable {
-    let of = |class: &str| Throwable::new(class, Some(message));
+fn thrown_class(kind: &str, message: &str) -> Thrown {
+    let of = |class: &str| Thrown::new(class, Some(message));
     let local = |name: &str| of(&format!("pilot.ThrownClasses${name}"));
     let argument = "java.lang.IllegalArgumentException";
     let initialization = "org.apache.pekko.actor.ActorInitializationException";
@@ -342,7 +341,7 @@ fn thrown_class(kind: &str, message: &str) -> Throwable {
         "init" => local("InitFailure").with_superclasses([initialization]),
         "init-caused" => local("InitFailure")
             .with_superclasses([initialization])
-            .with_cause(Throwable::illegal_state("cause")),
+            .with_cause(Thrown::illegal_state("cause")),
         "error" => of("java.lang.Error"),
         "assertion" => of("java.lang.AssertionError").with_superclasses(["java.lang.Error"]),
         "user-error" => local("UserError").with_superclasses(["java.lang.Error"]),
@@ -352,7 +351,7 @@ fn thrown_class(kind: &str, message: &str) -> Throwable {
             "java.lang.RuntimeException",
         ]),
         "interrupted" => of("java.lang.InterruptedException"),
-        "interrupted-silent" => Throwable::new("java.lang.InterruptedException", None),
+        "interrupted-silent" => Thrown::new("java.lang.InterruptedException", None),
         "interrupted-sub" => {
             local("LocalInterrupt").with_superclasses(["java.lang.InterruptedException"])
         }
@@ -361,10 +360,11 @@ fn thrown_class(kind: &str, message: &str) -> Throwable {
 }
 
 /// `interrupt-in: [moment, ..]` of a behaviour or its supervisor: that moment throws `InterruptedException(moment)`.
-fn interrupt_in(moments: &[String], moment: &str) {
+fn interrupt_in(moments: &[String], moment: &str) -> Result<(), Failure> {
     if moments.iter().any(|listed| listed == moment) {
-        throw(thrown_class("interrupted", moment));
+        return Err(thrown_class("interrupted", moment).raised());
     }
+    Ok(())
 }
 
 fn moments_of(v: &Value) -> Vec<String> {
@@ -516,7 +516,7 @@ struct Behavior {
     /// `supervisor: {"max": n, "log-decisions": bool, "decider": {<exception message>: "resume"|"restart"|"stop"|"escalate"}}`
     supervisor: Option<SupervisorCfg>,
     /// `throw-in-prestart`: what `preStart` throws, `true` or the shape of its cause chain
-    throw_in_prestart: Option<Throwable>,
+    throw_in_prestart: Option<Thrown>,
     /// `throw-in-prestart: "once"`: only the first `preStart` of the label throws
     throw_in_first_prestart: bool,
     /// `spawn-in-prestart: name`: a child made by `preStart`, before it can fail
@@ -768,22 +768,22 @@ fn strategy_of(o: &mut String, log_class: &str) {
 }
 
 /// `throw new IllegalStateException(message)`, where `message` may be null.
-fn throw_illegal_state(message: Option<&str>) -> ! {
-    throw(Throwable::new("java.lang.IllegalStateException", message))
+fn illegal_state(message: Option<&str>) -> Failure {
+    Thrown::new("java.lang.IllegalStateException", message).raised()
 }
 
-fn thrown_by_pre_start(shape: &Value) -> Option<Throwable> {
-    let init = || Throwable::illegal_state("init");
+fn thrown_by_pre_start(shape: &Value) -> Option<Thrown> {
+    let init = || Thrown::illegal_state("init");
     Some(match shape {
         Value::Bool(true) => init(),
         _ => match shape.as_str()?.as_str() {
-            "nested" => init().with_cause(Throwable::new(
+            "nested" => init().with_cause(Thrown::new(
                 "java.lang.IllegalArgumentException",
                 Some("root"),
             )),
-            "invocation" => Throwable::new("java.lang.reflect.InvocationTargetException", None)
-                .with_cause(Throwable::illegal_state("inner")),
-            "no-message" => Throwable::new("java.lang.IllegalStateException", None),
+            "invocation" => Thrown::new("java.lang.reflect.InvocationTargetException", None)
+                .with_cause(Thrown::illegal_state("inner")),
+            "no-message" => Thrown::new("java.lang.IllegalStateException", None),
             _ => return None,
         },
     })
@@ -834,8 +834,7 @@ impl Scripted {
                 Some(name) => c.actor_of_named(props, &name),
                 None => c.actor_of(props),
             };
-            let child =
-                child.map_err(|e| Throwable::new(e.class().java_name(), Some(e.message())))?;
+            let child = child.map_err(|e| Thrown::new(e.class().java_name(), Some(e.message())))?;
             self.ctx.refs.lock().unwrap().insert(label, child.clone());
             if matches!(spec.get("watch"), Some(Value::Bool(true))) {
                 c.watch(&child)?;
@@ -879,7 +878,7 @@ impl Scripted {
             self.ctx.add(&self.label, Event::Strategy);
         }
         if throw_on == Some(call) {
-            throw(Throwable::illegal_state("strategy"));
+            Thrown::illegal_state("strategy").panic();
         }
     }
 
@@ -955,21 +954,21 @@ impl Actor for Scripted {
             c.actor_of_named(Props::new(|| Noop), name).unwrap();
         }
         self.apply_receive_timeout(c, "pre-start");
-        interrupt_in(&self.cfg.interrupt_in, "pre-start");
+        interrupt_in(&self.cfg.interrupt_in, "pre-start")?;
         let first = self.cfg.throw_in_first_prestart;
         if first && (self.ctx.failed_pre_start.lock().unwrap()).insert(self.label.clone()) {
             self.apply_receive_timeout(c, "failing-pre-start");
-            throw(Throwable::illegal_state("init"));
+            return Err(Thrown::illegal_state("init").raised());
         }
         if let Some(thrown) = &self.cfg.throw_in_prestart {
-            throw(thrown.clone());
+            return Err(thrown.clone().raised());
         }
         Ok(())
     }
 
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         match &self.cfg.supervisor {
-            None => OneForOneStrategy::default_strategy().into(),
+            None => OneForOneStrategy::new(-1, jvm_view::default_decider).into(),
             Some(SupervisorCfg {
                 max,
                 decider,
@@ -1004,9 +1003,11 @@ impl Actor for Scripted {
                 let decide = move |failure: &Failure| {
                     let e = &Jvm::of(failure);
                     if decider_throws {
-                        throw(Throwable::illegal_state("decider"));
+                        Thrown::illegal_state("decider").panic();
                     }
-                    interrupt_in(&interrupted, "decider");
+                    if interrupt_in(&interrupted, "decider").is_err() {
+                        thrown_class("interrupted", "decider").panic();
+                    }
                     let chosen = match &matching {
                         // an empty list escalates everything (`AllForOneStrategy()(List())`)
                         Some(pairs) => pairs
@@ -1018,9 +1019,7 @@ impl Actor for Scripted {
                             .message()
                             .and_then(|m| Some((m, decider.get(m)?)))
                             .and_then(|(m, turns)| directive_named(ctx.turn(&label, m, turns)))
-                            .unwrap_or_else(|| {
-                                rakka_actor::actor::supervision::default_decider(failure)
-                            }),
+                            .unwrap_or_else(|| jvm_view::default_decider(failure)),
                     };
                     if log {
                         ctx.add(
@@ -1072,7 +1071,7 @@ impl Actor for Scripted {
             },
         );
         self.ctx.life(format!("{}:pre-restart", self.label));
-        interrupt_in(&self.cfg.interrupt_in, "pre-restart");
+        interrupt_in(&self.cfg.interrupt_in, "pre-restart")?;
         if let Some(hold) = &self.cfg.pre_restart_hold {
             self.ctx.await_hold(hold);
         }
@@ -1090,7 +1089,7 @@ impl Actor for Scripted {
             return Ok(());
         }
         if let Some(message) = &self.cfg.pre_restart_throws {
-            throw_illegal_state(message.as_deref());
+            return Err(illegal_state(message.as_deref()));
         }
         if self.cfg.stop_without_unwatch {
             for child in c.children() {
@@ -1113,7 +1112,7 @@ impl Actor for Scripted {
             },
         );
         self.ctx.life(format!("{}:post-restart", self.label));
-        interrupt_in(&self.cfg.interrupt_in, "post-restart");
+        interrupt_in(&self.cfg.interrupt_in, "post-restart")?;
         let first = self.cfg.throw_in_first_post_restart
             && self
                 .ctx
@@ -1122,7 +1121,7 @@ impl Actor for Scripted {
                 .unwrap()
                 .insert(self.label.clone());
         if self.cfg.throw_in_post_restart || first {
-            throw(Throwable::illegal_state("post-restart"));
+            return Err(Thrown::illegal_state("post-restart").raised());
         }
         self.apply_receive_timeout(c, "restart");
         if !self.cfg.post_restart_without_pre_start {
@@ -1136,7 +1135,7 @@ impl Actor for Scripted {
         let sender = self.logged_sender(c);
         self.ctx.add(&self.label, Event::PostStop { sender });
         self.ctx.life(format!("{}:post-stop", self.label));
-        interrupt_in(&self.cfg.interrupt_in, "post-stop");
+        interrupt_in(&self.cfg.interrupt_in, "post-stop")?;
         if self.cfg.post_stop_gate {
             self.ctx.wait_gate();
         }
@@ -1162,7 +1161,7 @@ impl Actor for Scripted {
             self.ctx.add(&self.label, Event::PostStopSpawn(r));
         }
         if let Some(message) = &self.cfg.post_stop_throws {
-            throw_illegal_state(message.as_deref());
+            return Err(illegal_state(message.as_deref()));
         }
         Ok(())
     }
@@ -1240,19 +1239,19 @@ impl Actor for Scripted {
         }
         // `throw-on: "@timeout"` fails on a ReceiveTimeout
         if msg.is::<ReceiveTimeout>() && self.cfg.throw_on.iter().any(|t| t == "@timeout") {
-            throw(Throwable::illegal_state("timeout"));
+            return Err(Thrown::illegal_state("timeout").raised());
         }
         if m.as_ref().is_some_and(|t| self.cfg.throw_on.contains(t)) {
-            throw(Throwable::illegal_state(m.as_deref().unwrap_or_default()));
+            return Err(Thrown::illegal_state(m.as_deref().unwrap_or_default()).raised());
         }
         // `throw-on: "@failed"` fails on a `Failed` that arrives as a user message
         if msg.is::<Failed>() && self.cfg.throw_on.iter().any(|t| t == "@failed") {
-            throw(Throwable::illegal_state("failed"));
+            return Err(Thrown::illegal_state("failed").raised());
         }
         if let Some(text) = &m
             && let Some(kind) = self.cfg.throw_class.get(text)
         {
-            throw(thrown_class(kind, text));
+            return Err(thrown_class(kind, text).raised());
         }
         if self.cfg.kind == "select-forward" {
             let path = self.cfg.path.as_deref().expect("a path");
@@ -1271,7 +1270,7 @@ impl Actor for Scripted {
                 let name = self.cfg.msg.as_deref().expect("a name");
                 for _ in 0..2 {
                     if let Err(e) = c.actor_of_named(Props::new(|| Noop), name) {
-                        throw(Throwable::new(e.class().java_name(), Some(e.message())));
+                        return Err(Thrown::new(e.class().java_name(), Some(e.message())).raised());
                     }
                 }
             }
@@ -1301,7 +1300,7 @@ impl Actor for Scripted {
             "gate" if m.as_deref() == Some("block") => {
                 self.ctx.wait_gate();
                 if self.cfg.throw_after_gate {
-                    throw(Throwable::illegal_state("block"));
+                    return Err(Thrown::illegal_state("block").raised());
                 }
             }
             _ => {}
@@ -1374,12 +1373,12 @@ fn props_for(ctx: &Arc<Ctx>, behavior: Option<&Value>, label: Option<String>) ->
                     generation: instance - 1,
                 };
                 actor.construct(c)?;
-                interrupt_in(&cfg.interrupt_in, "constructor");
+                interrupt_in(&cfg.interrupt_in, "constructor")?;
                 let from = cfg.constructor_fails_from;
                 if from.is_some_and(|from| instance >= from)
                     || cfg.constructor_fails.contains(&instance)
                 {
-                    return Err(Throwable::illegal_state("ctor").into());
+                    return Err(Thrown::illegal_state("ctor").into());
                 }
                 Ok(actor)
             };
@@ -1755,9 +1754,48 @@ fn dead_letters_for(ctx: &Ctx, dl: &str, recipient: &str) -> Vec<String> {
         .collect()
 }
 
+const OUT_OF_DOMAIN: &str = "input outside the API domain: an interrupted creation, which Pekko does not repeat, has no native form (decision Q-X-65)";
+
+/// `ie-create-restart` and `ie-create-resume`: a creation is interrupted and its supervisor answers with anything but a stop.
+fn repeats_an_interrupted_creation(scenario: &Value) -> bool {
+    fn any(value: &Value, found: &dyn Fn(&str, &Value) -> bool) -> bool {
+        match value {
+            Value::Object(fields) => fields.iter().any(|(k, v)| found(k, v) || any(v, found)),
+            Value::Array(values) => values.iter().any(|v| any(v, found)),
+            _ => false,
+        }
+    }
+    let texts = |value: &Value| match value {
+        Value::Array(values) => values.iter().filter_map(Value::as_str).collect(),
+        _ => Vec::new(),
+    };
+    let interrupted = |key: &str, value: &Value| {
+        let moments = texts(value);
+        key == "interrupt-in"
+            && moments
+                .iter()
+                .any(|m| m == "pre-start" || m == "constructor")
+    };
+    let repeated = |key: &str, value: &Value| {
+        let Value::Array(pairs) = value else {
+            return false;
+        };
+        key == "match"
+            && pairs.iter().map(texts).any(|pair| {
+                pair.len() == 2
+                    && pair[0].ends_with(".ActorInitializationException")
+                    && (pair[1] == "restart" || pair[1] == "resume")
+            })
+    };
+    any(scenario, &interrupted) && any(scenario, &repeated)
+}
+
 /// Runs a scenario and returns the one-line JSON trace.
 pub fn run(text: &str) -> Result<String, String> {
     let sc = parse_value(text)?;
+    if repeats_an_interrupted_creation(&sc) {
+        return Err(OUT_OF_DOMAIN.to_owned());
+    }
     let name = sc
         .get("system")
         .and_then(Value::as_str)

@@ -81,7 +81,7 @@ fn unstarted_cell(system: &ActorSystem, parent: ActorRef) -> Arc<ActorCell> {
     let path = parent.path().new_child("subject", 2);
     let dispatcher = system.0.dispatcher.clone();
     ActorCell::new_local(&system.0, dispatcher, Props::new(|| Idle), parent, path)
-        .unwrap_or_else(|thrown| throw(thrown))
+        .unwrap_or_else(|failure| panic!("{failure}"))
 }
 
 #[test]

@@ -8,13 +8,13 @@ mod common;
 #[allow(dead_code)]
 mod jvm_view;
 use common::RunningSystem;
+use jvm_view::{Jvm, Thrown};
 
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
-use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use rakka_actor::event::{Channel, ErrorEvent};
@@ -32,7 +32,7 @@ impl Actor for Top {
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let seen = self.0.clone();
         OneForOneStrategy::new(-1, move |cause: &Failure| {
-            seen.send(cause.to_string()).unwrap();
+            seen.send(Jvm::of(cause).to_string()).unwrap();
             Directive::Resume
         })
         .into()
@@ -49,7 +49,7 @@ impl Actor for Parent {
         Ok(())
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
-        throw(Throwable::illegal_state("strategy"));
+        Thrown::illegal_state("strategy").panic();
     }
 }
 
@@ -57,7 +57,7 @@ struct Child;
 
 impl Actor for Child {
     fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
-        throw(Throwable::illegal_state("boom"));
+        Err(Thrown::illegal_state("boom").raised())
     }
 }
 

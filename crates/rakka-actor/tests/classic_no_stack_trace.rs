@@ -9,14 +9,13 @@ mod common;
 #[allow(dead_code)]
 mod jvm_view;
 use common::{RunningSystem, settle_for_absence, snapshot_of, wait_until};
-use jvm_view::Jvm;
+use jvm_view::{Jvm, Thrown};
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
-use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Kill, Props};
 use rakka_actor::actor::supervision::Directive::{self, Restart, Resume, Stop};
 use rakka_actor::actor::supervision::{OneForOneStrategy, SupervisorStrategy};
@@ -59,7 +58,7 @@ impl Actor for Child {
             return Ok(Handled::No); // `Terminated`: the death pact
         };
         if *text == "boom" {
-            throw(Throwable::illegal_state("boom"));
+            return Err(Thrown::illegal_state("boom").raised());
         }
         self.log(text);
         Ok(Handled::Yes)

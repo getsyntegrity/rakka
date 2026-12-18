@@ -4,13 +4,16 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::{RunningSystem, owned_strings, settle_for_absence, snapshot_of, wait_until};
+use jvm_view::Thrown;
 
 use std::sync::{Arc, Mutex};
 
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
-use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 
@@ -78,7 +81,7 @@ impl Actor for Node {
             let spawned = ctx.actor_of(Props::new(move || node.clone())).unwrap();
             self.children.lock().unwrap().push(spawned);
         } else if msg.downcast_ref::<&str>() == Some(&"fail") {
-            throw(Throwable::illegal_state("fail"));
+            return Err(Thrown::illegal_state("fail").raised());
         }
         Ok(Handled::Yes)
     }

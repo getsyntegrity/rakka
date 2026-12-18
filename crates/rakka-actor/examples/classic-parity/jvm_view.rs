@@ -10,7 +10,7 @@ use rakka_actor::actor::failure::{
 use rakka_actor::actor::fault::Throwable;
 use rakka_actor::actor::props::{ActorIdentity, Kill, ReceiveTimeout};
 use rakka_actor::actor::supervision::Directive;
-use rakka_actor::actor::{ActorRef, UnbecomeError, WatchError, WrongActorType};
+use rakka_actor::actor::{ActorError, ActorRef, UnbecomeError, WatchError, WrongActorType};
 use rakka_actor::dispatch::{Failed, Terminated};
 use rakka_actor::event::{Activity, ErrorEvent, WarningEvent};
 
@@ -23,11 +23,167 @@ const NO_RECEIVE_YET: &str = "Cannot invoke \"org.apache.pekko.actor.Actor.recei
                               \"org.apache.pekko.actor.ActorCell.actor()\" is null";
 const INTERRUPTED: &str = "java.lang.InterruptedException";
 
+/// An exception a scenario of Pekko throws, as the user error of a failure.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Thrown {
+    class: String,
+    message: Option<String>,
+    superclasses: Vec<String>,
+    cause: Option<Box<Thrown>>,
+}
+
+impl Thrown {
+    pub fn new(class: impl Into<String>, message: Option<&str>) -> Thrown {
+        Thrown {
+            class: class.into(),
+            message: message.map(str::to_owned),
+            superclasses: Vec::new(),
+            cause: None,
+        }
+    }
+
+    /// `new IllegalStateException(message)`.
+    pub fn illegal_state(message: &str) -> Thrown {
+        Thrown::new("java.lang.IllegalStateException", Some(message))
+    }
+
+    /// The superclasses the user declares, nearest first.
+    pub fn with_superclasses<S: Into<String>>(
+        mut self,
+        superclasses: impl IntoIterator<Item = S>,
+    ) -> Thrown {
+        self.superclasses = superclasses.into_iter().map(Into::into).collect();
+        self
+    }
+
+    pub fn with_cause(mut self, cause: Thrown) -> Thrown {
+        self.cause = Some(Box::new(cause));
+        self
+    }
+
+    pub fn class(&self) -> &str {
+        &self.class
+    }
+
+    pub fn message(&self) -> Option<&str> {
+        self.message.as_deref()
+    }
+
+    /// What a callback returns where the actor of Pekko throws this. What is not an `Exception` is declared unrecoverable (Q-SUP-20).
+    pub fn raised(self) -> Failure {
+        if self.is_a("java.lang.Exception") {
+            Failure::from(self)
+        } else {
+            Failure::unrecoverable(self)
+        }
+    }
+
+    /// The same where Rust has no error to return (a queue, a `Drop`, a decider): a panic with the text of the exception, which [`Jvm::of`]
+    /// reads back. The panic hook is not called, so a test prints nothing.
+    pub fn panic(self) -> ! {
+        std::panic::resume_unwind(Box::new(self.to_string()))
+    }
+
+    /// The exception whose text a panic has, if it is one: `a.b.Class` or `a.b.Class: message`.
+    fn of_text(text: &str) -> Option<Thrown> {
+        let (class, message) = match text.split_once(": ") {
+            Some((class, message)) => (class, Some(message)),
+            None => (text, None),
+        };
+        let name = class.rsplit_once('.')?.1;
+        let of_class = |c: char| c.is_ascii_alphanumeric() || matches!(c, '.' | '$' | '_');
+        (name.starts_with(|c: char| c.is_ascii_uppercase()) && class.chars().all(of_class))
+            .then(|| Thrown::new(class, message))
+    }
+
+    /// `isInstanceOf`: whether `class` (a fully qualified name) is the class of this throwable or one of its superclasses.
+    ///
+    /// Interfaces are not modelled, with one exception: `ActorKilledException` and `DeathPactException`, and what is
+    /// declared under them, are also `scala.util.control.NoStackTrace` (Q-CELL-11). A class that declares that name with
+    /// [`with_superclasses`](Thrown::with_superclasses) is one too, as for any other name.
+    pub fn is_a(&self, class: &str) -> bool {
+        let declared = std::iter::once(&self.class)
+            .chain(&self.superclasses)
+            .map(String::as_str);
+        let mut furthest = self.class.as_str();
+        for name in declared {
+            if name == class || class == NO_STACK_TRACE && has_no_stack_trace(name) {
+                return true;
+            }
+            furthest = name;
+            if known_superclass(name).is_some() {
+                break; // its own superclasses apply, not the declared ones
+            }
+        }
+        std::iter::successors(superclass_of(furthest), |c| superclass_of(c)).any(|c| c == class)
+    }
+}
+
+/// `toString`.
+impl fmt::Display for Thrown {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match &self.message {
+            Some(message) => write!(f, "{}: {message}", self.class),
+            None => f.write_str(&self.class),
+        }
+    }
+}
+
+impl std::error::Error for Thrown {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        self.cause.as_deref().map(|cause| cause as _)
+    }
+}
+
+/// Whether the runtime's `class` has the [`NO_STACK_TRACE`] trait (`Actor.scala:177,281-284`; Q-CELL-11).
+fn has_no_stack_trace(class: &str) -> bool {
+    matches!(
+        class,
+        "org.apache.pekko.actor.ActorKilledException" | "org.apache.pekko.actor.DeathPactException"
+    )
+}
+
+/// The direct superclass of a class this runtime raises or names, and of the roots of the categories (`Some(None)` for
+/// `java.lang.Throwable`); `None` for any other class. Not a model of the JDK.
+fn known_superclass(class: &str) -> Option<Option<&'static str>> {
+    Some(Some(match class {
+        "java.lang.Throwable" => return Some(None),
+        "java.lang.RuntimeException" | "java.lang.ReflectiveOperationException" => {
+            "java.lang.Exception"
+        }
+        "java.lang.Error"
+        | "java.lang.Exception"
+        | "org.apache.pekko.event.Logging$Error$NoCause$" => "java.lang.Throwable",
+        "java.lang.InterruptedException" => "java.lang.Exception",
+        "java.lang.IllegalStateException"
+        | "java.lang.IllegalArgumentException"
+        | "java.util.concurrent.RejectedExecutionException"
+        | "org.apache.pekko.PekkoException" => "java.lang.RuntimeException",
+        "java.lang.reflect.InvocationTargetException" => "java.lang.ReflectiveOperationException",
+        "org.apache.pekko.ConfigurationException"
+        | "org.apache.pekko.actor.ActorInitializationException"
+        | "org.apache.pekko.actor.ActorKilledException"
+        | "org.apache.pekko.actor.ActorInterruptedException"
+        | "org.apache.pekko.actor.DeathPactException"
+        | "org.apache.pekko.actor.InvalidActorNameException" => "org.apache.pekko.PekkoException",
+        "org.apache.pekko.actor.PreRestartException"
+        | "org.apache.pekko.actor.PostRestartException" => {
+            "org.apache.pekko.actor.ActorInitializationException"
+        }
+        _ => return None,
+    }))
+}
+
+/// As [`known_superclass`], with the default category: an unknown class is a direct subclass of `Exception`.
+fn superclass_of(class: &str) -> Option<&'static str> {
+    known_superclass(class).unwrap_or(Some("java.lang.Exception"))
+}
+
 /// A failure as the exception Pekko would have.
 #[derive(Clone, PartialEq)]
 pub struct Jvm {
     /// Its class, declared superclasses and message.
-    own: Throwable,
+    own: Thrown,
     cause: Option<Box<Jvm>>,
     dead: Option<ActorRef>,
     actor: Option<ActorRef>,
@@ -35,13 +191,33 @@ pub struct Jvm {
 }
 
 impl Jvm {
+    /// What a supervisor is told, and what the actor gets back on a restart: an interruption goes wrapped in an
+    /// `ActorInterruptedException`, which here is only a matter of text (Q-X-65).
     pub fn of(failure: &Failure) -> Jvm {
+        let thrown = Jvm::thrown(failure);
+        if !thrown.is_a(INTERRUPTED) {
+            return thrown;
+        }
+        let class = "org.apache.pekko.actor.ActorInterruptedException";
+        let pekko = "org.apache.pekko.PekkoException";
+        let wrapper = Thrown::new(class, thrown.message()).with_superclasses([pekko]);
+        let mut reported = Jvm::from(&wrapper);
+        reported.cause = Some(Box::new(thrown));
+        reported
+    }
+
+    /// What was thrown, as it was.
+    pub fn thrown(failure: &Failure) -> Jvm {
         match failure.kind() {
             FailureKind::Killed => {
                 Jvm::new("org.apache.pekko.actor.ActorKilledException", Some("Kill"))
             }
             FailureKind::Panic { message } => {
-                Jvm::new("java.lang.RuntimeException", message.as_deref())
+                let thrown = message.as_deref().and_then(Thrown::of_text);
+                thrown.map_or_else(
+                    || Jvm::new("java.lang.RuntimeException", message.as_deref()),
+                    |thrown| Jvm::from(&thrown),
+                )
             }
             FailureKind::DeathPact { dead } => {
                 let text = format!("Monitored actor [{dead:?}] terminated");
@@ -59,17 +235,28 @@ impl Jvm {
     }
 
     fn new(class: &str, message: Option<&str>) -> Jvm {
-        Jvm::from(&Throwable::new(class, message))
+        Jvm::from(&Thrown::new(class, message))
     }
 
     fn of_user_error(failure: &Failure) -> Jvm {
-        if let Some(thrown) = failure.downcast_ref::<Throwable>() {
+        if let Some(thrown) = failure.downcast_ref::<Thrown>() {
             return Jvm::from(thrown);
         }
         let assertion = |text: &str| {
-            let error = Throwable::new("java.lang.AssertionError", Some(text));
+            let error = Thrown::new("java.lang.AssertionError", Some(text));
             Jvm::from(&error.with_superclasses(["java.lang.Error"]))
         };
+        if let Some(old) = failure.downcast_ref::<Throwable>() {
+            // what B5 has not migrated yet: there a panic is a `RuntimeException`
+            let panicked = old.message().and_then(Thrown::of_text);
+            return panicked.map_or_else(
+                || Jvm::new(old.class(), old.message()),
+                |thrown| Jvm::from(&thrown),
+            );
+        }
+        if let Some(refused) = failure.downcast_ref::<ActorError>() {
+            return Jvm::new(refused.class().java_name(), Some(refused.message()));
+        }
         if let Some(wrong) = failure.downcast_ref::<WrongActorType>() {
             let (actor, wanted) = (wrong.actor, wrong.wanted);
             let text = format!("class {actor} cannot be cast to class {wanted}");
@@ -92,7 +279,7 @@ impl Jvm {
             Some(RuntimeError::CreationForAnotherFailure) => assertion("assertion failed"),
             Some(RuntimeError::MissingBehavior) => {
                 let class = "java.util.NoSuchElementException";
-                let empty = Throwable::new(class, Some("head of empty list"));
+                let empty = Thrown::new(class, Some("head of empty list"));
                 Jvm::from(&empty.with_superclasses(["java.lang.RuntimeException"]))
             }
             _ => Jvm::new("java.lang.Exception", Some(&failure.to_string())),
@@ -114,7 +301,7 @@ impl Jvm {
                 let (original, message) = (Jvm::of(original), message_class(*message));
                 let class = original.class();
                 let text = format!("{path}: exception in preRestart(class {class}, {message})");
-                (PRE_RESTART, text, Some(original), Some(Jvm::of(cause)))
+                (PRE_RESTART, text, Some(original), Some(Jvm::thrown(cause)))
             }
             InitializationPhase::PostRestart { original } => {
                 let original = Jvm::of(original);
@@ -122,7 +309,7 @@ impl Jvm {
                     "{path}: exception post restart (class {})",
                     original.class()
                 );
-                (POST_RESTART, text, Some(original), Some(Jvm::of(cause)))
+                (POST_RESTART, text, Some(original), Some(Jvm::thrown(cause)))
             }
             _ => match cause.downcast_ref::<RuntimeError>() {
                 Some(RuntimeError::MailboxRequirement { required, got }) => {
@@ -133,10 +320,10 @@ impl Jvm {
                 }
                 Some(RuntimeError::CellNotMade(cause)) => {
                     let text = format!("{path}: failure while creating ActorCell");
-                    (INITIALIZATION, text, None, Some(Jvm::of(cause)))
+                    (INITIALIZATION, text, None, Some(Jvm::thrown(cause)))
                 }
                 _ => {
-                    let cause = Jvm::of(cause);
+                    let cause = Jvm::thrown(cause);
                     let text = if cause.is_a(INTERRUPTED) {
                         format!("{path}: interruption during creation")
                     } else {
@@ -207,12 +394,17 @@ impl Jvm {
     }
 }
 
-impl From<&Throwable> for Jvm {
-    fn from(thrown: &Throwable) -> Jvm {
-        let own = Throwable::new(thrown.class(), thrown.message());
+impl From<&Thrown> for Jvm {
+    fn from(thrown: &Thrown) -> Jvm {
         Jvm {
-            own: own.with_superclasses(thrown.superclasses().iter().cloned()),
-            cause: thrown.cause().map(|cause| Box::new(Jvm::from(cause))),
+            cause: thrown
+                .cause
+                .as_deref()
+                .map(|cause| Box::new(Jvm::from(cause))),
+            own: Thrown {
+                cause: None,
+                ..thrown.clone()
+            },
             dead: None,
             actor: None,
             original_cause: None,
@@ -256,10 +448,38 @@ fn message_class(message: Option<MessageType>) -> String {
 
 /// The exception of an event; one without a failure has `Logging.Error.NoCause`.
 pub fn cause(event: &ErrorEvent) -> Jvm {
-    event.cause.as_ref().map_or_else(
-        || Jvm::new("org.apache.pekko.event.Logging$Error$NoCause$", None),
-        Jvm::of,
-    )
+    match (&event.cause, &event.activity) {
+        (None, _) => Jvm::new("org.apache.pekko.event.Logging$Error$NoCause$", None),
+        (Some(failure), Activity::Supervising) => Jvm::of(failure),
+        (Some(failure), _) => Jvm::thrown(failure),
+    }
+}
+
+/// The text of a cause that an error keeps as a `String`, as `Throwable.toString` writes it: a panic has no class of its own.
+pub fn cause_text(text: &str) -> String {
+    match text.strip_prefix("panic: ") {
+        Some(said) if Thrown::of_text(said).is_some() => said.to_owned(),
+        Some(said) => format!("java.lang.RuntimeException: {said}"),
+        None => text.to_owned(),
+    }
+}
+
+/// `SupervisorStrategy.defaultDecider` for a scenario whose user declares a subclass of what the runtime raises. A Rust error cannot extend
+/// `FailureKind`, so the native default restarts the actor: `cl-init-subtype-stops` and `cl-init-subtype-cause` (open question to the Owner).
+pub fn default_decider(failure: &Failure) -> Directive {
+    let declared = failure.downcast_ref::<Thrown>().is_some_and(|thrown| {
+        [
+            INITIALIZATION,
+            "org.apache.pekko.actor.ActorKilledException",
+            "org.apache.pekko.actor.DeathPactException",
+        ]
+        .iter()
+        .any(|class| thrown.is_a(class))
+    });
+    if declared {
+        return Directive::Stop;
+    }
+    rakka_actor::actor::supervision::default_decider(failure)
 }
 
 /// `Logging.stackTraceFor` for a `NoStackTrace` exception: its class and message. The other form is a JVM stack trace, which a failure
@@ -308,7 +528,7 @@ pub fn message(event: &ErrorEvent) -> Option<String> {
             format!("swallowing exception during message send: {said}")
         }
         Activity::EmergencyStop { failure } => {
-            let failure = Jvm::of(failure);
+            let failure = Jvm::thrown(failure);
             format!(
                 "emergency stop: exception in failure handling for class {}{}",
                 failure.class(),

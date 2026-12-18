@@ -5,7 +5,11 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::RunningSystem;
+use jvm_view::Thrown;
 
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -13,7 +17,6 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use rakka_actor::actor::failure::Failure;
-use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::dispatch::Terminated;
 
@@ -78,7 +81,7 @@ impl Actor for Restarting {
         Ok(())
     }
     fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
-        throw(Throwable::illegal_state("boom"));
+        Err(Thrown::illegal_state("boom").raised())
     }
 }
 

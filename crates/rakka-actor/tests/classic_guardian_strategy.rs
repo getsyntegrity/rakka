@@ -7,13 +7,13 @@ mod common;
 #[allow(dead_code)]
 mod jvm_view;
 use common::RunningSystem;
+use jvm_view::Thrown;
 
 use std::sync::mpsc::{Sender, channel};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
-use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy};
 use rakka_actor::actor::system::{ActorSystem, Settings};
@@ -38,7 +38,7 @@ struct Dies;
 
 impl Actor for Dies {
     fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
-        throw(Throwable::new("java.lang.Exception", Some("hello")))
+        Err(Thrown::new("java.lang.Exception", Some("hello")).raised())
     }
 }
 

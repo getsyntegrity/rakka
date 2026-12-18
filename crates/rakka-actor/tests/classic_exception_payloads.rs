@@ -7,14 +7,13 @@ mod common;
 #[allow(dead_code)]
 mod jvm_view;
 use common::RunningSystem;
-use jvm_view::Jvm;
+use jvm_view::{Jvm, Thrown};
 
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
-use rakka_actor::actor::fault::Throwable;
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Kill, Props};
 use rakka_actor::actor::supervision::{OneForOneStrategy, SupervisorStrategy, default_decider};
 use rakka_actor::dispatch::Terminated;
@@ -89,11 +88,11 @@ fn watcher(subject: &ActorRef, watching: &Sender<()>, report: Option<Sender<Seen
     })
 }
 
-/// Carrying references does not take away what a `Throwable` is to `catch_unwind` and to threads.
+/// Carrying references does not take away what a `Thrown` is to `catch_unwind` and to threads.
 #[test]
 fn a_throwable_stays_unwind_safe_and_shareable() {
     fn keeps<T: std::panic::UnwindSafe + std::panic::RefUnwindSafe + Send + Sync>() {}
-    keeps::<Throwable>();
+    keeps::<Thrown>();
 }
 
 /// `DeathWatchSpec` "fail a monitor which does not handle Terminated()" (`:215-245`): `DeathPactException(\`failed\`)`.
@@ -137,10 +136,7 @@ fn the_death_pact_a_decider_sees_names_the_actor_that_died() {
     assert_ne!(pact.dead(), Some(&brother));
     // like the case class, the value is the actor that died: equality and `Debug` see it, a copy keeps it
     assert_eq!(pact.clone(), pact);
-    assert_ne!(
-        pact,
-        Jvm::from(&Throwable::new(pact.class(), pact.message()))
-    );
+    assert_ne!(pact, Jvm::from(&Thrown::new(pact.class(), pact.message())));
     let Seen::Terminated(stopped) = next(&order) else {
         panic!("the brother stops");
     };

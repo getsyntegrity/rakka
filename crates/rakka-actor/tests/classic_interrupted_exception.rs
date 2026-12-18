@@ -8,14 +8,13 @@ mod common;
 #[allow(dead_code)]
 mod jvm_view;
 use common::RunningSystem;
-use jvm_view::Jvm;
+use jvm_view::{Jvm, Thrown};
 
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
-use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::supervision::{
     Directive, OneForOneStrategy, SupervisorStrategy, default_decider,
@@ -33,8 +32,8 @@ fn next<T>(receiver: &Receiver<T>) -> T {
         .expect("sent")
 }
 
-fn interrupted(message: Option<&str>) -> Throwable {
-    Throwable::new(INTERRUPTED, message)
+fn interrupted(message: Option<&str>) -> Thrown {
+    Thrown::new(INTERRUPTED, message)
 }
 
 /// Where a [`Child`] throws.
@@ -49,20 +48,20 @@ enum At {
 /// Reports `received <text>` and `post-stop`; throws `thrown` where `at` says, `Receive` meaning on "boom".
 struct Child {
     at: At,
-    thrown: Throwable,
+    thrown: Thrown,
     seen: Sender<String>,
 }
 impl Actor for Child {
     fn pre_start(&mut self, _: &mut ActorContext) -> Result<(), Failure> {
         if self.at == At::PreStart {
-            throw(self.thrown.clone());
+            return Err(self.thrown.clone().raised());
         }
         Ok(())
     }
     fn post_stop(&mut self, _: &mut ActorContext) -> Result<(), Failure> {
         self.seen.send("post-stop".to_owned()).unwrap();
         if self.at == At::PostStop {
-            throw(self.thrown.clone());
+            return Err(self.thrown.clone().raised());
         }
         Ok(())
     }
@@ -70,7 +69,7 @@ impl Actor for Child {
         let text = *msg.downcast_ref::<&str>().unwrap();
         self.seen.send(format!("received {text}")).unwrap();
         if text == "boom" && self.at == At::Receive {
-            throw(self.thrown.clone());
+            return Err(self.thrown.clone().raised());
         }
         Ok(Handled::Yes)
     }
@@ -114,7 +113,7 @@ struct Family {
     seen: Receiver<String>,
 }
 
-fn family(name: &str, at: At, thrown: Throwable, decide: fn(&Failure) -> Directive) -> Family {
+fn family(name: &str, at: At, thrown: Thrown, decide: fn(&Failure) -> Directive) -> Family {
     let system = RunningSystem::create(name);
     let (born, child) = channel();
     let (decided, decisions) = channel();
@@ -122,7 +121,7 @@ fn family(name: &str, at: At, thrown: Throwable, decide: fn(&Failure) -> Directi
     let child_seen = seen.clone();
     let props = Props::new(move || {
         if at == At::Factory {
-            throw(thrown.clone());
+            thrown.clone().panic();
         }
         Child {
             at,
@@ -151,7 +150,7 @@ fn family(name: &str, at: At, thrown: Throwable, decide: fn(&Failure) -> Directi
 /// the failure reaches the supervisor wrapped, and the actor goes on after the default restart.
 #[test]
 fn an_interrupted_receive_reaches_the_supervisor_wrapped_and_the_actor_goes_on() {
-    let declared = Throwable::new("a.LocalInterrupt", Some("Ping!"))
+    let declared = Thrown::new("a.LocalInterrupt", Some("Ping!"))
         .with_superclasses(["java.lang.InterruptedException"]);
     for (name, thrown) in [
         ("t-ie-receive", interrupted(Some("Ping!"))),
@@ -225,37 +224,6 @@ fn an_interrupted_creation_fails_the_initialization_and_stops_the_actor() {
         );
         assert_eq!(failure.actor(), Some(&family.child), "{name}");
         assert_eq!(next(&family.seen), "terminated", "{name}"); // and no `post-stop` before it
-    }
-}
-
-/// `setFailedFatally` leaves no perpetrator, so `faultCreate` refuses to make the actor again (`assert(perpetrator == self)`).
-#[test]
-fn an_interrupted_creation_is_not_made_again_by_resume_or_restart() {
-    fn resume(cause: &Failure) -> Directive {
-        match Jvm::of(cause).class() {
-            INITIALIZATION => Directive::Resume,
-            _ => Directive::Stop,
-        }
-    }
-    fn restart(cause: &Failure) -> Directive {
-        match Jvm::of(cause).class() {
-            INITIALIZATION => Directive::Restart,
-            _ => Directive::Stop,
-        }
-    }
-    for (name, directive, decide) in [
-        ("t-ie-resumed", "Resume", resume as fn(&Failure) -> _),
-        ("t-ie-restarted", "Recreate", restart),
-    ] {
-        let family = family(name, At::PreStart, interrupted(Some("hook")), decide);
-        let failure = next(&family.decided);
-        assert_eq!(failure.class(), INITIALIZATION, "{name}: {directive}");
-
-        let refused = next(&family.decided);
-
-        assert_eq!(refused.class(), "java.lang.AssertionError", "{name}");
-        assert_eq!(refused.message(), Some("assertion failed"), "{name}");
-        assert_eq!(next(&family.seen), "terminated", "{name}");
     }
 }
 

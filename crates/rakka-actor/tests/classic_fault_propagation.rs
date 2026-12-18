@@ -10,14 +10,13 @@ mod common;
 #[allow(dead_code)]
 mod jvm_view;
 use common::{Gate, RunningSystem, settle_for_absence, snapshot_of, wait_until};
-use jvm_view::Jvm;
+use jvm_view::{Jvm, Thrown};
 
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
-use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::selection::ActorSelection;
 use rakka_actor::actor::supervision::{
@@ -184,7 +183,7 @@ impl Actor for Node {
         };
         let name = ctx.self_ref().path().name().to_owned();
         match *command {
-            "fail" => throw(Throwable::illegal_state("g")),
+            "fail" => return Err(Thrown::illegal_state("g").raised()),
             "block" => self.world.p_busy.hold_until_released(),
             "stop a once released" => {
                 self.world.p_busy.hold_until_released();
@@ -315,7 +314,7 @@ impl Drop for Unreportable {
         if self.0 > 0 {
             std::panic::resume_unwind(Box::new(Unreportable(self.0 - 1)));
         }
-        throw(Throwable::illegal_state("unreportable"));
+        Thrown::illegal_state("unreportable").panic();
     }
 }
 
@@ -434,10 +433,10 @@ impl Actor for Forwarding {
     }
     fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if msg.is::<Failed>() {
-            throw(Throwable::illegal_state("failed"));
+            return Err(Thrown::illegal_state("failed").raised());
         }
         match msg.downcast_ref::<&str>() {
-            Some(&"boom") => throw(Throwable::illegal_state("boom")),
+            Some(&"boom") => return Err(Thrown::illegal_state("boom").raised()),
             Some(other) => self.world.note(format!("{} {other}", self.name)),
             None => return Ok(Handled::No),
         }

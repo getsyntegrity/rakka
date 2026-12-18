@@ -5,12 +5,12 @@
 #[allow(dead_code)]
 mod jvm_view;
 
+use jvm_view::Thrown;
 use std::sync::mpsc::{Sender, channel};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
-use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use rakka_actor::actor::system::ActorSystem;
@@ -63,17 +63,17 @@ impl Actor for Failing {
         _: &Failure,
         _: Option<&AnyMessage>,
     ) -> Result<(), Failure> {
-        throw(Throwable::illegal_state("hook"));
+        Err(Thrown::illegal_state("hook").raised())
     }
     fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) -> Result<(), Failure> {
         self.0.tell("restarted", None);
         Ok(())
     }
     fn post_stop(&mut self, _: &mut ActorContext) -> Result<(), Failure> {
-        throw(Throwable::illegal_state("stop"));
+        Err(Thrown::illegal_state("stop").raised())
     }
     fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
-        throw(Throwable::illegal_state("boom"));
+        Err(Thrown::illegal_state("boom").raised())
     }
 }
 
@@ -116,7 +116,7 @@ struct Silent;
 
 impl Actor for Silent {
     fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
-        throw(Throwable::new("java.lang.IllegalStateException", None));
+        Err(Thrown::new("java.lang.IllegalStateException", None).raised())
     }
 }
 

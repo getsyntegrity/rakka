@@ -7,14 +7,13 @@ mod common;
 #[allow(dead_code)]
 mod jvm_view;
 use common::{RunningSystem, owned_strings, settle_for_absence, snapshot_of, wait_until};
-use jvm_view::Jvm;
+use jvm_view::{Jvm, Thrown};
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::{Failure, FailureKind, InitializationPhase};
-use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Kill, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 
@@ -100,7 +99,7 @@ impl Actor for Keeper {
     fn post_restart(&mut self, ctx: &mut ActorContext, _: &Failure) -> Result<(), Failure> {
         self.record("post-restart");
         if self.fail_first_post_restart.swap(false, Ordering::SeqCst) {
-            throw(Throwable::illegal_state("post-restart"));
+            return Err(Thrown::illegal_state("post-restart").raised());
         }
         self.pre_start(ctx)
     }
@@ -110,7 +109,7 @@ impl Actor for Keeper {
             self.children.lock().unwrap().push(spawned);
         } else if let Some(text) = msg.downcast_ref::<&str>() {
             if *text == "boom" {
-                throw(Throwable::illegal_state("boom"));
+                return Err(Thrown::illegal_state("boom").raised());
             }
             self.record(text);
             if *text == "block" {

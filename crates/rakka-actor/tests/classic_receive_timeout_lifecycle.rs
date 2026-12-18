@@ -3,7 +3,11 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::{RunningSystem, owned_strings, snapshot_of, wait_until};
+use jvm_view::Thrown;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -11,7 +15,6 @@ use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
-use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props, ReceiveTimeout};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use rakka_actor::event::{Channel, DeadLetter};
@@ -80,7 +83,7 @@ impl Actor for Restarting {
     fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if msg.downcast_ref::<&str>() == Some(&"crash") {
             self.restarted.store(true, Ordering::SeqCst);
-            throw(Throwable::illegal_state("boom"));
+            return Err(Thrown::illegal_state("boom").raised());
         }
         self.inner.receive(ctx, msg)
     }
@@ -213,7 +216,7 @@ fn creating_again_after_a_failed_creation_forgets_the_timeout() {
         fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
             if !self.failed.swap(true, Ordering::SeqCst) {
                 ctx.set_receive_timeout(Some(SHORT));
-                throw(Throwable::illegal_state("init"));
+                return Err(Thrown::illegal_state("init").raised());
             }
             self.inner.log.lock().unwrap().push("started".to_owned());
             Ok(())

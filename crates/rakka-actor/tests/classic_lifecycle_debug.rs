@@ -5,12 +5,16 @@
 //! (AC-CELL-007.1, 007.3, 008.1, 008.2, 023). The order between the events and the hooks is compared with Pekko by the recorded cases
 //! `ld-*`. No component is replaced.
 
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
+
+use jvm_view::Thrown;
 use std::sync::mpsc::{Sender, channel};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
-use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::system::ActorSystem;
 use rakka_actor::config::Config;
@@ -38,7 +42,7 @@ struct Fragile(ActorRef);
 impl Actor for Fragile {
     fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         match msg.downcast_ref::<&str>() {
-            Some(&"crash") => throw(Throwable::illegal_state("crash")),
+            Some(&"crash") => return Err(Thrown::illegal_state("crash").raised()),
             _ => self.0.tell("done", None),
         }
         Ok(Handled::Yes)

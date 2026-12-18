@@ -8,8 +8,8 @@
 use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 
+use crate::actor::ActorError;
 use crate::actor::cell::ActorCell;
-use crate::actor::fault::Throwable;
 use crate::actor::props::{ActorContext, AnyMessage, Identify};
 use crate::actor::scheduler::Cancellable;
 
@@ -68,8 +68,8 @@ impl ReceiveTimer {
 
 impl ActorCell {
     /// `checkReceiveTimeout`: starts the wait if `reschedule` or if none is under way, and drops it when there is no timeout.
-    /// `Err` is what the scheduler throws: for a duration beyond what it holds, or once the system has stopped it.
-    pub(crate) fn check_receive_timeout(&self, reschedule: bool) -> Result<(), Throwable> {
+    /// `Err` is the refusal of the scheduler: for a duration beyond what it holds, or once the system has stopped it.
+    pub(crate) fn check_receive_timeout(&self, reschedule: bool) -> Result<(), ActorError> {
         let mut state = self.receive_timer.state();
         let Some(timeout) = state.timeout else {
             state.cancel_task();
@@ -83,10 +83,7 @@ impl ActorCell {
         let task = self
             .system
             .scheduler
-            .schedule_once(timeout, &self.self_ref(), message, None)
-            .map_err(|refused| {
-                Throwable::new(refused.class().java_name(), Some(refused.message()))
-            })?;
+            .schedule_once(timeout, &self.self_ref(), message, None)?;
         state.task = Some(task);
         Ok(())
     }

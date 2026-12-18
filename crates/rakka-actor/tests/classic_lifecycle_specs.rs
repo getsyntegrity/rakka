@@ -5,7 +5,11 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::RunningSystem;
+use jvm_view::Thrown;
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -14,7 +18,6 @@ use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
-use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Kill, Props};
 use rakka_actor::actor::supervision::{
     AllForOneStrategy, Directive, OneForOneStrategy, SupervisorStrategy,
@@ -211,7 +214,7 @@ impl Actor for SameInstance {
     fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if msg.downcast_ref::<&str>() == Some(&"crash") {
             self.0.send("crashed".into()).unwrap();
-            throw(Throwable::new("java.lang.RuntimeException", Some("Expected")));
+            return Err(Thrown::new("java.lang.RuntimeException", Some("Expected")).raised());
         }
         ctx.sender().tell("pong".to_string(), None);
         Ok(Handled::Yes)
@@ -255,7 +258,7 @@ struct Replies;
 
 impl Actor for Replies {
     fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
-        throw(Throwable::new("java.lang.Exception", Some("test")));
+        Err(Thrown::new("java.lang.Exception", Some("test")).raised())
     }
     fn pre_restart(
         &mut self,

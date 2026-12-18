@@ -6,7 +6,6 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
-use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{
     Actor, ActorContext, AnyMessage, CurrentReceive, Handled, Identify, PoisonPill, Props,
     default_around_receive, empty_behavior, ignoring_behavior,
@@ -16,7 +15,7 @@ use rakka_actor::actor::system::ActorSystem;
 use rakka_actor::dispatch::Terminated;
 use rakka_actor::event::{Channel, ErrorEvent, UnhandledMessage};
 
-use crate::jvm_view::{self, Jvm};
+use crate::jvm_view::{self, Jvm, Thrown};
 use crate::lifecycle_cases::{Log, WAIT};
 
 fn wait<T>(receiver: &Receiver<T>) -> Result<T, String> {
@@ -239,7 +238,7 @@ struct FailingStop;
 
 impl Actor for FailingStop {
     fn post_stop(&mut self, _: &mut ActorContext) -> Result<(), Failure> {
-        throw(Throwable::illegal_state("hurrah"));
+        Err(Thrown::illegal_state("hurrah").raised())
     }
 }
 
@@ -325,9 +324,9 @@ pub fn context_accessors(system: &ActorSystem, log: &Log) -> Result<(), String> 
 pub fn context_task_failure(system: &ActorSystem, log: &Log) -> Result<(), String> {
     let events = subscribe(system, log, Channel::Error)?;
     let dispatcher = system.dispatcher();
-    let rejected = |e: Throwable| e.to_string();
+    let rejected = |e: rakka_actor::actor::fault::Throwable| e.to_string();
     dispatcher
-        .execute(|| throw(Throwable::illegal_state("boom")))
+        .execute(|| Thrown::illegal_state("boom").panic())
         .map_err(rejected)?;
     wait(&events)?;
     let (ran, done) = channel();

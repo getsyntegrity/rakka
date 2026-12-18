@@ -7,14 +7,13 @@ mod common;
 #[allow(dead_code)]
 mod jvm_view;
 use common::{RunningSystem, owned_strings, snapshot_of, wait_until};
-use jvm_view::Jvm;
+use jvm_view::{Jvm, Thrown};
 
 use std::sync::{Arc, Mutex};
 
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
-use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Kill, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use rakka_actor::dispatch::{Failed, Terminated};
 
@@ -36,17 +35,17 @@ impl Actor for Kid {
         self.0.lock().unwrap().push("post-stop".into());
         Ok(())
     }
-    fn receive(&mut self, _c: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
+    fn receive(&mut self, c: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(m) = msg.downcast_ref::<String>() else {
             return Ok(Handled::No);
         };
         self.0.lock().unwrap().push(m.clone());
         match m.as_str() {
-            "esc" | "loc" => throw(Throwable::illegal_state(m)),
-            "kill" => throw(Throwable::new(
-                "org.apache.pekko.actor.ActorKilledException",
-                Some("Kill"),
-            )),
+            "esc" | "loc" => Err(Thrown::illegal_state(m).raised()),
+            "kill" => {
+                c.self_ref().tell(Kill, None);
+                Ok(Handled::Yes)
+            }
             _ => Ok(Handled::Yes),
         }
     }

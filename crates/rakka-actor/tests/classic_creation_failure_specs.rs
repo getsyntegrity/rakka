@@ -9,7 +9,7 @@ mod common;
 #[allow(dead_code)]
 mod jvm_view;
 use common::RunningSystem;
-use jvm_view::Jvm;
+use jvm_view::{Jvm, Thrown};
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -17,7 +17,6 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
 use rakka_actor::actor::failure::Failure;
-use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use rakka_actor::event::{Channel, ErrorEvent};
@@ -94,10 +93,7 @@ impl Actor for Child {
             .send(format!("preStart {}", self.generation))
             .unwrap();
         if self.generation < self.failures {
-            throw(Throwable::new(
-                "java.lang.Exception",
-                Some("test exception"),
-            ));
+            return Err(Thrown::new("java.lang.Exception", Some("test exception")).raised());
         }
         Ok(())
     }
@@ -170,7 +166,7 @@ fn the_message_of_the_exception_starts_with_the_path_of_the_actor() {
         .actor_of(Props::new(move || Errors(out.clone())))
         .unwrap();
     system.event_stream().subscribe(&listener, Channel::Error);
-    let failing = Props::new(|| -> Unmade { throw(Throwable::illegal_state("ctor")) });
+    let failing = Props::new(|| -> Unmade { Thrown::illegal_state("ctor").panic() });
     system.actor_of_named(failing, "failingActor").unwrap();
     let (class, message) = next(&errors);
     assert_eq!(class, INITIALIZATION);

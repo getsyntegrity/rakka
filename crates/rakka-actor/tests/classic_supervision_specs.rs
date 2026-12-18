@@ -8,7 +8,7 @@ mod common;
 #[allow(dead_code)]
 mod jvm_view;
 use common::RunningSystem;
-use jvm_view::Jvm;
+use jvm_view::{Jvm, Thrown};
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -17,7 +17,6 @@ use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
-use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Kill, Props};
 use rakka_actor::actor::supervision::{
     AllForOneStrategy, Directive, OneForOneStrategy, SupervisorStrategy,
@@ -152,10 +151,9 @@ impl Actor for PingPong {
         if let Some(pong) = msg.downcast_ref::<Sender<()>>() {
             pong.send(()).unwrap();
         } else {
-            throw(Throwable::new(
-                "java.lang.RuntimeException",
-                Some(EXCEPTION_MESSAGE),
-            ));
+            return Err(
+                Thrown::new("java.lang.RuntimeException", Some(EXCEPTION_MESSAGE)).raised(),
+            );
         }
         Ok(Handled::Yes)
     }
@@ -197,10 +195,11 @@ impl Actor for ProbedPingPong {
     fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         match msg.downcast_ref::<&str>() {
             Some(&"ping") => self.0.send("ping".into()).unwrap(),
-            _ => throw(Throwable::new(
-                "java.lang.RuntimeException",
-                Some(EXCEPTION_MESSAGE),
-            )),
+            _ => {
+                return Err(
+                    Thrown::new("java.lang.RuntimeException", Some(EXCEPTION_MESSAGE)).raised(),
+                );
+            }
         }
         Ok(Handled::Yes)
     }
@@ -360,10 +359,7 @@ impl FailResumer {
                     .unwrap();
             }
             if attempt < 6 {
-                throw(Throwable::new(
-                    "java.lang.IllegalArgumentException",
-                    Some("OH NO!"),
-                ));
+                Thrown::new("java.lang.IllegalArgumentException", Some("OH NO!")).panic();
             }
             Echo(for_child.clone())
         });
@@ -428,7 +424,7 @@ impl Actor for Bobs {
     }
     fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let text = msg.downcast_ref::<&str>().expect("a text");
-        throw(Throwable::new("java.lang.Exception", Some(text)))
+        Err(Thrown::new("java.lang.Exception", Some(text)).raised())
     }
 }
 

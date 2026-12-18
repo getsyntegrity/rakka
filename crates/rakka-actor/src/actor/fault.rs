@@ -335,6 +335,7 @@ impl Throwable {
 
     /// What a supervisor is told of `thrown`: an interruption goes wrapped in `ActorInterruptedException(cause)`, whose
     /// message is that of its cause; anything else goes as it is.
+    #[allow(dead_code)] // as `Payload`
     pub(crate) fn reported_to_supervisor(thrown: Throwable) -> Throwable {
         if !thrown.is_interruption() {
             return thrown;

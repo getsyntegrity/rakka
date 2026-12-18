@@ -2,8 +2,9 @@
 //! `ActorSystem` (local, Classic): provider, guardians and the termination chain.
 //! Follows `ActorSystem.scala` and `LocalActorRefProvider` in `ActorRefProvider.scala`.
 
+use crate::actor::ConfigurationError;
 use crate::actor::failure::Failure;
-use crate::actor::fault::{Throwable, throw};
+use crate::actor::fault::Throwable;
 use crate::dispatch::message_queue::UnboundedMailbox;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock, Weak};
@@ -670,7 +671,11 @@ impl ActorSystem {
         sys.walker.set(bubble.clone()).ok();
         let walker = ActorRef(bubble.clone());
         let root_events = sys.events.clone();
-        // a guardian whose default mailbox cannot be made: `ActorSystem.create` throws what it threw
+        // a guardian whose default mailbox cannot be made: `ActorSystem.create` fails
+        let no_mailbox = |cause: Failure| {
+            let problem = "the mailbox of a guardian could not be created".to_owned();
+            ConfigurationError::caused_by(problem, cause.to_string())
+        };
         let root = ActorCell::new_local(
             &sys,
             internal_dispatcher.clone(),
@@ -681,7 +686,7 @@ impl ActorSystem {
             walker,
             root_path.clone(),
         )
-        .unwrap_or_else(|thrown| throw(thrown));
+        .map_err(no_mailbox)?;
         bubble.root.set(root.self_ref()).ok();
         sys.root_guardian.set(root.clone()).ok();
 
@@ -695,9 +700,9 @@ impl ActorSystem {
                 root.self_ref(),
                 root_path.new_child(name, 0),
             )
-            .unwrap_or_else(|thrown| throw(thrown));
+            .map_err(no_mailbox)?;
             root.init_child(name, cell.self_ref());
-            cell
+            Ok::<_, ConfigurationError>(cell)
         };
         // `guardianStrategy`: only `/user` takes it; `/system` keeps the default one
         let user = make_guardian(
@@ -706,7 +711,7 @@ impl ActorSystem {
                 strategy: guardian_strategy.clone(),
             })
             .with_resolved_mailbox(default_mailbox.clone()),
-        );
+        )?;
         sys.guardian.set(user.clone()).ok();
         let user_ref = user.self_ref();
         let system_guardian = make_guardian(
@@ -715,7 +720,7 @@ impl ActorSystem {
                 guardian: user_ref.clone(),
             })
             .with_resolved_mailbox(default_mailbox.clone()),
-        );
+        )?;
         sys.system_guardian.set(system_guardian.clone()).ok();
 
         // provider.init: start the root, then chain death watchers so that killing the guardian stops everything

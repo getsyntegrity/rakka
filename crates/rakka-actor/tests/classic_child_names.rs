@@ -10,11 +10,11 @@ mod common;
 #[allow(dead_code)]
 mod jvm_view;
 use common::{Gate, RunningSystem, owned_strings, snapshot_of, wait_until};
+use jvm_view::Thrown;
 
 use std::sync::{Arc, Barrier, Mutex};
 
 use rakka_actor::actor::failure::Failure;
-use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::{ActorError, ActorRef, ErrorClass};
 use rakka_actor::dispatch::Terminated;
@@ -110,7 +110,7 @@ fn a_second_creation_in_one_message_fails_and_is_logged_once() {
             for _ in 0..2 {
                 if let Err(error) = ctx.actor_of_named(idle(), "duplicate") {
                     let class = "org.apache.pekko.actor.InvalidActorNameException";
-                    throw(Throwable::new(class, Some(error.message())));
+                    Thrown::new(class, Some(error.message())).panic();
                 }
             }
         }))

@@ -6,7 +6,6 @@ use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
-use rakka_actor::actor::fault::Throwable;
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Kill, Props};
 use rakka_actor::actor::supervision::{
     ChildRestartStats, Directive, OneForOneStrategy, SupervisedChildren, SupervisorHooks,
@@ -15,7 +14,7 @@ use rakka_actor::actor::supervision::{
 use rakka_actor::dispatch::Terminated;
 use rakka_actor::event::{Channel, ErrorEvent};
 
-use crate::jvm_view::{self, Jvm};
+use crate::jvm_view::{self, Jvm, Thrown};
 use crate::supervision_hooks_cases::{Run, Spawn, Stop, name_of, worker};
 
 pub fn run(name: &str, run: &Run, log: &mut Vec<String>) -> Result<(), String> {
@@ -118,7 +117,7 @@ impl SupervisorHooks for Scenario {
         match self.name {
             "similar-kid" => {
                 let kid = context.actor_of_named(Props::new(|| Idle), &name_of(child));
-                let kid = kid.map_err(|e| Throwable::illegal_state(e.message()))?;
+                let kid = kid.map_err(|e| Thrown::illegal_state(e.message()))?;
                 let green = kid != *child && kid.path() == child.path();
                 self.event(format!("similar kid green={green} left={left}"));
             }

@@ -8,13 +8,13 @@ mod common;
 #[allow(dead_code)]
 mod jvm_view;
 use common::RunningSystem;
+use jvm_view::Thrown;
 
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
-use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use rakka_actor::event::{Channel, ErrorEvent, UnhandledMessage};
@@ -56,7 +56,9 @@ fn obey(ctx: &mut ActorContext, message: &str) -> Result<(), Failure> {
         Some(("set", tag)) => ctx.become_behavior(tagged(tag)),
         Some(("push", tag)) => ctx.become_stacked(tagged(tag)),
         _ if message == "unbecome" => ctx.unbecome()?,
-        _ if message == "fail" => throw(Throwable::new("java.lang.RuntimeException", Some("buh"))),
+        _ if message == "fail" => {
+            return Err(Thrown::new("java.lang.RuntimeException", Some("buh")).raised());
+        }
         _ => {}
     }
     Ok(())

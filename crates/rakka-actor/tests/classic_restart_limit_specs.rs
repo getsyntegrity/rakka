@@ -5,14 +5,17 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::RunningSystem;
+use jvm_view::Thrown;
 
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
-use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use rakka_actor::dispatch::Terminated;
@@ -57,7 +60,9 @@ impl Actor for Employee {
     }
     fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         match msg.downcast_ref::<&str>() {
-            Some(&"die") => throw(Throwable::new("java.lang.RuntimeException", Some("Die"))),
+            Some(&"die") => {
+                return Err(Thrown::new("java.lang.RuntimeException", Some("Die")).raised());
+            }
             Some(&"ping") => self.report("pong"),
             _ => return Ok(Handled::No),
         }

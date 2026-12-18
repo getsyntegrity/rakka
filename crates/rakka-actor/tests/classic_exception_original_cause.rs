@@ -7,7 +7,7 @@ mod common;
 #[allow(dead_code)]
 mod jvm_view;
 use common::RunningSystem;
-use jvm_view::Jvm;
+use jvm_view::{Jvm, Thrown};
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -16,7 +16,6 @@ use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
-use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use rakka_actor::event::{Channel, ErrorEvent};
@@ -68,12 +67,12 @@ enum Command {
     Die,
 }
 
-fn expected() -> Throwable {
-    Throwable::new("java.lang.RuntimeException", Some("Expected"))
+fn expected() -> Thrown {
+    Thrown::new("java.lang.RuntimeException", Some("Expected"))
 }
 
-fn dont_wanna() -> Throwable {
-    Throwable::illegal_state("Don't wanna!")
+fn dont_wanna() -> Thrown {
+    Thrown::illegal_state("Don't wanna!")
 }
 
 /// The spec's dying actor: instance `init` fails to be made when `init % 3 == 1` and fails `preRestart` when
@@ -87,14 +86,14 @@ impl Actor for Dying {
         _: Option<&AnyMessage>,
     ) -> Result<(), Failure> {
         if self.0.is_multiple_of(3) {
-            throw(dont_wanna());
+            return Err(dont_wanna().raised());
         }
         Ok(())
     }
     fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         match msg.downcast_ref::<Command>() {
             Some(Command::Ping(pong)) => pong.send(()).unwrap(),
-            Some(Command::Die) => throw(expected()),
+            Some(Command::Die) => return Err(expected().raised()),
             None => return Ok(Handled::No),
         }
         Ok(Handled::Yes)
@@ -125,7 +124,7 @@ fn a_restart_that_fails_is_attempted_again_and_each_failure_is_logged_once() {
     let dying = Props::new(move || {
         let init = made.fetch_add(1, Ordering::SeqCst);
         if init % 3 == 1 {
-            throw(dont_wanna());
+            dont_wanna().panic();
         }
         Dying(init)
     });
@@ -170,12 +169,12 @@ struct FailsTwoRestarts(Arc<AtomicUsize>);
 impl Actor for FailsTwoRestarts {
     fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) -> Result<(), Failure> {
         if self.0.fetch_add(1, Ordering::SeqCst) < 2 {
-            throw(Throwable::illegal_state("post-restart"));
+            return Err(Thrown::illegal_state("post-restart").raised());
         }
         Ok(())
     }
     fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
-        throw(Throwable::illegal_state("boom"));
+        Err(Thrown::illegal_state("boom").raised())
     }
 }
 
@@ -191,7 +190,7 @@ fn the_original_restart_cause_is_found_through_nested_restart_failures() {
     child.tell("fail", None);
 
     let boom = next(&decisions);
-    assert_eq!(boom, Jvm::from(&Throwable::illegal_state("boom")));
+    assert_eq!(boom, Jvm::from(&Thrown::illegal_state("boom")));
     assert_eq!(boom.original_cause(), None);
     assert_eq!(boom.original_restart_cause(), None);
     let first = next(&decisions);

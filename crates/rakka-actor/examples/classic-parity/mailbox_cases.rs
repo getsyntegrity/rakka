@@ -9,10 +9,9 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Barrier, Mutex};
 use std::time::{Duration, Instant};
 
-use crate::jvm_view::{self, Jvm};
+use crate::jvm_view::{self, Jvm, Thrown};
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
-use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, PoisonPill, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use rakka_actor::actor::system::{ActorSystem, Settings};
@@ -257,7 +256,7 @@ pub const PENDING: &[(&str, &str)] = &[
     ),
     (
         "MBX-RS-02 a survivor restart whose send failure cannot be reported is published by the parent as restarting <child>, and the other survivors still restart",
-        "pending, not produced by Rakka: needs the public executor SPI (AC-DSP-010, Q-DSP-8 proposed) AND a failure whose report cannot be read, which a Rakka Throwable cannot express; recorded from Pekko 2.0.0 in cases/oracle-only/mailbox.golden",
+        "pending, not produced by Rakka: needs the public executor SPI (AC-DSP-010, Q-DSP-8 proposed) AND a failure whose report cannot be read, which a Rakka Thrown cannot express; recorded from Pekko 2.0.0 in cases/oracle-only/mailbox.golden",
     ),
     (
         "MBX-SU-03 a child created under a parent suspended twice inherits both suspensions",
@@ -1256,7 +1255,7 @@ fn reached(condition: impl Fn() -> bool) -> bool {
 struct FailingMailbox;
 impl MailboxType for FailingMailbox {
     fn create(&self, _dead_letters: &ActorRef) -> Box<dyn MessageQueue> {
-        throw(Throwable::illegal_state("mailbox boom"))
+        Thrown::illegal_state("mailbox boom").panic()
     }
 }
 
@@ -1408,7 +1407,7 @@ struct FaultyQueue {
 }
 
 fn boom(what: &str) -> ! {
-    throw(Throwable::illegal_state(&format!("{what} boom")))
+    Thrown::illegal_state(&format!("{what} boom")).panic()
 }
 
 fn is_bad(envelope: &Envelope) -> bool {
@@ -1434,16 +1433,13 @@ impl MessageQueue for FaultyQueue {
             boom("enqueue");
         }
         if self.fault == Fault::InterruptedEnqueue && is_bad(&envelope) {
-            throw(Throwable::new(
-                "java.lang.InterruptedException",
-                Some("enqueue boom"),
-            ));
+            Thrown::new("java.lang.InterruptedException", Some("enqueue boom")).panic();
         }
         if let Fault::KilledEnqueue(message) = self.fault
             && is_bad(&envelope)
         {
             let class = "org.apache.pekko.actor.ActorKilledException";
-            throw(Throwable::new(class, message));
+            Thrown::new(class, message).panic();
         }
         self.inner.enqueue(receiver, envelope)
     }
@@ -1645,7 +1641,12 @@ impl Actor for CatchingParent {
         let failing = self.0.counted().with_mailbox_id("failing-mailbox");
         *self.0.caught.lock().unwrap() = match ctx.actor_of_named(failing, "kid") {
             Ok(_) => "created".to_owned(),
-            Err(error) => format!("caught={error} cause={}", error.cause().unwrap_or("null")),
+            Err(error) => format!(
+                "caught={error} cause={}",
+                error
+                    .cause()
+                    .map_or("null".to_owned(), jvm_view::cause_text)
+            ),
         };
         let children = ctx.children().len();
         self.0
@@ -2171,7 +2172,9 @@ fn an_unknown_id_fails_actor_of_and_frees_the_name() -> String {
             "{}: {} | cause {}",
             error.class().java_name(),
             error.message(),
-            error.cause().unwrap_or("none")
+            error
+                .cause()
+                .map_or("none".to_owned(), jvm_view::cause_text)
         ),
     };
     env.spawn(&system, "w", None);
@@ -2351,7 +2354,9 @@ fn a_deployment_of_the_path_decides_the_mailbox_over_the_props() -> String {
                     " | {}: {} cause {}",
                     error.class().java_name(),
                     error.message(),
-                    error.cause().unwrap_or("none")
+                    error
+                        .cause()
+                        .map_or("none".to_owned(), jvm_view::cause_text)
                 ),
             },
         );
@@ -2513,7 +2518,9 @@ fn an_actor_requiring_an_unbound_queue_fails_actor_of_and_frees_the_name() -> St
             "{}: {} | cause {}",
             error.class().java_name(),
             error.message(),
-            error.cause().unwrap_or("none")
+            error
+                .cause()
+                .map_or("none".to_owned(), jvm_view::cause_text)
         ),
     };
     env.spawn(&system, "w", None);
@@ -2615,7 +2622,9 @@ fn attempt_to_create<A: Actor>(
             "{}: {} | cause {}",
             error.class().java_name(),
             error.message(),
-            error.cause().unwrap_or("none")
+            error
+                .cause()
+                .map_or("none".to_owned(), jvm_view::cause_text)
         )
         .replace(std::any::type_name::<A>(), java_class),
     };

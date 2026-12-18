@@ -5,7 +5,11 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::{RunningSystem, path_of};
+use jvm_view::Thrown;
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -13,7 +17,6 @@ use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
-use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props, ReceiveTimeout};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 
@@ -61,7 +64,7 @@ impl Actor for Recorder {
         };
         self.record(text);
         if *text == "boom" {
-            throw(Throwable::illegal_state("boom"));
+            return Err(Thrown::illegal_state("boom").raised());
         }
         Ok(Handled::Yes)
     }
@@ -102,7 +105,7 @@ impl Actor for Parent {
     }
     fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         match msg.downcast_ref::<&str>() {
-            Some(&"boom") => throw(Throwable::illegal_state("boom")),
+            Some(&"boom") => return Err(Thrown::illegal_state("boom").raised()),
             Some(&"children") => self.children.send(ctx.children()).unwrap(),
             Some(&"kid") => self.children.send(vec![self.kid.clone()]).unwrap(),
             _ => return Ok(Handled::No),
@@ -280,7 +283,7 @@ fn a_restart_does_not_restart_the_child_the_new_constructor_makes() {
     assert_eq!(after, expected);
 }
 
-/// What the oracle cannot say: a Rust panic that carries no `Throwable` (Q-X-5, Q-CELL-9) cleans up like a thrown one (cc-fail-stops).
+/// What the oracle cannot say: a Rust panic that carries no `Thrown` (Q-X-5, Q-CELL-9) cleans up like a thrown one (cc-fail-stops).
 #[test]
 fn a_panic_in_the_factory_after_it_made_a_child_stops_the_child_with_the_actor() {
     let system = RunningSystem::create("t-ctor-panics");

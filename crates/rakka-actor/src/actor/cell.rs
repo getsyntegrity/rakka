@@ -169,7 +169,7 @@ enum NewMailbox {
 
 impl NewMailbox {
     /// `createMailbox` runs the user's code (`MailboxType::create` and what the queue says about itself): what it throws is returned.
-    fn created_for(props: &Props, system: &SystemInner) -> Result<NewMailbox, Throwable> {
+    fn created_for(props: &Props, system: &SystemInner) -> Result<NewMailbox, Failure> {
         // AssertUnwindSafe: the cell does not exist yet, so nothing of it can be half-written; a queue that was already made is
         // dropped by the unwind. `props` and the dead letters reference are only read; what the user's mailbox type shares
         // between its calls is its own to keep consistent.
@@ -178,7 +178,7 @@ impl NewMailbox {
             let unmet = props.unmet_queue_requirement(&*queue);
             NewMailbox::Created { queue, unmet }
         }))
-        .map_err(throwable_of)
+        .map_err(caught)
     }
 }
 
@@ -222,22 +222,6 @@ fn logged_message(failure: &Failure) -> String {
             _ => cause.to_string(),
         },
         _ => failure.to_string(),
-    }
-}
-
-/// `java.lang.InterruptedException`, which only old code throws. It goes with `Throwable` (Q-X-65).
-fn is_interruption(failure: &Failure) -> bool {
-    let old = failure.downcast_ref::<Throwable>();
-    old.is_some_and(Throwable::is_interruption)
-}
-
-/// What a supervisor is told: an interruption goes wrapped, any other failure is the very same one.
-fn reported_to_supervisor(failure: Failure) -> Failure {
-    match failure.downcast_ref::<Throwable>() {
-        Some(old) if old.is_interruption() => {
-            thrown(Throwable::reported_to_supervisor(old.clone()))
-        }
-        _ => failure,
     }
 }
 
@@ -326,13 +310,8 @@ pub(crate) const DEFAULT_DISPATCHER_ID: &str = "pekko.actor.default-dispatcher";
 
 /// How the real cell of an asynchronously created actor is made (`newCell`): the system, the actor's props, its parent, its path and the
 /// reference it knows as its own. `Err` is the exception Pekko's constructor or `init` would throw.
-pub(crate) type CellMaker = fn(
-    &Arc<SystemInner>,
-    Props,
-    ActorRef,
-    ActorPath,
-    &ActorRef,
-) -> Result<Arc<ActorCell>, Throwable>;
+pub(crate) type CellMaker =
+    fn(&Arc<SystemInner>, Props, ActorRef, ActorPath, &ActorRef) -> Result<Arc<ActorCell>, Failure>;
 
 impl ActorCell {
     /// Creates the cell and its `LocalActorRef` (`ActorCell.init`): `Create` is queued first,
@@ -343,7 +322,7 @@ impl ActorCell {
         props: Props,
         parent: ActorRef,
         path: ActorPath,
-    ) -> Result<Arc<ActorCell>, Throwable> {
+    ) -> Result<Arc<ActorCell>, Failure> {
         match NewMailbox::created_for(&props, system) {
             Ok(mailbox) => Ok(Self::build(
                 system, dispatcher, props, parent, path, None, mailbox,
@@ -365,7 +344,7 @@ impl ActorCell {
         parent: ActorRef,
         path: ActorPath,
         outer: ActorRef,
-    ) -> Result<Arc<ActorCell>, Throwable> {
+    ) -> Result<Arc<ActorCell>, Failure> {
         let mailbox = NewMailbox::created_for(&props, system)?;
         Ok(Self::build(
             system,
@@ -387,9 +366,9 @@ impl ActorCell {
         parent: ActorRef,
         path: ActorPath,
         outer: ActorRef,
-        failure: Throwable,
+        failure: Failure,
     ) -> Arc<ActorCell> {
-        let cause = Failure::from(RuntimeError::CellNotMade(thrown(failure)));
+        let cause = Failure::from(RuntimeError::CellNotMade(failure));
         let initialization_failure =
             Failure::initialization(outer.clone(), InitializationPhase::Creation, cause);
         Self::build(
@@ -757,19 +736,22 @@ impl ActorCell {
     pub(crate) fn run_mailbox(cell: &Arc<ActorCell>) {
         // `try ... finally`: actor code is caught where it runs, so what still unwinds here comes from the user's queue
         let turn = catch_unwind(AssertUnwindSafe(|| {
-            if !cell.status.is_closed() {
-                cell.process_all_system_messages();
-                cell.process_mailbox();
+            if cell.status.is_closed() {
+                return Ok(());
             }
-        }));
+            cell.process_all_system_messages();
+            cell.process_mailbox()
+        }))
+        .unwrap_or_else(|panic| Err(caught(panic)));
         cell.status.set_as_idle();
         // `hasMessages` is the user's too. In Pekko a rejection here escapes into the pool; it has already been reported
         let rescheduled = catch_unwind(AssertUnwindSafe(|| {
             let _ = cell.register_for_execution(false, false);
-        }));
-        // as in `finally`, what it throws replaces what the turn threw
-        if let Err(payload) = rescheduled.and(turn) {
-            cell.report_uncaught(caught(payload));
+        }))
+        .map_err(caught);
+        // as in `finally`, its failure replaces that of the turn
+        if let Err(failure) = rescheduled.and(turn) {
+            cell.report_uncaught(failure);
         }
     }
 
@@ -847,19 +829,20 @@ impl ActorCell {
     }
 
     /// `Mailbox.processMailbox`: up to `throughput` user messages while the mailbox is neither suspended nor closed.
-    fn process_mailbox(self: &Arc<Self>) {
+    fn process_mailbox(self: &Arc<Self>) -> Result<(), Failure> {
         let clock = self.dispatcher.clock();
         let mut turn = self.dispatcher.turn_policy().begin(clock);
         while self.status.should_process_message() {
             let Some(env) = self.queue.dequeue() else {
                 break;
             };
-            self.invoke(env);
+            self.invoke(env)?;
             self.process_all_system_messages();
             if !turn.allows_another(clock) {
                 break;
             }
         }
+        Ok(())
     }
 
     /// Runs `f` on the actor instance (taken out of the cell while the callback runs). `Err` is what it returned, or its panic.
@@ -934,7 +917,7 @@ impl ActorCell {
         }
         self.parent.send_system(SystemMessage::Failed {
             child: self.self_ref(),
-            cause: reported_to_supervisor(cause),
+            cause,
         });
     }
 
@@ -986,8 +969,9 @@ impl ActorCell {
             .and_then(|current| current.sender.clone())
     }
 
-    /// `invoke`: the message is the current one while it is processed, and stays so if processing it fails.
-    fn invoke(self: &Arc<Self>, env: Envelope) {
+    /// `invoke`: the message is the current one while it is processed, and stays so if processing it fails. `Err` is what ends the turn:
+    /// the scheduler refused the receive timeout.
+    fn invoke(self: &Arc<Self>, env: Envelope) -> Result<(), Failure> {
         let influences = influences_receive_timeout(&env.message);
         self.receive_timer.message_starts(influences);
         self.set_current(Some(env.duplicate()));
@@ -997,9 +981,7 @@ impl ActorCell {
         }
         // failed or not. What the scheduler refuses here leaves the turn, as the queue's failures do: `run_mailbox` ends it,
         // registers the mailbox again and reports it as uncaught
-        if let Err(refused) = self.check_receive_timeout(influences) {
-            throw(refused);
-        }
+        Ok(self.check_receive_timeout(influences)?)
     }
 
     fn process_message(self: &Arc<Self>, env: Envelope) -> Result<(), Failure> {
@@ -1092,7 +1074,7 @@ impl ActorCell {
         // what `pre_start` set is scheduled in the same step: what the scheduler refuses fails the creation too
         let started = self
             .with_actor(|a, ctx| a.around_pre_start(ctx))
-            .and_then(|()| self.check_receive_timeout(true).map_err(thrown));
+            .and_then(|()| self.check_receive_timeout(true).map_err(Failure::from));
         if let Err(failure) = started {
             // the half-built actor is dropped (so `postStop` never runs) and the supervisor decides (default: stop)
             self.remove_actor();
@@ -1102,12 +1084,7 @@ impl ActorCell {
     }
 
     /// `ActorInitializationException(self, _, cause)` of `ActorCell.create`.
-    /// An interrupted creation is `setFailedFatally` instead: the failure keeps no perpetrator, so `fault_create` refuses
-    /// to make the actor again.
     fn creation_failure(&self, cause: Failure) -> Failure {
-        if is_interruption(&cause) {
-            self.st.lock().unwrap().failed = FailedInfo::FailedFatally;
-        }
         Failure::initialization(self.self_ref(), InitializationPhase::Creation, cause)
     }
 
@@ -1467,7 +1444,7 @@ impl ActorCell {
         drop_guarded(replaced);
         let restarted = self
             .with_actor(|a, ctx| a.around_post_restart(ctx, &cause))
-            .and_then(|()| self.check_receive_timeout(true).map_err(thrown));
+            .and_then(|()| self.check_receive_timeout(true).map_err(Failure::from));
         if let Err(failure) = restarted {
             // the new instance stays in place (Pekko keeps `_actor`): it gets its `postStop` when the actor stops
             self.fail_restart(failure, &cause, &survivors);
@@ -1649,7 +1626,7 @@ impl ActorCell {
         parent: ActorRef,
         path: ActorPath,
         outer: &ActorRef,
-    ) -> Result<Arc<ActorCell>, Throwable> {
+    ) -> Result<Arc<ActorCell>, Failure> {
         Self::new_repointed(
             system,
             props.dispatcher_or(&system.dispatcher),
@@ -1743,7 +1720,7 @@ impl ActorCell {
                 selected.mailbox_requirement,
             )
         }))
-        .map_err(|payload| configuration_failure(throwable_of(payload).to_string()))?
+        .map_err(|payload| configuration_failure(caught(payload).to_string()))?
         .map_err(|refused| configuration_failure(refused.to_string_like_throwable()))?;
         if asynchronous {
             // `provider.actorOf(..., async = true)`: a `RepointableActorRef`, which tells the supervisor (this actor) to `Supervise` it

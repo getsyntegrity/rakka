@@ -7,7 +7,7 @@ mod common;
 #[allow(dead_code)]
 mod jvm_view;
 use common::{RunningSystem, wait_until};
-use jvm_view::Jvm;
+use jvm_view::{Jvm, Thrown};
 
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
@@ -15,7 +15,6 @@ use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
-use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use rakka_actor::dispatch::message_queue::{MailboxType, MessageQueue, UnboundedMailbox};
@@ -63,7 +62,7 @@ const INITIALIZATION: &str = "org.apache.pekko.actor.ActorInitializationExceptio
 struct FailsToStart;
 impl Actor for FailsToStart {
     fn pre_start(&mut self, _: &mut ActorContext) -> Result<(), Failure> {
-        throw(Throwable::new("java.lang.IllegalStateException", None));
+        Err(Thrown::new("java.lang.IllegalStateException", None).raised())
     }
 }
 
@@ -77,7 +76,7 @@ impl Actor for NeedsABoundedQueue {
 struct NoMailbox;
 impl MailboxType for NoMailbox {
     fn create(&self, _: &ActorRef) -> Box<dyn MessageQueue> {
-        throw(Throwable::illegal_state("no mailbox"));
+        Thrown::illegal_state("no mailbox").panic();
     }
 }
 
@@ -110,7 +109,7 @@ fn a_creation_failure_names_the_actor_that_could_not_be_made() {
         // like the exception's own field, it is part of the value
         assert_ne!(
             failure,
-            Jvm::from(&Throwable::new(INITIALIZATION, failure.message()))
+            Jvm::from(&Thrown::new(INITIALIZATION, failure.message()))
         );
     }
 }
@@ -125,19 +124,19 @@ impl Actor for Fragile {
         _: Option<&AnyMessage>,
     ) -> Result<(), Failure> {
         if self.0 == "preRestart" {
-            throw(Throwable::illegal_state("preRestart"));
+            return Err(Thrown::illegal_state("preRestart").raised());
         }
         Ok(())
     }
     fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) -> Result<(), Failure> {
         if self.0 == "postRestart" {
-            throw(Throwable::illegal_state("postRestart"));
+            return Err(Thrown::illegal_state("postRestart").raised());
         }
         Ok(())
     }
     fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if msg.is::<&str>() {
-            throw(Throwable::illegal_state("asked to fail"));
+            return Err(Thrown::illegal_state("asked to fail").raised());
         }
         Ok(Handled::Yes)
     }
@@ -186,10 +185,10 @@ impl Actor for FailsRestartWithAChildStopping {
         ctx.stop(&slow);
         ctx.actor_of(Props::new(move || SaysItStopped(stopped.clone())))
             .unwrap();
-        throw(Throwable::illegal_state("postRestart"));
+        Err(Thrown::illegal_state("postRestart").raised())
     }
     fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
-        throw(Throwable::illegal_state("asked to fail"));
+        Err(Thrown::illegal_state("asked to fail").raised())
     }
 }
 
@@ -277,7 +276,7 @@ fn the_exceptions_of_a_failed_restart_name_the_actor_that_restarted() {
         let failure = next_of(&published, class);
 
         assert_eq!(failure.actor(), Some(&child), "{hook}");
-        let asked = Jvm::from(&Throwable::illegal_state("asked to fail"));
+        let asked = Jvm::from(&Thrown::illegal_state("asked to fail"));
         assert_eq!(failure.original_cause(), Some(&asked), "{hook}");
     }
 }

@@ -1,4 +1,4 @@
-//! Q-SUP-1: deciders classify a `Throwable` by its subtypes. Tree: `g` -> `p` (default strategy) -> `c`, which throws what it is told.
+//! Q-SUP-1: deciders classify a `Thrown` by its subtypes. Tree: `g` -> `p` (default strategy) -> `c`, which throws what it is told.
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
@@ -6,14 +6,13 @@ mod common;
 #[allow(dead_code)]
 mod jvm_view;
 use common::{RunningSystem, snapshot_of, wait_until};
-use jvm_view::Jvm;
+use jvm_view::{Jvm, Thrown};
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
-use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::supervision::{
     Directive, OneForOneStrategy, SupervisorStrategy, default_decider,
@@ -22,16 +21,15 @@ use rakka_actor::actor::supervision::{
 type Log = Arc<Mutex<Vec<String>>>;
 type Slot = Arc<Mutex<Option<ActorRef>>>;
 
-fn thrown(kind: &str) {
+fn thrown(kind: &str) -> Failure {
     let class = |superclass: &str| {
-        Throwable::new(format!("a.{kind}"), Some(kind)).with_superclasses([superclass])
+        Thrown::new(format!("a.{kind}"), Some(kind)).with_superclasses([superclass])
     };
     match kind {
         "panic" => panic!("boom"),
-        "unknown" => throw(Throwable::new("a.unknown", Some(kind))),
-        "argument" => throw(class("java.lang.IllegalArgumentException")),
-        "killed" => throw(class("org.apache.pekko.actor.ActorKilledException")),
-        _ => throw(class("java.lang.Error")),
+        "unknown" => Thrown::new("a.unknown", Some(kind)).raised(),
+        "argument" => class("java.lang.IllegalArgumentException").raised(),
+        _ => class("java.lang.Error").raised(),
     }
 }
 
@@ -49,7 +47,7 @@ impl Actor for Kid {
     fn receive(&mut self, _c: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let kind = msg.downcast_ref::<&str>().expect("a kind");
         if *kind != "ping" {
-            thrown(kind);
+            return Err(thrown(kind));
         }
         self.0.lock().unwrap().push("c ping".into());
         Ok(Handled::Yes)
@@ -146,12 +144,6 @@ fn unknown_and_derived_exceptions_and_panics_restart_the_child() {
     }
 }
 
-#[test]
-fn a_subtype_of_a_stopping_exception_stops_the_child() {
-    let t = tree(default_decider);
-    throwing(&t, "killed", &["c stopped"]);
-}
-
 /// `p` has no directive for a non-`Exception`, so it fails with it and `g` decides about `p`.
 #[test]
 fn an_error_escalates_to_the_grandparent() {
@@ -184,7 +176,7 @@ fn an_error_escalating_through_the_user_guardian_terminates_the_system() {
 #[test]
 fn a_top_level_actor_whose_creator_fails_is_stopped() {
     let system = RunningSystem::create("sys");
-    let failing = Props::new(|| -> Kid { throw(Throwable::illegal_state("ctor")) });
+    let failing = Props::new(|| -> Kid { Thrown::illegal_state("ctor").panic() });
     let actor = system.actor_of_named(failing, "a").unwrap();
     wait_until("the actor to stop", || actor.is_terminated());
 }

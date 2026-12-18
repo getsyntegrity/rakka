@@ -7,7 +7,7 @@ mod common;
 #[allow(dead_code)]
 mod jvm_view;
 use common::{RunningSystem, wait_until};
-use jvm_view::Jvm;
+use jvm_view::{Jvm, Thrown};
 
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -15,7 +15,6 @@ use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
-use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{
     Actor, ActorContext, AnyMessage, Handled, Identify, PoisonPill, Props,
 };
@@ -33,7 +32,7 @@ impl Drop for Fragile {
 }
 
 #[rustfmt::skip]
-fn fail(text: &str) -> ! { throw(Throwable::illegal_state(text)) }
+fn fail(text: &str) -> ! { Thrown::illegal_state(text).panic() }
 
 struct Throws;
 

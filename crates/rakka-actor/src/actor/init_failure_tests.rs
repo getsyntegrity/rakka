@@ -31,11 +31,8 @@ fn cell_that_cannot_be_made(
     _parent: ActorRef,
     _path: ActorPath,
     _outer: &ActorRef,
-) -> Result<Arc<ActorCell>, Throwable> {
-    Err(Throwable::new(
-        "java.lang.IllegalStateException",
-        Some("mailbox boom"),
-    ))
+) -> Result<Arc<ActorCell>, Failure> {
+    Err(Throwable::illegal_state("mailbox boom").into())
 }
 
 /// The oracle's `Worker`: counts its `preStart`s and logs `r:<text>` for the strings it receives.

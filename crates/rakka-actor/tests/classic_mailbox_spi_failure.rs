@@ -8,13 +8,13 @@ mod common;
 #[allow(dead_code)]
 mod jvm_view;
 use common::{RunningSystem, snapshot_of, wait_until};
+use jvm_view::Thrown;
 
-use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, Mutex};
 
+use rakka_actor::actor::ActorError;
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
-use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::system::{ActorSystem, Settings};
 use rakka_actor::actor::{Deploy, RouterConfig, Scope};
@@ -39,7 +39,7 @@ enum Fails {
 }
 
 fn boom(message: &str) -> ! {
-    throw(Throwable::illegal_state(message))
+    Thrown::illegal_state(message).panic()
 }
 
 impl MailboxType for Fails {
@@ -104,7 +104,7 @@ impl Actor for Parent {
         };
         let outcome = match ctx.actor_of_named(props.clone(), "kid") {
             Ok(_) => "created".to_owned(),
-            Err(error) => format!("{error} cause={}", error.cause().unwrap_or("none")),
+            Err(error) => format!("{error} cause={}", cause_of(&error)),
         };
         let children = ctx.children().len();
         let reused = ctx.actor_of_named(echo(&self.0), "kid");
@@ -113,6 +113,13 @@ impl Actor for Parent {
         log.push(format!("children={children} reused={}", reused.is_ok()));
         Ok(Handled::Yes)
     }
+}
+
+/// `getCause.toString` of a failed `actorOf`.
+fn cause_of(error: &ActorError) -> String {
+    error
+        .cause()
+        .map_or("none".to_owned(), jvm_view::cause_text)
 }
 
 const DEFAULT_ID: &str = Mailboxes::DEFAULT_MAILBOX_ID;
@@ -198,7 +205,7 @@ impl Actor for SoleOwner {
         let props = props_with_a_panicking_drop();
         let outcome = match ctx.actor_of_named(props, "kid") {
             Ok(_) => "created".to_owned(),
-            Err(error) => error.cause().unwrap_or("none").to_owned(),
+            Err(error) => cause_of(&error),
         };
         let children = ctx.children().len();
         let reused = ctx.actor_of_named(echo(&self.0), "kid").is_ok();
@@ -266,17 +273,16 @@ fn a_mailbox_type_replaced_by_a_deployment_may_panic_on_drop() {
 }
 
 #[test]
-fn a_default_mailbox_that_panics_makes_the_system_creation_throw_a_throwable() {
+fn a_default_mailbox_that_panics_is_an_error_of_the_system_creation() {
     let mut settings = Settings::default();
     settings
         .mailboxes
         .register(DEFAULT_ID, Fails::OrdinaryPanic);
-    let create = || ActorSystem::create_with_settings("spi-system", settings);
-    let thrown = catch_unwind(AssertUnwindSafe(create)).err();
-    let thrown = thrown.expect("ActorSystem.create throws");
+    let refused = ActorSystem::create_with_settings("spi-system", settings).err();
+    let refused = refused.expect("no system without its guardians");
     assert_eq!(
-        thrown.downcast_ref::<Throwable>().map(ToString::to_string),
-        Some("java.lang.RuntimeException: plain panic".to_owned())
+        cause_of(&refused),
+        "java.lang.RuntimeException: plain panic"
     );
 }
 

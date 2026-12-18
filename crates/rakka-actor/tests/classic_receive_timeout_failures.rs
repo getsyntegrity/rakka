@@ -7,13 +7,13 @@ mod common;
 #[allow(dead_code)]
 mod jvm_view;
 use common::{Gate, RunningSystem, owned_strings, settle_for_absence, snapshot_of, wait_until};
+use jvm_view::Thrown;
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
-use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props, ReceiveTimeout};
 use rakka_actor::actor::system::Settings;
 use rakka_actor::event::{Channel, ErrorEvent};
@@ -68,7 +68,7 @@ impl Actor for Probe {
         match text {
             "big" => ctx.set_receive_timeout(Some(TOO_LONG)),
             "block" => self.gate.hold_until_released(),
-            "crash" => throw(Throwable::illegal_state("crash")),
+            "crash" => return Err(Thrown::illegal_state("crash").raised()),
             _ => {}
         }
         Ok(Handled::Yes)

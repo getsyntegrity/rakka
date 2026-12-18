@@ -4,14 +4,17 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::RunningSystem;
+use jvm_view::Thrown;
 
 use std::panic::panic_any;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
 use rakka_actor::actor::failure::Failure;
-use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::event::{Channel, ErrorEvent};
 
@@ -33,7 +36,7 @@ impl Actor for Mislabelled {
         panic!("class_name")
     }
     fn post_stop(&mut self, _: &mut ActorContext) -> Result<(), Failure> {
-        throw(Throwable::illegal_state("stop"));
+        Err(Thrown::illegal_state("stop").raised())
     }
     fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let text = msg.downcast_ref::<&str>().unwrap();
@@ -124,11 +127,11 @@ impl Actor for MislabelledAfterRestart {
         Ok(())
     }
     fn post_stop(&mut self, _: &mut ActorContext) -> Result<(), Failure> {
-        throw(Throwable::illegal_state("stop")); // to have a report about the instance
+        Err(Thrown::illegal_state("stop").raised()) // to have a report about the instance
     }
     fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         match *msg.downcast_ref::<&str>().unwrap() {
-            "fail" => throw(Throwable::illegal_state("boom")),
+            "fail" => return Err(Thrown::illegal_state("boom").raised()),
             text => {
                 self.0.send(text.to_owned()).unwrap();
                 ctx.child("c").unwrap().tell(text, None);

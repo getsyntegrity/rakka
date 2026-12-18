@@ -9,12 +9,12 @@ mod common;
 #[allow(dead_code)]
 mod jvm_view;
 use common::RunningSystem;
+use jvm_view::Thrown;
 
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
 use rakka_actor::actor::failure::Failure;
-use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{
     Actor, ActorContext, AnyMessage, Handled, Props, default_pre_restart,
 };
@@ -50,7 +50,7 @@ impl Actor for Failing {
         Ok(())
     }
     fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
-        throw(Throwable::illegal_state("boom"));
+        Err(Thrown::illegal_state("boom").raised())
     }
 }
 

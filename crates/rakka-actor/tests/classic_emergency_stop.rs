@@ -12,13 +12,12 @@ mod common;
 #[allow(dead_code)]
 mod jvm_view;
 use common::{Gate, RunningSystem, snapshot_of, wait_until};
-use jvm_view::Jvm;
+use jvm_view::{Jvm, Thrown};
 
 use std::sync::{Arc, Mutex, Weak};
 
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
-use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, PoisonPill, Props};
 use rakka_actor::actor::supervision::{
     Directive, OneForOneStrategy, SupervisorStrategy, default_decider,
@@ -40,7 +39,7 @@ impl Drop for Unreportable {
         if self.0 > 0 {
             std::panic::resume_unwind(Box::new(Unreportable(self.0 - 1)));
         }
-        throw(Throwable::illegal_state("unreportable"));
+        Thrown::illegal_state("unreportable").panic();
     }
 }
 
@@ -117,7 +116,7 @@ struct Held {
 impl Drop for Held {
     fn drop(&mut self) {
         if self.panics {
-            throw(Throwable::illegal_state("drop of the props of a"));
+            Thrown::illegal_state("drop of the props of a").panic();
         }
     }
 }
@@ -149,7 +148,7 @@ impl Actor for Child {
     }
     fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if msg.downcast_ref::<&str>() == Some(&"fail") {
-            throw(Throwable::illegal_state("child"));
+            return Err(Thrown::illegal_state("child").raised());
         }
         Ok(Handled::Yes)
     }
@@ -157,7 +156,7 @@ impl Actor for Child {
 
 /// "p": two children; on "boom" it stops "a", waits until it is gone (still listed: p is busy) and throws `thrown`.
 struct Failing {
-    thrown: Throwable,
+    thrown: Thrown,
     log: Log,
     a_gone: Arc<Gate>,
     watcher: ActorRef,
@@ -233,7 +232,7 @@ impl Actor for Failing {
                 }
             }
             self.a_gone.hold_until_released();
-            throw(self.thrown.clone());
+            return Err(self.thrown.clone().raised());
         }
         note(&self.log, "received after the failure");
         Ok(Handled::Yes)
@@ -301,7 +300,7 @@ impl Outcome {
 }
 
 /// "p" fails with `thrown` and the report of the refused `Suspend` fails.
-fn fail_p_with(name: &str, thrown: Throwable, variant: Variant) -> Outcome {
+fn fail_p_with(name: &str, thrown: Thrown, variant: Variant) -> Outcome {
     let system = RunningSystem::create(name);
     let (log, errors): (Log, Log) = Default::default();
     let a_gone = Arc::new(Gate::default());
@@ -383,9 +382,8 @@ const STOPPED: [&str; 6] = [
     r#"post-stop p spawns: Ok("created")"#,
 ];
 
-fn quiet_failure() -> Throwable {
-    Throwable::new("test.Quiet", Some("boom"))
-        .with_superclasses(["scala.util.control.NoStackTrace"])
+fn quiet_failure() -> Thrown {
+    Thrown::new("test.Quiet", Some("boom")).with_superclasses(["scala.util.control.NoStackTrace"])
 }
 
 #[test]
@@ -470,7 +468,7 @@ fn two_drops_of_the_user_that_panic_do_not_abort_the_process() {
 
 #[test]
 fn an_interrupted_receive_can_end_in_the_emergency_stop() {
-    let thrown = Throwable::new("java.lang.InterruptedException", Some("boom"));
+    let thrown = Thrown::new("java.lang.InterruptedException", Some("boom"));
     let outcome = fail_p_with("emergency-interrupted", thrown, Variant::default());
     assert_eq!(outcome.seen, STOPPED);
     // Pekko goes on with a JVM stack trace, which has no counterpart (Q-SUP-14): only what comes before it is compared

@@ -5,12 +5,15 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::{Gate, RunningSystem, owned_strings, snapshot_of, wait_until};
+use jvm_view::Thrown;
 
 use std::sync::{Arc, Mutex};
 
 use rakka_actor::actor::failure::Failure;
-use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{
     Actor, ActorContext, AnyMessage, Handled, Props, default_pre_restart,
 };
@@ -59,7 +62,7 @@ impl Actor for Parent {
                 }
             }
             Some("hold") => self.gate.hold_until_released(),
-            Some("boom") => throw(Throwable::illegal_state("boom")),
+            Some("boom") => return Err(Thrown::illegal_state("boom").raised()),
             Some(other) => self.log.lock().unwrap().push(other.to_owned()),
             None => return Ok(Handled::No),
         }

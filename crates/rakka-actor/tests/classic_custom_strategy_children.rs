@@ -10,7 +10,7 @@ mod custom_strategy;
 mod jvm_view;
 use common::RunningSystem;
 use custom_strategy::*;
-use jvm_view::Jvm;
+use jvm_view::{Jvm, Thrown};
 
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -18,7 +18,6 @@ use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
-use rakka_actor::actor::fault::Throwable;
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::supervision::{
     ChildRestartStats, Directive, OneForOneStrategy, SupervisedChildren, SupervisorHooks,
@@ -46,7 +45,7 @@ impl SupervisorHooks for SimilarKid {
                 let event = format!("similar kid green={green} left={left}");
                 self.0.send(event).unwrap();
             }
-            Err(refused) => return Err(Throwable::illegal_state(refused.message()).into()),
+            Err(refused) => return Err(Thrown::illegal_state(refused.message()).into()),
         }
         Ok(())
     }
@@ -138,7 +137,7 @@ impl SupervisorHooks for RestartsEveryone {
         children: &SupervisedChildren,
     ) -> Result<(), Failure> {
         if Jvm::of(cause).message() == Some("hook") {
-            return Err(Throwable::illegal_state("process_failure failed").into());
+            return Err(Thrown::illegal_state("process_failure failed").into());
         }
         for stats in children.stats() {
             restart_child(stats.child(), cause, stats.child() != child);

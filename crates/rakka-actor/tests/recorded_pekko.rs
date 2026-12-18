@@ -125,7 +125,7 @@ fn cases(commands: &[&str]) -> Vec<Case> {
     out
 }
 
-/// Cases recorded from Pekko whose input is outside the API domain (`cases/not-applicable.tsv`, Q-X-17).
+/// Cases recorded from Pekko whose input is outside the API domain (`cases/not-applicable.tsv`, Q-X-17 and Q-X-65).
 fn not_applicable() -> Vec<String> {
     let file = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../cases/not-applicable.tsv");
     fs::read_to_string(file)
@@ -170,13 +170,20 @@ fn recorded_path_from_string_cases_match_pekko() {
             c.name
         );
     }
-    assert_eq!(
-        all.iter()
-            .filter(|c| out_of_domain.contains(&c.name))
-            .count(),
-        out_of_domain.len(),
-        "stale NOT_APPLICABLE list"
-    );
+}
+
+/// Every row names a recorded case: the tests of its command check that the harness refuses it.
+#[test]
+fn the_list_of_cases_out_of_the_domain_is_not_stale() {
+    let all = cases(&[
+        "path-from-string",
+        "path-from-string-lines",
+        "scenario",
+        "scenario-lines",
+    ]);
+    for name in not_applicable() {
+        assert!(all.iter().any(|c| c.name == name), "stale row {name}");
+    }
 }
 
 /// One result per item, in item order. The recorded scenarios spend their time waiting (`await-quiet` windows and
@@ -221,6 +228,19 @@ fn overlapping_evaluation_runs_items_together_and_keeps_their_order() {
 fn recorded_scenario_cases_match_pekko() {
     let all = cases(&["scenario", "scenario-lines"]);
     assert!(all.len() > 200, "recorded cases not found: {}", all.len());
+    let (out_of_domain, all): (Vec<_>, Vec<_>) = {
+        let rows = not_applicable();
+        all.into_iter().partition(|c| rows.contains(&c.name))
+    };
+    for c in &out_of_domain {
+        // not skipped: the harness must refuse the input explicitly
+        let refused = scenario::run(&c.stdin).unwrap_err();
+        assert!(
+            refused.contains("outside the API domain"),
+            "case {}",
+            c.name
+        );
+    }
     let outputs = evaluate_overlapping(&all, |c| -> String {
         if c.command == "scenario" {
             scenario::run(&c.stdin).map(|t| t + "\n").unwrap()

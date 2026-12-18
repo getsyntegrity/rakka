@@ -2,13 +2,17 @@
 //! An error event says what its reporter was doing, with the failures involved as data: no reader has to take them out of a sentence
 //! (ADR-0002, "Diagnostics").
 
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
+
+use jvm_view::Thrown;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use rakka_actor::actor::failure::{Failure, FailureKind};
-use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use rakka_actor::actor::system::ActorSystem;
@@ -29,12 +33,12 @@ struct Child(Arc<AtomicBool>);
 impl Actor for Child {
     fn pre_start(&mut self, _: &mut ActorContext) -> Result<(), Failure> {
         if !self.0.swap(true, Ordering::SeqCst) {
-            throw(Throwable::illegal_state("first start"));
+            return Err(Thrown::illegal_state("first start").raised());
         }
         Ok(())
     }
     fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
-        throw(Throwable::illegal_state("message"));
+        Err(Thrown::illegal_state("message").raised())
     }
 }
 

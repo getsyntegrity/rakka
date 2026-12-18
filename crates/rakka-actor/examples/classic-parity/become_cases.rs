@@ -1,7 +1,7 @@
 // Derived from Apache Pekko 2.0.0 actor/src/main/scala/org/apache/pekko/actor/ActorCell.scala (Apache-2.0).
 //! The `become` command: drives Rakka as `BecomeOracle.java` drives Pekko; see there for the input.
 
-use crate::jvm_view::Jvm;
+use crate::jvm_view::{Jvm, Thrown};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex};
@@ -9,7 +9,6 @@ use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
-use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{
     Actor, ActorContext, AnyMessage, CurrentReceive, Handled, Props, default_around_receive,
     default_unhandled,
@@ -80,7 +79,7 @@ fn obey(ctx: &mut ActorContext, command: &str) -> Result<(), Failure> {
         Some(("set", tag)) => ctx.become_behavior(tagged(tag)),
         Some(("push", tag)) => ctx.become_stacked(tagged(tag)),
         _ if command == "unbecome" => ctx.unbecome()?,
-        _ if command == "fail" => throw(Throwable::illegal_state("buh")),
+        _ if command == "fail" => return Err(Thrown::illegal_state("buh").raised()),
         _ if command == "stop" => {
             let me = ctx.self_ref();
             ctx.stop(&me);

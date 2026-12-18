@@ -7,13 +7,13 @@ mod common;
 #[allow(dead_code)]
 mod jvm_view;
 use common::{Gate, RunningSystem, snapshot_of, wait_until};
+use jvm_view::Thrown;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
-use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::dispatch::Terminated;
 use rakka_actor::dispatch::message_queue::{Envelope, MailboxType, MessageQueue, UnboundedMailbox};
@@ -38,7 +38,7 @@ enum Fault {
 }
 
 fn boom(what: &str) -> ! {
-    throw(Throwable::illegal_state(&format!("{what} boom")))
+    Thrown::illegal_state(&format!("{what} boom")).panic()
 }
 
 fn is_bad(envelope: &Envelope) -> bool {
@@ -64,13 +64,13 @@ impl MessageQueue for FaultyQueue {
         }
         if self.fault == Fault::InterruptedEnqueue && is_bad(&envelope) {
             let class = "java.lang.InterruptedException";
-            throw(Throwable::new(class, Some("enqueue boom")));
+            Thrown::new(class, Some("enqueue boom")).panic();
         }
         if let Fault::KilledEnqueue(message) = self.fault
             && is_bad(&envelope)
         {
             let class = "org.apache.pekko.actor.ActorKilledException";
-            throw(Throwable::new(class, message));
+            Thrown::new(class, message).panic();
         }
         self.inner.enqueue(receiver, envelope)
     }

@@ -8,7 +8,7 @@ mod common;
 #[allow(dead_code)]
 mod jvm_view;
 use common::RunningSystem;
-use jvm_view::Jvm;
+use jvm_view::{Jvm, Thrown};
 
 use std::panic::{AssertUnwindSafe, catch_unwind, panic_any};
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -17,7 +17,6 @@ use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
-use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use rakka_actor::dispatch::message_queue::{Envelope, MailboxType, MessageQueue};
@@ -72,7 +71,7 @@ impl Actor for Supervisor {
         OneForOneStrategy::new(-1, move |cause: &Failure| {
             let _captured = &held;
             if fault == Fault::ThrowingDeciderCapture {
-                throw(Throwable::illegal_state("decider"));
+                Thrown::illegal_state("decider").panic();
             }
             let root = Jvm::of(cause)
                 .cause()
@@ -106,7 +105,7 @@ struct Child(Sender<String>, Fault, #[allow(dead_code)] Option<Bomb>);
 impl Actor for Child {
     fn pre_start(&mut self, _: &mut ActorContext) -> Result<(), Failure> {
         match self.1 {
-            Fault::FailedStartThenDrop => throw(Throwable::illegal_state("start")),
+            Fault::FailedStartThenDrop => return Err(Thrown::illegal_state("start").raised()),
             Fault::BombPayload => panic_any(Bomb),
             _ => {}
         }
@@ -114,7 +113,7 @@ impl Actor for Child {
     }
     fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if msg.downcast_ref::<&str>() == Some(&"fail") {
-            throw(Throwable::illegal_state("boom"));
+            return Err(Thrown::illegal_state("boom").raised());
         }
         self.0.send("child alive".into()).unwrap();
         Ok(Handled::Yes)
@@ -245,7 +244,7 @@ impl Actor for Stacker {
             ctx.become_stacked(move |actor: &mut Stacker, _, msg| {
                 let _held = &bomb;
                 if msg.downcast_ref::<&str>() == Some(&"fail") {
-                    throw(Throwable::illegal_state("boom"));
+                    Thrown::illegal_state("boom").panic();
                 }
                 actor.0.send("stacked".into()).unwrap();
                 Ok(Handled::Yes)
@@ -290,7 +289,7 @@ impl Actor for SlowRestart {
         Ok(())
     }
     fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
-        throw(Throwable::illegal_state("boom"));
+        Err(Thrown::illegal_state("boom").raised())
     }
 }
 
