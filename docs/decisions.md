@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 392 decisiones: 0 bloqueantes, 208 propuestas, 122 aceptadas, 58 aceptadas con cambios, 4 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 393 decisiones: 0 bloqueantes, 208 propuestas, 123 aceptadas, 58 aceptadas con cambios, 4 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -4149,4 +4149,15 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Unidades afectadas:** todas
 - **Origen:** classic-foundation
 - **Respuesta del Owner:** Se aprueba (a). «The 20-slice baseline is an estimate, not a fixed limit.» «Accept 35 slices as the measured planning baseline, not a fixed implementation commitment.» (Owner (instrucción en la sesión), 2026-12-18)
+
+### Q-X-68 — Todos los errores de dominio con nombres Java, no sólo once (enmienda el alcance de Q-X-66)
+
+- **Estado:** aceptada
+- **Evidencia:** docs/en|es/architecture/failure-migration.md (Iniciativa diferida: los 25 tipos); crates/rakka-actor/src/actor/errors.rs:53-146 (nueve tipos que Q-X-66 no contaba); revisión independiente del PR2a, MINOR-3; Q-X-66; Q-UTIL-17
+- **Alternativas:** (a) ampliar la iniciativa diferida de once tipos a todos los verificados, con el mismo hito y sin bloquear M1 / (b) dejar fuera los catorce que no se habían contado
+- **Recomendación:** (a), aprobada por el Owner. Son 25 tipos públicos cuya API devuelve o imprime el nombre de una clase de la JVM: 20 con java_class o java_name, dos con simple_class_name y tres sólo en un texto. Enmienda sólo el número de Q-X-66: la iniciativa sigue aparte, antes del primer release y sin bloquear M1. No responde Q-UTIL-17 ni autoriza implementación.
+- **Filas afectadas:** ninguna fila cambia de estado (arquitectura)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Se aprueba (a). «Owner approves extending the deferred initiative to all verified domain error types exposing unnecessary Java nomenclature, not just eleven.» Enmienda sólo el número de tipos de Q-X-66: su hito («Complete Java-name cleanup before the first release.») y que no bloquea M1 siguen vigentes. (Owner (instrucción en la sesión), 2026-12-18)
 
