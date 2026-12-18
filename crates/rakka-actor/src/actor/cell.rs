@@ -139,10 +139,10 @@ pub(crate) fn caught(payload: Box<dyn std::any::Any + Send>) -> Failure {
 
 /// An old value as the user error of a failure. What is not an `Exception` is unrecoverable: the default strategies escalate it.
 pub(crate) fn thrown(old: Throwable) -> Failure {
-    match old.dead() {
-        Some(dead) => Failure::death_pact(dead.clone()),
-        None if old.is_a("java.lang.Exception") => Failure::from(old),
-        None => Failure::unrecoverable(old),
+    if old.is_a("java.lang.Exception") {
+        Failure::from(old)
+    } else {
+        Failure::unrecoverable(old)
     }
 }
 
@@ -868,7 +868,7 @@ impl ActorCell {
         }
     }
 
-    /// Runs `f` on the actor instance (taken out of the cell while the callback runs).
+    /// Runs `f` on the actor instance (taken out of the cell while the callback runs). `Err` is what it returned, or its panic.
     fn with_actor(
         self: &Arc<Self>,
         f: impl FnOnce(&mut (dyn Actor + 'static), &mut ActorContext) -> Result<(), Failure>,
@@ -882,10 +882,10 @@ impl ActorCell {
         // What `ctx` did before the throw (children, watches) is the actor's and stays, as in Pekko.
         let result = catch_unwind(AssertUnwindSafe(|| {
             let mut ctx = ActorContext { cell: self };
-            let _ = f(actor.as_mut(), &mut ctx);
+            f(actor.as_mut(), &mut ctx)
         }));
         self.st.lock().unwrap().actor = Some(actor);
-        result.map_err(caught)
+        result.unwrap_or_else(|panic| Err(caught(panic)))
     }
 
     /// `handleInvokeFailure`: suspend the mailbox and every child, mark the actor failed and report to the parent, which decides.

@@ -318,6 +318,7 @@ impl Throwable {
     }
 
     /// `DeathPactException(dead)`, which only the runtime builds (`private[pekko]`).
+    #[allow(dead_code)] // as `Payload`
     pub(crate) fn death_pact(dead: ActorRef) -> Self {
         let message = format!("Monitored actor [{dead:?}] terminated");
         let mut thrown =

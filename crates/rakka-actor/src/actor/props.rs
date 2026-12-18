@@ -177,7 +177,7 @@ pub fn default_around_receive<A: Actor + ?Sized>(
 /// `DeathPactException`; anything else is published as an `UnhandledMessage` on the event stream.
 pub fn default_unhandled(ctx: &mut ActorContext, msg: &AnyMessage) -> Result<(), Failure> {
     if let Some(terminated) = msg.downcast_ref::<Terminated>() {
-        throw(Throwable::death_pact(terminated.actor.clone()));
+        return Err(Failure::death_pact(terminated.actor.clone()));
     }
     ctx.cell.system.events.publish_unhandled(UnhandledMessage {
         message: msg.clone(),
