@@ -14,7 +14,7 @@ use std::time::Duration;
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::supervision::{
     Directive, OneForOneStrategy, SupervisorStrategy, default_decider,
 };
@@ -38,19 +38,21 @@ fn thrown(kind: &str) {
 struct Kid(Log);
 
 impl Actor for Kid {
-    fn pre_start(&mut self, _c: &mut ActorContext) {
+    fn pre_start(&mut self, _c: &mut ActorContext) -> Result<(), Failure> {
         self.0.lock().unwrap().push("c started".into());
+        Ok(())
     }
-    fn post_stop(&mut self, _c: &mut ActorContext) {
+    fn post_stop(&mut self, _c: &mut ActorContext) -> Result<(), Failure> {
         self.0.lock().unwrap().push("c stopped".into());
+        Ok(())
     }
-    fn receive(&mut self, _c: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _c: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let kind = msg.downcast_ref::<&str>().expect("a kind");
         if *kind != "ping" {
             thrown(kind);
         }
         self.0.lock().unwrap().push("c ping".into());
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -61,10 +63,11 @@ struct Parent {
 }
 
 impl Actor for Parent {
-    fn pre_start(&mut self, c: &mut ActorContext) {
+    fn pre_start(&mut self, c: &mut ActorContext) -> Result<(), Failure> {
         let log = self.log.clone();
         let kid = c.actor_of_named(Props::new(move || Kid(log.clone())), "c");
         *self.kid.lock().unwrap() = Some(kid.unwrap());
+        Ok(())
     }
 }
 
@@ -76,13 +79,14 @@ struct Top {
 }
 
 impl Actor for Top {
-    fn pre_start(&mut self, c: &mut ActorContext) {
+    fn pre_start(&mut self, c: &mut ActorContext) -> Result<(), Failure> {
         let (log, kid) = (self.log.clone(), self.kid.clone());
         let parent = Props::new(move || Parent {
             log: log.clone(),
             kid: kid.clone(),
         });
         c.actor_of_named(parent, "p").unwrap();
+        Ok(())
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         self.strategy.clone()

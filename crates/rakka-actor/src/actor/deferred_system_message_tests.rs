@@ -9,6 +9,7 @@ use crate::actor::async_creation_tests::{Fixture, Log, joined};
 use crate::actor::children::{Children, SuspendReason};
 use crate::actor::failure::Failure;
 use crate::actor::pekko_names_tests::old;
+use crate::actor::props::Handled;
 use crate::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use std::collections::BTreeMap;
 
@@ -27,20 +28,27 @@ impl Actor for Parent {
         })
         .into()
     }
-    fn pre_restart(&mut self, ctx: &mut ActorContext, _: &Failure, _: Option<&AnyMessage>) {
+    fn pre_restart(
+        &mut self,
+        ctx: &mut ActorContext,
+        _: &Failure,
+        _: Option<&AnyMessage>,
+    ) -> Result<(), Failure> {
         self.0.lock().unwrap().push("preRestart".to_owned());
         ctx.stop(&self.1.lock().unwrap()[2]);
+        Ok(())
     }
-    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) {
+    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) -> Result<(), Failure> {
         self.0.lock().unwrap().push("postRestart".to_owned());
+        Ok(())
     }
-    fn receive(&mut self, ctx: &mut ActorContext, _: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
         for name in ["first", "second", "dying"] {
             let child = Props::new(|| crate::actor::async_creation_tests::Idle);
             let child = ctx.actor_of_named(child, name).unwrap();
             self.1.lock().unwrap().push(child);
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -154,8 +162,8 @@ fn a_resume_deferred_while_waiting_runs_when_the_restart_ends_still_suspended() 
 /// Hands out the cell of the actor from its factory.
 struct Holder;
 impl Actor for Holder {
-    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
-        true
+    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
+        Ok(Handled::Yes)
     }
 }
 

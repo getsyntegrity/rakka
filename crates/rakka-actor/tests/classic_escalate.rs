@@ -14,7 +14,7 @@ use std::sync::{Arc, Mutex};
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use rakka_actor::dispatch::{Failed, Terminated};
 
@@ -28,15 +28,17 @@ const ISE: &str = "decide java.lang.IllegalStateException: esc";
 struct Kid(Log);
 
 impl Actor for Kid {
-    fn pre_start(&mut self, _c: &mut ActorContext) {
+    fn pre_start(&mut self, _c: &mut ActorContext) -> Result<(), Failure> {
         self.0.lock().unwrap().push("pre-start".into());
+        Ok(())
     }
-    fn post_stop(&mut self, _c: &mut ActorContext) {
+    fn post_stop(&mut self, _c: &mut ActorContext) -> Result<(), Failure> {
         self.0.lock().unwrap().push("post-stop".into());
+        Ok(())
     }
-    fn receive(&mut self, _c: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _c: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(m) = msg.downcast_ref::<String>() else {
-            return false;
+            return Ok(Handled::No);
         };
         self.0.lock().unwrap().push(m.clone());
         match m.as_str() {
@@ -45,7 +47,7 @@ impl Actor for Kid {
                 "org.apache.pekko.actor.ActorKilledException",
                 Some("Kill"),
             )),
-            _ => true,
+            _ => Ok(Handled::Yes),
         }
     }
 }
@@ -60,7 +62,7 @@ struct Middle {
 }
 
 impl Actor for Middle {
-    fn pre_start(&mut self, c: &mut ActorContext) {
+    fn pre_start(&mut self, c: &mut ActorContext) -> Result<(), Failure> {
         self.log.lock().unwrap().push("pre-start".into());
         for (i, name) in ["c", "c2"].into_iter().enumerate() {
             if (i == 0 || self.second) && self.slots[i].lock().unwrap().is_none() {
@@ -71,8 +73,14 @@ impl Actor for Middle {
                 );
             }
         }
+        Ok(())
     }
-    fn pre_restart(&mut self, c: &mut ActorContext, reason: &Failure, m: Option<&AnyMessage>) {
+    fn pre_restart(
+        &mut self,
+        c: &mut ActorContext,
+        reason: &Failure,
+        m: Option<&AnyMessage>,
+    ) -> Result<(), Failure> {
         let class = if m.is_some_and(|m| m.is::<Failed>()) {
             "Failed"
         } else {
@@ -85,14 +93,15 @@ impl Actor for Middle {
         for k in c.children() {
             c.stop(&k);
         }
-        self.post_stop(c);
+        self.post_stop(c)
     }
-    fn post_restart(&mut self, c: &mut ActorContext, _r: &Failure) {
+    fn post_restart(&mut self, c: &mut ActorContext, _r: &Failure) -> Result<(), Failure> {
         self.log.lock().unwrap().push("post-restart".into());
-        self.pre_start(c);
+        self.pre_start(c)
     }
-    fn post_stop(&mut self, _c: &mut ActorContext) {
+    fn post_stop(&mut self, _c: &mut ActorContext) -> Result<(), Failure> {
         self.log.lock().unwrap().push("post-stop".into());
+        Ok(())
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let log = self.log.clone();
@@ -109,9 +118,9 @@ impl Actor for Middle {
         })
         .into()
     }
-    fn receive(&mut self, c: &mut ActorContext, m: &AnyMessage) -> bool {
+    fn receive(&mut self, c: &mut ActorContext, m: &AnyMessage) -> Result<Handled, Failure> {
         let Some(m) = m.downcast_ref::<String>() else {
-            return false;
+            return Ok(Handled::No);
         };
         self.log.lock().unwrap().push(m.clone());
         if m == "mk" {
@@ -121,7 +130,7 @@ impl Actor for Middle {
                     .unwrap(),
             );
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -138,7 +147,7 @@ struct Top {
 }
 
 impl Actor for Top {
-    fn pre_start(&mut self, c: &mut ActorContext) {
+    fn pre_start(&mut self, c: &mut ActorContext) -> Result<(), Failure> {
         let (log, logs, slots, second) = (
             self.mid_log.clone(),
             self.logs.clone(),
@@ -158,6 +167,7 @@ impl Actor for Top {
             .unwrap();
         c.watch(&p);
         *self.mid.lock().unwrap() = Some(p);
+        Ok(())
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let (log, decide) = (self.log.clone(), self.decide.clone());
@@ -170,11 +180,11 @@ impl Actor for Top {
         })
         .into()
     }
-    fn receive(&mut self, _c: &mut ActorContext, m: &AnyMessage) -> bool {
+    fn receive(&mut self, _c: &mut ActorContext, m: &AnyMessage) -> Result<Handled, Failure> {
         if m.is::<Terminated>() {
             self.log.lock().unwrap().push("terminated p".into());
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 

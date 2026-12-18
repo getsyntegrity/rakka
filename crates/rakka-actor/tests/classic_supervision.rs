@@ -15,7 +15,7 @@ use std::time::Duration;
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use rakka_actor::event::{Channel, ErrorEvent, WarningEvent};
 
@@ -29,13 +29,20 @@ struct Kid {
 }
 
 impl Actor for Kid {
-    fn pre_start(&mut self, _c: &mut ActorContext) {
+    fn pre_start(&mut self, _c: &mut ActorContext) -> Result<(), Failure> {
         self.log.lock().unwrap().push("pre-start".into());
+        Ok(())
     }
-    fn post_stop(&mut self, _c: &mut ActorContext) {
+    fn post_stop(&mut self, _c: &mut ActorContext) -> Result<(), Failure> {
         self.log.lock().unwrap().push("post-stop".into());
+        Ok(())
     }
-    fn pre_restart(&mut self, c: &mut ActorContext, reason: &Failure, _m: Option<&AnyMessage>) {
+    fn pre_restart(
+        &mut self,
+        c: &mut ActorContext,
+        reason: &Failure,
+        _m: Option<&AnyMessage>,
+    ) -> Result<(), Failure> {
         self.log.lock().unwrap().push(format!(
             "pre-restart {}",
             Jvm::of(reason).message().unwrap_or_default()
@@ -43,15 +50,15 @@ impl Actor for Kid {
         for k in c.children() {
             c.stop(&k);
         }
-        self.post_stop(c);
+        self.post_stop(c)
     }
-    fn post_restart(&mut self, c: &mut ActorContext, _r: &Failure) {
+    fn post_restart(&mut self, c: &mut ActorContext, _r: &Failure) -> Result<(), Failure> {
         self.log.lock().unwrap().push("post-restart".into());
-        self.pre_start(c);
+        self.pre_start(c)
     }
-    fn receive(&mut self, _c: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _c: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(m) = msg.downcast_ref::<String>() else {
-            return false;
+            return Ok(Handled::No);
         };
         self.seen += 1;
         self.log.lock().unwrap().push(format!("{m}#{}", self.seen));
@@ -61,7 +68,7 @@ impl Actor for Kid {
                 "org.apache.pekko.actor.ActorKilledException",
                 Some("kill-me"),
             )),
-            _ => true,
+            _ => Ok(Handled::Yes),
         }
     }
 }
@@ -74,7 +81,7 @@ struct Sup {
 }
 
 impl Actor for Sup {
-    fn pre_start(&mut self, c: &mut ActorContext) {
+    fn pre_start(&mut self, c: &mut ActorContext) -> Result<(), Failure> {
         for (i, name) in ["c1", "c2"].into_iter().enumerate() {
             let log = self.logs[i].clone();
             let kid = c
@@ -88,6 +95,7 @@ impl Actor for Sup {
                 .unwrap();
             self.refs.lock().unwrap().push(kid);
         }
+        Ok(())
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         OneForOneStrategy::new(self.max, |e: &Failure| match Jvm::of(e).message() {
@@ -364,7 +372,7 @@ fn a_negative_limit_never_stops_the_child() {
 struct Collector(Log);
 
 impl Actor for Collector {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let line = if let Some(e) = msg.downcast_ref::<ErrorEvent>() {
             format!(
                 "error {} {} {:?}",
@@ -380,10 +388,10 @@ impl Actor for Collector {
                 jvm_view::warning_message(w)
             )
         } else {
-            return false;
+            return Ok(Handled::No);
         };
         self.0.lock().unwrap().push(line);
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -420,22 +428,23 @@ struct Decides {
 }
 
 impl Actor for Decides {
-    fn pre_start(&mut self, c: &mut ActorContext) {
+    fn pre_start(&mut self, c: &mut ActorContext) -> Result<(), Failure> {
         let log = self.log.clone();
         let child = Props::new(move || Kid {
             log: log.clone(),
             seen: 0,
         });
         c.actor_of_named(child, "c").unwrap();
+        Ok(())
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let directive = self.directive;
         let strategy = OneForOneStrategy::new(-1, move |_| directive);
         strategy.with_logging_enabled(self.logging).into()
     }
-    fn receive(&mut self, c: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, c: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         c.children()[0].tell_any(msg.clone(), None);
-        true
+        Ok(Handled::Yes)
     }
 }
 

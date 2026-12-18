@@ -12,8 +12,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use rakka_actor::actor::ActorRef;
+use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::dispatch::Terminated;
 use rakka_actor::dispatch::message_queue::{Envelope, MailboxType, MessageQueue, UnboundedMailbox};
 use rakka_actor::event::{Channel, DeadLetter, ErrorEvent};
@@ -119,7 +120,7 @@ impl MailboxType for FaultyMailbox {
 /// Logs every string; `block` and `block-then-stop` hold the turn until the gate opens.
 struct Worker(Log, Arc<Gate>);
 impl Actor for Worker {
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(text) = msg.downcast_ref::<String>() {
             if text.starts_with("block") {
                 self.1.hold_until_released();
@@ -129,14 +130,14 @@ impl Actor for Worker {
             }
             self.0.lock().unwrap().push(text.clone());
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
 /// `Error`s and dead letters, and the `Terminated` of the actor it is told to watch.
 struct Observer(Log);
 impl Actor for Observer {
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let seen = if let Some(error) = msg.downcast_ref::<ErrorEvent>() {
             let message = jvm_view::message(error);
             let message = message.as_deref().unwrap_or("null");
@@ -151,10 +152,10 @@ impl Actor for Observer {
         } else if msg.downcast_ref::<DeadLetter>().is_some() {
             "dead letter".to_owned()
         } else {
-            return false;
+            return Ok(Handled::No);
         };
         self.0.lock().unwrap().push(seen);
-        true
+        Ok(Handled::Yes)
     }
 }
 

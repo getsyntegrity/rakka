@@ -9,7 +9,10 @@ use common::{RunningSystem, owned_strings, snapshot_of, wait_until};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Identify, Props, ReceiveTimeout};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{
+    Actor, ActorContext, AnyMessage, Handled, Identify, Props, ReceiveTimeout,
+};
 
 type Log = Arc<Mutex<Vec<String>>>;
 type OnMessage = Arc<dyn Fn(&mut ActorContext, &str) + Send + Sync>;
@@ -56,13 +59,14 @@ impl Recorder {
 }
 
 impl Actor for Recorder {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         if self.in_pre_start.is_some() {
             ctx.set_receive_timeout(self.in_pre_start);
         }
+        Ok(())
     }
 
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let seen = if let Some(received) = msg.downcast_ref::<ReceiveTimeout>() {
             let sender = ctx.sender().path().to_string();
             let from_dead_letters = sender.ends_with("/deadLetters");
@@ -71,11 +75,11 @@ impl Actor for Recorder {
         } else if let Some(text) = msg.downcast_ref::<&str>() {
             (*text).to_owned()
         } else {
-            return false;
+            return Ok(Handled::No);
         };
         self.log.lock().unwrap().push(seen.clone());
         (self.on_message)(ctx, &seen);
-        true
+        Ok(Handled::Yes)
     }
 }
 

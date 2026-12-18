@@ -871,7 +871,7 @@ impl ActorCell {
     /// Runs `f` on the actor instance (taken out of the cell while the callback runs).
     fn with_actor(
         self: &Arc<Self>,
-        f: impl FnOnce(&mut (dyn Actor + 'static), &mut ActorContext),
+        f: impl FnOnce(&mut (dyn Actor + 'static), &mut ActorContext) -> Result<(), Failure>,
     ) -> Result<(), Failure> {
         let Some(mut actor) = self.st.lock().unwrap().actor.take() else {
             return Ok(());
@@ -882,7 +882,7 @@ impl ActorCell {
         // What `ctx` did before the throw (children, watches) is the actor's and stays, as in Pekko.
         let result = catch_unwind(AssertUnwindSafe(|| {
             let mut ctx = ActorContext { cell: self };
-            f(actor.as_mut(), &mut ctx);
+            let _ = f(actor.as_mut(), &mut ctx);
         }));
         self.st.lock().unwrap().actor = Some(actor);
         result.map_err(caught)
@@ -2212,6 +2212,7 @@ mod reporter_class_tests {
 #[cfg(test)]
 mod terminating_survivor_tests {
     use super::*;
+    use crate::actor::props::Handled;
     use crate::actor::system::ActorSystem;
     use std::sync::atomic::AtomicUsize;
 
@@ -2225,7 +2226,7 @@ mod terminating_survivor_tests {
     }
 
     impl Actor for Chain {
-        fn pre_start(&mut self, ctx: &mut ActorContext) {
+        fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
             self.born.lock().unwrap().push(ctx.self_ref());
             if self.depth > 0 {
                 let next = Chain {
@@ -2234,14 +2235,15 @@ mod terminating_survivor_tests {
                 };
                 ctx.actor_of(Props::new(move || next.clone())).unwrap();
             }
+            Ok(())
         }
-        fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+        fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
             if msg.downcast_ref::<&str>() == Some(&"fail") {
                 throw(Throwable::illegal_state("fail"));
             }
             self.blocked.fetch_add(1, Ordering::SeqCst);
             drop(self.gates[self.depth].lock().unwrap());
-            true
+            Ok(Handled::Yes)
         }
     }
 
@@ -2292,6 +2294,7 @@ mod terminating_survivor_tests {
 #[cfg(test)]
 mod fault_create_tests {
     use super::*;
+    use crate::actor::props::Handled;
     use crate::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
     use crate::actor::system::ActorSystem;
     use std::sync::mpsc::{Sender, channel};
@@ -2304,13 +2307,14 @@ mod fault_create_tests {
     struct Parent(Born, Sender<Failure>);
 
     impl Actor for Parent {
-        fn pre_start(&mut self, ctx: &mut ActorContext) {
+        fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
             let (born, parent) = (self.0.clone(), ctx.self_ref());
             let child = Props::new_with_context(move |child_ctx: &mut ActorContext| -> Parent {
                 *born.lock().unwrap() = Some((child_ctx.cell.clone(), parent.clone()));
                 crate::actor::fault::throw(Throwable::illegal_state("ctor"))
             });
             ctx.actor_of(child).unwrap();
+            Ok(())
         }
         fn supervisor_strategy(&self) -> SupervisorStrategy {
             let (born, report) = (self.0.clone(), self.1.clone());
@@ -2325,8 +2329,8 @@ mod fault_create_tests {
             })
             .into()
         }
-        fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
-            false
+        fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
+            Ok(Handled::No)
         }
     }
 

@@ -7,7 +7,7 @@ use crate::actor::async_creation_tests::wait_until;
 use crate::actor::failure::Failure;
 use crate::actor::fault::{Throwable, throw};
 use crate::actor::pekko_names_tests::old;
-use crate::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use crate::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use crate::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use crate::actor::system::ActorSystem;
 use crate::event::{Channel, WarningEvent};
@@ -27,7 +27,7 @@ impl Actor for Resumer {
         resume_all()
     }
 
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         match msg.downcast_ref::<&str>() {
             Some(&"spawn") => {
                 let child = ctx.actor_of(Props::new(|| Resumer)).unwrap();
@@ -35,9 +35,9 @@ impl Actor for Resumer {
             }
             Some(&"fail") => throw(Throwable::new("java.lang.Exception", Some("expected"))),
             Some(&"ping") => ctx.sender().tell("pong", None),
-            _ => return false,
+            _ => return Ok(Handled::No),
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -55,13 +55,13 @@ impl Actor for SlowResumer {
         .into()
     }
 
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if msg.downcast_ref::<&str>() != Some(&"spawn") {
-            return false;
+            return Ok(Handled::No);
         }
         let child = ctx.actor_of(Props::new(|| Resumer)).unwrap();
         ctx.sender().tell(child, None);
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -69,9 +69,9 @@ impl Actor for SlowResumer {
 struct Probe(Sender<AnyMessage>);
 
 impl Actor for Probe {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         self.0.send(msg.clone()).unwrap();
-        true
+        Ok(Handled::Yes)
     }
 }
 

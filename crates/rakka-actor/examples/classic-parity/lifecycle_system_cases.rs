@@ -7,7 +7,8 @@ use std::time::Instant;
 
 use rakka_actor::actor::ActorError;
 use rakka_actor::actor::ActorRef;
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::system::{ActorSystem, Settings};
 use rakka_actor::config::Config;
 
@@ -33,10 +34,11 @@ fn wait<T>(receiver: &Receiver<T>) -> Result<T, String> {
 struct Stops(Log, Sender<()>);
 
 impl Actor for Stops {
-    fn post_stop(&mut self, ctx: &mut ActorContext) {
+    fn post_stop(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         let path = ctx.self_ref().path().to_string_without_address();
         self.0.line(format!("stopped {path}"));
         let _ = self.1.send(());
+        Ok(())
     }
 }
 
@@ -138,11 +140,12 @@ pub fn props_released(system: &ActorSystem, log: &Log) -> Result<(), String> {
 struct Watching(ActorRef, Sender<()>);
 
 impl Actor for Watching {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         ctx.watch(&self.0);
+        Ok(())
     }
-    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
         self.1.send(()).expect("the harness waits");
-        true
+        Ok(Handled::Yes)
     }
 }

@@ -13,8 +13,9 @@ use common::{Gate, RunningSystem, owned_strings, snapshot_of, wait_until};
 
 use std::sync::{Arc, Barrier, Mutex};
 
+use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::{ActorError, ActorRef, ErrorClass};
 use rakka_actor::dispatch::Terminated;
 use rakka_actor::dispatch::message_queue::{MailboxType, MessageQueue, UnboundedMailbox};
@@ -33,12 +34,13 @@ struct Script {
 }
 
 impl Actor for Script {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         (self.start)(ctx);
+        Ok(())
     }
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         (self.receive)(ctx, msg);
-        true
+        Ok(Handled::Yes)
     }
 }
 

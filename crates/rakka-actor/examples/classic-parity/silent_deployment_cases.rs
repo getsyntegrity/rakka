@@ -2,7 +2,8 @@
 //! The `deployment-dispatcher` scenario of the `silent` command: what a deployment asks for and an actor gets.
 
 use rakka_actor::actor::ActorRef;
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::system::ActorSystem;
 use rakka_actor::event::{Channel, WarningEvent};
 
@@ -20,7 +21,7 @@ fn threads() -> String {
 struct Located(Log);
 
 impl Actor for Located {
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         match msg.downcast_ref::<&str>() {
             Some(&"where") => {
                 let me = path(&ctx.self_ref());
@@ -30,9 +31,9 @@ impl Actor for Located {
                 Ok(child) => child.tell("where", None),
                 Err(e) => self.0.line(e.to_string()),
             },
-            _ => return false,
+            _ => return Ok(Handled::No),
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -45,9 +46,9 @@ fn props(log: &Log) -> Props {
 struct Warnings(Log);
 
 impl Actor for Warnings {
-    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(warning) = msg.downcast_ref::<WarningEvent>() else {
-            return false;
+            return Ok(Handled::No);
         };
         let class = warning.log_class.rsplit('.').next().unwrap_or_default();
         match &warning.message {
@@ -56,7 +57,7 @@ impl Actor for Warnings {
             }
             _ => {}
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 

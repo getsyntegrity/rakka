@@ -9,8 +9,9 @@ use common::{RunningSystem, path_of, wait_until};
 use std::sync::{Arc, Mutex};
 
 use rakka_actor::actor::ActorRef;
+use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::props::{
-    Actor, ActorContext, ActorIdentity, AnyMessage, Identify, PoisonPill, Props,
+    Actor, ActorContext, ActorIdentity, AnyMessage, Handled, Identify, PoisonPill, Props,
 };
 use rakka_actor::event::{Channel, DeadLetter, UnhandledMessage};
 
@@ -28,7 +29,7 @@ fn text(msg: &AnyMessage) -> &str {
 struct Recorder(Log);
 
 impl Actor for Recorder {
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let line = if let Some(dead) = msg.downcast_ref::<DeadLetter>() {
             if text(&dead.message) == "first" {
                 let wrapped = |message: AnyMessage| DeadLetter {
@@ -67,7 +68,7 @@ impl Actor for Recorder {
             )
         };
         self.0.lock().unwrap().push(line);
-        true
+        Ok(Handled::Yes)
     }
 }
 

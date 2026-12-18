@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex};
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 
 type Log = Arc<Mutex<Vec<String>>>;
@@ -56,14 +56,23 @@ impl Actor for Node {
         })
         .into()
     }
-    fn pre_restart(&mut self, _: &mut ActorContext, _: &Failure, _: Option<&AnyMessage>) {}
-    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) {
+    fn pre_restart(
+        &mut self,
+        _: &mut ActorContext,
+        _: &Failure,
+        _: Option<&AnyMessage>,
+    ) -> Result<(), Failure> {
+        Ok(())
+    }
+    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) -> Result<(), Failure> {
         self.record("post-restart");
+        Ok(())
     }
-    fn post_stop(&mut self, _: &mut ActorContext) {
+    fn post_stop(&mut self, _: &mut ActorContext) -> Result<(), Failure> {
         self.record("post-stop");
+        Ok(())
     }
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(child) = msg.downcast_ref::<Node>() {
             let node = child.clone();
             let spawned = ctx.actor_of(Props::new(move || node.clone())).unwrap();
@@ -71,7 +80,7 @@ impl Actor for Node {
         } else if msg.downcast_ref::<&str>() == Some(&"fail") {
             throw(Throwable::illegal_state("fail"));
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 

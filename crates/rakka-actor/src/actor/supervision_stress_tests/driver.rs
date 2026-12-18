@@ -4,7 +4,8 @@
 
 use super::{Failure, PingOfDeath, World, hierarchy, unwrapped};
 use crate::actor::actor_ref::ActorRef;
-use crate::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use crate::actor::failure;
+use crate::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use crate::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use crate::actor::system::ActorSystem;
 use crate::dispatch::Terminated;
@@ -93,26 +94,35 @@ impl Random {
 struct Boss(Arc<World>);
 
 impl Actor for Boss {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), failure::Failure> {
         let props = hierarchy(&self.0, "head".into(), SIZE, 0);
         let head = ctx.actor_of_named(props, "head").unwrap();
         ctx.watch(&head);
+        Ok(())
     }
 
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let world = self.0.clone();
-        OneForOneStrategy::new(-1, move |cause: &crate::actor::failure::Failure| {
+        OneForOneStrategy::new(-1, move |cause: &failure::Failure| {
             unwrapped(cause).map_or(Directive::Stop, |id| world.failure(id).directive)
         })
         .into()
     }
 
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(
+        &mut self,
+        _: &mut ActorContext,
+        msg: &AnyMessage,
+    ) -> Result<Handled, failure::Failure> {
         let terminated = msg.is::<Terminated>();
         if terminated {
             self.0.send(Event::HeadTerminated);
         }
-        terminated
+        Ok(if terminated {
+            Handled::Yes
+        } else {
+            Handled::No
+        })
     }
 }
 

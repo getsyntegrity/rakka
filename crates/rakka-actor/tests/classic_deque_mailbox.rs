@@ -11,7 +11,8 @@ use common::{Gate, RunningSystem, path_of, snapshot_of, wait_until};
 use std::sync::{Arc, Mutex};
 
 use rakka_actor::actor::ActorRef;
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::system::Settings;
 use rakka_actor::dispatch::deque_mailbox::UnboundedDequeBasedMailbox;
 use rakka_actor::dispatch::queue_semantics::MessageQueueSemantics;
@@ -26,9 +27,9 @@ struct Worker {
 }
 
 impl Actor for Worker {
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(text) = msg.downcast_ref::<String>() else {
-            return false;
+            return Ok(Handled::No);
         };
         self.received.lock().unwrap().push(text.clone());
         if text.starts_with("first") {
@@ -37,7 +38,7 @@ impl Actor for Worker {
         if text == "first-then-stop" {
             ctx.stop(&ctx.self_ref());
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -45,14 +46,14 @@ impl Actor for Worker {
 struct DeadLetterListener(Log);
 
 impl Actor for DeadLetterListener {
-    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(dead) = msg.downcast_ref::<DeadLetter>()
             && let Some(text) = dead.message.downcast_ref::<String>()
         {
             let entry = format!("{text}@{}", path_of(&dead.recipient));
             self.0.lock().unwrap().push(entry);
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -119,8 +120,8 @@ impl Actor for NeedsBounded {
         Some(MessageQueueSemantics::BOUNDED)
     }
 
-    fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> bool {
-        true
+    fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> Result<Handled, Failure> {
+        Ok(Handled::Yes)
     }
 }
 

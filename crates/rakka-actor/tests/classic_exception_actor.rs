@@ -16,7 +16,7 @@ use std::time::Duration;
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use rakka_actor::dispatch::message_queue::{MailboxType, MessageQueue, UnboundedMailbox};
 use rakka_actor::dispatch::queue_semantics::MessageQueueSemantics;
@@ -31,11 +31,11 @@ fn next<T>(receiver: &Receiver<T>) -> T {
 /// Passes on the cause of every published `Error`.
 struct Causes(Sender<Jvm>);
 impl Actor for Causes {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(error) = msg.downcast_ref::<ErrorEvent>() {
             self.0.send(jvm_view::cause(error)).unwrap();
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -62,7 +62,7 @@ const INITIALIZATION: &str = "org.apache.pekko.actor.ActorInitializationExceptio
 
 struct FailsToStart;
 impl Actor for FailsToStart {
-    fn pre_start(&mut self, _: &mut ActorContext) {
+    fn pre_start(&mut self, _: &mut ActorContext) -> Result<(), Failure> {
         throw(Throwable::new("java.lang.IllegalStateException", None));
     }
 }
@@ -118,21 +118,28 @@ fn a_creation_failure_names_the_actor_that_could_not_be_made() {
 /// A child whose restart fails where `hook` says: in `preRestart`, or in `postRestart`.
 struct Fragile(&'static str);
 impl Actor for Fragile {
-    fn pre_restart(&mut self, _: &mut ActorContext, _: &Failure, _: Option<&AnyMessage>) {
+    fn pre_restart(
+        &mut self,
+        _: &mut ActorContext,
+        _: &Failure,
+        _: Option<&AnyMessage>,
+    ) -> Result<(), Failure> {
         if self.0 == "preRestart" {
             throw(Throwable::illegal_state("preRestart"));
         }
+        Ok(())
     }
-    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) {
+    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) -> Result<(), Failure> {
         if self.0 == "postRestart" {
             throw(Throwable::illegal_state("postRestart"));
         }
+        Ok(())
     }
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if msg.is::<&str>() {
             throw(Throwable::illegal_state("asked to fail"));
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -147,16 +154,18 @@ impl Drop for DropSignal {
 /// Its `postStop` waits for the gate.
 struct Slow(Arc<Mutex<Receiver<()>>>);
 impl Actor for Slow {
-    fn post_stop(&mut self, _: &mut ActorContext) {
+    fn post_stop(&mut self, _: &mut ActorContext) -> Result<(), Failure> {
         next(&self.0.lock().unwrap());
+        Ok(())
     }
 }
 
 /// Says when it is stopped.
 struct SaysItStopped(Sender<()>);
 impl Actor for SaysItStopped {
-    fn post_stop(&mut self, _: &mut ActorContext) {
+    fn post_stop(&mut self, _: &mut ActorContext) -> Result<(), Failure> {
         self.0.send(()).unwrap();
+        Ok(())
     }
 }
 
@@ -169,7 +178,7 @@ struct FailsRestartWithAChildStopping {
     _released: Arc<DropSignal>,
 }
 impl Actor for FailsRestartWithAChildStopping {
-    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Failure) {
+    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Failure) -> Result<(), Failure> {
         let (gate, stopped) = (self.gate.clone(), self.stopped.clone());
         let slow = ctx
             .actor_of(Props::new(move || Slow(gate.clone())))
@@ -179,7 +188,7 @@ impl Actor for FailsRestartWithAChildStopping {
             .unwrap();
         throw(Throwable::illegal_state("postRestart"));
     }
-    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
         throw(Throwable::illegal_state("asked to fail"));
     }
 }
@@ -200,15 +209,15 @@ impl Actor for Restarting {
         })
         .into()
     }
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         match msg.downcast_ref::<Order>() {
             Some(Order::Spawn(props, born)) => {
                 born.send(ctx.actor_of(props.clone()).unwrap()).unwrap();
             }
             Some(Order::Stop(child)) => ctx.stop(child),
-            None => return false,
+            None => return Ok(Handled::No),
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 

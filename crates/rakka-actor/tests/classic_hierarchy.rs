@@ -9,7 +9,8 @@ use std::sync::{Arc, Mutex};
 
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::ErrorClass;
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::system::ActorSystem;
 use rakka_actor::dispatch::Terminated;
 
@@ -36,7 +37,7 @@ enum Cmd {
 }
 
 impl Actor for Probe {
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(t) = msg.downcast_ref::<Terminated>() {
             self.0
                 .lock()
@@ -60,9 +61,9 @@ impl Actor for Probe {
                 Cmd::Child(n, out) => *out.lock().unwrap() = Some(ctx.child(n)),
             }
         } else {
-            return false;
+            return Ok(Handled::No);
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 

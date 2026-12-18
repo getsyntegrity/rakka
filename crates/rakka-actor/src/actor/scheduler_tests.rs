@@ -13,10 +13,11 @@ use std::time::{Duration, Instant};
 
 use crate::actor::actor_ref::{ActorRef, InternalActorRef};
 use crate::actor::errors::{ActorError, ErrorClass};
+use crate::actor::failure::Failure;
 use crate::actor::fault::{Throwable, throw};
 use crate::actor::guardian_failure_tests::{ErrorRecorder, record_errors, record_errors_on};
 use crate::actor::pekko_names_tests::old;
-use crate::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use crate::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use crate::actor::scheduler::{
     Cancellable, InternalTask, ParkWaiter, Scheduler, TimerHooks, Waiter,
 };
@@ -520,11 +521,11 @@ fn a_fixed_rate_repetition_cancelled_during_the_initial_delay_never_sends() {
 struct Forward(Mutex<Sender<&'static str>>);
 
 impl Actor for Forward {
-    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(text) = msg.downcast_ref::<&'static str>() {
             self.0.lock().unwrap().send(text).ok();
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 

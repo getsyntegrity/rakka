@@ -10,7 +10,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, PoisonPill, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, PoisonPill, Props};
 use rakka_actor::actor::system::ActorSystem;
 use rakka_actor::dispatch::Terminated;
 use rakka_actor::event::{Channel, DeadLetter, SuppressedDeadLetter};
@@ -33,13 +34,13 @@ fn describe(message: &AnyMessage) -> &'static str {
 }
 
 impl Actor for DeadLetterLog {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let (kind, message, sender, recipient) = if let Some(d) = msg.downcast_ref::<DeadLetter>() {
             ("dead", &d.message, &d.sender, &d.recipient)
         } else if let Some(d) = msg.downcast_ref::<SuppressedDeadLetter>() {
             ("suppressed", &d.message, &d.sender, &d.recipient)
         } else {
-            return false;
+            return Ok(Handled::No);
         };
         self.0.lock().unwrap().push(format!(
             "{kind} {} {} {}",
@@ -47,7 +48,7 @@ impl Actor for DeadLetterLog {
             sender.path().name(),
             recipient.path().name()
         ));
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -66,8 +67,8 @@ fn subscriber(system: &ActorSystem, channels: &[Channel]) -> Log {
 struct Idle;
 
 impl Actor for Idle {
-    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
-        true
+    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
+        Ok(Handled::Yes)
     }
 }
 
@@ -186,12 +187,13 @@ fn stopping_a_stopped_actor_publishes_its_terminate_as_a_suppressed_dead_letter(
 struct Watcher(ActorRef);
 
 impl Actor for Watcher {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         ctx.watch(&self.0);
+        Ok(())
     }
 
-    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
-        true
+    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
+        Ok(Handled::Yes)
     }
 }
 
@@ -199,13 +201,14 @@ impl Actor for Watcher {
 struct StopsWhenReleased(Arc<Mutex<Receiver<()>>>);
 
 impl Actor for StopsWhenReleased {
-    fn post_stop(&mut self, _: &mut ActorContext) {
+    fn post_stop(&mut self, _: &mut ActorContext) -> Result<(), Failure> {
         let released = self.0.lock().unwrap().recv_timeout(Duration::from_secs(10));
         released.expect("released by the test");
+        Ok(())
     }
 
-    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
-        true
+    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
+        Ok(Handled::Yes)
     }
 }
 

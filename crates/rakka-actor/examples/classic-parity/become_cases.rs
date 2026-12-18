@@ -11,7 +11,7 @@ use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{
-    Actor, ActorContext, AnyMessage, CurrentReceive, Props, default_around_receive,
+    Actor, ActorContext, AnyMessage, CurrentReceive, Handled, Props, default_around_receive,
     default_unhandled,
 };
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
@@ -56,16 +56,17 @@ fn answer(actor: &mut Hot, ctx: &mut ActorContext, tag: &str, message: &str) {
 
 fn tagged(
     tag: &str,
-) -> impl FnMut(&mut Hot, &mut ActorContext, &AnyMessage) -> bool + Send + 'static {
+) -> impl FnMut(&mut Hot, &mut ActorContext, &AnyMessage) -> Result<Handled, Failure> + Send + 'static
+{
     let tag = tag.to_string();
     move |actor: &mut Hot, ctx: &mut ActorContext, msg: &AnyMessage| match msg
         .downcast_ref::<String>()
     {
         Some(message) if message != "unknown" => {
             answer(actor, ctx, &tag, message);
-            true
+            Ok(Handled::Yes)
         }
-        _ => false,
+        _ => Ok(Handled::No),
     }
 }
 
@@ -94,56 +95,70 @@ impl Actor for Hot {
         ctx: &mut ActorContext,
         receive: &CurrentReceive,
         msg: &AnyMessage,
-    ) {
+    ) -> Result<(), Failure> {
         self.0.hook(|| format!("before:{}", text(msg)));
-        default_around_receive(self, ctx, receive, msg);
+        default_around_receive(self, ctx, receive, msg)?;
         self.0.hook(|| format!("after:{}", text(msg)));
+        Ok(())
     }
-    fn around_pre_start(&mut self, ctx: &mut ActorContext) {
+    fn around_pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         self.0.hook(|| "around-pre-start".into());
-        self.pre_start(ctx);
+        self.pre_start(ctx)
     }
-    fn around_post_stop(&mut self, ctx: &mut ActorContext) {
+    fn around_post_stop(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         self.0.hook(|| "around-post-stop".into());
-        self.post_stop(ctx);
+        self.post_stop(ctx)
     }
     fn around_pre_restart(
         &mut self,
         ctx: &mut ActorContext,
         reason: &Failure,
         message: Option<&AnyMessage>,
-    ) {
+    ) -> Result<(), Failure> {
         let told = message.map_or_else(|| "none".to_string(), text);
         self.0.hook(|| format!("around-pre-restart:{told}"));
-        self.pre_restart(ctx, reason, message);
+        self.pre_restart(ctx, reason, message)
     }
-    fn around_post_restart(&mut self, ctx: &mut ActorContext, reason: &Failure) {
+    fn around_post_restart(
+        &mut self,
+        ctx: &mut ActorContext,
+        reason: &Failure,
+    ) -> Result<(), Failure> {
         self.0.hook(|| "around-post-restart".into());
-        self.post_restart(ctx, reason);
+        self.post_restart(ctx, reason)
     }
-    fn pre_start(&mut self, _: &mut ActorContext) {
+    fn pre_start(&mut self, _: &mut ActorContext) -> Result<(), Failure> {
         self.0.hook(|| "pre-start".into());
+        Ok(())
     }
-    fn post_stop(&mut self, _: &mut ActorContext) {
+    fn post_stop(&mut self, _: &mut ActorContext) -> Result<(), Failure> {
         self.0.hook(|| "post-stop".into());
+        Ok(())
     }
-    fn pre_restart(&mut self, _: &mut ActorContext, _: &Failure, _: Option<&AnyMessage>) {
+    fn pre_restart(
+        &mut self,
+        _: &mut ActorContext,
+        _: &Failure,
+        _: Option<&AnyMessage>,
+    ) -> Result<(), Failure> {
         self.0.hook(|| "pre-restart".into());
+        Ok(())
     }
-    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) {
+    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) -> Result<(), Failure> {
         self.0.hook(|| "post-restart".into());
+        Ok(())
     }
-    fn unhandled(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) {
+    fn unhandled(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<(), Failure> {
         self.0.hook(|| format!("unhandled:{}", text(msg)));
-        default_unhandled(ctx, msg);
+        default_unhandled(ctx, msg)
     }
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(message) = msg.downcast_ref::<String>() else {
-            return false;
+            return Ok(Handled::No);
         };
         let tag = format!("receive{}", self.1);
         answer(self, ctx, &tag, message);
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -156,7 +171,7 @@ struct Parent {
 }
 
 impl Actor for Parent {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         let (run, constructor) = (self.run.clone(), self.constructor.clone());
         let props = Props::new_with_context(move |ctx| {
             let instance = run.instances.fetch_add(1, Ordering::SeqCst) + 1;
@@ -175,6 +190,7 @@ impl Actor for Parent {
         for message in self.messages.iter().map(String::as_str).chain(["done"]) {
             child.tell(message.to_string(), Some(&me));
         }
+        Ok(())
     }
 
     fn supervisor_strategy(&self) -> SupervisorStrategy {
@@ -198,11 +214,11 @@ impl Actor for Parent {
         .into()
     }
 
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if msg.is::<Terminated>() {
             self.run.end();
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -210,7 +226,7 @@ impl Actor for Parent {
 struct Unhandled(Arc<Run>, Sender<()>);
 
 impl Actor for Unhandled {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         match msg.downcast_ref::<UnhandledMessage>() {
             Some(event) => {
                 let text = event.message.downcast_ref::<String>().cloned();
@@ -222,7 +238,7 @@ impl Actor for Unhandled {
             }
             None => self.1.send(()).expect("the harness waits"),
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 

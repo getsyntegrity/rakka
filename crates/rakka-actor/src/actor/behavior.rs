@@ -4,8 +4,9 @@
 use std::any::Any;
 use std::sync::{Arc, Mutex, PoisonError};
 
+use crate::actor::failure::Failure;
 use crate::actor::fault::{Throwable, throw};
-use crate::actor::props::{Actor, ActorContext, AnyMessage};
+use crate::actor::props::{Actor, ActorContext, AnyMessage, Handled};
 
 /// The actor as `Any`, whatever the size of the type it is seen through; every type that can be an actor has it.
 #[doc(hidden)]
@@ -20,20 +21,28 @@ impl<T: Any> ActorAsAny for T {
 }
 
 /// `Actor.emptyBehavior`: a behavior that handles no message, for [`ActorContext::become_behavior`].
-pub fn empty_behavior<A: Actor>(_: &mut A, _: &mut ActorContext, _: &AnyMessage) -> bool {
-    false
+pub fn empty_behavior<A: Actor>(
+    _: &mut A,
+    _: &mut ActorContext,
+    _: &AnyMessage,
+) -> Result<Handled, Failure> {
+    Ok(Handled::No)
 }
 
 /// `Actor.ignoringBehavior`: a behavior that consumes every message and does nothing with it.
-pub fn ignoring_behavior<A: Actor>(_: &mut A, _: &mut ActorContext, _: &AnyMessage) -> bool {
-    true
+pub fn ignoring_behavior<A: Actor>(
+    _: &mut A,
+    _: &mut ActorContext,
+    _: &AnyMessage,
+) -> Result<Handled, Failure> {
+    Ok(Handled::Yes)
 }
 
 /// The actor is not of the type the behavior was written for.
 struct WrongActorType(&'static str);
 
-type Handler =
-    dyn FnMut(&mut dyn Any, &mut ActorContext, &AnyMessage) -> Result<bool, WrongActorType> + Send;
+type Ran = Result<Result<Handled, Failure>, WrongActorType>;
+type Handler = dyn FnMut(&mut dyn Any, &mut ActorContext, &AnyMessage) -> Ran + Send;
 
 /// A behavior given to `become`, its actor type erased. The cell holds a reference of its own while it runs, so one that
 /// replaces itself stays alive until it returns.
@@ -43,7 +52,9 @@ pub(crate) struct Behavior(Arc<Mutex<Handler>>);
 impl Behavior {
     /// `behavior` as the stack keeps it. Run on an actor that is not an `A`, it fails that actor.
     pub(crate) fn of<A: Actor>(
-        mut behavior: impl FnMut(&mut A, &mut ActorContext, &AnyMessage) -> bool + Send + 'static,
+        mut behavior: impl FnMut(&mut A, &mut ActorContext, &AnyMessage) -> Result<Handled, Failure>
+        + Send
+        + 'static,
     ) -> Behavior {
         Behavior::erased(move |actor, ctx, msg| match actor.downcast_mut::<A>() {
             Some(actor) => Ok(behavior(actor, ctx, msg)),
@@ -57,13 +68,7 @@ impl Behavior {
     }
 
     fn erased(
-        handler: impl FnMut(
-            &mut dyn Any,
-            &mut ActorContext,
-            &AnyMessage,
-        ) -> Result<bool, WrongActorType>
-        + Send
-        + 'static,
+        handler: impl FnMut(&mut dyn Any, &mut ActorContext, &AnyMessage) -> Ran + Send + 'static,
     ) -> Behavior {
         Behavior(Arc::new(Mutex::new(handler)))
     }
@@ -74,7 +79,7 @@ impl Behavior {
         actor: &mut A,
         ctx: &mut ActorContext,
         msg: &AnyMessage,
-    ) -> bool {
+    ) -> Result<Handled, Failure> {
         let mut handler = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let ran = (*handler)(ActorAsAny::as_any_mut(actor), ctx, msg);
         drop(handler);
@@ -96,13 +101,13 @@ impl Behavior {
 pub struct CurrentReceive(pub(crate) Option<Behavior>);
 
 impl CurrentReceive {
-    /// `receive.applyOrElse`: runs the behavior on `actor`; `false` if it does not handle the message.
+    /// `receive.applyOrElse`: runs the behavior on `actor`; `Handled::No` if it does not handle the message.
     pub fn apply<A: Actor + ?Sized>(
         &self,
         actor: &mut A,
         ctx: &mut ActorContext,
         msg: &AnyMessage,
-    ) -> bool {
+    ) -> Result<Handled, Failure> {
         match &self.0 {
             Some(behavior) => behavior.apply(actor, ctx, msg),
             None => actor.receive(ctx, msg),

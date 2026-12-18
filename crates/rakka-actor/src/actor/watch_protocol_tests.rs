@@ -5,7 +5,8 @@
 
 use crate::actor::actor_ref::ActorRef;
 use crate::actor::async_creation_tests::recorded;
-use crate::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use crate::actor::failure::Failure;
+use crate::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use crate::actor::system::{ActorSystem, Settings};
 use crate::dispatch::Terminated;
 use crate::dispatch::sysmsg::SystemMessage;
@@ -21,9 +22,9 @@ struct Mark;
 struct Target(ActorRef);
 
 impl Actor for Target {
-    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
         self.0.tell(Mark, None);
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -31,12 +32,16 @@ impl Actor for Target {
 struct Watching(Sender<String>);
 
 impl Actor for Watching {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(terminated) = msg.downcast_ref::<Terminated>() {
             let name = terminated.actor.path().name().to_owned();
-            self.0.send(name).is_ok()
+            Ok(if self.0.send(name).is_ok() {
+                Handled::Yes
+            } else {
+                Handled::No
+            })
         } else {
-            false
+            Ok(Handled::No)
         }
     }
 }
@@ -70,7 +75,7 @@ impl Listener {
 }
 
 impl Actor for Listener {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(debug) = msg.downcast_ref::<DebugEvent>() {
             self.pass("debug", &debug.log_source, &debug.log_class, &debug.message);
         } else if let Some(warning) = msg.downcast_ref::<WarningEvent>() {
@@ -79,7 +84,7 @@ impl Actor for Listener {
         } else if msg.is::<Mark>() {
             let _ = self.0.send("mark".to_owned());
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 

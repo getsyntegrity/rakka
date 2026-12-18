@@ -14,7 +14,7 @@ mod driver;
 use crate::actor::actor_ref::ActorRef;
 use crate::actor::failure::{self, FailureKind};
 use crate::actor::fault::{Throwable, throw};
-use crate::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use crate::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use crate::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use crate::dispatch::Terminated;
 use driver::{Event, Random};
@@ -219,7 +219,7 @@ impl Hierarchy {
 }
 
 impl Actor for Hierarchy {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), failure::Failure> {
         self.world.send(Event::Ready(ctx.self_ref()));
         let rest = self.size - 1;
         let mut state = State::default();
@@ -233,6 +233,7 @@ impl Actor for Hierarchy {
             }
         }
         self.world.states().insert(self.path.clone(), state);
+        Ok(())
     }
 
     fn pre_restart(
@@ -240,12 +241,13 @@ impl Actor for Hierarchy {
         ctx: &mut ActorContext,
         cause: &failure::Failure,
         _: Option<&AnyMessage>,
-    ) {
+    ) -> Result<(), failure::Failure> {
         if std::mem::replace(&mut self.pre_restart_called, true) {
-            return self.broken("preRestart called twice");
+            self.broken("preRestart called twice");
+            return Ok(());
         }
         let Some(id) = failure_id(cause) else {
-            return;
+            return Ok(());
         };
         let failure = self.world.failure(id);
         for child in ctx.children().iter().take(failure.stop_kids) {
@@ -256,9 +258,14 @@ impl Actor for Hierarchy {
             self.world.hit("preRestart threw");
             throw_failure(id);
         }
+        Ok(())
     }
 
-    fn post_restart(&mut self, ctx: &mut ActorContext, cause: &failure::Failure) {
+    fn post_restart(
+        &mut self,
+        ctx: &mut ActorContext,
+        cause: &failure::Failure,
+    ) -> Result<(), failure::Failure> {
         self.world.hit("restarted");
         let kids = self.world.states()[&self.path].kids.clone();
         for (name, size) in &kids {
@@ -280,9 +287,10 @@ impl Actor for Hierarchy {
             self.world.hit("postRestart threw");
             throw_failure(id);
         }
+        Ok(())
     }
 
-    fn post_stop(&mut self, _: &mut ActorContext) {
+    fn post_stop(&mut self, _: &mut ActorContext) -> Result<(), failure::Failure> {
         if self.flags.failed.load(SeqCst) || self.flags.suspended.load(SeqCst) {
             self.world.send(Event::NotResumed(self.path.clone()));
         } else {
@@ -290,6 +298,7 @@ impl Actor for Hierarchy {
                 .states()
                 .insert(self.path.clone(), State::default());
         }
+        Ok(())
     }
 
     fn supervisor_strategy(&self) -> SupervisorStrategy {
@@ -326,16 +335,20 @@ impl Actor for Hierarchy {
         .into()
     }
 
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(
+        &mut self,
+        ctx: &mut ActorContext,
+        msg: &AnyMessage,
+    ) -> Result<Handled, failure::Failure> {
         // `check`
         self.flags.suspended.store(false, SeqCst);
         if self.flags.failed.load(SeqCst) {
             self.broken("processing message while failed");
-            return true;
+            return Ok(Handled::Yes);
         }
         if !ctx.self_ref().mailbox_view().contains("suspendCount=0 ") {
             self.broken("processing message while suspended");
-            return true;
+            return Ok(Handled::Yes);
         }
         if let Some(&id) = msg.downcast_ref::<usize>() {
             self.fail(id);
@@ -371,8 +384,8 @@ impl Actor for Hierarchy {
                 self.stop_and_report(ctx);
             }
         } else {
-            return false;
+            return Ok(Handled::No);
         }
-        true
+        Ok(Handled::Yes)
     }
 }

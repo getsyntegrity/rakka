@@ -18,7 +18,7 @@ use std::time::Duration;
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Kill, Props};
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Kill, Props};
 use rakka_actor::actor::supervision::{
     AllForOneStrategy, Directive, OneForOneStrategy, SupervisorStrategy,
 };
@@ -71,16 +71,24 @@ impl Actor for Keeper {
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         self.strategy.clone()
     }
-    fn pre_restart(&mut self, _: &mut ActorContext, _: &Failure, _: Option<&AnyMessage>) {}
-    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) {
-        self.restarted.send(self.name.to_string()).unwrap();
+    fn pre_restart(
+        &mut self,
+        _: &mut ActorContext,
+        _: &Failure,
+        _: Option<&AnyMessage>,
+    ) -> Result<(), Failure> {
+        Ok(())
     }
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) -> Result<(), Failure> {
+        self.restarted.send(self.name.to_string()).unwrap();
+        Ok(())
+    }
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(Spawn(props, born)) = msg.downcast_ref::<Spawn>() else {
-            return false;
+            return Ok(Handled::No);
         };
         born.send(ctx.actor_of(props.clone()).unwrap()).unwrap();
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -101,11 +109,18 @@ fn all_for_one(max: i32, directive: Directive) -> SupervisorStrategy {
 struct Hooked(Sender<String>);
 
 impl Actor for Hooked {
-    fn pre_restart(&mut self, _: &mut ActorContext, _: &Failure, _: Option<&AnyMessage>) {
+    fn pre_restart(
+        &mut self,
+        _: &mut ActorContext,
+        _: &Failure,
+        _: Option<&AnyMessage>,
+    ) -> Result<(), Failure> {
         self.0.send("pre-restart".into()).unwrap();
+        Ok(())
     }
-    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) {
+    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) -> Result<(), Failure> {
         self.0.send("post-restart".into()).unwrap();
+        Ok(())
     }
 }
 
@@ -128,11 +143,12 @@ fn a_killed_actor_under_a_restarting_supervisor_runs_both_restart_hooks() {
 struct PingPong(&'static str, Sender<String>);
 
 impl Actor for PingPong {
-    fn post_restart(&mut self, _: &mut ActorContext, reason: &Failure) {
+    fn post_restart(&mut self, _: &mut ActorContext, reason: &Failure) -> Result<(), Failure> {
         let reason = Jvm::of(reason).message().unwrap_or_default().to_string();
         self.1.send(format!("{}:{reason}", self.0)).unwrap();
+        Ok(())
     }
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(pong) = msg.downcast_ref::<Sender<()>>() {
             pong.send(()).unwrap();
         } else {
@@ -141,7 +157,7 @@ impl Actor for PingPong {
                 Some(EXCEPTION_MESSAGE),
             ));
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -173,11 +189,12 @@ fn call_kill_call(actors: &[ActorRef; 3], restarts: &Receiver<String>) {
 struct ProbedPingPong(Sender<String>);
 
 impl Actor for ProbedPingPong {
-    fn post_restart(&mut self, _: &mut ActorContext, reason: &Failure) {
+    fn post_restart(&mut self, _: &mut ActorContext, reason: &Failure) -> Result<(), Failure> {
         let reason = Jvm::of(reason).message().unwrap_or_default().to_string();
         self.0.send(reason).unwrap();
+        Ok(())
     }
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         match msg.downcast_ref::<&str>() {
             Some(&"ping") => self.0.send("ping".into()).unwrap(),
             _ => throw(Throwable::new(
@@ -185,7 +202,7 @@ impl Actor for ProbedPingPong {
                 Some(EXCEPTION_MESSAGE),
             )),
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -287,12 +304,12 @@ fn an_escalating_manager_is_restarted_together_with_its_workers() {
 struct Probe(Sender<String>);
 
 impl Actor for Probe {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(text) = msg.downcast_ref::<&str>() else {
-            return false;
+            return Ok(Handled::No);
         };
         self.0.send(text.to_string()).unwrap();
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -306,15 +323,17 @@ struct Creation {
 struct Echo(Creation);
 
 impl Actor for Echo {
-    fn pre_start(&mut self, _: &mut ActorContext) {
+    fn pre_start(&mut self, _: &mut ActorContext) -> Result<(), Failure> {
         self.0.pre_starts.fetch_add(1, Ordering::SeqCst);
+        Ok(())
     }
-    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) {
+    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) -> Result<(), Failure> {
         self.0.post_restarts.fetch_add(1, Ordering::SeqCst);
+        Ok(())
     }
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         ctx.sender().tell_any(msg.clone(), None);
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -322,8 +341,8 @@ impl Actor for Echo {
 struct Swallows;
 
 impl Actor for Swallows {
-    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
-        true
+    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
+        Ok(Handled::Yes)
     }
 }
 
@@ -367,9 +386,9 @@ impl Actor for FailResumer {
         })
         .into()
     }
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         ctx.forward(&self.1, msg.clone());
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -403,10 +422,11 @@ fn a_creation_that_fails_five_times_ends_in_one_instance() {
 struct Bobs(Sender<String>);
 
 impl Actor for Bobs {
-    fn pre_start(&mut self, _: &mut ActorContext) {
+    fn pre_start(&mut self, _: &mut ActorContext) -> Result<(), Failure> {
         self.0.send("preStart".into()).unwrap();
+        Ok(())
     }
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let text = msg.downcast_ref::<&str>().expect("a text");
         throw(Throwable::new("java.lang.Exception", Some(text)))
     }
@@ -416,14 +436,14 @@ impl Actor for Bobs {
 struct ErrorTexts(Sender<String>);
 
 impl Actor for ErrorTexts {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(error) = msg.downcast_ref::<ErrorEvent>() else {
-            return false;
+            return Ok(Handled::No);
         };
         self.0
             .send(jvm_view::message(error).clone().unwrap_or_default())
             .unwrap();
-        true
+        Ok(Handled::Yes)
     }
 }
 

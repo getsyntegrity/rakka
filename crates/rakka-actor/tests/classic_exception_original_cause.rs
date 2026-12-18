@@ -17,7 +17,7 @@ use std::time::Duration;
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use rakka_actor::event::{Channel, ErrorEvent};
 
@@ -44,12 +44,12 @@ impl Actor for Supervisor {
         })
         .into()
     }
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(Spawn(props, born)) = msg.downcast_ref::<Spawn>() else {
-            return false;
+            return Ok(Handled::No);
         };
         born.send(ctx.actor_of(props.clone()).unwrap()).unwrap();
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -80,28 +80,34 @@ fn dont_wanna() -> Throwable {
 /// `init % 3 == 0`.
 struct Dying(usize);
 impl Actor for Dying {
-    fn pre_restart(&mut self, _: &mut ActorContext, _: &Failure, _: Option<&AnyMessage>) {
+    fn pre_restart(
+        &mut self,
+        _: &mut ActorContext,
+        _: &Failure,
+        _: Option<&AnyMessage>,
+    ) -> Result<(), Failure> {
         if self.0.is_multiple_of(3) {
             throw(dont_wanna());
         }
+        Ok(())
     }
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         match msg.downcast_ref::<Command>() {
             Some(Command::Ping(pong)) => pong.send(()).unwrap(),
             Some(Command::Die) => throw(expected()),
-            None => return false,
+            None => return Ok(Handled::No),
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
 struct Errors(Sender<ErrorEvent>);
 impl Actor for Errors {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(error) = msg.downcast_ref::<ErrorEvent>() {
             self.0.send(error.clone()).unwrap();
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -162,12 +168,13 @@ fn a_restart_that_fails_is_attempted_again_and_each_failure_is_logged_once() {
 /// Fails on a message and then in the first two `postRestart`s.
 struct FailsTwoRestarts(Arc<AtomicUsize>);
 impl Actor for FailsTwoRestarts {
-    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) {
+    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) -> Result<(), Failure> {
         if self.0.fetch_add(1, Ordering::SeqCst) < 2 {
             throw(Throwable::illegal_state("post-restart"));
         }
+        Ok(())
     }
-    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
         throw(Throwable::illegal_state("boom"));
     }
 }

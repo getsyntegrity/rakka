@@ -15,7 +15,8 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::event::{
     EventBus, LookupBus, LookupClassification, ScanningBus, ScanningClassification,
     compare_actor_subscribers,
@@ -173,13 +174,13 @@ struct Marker;
 struct Forwarder(Sender<Option<i32>>);
 
 impl Actor for Forwarder {
-    fn receive(&mut self, _: &mut ActorContext, message: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, message: &AnyMessage) -> Result<Handled, Failure> {
         let event = message.downcast_ref::<i32>().copied();
         if event.is_none() && message.downcast_ref::<Marker>().is_none() {
-            return false;
+            return Ok(Handled::No);
         }
         self.0.send(event).unwrap();
-        true
+        Ok(Handled::Yes)
     }
 }
 

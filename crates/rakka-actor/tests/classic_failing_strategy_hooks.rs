@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::supervision::{
     ChildRestartStats, Directive, OneForOneStrategy, SupervisedChildren, SupervisorHooks,
     SupervisorStrategy, default_handle_failure,
@@ -98,15 +98,16 @@ impl SupervisorHooks for FailsIn {
 
 struct Panics;
 impl Actor for Panics {
-    fn pre_start(&mut self, _: &mut ActorContext) {
+    fn pre_start(&mut self, _: &mut ActorContext) -> Result<(), Failure> {
         panic!("the child fails");
     }
 }
 
 struct Supervisor(Hook);
 impl Actor for Supervisor {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         ctx.actor_of(Props::new(|| Panics)).unwrap();
+        Ok(())
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         SupervisorStrategy::custom(FailsIn(self.0))
@@ -116,9 +117,10 @@ impl Actor for Supervisor {
 /// Reports what the supervisor fails with.
 struct Top(Hook, Sender<Failure>);
 impl Actor for Top {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         let hook = self.0;
         ctx.actor_of(Props::new(move || Supervisor(hook))).unwrap();
+        Ok(())
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let failed = Mutex::new(self.1.clone());
@@ -128,8 +130,8 @@ impl Actor for Top {
         })
         .into()
     }
-    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
-        true
+    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
+        Ok(Handled::Yes)
     }
 }
 

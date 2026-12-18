@@ -10,8 +10,9 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use rakka_actor::actor::ActorRef;
+use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::props::{
-    Actor, ActorContext, ActorIdentity, AnyMessage, Identify, PoisonPill, Props,
+    Actor, ActorContext, ActorIdentity, AnyMessage, Handled, Identify, PoisonPill, Props,
 };
 use rakka_actor::event::{Channel, DeadLetter};
 
@@ -31,10 +32,10 @@ fn text(msg: &AnyMessage) -> &str {
 struct Node(Log);
 
 impl Actor for Node {
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(run) = msg.downcast_ref::<Run>() {
             (run.0)(ctx);
-            return true;
+            return Ok(Handled::Yes);
         }
         let line = if let Some(dead) = msg.downcast_ref::<DeadLetter>() {
             let to = short(&dead.recipient);
@@ -48,7 +49,7 @@ impl Actor for Node {
             format!("{me}: {} from {}", text(msg), short(&ctx.sender()))
         };
         self.0.lock().unwrap().push(line);
-        true
+        Ok(Handled::Yes)
     }
 }
 

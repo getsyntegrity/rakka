@@ -11,7 +11,8 @@ use common::{RunningSystem, settle_for_absence, snapshot_of, wait_until};
 use std::sync::{Arc, Mutex};
 
 use rakka_actor::actor::ActorRef;
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, PoisonPill, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, PoisonPill, Props};
 use rakka_actor::actor::system::ActorSystem;
 use rakka_actor::dispatch::Terminated;
 
@@ -21,18 +22,18 @@ type Log = Arc<Mutex<Vec<String>>>;
 struct Replier(Log);
 
 impl Actor for Replier {
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let reply = match msg.downcast_ref::<i32>() {
             Some(5) => "five",
             Some(0) => "null",
             _ => {
                 self.0.lock().unwrap().push("something else".to_owned());
-                return false;
+                return Ok(Handled::No);
             }
         };
         self.0.lock().unwrap().push(reply.to_owned());
         ctx.sender().tell(reply, Some(&ctx.self_ref()));
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -40,12 +41,12 @@ impl Actor for Replier {
 struct ReplyProbe(Log);
 
 impl Actor for ReplyProbe {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(reply) = msg.downcast_ref::<&str>() else {
-            return false;
+            return Ok(Handled::No);
         };
         self.0.lock().unwrap().push((*reply).to_owned());
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -56,17 +57,18 @@ struct TerminationProbe {
 }
 
 impl Actor for TerminationProbe {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         ctx.watch(&self.subject);
+        Ok(())
     }
 
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(terminated) = msg.downcast_ref::<Terminated>() else {
-            return false;
+            return Ok(Handled::No);
         };
         let path = terminated.actor.path().to_string();
         self.terminated.lock().unwrap().push(path);
-        true
+        Ok(Handled::Yes)
     }
 }
 

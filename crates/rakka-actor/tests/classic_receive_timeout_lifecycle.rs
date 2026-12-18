@@ -12,7 +12,7 @@ use std::time::Duration;
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props, ReceiveTimeout};
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props, ReceiveTimeout};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use rakka_actor::event::{Channel, DeadLetter};
 
@@ -35,7 +35,7 @@ impl Recorder {
 }
 
 impl Actor for Recorder {
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let seen = if let Some(received) = msg.downcast_ref::<ReceiveTimeout>() {
             ctx.set_receive_timeout(None);
             format!("timeout {}", received.timeout.as_millis())
@@ -51,10 +51,10 @@ impl Actor for Recorder {
             }
             (*text).to_owned()
         } else {
-            return false;
+            return Ok(Handled::No);
         };
         self.log.lock().unwrap().push(seen);
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -67,16 +67,17 @@ struct Restarting {
 }
 
 impl Actor for Restarting {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         if self.restarted.load(Ordering::SeqCst) {
             self.inner.log.lock().unwrap().push("restarting".to_owned());
             if self.set_when_restarted {
                 ctx.set_receive_timeout(Some(SHORT));
             }
         }
+        Ok(())
     }
 
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if msg.downcast_ref::<&str>() == Some(&"crash") {
             self.restarted.store(true, Ordering::SeqCst);
             throw(Throwable::illegal_state("boom"));
@@ -92,18 +93,19 @@ struct RestartingParent {
 }
 
 impl Actor for RestartingParent {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         let child = self.child.clone();
         self.child_ref = Some(ctx.actor_of(Props::new(move || child.clone())).unwrap());
+        Ok(())
     }
 
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         OneForOneStrategy::new(-1, |_: &Failure| Directive::Restart).into()
     }
 
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         ctx.forward(self.child_ref.as_ref().unwrap(), msg.clone());
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -186,9 +188,9 @@ fn stopping_cancels_the_pending_timeout() {
 struct DeadLetterListener(Log);
 
 impl Actor for DeadLetterListener {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(dead) = msg.downcast_ref::<DeadLetter>() else {
-            return false;
+            return Ok(Handled::No);
         };
         let what = if dead.message.is::<ReceiveTimeout>() {
             "ReceiveTimeout"
@@ -196,7 +198,7 @@ impl Actor for DeadLetterListener {
             "other"
         };
         self.0.lock().unwrap().push(what.to_owned());
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -208,26 +210,32 @@ fn creating_again_after_a_failed_creation_forgets_the_timeout() {
         inner: Recorder,
     }
     impl Actor for FailsFirst {
-        fn pre_start(&mut self, ctx: &mut ActorContext) {
+        fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
             if !self.failed.swap(true, Ordering::SeqCst) {
                 ctx.set_receive_timeout(Some(SHORT));
                 throw(Throwable::illegal_state("init"));
             }
             self.inner.log.lock().unwrap().push("started".to_owned());
+            Ok(())
         }
-        fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+        fn receive(
+            &mut self,
+            ctx: &mut ActorContext,
+            msg: &AnyMessage,
+        ) -> Result<Handled, Failure> {
             self.inner.receive(ctx, msg)
         }
     }
     struct Restarts(Arc<AtomicBool>, Log);
     impl Actor for Restarts {
-        fn pre_start(&mut self, ctx: &mut ActorContext) {
+        fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
             let (failed, log) = (self.0.clone(), self.1.clone());
             ctx.actor_of(Props::new(move || FailsFirst {
                 failed: failed.clone(),
                 inner: Recorder::new(&log),
             }))
             .unwrap();
+            Ok(())
         }
         fn supervisor_strategy(&self) -> SupervisorStrategy {
             OneForOneStrategy::new(-1, |_: &Failure| Directive::Restart).into()

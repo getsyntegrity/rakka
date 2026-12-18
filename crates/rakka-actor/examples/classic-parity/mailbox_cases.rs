@@ -11,8 +11,9 @@ use std::time::{Duration, Instant};
 
 use crate::jvm_view::{self, Jvm};
 use rakka_actor::actor::ActorRef;
+use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, PoisonPill, Props};
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, PoisonPill, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use rakka_actor::actor::system::{ActorSystem, Settings};
 use rakka_actor::config::Config;
@@ -659,9 +660,9 @@ struct HeldWorker {
 }
 
 impl Actor for HeldWorker {
-    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(text) = msg.downcast_ref::<&str>() else {
-            return false;
+            return Ok(Handled::No);
         };
         if *text == "block" {
             let _ = self.entered.send(());
@@ -672,7 +673,7 @@ impl Actor for HeldWorker {
                 .recv_timeout(Duration::from_secs(10));
         }
         self.log.lock().unwrap().push(format!("r:{text}"));
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -732,16 +733,16 @@ struct WatchCommand {
 }
 
 impl Actor for WatchCommander {
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(command) = msg.downcast_ref::<WatchCommand>() else {
-            return false;
+            return Ok(Handled::No);
         };
         if command.on {
             ctx.watch(&command.subject);
         } else {
             ctx.unwatch(&command.subject);
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -749,9 +750,9 @@ impl Actor for WatchCommander {
 struct WatchEvents(Sender<String>);
 
 impl Actor for WatchEvents {
-    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(debug) = msg.downcast_ref::<DebugEvent>() else {
-            return false;
+            return Ok(Handled::No);
         };
         if debug.log_source == "pekko://mbx/user/w" && debug.message.contains("watched") {
             let message = debug.message.split('#').next().unwrap_or_default();
@@ -762,7 +763,7 @@ impl Actor for WatchEvents {
             };
             let _ = self.0.send(format!("debug{class}: {message}]"));
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -914,21 +915,21 @@ fn the_single_consumer_only_queue_is_first_in_first_out_and_declares_its_semanti
 /// `(case id, line)` for every oracle case of the family that Rust produces.
 struct Idle;
 impl Actor for Idle {
-    fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> bool {
-        true
+    fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> Result<Handled, Failure> {
+        Ok(Handled::Yes)
     }
 }
 
 /// Watches every `ActorRef` it is told about, in order, and logs each `Terminated` it receives.
 struct WatchesWhatItIsTold(Arc<Mutex<Vec<String>>>);
 impl Actor for WatchesWhatItIsTold {
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(target) = msg.downcast_ref::<ActorRef>() {
             ctx.watch(target);
         } else if msg.is::<Terminated>() {
             self.0.lock().unwrap().push("terminated".to_owned());
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -968,14 +969,15 @@ struct Blocker {
     started: Arc<AtomicUsize>,
 }
 impl Actor for Blocker {
-    fn pre_start(&mut self, _ctx: &mut ActorContext) {
+    fn pre_start(&mut self, _ctx: &mut ActorContext) -> Result<(), Failure> {
         self.started.fetch_add(1, Ordering::SeqCst);
+        Ok(())
     }
-    fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> Result<Handled, Failure> {
         self.entered.send(()).expect("entered");
         self.release.lock().unwrap().recv().expect("release");
         self.log.lock().unwrap().push("r:block".to_owned());
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -985,18 +987,19 @@ struct Worker {
     started: Arc<AtomicUsize>,
 }
 impl Actor for Worker {
-    fn pre_start(&mut self, _ctx: &mut ActorContext) {
+    fn pre_start(&mut self, _ctx: &mut ActorContext) -> Result<(), Failure> {
         self.started.fetch_add(1, Ordering::SeqCst);
+        Ok(())
     }
-    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(text) = msg.downcast_ref::<String>() else {
-            return false;
+            return Ok(Handled::No);
         };
         if text.starts_with("sleep") {
             std::thread::sleep(Duration::from_millis(60));
         }
         self.log.lock().unwrap().push(format!("r:{text}"));
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -1087,18 +1090,19 @@ struct InFlightProbe {
 /// The oracle's `Worker` for `MBX-CC-01`: `enter()`/`leave()` around the body of `receive`, as atomics; the mutex only appends.
 struct InFlightWorker(Arc<InFlightProbe>);
 impl Actor for InFlightWorker {
-    fn pre_start(&mut self, _ctx: &mut ActorContext) {
+    fn pre_start(&mut self, _ctx: &mut ActorContext) -> Result<(), Failure> {
         self.0.started.fetch_add(1, Ordering::SeqCst);
+        Ok(())
     }
-    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(text) = msg.downcast_ref::<String>() else {
-            return false;
+            return Ok(Handled::No);
         };
         let now = self.0.in_flight.fetch_add(1, Ordering::SeqCst) + 1;
         self.0.max_in_flight.fetch_max(now, Ordering::SeqCst);
         self.0.log.lock().unwrap().push(text.clone());
         self.0.in_flight.fetch_sub(1, Ordering::SeqCst);
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -1325,7 +1329,7 @@ impl SpiEnv {
 
 struct SpiErrors(Arc<SpiEnv>);
 impl Actor for SpiErrors {
-    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(error) = msg.downcast_ref::<ErrorEvent>() {
             let mut message = jvm_view::message(error).unwrap_or_else(|| "null".to_owned());
             // the uncaught-error report names the pool thread, whose number depends on scheduling
@@ -1343,7 +1347,7 @@ impl Actor for SpiErrors {
         {
             self.0.dead.lock().unwrap().push(text.clone());
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -1351,12 +1355,13 @@ impl Actor for SpiErrors {
 /// `Terminate` from outside while the turn is held; either way it is queued ahead of the next user message).
 struct Counted(Arc<SpiEnv>);
 impl Actor for Counted {
-    fn pre_start(&mut self, _ctx: &mut ActorContext) {
+    fn pre_start(&mut self, _ctx: &mut ActorContext) -> Result<(), Failure> {
         self.0.started.fetch_add(1, Ordering::SeqCst);
+        Ok(())
     }
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(text) = msg.downcast_ref::<String>() else {
-            return true;
+            return Ok(Handled::Yes);
         };
         if text.starts_with("block") {
             self.0.entered.fetch_add(1, Ordering::SeqCst);
@@ -1368,7 +1373,7 @@ impl Actor for Counted {
         } else {
             self.0.log.lock().unwrap().push(format!("r:{text}"));
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -1540,17 +1545,17 @@ fn a_has_messages_that_throws_is_an_uncaught_error() -> String {
 /// The oracle's `DeathLogger`.
 struct DeathLogger(Arc<SpiEnv>);
 impl Actor for DeathLogger {
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let entry = if let Some(actor) = msg.downcast_ref::<ActorRef>() {
             ctx.watch(actor);
             "watching".to_owned()
         } else if msg.downcast_ref::<Terminated>().is_some() {
             "terminated:a".to_owned()
         } else {
-            return false;
+            return Ok(Handled::No);
         };
         self.0.log.lock().unwrap().push(entry);
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -1636,7 +1641,7 @@ fn a_broken_subscriber_of_the_uncaught_report_reports_its_swallowed_send() -> St
 /// The oracle's `CatchingParent`: `actorOf` with a mailbox type that throws, then the same name again.
 struct CatchingParent(Arc<SpiEnv>);
 impl Actor for CatchingParent {
-    fn receive(&mut self, ctx: &mut ActorContext, _msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, _msg: &AnyMessage) -> Result<Handled, Failure> {
         let failing = self.0.counted().with_mailbox_id("failing-mailbox");
         *self.0.caught.lock().unwrap() = match ctx.actor_of_named(failing, "kid") {
             Ok(_) => "created".to_owned(),
@@ -1650,7 +1655,7 @@ impl Actor for CatchingParent {
             .push(format!("children={children}"));
         let again = ctx.actor_of_named(self.0.counted(), "kid").expect("kid");
         again.tell("m".to_owned(), None);
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -1705,25 +1710,27 @@ struct LogsItsLife {
 }
 
 impl Actor for LogsItsLife {
-    fn pre_start(&mut self, _ctx: &mut ActorContext) {
+    fn pre_start(&mut self, _ctx: &mut ActorContext) -> Result<(), Failure> {
         self.log
             .lock()
             .unwrap()
             .push(format!("{}:preStart", self.label));
+        Ok(())
     }
-    fn post_stop(&mut self, _ctx: &mut ActorContext) {
+    fn post_stop(&mut self, _ctx: &mut ActorContext) -> Result<(), Failure> {
         self.log
             .lock()
             .unwrap()
             .push(format!("{}:postStop", self.label));
+        Ok(())
     }
-    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let text = msg.downcast_ref::<String>().expect("string messages");
         self.log
             .lock()
             .unwrap()
             .push(format!("{}:r:{text}", self.label));
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -1736,13 +1743,15 @@ struct ParentOfLifeActor {
 }
 
 impl Actor for ParentOfLifeActor {
-    fn pre_start(&mut self, _ctx: &mut ActorContext) {
+    fn pre_start(&mut self, _ctx: &mut ActorContext) -> Result<(), Failure> {
         self.log.lock().unwrap().push("P:preStart".to_owned());
+        Ok(())
     }
-    fn post_stop(&mut self, _ctx: &mut ActorContext) {
+    fn post_stop(&mut self, _ctx: &mut ActorContext) -> Result<(), Failure> {
         self.log.lock().unwrap().push("P:postStop".to_owned());
+        Ok(())
     }
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if msg.downcast_ref::<String>().is_some_and(|m| m == "go") {
             let log = self.log.clone();
             let child = ctx
@@ -1759,7 +1768,7 @@ impl Actor for ParentOfLifeActor {
                 child.tell(message.clone(), None);
             }
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -1767,7 +1776,7 @@ impl Actor for ParentOfLifeActor {
 struct RecordsDeadLetters(Arc<Mutex<Vec<String>>>);
 
 impl Actor for RecordsDeadLetters {
-    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(dead) = msg.downcast_ref::<DeadLetter>() {
             let text = dead
                 .message
@@ -1780,7 +1789,7 @@ impl Actor for RecordsDeadLetters {
                 dead.recipient.path().name()
             ));
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -1931,12 +1940,13 @@ struct IdWorker {
     env: Arc<IdEnv>,
 }
 impl Actor for IdWorker {
-    fn pre_start(&mut self, _ctx: &mut ActorContext) {
+    fn pre_start(&mut self, _ctx: &mut ActorContext) -> Result<(), Failure> {
         self.env.started.fetch_add(1, Ordering::SeqCst);
+        Ok(())
     }
-    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(text) = msg.downcast_ref::<String>() else {
-            return false;
+            return Ok(Handled::No);
         };
         if text == "block" {
             self.env.entered.fetch_add(1, Ordering::SeqCst);
@@ -1950,13 +1960,13 @@ impl Actor for IdWorker {
             .lock()
             .unwrap()
             .push(format!("{}:{text}", self.label));
-        true
+        Ok(Handled::Yes)
     }
 }
 
 struct IdDeadListener(Arc<IdEnv>);
 impl Actor for IdDeadListener {
-    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(dead) = msg.downcast_ref::<DeadLetter>()
             && let Some(text) = dead.message.downcast_ref::<String>()
         {
@@ -1966,7 +1976,7 @@ impl Actor for IdDeadListener {
                 .unwrap()
                 .push(format!("{}:{text}", dead.recipient.path().name()));
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -1985,7 +1995,7 @@ struct IdEnv {
 /// Creates the child `kid` (props with the capacity-4 id) when told `spawn`.
 struct IdParent(Arc<IdEnv>);
 impl Actor for IdParent {
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if msg
             .downcast_ref::<String>()
             .is_some_and(|text| text == "spawn")
@@ -1995,7 +2005,7 @@ impl Actor for IdParent {
                 .expect("kid");
             *self.0.kid.lock().unwrap() = Some(kid);
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -2431,10 +2441,14 @@ macro_rules! requiring_worker {
             fn required_message_queue() -> Option<MessageQueueSemantics> {
                 Some($semantics)
             }
-            fn pre_start(&mut self, ctx: &mut ActorContext) {
-                self.0.pre_start(ctx);
+            fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
+                self.0.pre_start(ctx)
             }
-            fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+            fn receive(
+                &mut self,
+                ctx: &mut ActorContext,
+                msg: &AnyMessage,
+            ) -> Result<Handled, Failure> {
                 self.0.receive(ctx, msg)
             }
         }
@@ -2847,7 +2861,7 @@ impl Actor for InitParent {
         .into()
     }
 
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(props) = msg.downcast_ref::<Props>() {
             let label = if self.attempts == 0 {
                 "created"
@@ -2864,12 +2878,12 @@ impl Actor for InitParent {
                 Err(error) => format!("{label}:{}: {}", error.class().java_name(), error.message()),
             };
             self.env.log.lock().unwrap().push(entry);
-            true
+            Ok(Handled::Yes)
         } else if msg.downcast_ref::<Terminated>().is_some() {
             self.env.log.lock().unwrap().push("terminated".to_owned());
-            true
+            Ok(Handled::Yes)
         } else {
-            false
+            Ok(Handled::No)
         }
     }
 }

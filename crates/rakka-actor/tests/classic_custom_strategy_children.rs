@@ -19,7 +19,7 @@ use std::time::Duration;
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::Throwable;
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::supervision::{
     ChildRestartStats, Directive, OneForOneStrategy, SupervisedChildren, SupervisorHooks,
     SupervisorStrategy, restart_child, resume_child,
@@ -71,7 +71,7 @@ impl Actor for Idle {}
 struct LogProbe(Events);
 
 impl Actor for LogProbe {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let event = if let Some(error) = msg.downcast_ref::<ErrorEvent>() {
             let message = jvm_view::message(error).unwrap_or_else(|| "null".to_owned());
             Some(("error", &error.log_source, message))
@@ -87,7 +87,7 @@ impl Actor for LogProbe {
         {
             let _ = self.0.send(format!("{level} {message}"));
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -177,7 +177,7 @@ impl Actor for Grandparent {
         })
         .into()
     }
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         let (born, events) = (self.1.clone(), self.2.clone());
         let strategy = SupervisorStrategy::custom(RestartsEveryone);
         let props = Props::new(move || {
@@ -189,6 +189,7 @@ impl Actor for Grandparent {
             )
         });
         ctx.actor_of_named(props, "boss").unwrap();
+        Ok(())
     }
 }
 

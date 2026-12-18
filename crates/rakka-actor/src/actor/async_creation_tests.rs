@@ -9,8 +9,9 @@
 
 use crate::actor::actor_ref::ActorRef;
 use crate::actor::cell::ActorCell;
+use crate::actor::failure::Failure;
 use crate::actor::pekko_names_tests::class_of;
-use crate::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use crate::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use crate::actor::system::{ActorSystem, Settings};
 use crate::dispatch::dispatcher::{Executor, Rejected};
 use crate::dispatch::sysmsg::{SystemMessage, Terminated};
@@ -88,15 +89,15 @@ pub(super) type Log = Arc<Mutex<Vec<String>>>;
 /// Runs `script` inside its own turn when it receives `"go"`, and logs `terminated` for every `Terminated` it is sent.
 struct Script(Arc<dyn Fn(&mut ActorContext) + Send + Sync>, Log);
 impl Actor for Script {
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if msg.downcast_ref::<String>().map(String::as_str) == Some("go") {
             (self.0)(ctx);
-            true
+            Ok(Handled::Yes)
         } else if msg.is::<Terminated>() {
             self.1.lock().unwrap().push("terminated".to_owned());
-            true
+            Ok(Handled::Yes)
         } else {
-            false
+            Ok(Handled::No)
         }
     }
 }
@@ -104,19 +105,19 @@ impl Actor for Script {
 /// Logs `r:<text>` for the strings it receives (the oracle's `Worker`).
 pub(super) struct Worker(Log);
 impl Actor for Worker {
-    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(text) = msg.downcast_ref::<String>() else {
-            return false;
+            return Ok(Handled::No);
         };
         self.0.lock().unwrap().push(format!("r:{text}"));
-        true
+        Ok(Handled::Yes)
     }
 }
 
 pub(super) struct Idle;
 impl Actor for Idle {
-    fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> bool {
-        true
+    fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> Result<Handled, Failure> {
+        Ok(Handled::Yes)
     }
 }
 
@@ -372,11 +373,15 @@ pub(super) fn collect_errors(fixture: &Fixture) -> Arc<Mutex<Vec<ErrorEvent>>> {
     let errors: Arc<Mutex<Vec<ErrorEvent>>> = Arc::default();
     struct Collects(Arc<Mutex<Vec<ErrorEvent>>>);
     impl Actor for Collects {
-        fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+        fn receive(
+            &mut self,
+            _ctx: &mut ActorContext,
+            msg: &AnyMessage,
+        ) -> Result<Handled, Failure> {
             if let Some(error) = msg.downcast_ref::<ErrorEvent>() {
                 self.0.lock().unwrap().push(error.clone());
             }
-            true
+            Ok(Handled::Yes)
         }
     }
     let collector = fixture
@@ -455,11 +460,12 @@ fn a_supervise_that_reaches_a_terminating_parent_is_ignored() {
 /// Counts how many times it has been started.
 struct CountsStarts(Arc<std::sync::atomic::AtomicUsize>);
 impl Actor for CountsStarts {
-    fn pre_start(&mut self, _ctx: &mut ActorContext) {
+    fn pre_start(&mut self, _ctx: &mut ActorContext) -> Result<(), Failure> {
         self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Ok(())
     }
-    fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> bool {
-        true
+    fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> Result<Handled, Failure> {
+        Ok(Handled::Yes)
     }
 }
 
@@ -641,14 +647,19 @@ fn many_children_that_message_themselves_while_they_start_lose_and_duplicate_not
     const CHILDREN: usize = 40;
     struct SelfTalker(Arc<AtomicUsize>);
     impl Actor for SelfTalker {
-        fn pre_start(&mut self, ctx: &mut ActorContext) {
+        fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
             ctx.self_ref().tell("from-pre-start".to_owned(), None);
+            Ok(())
         }
-        fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+        fn receive(
+            &mut self,
+            _ctx: &mut ActorContext,
+            msg: &AnyMessage,
+        ) -> Result<Handled, Failure> {
             if msg.is::<String>() {
                 self.0.fetch_add(1, Ordering::SeqCst);
             }
-            true
+            Ok(Handled::Yes)
         }
     }
     let system = ActorSystem::create("stress").unwrap();
@@ -660,7 +671,11 @@ fn many_children_that_message_themselves_while_they_start_lose_and_duplicate_not
                 move || {
                     struct Parent(Arc<AtomicUsize>);
                     impl Actor for Parent {
-                        fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+                        fn receive(
+                            &mut self,
+                            ctx: &mut ActorContext,
+                            msg: &AnyMessage,
+                        ) -> Result<Handled, Failure> {
                             if msg.downcast_ref::<String>().map(String::as_str) == Some("go") {
                                 for n in 0..CHILDREN {
                                     let counter = self.0.clone();
@@ -675,7 +690,7 @@ fn many_children_that_message_themselves_while_they_start_lose_and_duplicate_not
                                     child.tell("from-parent".to_owned(), None);
                                 }
                             }
-                            true
+                            Ok(Handled::Yes)
                         }
                     }
                     Parent(received.clone())

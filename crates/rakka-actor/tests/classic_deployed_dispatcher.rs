@@ -4,7 +4,8 @@
 use std::sync::mpsc::{Sender, channel};
 use std::time::Duration;
 
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::system::ActorSystem;
 use rakka_actor::actor::{ActorError, ActorRef, ErrorClass};
 use rakka_actor::config::Config;
@@ -15,12 +16,12 @@ const WAIT: Duration = Duration::from_secs(10);
 struct ThreadReporter(Sender<String>);
 
 impl Actor for ThreadReporter {
-    fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> Result<Handled, Failure> {
         let thread = std::thread::current();
         let name = thread.name().unwrap_or_default();
         let without_number = name.trim_end_matches(|c: char| c.is_ascii_digit());
         self.0.send(without_number.to_owned()).unwrap();
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -50,7 +51,7 @@ fn system(deployments: &[(&str, &str)]) -> ActorSystem {
 struct Parent(Sender<String>);
 
 impl Actor for Parent {
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let reports = self.0.clone();
         let props = Props::new(move || ThreadReporter(reports.clone()));
         ctx.actor_of_named(props, "c").unwrap().tell("where", None);

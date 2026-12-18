@@ -11,7 +11,8 @@ use std::fmt::Debug;
 use std::sync::{Arc, Mutex};
 
 use rakka_actor::actor::ActorRef;
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::event::{Channel, DeadLetter};
 use tracing::field::{Field, Visit};
 use tracing::span::{Attributes, Id, Record};
@@ -25,11 +26,11 @@ struct Run(Box<dyn Fn(&mut ActorContext) + Send + Sync>);
 struct Node(Log);
 
 impl Actor for Node {
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let short = |actor: &ActorRef| path_of(actor).replace("pekko://sys", "");
         let line = if let Some(run) = msg.downcast_ref::<Run>() {
             (run.0)(ctx);
-            return true;
+            return Ok(Handled::Yes);
         } else if let Some(dead) = msg.downcast_ref::<DeadLetter>() {
             format!(
                 "dead {} from {} to {}",
@@ -45,7 +46,7 @@ impl Actor for Node {
             )
         };
         self.0.lock().unwrap().push(line);
-        true
+        Ok(Handled::Yes)
     }
 }
 

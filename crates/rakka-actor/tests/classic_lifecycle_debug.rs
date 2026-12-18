@@ -9,8 +9,9 @@ use std::sync::mpsc::{Sender, channel};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
+use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::system::ActorSystem;
 use rakka_actor::config::Config;
 use rakka_actor::event::{Channel, DebugEvent};
@@ -35,12 +36,12 @@ fn create(config: &str) -> Started {
 struct Fragile(ActorRef);
 
 impl Actor for Fragile {
-    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         match msg.downcast_ref::<&str>() {
             Some(&"crash") => throw(Throwable::illegal_state("crash")),
             _ => self.0.tell("done", None),
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -54,7 +55,7 @@ enum Seen {
 struct Subscriber(Sender<Seen>);
 
 impl Actor for Subscriber {
-    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         match msg.downcast_ref::<DebugEvent>() {
             Some(event) if event.log_source.ends_with("/user/fragile") => {
                 self.0.send(Seen::Event(event.clone())).unwrap();
@@ -62,7 +63,7 @@ impl Actor for Subscriber {
             Some(_) => {}
             None => self.0.send(Seen::Done).unwrap(),
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -115,20 +116,21 @@ fn a_restart_is_not_reported_by_default() {
 struct Parent;
 
 impl Actor for Parent {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         ctx.actor_of(Props::new(|| Child)).unwrap();
+        Ok(())
     }
 
-    fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> bool {
-        false
+    fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> Result<Handled, Failure> {
+        Ok(Handled::No)
     }
 }
 
 struct Child;
 
 impl Actor for Child {
-    fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> bool {
-        false
+    fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> Result<Handled, Failure> {
+        Ok(Handled::No)
     }
 }
 
@@ -168,16 +170,16 @@ fn stopping_an_actor_with_a_child_is_reported_when_it_starts_to_wait_and_when_it
 struct Observer;
 
 impl Actor for Observer {
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some((subject, on)) = msg.downcast_ref::<(ActorRef, bool)>() else {
-            return false;
+            return Ok(Handled::No);
         };
         if *on {
             ctx.watch(subject);
         } else {
             ctx.unwatch(subject);
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 

@@ -938,7 +938,7 @@ mod unit {
 mod with_real_cells {
     use super::*;
     use crate::actor::cell::ActorCell;
-    use crate::actor::props::{Actor, ActorContext, Props};
+    use crate::actor::props::{Actor, ActorContext, Handled, Props};
     use crate::actor::system::ActorSystem;
     use crate::dispatch::sysmsg::Terminated;
     use std::time::{Duration, Instant};
@@ -967,12 +967,16 @@ mod with_real_cells {
     /// Logs `r:<text>` for the strings it receives (the oracle's `Worker`).
     struct Worker(Log);
     impl Actor for Worker {
-        fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+        fn receive(
+            &mut self,
+            _ctx: &mut ActorContext,
+            msg: &AnyMessage,
+        ) -> Result<Handled, Failure> {
             let Some(text) = msg.downcast_ref::<String>() else {
-                return false;
+                return Ok(Handled::No);
             };
             self.0.lock().unwrap().push(format!("r:{text}"));
-            true
+            Ok(Handled::Yes)
         }
     }
 
@@ -984,7 +988,11 @@ mod with_real_cells {
     /// Watches or unwatches what it is told to, and logs `terminated` for every `Terminated`.
     struct Watcher(Log);
     impl Actor for Watcher {
-        fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+        fn receive(
+            &mut self,
+            ctx: &mut ActorContext,
+            msg: &AnyMessage,
+        ) -> Result<Handled, Failure> {
             if msg.is::<Terminated>() {
                 self.0.lock().unwrap().push("terminated".to_owned());
             } else if let Some(command) = msg.downcast_ref::<Command>() {
@@ -993,7 +1001,7 @@ mod with_real_cells {
                     Command::Unwatch(target) => ctx.unwatch(target),
                 }
             }
-            true
+            Ok(Handled::Yes)
         }
     }
 

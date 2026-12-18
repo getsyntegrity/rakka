@@ -10,7 +10,8 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, PoisonPill, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, PoisonPill, Props};
 use rakka_actor::actor::system::ActorSystem;
 use rakka_actor::event::{Channel, DeadLetter, SuppressedDeadLetter};
 
@@ -19,17 +20,17 @@ type Told = (&'static str, ActorRef);
 /// Reports the kind and the recipient of every dead letter it is told.
 struct Reports(Sender<Told>);
 impl Actor for Reports {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let told = if let Some(d) = msg.downcast_ref::<SuppressedDeadLetter>() {
             assert!(d.message.is::<PoisonPill>());
             ("suppressed", d.recipient.clone())
         } else if let Some(d) = msg.downcast_ref::<DeadLetter>() {
             ("dead letter", d.recipient.clone())
         } else {
-            return false;
+            return Ok(Handled::No);
         };
         self.0.send(told).unwrap();
-        true
+        Ok(Handled::Yes)
     }
 }
 

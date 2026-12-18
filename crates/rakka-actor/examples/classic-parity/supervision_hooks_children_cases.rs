@@ -7,7 +7,7 @@ use std::time::Duration;
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::Throwable;
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Kill, Props};
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Kill, Props};
 use rakka_actor::actor::supervision::{
     ChildRestartStats, Directive, OneForOneStrategy, SupervisedChildren, SupervisorHooks,
     SupervisorStrategy, default_handle_failure, restart_child,
@@ -141,23 +141,25 @@ impl Actor for Idle {}
 struct EmptyWatcher(ActorRef);
 
 impl Actor for EmptyWatcher {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         ctx.watch(&self.0);
+        Ok(())
     }
 }
 
 struct Monitor(ActorRef, Sender<String>);
 
 impl Actor for Monitor {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         ctx.watch(&self.0);
+        Ok(())
     }
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(terminated) = msg.downcast_ref::<Terminated>() {
             let name = name_of(&terminated.actor);
             let _ = self.1.send(format!("terminated {name}"));
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -187,7 +189,7 @@ fn death_pact(run: &Run, log: &mut Vec<String>) -> Result<(), String> {
 struct LogProbe(Sender<String>);
 
 impl Actor for LogProbe {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(error) = msg.downcast_ref::<ErrorEvent>()
             && error.log_source.contains("/user/boss")
         {
@@ -195,7 +197,7 @@ impl Actor for LogProbe {
             let message = message.as_deref().unwrap_or("null");
             let _ = self.0.send(format!("error {message}"));
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 

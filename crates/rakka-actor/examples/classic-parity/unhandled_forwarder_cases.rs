@@ -7,16 +7,19 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
-use rakka_actor::actor::props::{Actor, ActorContext, ActorIdentity, AnyMessage, Identify, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{
+    Actor, ActorContext, ActorIdentity, AnyMessage, Handled, Identify, Props,
+};
 use rakka_actor::actor::system::{ActorSystem, Settings};
 use rakka_actor::event::{Channel, DebugEvent, UnhandledMessage};
 
 struct Probe(Sender<AnyMessage>);
 impl Actor for Probe {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         // the receiver is gone once the case has its answer
         let _ = self.0.send(msg.clone());
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -25,10 +28,10 @@ impl Actor for Silent {}
 
 struct Parent;
 impl Actor for Parent {
-    fn receive(&mut self, ctx: &mut ActorContext, _: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
         let kid = ctx.actor_of_named(Props::new(|| Silent), "kid").unwrap();
         ctx.sender().tell(kid, None);
-        true
+        Ok(Handled::Yes)
     }
 }
 

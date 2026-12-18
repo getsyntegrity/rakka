@@ -15,7 +15,7 @@ use std::time::Duration;
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use rakka_actor::event::{Channel, ErrorEvent};
 
@@ -23,10 +23,11 @@ use rakka_actor::event::{Channel, ErrorEvent};
 struct Top(Sender<String>, Sender<ActorRef>);
 
 impl Actor for Top {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         let born = self.1.clone();
         ctx.actor_of_named(Props::new(move || Parent(born.clone())), "p")
             .unwrap();
+        Ok(())
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let seen = self.0.clone();
@@ -42,9 +43,10 @@ impl Actor for Top {
 struct Parent(Sender<ActorRef>);
 
 impl Actor for Parent {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         let child = ctx.actor_of_named(Props::new(|| Child), "c").unwrap();
         self.0.send(child).unwrap();
+        Ok(())
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         throw(Throwable::illegal_state("strategy"));
@@ -54,7 +56,7 @@ impl Actor for Parent {
 struct Child;
 
 impl Actor for Child {
-    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
         throw(Throwable::illegal_state("boom"));
     }
 }
@@ -63,7 +65,7 @@ impl Actor for Child {
 struct Probe(Sender<String>);
 
 impl Actor for Probe {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(error) = msg.downcast_ref::<ErrorEvent>()
             && error.log_source.ends_with("/top/p")
         {
@@ -72,7 +74,7 @@ impl Actor for Probe {
                 .send(format!("{}|{message}", jvm_view::cause(error)))
                 .unwrap();
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 

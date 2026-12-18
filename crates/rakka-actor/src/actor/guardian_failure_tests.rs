@@ -11,6 +11,7 @@ use crate::actor::actor_ref::{ActorRef, InternalActorRef};
 use crate::actor::failure::Failure;
 use crate::actor::fault::{Throwable, throw};
 use crate::actor::pekko_names_tests::{class_of, published};
+use crate::actor::props::Handled;
 use crate::actor::props::{Actor, ActorContext, AnyMessage, Kill, Props};
 use crate::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategies};
 use crate::actor::system::{ActorSystem, Settings};
@@ -80,18 +81,21 @@ struct Tree {
 }
 
 impl Actor for Tree {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         self.seen.started.fetch_add(1, Ordering::SeqCst);
         if let Some(name) = self.child.filter(|name| ctx.child(name).is_none()) {
             ctx.actor_of_named(tree(&self.seen, None), name).unwrap();
         }
+        Ok(())
     }
-    fn post_restart(&mut self, _ctx: &mut ActorContext, _reason: &Failure) {
+    fn post_restart(&mut self, _ctx: &mut ActorContext, _reason: &Failure) -> Result<(), Failure> {
         self.seen.restarted.fetch_add(1, Ordering::SeqCst);
+        Ok(())
     }
-    fn post_stop(&mut self, ctx: &mut ActorContext) {
+    fn post_stop(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         let name = ctx.self_ref().path().name().to_owned();
         self.seen.stopped.lock().unwrap().push(name);
+        Ok(())
     }
 }
 
@@ -161,7 +165,7 @@ fn a_killed_user_guardian_is_logged_and_stopped_by_the_root_and_the_system_termi
 struct Dies;
 
 impl Actor for Dies {
-    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
         throw(Throwable::new("java.lang.Exception", Some("hello")))
     }
 }
@@ -170,10 +174,11 @@ impl Actor for Dies {
 struct CountsRestarts(Arc<AtomicUsize>);
 
 impl Actor for CountsRestarts {
-    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) {
+    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) -> Result<(), Failure> {
         self.0.fetch_add(1, Ordering::SeqCst);
+        Ok(())
     }
-    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
         throw(Throwable::new("java.lang.Exception", Some("hello")))
     }
 }

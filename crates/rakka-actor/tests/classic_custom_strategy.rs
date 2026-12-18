@@ -14,7 +14,7 @@ use std::sync::mpsc::channel;
 
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Kill, Props};
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Kill, Props};
 use rakka_actor::actor::supervision::{
     ChildRestartStats, Directive, OneForOneStrategy, SupervisedChildren, SupervisorHooks,
 };
@@ -150,8 +150,9 @@ fn every_failure_goes_through_handle_log_and_process_with_the_childs_statistics(
 struct EmptyWatcher(ActorRef);
 
 impl Actor for EmptyWatcher {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         ctx.watch(&self.0);
+        Ok(())
     }
 }
 
@@ -159,15 +160,16 @@ impl Actor for EmptyWatcher {
 struct Monitor(ActorRef, Events);
 
 impl Actor for Monitor {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         ctx.watch(&self.0);
+        Ok(())
     }
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(terminated) = msg.downcast_ref::<Terminated>() {
             let event = format!("terminated {}", name(&terminated.actor));
             self.1.send(event).unwrap();
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 

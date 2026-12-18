@@ -4,7 +4,8 @@
 
 use crate::actor::actor_ref::ActorRef;
 use crate::actor::cell::ActorCell;
-use crate::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use crate::actor::failure::Failure;
+use crate::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use crate::actor::system::{ActorSystem, Settings};
 use crate::dispatch::bounded_node_queue::NonBlockingBoundedMailbox;
 use crate::dispatch::dispatcher::{Executor, Rejected, ThreadPool};
@@ -71,9 +72,9 @@ struct Worker {
 }
 
 impl Actor for Worker {
-    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(text) = msg.downcast_ref::<String>() else {
-            return false;
+            return Ok(Handled::No);
         };
         self.received.lock().unwrap().push(text.clone());
         match text.as_str() {
@@ -81,14 +82,14 @@ impl Actor for Worker {
             "fail" => panic!("fail on purpose"),
             _ => {}
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
 struct DeadLetterListener(DeadLog);
 
 impl Actor for DeadLetterListener {
-    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(dead) = msg.downcast_ref::<DeadLetter>()
             && let Some(text) = dead.message.downcast_ref::<String>()
         {
@@ -97,7 +98,7 @@ impl Actor for DeadLetterListener {
                 .unwrap()
                 .push((text.clone(), dead.recipient.path().to_string()));
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 

@@ -14,7 +14,7 @@ use std::time::Duration;
 
 use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::dispatch::Terminated;
 
 #[derive(Clone)]
@@ -36,38 +36,48 @@ impl Shared {
 struct Lingering(Shared);
 
 impl Actor for Lingering {
-    fn post_stop(&mut self, _: &mut ActorContext) {
+    fn post_stop(&mut self, _: &mut ActorContext) -> Result<(), Failure> {
         self.0.report("child stopping");
         drop(self.0.gate.lock());
+        Ok(())
     }
 }
 
 struct Restarting(Shared, u32);
 
 impl Actor for Restarting {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         let shared = self.0.clone();
         let props = Props::new(move || Lingering(shared.clone()));
         ctx.actor_of(props).unwrap();
+        Ok(())
     }
-    fn pre_restart(&mut self, ctx: &mut ActorContext, _: &Failure, _: Option<&AnyMessage>) {
+    fn pre_restart(
+        &mut self,
+        ctx: &mut ActorContext,
+        _: &Failure,
+        _: Option<&AnyMessage>,
+    ) -> Result<(), Failure> {
         for child in ctx.children() {
             ctx.stop(&child);
         }
         if !self.0.only_stops_children {
-            self.post_stop(ctx);
+            self.post_stop(ctx)?;
         }
+        Ok(())
     }
-    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) {
+    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) -> Result<(), Failure> {
         self.0.report("restarted");
+        Ok(())
     }
-    fn post_stop(&mut self, ctx: &mut ActorContext) {
+    fn post_stop(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         let sender = ctx.sender().path().to_string();
         let instance = self.1;
         self.0
             .report(format!("post_stop of instance {instance} from {sender}"));
+        Ok(())
     }
-    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
         throw(Throwable::illegal_state("boom"));
     }
 }
@@ -76,7 +86,7 @@ impl Actor for Restarting {
 struct Parent(Shared);
 
 impl Actor for Parent {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         let shared = self.0.clone();
         let props = Props::new(move || {
             let instance = shared.instances.fetch_add(1, Ordering::SeqCst) + 1;
@@ -84,11 +94,12 @@ impl Actor for Parent {
         });
         let child = ctx.actor_of_named(props, "r").unwrap();
         ctx.watch(&child);
+        Ok(())
     }
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if msg.is::<Terminated>() {
             self.0.report("terminated");
-            return true;
+            return Ok(Handled::Yes);
         }
         let child = ctx.child("r").unwrap();
         if msg.downcast_ref::<&str>() == Some(&"fail") {
@@ -97,7 +108,7 @@ impl Actor for Parent {
             ctx.stop(&child);
             self.0.report("stop sent");
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 

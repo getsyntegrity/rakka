@@ -8,7 +8,7 @@ use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{
-    Actor, ActorContext, AnyMessage, CurrentReceive, Identify, PoisonPill, Props,
+    Actor, ActorContext, AnyMessage, CurrentReceive, Handled, Identify, PoisonPill, Props,
     default_around_receive, empty_behavior, ignoring_behavior,
 };
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
@@ -37,7 +37,7 @@ fn spawn<A: Actor>(
 struct Heard(Log, Sender<()>);
 
 impl Actor for Heard {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(event) = msg.downcast_ref::<UnhandledMessage>() {
             let text = event.message.downcast_ref::<&str>().copied();
             self.0.line(format!("unhandled {}", text.unwrap_or("?")));
@@ -52,7 +52,7 @@ impl Actor for Heard {
                 .line(format!("error source={source} message={message}"));
         }
         self.1.send(()).expect("the harness waits");
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -68,14 +68,14 @@ fn subscribe(system: &ActorSystem, log: &Log, channel_of: Channel) -> Result<Rec
 struct Switching(Log);
 
 impl Actor for Switching {
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         match msg.downcast_ref::<&str>() {
             Some(&"empty") => ctx.become_behavior(empty_behavior::<Switching>),
             Some(&"ignore") => ctx.become_behavior(ignoring_behavior::<Switching>),
             Some(text) => self.0.line(format!("received {text}")),
-            None => return false,
+            None => return Ok(Handled::No),
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -83,13 +83,14 @@ impl Actor for Switching {
 struct Asks(ActorRef, Sender<()>);
 
 impl Actor for Asks {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         let message_id: AnyMessage = Arc::new(1);
         self.0.tell(Identify { message_id }, Some(&ctx.self_ref()));
+        Ok(())
     }
-    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
         self.1.send(()).expect("the harness waits");
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -97,13 +98,14 @@ impl Actor for Asks {
 struct Defined(Log, Sender<()>);
 
 impl Actor for Defined {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         let message: AnyMessage = Arc::new("x");
-        let empty = empty_behavior(self, ctx, &message);
+        let empty = empty_behavior(self, ctx, &message)? == Handled::Yes;
         self.0.line(format!("empty isDefinedAt={empty}"));
-        let ignoring = ignoring_behavior(self, ctx, &message);
+        let ignoring = ignoring_behavior(self, ctx, &message)? == Handled::Yes;
         self.0.line(format!("ignoring isDefinedAt={ignoring}"));
         self.1.send(()).expect("the harness waits");
+        Ok(())
     }
 }
 
@@ -145,7 +147,7 @@ struct Watcher {
 }
 
 impl Actor for Watcher {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         let log = self.log.clone();
         let props = Props::new(move || Switching(log.clone()));
         let kid = ctx.actor_of_named(props, "kid").expect("a free name");
@@ -156,22 +158,24 @@ impl Actor for Watcher {
             ctx.become_behavior(empty_behavior::<Watcher>);
         }
         ctx.stop(&kid);
+        Ok(())
     }
     fn around_receive(
         &mut self,
         ctx: &mut ActorContext,
         receive: &CurrentReceive,
         msg: &AnyMessage,
-    ) {
+    ) -> Result<(), Failure> {
         let Some(terminated) = msg.downcast_ref::<Terminated>() else {
             return default_around_receive(self, ctx, receive, msg);
         };
         let me = ctx.self_ref();
         let (me, kid) = (me.path().name(), terminated.actor.path().name());
         self.log.line(format!("{me} got Terminated of {kid}"));
-        default_around_receive(self, ctx, receive, msg);
+        default_around_receive(self, ctx, receive, msg)?;
         self.log.line(format!("{me} went on"));
         self.done.send(()).expect("the harness waits");
+        Ok(())
     }
 }
 
@@ -204,15 +208,16 @@ impl Actor for Supervising {
         .with_logging_enabled(false)
         .into()
     }
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         self.watcher(ctx, "empty", false);
+        Ok(())
     }
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if msg.downcast_ref::<&str>() != Some(&"ignoring") {
-            return false;
+            return Ok(Handled::No);
         }
         self.watcher(ctx, "ignoring", true);
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -233,7 +238,7 @@ pub fn behaviors_death_pact(system: &ActorSystem, log: &Log) -> Result<(), Strin
 struct FailingStop;
 
 impl Actor for FailingStop {
-    fn post_stop(&mut self, _: &mut ActorContext) {
+    fn post_stop(&mut self, _: &mut ActorContext) -> Result<(), Failure> {
         throw(Throwable::illegal_state("hurrah"));
     }
 }
@@ -242,12 +247,13 @@ impl Actor for FailingStop {
 struct Watching(ActorRef, Sender<()>);
 
 impl Actor for Watching {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         ctx.watch(&self.0);
+        Ok(())
     }
-    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
         self.1.send(()).expect("the harness waits");
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -268,7 +274,7 @@ pub fn behaviors_post_stop(system: &ActorSystem, log: &Log) -> Result<(), String
 struct Reports(Log, Sender<()>);
 
 impl Actor for Reports {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         let me = ctx.self_ref();
         self.0.line(format!(
             "{} parent={} system={}",
@@ -300,6 +306,7 @@ impl Actor for Reports {
                 tasks.send(()).expect("the harness waits");
             })
             .expect("a running system");
+        Ok(())
     }
 }
 

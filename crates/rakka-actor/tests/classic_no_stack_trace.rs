@@ -17,7 +17,7 @@ use std::sync::{Arc, Mutex};
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Kill, Props};
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Kill, Props};
 use rakka_actor::actor::supervision::Directive::{self, Restart, Resume, Stop};
 use rakka_actor::actor::supervision::{OneForOneStrategy, SupervisorStrategy};
 
@@ -41,26 +41,28 @@ impl Child {
 }
 
 impl Actor for Child {
-    fn pre_start(&mut self, _c: &mut ActorContext) {
+    fn pre_start(&mut self, _c: &mut ActorContext) -> Result<(), Failure> {
         self.log("started");
+        Ok(())
     }
-    fn post_stop(&mut self, _c: &mut ActorContext) {
+    fn post_stop(&mut self, _c: &mut ActorContext) -> Result<(), Failure> {
         self.log("stopped");
+        Ok(())
     }
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(watched) = msg.downcast_ref::<ActorRef>() {
             ctx.watch(watched);
             self.log("watching");
-            return true;
+            return Ok(Handled::Yes);
         }
         let Some(text) = msg.downcast_ref::<&str>() else {
-            return false; // `Terminated`: the death pact
+            return Ok(Handled::No); // `Terminated`: the death pact
         };
         if *text == "boom" {
             throw(Throwable::illegal_state("boom"));
         }
         self.log(text);
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -68,18 +70,19 @@ impl Actor for Child {
 struct Supervisor(SupervisorStrategy, Vec<(&'static str, Props)>, Refs);
 
 impl Actor for Supervisor {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         for (name, props) in &self.1 {
             let created = ctx.actor_of_named(props.clone(), name).unwrap();
             self.2.lock().unwrap().push(created);
         }
+        Ok(())
     }
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(name) = msg.downcast_ref::<&str>() else {
-            return false;
+            return Ok(Handled::No);
         };
         ctx.stop(&ctx.child(name).expect("the child to stop"));
-        true
+        Ok(Handled::Yes)
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         self.0.clone()

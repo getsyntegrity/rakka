@@ -10,7 +10,9 @@ use super::*;
 use crate::actor::async_creation_tests::{
     Fixture, Idle, Log, RunsOnDemand, collect_errors, joined, recorded, wait_until,
 };
+use crate::actor::failure::Failure;
 use crate::actor::pekko_names_tests::old;
+use crate::actor::props::Handled;
 use crate::dispatch::dispatcher::Executor;
 use crate::dispatch::mailbox_status::MailboxStatus;
 use crate::dispatch::message_queue::MailboxType;
@@ -21,10 +23,10 @@ use std::time::{Duration, Instant};
 struct Recorder(Log);
 
 impl Actor for Recorder {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let text = *msg.downcast_ref::<&str>().unwrap();
         self.0.lock().unwrap().push(format!("r:{text}"));
-        true
+        Ok(Handled::Yes)
     }
 }
 

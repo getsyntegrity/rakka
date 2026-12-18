@@ -10,7 +10,8 @@ use std::time::{Duration, Instant};
 
 use super::ActorCell;
 use crate::actor::ErrorClass;
-use crate::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use crate::actor::failure::Failure;
+use crate::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use crate::actor::system::ActorSystem;
 
 const WAIT: Duration = Duration::from_secs(10);
@@ -31,8 +32,12 @@ pub(super) fn between_check_and_reservation(parent: &ActorCell) {
 struct Idle;
 
 impl Actor for Idle {
-    fn receive(&mut self, _context: &mut ActorContext, _message: &AnyMessage) -> bool {
-        false
+    fn receive(
+        &mut self,
+        _context: &mut ActorContext,
+        _message: &AnyMessage,
+    ) -> Result<Handled, Failure> {
+        Ok(Handled::No)
     }
 }
 
@@ -43,17 +48,23 @@ struct StopsWhenReleased {
 }
 
 impl Actor for StopsWhenReleased {
-    fn pre_start(&mut self, _context: &mut ActorContext) {
+    fn pre_start(&mut self, _context: &mut ActorContext) -> Result<(), Failure> {
         self.started.send(()).unwrap();
+        Ok(())
     }
 
-    fn receive(&mut self, _context: &mut ActorContext, _message: &AnyMessage) -> bool {
-        false
+    fn receive(
+        &mut self,
+        _context: &mut ActorContext,
+        _message: &AnyMessage,
+    ) -> Result<Handled, Failure> {
+        Ok(Handled::No)
     }
 
-    fn post_stop(&mut self, _context: &mut ActorContext) {
+    fn post_stop(&mut self, _context: &mut ActorContext) -> Result<(), Failure> {
         // a failed test releases it too, when the sender is dropped
         let _ = self.release.lock().unwrap().recv_timeout(WAIT);
+        Ok(())
     }
 }
 

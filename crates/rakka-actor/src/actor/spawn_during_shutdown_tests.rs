@@ -9,16 +9,17 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use crate::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use crate::actor::failure::Failure;
+use crate::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use crate::actor::system::ActorSystem;
 use crate::actor::{ActorRef, ErrorClass};
 
 struct Terminator;
 
 impl Actor for Terminator {
-    fn receive(&mut self, ctx: &mut ActorContext, _msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, _msg: &AnyMessage) -> Result<Handled, Failure> {
         ctx.stop(&ctx.self_ref());
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -29,15 +30,17 @@ struct Blocker {
 }
 
 impl Actor for Blocker {
-    fn pre_start(&mut self, _ctx: &mut ActorContext) {
+    fn pre_start(&mut self, _ctx: &mut ActorContext) -> Result<(), Failure> {
         self.started.store(true, Ordering::SeqCst);
+        Ok(())
     }
 
-    fn post_stop(&mut self, _ctx: &mut ActorContext) {
+    fn post_stop(&mut self, _ctx: &mut ActorContext) -> Result<(), Failure> {
         let deadline = Instant::now() + Duration::from_secs(5);
         while !self.refused.load(Ordering::SeqCst) && Instant::now() < deadline {
             thread::sleep(Duration::from_millis(1));
         }
+        Ok(())
     }
 }
 

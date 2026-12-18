@@ -10,8 +10,9 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, Mutex};
 
 use rakka_actor::actor::ActorRef;
+use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::Throwable;
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 
 #[derive(PartialEq)]
 struct JobDone(&'static str);
@@ -34,7 +35,7 @@ fn outcome(registration: impl FnOnce()) -> String {
 struct Watcher(Log);
 
 impl Actor for Watcher {
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let mut log = self.0.lock().unwrap();
         if let Some(subject) = msg.downcast_ref::<ActorRef>() {
             log.push(outcome(|| ctx.watch_with(subject, JobDone("a"))));
@@ -46,7 +47,7 @@ impl Actor for Watcher {
             let done = msg.downcast_ref::<JobDone>();
             log.push(done.map_or("other".to_owned(), |done| format!("done {}", done.0)));
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 

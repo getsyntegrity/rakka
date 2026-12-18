@@ -13,7 +13,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use rakka_actor::actor::ActorRef;
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::dispatch::message_queue::UnboundedMailbox;
 use rakka_actor::event::{Channel, DeadLetter};
 
@@ -31,9 +32,9 @@ impl Drop for Worker {
 }
 
 impl Actor for Worker {
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(text) = msg.downcast_ref::<String>() else {
-            return false;
+            return Ok(Handled::No);
         };
         self.received.lock().unwrap().push(text.clone());
         match text.as_str() {
@@ -45,7 +46,7 @@ impl Actor for Worker {
             "fail" => panic!("fail on purpose"),
             _ => {}
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -156,7 +157,7 @@ fn a_restart_keeps_the_queue_the_mailbox_type_created() {
 struct DeadLetterListener(Arc<Mutex<Vec<(String, String)>>>);
 
 impl Actor for DeadLetterListener {
-    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(dead) = msg.downcast_ref::<DeadLetter>()
             && let Some(text) = dead.message.downcast_ref::<String>()
         {
@@ -165,7 +166,7 @@ impl Actor for DeadLetterListener {
                 .unwrap()
                 .push((text.clone(), path_of(&dead.recipient)));
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 

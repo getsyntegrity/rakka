@@ -8,7 +8,7 @@ use crate::actor::async_creation_tests::{Log, joined, recorded, wait_until};
 use crate::actor::failure::Failure;
 use crate::actor::fault::{Throwable, throw};
 use crate::actor::pekko_names_tests::{class_of, old};
-use crate::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use crate::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use crate::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use crate::actor::system::ActorSystem;
 use crate::dispatch::sysmsg::SystemMessage;
@@ -22,7 +22,7 @@ use std::time::Duration;
 struct Worker(Log, Arc<Mutex<()>>);
 
 impl Actor for Worker {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let text = *msg.downcast_ref::<&str>().unwrap();
         if text == "block" {
             self.0.lock().unwrap().push("entered".into());
@@ -30,7 +30,7 @@ impl Actor for Worker {
             self.0.lock().unwrap().retain(|entry| entry != "entered");
         }
         self.0.lock().unwrap().push(format!("r:{text}"));
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -145,11 +145,12 @@ struct Shared {
 struct Holder(Shared);
 
 impl Actor for Holder {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         let shared = self.0.clone();
         let props = Props::new(move || Fragile(shared.clone()));
         let parent = ctx.actor_of_named(props, "p").unwrap();
         self.0.born.send(parent).unwrap();
+        Ok(())
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let shared = self.0.clone();
@@ -162,8 +163,8 @@ impl Actor for Holder {
         })
         .into()
     }
-    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
-        false
+    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
+        Ok(Handled::No)
     }
 }
 
@@ -171,11 +172,12 @@ impl Actor for Holder {
 struct Fragile(Shared);
 
 impl Actor for Fragile {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         for name in ["c", "d"] {
             let child = ctx.actor_of_named(Props::new(|| Silent), name).unwrap();
             self.0.born.send(child).unwrap();
         }
+        Ok(())
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         if self.0.fail_next.swap(false, SeqCst) {
@@ -183,21 +185,21 @@ impl Actor for Fragile {
         }
         SupervisorStrategy::default()
     }
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let text = *msg.downcast_ref::<&str>().unwrap();
         if text == "boom" {
             throw(Throwable::illegal_state("boom"));
         }
         self.0.log.lock().unwrap().push(format!("r:{text}"));
-        true
+        Ok(Handled::Yes)
     }
 }
 
 struct Silent;
 
 impl Actor for Silent {
-    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
-        false
+    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
+        Ok(Handled::No)
     }
 }
 
@@ -205,7 +207,7 @@ impl Actor for Silent {
 struct Errors(Log);
 
 impl Actor for Errors {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(error) = msg.downcast_ref::<ErrorEvent>()
             && error.log_source == "pekko://mbx/user/s/p"
         {
@@ -213,7 +215,7 @@ impl Actor for Errors {
             let line = format!("{}|{message}", class_of(error.cause.as_ref()));
             self.0.lock().unwrap().push(line);
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 

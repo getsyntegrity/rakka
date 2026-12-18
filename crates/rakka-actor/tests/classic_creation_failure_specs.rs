@@ -18,7 +18,7 @@ use std::time::Duration;
 
 use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use rakka_actor::event::{Channel, ErrorEvent};
 
@@ -51,12 +51,13 @@ impl Actor for Supervisor {
         })
         .into()
     }
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         self.made = Some(ctx.actor_of_named(self.child.clone(), "child").unwrap());
+        Ok(())
     }
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         ctx.forward(self.made.as_ref().unwrap(), msg.clone());
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -88,7 +89,7 @@ impl Child {
 }
 
 impl Actor for Child {
-    fn pre_start(&mut self, _: &mut ActorContext) {
+    fn pre_start(&mut self, _: &mut ActorContext) -> Result<(), Failure> {
         self.out
             .send(format!("preStart {}", self.generation))
             .unwrap();
@@ -98,10 +99,11 @@ impl Actor for Child {
                 Some("test exception"),
             ));
         }
+        Ok(())
     }
-    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
         self.out.send("pong".to_owned()).unwrap();
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -141,21 +143,21 @@ fn a_custom_restart_of_a_failed_creation_gives_a_working_second_child() {
 
 struct Errors(Sender<(String, Option<String>)>);
 impl Actor for Errors {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(error) = msg.downcast_ref::<ErrorEvent>() {
             let text = jvm_view::cause(error).message().map(str::to_owned);
             self.0
                 .send((jvm_view::cause(error).class().to_owned(), text))
                 .unwrap();
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
 struct Unmade;
 impl Actor for Unmade {
-    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
-        true
+    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
+        Ok(Handled::Yes)
     }
 }
 

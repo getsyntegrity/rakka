@@ -9,41 +9,43 @@ use std::time::Duration;
 
 use rakka_actor::actor::failure::{Failure, FailureKind};
 use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use rakka_actor::actor::system::ActorSystem;
 use rakka_actor::event::{Activity, Channel, ErrorEvent};
 
 struct Errors(Sender<ErrorEvent>);
 impl Actor for Errors {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let _ = self
             .0
             .send(msg.downcast_ref::<ErrorEvent>().unwrap().clone());
-        true
+        Ok(Handled::Yes)
     }
 }
 
 /// Fails its first `pre_start`, and every message it gets.
 struct Child(Arc<AtomicBool>);
 impl Actor for Child {
-    fn pre_start(&mut self, _: &mut ActorContext) {
+    fn pre_start(&mut self, _: &mut ActorContext) -> Result<(), Failure> {
         if !self.0.swap(true, Ordering::SeqCst) {
             throw(Throwable::illegal_state("first start"));
         }
+        Ok(())
     }
-    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
         throw(Throwable::illegal_state("message"));
     }
 }
 
 struct Boss(Directive);
 impl Actor for Boss {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         let started = Arc::new(AtomicBool::new(false));
         let child = Props::new(move || Child(started.clone()));
         let child = ctx.actor_of_named(child, "child").unwrap();
         child.tell("go", None);
+        Ok(())
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let directive = self.0;

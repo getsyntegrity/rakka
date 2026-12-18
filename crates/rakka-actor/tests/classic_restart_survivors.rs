@@ -15,7 +15,7 @@ use std::sync::{Arc, Mutex};
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::{Failure, FailureKind, InitializationPhase};
 use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Kill, Props};
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Kill, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 
 type Log = Arc<Mutex<Vec<String>>>;
@@ -64,11 +64,12 @@ impl Keeper {
 }
 
 impl Actor for Keeper {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         if self.spawn_in_pre_start {
             let late = Keeper::new("late", &self.log);
             ctx.actor_of(late.props()).unwrap();
         }
+        Ok(())
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let answer = self.on_post_restart_failure;
@@ -84,20 +85,26 @@ impl Actor for Keeper {
         })
         .into()
     }
-    fn pre_restart(&mut self, ctx: &mut ActorContext, cause: &Failure, _: Option<&AnyMessage>) {
+    fn pre_restart(
+        &mut self,
+        ctx: &mut ActorContext,
+        cause: &Failure,
+        _: Option<&AnyMessage>,
+    ) -> Result<(), Failure> {
         if self.stops_children {
             ctx.children().iter().for_each(|child| ctx.stop(child));
         }
         self.record(format_args!("pre-restart {}", Jvm::of(cause)));
+        Ok(())
     }
-    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Failure) {
+    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Failure) -> Result<(), Failure> {
         self.record("post-restart");
         if self.fail_first_post_restart.swap(false, Ordering::SeqCst) {
             throw(Throwable::illegal_state("post-restart"));
         }
-        self.pre_start(ctx);
+        self.pre_start(ctx)
     }
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(child) = msg.downcast_ref::<Keeper>() {
             let spawned = ctx.actor_of(child.props()).unwrap();
             self.children.lock().unwrap().push(spawned);
@@ -110,7 +117,7 @@ impl Actor for Keeper {
                 drop(self.gate.lock().unwrap());
             }
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 

@@ -8,7 +8,7 @@ use crate::actor::cell::ActorCell;
 use crate::actor::failure::Failure;
 use crate::actor::fault::{Throwable, throw};
 use crate::actor::pekko_names_tests::{class_of, published};
-use crate::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use crate::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use crate::actor::system::{ActorSystem, Settings};
 use crate::dispatch::dispatcher::{Executor, Rejected, ThreadPool};
 use crate::event::{Activity, Channel, ErrorEvent};
@@ -56,7 +56,7 @@ struct Script {
 struct RsParent(Script);
 
 impl Actor for RsParent {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         for name in ["a", "b"] {
             let log = self.0.log.clone();
             let props = Props::new(move || RsChild(name, log.clone()));
@@ -65,34 +65,44 @@ impl Actor for RsParent {
                 *self.0.first_child.lock().unwrap() = Some(child);
             }
         }
+        Ok(())
     }
-    fn pre_restart(&mut self, _: &mut ActorContext, _: &Failure, _: Option<&AnyMessage>) {}
-    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Failure) {
+    fn pre_restart(
+        &mut self,
+        _: &mut ActorContext,
+        _: &Failure,
+        _: Option<&AnyMessage>,
+    ) -> Result<(), Failure> {
+        Ok(())
+    }
+    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Failure) -> Result<(), Failure> {
         let a = ctx.child("a").unwrap();
         wait_until("a suspended and idle", || {
             a.mailbox_view().contains("scheduled=false suspendCount=1 ") && !a.has_system_messages()
         });
         self.0.log.lock().unwrap().push("p:restarted".into());
         *self.0.armed.lock().unwrap() = self.0.thrower.lock().unwrap().take();
+        Ok(())
     }
-    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         match msg.downcast_ref::<&str>() {
             Some(&"boom") => throw(Throwable::illegal_state("boom")),
             Some(&"ping") => self.0.log.lock().unwrap().push("p:pong".into()),
             _ => {}
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
 struct RsChild(&'static str, Log);
 
 impl Actor for RsChild {
-    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) {
+    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) -> Result<(), Failure> {
         self.1.lock().unwrap().push(format!("{}:restarted", self.0));
+        Ok(())
     }
-    fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> bool {
-        false
+    fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> Result<Handled, Failure> {
+        Ok(Handled::No)
     }
 }
 
@@ -100,7 +110,7 @@ impl Actor for RsChild {
 struct RsErrors(Log);
 
 impl Actor for RsErrors {
-    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(error) = msg.downcast_ref::<ErrorEvent>() {
             let log_class = error.log_class.rsplit(['.', ':']).next().unwrap();
             let mut message = published(error);
@@ -113,7 +123,7 @@ impl Actor for RsErrors {
                 class_of(error.cause.as_ref())
             ));
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 

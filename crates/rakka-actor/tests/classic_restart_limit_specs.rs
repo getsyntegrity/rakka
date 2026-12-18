@@ -13,7 +13,7 @@ use std::time::Duration;
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use rakka_actor::dispatch::Terminated;
 
@@ -39,20 +39,29 @@ impl Employee {
 }
 
 impl Actor for Employee {
-    fn pre_restart(&mut self, _: &mut ActorContext, _: &Failure, _: Option<&AnyMessage>) {}
-    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) {
+    fn pre_restart(
+        &mut self,
+        _: &mut ActorContext,
+        _: &Failure,
+        _: Option<&AnyMessage>,
+    ) -> Result<(), Failure> {
+        Ok(())
+    }
+    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) -> Result<(), Failure> {
         self.report("postRestart");
+        Ok(())
     }
-    fn post_stop(&mut self, _: &mut ActorContext) {
+    fn post_stop(&mut self, _: &mut ActorContext) -> Result<(), Failure> {
         self.report("postStop");
+        Ok(())
     }
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         match msg.downcast_ref::<&str>() {
             Some(&"die") => throw(Throwable::new("java.lang.RuntimeException", Some("Die"))),
             Some(&"ping") => self.report("pong"),
-            _ => return false,
+            _ => return Ok(Handled::No),
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -63,18 +72,20 @@ impl Actor for Boss {
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         self.0.clone()
     }
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         let employee = Employee(self.1.clone());
         let child = ctx.actor_of(Props::new(move || employee.clone())).unwrap();
         ctx.watch(&child);
         self.2.send(child).unwrap();
+        Ok(())
     }
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let terminated = msg.is::<Terminated>();
-        if terminated {
-            self.1.send("terminated".to_owned()).unwrap();
+        if !terminated {
+            return Ok(Handled::No);
         }
-        terminated
+        self.1.send("terminated".to_owned()).unwrap();
+        Ok(Handled::Yes)
     }
 }
 

@@ -4,7 +4,8 @@
 use std::sync::Arc;
 
 use super::{DebugEvent, EventStream, UnhandledMessage};
-use crate::actor::props::{Actor, ActorContext, AnyMessage};
+use crate::actor::failure::Failure;
+use crate::actor::props::{Actor, ActorContext, AnyMessage, Handled};
 
 /// The name Pekko gives it under `/system`.
 pub(crate) const UNHANDLED_FORWARDER_NAME: &str = "UnhandledMessageForwarder";
@@ -13,9 +14,9 @@ pub(crate) const UNHANDLED_FORWARDER_NAME: &str = "UnhandledMessageForwarder";
 pub(crate) struct UnhandledForwarder(pub(crate) Arc<EventStream>);
 
 impl Actor for UnhandledForwarder {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(unhandled) = msg.downcast_ref::<UnhandledMessage>() else {
-            return false;
+            return Ok(Handled::No);
         };
         let (sender, recipient) = (&unhandled.sender, &unhandled.recipient);
         let text = message_text(&unhandled.message);
@@ -25,7 +26,7 @@ impl Actor for UnhandledForwarder {
             log_class: recipient.0.java_class().to_owned(),
             message: format!("unhandled message from {sender}: {text}"),
         });
-        true
+        Ok(Handled::Yes)
     }
 }
 

@@ -15,7 +15,7 @@ use std::time::Duration;
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::supervision::{AllForOneStrategy, Directive, SupervisorStrategy};
 
 type Log = Arc<Mutex<Vec<String>>>;
@@ -27,13 +27,20 @@ struct Kid {
 }
 
 impl Actor for Kid {
-    fn pre_start(&mut self, _c: &mut ActorContext) {
+    fn pre_start(&mut self, _c: &mut ActorContext) -> Result<(), Failure> {
         self.log.lock().unwrap().push("pre-start".into());
+        Ok(())
     }
-    fn post_stop(&mut self, _c: &mut ActorContext) {
+    fn post_stop(&mut self, _c: &mut ActorContext) -> Result<(), Failure> {
         self.log.lock().unwrap().push("post-stop".into());
+        Ok(())
     }
-    fn pre_restart(&mut self, c: &mut ActorContext, reason: &Failure, m: Option<&AnyMessage>) {
+    fn pre_restart(
+        &mut self,
+        c: &mut ActorContext,
+        reason: &Failure,
+        m: Option<&AnyMessage>,
+    ) -> Result<(), Failure> {
         let msg = m
             .and_then(|m| m.downcast_ref::<String>().cloned())
             .unwrap_or_else(|| "None".into());
@@ -44,22 +51,22 @@ impl Actor for Kid {
         for k in c.children() {
             c.stop(&k);
         }
-        self.post_stop(c);
+        self.post_stop(c)
     }
-    fn post_restart(&mut self, c: &mut ActorContext, _r: &Failure) {
+    fn post_restart(&mut self, c: &mut ActorContext, _r: &Failure) -> Result<(), Failure> {
         self.log.lock().unwrap().push("post-restart".into());
-        self.pre_start(c);
+        self.pre_start(c)
     }
-    fn receive(&mut self, _c: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _c: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(m) = msg.downcast_ref::<String>() else {
-            return false;
+            return Ok(Handled::No);
         };
         self.seen += 1;
         self.log.lock().unwrap().push(format!("{m}#{}", self.seen));
         if matches!(m.as_str(), "bres" | "brst" | "bstp" | "other") {
             throw(Throwable::illegal_state(m));
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -71,7 +78,7 @@ struct Sup {
 }
 
 impl Actor for Sup {
-    fn pre_start(&mut self, c: &mut ActorContext) {
+    fn pre_start(&mut self, c: &mut ActorContext) -> Result<(), Failure> {
         for (i, name) in ["c1", "c2"].into_iter().enumerate() {
             let log = self.logs[i].clone();
             let kid = c
@@ -85,6 +92,7 @@ impl Actor for Sup {
                 .unwrap();
             self.refs.lock().unwrap().push(kid);
         }
+        Ok(())
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         AllForOneStrategy::new(self.max, |e: &Failure| match Jvm::of(e).message() {

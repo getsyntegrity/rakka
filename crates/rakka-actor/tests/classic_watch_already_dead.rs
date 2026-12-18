@@ -9,7 +9,8 @@ use common::{RunningSystem, settle_for_absence, snapshot_of, wait_until};
 use std::sync::{Arc, Mutex};
 
 use rakka_actor::actor::ActorRef;
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, PoisonPill, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, PoisonPill, Props};
 use rakka_actor::dispatch::Terminated;
 
 type Log = Arc<Mutex<Vec<ActorRef>>>;
@@ -17,8 +18,8 @@ type Log = Arc<Mutex<Vec<ActorRef>>>;
 struct Empty;
 
 impl Actor for Empty {
-    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
-        false
+    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
+        Ok(Handled::No)
     }
 }
 
@@ -29,17 +30,18 @@ struct StartsWatching {
 }
 
 impl Actor for StartsWatching {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         ctx.watch(&self.terminal);
+        Ok(())
     }
 
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(terminated) = msg.downcast_ref::<Terminated>() else {
-            return false;
+            return Ok(Handled::No);
         };
         let actor = terminated.actor.clone();
         self.terminated.lock().unwrap().push(actor);
-        true
+        Ok(Handled::Yes)
     }
 }
 

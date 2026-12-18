@@ -16,7 +16,7 @@ use std::time::Duration;
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::supervision::{
     Directive, OneForOneStrategy, SupervisorStrategy, default_decider,
 };
@@ -53,24 +53,26 @@ struct Child {
     seen: Sender<String>,
 }
 impl Actor for Child {
-    fn pre_start(&mut self, _: &mut ActorContext) {
+    fn pre_start(&mut self, _: &mut ActorContext) -> Result<(), Failure> {
         if self.at == At::PreStart {
             throw(self.thrown.clone());
         }
+        Ok(())
     }
-    fn post_stop(&mut self, _: &mut ActorContext) {
+    fn post_stop(&mut self, _: &mut ActorContext) -> Result<(), Failure> {
         self.seen.send("post-stop".to_owned()).unwrap();
         if self.at == At::PostStop {
             throw(self.thrown.clone());
         }
+        Ok(())
     }
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let text = *msg.downcast_ref::<&str>().unwrap();
         self.seen.send(format!("received {text}")).unwrap();
         if text == "boom" && self.at == At::Receive {
             throw(self.thrown.clone());
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -83,10 +85,11 @@ struct Parent {
     decide: fn(&Failure) -> Directive,
 }
 impl Actor for Parent {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         let child = ctx.actor_of(self.child.clone()).unwrap();
         ctx.watch(&child);
         self.born.send(child).unwrap();
+        Ok(())
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let (decided, decide) = (self.decided.clone(), self.decide);
@@ -96,11 +99,11 @@ impl Actor for Parent {
         })
         .into()
     }
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if msg.is::<Terminated>() {
             self.seen.send("terminated".to_owned()).unwrap();
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -258,12 +261,12 @@ fn an_interrupted_creation_is_not_made_again_by_resume_or_restart() {
 
 struct Errors(Sender<(Jvm, Option<String>)>);
 impl Actor for Errors {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(error) = msg.downcast_ref::<ErrorEvent>() {
             let report = (jvm_view::cause(error), jvm_view::message(error));
             self.0.send(report).unwrap();
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 

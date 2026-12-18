@@ -13,8 +13,9 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, Mutex};
 
 use rakka_actor::actor::ActorRef;
+use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::system::{ActorSystem, Settings};
 use rakka_actor::actor::{Deploy, RouterConfig, Scope};
 use rakka_actor::config::Config;
@@ -73,11 +74,11 @@ impl MessageQueue for Fails {
 
 struct Echo(Log);
 impl Actor for Echo {
-    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(text) = msg.downcast_ref::<String>() {
             self.0.lock().unwrap().push(text.clone());
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -91,15 +92,15 @@ struct Requiring;
 #[rustfmt::skip]
 impl Actor for Requiring {
     fn required_message_queue() -> Option<MessageQueueSemantics> { Some(MessageQueueSemantics::UNBOUNDED) }
-    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool { true }
+    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> { Ok(Handled::Yes) }
 }
 
 /// Creates `kid` with the props it is sent and logs the outcome and its children, then reuses the name.
 struct Parent(Log);
 impl Actor for Parent {
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(props) = msg.downcast_ref::<Props>() else {
-            return false;
+            return Ok(Handled::No);
         };
         let outcome = match ctx.actor_of_named(props.clone(), "kid") {
             Ok(_) => "created".to_owned(),
@@ -110,7 +111,7 @@ impl Actor for Parent {
         let mut log = self.0.lock().unwrap();
         log.push(outcome);
         log.push(format!("children={children} reused={}", reused.is_ok()));
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -193,7 +194,7 @@ fn props_with_a_panicking_drop() -> Props {
 /// Creates `kid` with props of its own, so that the failed creation holds their last clone.
 struct SoleOwner(Log);
 impl Actor for SoleOwner {
-    fn receive(&mut self, ctx: &mut ActorContext, _: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
         let props = props_with_a_panicking_drop();
         let outcome = match ctx.actor_of_named(props, "kid") {
             Ok(_) => "created".to_owned(),
@@ -203,7 +204,7 @@ impl Actor for SoleOwner {
         let reused = ctx.actor_of_named(echo(&self.0), "kid").is_ok();
         let report = format!("{outcome} children={children} reused={reused}");
         self.0.lock().unwrap().push(report);
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -232,11 +233,11 @@ impl MailboxType for OverriddenMailbox {
 /// Creates `kid` with a mailbox type of its own that only these props hold.
 struct DeployedOver(Log);
 impl Actor for DeployedOver {
-    fn receive(&mut self, ctx: &mut ActorContext, _: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
         let props = echo(&self.0).with_mailbox(OverriddenMailbox(Bomb));
         let kid = ctx.actor_of_named(props, "kid").unwrap();
         kid.tell("through the deployed mailbox".to_owned(), None);
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -281,7 +282,7 @@ fn a_default_mailbox_that_panics_makes_the_system_creation_throw_a_throwable() {
 
 struct Errors(Log);
 impl Actor for Errors {
-    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(error) = msg.downcast_ref::<ErrorEvent>() {
             let message = jvm_view::message(error).unwrap_or_else(|| "null".to_owned());
             let seen = format!(
@@ -291,7 +292,7 @@ impl Actor for Errors {
             );
             self.0.lock().unwrap().push(seen);
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 

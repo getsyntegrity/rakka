@@ -19,7 +19,7 @@ use std::sync::{Arc, Mutex, Weak};
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, PoisonPill, Props};
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, PoisonPill, Props};
 use rakka_actor::actor::supervision::{
     Directive, OneForOneStrategy, SupervisorStrategy, default_decider,
 };
@@ -80,15 +80,15 @@ impl MailboxType for RefusingMailbox {
 
 struct Ignores;
 impl Actor for Ignores {
-    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
-        true
+    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
+        Ok(Handled::Yes)
     }
 }
 
 /// Opens the gate when its count of children of "p" ("a", or "a" and "b") are gone, and logs the end of "p".
 struct Watcher(Log, Arc<Gate>, usize);
 impl Actor for Watcher {
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(watched) = msg.downcast_ref::<ActorRef>() {
             ctx.watch(watched);
             note(&self.0, format!("watching {}", watched.path().name()));
@@ -102,7 +102,7 @@ impl Actor for Watcher {
                 note(&self.0, "p terminated");
             }
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -137,19 +137,21 @@ struct Variant {
 
 struct Child(Log);
 impl Actor for Child {
-    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Failure) {
+    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Failure) -> Result<(), Failure> {
         let name = ctx.self_ref().path().name().to_owned();
         note(&self.0, format!("restarted {name}"));
+        Ok(())
     }
-    fn post_stop(&mut self, ctx: &mut ActorContext) {
+    fn post_stop(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         let name = ctx.self_ref().path().name().to_owned();
         note(&self.0, format!("post-stop {name}"));
+        Ok(())
     }
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if msg.downcast_ref::<&str>() == Some(&"fail") {
             throw(Throwable::illegal_state("child"));
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -164,7 +166,7 @@ struct Failing {
     a: Option<ActorRef>,
 }
 impl Actor for Failing {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         for name in ["a", "b"] {
             let log = self.log.clone();
             let alive = Arc::new(());
@@ -187,9 +189,10 @@ impl Actor for Failing {
             }
         }
         self.watcher.tell(ctx.self_ref(), None);
+        Ok(())
     }
     /// `post-stop-children` and `post-stop-spawn` of the recorded case.
-    fn post_stop(&mut self, ctx: &mut ActorContext) {
+    fn post_stop(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         note(&self.log, "post-stop p");
         let mut names: Vec<String> = ctx
             .children()
@@ -201,6 +204,7 @@ impl Actor for Failing {
         let late = ctx.actor_of_named(Props::new(|| Ignores), "late");
         let outcome = late.map(|_| "created").map_err(|e| e.to_string());
         note(&self.log, format!("post-stop p spawns: {outcome:?}"));
+        Ok(())
     }
     /// When "escalated", the decider stops "a", waits until it is gone and escalates the failure of "b".
     fn supervisor_strategy(&self) -> SupervisorStrategy {
@@ -215,12 +219,12 @@ impl Actor for Failing {
         })
         .into()
     }
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let command = *msg.downcast_ref::<&str>().unwrap();
         if command == "fail b" {
             let b = ctx.children().into_iter().find(|c| c.path().name() == "b");
             b.unwrap().tell("fail", None);
-            return true;
+            return Ok(Handled::Yes);
         }
         if command == "boom" {
             for child in ctx.children() {
@@ -232,15 +236,16 @@ impl Actor for Failing {
             throw(self.thrown.clone());
         }
         note(&self.log, "received after the failure");
-        true
+        Ok(Handled::Yes)
     }
 }
 
 /// The parent of "p": it logs every cause its decider is asked about.
 struct Guardian(Props, Log);
 impl Actor for Guardian {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         ctx.actor_of_named(self.0.clone(), "p").unwrap();
+        Ok(())
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let log = self.1.clone();
@@ -250,17 +255,17 @@ impl Actor for Guardian {
         })
         .into()
     }
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         for p in ctx.children() {
             p.tell_any(msg.clone(), None);
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
 struct Errors(Log);
 impl Actor for Errors {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let error = msg.downcast_ref::<ErrorEvent>().unwrap();
         let message = jvm_view::message(error);
         let message = message.as_deref().unwrap_or("null");
@@ -270,7 +275,7 @@ impl Actor for Errors {
             &self.0,
             format!("{source}|{}|{message}", jvm_view::cause(error)),
         );
-        true
+        Ok(Handled::Yes)
     }
 }
 

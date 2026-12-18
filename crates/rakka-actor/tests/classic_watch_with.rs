@@ -9,7 +9,8 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, Mutex};
 
 use rakka_actor::actor::ActorRef;
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, PoisonPill, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, PoisonPill, Props};
 
 #[derive(PartialEq)]
 struct Fragile(&'static str, bool);
@@ -25,7 +26,7 @@ type Log = Arc<Mutex<Vec<String>>>;
 struct Watcher(ActorRef, Log, Arc<Gate>);
 
 impl Actor for Watcher {
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let command = msg.downcast_ref::<&str>().copied();
         let mut register = |name, armed| ctx.watch_with(&self.0, Fragile(name, armed));
         let seen = match command {
@@ -50,7 +51,7 @@ impl Actor for Watcher {
         if let Some(seen) = seen {
             self.1.lock().unwrap().push(seen.to_owned());
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 

@@ -15,7 +15,7 @@ use std::time::Duration;
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::Throwable;
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Kill, Props};
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Kill, Props};
 use rakka_actor::actor::supervision::{OneForOneStrategy, SupervisorStrategy, default_decider};
 use rakka_actor::dispatch::Terminated;
 
@@ -48,12 +48,12 @@ impl Actor for Supervisor {
         })
         .into()
     }
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(Spawn(props, born)) = msg.downcast_ref::<Spawn>() else {
-            return false;
+            return Ok(Handled::No);
         };
         born.send(ctx.actor_of(props.clone()).unwrap()).unwrap();
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -64,17 +64,18 @@ struct Watcher {
     report: Option<Sender<Seen>>,
 }
 impl Actor for Watcher {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         ctx.watch(&self.subject);
         self.watching.send(()).unwrap();
+        Ok(())
     }
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         match (&self.report, msg.downcast_ref::<Terminated>()) {
             (Some(report), Some(t)) => {
                 report.send(Seen::Terminated(t.actor.clone())).unwrap();
-                true
+                Ok(Handled::Yes)
             }
-            _ => false,
+            _ => Ok(Handled::No),
         }
     }
 }

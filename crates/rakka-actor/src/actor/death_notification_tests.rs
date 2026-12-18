@@ -9,6 +9,8 @@
 
 use super::*;
 use crate::actor::Address;
+use crate::actor::failure::Failure;
+use crate::actor::props::Handled;
 use crate::actor::system::ActorSystem;
 use std::sync::atomic::AtomicBool;
 use std::time::Duration;
@@ -72,8 +74,8 @@ fn watcher(name: &str) -> (Arc<Watcher>, ActorRef) {
 fn unstarted_cell(system: &ActorSystem, parent: ActorRef) -> Arc<ActorCell> {
     struct Idle;
     impl Actor for Idle {
-        fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
-            false
+        fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
+            Ok(Handled::No)
         }
     }
     let path = parent.path().new_child("subject", 2);

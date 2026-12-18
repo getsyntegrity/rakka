@@ -12,7 +12,8 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Kill, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Kill, Props};
 use rakka_actor::dispatch::Terminated;
 use rakka_actor::event::{Channel, ErrorEvent, UnhandledMessage};
 
@@ -79,12 +80,12 @@ struct Spawn(Props, Sender<ActorRef>);
 
 struct Supervisor;
 impl Actor for Supervisor {
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(Spawn(props, born)) = msg.downcast_ref::<Spawn>() else {
-            return false;
+            return Ok(Handled::No);
         };
         born.send(ctx.actor_of(props.clone()).unwrap()).unwrap();
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -96,13 +97,14 @@ struct Watcher {
     report: Option<Sender<String>>,
 }
 impl Actor for Watcher {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         ctx.watch(&self.subject);
         self.watching.send(()).unwrap();
+        Ok(())
     }
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(report) = &self.report else {
-            return false;
+            return Ok(Handled::No);
         };
         let line = if let Some(t) = msg.downcast_ref::<Terminated>() {
             format!("terminated {:?}", t.actor)
@@ -118,10 +120,10 @@ impl Actor for Watcher {
             );
             format!("{source} | {class}: {message}")
         } else {
-            return false;
+            return Ok(Handled::No);
         };
         report.send(line).unwrap();
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -178,9 +180,9 @@ fn a_monitor_that_does_not_handle_terminated_fails_with_a_death_pact_and_stops()
 
 struct Unhandled(Sender<String>);
 impl Actor for Unhandled {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(u) = msg.downcast_ref::<UnhandledMessage>() else {
-            return false;
+            return Ok(Handled::No);
         };
         let message = u.message.downcast_ref::<&str>().expect("a text");
         // the line `TestEventListener` logs, which the spec filters on
@@ -188,7 +190,7 @@ impl Actor for Unhandled {
         self.0
             .send(format!("{} | {line}", u.recipient.path()))
             .unwrap();
-        true
+        Ok(Handled::Yes)
     }
 }
 

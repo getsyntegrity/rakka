@@ -15,15 +15,18 @@ use std::time::Duration;
 
 use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props, default_pre_restart};
+use rakka_actor::actor::props::{
+    Actor, ActorContext, AnyMessage, Handled, Props, default_pre_restart,
+};
 use rakka_actor::event::{Channel, ErrorEvent};
 
 /// Reports its `post_stop`.
 struct Brief(Sender<String>);
 
 impl Actor for Brief {
-    fn post_stop(&mut self, _: &mut ActorContext) {
+    fn post_stop(&mut self, _: &mut ActorContext) -> Result<(), Failure> {
         self.0.send("child post-stop".to_owned()).unwrap();
+        Ok(())
     }
 }
 
@@ -31,16 +34,22 @@ impl Actor for Brief {
 struct Failing(Sender<String>);
 
 impl Actor for Failing {
-    fn pre_restart(&mut self, ctx: &mut ActorContext, r: &Failure, m: Option<&AnyMessage>) {
+    fn pre_restart(
+        &mut self,
+        ctx: &mut ActorContext,
+        r: &Failure,
+        m: Option<&AnyMessage>,
+    ) -> Result<(), Failure> {
         let log = self.0.clone();
         let child = Props::new(move || Brief(log.clone()));
         ctx.actor_of_named(child, "x").unwrap();
-        default_pre_restart(self, ctx, r, m);
+        default_pre_restart(self, ctx, r, m)
     }
-    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) {
+    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) -> Result<(), Failure> {
         self.0.send("restarted".to_owned()).unwrap();
+        Ok(())
     }
-    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
         throw(Throwable::illegal_state("boom"));
     }
 }
@@ -48,14 +57,14 @@ impl Actor for Failing {
 struct Errors(Sender<String>);
 
 impl Actor for Errors {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(error) = msg.downcast_ref::<ErrorEvent>() else {
-            return false;
+            return Ok(Handled::No);
         };
         self.0
             .send(jvm_view::message(error).clone().unwrap())
             .unwrap();
-        true
+        Ok(Handled::Yes)
     }
 }
 

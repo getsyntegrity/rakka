@@ -10,7 +10,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::event::{Channel, DeadLetter};
 
 const WAIT: Duration = Duration::from_secs(10);
@@ -19,11 +20,11 @@ const WAIT: Duration = Duration::from_secs(10);
 struct Held(Sender<()>, Arc<Mutex<Receiver<()>>>);
 
 impl Actor for Held {
-    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
         self.0.send(()).unwrap();
         let released = self.1.lock().unwrap().recv_timeout(WAIT);
         released.expect("released by the test");
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -36,16 +37,17 @@ struct Parent {
 }
 
 impl Actor for Parent {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         let child = ctx.actor_of(self.child.clone()).unwrap();
         self.running = Some(child.clone());
         self.created.send(child).unwrap();
+        Ok(())
     }
 
-    fn receive(&mut self, ctx: &mut ActorContext, _: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
         ctx.stop(self.running.as_ref().expect("created in pre_start"));
         self.stop_queued.send(()).unwrap();
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -54,22 +56,22 @@ type Log = Arc<Mutex<Vec<(String, ActorRef, ActorRef)>>>;
 struct RecordsDeadLetters(Log);
 
 impl Actor for RecordsDeadLetters {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(dead) = msg.downcast_ref::<DeadLetter>() else {
-            return false;
+            return Ok(Handled::No);
         };
         let text = dead.message.downcast_ref::<&str>().unwrap().to_string();
         let entry = (text, dead.sender.clone(), dead.recipient.clone());
         self.0.lock().unwrap().push(entry);
-        true
+        Ok(Handled::Yes)
     }
 }
 
 struct Idle;
 
 impl Actor for Idle {
-    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
-        true
+    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
+        Ok(Handled::Yes)
     }
 }
 

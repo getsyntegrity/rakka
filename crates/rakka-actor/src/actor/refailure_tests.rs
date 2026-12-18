@@ -7,6 +7,7 @@ use crate::actor::async_creation_tests::wait_until;
 use crate::actor::cell::FailedInfo;
 use crate::actor::failure::Failure;
 use crate::actor::fault::{Throwable, throw};
+use crate::actor::props::Handled;
 use crate::actor::props::{Actor, ActorContext, AnyMessage, Props};
 use crate::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use crate::actor::system::ActorSystem;
@@ -26,11 +27,12 @@ struct Records {
 struct Node(&'static str, Directive, Vec<Node>, Records);
 
 impl Actor for Node {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         self.3.born.lock().unwrap().push((self.0, ctx.self_ref()));
         for child in self.2.clone() {
             ctx.actor_of(Props::new(move || child.clone())).unwrap();
         }
+        Ok(())
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let (records, answer) = (self.3.clone(), self.1);
@@ -43,11 +45,17 @@ impl Actor for Node {
         })
         .into()
     }
-    fn pre_restart(&mut self, _: &mut ActorContext, _: &Failure, msg: Option<&AnyMessage>) {
+    fn pre_restart(
+        &mut self,
+        _: &mut ActorContext,
+        _: &Failure,
+        msg: Option<&AnyMessage>,
+    ) -> Result<(), Failure> {
         let text = msg.and_then(|msg| msg.downcast_ref::<&str>().copied());
         self.3.restarted_with.lock().unwrap().extend(text);
+        Ok(())
     }
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let text = msg.downcast_ref::<&str>().unwrap();
         throw(Throwable::illegal_state(text));
     }

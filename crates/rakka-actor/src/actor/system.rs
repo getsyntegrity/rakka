@@ -11,7 +11,9 @@ use std::time::Duration;
 
 use crate::actor::actor_ref::{ActorRef, InternalActorRef};
 use crate::actor::cell::{ActorCell, DEFAULT_DISPATCHER_ID, LocalActorRef};
-use crate::actor::props::{Actor, ActorContext, ActorIdentity, AnyMessage, Identify, Props};
+use crate::actor::props::{
+    Actor, ActorContext, ActorIdentity, AnyMessage, Handled, Identify, Props,
+};
 use crate::actor::scheduler::{ParkWaiter, Scheduler, TimerHooks, Waiter};
 use crate::actor::selection::ActorSelection;
 use crate::actor::supervision::{
@@ -494,17 +496,24 @@ impl Actor for Guardian {
         self.strategy.clone()
     }
     /// "guardian MUST NOT lose its children during restart".
-    fn pre_restart(&mut self, _: &mut ActorContext, _: &Failure, _: Option<&AnyMessage>) {}
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn pre_restart(
+        &mut self,
+        _: &mut ActorContext,
+        _: &Failure,
+        _: Option<&AnyMessage>,
+    ) -> Result<(), Failure> {
+        Ok(())
+    }
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if msg.is::<Terminated>() {
             let me = ctx.self_ref();
             ctx.stop(&me);
-            true
+            Ok(Handled::Yes)
         } else if let Some(stop) = msg.downcast_ref::<StopChild>() {
             ctx.stop(&stop.0);
-            true
+            Ok(Handled::Yes)
         } else {
-            false
+            Ok(Handled::No)
         }
     }
 }
@@ -519,20 +528,27 @@ impl Actor for SystemGuardian {
         Some(MessageQueueSemantics::UNBOUNDED)
     }
     /// "guardian MUST NOT lose its children during restart". Its strategy is the default one (`systemGuardianStrategy`).
-    fn pre_restart(&mut self, _: &mut ActorContext, _: &Failure, _: Option<&AnyMessage>) {}
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn pre_restart(
+        &mut self,
+        _: &mut ActorContext,
+        _: &Failure,
+        _: Option<&AnyMessage>,
+    ) -> Result<(), Failure> {
+        Ok(())
+    }
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(t) = msg.downcast_ref::<Terminated>() {
             if t.actor == self.guardian {
                 // no termination hooks registered: time for the system guardian to stop
                 let me = ctx.self_ref();
                 ctx.stop(&me);
             }
-            true
+            Ok(Handled::Yes)
         } else if let Some(stop) = msg.downcast_ref::<StopChild>() {
             ctx.stop(&stop.0);
-            true
+            Ok(Handled::Yes)
         } else {
-            false
+            Ok(Handled::No)
         }
     }
 }

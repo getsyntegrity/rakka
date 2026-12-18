@@ -50,8 +50,16 @@ pub struct ActorIdentity {
     pub actor_ref: Option<ActorRef>,
 }
 
-/// `org.apache.pekko.actor.Actor`. Hooks default to no-ops; `receive` returns whether the message was
-/// handled (`false` is Pekko's `unhandled`, which publishes an `UnhandledMessage` on the event stream).
+/// Whether a behavior handled its message. `No` is Pekko's `unhandled`, which publishes an `UnhandledMessage` on the event stream.
+#[must_use]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Handled {
+    Yes,
+    No,
+}
+
+/// `org.apache.pekko.actor.Actor`. Hooks default to no-ops. What a hook or `receive` returns as an error is the failure of the actor and goes
+/// to its supervisor; `?` takes any error.
 pub trait Actor: ActorAsAny + Send {
     /// `getClass.getName` of the running instance, as the runtime reports it in `logClass`. A JVM class name has no Rust
     /// equivalent: the default is the type path of the implementor.
@@ -71,9 +79,13 @@ pub trait Actor: ActorAsAny + Send {
         None
     }
     /// Called before the first message and after the actor is created (`preStart`); on a restart `post_restart` calls it by default.
-    fn pre_start(&mut self, _ctx: &mut ActorContext) {}
+    fn pre_start(&mut self, _ctx: &mut ActorContext) -> Result<(), Failure> {
+        Ok(())
+    }
     /// Called when the actor stops, for any reason (`postStop`).
-    fn post_stop(&mut self, _ctx: &mut ActorContext) {}
+    fn post_stop(&mut self, _ctx: &mut ActorContext) -> Result<(), Failure> {
+        Ok(())
+    }
     /// `supervisorStrategy`: how this actor handles the failures of its children.
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         OneForOneStrategy::default_strategy().into()
@@ -85,21 +97,21 @@ pub trait Actor: ActorAsAny + Send {
         ctx: &mut ActorContext,
         reason: &Failure,
         message: Option<&AnyMessage>,
-    ) {
-        default_pre_restart(self, ctx, reason, message);
+    ) -> Result<(), Failure> {
+        default_pre_restart(self, ctx, reason, message)
     }
     /// Called on the new instance after a restart. Default: `pre_start`.
-    fn post_restart(&mut self, ctx: &mut ActorContext, _reason: &Failure) {
-        self.pre_start(ctx);
+    fn post_restart(&mut self, ctx: &mut ActorContext, _reason: &Failure) -> Result<(), Failure> {
+        self.pre_start(ctx)
     }
-    /// Handles one message and returns whether it was handled; `false` is Pekko's `unhandled`, which publishes an `UnhandledMessage`. A panic inside `receive` is the actor's failure and goes to the supervisor.
-    fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> bool {
-        false
+    /// Handles one message. A panic inside `receive` is a failure of the actor too, but never a way to report one.
+    fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> Result<Handled, Failure> {
+        Ok(Handled::No)
     }
     /// `unhandled(message)`: called for a message the current behavior did not handle. Default: [`default_unhandled`]. An
     /// override replaces all of it.
-    fn unhandled(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) {
-        default_unhandled(ctx, msg);
+    fn unhandled(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<(), Failure> {
+        default_unhandled(ctx, msg)
     }
 
     // The `around*` methods are `protected[pekko]` in Pekko: the cell calls them, never the hook itself, so that the
@@ -112,18 +124,18 @@ pub trait Actor: ActorAsAny + Send {
         ctx: &mut ActorContext,
         receive: &CurrentReceive,
         msg: &AnyMessage,
-    ) {
-        default_around_receive(self, ctx, receive, msg);
+    ) -> Result<(), Failure> {
+        default_around_receive(self, ctx, receive, msg)
     }
     /// `aroundPreStart`: `pre_start`.
     #[doc(hidden)]
-    fn around_pre_start(&mut self, ctx: &mut ActorContext) {
-        self.pre_start(ctx);
+    fn around_pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
+        self.pre_start(ctx)
     }
     /// `aroundPostStop`: `post_stop`.
     #[doc(hidden)]
-    fn around_post_stop(&mut self, ctx: &mut ActorContext) {
-        self.post_stop(ctx);
+    fn around_post_stop(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
+        self.post_stop(ctx)
     }
     /// `aroundPreRestart`: `pre_restart`.
     #[doc(hidden)]
@@ -132,13 +144,17 @@ pub trait Actor: ActorAsAny + Send {
         ctx: &mut ActorContext,
         reason: &Failure,
         message: Option<&AnyMessage>,
-    ) {
-        self.pre_restart(ctx, reason, message);
+    ) -> Result<(), Failure> {
+        self.pre_restart(ctx, reason, message)
     }
     /// `aroundPostRestart`: `post_restart`.
     #[doc(hidden)]
-    fn around_post_restart(&mut self, ctx: &mut ActorContext, reason: &Failure) {
-        self.post_restart(ctx, reason);
+    fn around_post_restart(
+        &mut self,
+        ctx: &mut ActorContext,
+        reason: &Failure,
+    ) -> Result<(), Failure> {
+        self.post_restart(ctx, reason)
     }
 }
 
@@ -150,15 +166,16 @@ pub fn default_around_receive<A: Actor + ?Sized>(
     ctx: &mut ActorContext,
     receive: &CurrentReceive,
     msg: &AnyMessage,
-) {
-    if !receive.apply(actor, ctx, msg) {
-        actor.unhandled(ctx, msg);
+) -> Result<(), Failure> {
+    match receive.apply(actor, ctx, msg)? {
+        Handled::Yes => Ok(()),
+        Handled::No => actor.unhandled(ctx, msg),
     }
 }
 
 /// The default [`Actor::unhandled`], for an override to call (`super.unhandled`): a [`Terminated`] fails the actor with
 /// `DeathPactException`; anything else is published as an `UnhandledMessage` on the event stream.
-pub fn default_unhandled(ctx: &mut ActorContext, msg: &AnyMessage) {
+pub fn default_unhandled(ctx: &mut ActorContext, msg: &AnyMessage) -> Result<(), Failure> {
     if let Some(terminated) = msg.downcast_ref::<Terminated>() {
         throw(Throwable::death_pact(terminated.actor.clone()));
     }
@@ -167,6 +184,7 @@ pub fn default_unhandled(ctx: &mut ActorContext, msg: &AnyMessage) {
         sender: ctx.sender(),
         recipient: ctx.self_ref(),
     });
+    Ok(())
 }
 
 /// The default [`Actor::pre_restart`], for an override to call (`super.preRestart`): `unwatch` and `stop` every child, so no termination
@@ -176,12 +194,12 @@ pub fn default_pre_restart<A: Actor + ?Sized>(
     ctx: &mut ActorContext,
     _reason: &Failure,
     _message: Option<&AnyMessage>,
-) {
+) -> Result<(), Failure> {
     for child in ctx.children() {
         ctx.unwatch(&child);
         ctx.stop(&child);
     }
-    actor.post_stop(ctx);
+    actor.post_stop(ctx)
 }
 
 /// The user's factory as the cell runs it: with the context of the cell that gets the instance.
@@ -564,7 +582,9 @@ impl ActorContext<'_> {
     /// `A`, the actor fails with `java.lang.ClassCastException`, which its supervisor decides about.
     pub fn become_behavior<A: Actor>(
         &mut self,
-        behavior: impl FnMut(&mut A, &mut ActorContext, &AnyMessage) -> bool + Send + 'static,
+        behavior: impl FnMut(&mut A, &mut ActorContext, &AnyMessage) -> Result<Handled, Failure>
+        + Send
+        + 'static,
     ) {
         self.cell.push_behavior(Behavior::of(behavior), true);
     }
@@ -573,7 +593,9 @@ impl ActorContext<'_> {
     /// behavior below, for [`unbecome`](Self::unbecome) to return to.
     pub fn become_stacked<A: Actor>(
         &mut self,
-        behavior: impl FnMut(&mut A, &mut ActorContext, &AnyMessage) -> bool + Send + 'static,
+        behavior: impl FnMut(&mut A, &mut ActorContext, &AnyMessage) -> Result<Handled, Failure>
+        + Send
+        + 'static,
     ) {
         self.cell.push_behavior(Behavior::of(behavior), false);
     }

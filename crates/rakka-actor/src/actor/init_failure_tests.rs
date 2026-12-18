@@ -13,9 +13,10 @@ use crate::actor::async_creation_tests::{
     Fixture, Idle, Log, collect_errors, joined, recorded, wait_until,
 };
 use crate::actor::cell::ActorCell;
+use crate::actor::failure::Failure;
 use crate::actor::fault::{Throwable, throw};
 use crate::actor::pekko_names_tests::{class_of, published, text_of};
-use crate::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use crate::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use crate::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use crate::actor::system::SystemInner;
 use crate::event::{Activity, Channel, DeadLetter};
@@ -54,15 +55,16 @@ impl Worker {
 }
 
 impl Actor for Worker {
-    fn pre_start(&mut self, _ctx: &mut ActorContext) {
+    fn pre_start(&mut self, _ctx: &mut ActorContext) -> Result<(), Failure> {
         self.starts.fetch_add(1, Ordering::SeqCst);
+        Ok(())
     }
-    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(text) = msg.downcast_ref::<String>() else {
-            return false;
+            return Ok(Handled::No);
         };
         self.log.lock().unwrap().push(format!("r:{text}"));
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -84,9 +86,9 @@ impl Actor for RestartingParent {
         };
         OneForOneStrategy::new(10, move |_| directive).into()
     }
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if msg.downcast_ref::<String>().map(String::as_str) != Some("go") {
-            return false;
+            return Ok(Handled::No);
         }
         let child = if self.cell_can_be_made {
             ctx.cell
@@ -101,7 +103,7 @@ impl Actor for RestartingParent {
         }
         .unwrap();
         *self.child.lock().unwrap() = Some(child);
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -264,8 +266,8 @@ fn the_replacement_of_a_cell_that_cannot_be_made_ignores_the_selected_bounded_ma
 struct NeedsABoundedQueue;
 
 impl Actor for NeedsABoundedQueue {
-    fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> bool {
-        true
+    fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> Result<Handled, Failure> {
+        Ok(Handled::Yes)
     }
 
     fn required_message_queue() -> Option<crate::dispatch::queue_semantics::MessageQueueSemantics> {
@@ -289,9 +291,9 @@ impl Actor for RecordingParent {
         .into()
     }
 
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if msg.downcast_ref::<String>().map(String::as_str) != Some("go") {
-            return false;
+            return Ok(Handled::No);
         }
         ctx.cell
             .attach_child_made_by(
@@ -301,7 +303,7 @@ impl Actor for RecordingParent {
                 cell_that_cannot_be_made,
             )
             .unwrap();
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -354,13 +356,17 @@ fn collect_dead_letters(fixture: &Fixture) -> Arc<Mutex<Vec<String>>> {
     let dead: Arc<Mutex<Vec<String>>> = Arc::default();
     struct Collects(Arc<Mutex<Vec<String>>>);
     impl Actor for Collects {
-        fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+        fn receive(
+            &mut self,
+            _ctx: &mut ActorContext,
+            msg: &AnyMessage,
+        ) -> Result<Handled, Failure> {
             if let Some(letter) = msg.downcast_ref::<DeadLetter>()
                 && let Some(text) = letter.message.downcast_ref::<String>()
             {
                 self.0.lock().unwrap().push(text.clone());
             }
-            true
+            Ok(Handled::Yes)
         }
     }
     let collector = fixture
@@ -391,7 +397,7 @@ struct Rebuilder {
 }
 
 impl Actor for Rebuilder {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         let attempt = self.starts.fetch_add(1, Ordering::SeqCst) + 1;
         let (children_started, log) = (self.children_started.clone(), Log::default());
         ctx.actor_of_named(Worker::props(&children_started, &log), "k")
@@ -400,13 +406,14 @@ impl Actor for Rebuilder {
         if attempt == 1 {
             throw(Throwable::illegal_state("first start fails"));
         }
+        Ok(())
     }
-    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(text) = msg.downcast_ref::<String>() else {
-            return false;
+            return Ok(Handled::No);
         };
         self.log.lock().unwrap().push(format!("r:{text}"));
-        true
+        Ok(Handled::Yes)
     }
 }
 

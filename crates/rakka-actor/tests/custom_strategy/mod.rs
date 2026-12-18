@@ -9,7 +9,7 @@ use std::time::Duration;
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::supervision::{SupervisorHooks, SupervisorStrategy};
 
 use crate::common::RunningSystem;
@@ -36,20 +36,29 @@ impl Worker {
 }
 
 impl Actor for Worker {
-    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Failure) {
+    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Failure) -> Result<(), Failure> {
         self.report(ctx, "restarted");
+        Ok(())
     }
-    fn post_stop(&mut self, ctx: &mut ActorContext) {
+    fn post_stop(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         self.report(ctx, "stopped");
+        Ok(())
     }
-    fn pre_restart(&mut self, _: &mut ActorContext, _: &Failure, _: Option<&AnyMessage>) {}
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn pre_restart(
+        &mut self,
+        _: &mut ActorContext,
+        _: &Failure,
+        _: Option<&AnyMessage>,
+    ) -> Result<(), Failure> {
+        Ok(())
+    }
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         match msg.downcast_ref::<&str>() {
             Some(&"ping") => self.report(ctx, "pong"),
             Some(text) => throw(Throwable::illegal_state(text)),
-            None => return false,
+            None => return Ok(Handled::No),
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -70,20 +79,21 @@ impl Actor for Boss {
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         self.0.clone()
     }
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         for child in &self.1 {
             let made = ctx.actor_of_named(worker(&self.2), child).unwrap();
             self.3.send(made).unwrap();
         }
+        Ok(())
     }
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(Spawn(props, child, born)) = msg.downcast_ref::<Spawn>() {
             born.send(ctx.actor_of_named(props.clone(), child).unwrap())
                 .unwrap();
         } else if let Some(StopChild(child)) = msg.downcast_ref::<StopChild>() {
             ctx.stop(child);
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 

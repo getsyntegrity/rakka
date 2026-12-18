@@ -14,7 +14,7 @@ use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{
-    Actor, ActorContext, AnyMessage, CurrentReceive, Props, default_around_receive,
+    Actor, ActorContext, AnyMessage, CurrentReceive, Handled, Props, default_around_receive,
     default_unhandled,
 };
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
@@ -40,81 +40,100 @@ impl Intercepted {
 }
 
 impl Actor for Intercepted {
-    fn pre_start(&mut self, _: &mut ActorContext) {
+    fn pre_start(&mut self, _: &mut ActorContext) -> Result<(), Failure> {
         self.log("pre-start");
+        Ok(())
     }
-    fn post_stop(&mut self, _: &mut ActorContext) {
+    fn post_stop(&mut self, _: &mut ActorContext) -> Result<(), Failure> {
         self.log("post-stop");
+        Ok(())
     }
-    fn pre_restart(&mut self, _: &mut ActorContext, _: &Failure, _: Option<&AnyMessage>) {
+    fn pre_restart(
+        &mut self,
+        _: &mut ActorContext,
+        _: &Failure,
+        _: Option<&AnyMessage>,
+    ) -> Result<(), Failure> {
         self.log("pre-restart");
+        Ok(())
     }
-    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) {
+    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) -> Result<(), Failure> {
         self.log("post-restart");
+        Ok(())
     }
-    fn unhandled(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) {
+    fn unhandled(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<(), Failure> {
         self.log(format!("unhandled:{}", text(msg)));
-        default_unhandled(ctx, msg);
+        default_unhandled(ctx, msg)
     }
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let message = text(msg);
         match message {
-            "unknown" => return false,
+            "unknown" => return Ok(Handled::No),
             "swap" => ctx.become_behavior(|actor: &mut Intercepted, ctx, msg| {
                 actor.log(format!("swapped:{}", text(msg)));
                 if text(msg) == "stop" {
                     let me = ctx.self_ref();
                     ctx.stop(&me);
                 }
-                text(msg) != "unknown"
+                Ok(if text(msg) != "unknown" {
+                    Handled::Yes
+                } else {
+                    Handled::No
+                })
             }),
             "fail" => throw(Throwable::illegal_state("buh")),
             _ => {}
         }
         self.log(format!("receive:{message}"));
-        true
+        Ok(Handled::Yes)
     }
 
-    fn around_pre_start(&mut self, ctx: &mut ActorContext) {
+    fn around_pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         self.log("around-pre-start");
-        self.pre_start(ctx);
+        self.pre_start(ctx)
     }
-    fn around_post_stop(&mut self, ctx: &mut ActorContext) {
+    fn around_post_stop(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         self.log("around-post-stop");
-        self.post_stop(ctx);
+        self.post_stop(ctx)
     }
     fn around_pre_restart(
         &mut self,
         ctx: &mut ActorContext,
         reason: &Failure,
         message: Option<&AnyMessage>,
-    ) {
+    ) -> Result<(), Failure> {
         self.log("around-pre-restart");
-        self.pre_restart(ctx, reason, message);
+        self.pre_restart(ctx, reason, message)
     }
-    fn around_post_restart(&mut self, ctx: &mut ActorContext, reason: &Failure) {
+    fn around_post_restart(
+        &mut self,
+        ctx: &mut ActorContext,
+        reason: &Failure,
+    ) -> Result<(), Failure> {
         self.log("around-post-restart");
-        self.post_restart(ctx, reason);
+        self.post_restart(ctx, reason)
     }
     fn around_receive(
         &mut self,
         ctx: &mut ActorContext,
         receive: &CurrentReceive,
         msg: &AnyMessage,
-    ) {
+    ) -> Result<(), Failure> {
         self.log(format!("before:{}", text(msg)));
         if text(msg) != "silent" {
-            default_around_receive(self, ctx, receive, msg);
+            default_around_receive(self, ctx, receive, msg)?;
         }
         self.log(format!("after:{}", text(msg)));
+        Ok(())
     }
 }
 
 struct Restarting(Props, Sender<ActorRef>);
 
 impl Actor for Restarting {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         self.1.send(ctx.actor_of(self.0.clone()).unwrap()).unwrap();
+        Ok(())
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         OneForOneStrategy::new(3, |_: &Failure| Directive::Restart).into()
@@ -204,9 +223,9 @@ fn around_receive_gets_the_current_behavior_and_decides_whether_it_runs() {
 struct Listener(Sender<AnyMessage>);
 
 impl Actor for Listener {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         self.0.send(msg.clone()).unwrap();
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -243,8 +262,9 @@ fn what_a_behavior_does_not_handle_goes_to_the_overridable_unhandled() {
 fn an_unhandled_override_that_does_nothing_publishes_nothing() {
     struct Swallows(Sender<String>);
     impl Actor for Swallows {
-        fn unhandled(&mut self, _: &mut ActorContext, msg: &AnyMessage) {
+        fn unhandled(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<(), Failure> {
             self.0.send(format!("swallowed:{}", text(msg))).unwrap();
+            Ok(())
         }
     }
     struct Drops;

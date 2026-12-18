@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 
 type Log = Arc<Mutex<Vec<String>>>;
@@ -39,7 +39,7 @@ struct Node {
 }
 
 impl Actor for Node {
-    fn pre_start(&mut self, c: &mut ActorContext) {
+    fn pre_start(&mut self, c: &mut ActorContext) -> Result<(), Failure> {
         self.log.lock().unwrap().push("pre-start".into());
         if let Some((name, make)) = &self.kid
             && self.slot.lock().unwrap().is_none()
@@ -50,49 +50,61 @@ impl Actor for Node {
                     .unwrap(),
             );
         }
+        Ok(())
     }
-    fn post_stop(&mut self, _c: &mut ActorContext) {
+    fn post_stop(&mut self, _c: &mut ActorContext) -> Result<(), Failure> {
         self.log.lock().unwrap().push("post-stop".into());
+        Ok(())
     }
-    fn pre_restart(&mut self, c: &mut ActorContext, _r: &Failure, _m: Option<&AnyMessage>) {
+    fn pre_restart(
+        &mut self,
+        c: &mut ActorContext,
+        _r: &Failure,
+        _m: Option<&AnyMessage>,
+    ) -> Result<(), Failure> {
         self.log.lock().unwrap().push("pre-restart".into());
         for k in c.children() {
             c.stop(&k);
         }
-        self.post_stop(c);
+        self.post_stop(c)
     }
-    fn post_restart(&mut self, c: &mut ActorContext, _r: &Failure) {
+    fn post_restart(&mut self, c: &mut ActorContext, _r: &Failure) -> Result<(), Failure> {
         self.log.lock().unwrap().push("post-restart".into());
-        self.pre_start(c);
+        self.pre_start(c)
     }
-    fn receive(&mut self, _c: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _c: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(m) = msg.downcast_ref::<String>() else {
-            return false;
+            return Ok(Handled::No);
         };
         self.log.lock().unwrap().push(m.clone());
         if m == "boom" {
             throw(Throwable::illegal_state("boom"));
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
 struct BoxActor(Box<dyn Actor>);
 
 impl Actor for BoxActor {
-    fn pre_start(&mut self, c: &mut ActorContext) {
+    fn pre_start(&mut self, c: &mut ActorContext) -> Result<(), Failure> {
         self.0.pre_start(c)
     }
-    fn post_stop(&mut self, c: &mut ActorContext) {
+    fn post_stop(&mut self, c: &mut ActorContext) -> Result<(), Failure> {
         self.0.post_stop(c)
     }
-    fn pre_restart(&mut self, c: &mut ActorContext, r: &Failure, m: Option<&AnyMessage>) {
+    fn pre_restart(
+        &mut self,
+        c: &mut ActorContext,
+        r: &Failure,
+        m: Option<&AnyMessage>,
+    ) -> Result<(), Failure> {
         self.0.pre_restart(c, r, m)
     }
-    fn post_restart(&mut self, c: &mut ActorContext, r: &Failure) {
+    fn post_restart(&mut self, c: &mut ActorContext, r: &Failure) -> Result<(), Failure> {
         self.0.post_restart(c, r)
     }
-    fn receive(&mut self, c: &mut ActorContext, m: &AnyMessage) -> bool {
+    fn receive(&mut self, c: &mut ActorContext, m: &AnyMessage) -> Result<Handled, Failure> {
         self.0.receive(c, m)
     }
 }
@@ -107,13 +119,14 @@ struct Top {
 }
 
 impl Actor for Top {
-    fn pre_start(&mut self, c: &mut ActorContext) {
+    fn pre_start(&mut self, c: &mut ActorContext) -> Result<(), Failure> {
         let make = self.make_p.clone();
         let p = c
             .actor_of_named(Props::new(move || BoxActor(make())), "p")
             .unwrap();
         c.watch(&p);
         *self.p_slot.lock().unwrap() = Some(p);
+        Ok(())
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let (log, hold, directive) = (self.log.clone(), self.hold.clone(), self.directive);
@@ -129,11 +142,11 @@ impl Actor for Top {
         })
         .into()
     }
-    fn receive(&mut self, _c: &mut ActorContext, m: &AnyMessage) -> bool {
+    fn receive(&mut self, _c: &mut ActorContext, m: &AnyMessage) -> Result<Handled, Failure> {
         if m.is::<rakka_actor::dispatch::Terminated>() {
             self.log.lock().unwrap().push("terminated p".into());
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -247,8 +260,8 @@ struct Parent {
 }
 
 impl Actor for Parent {
-    fn pre_start(&mut self, c: &mut ActorContext) {
-        self.node.pre_start(c);
+    fn pre_start(&mut self, c: &mut ActorContext) -> Result<(), Failure> {
+        self.node.pre_start(c)?;
         if let Some((name, make, slot)) = &self.second
             && slot.lock().unwrap().is_none()
         {
@@ -258,19 +271,25 @@ impl Actor for Parent {
                     .unwrap(),
             );
         }
+        Ok(())
     }
-    fn post_stop(&mut self, c: &mut ActorContext) {
+    fn post_stop(&mut self, c: &mut ActorContext) -> Result<(), Failure> {
         self.node.post_stop(c)
     }
-    fn pre_restart(&mut self, c: &mut ActorContext, r: &Failure, m: Option<&AnyMessage>) {
+    fn pre_restart(
+        &mut self,
+        c: &mut ActorContext,
+        r: &Failure,
+        m: Option<&AnyMessage>,
+    ) -> Result<(), Failure> {
         self.node.pre_restart(c, r, m)
     }
-    fn post_restart(&mut self, c: &mut ActorContext, r: &Failure) {
+    fn post_restart(&mut self, c: &mut ActorContext, r: &Failure) -> Result<(), Failure> {
         self.node.log.lock().unwrap().push("post-restart".into());
         let _ = r;
-        self.pre_start(c);
+        self.pre_start(c)
     }
-    fn receive(&mut self, c: &mut ActorContext, m: &AnyMessage) -> bool {
+    fn receive(&mut self, c: &mut ActorContext, m: &AnyMessage) -> Result<Handled, Failure> {
         self.node.receive(c, m)
     }
 }

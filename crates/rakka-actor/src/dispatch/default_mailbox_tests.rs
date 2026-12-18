@@ -4,15 +4,20 @@
 use std::sync::mpsc::{Sender, channel};
 use std::time::Duration;
 
-use crate::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use crate::actor::failure::Failure;
+use crate::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use crate::actor::system::ActorSystem;
 
 /// `QueueReportingActor`: answers any message with the class of its own mailbox's queue.
 struct ReportsItsQueue(Sender<&'static str>);
 
 impl Actor for ReportsItsQueue {
-    fn receive(&mut self, ctx: &mut ActorContext, _msg: &AnyMessage) -> bool {
-        self.0.send(ctx.cell.user_queue_class_name()).is_ok()
+    fn receive(&mut self, ctx: &mut ActorContext, _msg: &AnyMessage) -> Result<Handled, Failure> {
+        Ok(if self.0.send(ctx.cell.user_queue_class_name()).is_ok() {
+            Handled::Yes
+        } else {
+            Handled::No
+        })
     }
 }
 

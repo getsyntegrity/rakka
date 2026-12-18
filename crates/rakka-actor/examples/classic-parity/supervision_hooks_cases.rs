@@ -8,7 +8,7 @@ use std::time::Duration;
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Kill, Props};
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Kill, Props};
 use rakka_actor::actor::supervision::{
     ChildRestartStats, Directive, OneForOneStrategy, SupervisedChildren, SupervisorHooks,
     SupervisorStrategy, default_handle_failure, restart_child, resume_child,
@@ -94,20 +94,29 @@ impl Worker {
 }
 
 impl Actor for Worker {
-    fn pre_restart(&mut self, _: &mut ActorContext, _: &Failure, _: Option<&AnyMessage>) {}
-    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Failure) {
+    fn pre_restart(
+        &mut self,
+        _: &mut ActorContext,
+        _: &Failure,
+        _: Option<&AnyMessage>,
+    ) -> Result<(), Failure> {
+        Ok(())
+    }
+    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Failure) -> Result<(), Failure> {
         self.report(ctx, "restarted");
+        Ok(())
     }
-    fn post_stop(&mut self, ctx: &mut ActorContext) {
+    fn post_stop(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         self.report(ctx, "stopped");
+        Ok(())
     }
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         match msg.downcast_ref::<&str>() {
             Some(&"ping") => self.report(ctx, "pong"),
             Some(text) => throw(Throwable::illegal_state(text)),
-            None => return false,
+            None => return Ok(Handled::No),
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -141,16 +150,18 @@ impl Actor for Boss {
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         self.strategy.clone()
     }
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         for name in self.children.clone() {
             self.make(ctx, worker(&self.events), name);
         }
+        Ok(())
     }
-    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Failure) {
+    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Failure) -> Result<(), Failure> {
         let me = ctx.self_ref();
         let _ = self.events.send(format!("{} restarted", name_of(&me)));
+        Ok(())
     }
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(Spawn(props, name)) = msg.downcast_ref::<Spawn>() {
             self.make(ctx, props.clone(), name);
         } else if let Some(Stop(child)) = msg.downcast_ref::<Stop>() {
@@ -158,7 +169,7 @@ impl Actor for Boss {
         } else if let Some(text) = msg.downcast_ref::<&str>() {
             throw(Throwable::illegal_state(text));
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -316,8 +327,9 @@ impl Actor for Grandparent {
         })
         .into()
     }
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         let _ = ctx.actor_of_named(self.boss.clone(), "boss");
+        Ok(())
     }
 }
 

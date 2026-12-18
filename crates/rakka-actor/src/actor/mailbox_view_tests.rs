@@ -6,7 +6,7 @@ use super::async_creation_tests::{Fixture, wait_until};
 use crate::actor::actor_ref::ActorRef;
 use crate::actor::failure::Failure;
 use crate::actor::fault::{Throwable, throw};
-use crate::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use crate::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use crate::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use crate::actor::system::ActorSystem;
 use crate::dispatch::mailbox_view::MailboxView;
@@ -26,12 +26,12 @@ struct Hold {
 struct Worker(Arc<Hold>);
 
 impl Actor for Worker {
-    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if msg.downcast_ref::<&str>() == Some(&"hold") {
             self.0.entered.store(true, SeqCst);
             wait_until("the release", || self.0.released.load(SeqCst));
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -139,7 +139,7 @@ fn a_suspended_actor_keeps_its_messages_and_says_it_is_suspended() {
 struct Failing;
 
 impl Actor for Failing {
-    fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> Result<Handled, Failure> {
         throw(Throwable::illegal_state("failing on purpose"))
     }
 }
@@ -160,11 +160,12 @@ impl Actor for HoldingSupervisor {
         .into()
     }
 
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         let child = ctx
             .actor_of_named(Props::new(|| Failing), "failing")
             .unwrap();
         self.child.send(child).unwrap();
+        Ok(())
     }
 }
 
