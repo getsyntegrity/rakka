@@ -9,7 +9,6 @@ use std::io::{Read, Write};
 use bytes::{Bytes, BytesMut};
 
 use super::*;
-use crate::actor::fault::Throwable;
 use crate::util::swar::ByteOrder::{BigEndian, LittleEndian};
 use crate::util::test_random::XorshiftStar;
 
@@ -620,12 +619,11 @@ fn put_long_part_writes_the_low_bytes_and_wraps_its_shifts() {
     assert_eq!(wide.result().to_vec(), [8, 1, 2, 3, 4, 5, 6, 7, 8]);
 }
 
-/// The class of the `Throwable` `action` throws.
-fn thrown_class<R>(action: impl FnOnce() -> R) -> String {
+/// The text of the panic of `action`.
+fn panic_of<R>(action: impl FnOnce() -> R) -> String {
     let unwound = std::panic::catch_unwind(std::panic::AssertUnwindSafe(action));
     let payload = unwound.err().expect("an unwinding");
-    let thrown = payload.downcast::<Throwable>().expect("a Throwable");
-    thrown.class().to_owned()
+    *payload.downcast::<String>().expect("a text")
 }
 
 #[test]
@@ -638,16 +636,13 @@ fn taking_back_more_than_was_written_corrupts_the_builder_until_it_is_cleared() 
         (0, false, false)
     );
     assert_eq!(
-        thrown_class(|| builder.result()),
-        "java.lang.AssertionError"
+        panic_of(|| builder.result()),
+        "assertion failed: empty ByteStrings length must be 0, was -2"
     );
-    let class = "java.lang.ArrayIndexOutOfBoundsException";
-    assert_eq!(thrown_class(|| builder.put_byte(2)), class);
-    assert_eq!(thrown_class(|| builder.put_int(2, BigEndian)), class);
-    assert_eq!(
-        thrown_class(|| builder.put_long_part(2, 1, BigEndian)),
-        class
-    );
+    let text = "Index -2 out of bounds";
+    assert_eq!(panic_of(|| builder.put_byte(2)), text);
+    assert_eq!(panic_of(|| builder.put_int(2, BigEndian)), text);
+    assert_eq!(panic_of(|| builder.put_long_part(2, 1, BigEndian)), text);
     builder.clear();
     builder.put_byte(2);
     assert_eq!(builder.result().to_vec(), [2]);

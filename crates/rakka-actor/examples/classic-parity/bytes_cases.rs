@@ -7,7 +7,6 @@ use crate::xorshift::XorshiftStar;
 use std::collections::HashMap;
 
 use bytes::{Buf, BytesMut};
-use rakka_actor::actor::fault::Throwable;
 use rakka_actor::util::byte_string::{
     ByteIterator, ByteIteratorInputStream, ByteString, ByteStringBuilder, ByteStringError, Charset,
     UnsynchronizedByteArrayInputStream,
@@ -97,15 +96,22 @@ fn failure(class: &str, message: Option<&str>) -> String {
 }
 
 fn step(interp: &mut dyn Interp, t: &[&str]) -> String {
-    // a JVM error of the API (a corrupted builder) unwinds with its `Throwable`
+    // a corrupted builder panics; the JVM has an exception for what each text says
     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| interp.op(t))) {
         Ok(Ok(text)) => text,
         Ok(Err(e)) => failure(e.java_class(), e.message()),
         Err(payload) => {
-            let Ok(thrown) = payload.downcast::<Throwable>() else {
-                panic!("the operation {t:?} panicked");
+            let text = payload
+                .downcast::<String>()
+                .map_or(String::new(), |text| *text);
+            let class = if text.starts_with("assertion failed: ") {
+                "java.lang.AssertionError"
+            } else if text.starts_with("Index -") {
+                "java.lang.ArrayIndexOutOfBoundsException"
+            } else {
+                panic!("the operation {t:?} panicked: {text}");
             };
-            failure(thrown.class(), thrown.message())
+            failure(class, Some(&text))
         }
     }
 }

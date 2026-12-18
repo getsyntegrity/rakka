@@ -12,7 +12,6 @@ use std::io;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::{ByteString, ByteStringError};
-use crate::actor::fault::{Throwable, throw};
 use crate::util::swar::ByteOrder;
 
 /// What Pekko's builder has moved out of its temporary array: how many bytes, in how many segments. `result` moves them
@@ -97,9 +96,7 @@ impl ByteStringBuilder {
     /// Where bytes are written. A corrupted builder writes before the start of Pekko's array.
     fn temporary(&mut self) -> &mut Vec<u8> {
         if self.below > 0 {
-            let message = format!("Index -{} out of bounds", self.below);
-            let class = "java.lang.ArrayIndexOutOfBoundsException";
-            throw(Throwable::new(class, Some(&message)));
+            panic!("Index -{} out of bounds", self.below);
         }
         &mut self.buffer
     }
@@ -269,7 +266,7 @@ impl ByteStringBuilder {
     ///
     /// # Panics
     ///
-    /// With the `AssertionError` Pekko throws, as a [`Throwable`], for a builder corrupted by a negative
+    /// Like a failed assertion, for a builder corrupted by a negative
     /// `put_long_part` that holds no segment or two.
     #[must_use]
     pub fn result(&self) -> ByteString {
@@ -290,8 +287,7 @@ impl ByteStringBuilder {
             ),
             _ => return ByteString::from_array(&self.buffer[..self.len()]),
         };
-        let message = format!("assertion failed: {mismatch}");
-        throw(Throwable::new("java.lang.AssertionError", Some(&message)))
+        panic!("assertion failed: {mismatch}")
     }
 
     /// `asOutputStream.write(b)`: appends the low eight bits of `value`.
