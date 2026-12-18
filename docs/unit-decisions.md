@@ -373,7 +373,7 @@
 
 ## P20 SUP-ESTRATEGIAS
 
-10 filas; 18 decisiones distintas en sus filas: 12 respondidas, 0 bloqueantes, 6 propuestas.
+10 filas; 19 decisiones distintas en sus filas: 13 respondidas, 0 bloqueantes, 6 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -389,6 +389,7 @@
 | Q-X-25 | accepted (2026-11-29): Cierre por dependencias semánticas específicas, generalizado a todo el inventario Classic. «Generalizo este criterio a todo el inventario Classic. Un contrato… | 1: AC-SUP-006.1 | — | — | `classic-foundation` |
 | Q-X-27 | accepted (2026-11-29): Ampliación de Q-X-25 a dependencias pending y partial. «Generalizo el criterio a contratos pending y partial de todo el inventario Classic. Una dependencia no… | 1: AC-SUP-006.1 | — | — | `classic-foundation` |
 | Q-X-5 | accepted_with_changes (2026-11-18): aceptar (A). Documentar que con panic=abort no hay supervisión de panics. | 1: AC-SUP-004 | — | — | `transversal` |
+| Q-X-60 | accepted (2026-12-18): Se aprueba (b), Restart. «Owner approves Q-X-58 through Q-X-62 and Q-MBX-24, with Panic → Restart as the default supervision directive.» Registrada en… | 1: AC-SUP-004 | — | — | `classic-foundation` |
 | Q-EVT-8 | propuesta | 1: AC-SUP-017 | Bloquea: AC-EVT-017. | — | `classic-system` |
 | Q-SUP-10 | propuesta | 1: AC-SUP-017 | — | — | `classic-cell` |
 | Q-SUP-17 | propuesta | 1: AC-SUP-013 | — | — | `classic-cell` |
@@ -473,11 +474,12 @@
 
 ## P24 MBX-STASH
 
-5 filas; 4 decisiones distintas en sus filas: 2 respondidas, 0 bloqueantes, 2 propuestas.
+5 filas; 5 decisiones distintas en sus filas: 3 respondidas, 0 bloqueantes, 2 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
 | Q-MBX-22 | accepted (2026-12-15): Texto del Owner (copia literal): «Decisiones Owner PR-02a: D1 AUTORIZADA; D2 AUTORIZADA; D3 PENDIENTE. Continuemos con el primer RED autorizado.» Alcance de… | 1: AC-MBX-016 | — | — | `classic-dispatch` |
+| Q-MBX-24 | accepted (2026-12-18): Se aprueba (a). «Approve the explicit null-envelope divergence under Q-MBX-24.» «Preserve all original JVM oracle recordings.» «Resume functional Stash… | 2: AC-MBX-016, AC-MBX-017 | — | — | `classic-dispatch` |
 | Q-X-1 | accepted_with_changes (2026-11-18): aceptar (A) (parser HOCON propio). Condición: antes de implementar P07, ampliar el golden con las claves del reference.conf de 2.0.0. | 1: AC-MBX-023 | — | — | `transversal` |
 | Q-MBX-1 | propuesta | 1: AC-MBX-016 | Bloquea la implementación de: AC-MBX-007 y las variantes acotadas de AC-MBX-009/010/011/012 con timeout>0 y AC-MBX-016 (overflow del stash en deque acotado). | Puede avanzar: todas las colas no acotadas, NonBlockingBoundedMailbox (AC-MBX-008) y las acotadas con timeout 0. Requiere decisión del Owner (Q-X-4). | `classic-dispatch` |
 | Q-MBX-2 | propuesta | 1: AC-MBX-018 | — | — | `classic-dispatch` |
@@ -1247,4 +1249,4 @@ Una agrupación (estado `group`) no admite respuesta ni impide cerrar. Estas fil
 
 ## Totales
 
-Total de pares unidad–decisión: 690 (383 respondidas, 0 bloqueantes, 307 propuestas).
+Total de pares unidad–decisión: 692 (385 respondidas, 0 bloqueantes, 307 propuestas).

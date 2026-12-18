@@ -474,3 +474,26 @@ Propuesta, sin decidir. Identificador verificado libre el 2026-12-17 en las rama
 | Q-X-57 — Persistencia independiente del almacenamiento | (a) | Ninguna hoy: sólo documentación | `persistence.md`; `AsyncWriteJournal.scala:443-520` | Medio |
 
 Alternativas: (a) Journal, Snapshot Store, Persistence Query y Durable State de Pekko 2.0.0 como contratos separados de los que dependen kernel y dominio, proveedores como adaptadores conformes elegidos por configuración, reemplazo transparente sólo con garantías iguales, migración y transacciones fuera de los contratos; (b) ligar la persistencia a un motor concreto; (c) no fijar principio hasta abrir STR-004 completo. Ninguna autoriza implementación.
+
+## STR-003 (2026-12-18): Q-X-58 a Q-X-62 y Q-MBX-24, modelo nativo de fallos y supervisión
+
+Respondidas por el Owner el 2026-12-18. Dirección: «Approve ADR-0002 architectural direction: Pekko First — Rust Native.» El texto literal de cada respuesta está en su fila de `owner-decisions.tsv`, registrada en su representación por su instrucción «Proceed with the Owner decision records and ADR documentation preparation.» Límites: «No production implementation yet. No automatic merge. No post-merge certification.» Análisis: `docs/en|es/adr/0002-native-failure-model.md`; el plan, `docs/en|es/architecture/failure-migration.md`, llega en el segundo PR.
+
+| Decisión | Respuesta | Consecuencia observable | Evidencia | Riesgo si resulta mal |
+|---|---|---|---|---|
+| Q-X-58 — Canal de los fallos recuperables | (a) | Cambia la firma de `Actor`; la supervisión no cambia | `props.rs:54-142`; `cell.rs:885-958` | Alto |
+| Q-X-59 — `Failure` y `FailureKind` | (a) | Los errores del usuario entran con `?`; los deciders comparan tipos | Prototipo de sólo compilación | Alto |
+| Q-X-60 — Directiva por defecto de un panic | (b), Restart; descartada (a), Escalate | Ninguna: se conserva la conducta actual. Con (a), un panic en un actor de nivel superior terminaría el sistema | `classic_throwable_classification.rs:133`, `:156` | Alto |
+| Q-X-61 — `Throwable` interno y vista JVM del arnés | (a) | `Throwable` deja la API pública; autoriza una feature y una dev-dependency en `Cargo.toml` | Prototipo, control n8 | Medio |
+| Q-X-62 — Transición y criterio de salida | (a) | Dos traits hasta NF-20, que cierra antes del primer slice de supervisión de Typed, de M1 o de un release, lo que ocurra primero | `failure-migration.md` | Medio |
+| Q-MBX-24 — Stash con errores tipados | (a) | `stash()` devuelve `Result`; apartar sin mensaje actual es un error y no un nulo | `Stash.scala:181-186`, `:244-251` | Bajo |
+
+Efecto en decisiones previas, sin reinterpretarlas:
+
+| Decisión | Efecto |
+|---|---|
+| Q-MBX-23 (registrada en `34b29082`, aún sin integrar) | (a) sustituida por Q-MBX-24; (b) se conserva. Worktree preservado en el commit local `8f5b9051`, sin push |
+| Q-SUP-7 | Sustituida en parte: la forma pública pasa a `Failure` |
+| Q-SUP-1, Q-DW-5 | Enmendadas en el mecanismo; la clasificación y los datos se conservan |
+| Q-SUP-4, Q-SUP-5, Q-SUP-19 | Siguen propuestas; sólo conciernen a la vista JVM interna |
+| Q-T-CTX-3, Q-T-SUP-1 | Siguen propuestas; este modelo es un precedente |
