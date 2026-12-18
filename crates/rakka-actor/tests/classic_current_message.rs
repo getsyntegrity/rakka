@@ -32,7 +32,7 @@ impl Drop for Fragile {
 }
 
 #[rustfmt::skip]
-fn fail(text: &str) -> ! { Thrown::illegal_state(text).panic() }
+fn fail<T>(text: &str) -> Result<T, Failure> { Err(Thrown::illegal_state(text).raised()) }
 
 struct Throws;
 
@@ -78,14 +78,14 @@ impl Actor for Subject {
         });
         self.report(&format!("preRestart {message}"), ctx);
         if self.1 {
-            fail("hook");
+            return fail("hook");
         }
         Ok(())
     }
     fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         match msg.downcast_ref::<&str>().copied() {
-            None => fail("fragile"),
-            Some("boom") => fail("boom"),
+            None => return fail("fragile"),
+            Some("boom") => return fail("boom"),
             Some("fail child") => ctx.child("k").unwrap().tell("kboom", None),
             Some(other) => {
                 self.0.send(other.into()).unwrap();

@@ -5,7 +5,7 @@
 //!
 //! Pekko's `putLongPart` with a negative `n` adds `n` to the builder's lengths. It takes back the bytes written one by one,
 //! as primitives or with `put_bytes` since the last segment (`result`, `append` and `add_all` make one); beyond them the
-//! builder is corrupted. Its failures are those of the JVM, thrown as a [`Throwable`] panic; some differ from Pekko's
+//! builder is corrupted. Using it then is a panic; some of its texts differ from Pekko's
 //! (AC-UTIL-006.3 is `partial`).
 
 use std::io;

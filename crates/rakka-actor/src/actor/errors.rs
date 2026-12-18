@@ -144,7 +144,7 @@ java_error_enum!(
         IllegalArgument(IllegalArgumentError)
     }
 );
-/// `org.apache.pekko.ConfigurationException` as `actorOf` throws it: the message and the `Throwable.toString` of the cause.
+/// `org.apache.pekko.ConfigurationException` as `actorOf` throws it: the message and the text of the cause.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ConfigurationError {
     message: String,
@@ -152,7 +152,7 @@ pub struct ConfigurationError {
 }
 
 impl ConfigurationError {
-    /// `cause` is the `Throwable.toString` of what made the configuration unusable.
+    /// `cause` is the text of what made the configuration unusable.
     pub(crate) fn caused_by(message: String, cause: String) -> Self {
         Self {
             message,
@@ -165,7 +165,8 @@ impl ConfigurationError {
         &self.message
     }
 
-    /// `getCause.toString`: the class and message of what made the configuration unusable.
+    /// The text of what made the configuration unusable: `getCause.toString` for an error of the configuration, and `panic: <text>` for a
+    /// mailbox type of the user that panics.
     pub fn cause(&self) -> Option<&str> {
         self.cause.as_deref()
     }

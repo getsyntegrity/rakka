@@ -1,6 +1,7 @@
 // Derived from Apache Pekko 2.0.0 actor/src/main/scala/org/apache/pekko/actor/Actor.scala (Apache-2.0).
 //! The names Pekko gives to the failures of the internal scenarios whose lines were recorded from it. Tests only.
 
+use crate::actor::ActorError;
 use crate::actor::failure::{Failure, FailureKind, InitializationPhase, RuntimeError};
 use crate::actor::fault::Throwable;
 use crate::event::{Activity, ErrorEvent};
@@ -20,9 +21,19 @@ pub(crate) fn class_of(cause: Option<&Failure>) -> String {
         },
         FailureKind::Panic { .. } => return "java.lang.RuntimeException".to_owned(),
         _ => {
-            return cause
-                .downcast_ref::<Throwable>()
-                .map_or("java.lang.AssertionError", Throwable::class)
+            let old = cause.downcast_ref().map(Throwable::class);
+            let refused = cause
+                .downcast_ref()
+                .map(|e: &ActorError| e.class().java_name());
+            let invariant = cause.downcast_ref().and_then(|broken| match broken {
+                RuntimeError::RestartNotSuspended { .. }
+                | RuntimeError::CreationForAnotherFailure => Some("java.lang.AssertionError"),
+                _ => None,
+            });
+            // anything else has no name here, so that a wrong error cannot pass for the expected one
+            let named = old.or(refused).or(invariant);
+            return named
+                .unwrap_or("an error without a name of Pekko")
                 .to_owned();
         }
     };

@@ -18,7 +18,10 @@ use crate::actor::fault::{Throwable, throw};
 use crate::actor::pekko_names_tests::{class_of, published, text_of};
 use crate::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use crate::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
-use crate::actor::system::SystemInner;
+use crate::actor::system::{ActorSystem, Settings, SystemInner};
+use crate::dispatch::dispatcher::{Executor, Rejected};
+use crate::dispatch::mailboxes::Mailboxes;
+use crate::dispatch::message_queue::{MailboxType, MessageQueue};
 use crate::event::{Activity, Channel, DeadLetter};
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -547,4 +550,51 @@ fn the_supervisor_logs_the_message_of_what_made_the_cell_fail() {
         format!("errors=[{}]", logged().join(", ")),
         recorded("MBX-IF-06")
     );
+}
+
+/// A default mailbox that cannot be made, for the guardians.
+struct NoDefaultMailbox;
+
+impl MailboxType for NoDefaultMailbox {
+    fn create(&self, _dead_letters: &ActorRef) -> Box<dyn MessageQueue> {
+        std::panic::resume_unwind(Box::new("no default mailbox"))
+    }
+}
+
+/// Runs nothing and tells whether it was shut down.
+#[derive(Default)]
+struct Idling(std::sync::atomic::AtomicBool);
+
+impl Executor for Idling {
+    fn execute(&self, _: Arc<ActorCell>) -> Result<(), Rejected> {
+        Ok(())
+    }
+    fn shutdown(&self) {
+        self.0.store(true, Ordering::SeqCst);
+    }
+}
+
+/// `ActorSystem.create` that fails after its threads started stops them: nobody else can, there is no system to terminate.
+#[test]
+fn a_system_whose_guardians_cannot_be_made_leaves_no_thread_behind() {
+    let executor = Arc::new(Idling::default());
+    let mut settings = Settings::default();
+    let mailboxes = &mut settings.mailboxes;
+    mailboxes.register(Mailboxes::DEFAULT_MAILBOX_ID, NoDefaultMailbox);
+    let refused = ActorSystem::create_with_executor(
+        "unmade",
+        settings,
+        Arc::new(crate::util::clock::NanoClock),
+        executor.clone(),
+    )
+    .err();
+    assert!(refused.is_some());
+    assert!(executor.0.load(Ordering::SeqCst), "the pool goes on");
+    // the thread of the scheduler holds the dispatcher, and so the executor, while it runs
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while Arc::strong_count(&executor) > 1 {
+        let late = std::time::Instant::now() > deadline;
+        assert!(!late, "the timer goes on");
+        std::thread::yield_now();
+    }
 }

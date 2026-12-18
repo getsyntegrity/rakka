@@ -84,7 +84,8 @@ impl Thrown {
         std::panic::resume_unwind(Box::new(self.to_string()))
     }
 
-    /// The exception whose text a panic has, if it is one: `a.b.Class` or `a.b.Class: message`.
+    /// The exception whose text a panic has, if it is one: `a.b.Class` or `a.b.Class: message`. Declared superclasses and causes do not
+    /// survive a panic, and an ordinary panic with such a text would be taken for the exception: no scenario has one.
     fn of_text(text: &str) -> Option<Thrown> {
         let (class, message) = match text.split_once(": ") {
             Some((class, message)) => (class, Some(message)),
@@ -460,6 +461,7 @@ pub fn cause_text(text: &str) -> String {
     match text.strip_prefix("panic: ") {
         Some(said) if Thrown::of_text(said).is_some() => said.to_owned(),
         Some(said) => format!("java.lang.RuntimeException: {said}"),
+        None if text == "panic" => "java.lang.RuntimeException".to_owned(),
         None => text.to_owned(),
     }
 }

@@ -119,15 +119,15 @@ fn family(name: &str, at: At, thrown: Thrown, decide: fn(&Failure) -> Directive)
     let (decided, decisions) = channel();
     let (seen, events) = channel();
     let child_seen = seen.clone();
-    let props = Props::new(move || {
+    let props = Props::try_new(move |_| {
         if at == At::Factory {
-            thrown.clone().panic();
+            return Err(thrown.clone().raised());
         }
-        Child {
+        Ok(Child {
             at,
             thrown: thrown.clone(),
             seen: child_seen.clone(),
-        }
+        })
     });
     system
         .actor_of(Props::new(move || Parent {

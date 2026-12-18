@@ -244,7 +244,7 @@ impl Actor for Stacker {
             ctx.become_stacked(move |actor: &mut Stacker, _, msg| {
                 let _held = &bomb;
                 if msg.downcast_ref::<&str>() == Some(&"fail") {
-                    Thrown::illegal_state("boom").panic();
+                    return Err(Thrown::illegal_state("boom").raised());
                 }
                 actor.0.send("stacked".into()).unwrap();
                 Ok(Handled::Yes)

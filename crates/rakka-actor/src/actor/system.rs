@@ -671,8 +671,13 @@ impl ActorSystem {
         sys.walker.set(bubble.clone()).ok();
         let walker = ActorRef(bubble.clone());
         let root_events = sys.events.clone();
-        // a guardian whose default mailbox cannot be made: `ActorSystem.create` fails
+        // a guardian whose default mailbox cannot be made: `ActorSystem.create` fails, and stops the threads it started, because there is
+        // no system to terminate
+        let threads = [sys.dispatcher.clone(), internal_dispatcher.clone()];
         let no_mailbox = |cause: Failure| {
+            // nothing is scheduled yet; all that can fail is a timer that does not stop in time, and the creation fails already
+            let _ = scheduler.close();
+            threads.iter().for_each(|pool| pool.shutdown_for_good());
             let problem = "the mailbox of a guardian could not be created".to_owned();
             ConfigurationError::caused_by(problem, cause.to_string())
         };

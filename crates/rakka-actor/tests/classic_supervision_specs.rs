@@ -352,16 +352,17 @@ impl FailResumer {
     /// sixth attempts, so each next attempt needs the child of the failed one gone to take the name again.
     fn new(ctx: &mut ActorContext, creation: Creation) -> FailResumer {
         let for_child = creation.clone();
-        let failing = Props::new_with_context(move |ctx| {
+        let failing = Props::try_new(move |ctx| {
             let attempt = for_child.attempts.fetch_add(1, Ordering::SeqCst) + 1;
             if attempt <= 6 && attempt.is_multiple_of(3) {
                 ctx.actor_of_named(Props::new(|| Swallows), "workingChild")
                     .unwrap();
             }
             if attempt < 6 {
-                Thrown::new("java.lang.IllegalArgumentException", Some("OH NO!")).panic();
+                let class = "java.lang.IllegalArgumentException";
+                return Err(Thrown::new(class, Some("OH NO!")).raised());
             }
-            Echo(for_child.clone())
+            Ok(Echo(for_child.clone()))
         });
         let child = ctx.actor_of_named(failing, "failChild").unwrap();
         FailResumer(creation, child)

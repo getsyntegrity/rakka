@@ -88,13 +88,6 @@ fn watcher(subject: &ActorRef, watching: &Sender<()>, report: Option<Sender<Seen
     })
 }
 
-/// Carrying references does not take away what a `Thrown` is to `catch_unwind` and to threads.
-#[test]
-fn a_throwable_stays_unwind_safe_and_shareable() {
-    fn keeps<T: std::panic::UnwindSafe + std::panic::RefUnwindSafe + Send + Sync>() {}
-    keeps::<Thrown>();
-}
-
 /// `DeathWatchSpec` "fail a monitor which does not handle Terminated()" (`:215-245`): `DeathPactException(\`failed\`)`.
 #[test]
 fn the_death_pact_a_decider_sees_names_the_actor_that_died() {

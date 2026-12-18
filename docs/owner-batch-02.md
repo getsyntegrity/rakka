@@ -538,3 +538,5 @@ Ninguna está respondida. Bloquean B5, salvo Q-SUP-22, que conviene responder an
 | Q-SYS-11 — Error de la terminación | (a) | `TerminationError` y `AlreadyTerminated` sustituyen a `Throwable` | Bajo |
 | Q-SCH-17 — `SchedulerException` al cerrar | (a) | Una regla sin productor desaparece | Bajo |
 | Q-EVT-13 — Loggers | (a) | La causa es `&(dyn Error)`; un nivel inválido es un error devuelto | Bajo |
+
+Para informar, sin pregunta nueva, porque está en el plan aceptado (NF-15, «broken invariant»): un dispatcher con menos de cero habitantes se informa igual que hoy y después entra en pánico con `panic!`, así que a partir de B5 también se ejecuta el panic hook de la aplicación.

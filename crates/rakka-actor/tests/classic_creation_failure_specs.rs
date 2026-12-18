@@ -166,7 +166,9 @@ fn the_message_of_the_exception_starts_with_the_path_of_the_actor() {
         .actor_of(Props::new(move || Errors(out.clone())))
         .unwrap();
     system.event_stream().subscribe(&listener, Channel::Error);
-    let failing = Props::new(|| -> Unmade { Thrown::illegal_state("ctor").panic() });
+    let failing = Props::try_new(|_| -> Result<Unmade, Failure> {
+        Err(Thrown::illegal_state("ctor").raised())
+    });
     system.actor_of_named(failing, "failingActor").unwrap();
     let (class, message) = next(&errors);
     assert_eq!(class, INITIALIZATION);

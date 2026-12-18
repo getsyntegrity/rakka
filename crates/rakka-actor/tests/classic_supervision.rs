@@ -13,8 +13,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
-use rakka_actor::actor::failure::Failure;
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
+use rakka_actor::actor::failure::{Failure, FailureKind};
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Kill, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use rakka_actor::event::{Channel, ErrorEvent, WarningEvent};
 
@@ -63,17 +63,12 @@ impl Actor for Kid {
         self.log.lock().unwrap().push(format!("{m}#{}", self.seen));
         match m.as_str() {
             "bres" | "brst" | "bstp" | "other" => Err(Thrown::illegal_state(m).raised()),
-            "kill-me" => Err(Thrown::new(
-                "org.apache.pekko.actor.ActorKilledException",
-                Some("kill-me"),
-            )
-            .raised()),
             _ => Ok(Handled::Yes),
         }
     }
 }
 
-/// Supervisor with two children `c1` and `c2`; `bres`/`brst`/`bstp` map to the directives, `kill-me` to Restart, `max` is `maxNrOfRetries`.
+/// Supervisor with two children `c1` and `c2`; `bres`/`brst`/`bstp` map to the directives, a `Kill` to Restart, `max` is `maxNrOfRetries`.
 struct Sup {
     logs: [Log; 2],
     refs: Arc<Mutex<Vec<ActorRef>>>,
@@ -100,7 +95,8 @@ impl Actor for Sup {
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         OneForOneStrategy::new(self.max, |e: &Failure| match Jvm::of(e).message() {
             Some("bres") => Directive::Resume,
-            Some("brst") | Some("kill-me") => Directive::Restart,
+            Some("brst") => Directive::Restart,
+            _ if matches!(e.kind(), FailureKind::Killed) => Directive::Restart,
             Some("bstp") => Directive::Stop,
             _ => rakka_actor::actor::supervision::default_decider(e),
         })
@@ -199,13 +195,14 @@ fn restart_replaces_the_instance_and_continues_with_the_queued_messages() {
 fn a_decider_can_restart_what_the_default_would_stop() {
     // oracle: the decider is consulted first (a12 uses the default for unmapped exceptions)
     let f = fixture("s-override", -1);
-    say(&f.c1, &["kill-me", "after"]);
+    f.c1.tell(Kill, None);
+    say(&f.c1, &["after"]);
     wait_until("after", || {
         snapshot_of(&f.l1).iter().any(|e| e.starts_with("after"))
     });
     assert!(
         snapshot_of(&f.l1).contains(&"post-restart".to_string()),
-        "restarted although ActorKilledException stops by default"
+        "restarted although a killed actor stops by default"
     );
     assert!(!f.c1.is_terminated());
 }

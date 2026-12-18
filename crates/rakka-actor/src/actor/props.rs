@@ -548,7 +548,7 @@ impl ActorContext<'_> {
 
     /// `context.watch(actor)`: a `Terminated` message is delivered when `actor` terminates.
     ///
-    /// Throws (`fault::throw`) `java.lang.IllegalStateException` if `actor` is watched with [`watch_with`](Self::watch_with).
+    /// Refused if `actor` is watched with [`watch_with`](Self::watch_with).
     pub fn watch(&mut self, actor: &ActorRef) -> Result<(), WatchError> {
         self.cell.watch(actor, None)
     }

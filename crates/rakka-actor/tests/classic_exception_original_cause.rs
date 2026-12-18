@@ -121,12 +121,12 @@ fn a_restart_that_fails_is_attempted_again_and_each_failure_is_logged_once() {
     system.event_stream().subscribe(&listener, Channel::Error);
     let inits = Arc::new(AtomicUsize::new(0));
     let made = inits.clone();
-    let dying = Props::new(move || {
+    let dying = Props::try_new(move |_| {
         let init = made.fetch_add(1, Ordering::SeqCst);
         if init % 3 == 1 {
-            dont_wanna().panic();
+            return Err(dont_wanna().raised());
         }
-        Dying(init)
+        Ok(Dying(init))
     });
     let (child, decisions) = supervised(&system, dying);
 
