@@ -1,0 +1,83 @@
+// Derived from Apache Pekko 2.0.0 actor/src/main/scala/org/apache/pekko/actor/Actor.scala (Apache-2.0).
+//! The names Pekko gives to the failures of the internal scenarios whose lines were recorded from it. Tests only.
+
+use crate::actor::failure::{Failure, FailureKind, InitializationPhase, RuntimeError};
+use crate::actor::fault::Throwable;
+use crate::event::{Activity, ErrorEvent};
+
+/// `getClass.getName` of the cause of an event; one without a cause has `Logging.Error.NoCause`.
+pub(crate) fn class_of(cause: Option<&Failure>) -> String {
+    let Some(cause) = cause else {
+        return "org.apache.pekko.event.Logging$Error$NoCause$".to_owned();
+    };
+    let name = match cause.kind() {
+        FailureKind::Killed => "ActorKilledException",
+        FailureKind::DeathPact { .. } => "DeathPactException",
+        FailureKind::Initialization { phase, .. } => match phase {
+            InitializationPhase::PreRestart { .. } => "PreRestartException",
+            InitializationPhase::PostRestart { .. } => "PostRestartException",
+            _ => "ActorInitializationException",
+        },
+        FailureKind::Panic { .. } => return "java.lang.RuntimeException".to_owned(),
+        _ => {
+            return cause
+                .downcast_ref::<Throwable>()
+                .map_or("java.lang.AssertionError", Throwable::class)
+                .to_owned();
+        }
+    };
+    format!("org.apache.pekko.actor.{name}")
+}
+
+/// The old value that code not yet migrated threw.
+pub(crate) fn old(cause: Option<&Failure>) -> &Throwable {
+    cause.and_then(Failure::downcast_ref).expect("an old value")
+}
+
+/// `getMessage`.
+fn message_of(failure: &Failure) -> Option<String> {
+    match failure.kind() {
+        FailureKind::Killed => Some("Kill".to_owned()),
+        FailureKind::Panic { message } => message.clone(),
+        FailureKind::Initialization { actor, cause, .. } => {
+            let path = actor.path();
+            let text = match cause.downcast_ref() {
+                Some(RuntimeError::CellNotMade(_)) => "failure while creating ActorCell".to_owned(),
+                Some(RuntimeError::MailboxRequirement { required, got }) => {
+                    format!("Actor [{actor:?}] requires mailbox type [{required}] got [{got}]")
+                }
+                _ => {
+                    let root = message_of(cause).unwrap_or("No message available".to_owned());
+                    format!("exception during creation, root cause message: [{root}]")
+                }
+            };
+            Some(format!("{path}: {text}"))
+        }
+        _ => failure
+            .downcast_ref::<Throwable>()
+            .and_then(|old| old.message().map(str::to_owned)),
+    }
+}
+
+/// `toString`.
+pub(crate) fn text_of(failure: &Failure) -> String {
+    let class = class_of(Some(failure));
+    message_of(failure).map_or(class.clone(), |message| format!("{class}: {message}"))
+}
+
+/// The message Pekko publishes for `event`: where it is that of the failure, `logFailure` takes the cause of an initialization.
+pub(crate) fn published(event: &ErrorEvent) -> String {
+    let inner = |cause: &Failure| match cause.kind() {
+        FailureKind::Initialization { cause, .. } => match cause.downcast_ref() {
+            Some(RuntimeError::CellNotMade(thrown)) => thrown.clone(),
+            _ => cause.clone(),
+        },
+        _ => cause.clone(),
+    };
+    let message = match (&event.activity, &event.cause) {
+        (Activity::Supervising | Activity::PreRestart, Some(cause)) => message_of(&inner(cause)),
+        (Activity::PostStop | Activity::RunningTask, Some(cause)) => message_of(cause),
+        _ => event.message.clone(),
+    };
+    message.unwrap_or("null".to_owned())
+}

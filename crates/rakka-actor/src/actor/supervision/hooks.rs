@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use crate::actor::actor_ref::ActorRef;
 use crate::actor::cell::ActorCell;
-use crate::actor::fault::Throwable;
+use crate::actor::failure::Failure;
 use crate::actor::props::ActorContext;
 use crate::actor::supervision::{
     AllForOneStrategy, ChildRestartStats, Directive, OneForOneStrategy,
@@ -20,7 +20,7 @@ use crate::dispatch::sysmsg::SystemMessage;
 /// holds a `OneForOneStrategy` does not inherit its `logging_enabled` or class name unless it delegates those methods.
 pub trait SupervisorHooks: Send + Sync + 'static {
     /// `decider`: what to do with a child that failed with `cause`.
-    fn decide(&self, context: &mut ActorContext, cause: &Throwable) -> Directive;
+    fn decide(&self, context: &mut ActorContext, cause: &Failure) -> Directive;
 
     /// `processFailure`: restart (`restart` is true) or stop; `stats` are those of the failed `child`.
     fn process_failure(
@@ -28,7 +28,7 @@ pub trait SupervisorHooks: Send + Sync + 'static {
         context: &mut ActorContext,
         restart: bool,
         child: &ActorRef,
-        cause: &Throwable,
+        cause: &Failure,
         stats: &ChildRestartStats,
         children: &SupervisedChildren,
     );
@@ -48,7 +48,7 @@ pub trait SupervisorHooks: Send + Sync + 'static {
         &self,
         context: &mut ActorContext,
         child: &ActorRef,
-        cause: &Throwable,
+        cause: &Failure,
         stats: &ChildRestartStats,
         children: &SupervisedChildren,
     ) -> bool {
@@ -65,7 +65,7 @@ pub trait SupervisorHooks: Send + Sync + 'static {
         &self,
         context: &mut ActorContext,
         child: &ActorRef,
-        cause: &Throwable,
+        cause: &Failure,
         decision: Directive,
     ) {
         default_log_failure(self, context, child, cause, decision);
@@ -82,7 +82,7 @@ pub fn default_handle_failure<S: SupervisorHooks + ?Sized>(
     strategy: &S,
     context: &mut ActorContext,
     child: &ActorRef,
-    cause: &Throwable,
+    cause: &Failure,
     stats: &ChildRestartStats,
     children: &SupervisedChildren,
 ) -> bool {
@@ -105,7 +105,7 @@ pub fn default_log_failure<S: SupervisorHooks + ?Sized>(
     strategy: &S,
     context: &mut ActorContext,
     child: &ActorRef,
-    cause: &Throwable,
+    cause: &Failure,
     decision: Directive,
 ) {
     if strategy.logging_enabled() && decision != Directive::Escalate {
@@ -116,7 +116,7 @@ pub fn default_log_failure<S: SupervisorHooks + ?Sized>(
 }
 
 /// `resumeChild`. Never for a child other than the one that is failing: suspensions and resumptions come in pairs.
-pub fn resume_child(child: &ActorRef, cause: &Throwable) {
+pub fn resume_child(child: &ActorRef, cause: &Failure) {
     child.send_system(SystemMessage::Resume {
         cause: Some(cause.clone()),
     });
@@ -124,7 +124,7 @@ pub fn resume_child(child: &ActorRef, cause: &Throwable) {
 
 /// `restartChild`. `suspend_first` is false for the child that failed, which has suspended itself, and true for any other:
 /// a child restarted without being suspended fails with `java.lang.AssertionError`, as in Pekko.
-pub fn restart_child(child: &ActorRef, cause: &Throwable, suspend_first: bool) {
+pub fn restart_child(child: &ActorRef, cause: &Failure, suspend_first: bool) {
     if suspend_first {
         child.send_system(SystemMessage::Suspend);
     }
@@ -154,7 +154,7 @@ impl SupervisedChildren {
 }
 
 impl SupervisorHooks for OneForOneStrategy {
-    fn decide(&self, _: &mut ActorContext, cause: &Throwable) -> Directive {
+    fn decide(&self, _: &mut ActorContext, cause: &Failure) -> Directive {
         (self.decider)(cause)
     }
 
@@ -163,7 +163,7 @@ impl SupervisorHooks for OneForOneStrategy {
         context: &mut ActorContext,
         restart: bool,
         child: &ActorRef,
-        cause: &Throwable,
+        cause: &Failure,
         stats: &ChildRestartStats,
         _: &SupervisedChildren,
     ) {
@@ -186,7 +186,7 @@ impl SupervisorHooks for OneForOneStrategy {
 }
 
 impl SupervisorHooks for AllForOneStrategy {
-    fn decide(&self, _: &mut ActorContext, cause: &Throwable) -> Directive {
+    fn decide(&self, _: &mut ActorContext, cause: &Failure) -> Directive {
         (self.decider)(cause)
     }
 
@@ -195,7 +195,7 @@ impl SupervisorHooks for AllForOneStrategy {
         context: &mut ActorContext,
         restart: bool,
         child: &ActorRef,
-        cause: &Throwable,
+        cause: &Failure,
         _: &ChildRestartStats,
         children: &SupervisedChildren,
     ) {

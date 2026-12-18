@@ -5,14 +5,19 @@
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
 mod custom_strategy;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::RunningSystem;
 use custom_strategy::*;
+use jvm_view::Jvm;
 
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
+use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
 use rakka_actor::actor::supervision::{
@@ -25,7 +30,7 @@ use rakka_actor::event::{Channel, ErrorEvent, WarningEvent};
 struct SimilarKid(Events);
 
 impl SupervisorHooks for SimilarKid {
-    fn decide(&self, context: &mut ActorContext, cause: &Throwable) -> Directive {
+    fn decide(&self, context: &mut ActorContext, cause: &Failure) -> Directive {
         OneForOneStrategy::default_strategy().decide(context, cause)
     }
     fn handle_child_terminated(
@@ -49,7 +54,7 @@ impl SupervisorHooks for SimilarKid {
         _: &mut ActorContext,
         _: bool,
         _: &ActorRef,
-        _: &Throwable,
+        _: &Failure,
         _: &ChildRestartStats,
         _: &SupervisedChildren,
     ) {
@@ -66,12 +71,13 @@ struct LogProbe(Events);
 impl Actor for LogProbe {
     fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
         let event = if let Some(error) = msg.downcast_ref::<ErrorEvent>() {
-            let message = error.message.as_deref().unwrap_or("null");
-            Some(("error", &error.log_source, message.to_owned()))
+            let message = jvm_view::message(error).unwrap_or_else(|| "null".to_owned());
+            Some(("error", &error.log_source, message))
         } else {
             msg.downcast_ref::<WarningEvent>().map(|warning| {
-                let message = warning.message.as_deref().unwrap_or("null");
-                ("warning", &warning.log_source, message.to_owned())
+                let message =
+                    jvm_view::warning_message(warning).unwrap_or_else(|| "null".to_owned());
+                ("warning", &warning.log_source, message)
             })
         };
         if let Some((level, source, message)) = event
@@ -113,8 +119,8 @@ fn handle_child_terminated_can_create_a_child_and_what_it_throws_is_reported() {
 struct RestartsEveryone;
 
 impl SupervisorHooks for RestartsEveryone {
-    fn decide(&self, _: &mut ActorContext, cause: &Throwable) -> Directive {
-        match cause.message() {
+    fn decide(&self, _: &mut ActorContext, cause: &Failure) -> Directive {
+        match Jvm::of(cause).message() {
             Some("resume") => Directive::Resume,
             Some("escalate") => Directive::Escalate,
             _ => Directive::Restart,
@@ -125,11 +131,11 @@ impl SupervisorHooks for RestartsEveryone {
         _: &mut ActorContext,
         _: bool,
         child: &ActorRef,
-        cause: &Throwable,
+        cause: &Failure,
         _: &ChildRestartStats,
         children: &SupervisedChildren,
     ) {
-        if cause.message() == Some("hook") {
+        if Jvm::of(cause).message() == Some("hook") {
             throw(Throwable::illegal_state("process_failure failed"));
         }
         for stats in children.stats() {
@@ -140,11 +146,11 @@ impl SupervisorHooks for RestartsEveryone {
         &self,
         context: &mut ActorContext,
         child: &ActorRef,
-        cause: &Throwable,
+        cause: &Failure,
         stats: &ChildRestartStats,
         children: &SupervisedChildren,
     ) -> bool {
-        if cause.message() == Some("manual") {
+        if Jvm::of(cause).message() == Some("manual") {
             resume_child(child, cause);
             return true;
         }
@@ -160,7 +166,8 @@ struct Grandparent(Events, Sender<ActorRef>, Events);
 impl Actor for Grandparent {
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let seen = self.0.clone();
-        OneForOneStrategy::new(-1, move |cause: &Throwable| {
+        OneForOneStrategy::new(-1, move |cause: &Failure| {
+            let cause = Jvm::of(cause);
             let message = cause.message().unwrap_or("null");
             seen.send(format!("grandparent {message}")).unwrap();
             Directive::Resume
@@ -216,7 +223,7 @@ fn restart_resume_escalate_and_a_hook_that_throws() {
 struct Quiet;
 
 impl SupervisorHooks for Quiet {
-    fn decide(&self, _: &mut ActorContext, _: &Throwable) -> Directive {
+    fn decide(&self, _: &mut ActorContext, _: &Failure) -> Directive {
         Directive::Resume
     }
     fn process_failure(
@@ -224,7 +231,7 @@ impl SupervisorHooks for Quiet {
         _: &mut ActorContext,
         _: bool,
         _: &ActorRef,
-        _: &Throwable,
+        _: &Failure,
         _: &ChildRestartStats,
         _: &SupervisedChildren,
     ) {
@@ -238,7 +245,7 @@ impl SupervisorHooks for Quiet {
 struct Named;
 
 impl SupervisorHooks for Named {
-    fn decide(&self, _: &mut ActorContext, _: &Throwable) -> Directive {
+    fn decide(&self, _: &mut ActorContext, _: &Failure) -> Directive {
         Directive::Resume
     }
     fn process_failure(
@@ -246,7 +253,7 @@ impl SupervisorHooks for Named {
         _: &mut ActorContext,
         _: bool,
         _: &ActorRef,
-        _: &Throwable,
+        _: &Failure,
         _: &ChildRestartStats,
         _: &SupervisedChildren,
     ) {
@@ -290,14 +297,15 @@ fn logging_enabled_decides_whether_the_default_log_failure_publishes() {
 struct RestartsTheWrongChild(Events, Directive);
 
 impl SupervisorHooks for RestartsTheWrongChild {
-    fn decide(&self, _: &mut ActorContext, cause: &Throwable) -> Directive {
-        if cause.class() == "java.lang.IllegalStateException" {
+    fn decide(&self, _: &mut ActorContext, cause: &Failure) -> Directive {
+        if Jvm::of(cause).class() == "java.lang.IllegalStateException" {
             return Directive::Restart;
         }
-        let message = cause.message().unwrap_or("null");
-        let event = format!("decide {} {message}", cause.class());
+        let seen = Jvm::of(cause);
+        let message = seen.message().unwrap_or("null");
+        let event = format!("decide {} {message}", Jvm::of(cause).class());
         self.0.send(event).unwrap();
-        if cause.class() == "java.lang.AssertionError" {
+        if Jvm::of(cause).class() == "java.lang.AssertionError" {
             self.1
         } else {
             Directive::Stop
@@ -308,7 +316,7 @@ impl SupervisorHooks for RestartsTheWrongChild {
         context: &mut ActorContext,
         restart: bool,
         child: &ActorRef,
-        cause: &Throwable,
+        cause: &Failure,
         _: &ChildRestartStats,
         _: &SupervisedChildren,
     ) {

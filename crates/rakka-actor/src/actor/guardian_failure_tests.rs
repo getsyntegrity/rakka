@@ -8,7 +8,9 @@ use std::time::{Duration, Instant};
 
 use crate::actor::ActorPath;
 use crate::actor::actor_ref::{ActorRef, InternalActorRef};
+use crate::actor::failure::Failure;
 use crate::actor::fault::{Throwable, throw};
+use crate::actor::pekko_names_tests::{class_of, published};
 use crate::actor::props::{Actor, ActorContext, AnyMessage, Kill, Props};
 use crate::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategies};
 use crate::actor::system::{ActorSystem, Settings};
@@ -52,8 +54,8 @@ impl InternalActorRef for ErrorRecorder {
                 "{}|{}|{}|{}",
                 error.log_source,
                 error.log_class,
-                error.cause.class,
-                error.message.as_deref().unwrap_or("null")
+                class_of(error.cause.as_ref()),
+                published(error)
             ));
         }
     }
@@ -84,7 +86,7 @@ impl Actor for Tree {
             ctx.actor_of_named(tree(&self.seen, None), name).unwrap();
         }
     }
-    fn post_restart(&mut self, _ctx: &mut ActorContext, _reason: &Throwable) {
+    fn post_restart(&mut self, _ctx: &mut ActorContext, _reason: &Failure) {
         self.seen.restarted.fetch_add(1, Ordering::SeqCst);
     }
     fn post_stop(&mut self, ctx: &mut ActorContext) {
@@ -168,7 +170,7 @@ impl Actor for Dies {
 struct CountsRestarts(Arc<AtomicUsize>);
 
 impl Actor for CountsRestarts {
-    fn post_restart(&mut self, _: &mut ActorContext, _: &Throwable) {
+    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) {
         self.0.fetch_add(1, Ordering::SeqCst);
     }
     fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
@@ -269,7 +271,7 @@ fn a_restarted_user_or_system_guardian_keeps_its_children() {
         });
         guardian.self_ref().send_system(SystemMessage::Suspend);
         guardian.self_ref().send_system(SystemMessage::Recreate {
-            cause: Throwable::illegal_state("restart"),
+            cause: Throwable::illegal_state("restart").into(),
         });
         wait_until("the child to be restarted or stopped", || {
             seen.restarted.load(Ordering::SeqCst) == 1 || child.is_terminated()

@@ -140,7 +140,7 @@ mod tests {
 #[cfg(test)]
 mod with_real_actors {
     use super::*;
-    use crate::actor::fault::Throwable;
+    use crate::actor::failure::Failure;
     use crate::actor::props::{Actor, ActorContext, AnyMessage, Props};
     use crate::actor::system::ActorSystem;
     use crate::dispatch::sysmsg::Terminated;
@@ -277,7 +277,7 @@ mod with_real_actors {
     fn the_other_system_messages_are_dead_letters_too_but_unwatch_and_the_suppressed_ones_are_not()
     {
         let (system, stopped, dead) = system_with_a_stopped_actor("or05-rest");
-        let cause = || Throwable::illegal_state("boom");
+        let cause = || Failure::from(std::fmt::Error);
         let unwatch = SystemMessage::Unwatch {
             watchee: stopped.clone(),
             watcher: system.dead_letters(),

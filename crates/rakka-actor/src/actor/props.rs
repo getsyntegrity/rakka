@@ -10,6 +10,7 @@ pub use crate::actor::behavior::{ActorAsAny, CurrentReceive, empty_behavior, ign
 use crate::actor::cell::{ActorCell, DEFAULT_DISPATCHER_ID};
 use crate::actor::deploy::{Deploy, NO_MAILBOX_GIVEN};
 use crate::actor::errors::IllegalArgumentError;
+use crate::actor::failure::Failure;
 use crate::actor::fault::{Throwable, throw};
 pub use crate::actor::receive_timeout::ReceiveTimeout;
 use crate::actor::supervision::{OneForOneStrategy, SupervisorStrategy};
@@ -82,13 +83,13 @@ pub trait Actor: ActorAsAny + Send {
     fn pre_restart(
         &mut self,
         ctx: &mut ActorContext,
-        reason: &Throwable,
+        reason: &Failure,
         message: Option<&AnyMessage>,
     ) {
         default_pre_restart(self, ctx, reason, message);
     }
     /// Called on the new instance after a restart. Default: `pre_start`.
-    fn post_restart(&mut self, ctx: &mut ActorContext, _reason: &Throwable) {
+    fn post_restart(&mut self, ctx: &mut ActorContext, _reason: &Failure) {
         self.pre_start(ctx);
     }
     /// Handles one message and returns whether it was handled; `false` is Pekko's `unhandled`, which publishes an `UnhandledMessage`. A panic inside `receive` is the actor's failure and goes to the supervisor.
@@ -129,14 +130,14 @@ pub trait Actor: ActorAsAny + Send {
     fn around_pre_restart(
         &mut self,
         ctx: &mut ActorContext,
-        reason: &Throwable,
+        reason: &Failure,
         message: Option<&AnyMessage>,
     ) {
         self.pre_restart(ctx, reason, message);
     }
     /// `aroundPostRestart`: `post_restart`.
     #[doc(hidden)]
-    fn around_post_restart(&mut self, ctx: &mut ActorContext, reason: &Throwable) {
+    fn around_post_restart(&mut self, ctx: &mut ActorContext, reason: &Failure) {
         self.post_restart(ctx, reason);
     }
 }
@@ -173,7 +174,7 @@ pub fn default_unhandled(ctx: &mut ActorContext, msg: &AnyMessage) {
 pub fn default_pre_restart<A: Actor + ?Sized>(
     actor: &mut A,
     ctx: &mut ActorContext,
-    _reason: &Throwable,
+    _reason: &Failure,
     _message: Option<&AnyMessage>,
 ) {
     for child in ctx.children() {

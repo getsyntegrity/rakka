@@ -5,12 +5,17 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::{RunningSystem, settle_for_absence, snapshot_of, wait_until};
+use jvm_view::Jvm;
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use rakka_actor::actor::ActorRef;
+use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Kill, Props};
 use rakka_actor::actor::supervision::Directive::{self, Restart, Resume, Stop};
@@ -83,12 +88,12 @@ impl Actor for Supervisor {
 
 fn recording(
     decisions: &Log,
-    decide: impl Fn(&Throwable) -> Directive + Send + Sync + 'static,
+    decide: impl Fn(&Failure) -> Directive + Send + Sync + 'static,
 ) -> SupervisorStrategy {
     let decisions = decisions.clone();
-    OneForOneStrategy::new(-1, move |cause: &Throwable| {
+    OneForOneStrategy::new(-1, move |cause: &Failure| {
         let directive = decide(cause);
-        let line = format!("{} {directive:?}", cause.class());
+        let line = format!("{} {directive:?}", Jvm::of(cause).class());
         decisions.lock().unwrap().push(line);
         directive
     })
@@ -113,8 +118,8 @@ struct Tree {
 fn tree(order: Match) -> Tree {
     let system = RunningSystem::create("sys");
     let (decisions, escalated) = (Log::default(), Log::default());
-    let strategy = recording(&decisions, move |cause: &Throwable| {
-        let found = order.iter().find(|(class, _)| cause.is_a(class));
+    let strategy = recording(&decisions, move |cause: &Failure| {
+        let found = order.iter().find(|(class, _)| Jvm::of(cause).is_a(class));
         found.map_or(Directive::Escalate, |(_, directive)| *directive)
     });
     let logs = [Log::default(), Log::default()];

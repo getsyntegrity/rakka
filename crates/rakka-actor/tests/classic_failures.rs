@@ -8,6 +8,7 @@ use common::{RunningSystem, owned_strings, settle_for_absence, snapshot_of, wait
 use std::sync::{Arc, Mutex};
 
 use rakka_actor::actor::ActorRef;
+use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Kill, Props};
 use rakka_actor::actor::system::ActorSystem;
@@ -45,7 +46,7 @@ impl Actor for Probe {
     fn pre_restart(
         &mut self,
         ctx: &mut ActorContext,
-        reason: &Throwable,
+        reason: &Failure,
         message: Option<&AnyMessage>,
     ) {
         let m = message
@@ -60,7 +61,7 @@ impl Actor for Probe {
         }
         self.post_stop(ctx);
     }
-    fn post_restart(&mut self, ctx: &mut ActorContext, reason: &Throwable) {
+    fn post_restart(&mut self, ctx: &mut ActorContext, reason: &Failure) {
         self.log
             .lock()
             .unwrap()

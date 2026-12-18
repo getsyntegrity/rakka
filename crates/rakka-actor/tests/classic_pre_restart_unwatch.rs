@@ -9,6 +9,7 @@ use common::{Gate, RunningSystem, owned_strings, snapshot_of, wait_until};
 
 use std::sync::{Arc, Mutex};
 
+use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props, default_pre_restart};
 use rakka_actor::dispatch::Terminated;
@@ -67,7 +68,7 @@ impl Actor for Parent {
 struct StopsOnly(Parent);
 
 impl Actor for StopsOnly {
-    fn pre_restart(&mut self, ctx: &mut ActorContext, _: &Throwable, _: Option<&AnyMessage>) {
+    fn pre_restart(&mut self, ctx: &mut ActorContext, _: &Failure, _: Option<&AnyMessage>) {
         for child in ctx.children() {
             ctx.stop(&child);
         }
@@ -84,7 +85,7 @@ impl Actor for CallsDefault {
     fn pre_restart(
         &mut self,
         ctx: &mut ActorContext,
-        reason: &Throwable,
+        reason: &Failure,
         message: Option<&AnyMessage>,
     ) {
         self.0.log.lock().unwrap().push("before".to_owned());

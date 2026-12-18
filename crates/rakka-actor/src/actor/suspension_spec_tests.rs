@@ -4,7 +4,9 @@
 
 use crate::actor::actor_ref::ActorRef;
 use crate::actor::async_creation_tests::wait_until;
+use crate::actor::failure::Failure;
 use crate::actor::fault::{Throwable, throw};
+use crate::actor::pekko_names_tests::old;
 use crate::actor::props::{Actor, ActorContext, AnyMessage, Props};
 use crate::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use crate::actor::system::ActorSystem;
@@ -14,7 +16,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 fn resume_all() -> SupervisorStrategy {
-    OneForOneStrategy::new(-1, |_: &Throwable| Directive::Resume).into()
+    OneForOneStrategy::new(-1, |_: &Failure| Directive::Resume).into()
 }
 
 /// The spec's `Resumer`.
@@ -45,7 +47,7 @@ struct SlowResumer(Arc<Mutex<Receiver<()>>>);
 impl Actor for SlowResumer {
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let latch = self.0.clone();
-        OneForOneStrategy::new(-1, move |_: &Throwable| {
+        OneForOneStrategy::new(-1, move |_: &Failure| {
             let waited = latch.lock().unwrap().recv_timeout(Duration::from_secs(4));
             assert!(!matches!(waited, Err(RecvTimeoutError::Timeout)));
             Directive::Resume
@@ -123,7 +125,7 @@ fn suspend_children_while_failing() {
     test_actor.expect_pong();
     let expected = |event: AnyMessage| {
         let warning = event.downcast_ref::<WarningEvent>().unwrap();
-        warning.message.as_deref() == Some("expected")
+        old(warning.cause.as_ref()).message() == Some("expected")
     };
     assert!(expected(
         warnings.recv_timeout(Duration::from_secs(3)).unwrap()

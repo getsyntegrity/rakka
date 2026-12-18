@@ -27,7 +27,7 @@ use crate::actor::ActorPath;
 use crate::actor::ActorRef;
 use crate::actor::actor_ref::InternalActorRef;
 use crate::actor::cell::ActorCell;
-use crate::actor::fault::Throwable;
+use crate::actor::failure::Failure;
 use crate::actor::props::AnyMessage;
 use crate::dispatch::dispatcher::Rejected;
 use crate::dispatch::mailbox_view::MailboxView;
@@ -312,14 +312,14 @@ impl RepointableActorRef {
     }
 
     /// `resume(causedByFailure)`: a `Resume` system message.
-    pub(crate) fn resume(&self, caused_by_failure: Option<Throwable>) {
+    pub(crate) fn resume(&self, caused_by_failure: Option<Failure>) {
         self.send_system(SystemMessage::Resume {
             cause: caused_by_failure,
         });
     }
 
     /// `restart(cause)`: a `Recreate` system message.
-    pub(crate) fn restart(&self, cause: Throwable) {
+    pub(crate) fn restart(&self, cause: Failure) {
         self.send_system(SystemMessage::Recreate { cause });
     }
 
@@ -701,8 +701,8 @@ mod unit {
     fn suspend_resume_restart_and_stop_are_system_messages_before_the_cell_exists() {
         let reference = unstarted("a");
         reference.suspend();
-        reference.resume(Some(Throwable::illegal_state("boom")));
-        reference.restart(Throwable::illegal_state("boom"));
+        reference.resume(Some(Failure::from(std::fmt::Error)));
+        reference.restart(Failure::from(std::fmt::Error));
         reference.stop();
         let cell = Arc::new(RecordingCell::default());
         reference.replace_with(cell.clone());

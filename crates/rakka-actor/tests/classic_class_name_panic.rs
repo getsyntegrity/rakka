@@ -10,6 +10,7 @@ use std::panic::panic_any;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
+use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
 use rakka_actor::event::{Channel, ErrorEvent};
@@ -109,8 +110,8 @@ impl Actor for MislabelledAfterRestart {
         let props = Props::new(move || Echo(events.clone()));
         ctx.actor_of_named(props, "c").unwrap();
     }
-    fn pre_restart(&mut self, _: &mut ActorContext, _: &Throwable, _: Option<&AnyMessage>) {}
-    fn post_restart(&mut self, _: &mut ActorContext, _: &Throwable) {
+    fn pre_restart(&mut self, _: &mut ActorContext, _: &Failure, _: Option<&AnyMessage>) {}
+    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) {
         self.0.send("restarted".into()).unwrap();
     }
     fn post_stop(&mut self, _: &mut ActorContext) {

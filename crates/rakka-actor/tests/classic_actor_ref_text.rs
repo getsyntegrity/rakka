@@ -3,6 +3,9 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::{RunningSystem, wait_until};
 
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -105,8 +108,14 @@ impl Actor for Watcher {
             format!("terminated {:?}", t.actor)
         } else if let Some(failure) = msg.downcast_ref::<ErrorEvent>() {
             // the spec's `Failed` and `lastSender`: `logFailure` publishes the cause with the failed child as source
-            let message = failure.cause.message().unwrap_or_default();
-            let (source, class) = (&failure.log_source, failure.cause.class());
+            let message = jvm_view::cause(failure)
+                .message()
+                .unwrap_or_default()
+                .to_owned();
+            let (source, class) = (
+                &failure.log_source,
+                jvm_view::cause(failure).class().to_owned(),
+            );
             format!("{source} | {class}: {message}")
         } else {
             return false;

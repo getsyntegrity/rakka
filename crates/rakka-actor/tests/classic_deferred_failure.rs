@@ -9,6 +9,7 @@ use common::{RunningSystem, owned_strings, settle_for_absence, snapshot_of, wait
 use std::sync::{Arc, Mutex};
 
 use rakka_actor::actor::ActorRef;
+use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
@@ -48,15 +49,15 @@ impl Node {
 impl Actor for Node {
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let node = self.clone();
-        OneForOneStrategy::new(3, move |_: &Throwable| {
+        OneForOneStrategy::new(3, move |_: &Failure| {
             node.record("decides");
             drop(node.deciding.lock().unwrap());
             node.answer
         })
         .into()
     }
-    fn pre_restart(&mut self, _: &mut ActorContext, _: &Throwable, _: Option<&AnyMessage>) {}
-    fn post_restart(&mut self, _: &mut ActorContext, _: &Throwable) {
+    fn pre_restart(&mut self, _: &mut ActorContext, _: &Failure, _: Option<&AnyMessage>) {}
+    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) {
         self.record("post-restart");
     }
     fn post_stop(&mut self, _: &mut ActorContext) {

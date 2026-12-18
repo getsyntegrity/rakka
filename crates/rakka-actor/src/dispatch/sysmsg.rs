@@ -3,26 +3,26 @@
 //! itself sends (`Terminated`, `StopChild`).
 
 use crate::actor::actor_ref::ActorRef;
-use crate::actor::fault::Throwable;
+use crate::actor::failure::Failure;
 
 #[allow(dead_code)] // `Supervise` fields are stored for parity with Pekko but nothing reads them yet
 pub(crate) enum SystemMessage {
     /// `Create(failure)`: start the actor, or, when the cell could not be made, fail with the `ActorInitializationException` it carries
-    Create(Option<Throwable>),
+    Create(Option<Failure>),
     Terminate,
     /// a child tells its parent that it failed (`Failed(child, cause, uid)`)
     Failed {
         child: ActorRef,
-        cause: Throwable,
+        cause: Failure,
     },
     /// the supervisor tells the failed actor to restart (`Recreate(cause)`)
     Recreate {
-        cause: Throwable,
+        cause: Failure,
     },
     /// the supervisor tells the failed actor to carry on with its current instance (`Resume(causedByFailure)`)
     /// `cause` is `None` for a child that was only suspended along with its failed parent (`resumeChildren`).
     Resume {
-        cause: Option<Throwable>,
+        cause: Option<Failure>,
     },
     /// `Suspend`: a parent that fails suspends its other children until its own supervisor decides
     Suspend,
@@ -75,7 +75,7 @@ pub struct Failed {
     /// The child that failed.
     pub child: ActorRef,
     /// What the child threw.
-    pub cause: Throwable,
+    pub cause: Failure,
 }
 
 /// `org.apache.pekko.actor.Terminated`, delivered to watchers as an ordinary message.
@@ -120,7 +120,7 @@ mod tests {
     fn a_suspended_cell_defers_only_failed_and_a_waiting_one_also_recreate_suspend_and_resume() {
         use DeliveryState::{Default, Suspended, WaitingForChildren};
         let child = || ActorRef(Arc::new(NoChild));
-        let cause = || Throwable::illegal_state("child");
+        let cause = || Failure::from(std::fmt::Error);
         let (never, while_waiting) = ([false, false, false], [false, false, true]);
         #[rustfmt::skip] // one system message per line
         let table = [

@@ -3,13 +3,18 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::{RunningSystem, wait_until};
+use jvm_view::Jvm;
 
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
+use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
@@ -24,17 +29,17 @@ fn next<T>(receiver: &Receiver<T>) -> T {
 }
 
 /// Passes on the cause of every published `Error`.
-struct Causes(Sender<Throwable>);
+struct Causes(Sender<Jvm>);
 impl Actor for Causes {
     fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
         if let Some(error) = msg.downcast_ref::<ErrorEvent>() {
-            self.0.send(error.cause.clone()).unwrap();
+            self.0.send(jvm_view::cause(error)).unwrap();
         }
         true
     }
 }
 
-fn published_causes(system: &RunningSystem) -> Receiver<Throwable> {
+fn published_causes(system: &RunningSystem) -> Receiver<Jvm> {
     let (causes, published) = channel();
     let listener = system
         .actor_of(Props::new(move || Causes(causes.clone())))
@@ -44,7 +49,7 @@ fn published_causes(system: &RunningSystem) -> Receiver<Throwable> {
 }
 
 /// The next published cause of `class` (the others are reports of the same failures).
-fn next_of(published: &Receiver<Throwable>, class: &str) -> Throwable {
+fn next_of(published: &Receiver<Jvm>, class: &str) -> Jvm {
     loop {
         let cause = next(published);
         if cause.class() == class {
@@ -103,19 +108,22 @@ fn a_creation_failure_names_the_actor_that_could_not_be_made() {
         assert!(failure.message().unwrap().contains(&path), "{failure}");
         assert_eq!(failure.dead(), None, "{name}");
         // like the exception's own field, it is part of the value
-        assert_ne!(failure, Throwable::new(INITIALIZATION, failure.message()));
+        assert_ne!(
+            failure,
+            Jvm::from(&Throwable::new(INITIALIZATION, failure.message()))
+        );
     }
 }
 
 /// A child whose restart fails where `hook` says: in `preRestart`, or in `postRestart`.
 struct Fragile(&'static str);
 impl Actor for Fragile {
-    fn pre_restart(&mut self, _: &mut ActorContext, _: &Throwable, _: Option<&AnyMessage>) {
+    fn pre_restart(&mut self, _: &mut ActorContext, _: &Failure, _: Option<&AnyMessage>) {
         if self.0 == "preRestart" {
             throw(Throwable::illegal_state("preRestart"));
         }
     }
-    fn post_restart(&mut self, _: &mut ActorContext, _: &Throwable) {
+    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) {
         if self.0 == "postRestart" {
             throw(Throwable::illegal_state("postRestart"));
         }
@@ -161,7 +169,7 @@ struct FailsRestartWithAChildStopping {
     _released: Arc<DropSignal>,
 }
 impl Actor for FailsRestartWithAChildStopping {
-    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Throwable) {
+    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Failure) {
         let (gate, stopped) = (self.gate.clone(), self.stopped.clone());
         let slow = ctx
             .actor_of(Props::new(move || Slow(gate.clone())))
@@ -186,8 +194,8 @@ struct Restarting(Sender<String>);
 impl Actor for Restarting {
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let decided = self.0.clone();
-        OneForOneStrategy::new(-1, move |cause: &Throwable| {
-            decided.send(cause.class().to_owned()).unwrap();
+        OneForOneStrategy::new(-1, move |cause: &Failure| {
+            decided.send(Jvm::of(cause).class().to_owned()).unwrap();
             Directive::Restart
         })
         .into()
@@ -260,7 +268,7 @@ fn the_exceptions_of_a_failed_restart_name_the_actor_that_restarted() {
         let failure = next_of(&published, class);
 
         assert_eq!(failure.actor(), Some(&child), "{hook}");
-        let asked = Throwable::illegal_state("asked to fail");
+        let asked = Jvm::from(&Throwable::illegal_state("asked to fail"));
         assert_eq!(failure.original_cause(), Some(&asked), "{hook}");
     }
 }

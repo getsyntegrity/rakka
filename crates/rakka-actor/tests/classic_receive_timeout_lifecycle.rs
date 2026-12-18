@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
+use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props, ReceiveTimeout};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
@@ -97,7 +98,7 @@ impl Actor for RestartingParent {
     }
 
     fn supervisor_strategy(&self) -> SupervisorStrategy {
-        OneForOneStrategy::new(-1, |_: &Throwable| Directive::Restart).into()
+        OneForOneStrategy::new(-1, |_: &Failure| Directive::Restart).into()
     }
 
     fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
@@ -229,7 +230,7 @@ fn creating_again_after_a_failed_creation_forgets_the_timeout() {
             .unwrap();
         }
         fn supervisor_strategy(&self) -> SupervisorStrategy {
-            OneForOneStrategy::new(-1, |_: &Throwable| Directive::Restart).into()
+            OneForOneStrategy::new(-1, |_: &Failure| Directive::Restart).into()
         }
     }
     let system = RunningSystem::create("t-rt-create");

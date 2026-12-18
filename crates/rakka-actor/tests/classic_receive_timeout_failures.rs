@@ -3,12 +3,16 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::{Gate, RunningSystem, owned_strings, settle_for_absence, snapshot_of, wait_until};
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
+use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props, ReceiveTimeout};
 use rakka_actor::actor::system::Settings;
@@ -44,7 +48,7 @@ impl Actor for Probe {
             ctx.set_receive_timeout(self.in_pre_start);
         }
     }
-    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Throwable) {
+    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Failure) {
         ctx.set_receive_timeout(self.in_post_restart);
     }
     fn post_stop(&mut self, _: &mut ActorContext) {
@@ -76,8 +80,13 @@ impl Actor for Errors {
         let Some(error) = msg.downcast_ref::<ErrorEvent>() else {
             return false;
         };
-        let class = error.cause.class().rsplit('.').next().unwrap_or_default();
-        let message = error.message.clone().unwrap_or_default();
+        let class = jvm_view::cause(error)
+            .class()
+            .rsplit('.')
+            .next()
+            .unwrap_or_default()
+            .to_owned();
+        let message = jvm_view::message(error).clone().unwrap_or_default();
         self.0.lock().unwrap().push(format!("{class}: {message}"));
         true
     }

@@ -3,13 +3,18 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::{RunningSystem, wait_until};
+use jvm_view::Jvm;
 
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
+use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Identify, PoisonPill, Props};
 use rakka_actor::actor::supervision::{
@@ -42,7 +47,7 @@ struct Probe(Sender<String>);
 impl Actor for Probe {
     fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
         match msg.downcast_ref::<ErrorEvent>() {
-            Some(e) if e.cause.class().ends_with("PreRestartException") => self.0.send(e.cause.to_string()).unwrap(),
+            Some(e) if jvm_view::cause(e).class().ends_with("PreRestartException") => self.0.send(jvm_view::cause(e).to_string()).unwrap(),
             Some(_) => {}
             None => self.0.send("identity".into()).unwrap(),
         }
@@ -63,9 +68,9 @@ impl Subject {
 #[rustfmt::skip] // one hook per line
 impl Actor for Subject {
     fn pre_start(&mut self, ctx: &mut ActorContext) { ctx.actor_of_named(Props::new(|| Throws), "k").unwrap(); }
-    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Throwable) { self.report("postRestart", ctx) }
+    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Failure) { self.report("postRestart", ctx) }
     fn post_stop(&mut self, ctx: &mut ActorContext) { self.report("postStop", ctx) }
-    fn pre_restart(&mut self, ctx: &mut ActorContext, _: &Throwable, message: Option<&AnyMessage>) {
+    fn pre_restart(&mut self, ctx: &mut ActorContext, _: &Failure, message: Option<&AnyMessage>) {
         let message = message.map_or("None", |message| match message.is::<Failed>() {
             true => "Failed",
             false => message.downcast_ref::<&str>().copied().unwrap_or("?"),
@@ -89,7 +94,7 @@ impl Actor for Subject {
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let out = self.0.clone();
-        let decide = move |_: &Throwable| {
+        let decide = move |_: &Failure| {
             out.send("decided".into()).unwrap();
             Directive::Resume
         };
@@ -110,9 +115,9 @@ impl Actor for Supervisor {
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let (out, other) = (self.0.clone(), self.2);
-        let decide = move |cause: &Throwable| {
+        let decide = move |cause: &Failure| {
             out.send("supervised".into()).unwrap();
-            let sibling = cause.message() == Some("sibling");
+            let sibling = Jvm::of(cause).message() == Some("sibling");
             if sibling { Directive::Restart } else { other }
         };
         AllForOneStrategy::new(-1, decide).into()

@@ -11,6 +11,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
+use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
 use rakka_actor::actor::supervision::{
@@ -42,7 +43,7 @@ impl Actor for Healthy {
     fn pre_start(&mut self, ctx: &mut ActorContext) {
         ctx.actor_of_named(self.1.clone(), "grandchild").unwrap();
     }
-    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Throwable) {
+    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Failure) {
         self.0.send("healthy restarted".to_owned()).unwrap();
         self.pre_start(ctx);
     }
@@ -109,7 +110,7 @@ fn a_healthy_sibling_is_suspended_before_it_is_restarted() {
 struct ReportsOrder(Sender<Vec<String>>);
 
 impl SupervisorHooks for ReportsOrder {
-    fn decide(&self, _: &mut ActorContext, _: &Throwable) -> Directive {
+    fn decide(&self, _: &mut ActorContext, _: &Failure) -> Directive {
         Directive::Restart
     }
     fn process_failure(
@@ -117,7 +118,7 @@ impl SupervisorHooks for ReportsOrder {
         _: &mut ActorContext,
         _: bool,
         _: &ActorRef,
-        _: &Throwable,
+        _: &Failure,
         _: &ChildRestartStats,
         children: &SupervisedChildren,
     ) {

@@ -11,6 +11,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
+use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{
     Actor, ActorContext, AnyMessage, CurrentReceive, Props, default_around_receive,
@@ -45,10 +46,10 @@ impl Actor for Intercepted {
     fn post_stop(&mut self, _: &mut ActorContext) {
         self.log("post-stop");
     }
-    fn pre_restart(&mut self, _: &mut ActorContext, _: &Throwable, _: Option<&AnyMessage>) {
+    fn pre_restart(&mut self, _: &mut ActorContext, _: &Failure, _: Option<&AnyMessage>) {
         self.log("pre-restart");
     }
-    fn post_restart(&mut self, _: &mut ActorContext, _: &Throwable) {
+    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) {
         self.log("post-restart");
     }
     fn unhandled(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) {
@@ -85,13 +86,13 @@ impl Actor for Intercepted {
     fn around_pre_restart(
         &mut self,
         ctx: &mut ActorContext,
-        reason: &Throwable,
+        reason: &Failure,
         message: Option<&AnyMessage>,
     ) {
         self.log("around-pre-restart");
         self.pre_restart(ctx, reason, message);
     }
-    fn around_post_restart(&mut self, ctx: &mut ActorContext, reason: &Throwable) {
+    fn around_post_restart(&mut self, ctx: &mut ActorContext, reason: &Failure) {
         self.log("around-post-restart");
         self.post_restart(ctx, reason);
     }
@@ -116,7 +117,7 @@ impl Actor for Restarting {
         self.1.send(ctx.actor_of(self.0.clone()).unwrap()).unwrap();
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
-        OneForOneStrategy::new(3, |_: &Throwable| Directive::Restart).into()
+        OneForOneStrategy::new(3, |_: &Failure| Directive::Restart).into()
     }
 }
 

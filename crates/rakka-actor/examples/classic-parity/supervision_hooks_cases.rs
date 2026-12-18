@@ -1,10 +1,12 @@
 // Derived from Apache Pekko 2.0.0 actor/src/main/scala/org/apache/pekko/actor/FaultHandling.scala (Apache-2.0).
 //! The `hooks-*` scenarios of the `supervision` command: drives Rakka as `SupervisionHooksOracle.java` drives Pekko.
 
+use crate::jvm_view::Jvm;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
+use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Kill, Props};
 use rakka_actor::actor::supervision::{
@@ -92,8 +94,8 @@ impl Worker {
 }
 
 impl Actor for Worker {
-    fn pre_restart(&mut self, _: &mut ActorContext, _: &Throwable, _: Option<&AnyMessage>) {}
-    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Throwable) {
+    fn pre_restart(&mut self, _: &mut ActorContext, _: &Failure, _: Option<&AnyMessage>) {}
+    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Failure) {
         self.report(ctx, "restarted");
     }
     fn post_stop(&mut self, ctx: &mut ActorContext) {
@@ -144,7 +146,7 @@ impl Actor for Boss {
             self.make(ctx, worker(&self.events), name);
         }
     }
-    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Throwable) {
+    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Failure) {
         let me = ctx.self_ref();
         let _ = self.events.send(format!("{} restarted", name_of(&me)));
     }
@@ -164,9 +166,11 @@ impl Actor for Boss {
 struct SenderSeen(Sender<String>);
 
 impl SupervisorHooks for SenderSeen {
-    fn decide(&self, context: &mut ActorContext, cause: &Throwable) -> Directive {
+    fn decide(&self, context: &mut ActorContext, cause: &Failure) -> Directive {
         let sender = name_of(&context.sender());
-        let _ = self.0.send(format!("decide {sender} {}", cause.class()));
+        let _ = self
+            .0
+            .send(format!("decide {sender} {}", Jvm::of(cause).class()));
         Directive::Stop
     }
     fn process_failure(
@@ -174,7 +178,7 @@ impl SupervisorHooks for SenderSeen {
         context: &mut ActorContext,
         _: bool,
         child: &ActorRef,
-        _: &Throwable,
+        _: &Failure,
         _: &ChildRestartStats,
         _: &SupervisedChildren,
     ) {
@@ -211,8 +215,8 @@ impl Scenario {
 }
 
 impl SupervisorHooks for Scenario {
-    fn decide(&self, context: &mut ActorContext, cause: &Throwable) -> Directive {
-        match (self.name, cause.message()) {
+    fn decide(&self, context: &mut ActorContext, cause: &Failure) -> Directive {
+        match (self.name, Jvm::of(cause).message()) {
             ("escalate", Some("resume")) => Directive::Resume,
             ("escalate", Some("escalate")) => Directive::Escalate,
             _ => self.inner.decide(context, cause),
@@ -223,13 +227,17 @@ impl SupervisorHooks for Scenario {
         &self,
         context: &mut ActorContext,
         child: &ActorRef,
-        cause: &Throwable,
+        cause: &Failure,
         stats: &ChildRestartStats,
         children: &SupervisedChildren,
     ) -> bool {
         match self.name {
-            "order" => self.event(format!("handle {} {}", name_of(child), cause.class())),
-            "escalate" if cause.message() == Some("manual") => {
+            "order" => self.event(format!(
+                "handle {} {}",
+                name_of(child),
+                Jvm::of(cause).class()
+            )),
+            "escalate" if Jvm::of(cause).message() == Some("manual") => {
                 resume_child(child, cause);
                 return true;
             }
@@ -242,7 +250,7 @@ impl SupervisorHooks for Scenario {
         &self,
         _: &mut ActorContext,
         child: &ActorRef,
-        _: &Throwable,
+        _: &Failure,
         decision: Directive,
     ) {
         if self.name == "order" {
@@ -255,7 +263,7 @@ impl SupervisorHooks for Scenario {
         context: &mut ActorContext,
         restart: bool,
         child: &ActorRef,
-        cause: &Throwable,
+        cause: &Failure,
         stats: &ChildRestartStats,
         children: &SupervisedChildren,
     ) {
@@ -267,7 +275,7 @@ impl SupervisorHooks for Scenario {
             self.event(format!("counted {}", stats.max_nr_of_retries_count()));
             return;
         }
-        if cause.message() == Some("hook") {
+        if Jvm::of(cause).message() == Some("hook") {
             throw(Throwable::illegal_state("process_failure failed"));
         }
         for each in children.stats() {
@@ -297,7 +305,8 @@ struct Grandparent {
 impl Actor for Grandparent {
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let events = self.events.clone();
-        OneForOneStrategy::new(-1, move |cause: &Throwable| {
+        OneForOneStrategy::new(-1, move |cause: &Failure| {
+            let cause = Jvm::of(cause);
             let message = cause.message().unwrap_or("null");
             let _ = events.send(format!("grandparent {message}"));
             Directive::Resume

@@ -14,6 +14,7 @@ use crate::actor::async_creation_tests::{
 };
 use crate::actor::cell::ActorCell;
 use crate::actor::fault::{Throwable, throw};
+use crate::actor::pekko_names_tests::{class_of, published, text_of};
 use crate::actor::props::{Actor, ActorContext, AnyMessage, Props};
 use crate::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use crate::actor::system::SystemInner;
@@ -282,11 +283,7 @@ impl Actor for RecordingParent {
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let causes = self.causes.clone();
         OneForOneStrategy::new(10, move |cause| {
-            causes.lock().unwrap().push(format!(
-                "{}: {}",
-                cause.class,
-                cause.message.as_deref().unwrap_or("")
-            ));
+            causes.lock().unwrap().push(text_of(cause));
             Directive::Stop
         })
         .into()
@@ -479,7 +476,9 @@ fn published_errors(errors: &Mutex<Vec<crate::event::ErrorEvent>>) -> Vec<String
         .lock()
         .unwrap()
         .iter()
-        .filter(|error| error.cause.class != "org.apache.pekko.actor.ActorInitializationException")
+        .filter(|error| {
+            class_of(error.cause.as_ref()) != "org.apache.pekko.actor.ActorInitializationException"
+        })
         .map(|error| {
             let said = error.message.as_deref().unwrap();
             // the sentence of Pekko, which names the directive by its system message and ends with the failure
@@ -487,11 +486,15 @@ fn published_errors(errors: &Mutex<Vec<crate::event::ErrorEvent>>) -> Vec<String
                 Activity::IntoCreate { failure, .. } => format!(
                     "{} after {}",
                     said.replace("Restart", "Recreate"),
-                    failure.as_ref().unwrap()
+                    text_of(failure.as_ref().unwrap())
                 ),
                 _ => said.to_owned(),
             };
-            format!("{}|{}|{said}", error.log_source, error.cause.class)
+            format!(
+                "{}|{}|{said}",
+                error.log_source,
+                class_of(error.cause.as_ref())
+            )
         })
         .collect()
 }
@@ -524,10 +527,12 @@ fn the_supervisor_logs_the_message_of_what_made_the_cell_fail() {
         let errors = errors.lock().unwrap();
         let of_the_failure = errors
             .iter()
-            .filter(|e| e.cause.class == "org.apache.pekko.actor.ActorInitializationException")
+            .filter(|e| {
+                class_of(e.cause.as_ref()) == "org.apache.pekko.actor.ActorInitializationException"
+            })
             .map(|e| {
-                let message = e.message.as_deref().unwrap_or("null");
-                format!("{}|{}|{message}", e.log_source, e.cause.class)
+                let message = published(e);
+                format!("{}|{}|{message}", e.log_source, class_of(e.cause.as_ref()))
             });
         of_the_failure.collect::<Vec<_>>()
     };

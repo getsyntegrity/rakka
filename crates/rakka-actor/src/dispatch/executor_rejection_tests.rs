@@ -8,7 +8,9 @@
 
 use crate::actor::actor_ref::ActorRef;
 use crate::actor::cell::ActorCell;
+use crate::actor::failure::Failure;
 use crate::actor::fault::{Throwable, throw};
+use crate::actor::pekko_names_tests::{class_of, published};
 use crate::actor::props::{Actor, ActorContext, AnyMessage, Props};
 use crate::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use crate::actor::system::{ActorSystem, Settings};
@@ -100,8 +102,8 @@ impl Actor for Listener {
             self.errors.lock().unwrap().push(format!(
                 "{}|{}|{}",
                 error.log_source,
-                error.cause.class,
-                error.message.as_deref().unwrap_or("null")
+                class_of(error.cause.as_ref()),
+                published(error)
             ));
             self.classes.lock().unwrap().push(error.log_class.clone());
         } else if let Some(dead) = msg.downcast_ref::<DeadLetter>() {
@@ -421,8 +423,8 @@ impl crate::actor::actor_ref::InternalActorRef for ErrorRecorder {
             self.errors.lock().unwrap().push(format!(
                 "{}|{}|{}",
                 error.log_source,
-                error.cause.class,
-                error.message.as_deref().unwrap_or("null")
+                class_of(error.cause.as_ref()),
+                published(error)
             ));
         }
     }
@@ -741,12 +743,12 @@ impl Actor for Hooked {
             self.arm_and_throw("init");
         }
     }
-    fn pre_restart(&mut self, _: &mut ActorContext, _: &Throwable, _: Option<&AnyMessage>) {
+    fn pre_restart(&mut self, _: &mut ActorContext, _: &Failure, _: Option<&AnyMessage>) {
         if self.publication == Publication::PreRestart {
             self.arm_and_throw("hook");
         }
     }
-    fn post_restart(&mut self, _: &mut ActorContext, _: &Throwable) {
+    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) {
         let fails = self.publication == Publication::ResumeIntoRestart;
         if fails && !self.thrown.swap(true, Ordering::SeqCst) {
             throw(Throwable::illegal_state("post"));
@@ -784,7 +786,7 @@ impl Actor for Resumer {
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let executor = self.executor.clone();
-        OneForOneStrategy::new(-1, move |cause| match cause.class.as_str() {
+        OneForOneStrategy::new(-1, move |cause| match class_of(Some(cause)).as_str() {
             "org.apache.pekko.actor.PostRestartException" => {
                 executor.reject_next(2); // the next publication is `changing Resume into Restart`
                 Directive::Resume

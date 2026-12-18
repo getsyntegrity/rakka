@@ -10,6 +10,7 @@ use super::*;
 use crate::actor::async_creation_tests::{
     Fixture, Idle, Log, RunsOnDemand, collect_errors, joined, recorded, wait_until,
 };
+use crate::actor::pekko_names_tests::old;
 use crate::dispatch::dispatcher::Executor;
 use crate::dispatch::mailbox_status::MailboxStatus;
 use crate::dispatch::message_queue::MailboxType;
@@ -228,7 +229,7 @@ fn unregistering_an_actor_that_was_never_registered_reports_the_corruption_and_t
         !errors.lock().unwrap().is_empty()
     });
     let published = errors.lock().unwrap()[0].clone();
-    assert_eq!(published.cause, corrupted);
+    assert_eq!(*old(published.cause.as_ref()), corrupted);
     assert_eq!(published.log_source, DISPATCHER_CLASS);
     assert_eq!(published.log_class, DISPATCHER_CLASS);
     assert_eq!(published.message.as_deref(), corrupted.message());

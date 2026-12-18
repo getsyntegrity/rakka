@@ -17,7 +17,8 @@ use std::time::{Duration, Instant};
 
 use crate::child_names::{self, Held};
 use crate::json::{Value, parse_value, write_str, write_text};
-use crate::jvm_view;
+use crate::jvm_view::{self, Jvm};
+use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{
     Actor, ActorContext, ActorIdentity, AnyMessage, Identify, Kill, PoisonPill, Props,
@@ -788,12 +789,12 @@ fn thrown_by_pre_start(shape: &Value) -> Option<Throwable> {
     })
 }
 
-fn reason_str(t: &Throwable) -> String {
+fn reason_str(t: &Jvm) -> String {
     t.to_string()
 }
 
 /// The oracle's `payloadJson`: the data a runtime exception carries.
-fn payload_json(ctx: &Ctx, thrown: &Throwable) -> String {
+fn payload_json(ctx: &Ctx, thrown: &Jvm) -> String {
     let mut fields = String::new();
     let referred = |fields: &mut String, name: &str, of: &ActorRef| {
         fields.push_str(&format!(",\"{name}\":"));
@@ -998,7 +999,8 @@ impl Actor for Scripted {
                     self.label.clone(),
                     hold.clone(),
                 );
-                let decide = move |e: &Throwable| {
+                let decide = move |failure: &Failure| {
+                    let e = &Jvm::of(failure);
                     if decider_throws {
                         throw(Throwable::illegal_state("decider"));
                     }
@@ -1014,7 +1016,9 @@ impl Actor for Scripted {
                             .message()
                             .and_then(|m| Some((m, decider.get(m)?)))
                             .and_then(|(m, turns)| directive_named(ctx.turn(&label, m, turns)))
-                            .unwrap_or_else(|| rakka_actor::actor::supervision::default_decider(e)),
+                            .unwrap_or_else(|| {
+                                rakka_actor::actor::supervision::default_decider(failure)
+                            }),
                     };
                     if log {
                         ctx.add(
@@ -1053,14 +1057,14 @@ impl Actor for Scripted {
     fn pre_restart(
         &mut self,
         c: &mut ActorContext,
-        reason: &Throwable,
+        reason: &Failure,
         message: Option<&AnyMessage>,
     ) {
         self.mark("pre-restart");
         self.ctx.add(
             &self.label,
             Event::PreRestart {
-                reason: reason_str(reason),
+                reason: reason_str(&Jvm::of(reason)),
                 msg: message.map(msg_of),
                 sender: self.logged_sender(c),
             },
@@ -1096,12 +1100,12 @@ impl Actor for Scripted {
         }
     }
 
-    fn post_restart(&mut self, c: &mut ActorContext, reason: &Throwable) {
+    fn post_restart(&mut self, c: &mut ActorContext, reason: &Failure) {
         self.mark("post-restart");
         self.ctx.add(
             &self.label,
             Event::PostRestart {
-                reason: reason_str(reason),
+                reason: reason_str(&Jvm::of(reason)),
                 sender: self.logged_sender(c),
             },
         );
@@ -1308,7 +1312,7 @@ impl Actor for DefaultPreRestart {
     fn pre_start(&mut self, c: &mut ActorContext) {
         self.0.pre_start(c);
     }
-    fn post_restart(&mut self, c: &mut ActorContext, reason: &Throwable) {
+    fn post_restart(&mut self, c: &mut ActorContext, reason: &Failure) {
         self.0.post_restart(c, reason);
     }
     fn post_stop(&mut self, c: &mut ActorContext) {
@@ -1336,8 +1340,8 @@ impl SameInstance {
 #[rustfmt::skip] // one delegation per line
 impl Actor for SameInstance {
     fn pre_start(&mut self, c: &mut ActorContext) { self.get().pre_start(c) }
-    fn pre_restart(&mut self, c: &mut ActorContext, r: &Throwable, m: Option<&AnyMessage>) { self.get().pre_restart(c, r, m) }
-    fn post_restart(&mut self, c: &mut ActorContext, r: &Throwable) { self.get().post_restart(c, r) }
+    fn pre_restart(&mut self, c: &mut ActorContext, r: &Failure, m: Option<&AnyMessage>) { self.get().pre_restart(c, r, m) }
+    fn post_restart(&mut self, c: &mut ActorContext, r: &Failure) { self.get().post_restart(c, r) }
     fn post_stop(&mut self, c: &mut ActorContext) { self.get().post_stop(c) }
     fn supervisor_strategy(&self) -> SupervisorStrategy { self.get().supervisor_strategy() }
     fn receive(&mut self, c: &mut ActorContext, m: &AnyMessage) -> bool { self.get().receive(c, m) }
@@ -1596,14 +1600,15 @@ impl Actor for Collector {
                 }
                 let of_actor_class = e.log_class == std::any::type_name::<Scripted>();
                 o.push_str(&format!(",\"ofActorClass\":{of_actor_class},\"cause\":"));
-                js(&mut o, e.cause.class());
-                if !e.cause.class().ends_with("NoCause$") {
+                let thrown = jvm_view::cause(e);
+                js(&mut o, thrown.class());
+                if !thrown.class().ends_with("NoCause$") {
                     o.push_str(",\"causeText\":");
-                    js(&mut o, &e.cause.to_string());
+                    js(&mut o, &thrown.to_string());
                 }
                 if self.causes {
                     o.push_str(",\"causedBy\":[");
-                    let mut next = e.cause.cause();
+                    let mut next = thrown.cause();
                     while let Some(cause) = next {
                         js(&mut o, &cause.to_string());
                         next = cause.cause();
@@ -1614,7 +1619,7 @@ impl Actor for Collector {
                     o.push(']');
                 }
                 if self.payload {
-                    o.push_str(&payload_json(&self.ctx, &e.cause));
+                    o.push_str(&payload_json(&self.ctx, &thrown));
                 }
                 strategy_of(&mut o, &e.log_class);
                 o.push('}');
@@ -1622,12 +1627,13 @@ impl Actor for Collector {
             }
             true
         } else if let Some(w) = msg.downcast_ref::<WarningEvent>() {
-            let text = w.message.as_deref().unwrap_or("null");
+            let message = jvm_view::warning_message(w);
+            let text = message.as_deref().unwrap_or("null");
             if text.starts_with(&self.prefix) {
                 let mut o = String::from("{\"ev\":\"warning\",\"source\":");
                 js(&mut o, &w.log_source);
                 o.push_str(",\"message\":");
-                match &w.message {
+                match &message {
                     Some(message) => js(&mut o, message),
                     None => o.push_str("null"),
                 }

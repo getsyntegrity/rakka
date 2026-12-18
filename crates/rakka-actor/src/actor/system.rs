@@ -2,6 +2,7 @@
 //! `ActorSystem` (local, Classic): provider, guardians and the termination chain.
 //! Follows `ActorSystem.scala` and `LocalActorRefProvider` in `ActorRefProvider.scala`.
 
+use crate::actor::failure::Failure;
 use crate::actor::fault::{Throwable, throw};
 use crate::dispatch::message_queue::UnboundedMailbox;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -329,7 +330,7 @@ pub(crate) struct BubbleWalker {
     pub(crate) termination: TerminationFuture,
     /// `causeOfTermination`: the walker's own promise. It completes with the cause when a guardian fails, or with `Terminated` in `stop()`;
     /// while it is pending the walker is walking (`isWalking`) and handles messages.
-    pub(crate) cause_of_termination: Arc<Promise<Result<Terminated, Throwable>>>,
+    pub(crate) cause_of_termination: Arc<Promise<Result<Terminated, Failure>>>,
     dispatchers: Vec<Arc<Dispatcher>>,
     /// What runs between `terminationPromise` and `whenTerminated` (a walker made alone, in tests, has none).
     callbacks: OnceLock<Arc<TerminationCallbacks>>,
@@ -418,6 +419,7 @@ impl InternalActorRef for BubbleWalker {
                 address_terminated: true,
             }));
             if let Some(outcome) = self.cause_of_termination.wait(Duration::ZERO) {
+                let outcome = outcome.map_err(termination_error);
                 self.termination.complete(outcome.clone());
                 if let Some(callbacks) = self.callbacks.get() {
                     callbacks.provider_terminated(outcome);
@@ -448,16 +450,24 @@ fn forward_unhandled_as_debug(system_guardian: &Arc<ActorCell>, events: &Arc<Eve
     }
 }
 
+/// The public future still fails with an old value; its own error type comes with the boundaries (B5).
+fn termination_error(cause: Failure) -> Throwable {
+    cause
+        .downcast_ref::<Throwable>()
+        .cloned()
+        .unwrap_or_else(|| Throwable::new("java.lang.Exception", Some(&cause.to_string())))
+}
+
 // ---- guardian actors ----
 
 /// `log.error(cause, message)` of the provider (`Logging.withMarker(eventStream, classOf[LocalActorRefProvider])`).
-fn log_provider_error(events: &EventStream, cause: &Throwable, message: String) {
+fn log_provider_error(events: &EventStream, cause: &Failure, message: String) {
     events.publish_error(ErrorEvent {
-        cause: cause.clone(),
+        cause: Some(cause.clone()),
         log_source: "LocalActorRefProvider".to_owned(),
         log_class: "org.apache.pekko.actor.LocalActorRefProvider".to_owned(),
         message: Some(message),
-        activity: Activity::Supervising,
+        activity: Activity::Other,
     });
 }
 
@@ -484,7 +494,7 @@ impl Actor for Guardian {
         self.strategy.clone()
     }
     /// "guardian MUST NOT lose its children during restart".
-    fn pre_restart(&mut self, _: &mut ActorContext, _: &Throwable, _: Option<&AnyMessage>) {}
+    fn pre_restart(&mut self, _: &mut ActorContext, _: &Failure, _: Option<&AnyMessage>) {}
     fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
         if msg.is::<Terminated>() {
             let me = ctx.self_ref();
@@ -509,7 +519,7 @@ impl Actor for SystemGuardian {
         Some(MessageQueueSemantics::UNBOUNDED)
     }
     /// "guardian MUST NOT lose its children during restart". Its strategy is the default one (`systemGuardianStrategy`).
-    fn pre_restart(&mut self, _: &mut ActorContext, _: &Throwable, _: Option<&AnyMessage>) {}
+    fn pre_restart(&mut self, _: &mut ActorContext, _: &Failure, _: Option<&AnyMessage>) {}
     fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
         if let Some(t) = msg.downcast_ref::<Terminated>() {
             if t.actor == self.guardian {

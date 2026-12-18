@@ -142,7 +142,7 @@ impl Actor for Observer {
             let message = message.as_deref().unwrap_or("null");
             let thread_number: &[char] = &['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', ']'];
             let message = message.trim_end_matches(thread_number);
-            format!("{}|{}|{message}", error.log_source, error.cause)
+            format!("{}|{}|{message}", error.log_source, jvm_view::cause(error))
         } else if let Some(actor) = msg.downcast_ref::<ActorRef>() {
             ctx.watch(actor);
             "watching".to_owned()

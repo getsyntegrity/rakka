@@ -4,12 +4,16 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::RunningSystem;
 
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
+use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
@@ -26,7 +30,7 @@ impl Actor for Top {
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let seen = self.0.clone();
-        OneForOneStrategy::new(-1, move |cause: &Throwable| {
+        OneForOneStrategy::new(-1, move |cause: &Failure| {
             seen.send(cause.to_string()).unwrap();
             Directive::Resume
         })
@@ -63,8 +67,10 @@ impl Actor for Probe {
         if let Some(error) = msg.downcast_ref::<ErrorEvent>()
             && error.log_source.ends_with("/top/p")
         {
-            let message = error.message.as_deref().unwrap_or("null");
-            self.0.send(format!("{}|{message}", error.cause)).unwrap();
+            let message = jvm_view::message(error).unwrap_or_else(|| "null".to_owned());
+            self.0
+                .send(format!("{}|{message}", jvm_view::cause(error)))
+                .unwrap();
         }
         true
     }

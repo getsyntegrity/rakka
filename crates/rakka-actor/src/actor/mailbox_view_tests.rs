@@ -4,6 +4,7 @@
 
 use super::async_creation_tests::{Fixture, wait_until};
 use crate::actor::actor_ref::ActorRef;
+use crate::actor::failure::Failure;
 use crate::actor::fault::{Throwable, throw};
 use crate::actor::props::{Actor, ActorContext, AnyMessage, Props};
 use crate::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
@@ -152,7 +153,7 @@ struct HoldingSupervisor {
 impl Actor for HoldingSupervisor {
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let decision = self.decision.clone();
-        OneForOneStrategy::new(-1, move |_: &Throwable| {
+        OneForOneStrategy::new(-1, move |_: &Failure| {
             wait_until("the decision", || decision.released.load(SeqCst));
             Directive::Resume
         })

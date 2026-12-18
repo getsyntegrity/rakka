@@ -7,6 +7,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
+use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
 use rakka_actor::actor::supervision::{SupervisorHooks, SupervisorStrategy};
@@ -35,13 +36,13 @@ impl Worker {
 }
 
 impl Actor for Worker {
-    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Throwable) {
+    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Failure) {
         self.report(ctx, "restarted");
     }
     fn post_stop(&mut self, ctx: &mut ActorContext) {
         self.report(ctx, "stopped");
     }
-    fn pre_restart(&mut self, _: &mut ActorContext, _: &Throwable, _: Option<&AnyMessage>) {}
+    fn pre_restart(&mut self, _: &mut ActorContext, _: &Failure, _: Option<&AnyMessage>) {}
     fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
         match msg.downcast_ref::<&str>() {
             Some(&"ping") => self.report(ctx, "pong"),

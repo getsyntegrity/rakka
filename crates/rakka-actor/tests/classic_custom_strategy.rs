@@ -4,12 +4,16 @@
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
 mod custom_strategy;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use custom_strategy::*;
+use jvm_view::Jvm;
 
 use std::sync::mpsc::channel;
 
 use rakka_actor::actor::ActorRef;
-use rakka_actor::actor::fault::Throwable;
+use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Kill, Props};
 use rakka_actor::actor::supervision::{
     ChildRestartStats, Directive, OneForOneStrategy, SupervisedChildren, SupervisorHooks,
@@ -20,8 +24,12 @@ use rakka_actor::dispatch::Terminated;
 struct SenderSeen(Events);
 
 impl SupervisorHooks for SenderSeen {
-    fn decide(&self, context: &mut ActorContext, cause: &Throwable) -> Directive {
-        let seen = format!("decide {} {}", name(&context.sender()), cause.class());
+    fn decide(&self, context: &mut ActorContext, cause: &Failure) -> Directive {
+        let seen = format!(
+            "decide {} {}",
+            name(&context.sender()),
+            Jvm::of(cause).class()
+        );
         self.0.send(seen).unwrap();
         Directive::Stop
     }
@@ -30,7 +38,7 @@ impl SupervisorHooks for SenderSeen {
         context: &mut ActorContext,
         _: bool,
         child: &ActorRef,
-        _: &Throwable,
+        _: &Failure,
         _: &ChildRestartStats,
         _: &SupervisedChildren,
     ) {
@@ -59,7 +67,7 @@ struct Observed {
 }
 
 impl SupervisorHooks for Observed {
-    fn decide(&self, context: &mut ActorContext, cause: &Throwable) -> Directive {
+    fn decide(&self, context: &mut ActorContext, cause: &Failure) -> Directive {
         self.inner.decide(context, cause)
     }
     fn process_failure(
@@ -67,7 +75,7 @@ impl SupervisorHooks for Observed {
         context: &mut ActorContext,
         restart: bool,
         child: &ActorRef,
-        cause: &Throwable,
+        cause: &Failure,
         stats: &ChildRestartStats,
         children: &SupervisedChildren,
     ) {
@@ -83,11 +91,11 @@ impl SupervisorHooks for Observed {
         &self,
         context: &mut ActorContext,
         child: &ActorRef,
-        cause: &Throwable,
+        cause: &Failure,
         stats: &ChildRestartStats,
         children: &SupervisedChildren,
     ) -> bool {
-        let call = format!("handle {} {}", name(child), cause.class());
+        let call = format!("handle {} {}", name(child), Jvm::of(cause).class());
         self.events.send(call).unwrap();
         rakka_actor::actor::supervision::default_handle_failure(
             self, context, child, cause, stats, children,
@@ -97,7 +105,7 @@ impl SupervisorHooks for Observed {
         &self,
         _: &mut ActorContext,
         child: &ActorRef,
-        _: &Throwable,
+        _: &Failure,
         decision: Directive,
     ) {
         let call = format!("log {} {decision:?}", name(child));
@@ -164,7 +172,7 @@ impl Actor for Monitor {
 struct TellsFailures(Events);
 
 impl SupervisorHooks for TellsFailures {
-    fn decide(&self, context: &mut ActorContext, cause: &Throwable) -> Directive {
+    fn decide(&self, context: &mut ActorContext, cause: &Failure) -> Directive {
         OneForOneStrategy::default_strategy().decide(context, cause)
     }
     fn process_failure(
@@ -172,7 +180,7 @@ impl SupervisorHooks for TellsFailures {
         context: &mut ActorContext,
         restart: bool,
         child: &ActorRef,
-        cause: &Throwable,
+        cause: &Failure,
         stats: &ChildRestartStats,
         children: &SupervisedChildren,
     ) {
@@ -183,12 +191,12 @@ impl SupervisorHooks for TellsFailures {
         &self,
         context: &mut ActorContext,
         child: &ActorRef,
-        cause: &Throwable,
+        cause: &Failure,
         stats: &ChildRestartStats,
         children: &SupervisedChildren,
     ) -> bool {
-        let dead = cause.dead().map(name);
-        let event = format!("failed {} {} {dead:?}", name(child), cause.class());
+        let dead = Jvm::of(cause).dead().map(name);
+        let event = format!("failed {} {} {dead:?}", name(child), Jvm::of(cause).class());
         self.0.send(event).unwrap();
         rakka_actor::actor::supervision::default_handle_failure(
             self, context, child, cause, stats, children,

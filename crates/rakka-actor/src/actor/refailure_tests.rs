@@ -5,6 +5,7 @@
 use crate::actor::actor_ref::ActorRef;
 use crate::actor::async_creation_tests::wait_until;
 use crate::actor::cell::FailedInfo;
+use crate::actor::failure::Failure;
 use crate::actor::fault::{Throwable, throw};
 use crate::actor::props::{Actor, ActorContext, AnyMessage, Props};
 use crate::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
@@ -33,7 +34,7 @@ impl Actor for Node {
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let (records, answer) = (self.3.clone(), self.1);
-        OneForOneStrategy::new(-1, move |cause: &Throwable| {
+        OneForOneStrategy::new(-1, move |cause: &Failure| {
             if answer != Directive::Escalate {
                 records.decided.lock().unwrap().push(cause.to_string());
                 drop(records.gate.lock().unwrap_or_else(PoisonError::into_inner));
@@ -42,7 +43,7 @@ impl Actor for Node {
         })
         .into()
     }
-    fn pre_restart(&mut self, _: &mut ActorContext, _: &Throwable, msg: Option<&AnyMessage>) {
+    fn pre_restart(&mut self, _: &mut ActorContext, _: &Failure, msg: Option<&AnyMessage>) {
         let text = msg.and_then(|msg| msg.downcast_ref::<&str>().copied());
         self.3.restarted_with.lock().unwrap().extend(text);
     }
@@ -89,7 +90,7 @@ fn a_failed_actor_that_fails_again_is_suspended_with_its_children_and_reported_a
     assert!(child.is_failed());
     child.tell("second", None);
     wait_suspended(&[(&child, 1), (&leaf, 1)]);
-    let cause = Throwable::illegal_state("recreate");
+    let cause = Throwable::illegal_state("recreate").into();
     child.0.send_system(SystemMessage::Recreate { cause });
     let restarted = || records.restarted_with.lock().unwrap().clone();
     wait_until("restart", || !restarted().is_empty());

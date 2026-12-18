@@ -15,6 +15,7 @@ use crate::actor::actor_ref::{ActorRef, InternalActorRef};
 use crate::actor::errors::{ActorError, ErrorClass};
 use crate::actor::fault::{Throwable, throw};
 use crate::actor::guardian_failure_tests::{ErrorRecorder, record_errors, record_errors_on};
+use crate::actor::pekko_names_tests::old;
 use crate::actor::props::{Actor, ActorContext, AnyMessage, Props};
 use crate::actor::scheduler::{
     Cancellable, InternalTask, ParkWaiter, Scheduler, TimerHooks, Waiter,
@@ -27,7 +28,7 @@ use crate::dispatch::dispatcher::{Dispatcher, Executor, Rejected, Task};
 use crate::dispatch::message_queue::{Envelope, MailboxType, MessageQueue, UnboundedMailbox};
 use crate::dispatch::sysmsg::{SystemMessage, Terminated};
 use crate::dispatch::turn::TurnPolicy;
-use crate::event::{Activity, Channel, ErrorEvent, EventStream};
+use crate::event::{Channel, ErrorEvent, EventStream};
 use crate::util::clock::Clock;
 use tracing::field::{Field, Visit};
 use tracing::span::{Attributes, Id, Record};
@@ -941,16 +942,20 @@ fn failures_on_close_are_logged_by_the_system_and_the_next_tasks_still_run() {
     fixture.driver.close();
     fixture.scheduler.close().unwrap();
     assert_eq!(*order.lock().unwrap(), ["first", "second", "third"]);
-    let logged = |cause: Throwable| ErrorEvent {
-        cause,
-        log_source: "org.apache.pekko.actor.ActorSystemImpl(manual)".to_owned(),
-        log_class: "org.apache.pekko.actor.ActorSystemImpl".to_owned(),
-        message: Some("exception while executing timer task".to_owned()),
-        activity: Activity::RunningTask,
+    let logged = |event: &ErrorEvent| {
+        let (source, class) = (&event.log_source, &event.log_class);
+        let message = event.message.as_deref().unwrap_or("null");
+        let cause = old(event.cause.as_ref());
+        format!("{source}|{class}|{message}|{cause}")
     };
+    let published = fixture.error_events.1.lock().unwrap();
+    let published: Vec<_> = published.iter().map(logged).collect();
+    let source = "org.apache.pekko.actor.ActorSystemImpl(manual)";
+    let class = "org.apache.pekko.actor.ActorSystemImpl";
+    let message = "exception while executing timer task";
     assert_eq!(
-        *fixture.error_events.1.lock().unwrap(),
-        [logged(first), logged(second)]
+        published,
+        [&first, &second].map(|cause| format!("{source}|{class}|{message}|{cause}"))
     );
     assert!(
         failures.try_recv().is_err(),
@@ -1174,10 +1179,7 @@ impl InternalActorRef for Reports {
     }
     fn tell(&self, msg: AnyMessage, _sender: Option<ActorRef>) {
         if let Some(error) = msg.downcast_ref::<ErrorEvent>() {
-            let cause = match error.cause.message() {
-                Some(message) => format!("{}: {message}", error.cause.class),
-                None => error.cause.class.clone(),
-            };
+            let cause = old(error.cause.as_ref()).to_string();
             let message = error.message.as_deref().unwrap_or("null");
             let completed = self.1.is_completed();
             self.2.lock().unwrap().push(format!(
@@ -1449,8 +1451,8 @@ fn every_fatal_root_aborts_close_and_other_errors_are_reported_and_go_on() {
     assert_eq!(fixture.scheduler.close(), Ok(()));
     assert_eq!(*order.lock().unwrap(), ["error", "assertion", "last"]);
     let events = fixture.error_events.1.lock().unwrap();
-    let causes: Vec<_> = events.iter().map(|event| event.cause.clone()).collect();
-    assert_eq!(causes, [error, assertion]);
+    let causes: Vec<_> = events.iter().map(|e| old(e.cause.as_ref())).collect();
+    assert_eq!(causes, [&error, &assertion]);
 }
 
 /// What `tracing` reports, one line per event: `LEVEL target field=value ...`.
@@ -1586,7 +1588,7 @@ fn closing_a_real_system_publishes_each_non_fatal_failure_and_no_scheduler_excep
 
     let ignored = published
         .iter()
-        .filter(|e| e.cause.is_a(SCHEDULER_EXCEPTION));
+        .filter(|e| old(e.cause.as_ref()).is_a(SCHEDULER_EXCEPTION));
     let mut outcome = format!(
         "{scheduler_part} errors={} forSchedulerException={}",
         published.len(),
@@ -1594,7 +1596,7 @@ fn closing_a_real_system_publishes_each_non_fatal_failure_and_no_scheduler_excep
     );
     for event in &published {
         let message = event.message.as_deref().unwrap_or("null");
-        let cause = &event.cause;
+        let cause = old(event.cause.as_ref());
         outcome += &format!(" message={message} cause={cause}");
         if let Some(of_cause) = cause.cause() {
             outcome += &format!(" causeOfCause={of_cause}");
@@ -1605,7 +1607,7 @@ fn closing_a_real_system_publishes_each_non_fatal_failure_and_no_scheduler_excep
         .replace(" source=SCH-RC-03", "")
         .replace(" sameInstance=true", "");
     assert_eq!(outcome, observed);
-    assert_eq!(published[0].cause, boom);
+    assert_eq!(*old(published[0].cause.as_ref()), boom);
 }
 
 #[test]
@@ -1811,7 +1813,10 @@ fn errors_line(published: &[ErrorEvent]) -> String {
     let thrown = Throwable::illegal_state("killer-1").with_cause(root);
     let mut line = format!("errors={}", published.len());
     for event in published {
-        let (cause, message) = (&event.cause, event.message.as_deref().unwrap_or("null"));
+        let (cause, message) = (
+            old(event.cause.as_ref()),
+            event.message.as_deref().unwrap_or("null"),
+        );
         let of_cause = cause.cause().map_or("none".to_owned(), ToString::to_string);
         line += &format!(
             " [source={} class={} message={} cause={cause} causeOfCause={of_cause} sameInstance={}]",
@@ -2344,7 +2349,7 @@ fn compare_with_a_failing_queue(id: &str, thrown: Throwable) {
     said.retain(|event| event.log_source.ends_with("/user/thrower"));
     line += &format!(" | dispatch={}", said.len());
     for event in &said {
-        let cause = &event.cause;
+        let cause = old(event.cause.as_ref());
         let of_cause = cause.cause().map_or("none".to_owned(), ToString::to_string);
         // Pekko tells an interrupted send apart in the sentence; here the cause does
         let message = match cause.class() {

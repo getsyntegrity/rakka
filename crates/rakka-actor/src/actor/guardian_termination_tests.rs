@@ -9,6 +9,7 @@ use std::time::Duration;
 
 use crate::actor::actor_ref::{ActorRef, InternalActorRef};
 use crate::actor::fault::Throwable;
+use crate::actor::pekko_names_tests::class_of;
 use crate::actor::system::{ActorSystem, Settings};
 use crate::actor::system::{BubbleWalker, Promise};
 use crate::dispatch::bounded_node_queue::NonBlockingBoundedMailbox;
@@ -64,7 +65,7 @@ fn a_failed_root_guardian_leaves_when_terminated_pending() {
             .expect("recorded");
         let cause = cause.expect_err("a failure");
         assert_eq!(
-            cause.class,
+            class_of(Some(&cause)),
             "org.apache.pekko.actor.ActorInitializationException"
         );
         assert!(!system.when_terminated().is_completed());
@@ -92,7 +93,8 @@ fn the_root_failed(root: &ActorRef) -> SystemMessage {
         cause: Throwable::new(
             "org.apache.pekko.actor.ActorInitializationException",
             Some("root"),
-        ),
+        )
+        .into(),
     }
 }
 

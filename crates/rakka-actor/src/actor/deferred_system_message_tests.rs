@@ -7,6 +7,8 @@
 use super::*;
 use crate::actor::async_creation_tests::{Fixture, Log, joined};
 use crate::actor::children::{Children, SuspendReason};
+use crate::actor::failure::Failure;
+use crate::actor::pekko_names_tests::old;
 use crate::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use std::collections::BTreeMap;
 
@@ -18,18 +20,18 @@ struct Parent(Log, Born);
 impl Actor for Parent {
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let log = self.0.clone();
-        OneForOneStrategy::new(-1, move |cause: &Throwable| {
-            let message = cause.message().unwrap_or_default();
+        OneForOneStrategy::new(-1, move |cause: &Failure| {
+            let message = old(Some(cause)).message().unwrap_or_default();
             log.lock().unwrap().push(format!("decides {message}"));
             Directive::Resume
         })
         .into()
     }
-    fn pre_restart(&mut self, ctx: &mut ActorContext, _: &Throwable, _: Option<&AnyMessage>) {
+    fn pre_restart(&mut self, ctx: &mut ActorContext, _: &Failure, _: Option<&AnyMessage>) {
         self.0.lock().unwrap().push("preRestart".to_owned());
         ctx.stop(&self.1.lock().unwrap()[2]);
     }
-    fn post_restart(&mut self, _: &mut ActorContext, _: &Throwable) {
+    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) {
         self.0.lock().unwrap().push("postRestart".to_owned());
     }
     fn receive(&mut self, ctx: &mut ActorContext, _: &AnyMessage) -> bool {
@@ -66,7 +68,7 @@ impl Waiting {
         for _ in 0..suspensions {
             parent.send_system(SystemMessage::Suspend);
         }
-        let cause = Throwable::illegal_state("restart");
+        let cause = Throwable::illegal_state("restart").into();
         parent.send_system(SystemMessage::Recreate { cause });
         let waiting = Waiting {
             fixture,
@@ -86,7 +88,7 @@ impl Waiting {
     fn failed(&self, child: usize, message: &str) {
         self.parent.send_system(SystemMessage::Failed {
             child: self.children[child].clone(),
-            cause: Throwable::illegal_state(message),
+            cause: Throwable::illegal_state(message).into(),
         });
     }
 }

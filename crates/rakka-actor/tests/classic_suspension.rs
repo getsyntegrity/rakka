@@ -10,6 +10,7 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use rakka_actor::actor::ActorRef;
+use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
@@ -53,14 +54,14 @@ impl Actor for Node {
     fn post_stop(&mut self, _c: &mut ActorContext) {
         self.log.lock().unwrap().push("post-stop".into());
     }
-    fn pre_restart(&mut self, c: &mut ActorContext, _r: &Throwable, _m: Option<&AnyMessage>) {
+    fn pre_restart(&mut self, c: &mut ActorContext, _r: &Failure, _m: Option<&AnyMessage>) {
         self.log.lock().unwrap().push("pre-restart".into());
         for k in c.children() {
             c.stop(&k);
         }
         self.post_stop(c);
     }
-    fn post_restart(&mut self, c: &mut ActorContext, _r: &Throwable) {
+    fn post_restart(&mut self, c: &mut ActorContext, _r: &Failure) {
         self.log.lock().unwrap().push("post-restart".into());
         self.pre_start(c);
     }
@@ -85,10 +86,10 @@ impl Actor for BoxActor {
     fn post_stop(&mut self, c: &mut ActorContext) {
         self.0.post_stop(c)
     }
-    fn pre_restart(&mut self, c: &mut ActorContext, r: &Throwable, m: Option<&AnyMessage>) {
+    fn pre_restart(&mut self, c: &mut ActorContext, r: &Failure, m: Option<&AnyMessage>) {
         self.0.pre_restart(c, r, m)
     }
-    fn post_restart(&mut self, c: &mut ActorContext, r: &Throwable) {
+    fn post_restart(&mut self, c: &mut ActorContext, r: &Failure) {
         self.0.post_restart(c, r)
     }
     fn receive(&mut self, c: &mut ActorContext, m: &AnyMessage) -> bool {
@@ -116,7 +117,7 @@ impl Actor for Top {
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let (log, hold, directive) = (self.log.clone(), self.hold.clone(), self.directive);
-        OneForOneStrategy::new(-1, move |e: &Throwable| {
+        OneForOneStrategy::new(-1, move |e: &Failure| {
             log.lock().unwrap().push(format!("decide {e}"));
             let open = hold.0.lock().unwrap();
             drop(
@@ -261,10 +262,10 @@ impl Actor for Parent {
     fn post_stop(&mut self, c: &mut ActorContext) {
         self.node.post_stop(c)
     }
-    fn pre_restart(&mut self, c: &mut ActorContext, r: &Throwable, m: Option<&AnyMessage>) {
+    fn pre_restart(&mut self, c: &mut ActorContext, r: &Failure, m: Option<&AnyMessage>) {
         self.node.pre_restart(c, r, m)
     }
-    fn post_restart(&mut self, c: &mut ActorContext, r: &Throwable) {
+    fn post_restart(&mut self, c: &mut ActorContext, r: &Failure) {
         self.node.log.lock().unwrap().push("post-restart".into());
         let _ = r;
         self.pre_start(c);

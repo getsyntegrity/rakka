@@ -12,6 +12,7 @@
 mod driver;
 
 use crate::actor::actor_ref::ActorRef;
+use crate::actor::failure::{self, FailureKind};
 use crate::actor::fault::{Throwable, throw};
 use crate::actor::props::{Actor, ActorContext, AnyMessage, Props};
 use crate::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
@@ -105,13 +106,17 @@ fn throw_failure(id: usize) -> ! {
 }
 
 /// The id of a thrown `Failure`.
-fn failure_id(thrown: &Throwable) -> Option<usize> {
+fn failure_id(thrown: &failure::Failure) -> Option<usize> {
+    let thrown = thrown.downcast_ref::<Throwable>()?;
     (thrown.class() == FAILURE).then(|| thrown.message().unwrap().parse().unwrap())
 }
 
 /// The spec's `unwrap`: the failure itself, or the one a constructor, `preStart` or `postRestart` threw.
-fn unwrapped(thrown: &Throwable) -> Option<usize> {
-    failure_id(thrown).or_else(|| thrown.cause().and_then(failure_id))
+fn unwrapped(thrown: &failure::Failure) -> Option<usize> {
+    failure_id(thrown).or_else(|| match thrown.kind() {
+        FailureKind::Initialization { cause, .. } => failure_id(cause),
+        _ => None,
+    })
 }
 
 /// The `failed` and `suspended` flags of one instance.
@@ -230,7 +235,12 @@ impl Actor for Hierarchy {
         self.world.states().insert(self.path.clone(), state);
     }
 
-    fn pre_restart(&mut self, ctx: &mut ActorContext, cause: &Throwable, _: Option<&AnyMessage>) {
+    fn pre_restart(
+        &mut self,
+        ctx: &mut ActorContext,
+        cause: &failure::Failure,
+        _: Option<&AnyMessage>,
+    ) {
         if std::mem::replace(&mut self.pre_restart_called, true) {
             return self.broken("preRestart called twice");
         }
@@ -248,7 +258,7 @@ impl Actor for Hierarchy {
         }
     }
 
-    fn post_restart(&mut self, ctx: &mut ActorContext, cause: &Throwable) {
+    fn post_restart(&mut self, ctx: &mut ActorContext, cause: &failure::Failure) {
         self.world.hit("restarted");
         let kids = self.world.states()[&self.path].kids.clone();
         for (name, size) in &kids {
@@ -260,8 +270,9 @@ impl Actor for Hierarchy {
             self.broken("invariant violated: children lost or added by the restart");
         }
         // a failure, or the `PostRestartException` of this very actor around one
-        let own = format!("{}: ", ctx.self_ref().path());
-        let wrapped = cause.message().is_some_and(|text| text.starts_with(&own));
+        let own = ctx.self_ref();
+        let wrapped =
+            matches!(cause.kind(), FailureKind::Initialization { actor, .. } if *actor == own);
         let thrown = failure_id(cause).or_else(|| unwrapped(cause).filter(|_| wrapped));
         if let Some(id) = thrown
             && take_throw(&self.world.failure(id).fail_post)
@@ -284,7 +295,7 @@ impl Actor for Hierarchy {
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let (world, flags, path) = (self.world.clone(), self.flags.clone(), self.path.clone());
         let (level, dying) = (self.level, self.pongs_to_go > 0);
-        OneForOneStrategy::new(-1, move |cause: &Throwable| {
+        OneForOneStrategy::new(-1, move |cause: &failure::Failure| {
             let Some(id) = unwrapped(cause) else {
                 let what = format!("{path}: unhandled exception {cause}");
                 world.send(Event::Broken(what));

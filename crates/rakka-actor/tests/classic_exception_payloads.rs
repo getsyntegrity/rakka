@@ -3,12 +3,17 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::RunningSystem;
+use jvm_view::Jvm;
 
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
+use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::Throwable;
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Kill, Props};
 use rakka_actor::actor::supervision::{OneForOneStrategy, SupervisorStrategy, default_decider};
@@ -22,7 +27,7 @@ fn next<T>(receiver: &Receiver<T>) -> T {
 
 #[derive(Debug)]
 enum Seen {
-    Decided(Throwable),
+    Decided(Jvm),
     Terminated(ActorRef),
 }
 
@@ -37,8 +42,8 @@ struct Supervisor(Sender<Seen>);
 impl Actor for Supervisor {
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let seen = self.0.clone();
-        OneForOneStrategy::new(-1, move |cause: &Throwable| {
-            seen.send(Seen::Decided(cause.clone())).unwrap();
+        OneForOneStrategy::new(-1, move |cause: &Failure| {
+            seen.send(Seen::Decided(Jvm::of(cause))).unwrap();
             default_decider(cause)
         })
         .into()
@@ -131,10 +136,10 @@ fn the_death_pact_a_decider_sees_names_the_actor_that_died() {
     assert_ne!(pact.dead(), Some(&brother));
     // like the case class, the value is the actor that died: equality and `Debug` see it, a copy keeps it
     assert_eq!(pact.clone(), pact);
-    assert_ne!(pact, Throwable::new(pact.class(), pact.message()));
-    let payload = format!("payload: DeathPact {{ dead: {failed:?} }}");
-    assert!(format!("{pact:?}").contains(&payload));
-    assert!(format!("{pact:#?}").contains(&format!("\n    {payload},\n")));
+    assert_ne!(
+        pact,
+        Jvm::from(&Throwable::new(pact.class(), pact.message()))
+    );
     let Seen::Terminated(stopped) = next(&order) else {
         panic!("the brother stops");
     };

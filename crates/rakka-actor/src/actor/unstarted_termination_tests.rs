@@ -9,6 +9,7 @@
 use super::async_creation_tests::{Fixture, Log, RunsOnDemand, joined, recorded};
 use crate::actor::actor_ref::ActorRef;
 use crate::actor::cell::ActorCell;
+use crate::actor::failure::Failure;
 use crate::actor::fault::Throwable;
 use crate::actor::props::{Actor, ActorContext, AnyMessage, Props};
 use crate::actor::repointable::RepointableActorRef;
@@ -214,7 +215,7 @@ impl Actor for Restartable {
     fn pre_restart(
         &mut self,
         ctx: &mut ActorContext,
-        _reason: &Throwable,
+        _reason: &Failure,
         _message: Option<&AnyMessage>,
     ) {
         self.log.lock().unwrap().push("P:preRestart".to_owned());
@@ -232,7 +233,7 @@ impl Actor for Restartable {
         }
         ctx.self_ref().send_system(SystemMessage::Suspend);
         ctx.self_ref().send_system(SystemMessage::Recreate {
-            cause: Throwable::new("java.lang.IllegalStateException", Some("restart")),
+            cause: Throwable::illegal_state("restart").into(),
         });
         let log = self.log.clone();
         let created = ctx
@@ -517,7 +518,7 @@ impl Actor for HoldsAChild {
     fn pre_restart(
         &mut self,
         ctx: &mut ActorContext,
-        _reason: &Throwable,
+        _reason: &Failure,
         _message: Option<&AnyMessage>,
     ) {
         self.log.lock().unwrap().push("P:preRestart".to_owned());
@@ -538,7 +539,7 @@ impl Actor for HoldsAChild {
             EndsItself::ByRestarting => {
                 ctx.self_ref().send_system(SystemMessage::Suspend);
                 ctx.self_ref().send_system(SystemMessage::Recreate {
-                    cause: Throwable::new("java.lang.IllegalStateException", Some("restart")),
+                    cause: Throwable::illegal_state("restart").into(),
                 });
             }
         }

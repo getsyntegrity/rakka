@@ -5,11 +5,15 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::RunningSystem;
 
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
+use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props, default_pre_restart};
 use rakka_actor::event::{Channel, ErrorEvent};
@@ -27,13 +31,13 @@ impl Actor for Brief {
 struct Failing(Sender<String>);
 
 impl Actor for Failing {
-    fn pre_restart(&mut self, ctx: &mut ActorContext, r: &Throwable, m: Option<&AnyMessage>) {
+    fn pre_restart(&mut self, ctx: &mut ActorContext, r: &Failure, m: Option<&AnyMessage>) {
         let log = self.0.clone();
         let child = Props::new(move || Brief(log.clone()));
         ctx.actor_of_named(child, "x").unwrap();
         default_pre_restart(self, ctx, r, m);
     }
-    fn post_restart(&mut self, _: &mut ActorContext, _: &Throwable) {
+    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) {
         self.0.send("restarted".to_owned()).unwrap();
     }
     fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
@@ -48,7 +52,9 @@ impl Actor for Errors {
         let Some(error) = msg.downcast_ref::<ErrorEvent>() else {
             return false;
         };
-        self.0.send(error.message.clone().unwrap()).unwrap();
+        self.0
+            .send(jvm_view::message(error).clone().unwrap())
+            .unwrap();
         true
     }
 }

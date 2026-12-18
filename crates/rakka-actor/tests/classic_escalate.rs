@@ -3,18 +3,23 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::{RunningSystem, owned_strings, snapshot_of, wait_until};
+use jvm_view::Jvm;
 
 use std::sync::{Arc, Mutex};
 
 use rakka_actor::actor::ActorRef;
+use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use rakka_actor::dispatch::{Failed, Terminated};
 
 type Log = Arc<Mutex<Vec<String>>>;
-type Decide = Arc<dyn Fn(&Throwable) -> Directive + Send + Sync>;
+type Decide = Arc<dyn Fn(&Failure) -> Directive + Send + Sync>;
 type Slot = Arc<Mutex<Option<ActorRef>>>;
 
 const ISE: &str = "decide java.lang.IllegalStateException: esc";
@@ -67,7 +72,7 @@ impl Actor for Middle {
             }
         }
     }
-    fn pre_restart(&mut self, c: &mut ActorContext, reason: &Throwable, m: Option<&AnyMessage>) {
+    fn pre_restart(&mut self, c: &mut ActorContext, reason: &Failure, m: Option<&AnyMessage>) {
         let class = if m.is_some_and(|m| m.is::<Failed>()) {
             "Failed"
         } else {
@@ -82,7 +87,7 @@ impl Actor for Middle {
         }
         self.post_stop(c);
     }
-    fn post_restart(&mut self, c: &mut ActorContext, _r: &Throwable) {
+    fn post_restart(&mut self, c: &mut ActorContext, _r: &Failure) {
         self.log.lock().unwrap().push("post-restart".into());
         self.pre_start(c);
     }
@@ -91,13 +96,15 @@ impl Actor for Middle {
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let log = self.log.clone();
-        OneForOneStrategy::new(-1, move |e: &Throwable| {
-            let d = if e.message() == Some("loc") {
+        OneForOneStrategy::new(-1, move |e: &Failure| {
+            let d = if Jvm::of(e).message() == Some("loc") {
                 Directive::Resume
             } else {
                 Directive::Escalate
             };
-            log.lock().unwrap().push(format!("decide {e} -> {d:?}"));
+            log.lock()
+                .unwrap()
+                .push(format!("decide {} -> {d:?}", Jvm::of(e)));
             d
         })
         .into()
@@ -154,9 +161,11 @@ impl Actor for Top {
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let (log, decide) = (self.log.clone(), self.decide.clone());
-        OneForOneStrategy::new(self.max, move |e: &Throwable| {
+        OneForOneStrategy::new(self.max, move |e: &Failure| {
             let d = decide(e);
-            log.lock().unwrap().push(format!("decide {e} -> {d:?}"));
+            log.lock()
+                .unwrap()
+                .push(format!("decide {} -> {d:?}", Jvm::of(e)));
             d
         })
         .into()
@@ -182,7 +191,7 @@ struct Tree {
 }
 
 fn tree_with(
-    decide: impl Fn(&Throwable) -> Directive + Send + Sync + 'static,
+    decide: impl Fn(&Failure) -> Directive + Send + Sync + 'static,
     max: i32,
     second: bool,
 ) -> Tree {
@@ -238,7 +247,7 @@ fn tree_with(
     }
 }
 
-fn tree(decide: impl Fn(&Throwable) -> Directive + Send + Sync + 'static) -> Tree {
+fn tree(decide: impl Fn(&Failure) -> Directive + Send + Sync + 'static) -> Tree {
     tree_with(decide, -1, false)
 }
 

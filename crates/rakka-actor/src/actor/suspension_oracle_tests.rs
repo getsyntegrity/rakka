@@ -5,7 +5,9 @@
 
 use crate::actor::actor_ref::ActorRef;
 use crate::actor::async_creation_tests::{Log, joined, recorded, wait_until};
+use crate::actor::failure::Failure;
 use crate::actor::fault::{Throwable, throw};
+use crate::actor::pekko_names_tests::{class_of, old};
 use crate::actor::props::{Actor, ActorContext, AnyMessage, Props};
 use crate::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use crate::actor::system::ActorSystem;
@@ -151,8 +153,8 @@ impl Actor for Holder {
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let shared = self.0.clone();
-        OneForOneStrategy::new(-1, move |cause: &Throwable| {
-            let text = cause.message.clone().unwrap();
+        OneForOneStrategy::new(-1, move |cause: &Failure| {
+            let text = old(Some(cause)).message().unwrap().to_owned();
             shared.log.lock().unwrap().push(format!("decide:{text}"));
             let permits = shared.permits.lock().unwrap();
             let _ = permits.recv_timeout(Duration::from_secs(10));
@@ -208,7 +210,7 @@ impl Actor for Errors {
             && error.log_source == "pekko://mbx/user/s/p"
         {
             let message = error.message.clone().unwrap_or_default();
-            let line = format!("{}|{message}", error.cause.class);
+            let line = format!("{}|{message}", class_of(error.cause.as_ref()));
             self.0.lock().unwrap().push(line);
         }
         true

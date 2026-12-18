@@ -10,6 +10,7 @@ use std::sync::Arc;
 use crate::actor::ActorRef;
 
 /// The constructor arguments of a runtime exception that its class, message and cause do not already hold.
+#[allow(dead_code)] // the runtime no longer raises an initialization failure as a `Throwable`; it goes with this file
 #[derive(Clone)]
 enum Payload {
     DeathPact {
@@ -296,6 +297,7 @@ impl Throwable {
     }
 
     /// The `actor` argument of the exception, set by the runtime when it raises one (`private[pekko]`).
+    #[allow(dead_code)] // as `Payload`
     pub(crate) fn of_actor(mut self, actor: ActorRef) -> Self {
         self.payload = Some(Box::new(Payload::Initialization {
             actor,
@@ -305,6 +307,7 @@ impl Throwable {
     }
 
     /// The `actor` and `originalCause` arguments of `PreRestartException` and `PostRestartException`.
+    #[allow(dead_code)] // as `Payload`
     pub(crate) fn of_restart(mut self, actor: ActorRef, original_cause: Throwable) -> Self {
         let original_cause = Some(Arc::new(original_cause));
         self.payload = Some(Box::new(Payload::Initialization {
@@ -613,6 +616,13 @@ impl fmt::Display for Throwable {
             Some(m) => write!(f, "{}: {m}", self.class),
             None => f.write_str(&self.class),
         }
+    }
+}
+
+/// Until it is removed, what old code throws is the user error of a [`Failure`](crate::actor::failure::Failure).
+impl std::error::Error for Throwable {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        self.cause().map(|cause| cause as _)
     }
 }
 

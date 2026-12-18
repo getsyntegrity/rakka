@@ -15,7 +15,7 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use crate::actor::actor_ref::ActorRef;
-use crate::actor::cell::{drop_guarded, throwable_of};
+use crate::actor::cell::{drop_guarded, throwable_of, thrown};
 use crate::actor::errors::{ActorError, ErrorClass};
 use crate::actor::fault::Throwable;
 use crate::actor::props::AnyMessage;
@@ -547,11 +547,11 @@ impl Scheduler {
             }
             tracing::error!(error = %cause, "exception while executing timer task");
             self.events.publish_error(ErrorEvent {
-                cause,
+                cause: Some(thrown(cause)),
                 log_source: self.log_source.clone(),
                 log_class: SYSTEM_CLASS.to_owned(),
                 message: Some("exception while executing timer task".to_owned()),
-                activity: Activity::RunningTask,
+                activity: Activity::Other,
             });
         }
         Ok(())
@@ -577,7 +577,7 @@ fn release(wheel: &mut Wheel<Job>) {
 /// `log.error(t, "exception on LARS’ timer thread")` of the system's `log`.
 fn publish_timer_failure(events: &EventStream, log_source: String, cause: Throwable) {
     events.publish_error(ErrorEvent {
-        cause,
+        cause: Some(thrown(cause)),
         log_source,
         log_class: SYSTEM_CLASS.to_owned(),
         message: Some("exception on LARS\u{2019} timer thread".to_owned()),

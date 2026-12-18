@@ -3,7 +3,11 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::RunningSystem;
+use jvm_view::Jvm;
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -11,6 +15,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
+use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
@@ -29,12 +34,12 @@ fn next<T>(receiver: &Receiver<T>) -> T {
 struct Spawn(Props, Sender<ActorRef>);
 
 /// `OneForOneStrategy(3)(classOf[Exception] :: Nil)`, which first reports the cause it was given.
-struct Supervisor(Sender<Throwable>);
+struct Supervisor(Sender<Jvm>);
 impl Actor for Supervisor {
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let decided = self.0.clone();
-        OneForOneStrategy::new(3, move |cause: &Throwable| {
-            decided.send(cause.clone()).unwrap();
+        OneForOneStrategy::new(3, move |cause: &Failure| {
+            decided.send(Jvm::of(cause)).unwrap();
             Directive::Restart
         })
         .into()
@@ -48,7 +53,7 @@ impl Actor for Supervisor {
     }
 }
 
-fn supervised(system: &RunningSystem, props: Props) -> (ActorRef, Receiver<Throwable>) {
+fn supervised(system: &RunningSystem, props: Props) -> (ActorRef, Receiver<Jvm>) {
     let (decided, decisions) = channel();
     let supervisor = system
         .actor_of(Props::new(move || Supervisor(decided.clone())))
@@ -75,7 +80,7 @@ fn dont_wanna() -> Throwable {
 /// `init % 3 == 0`.
 struct Dying(usize);
 impl Actor for Dying {
-    fn pre_restart(&mut self, _: &mut ActorContext, _: &Throwable, _: Option<&AnyMessage>) {
+    fn pre_restart(&mut self, _: &mut ActorContext, _: &Failure, _: Option<&AnyMessage>) {
         if self.0.is_multiple_of(3) {
             throw(dont_wanna());
         }
@@ -129,7 +134,12 @@ fn a_restart_that_fails_is_attempted_again_and_each_failure_is_logged_once() {
     // three errors in all: the failure, the `preRestart` that failed and the instance that was not made
     let reported: Vec<_> = (0..3)
         .map(|_| next(&published))
-        .map(|error| (error.cause.class().to_owned(), error.message.unwrap()))
+        .map(|error| {
+            (
+                jvm_view::cause(&error).class().to_owned(),
+                jvm_view::message(&error).unwrap(),
+            )
+        })
         .collect();
     for (class, message) in [
         ("java.lang.RuntimeException", "Expected"),
@@ -141,18 +151,18 @@ fn a_restart_that_fails_is_attempted_again_and_each_failure_is_logged_once() {
     }
     assert!(published.try_recv().is_err(), "no other error");
     // what the supervisor decided about carries the failure that caused the restart
-    assert_eq!(next(&decisions), expected());
+    assert_eq!(next(&decisions), Jvm::from(&expected()));
     let post = next(&decisions);
     assert_eq!(post.class(), POST_RESTART);
     assert_eq!(post.actor(), Some(&child));
-    assert_eq!(post.original_cause(), Some(&expected()));
-    assert_eq!(post.cause(), Some(&dont_wanna()));
+    assert_eq!(post.original_cause(), Some(&Jvm::from(&expected())));
+    assert_eq!(post.cause(), Some(&Jvm::from(&dont_wanna())));
 }
 
 /// Fails on a message and then in the first two `postRestart`s.
 struct FailsTwoRestarts(Arc<AtomicUsize>);
 impl Actor for FailsTwoRestarts {
-    fn post_restart(&mut self, _: &mut ActorContext, _: &Throwable) {
+    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) {
         if self.0.fetch_add(1, Ordering::SeqCst) < 2 {
             throw(Throwable::illegal_state("post-restart"));
         }
@@ -174,7 +184,7 @@ fn the_original_restart_cause_is_found_through_nested_restart_failures() {
     child.tell("fail", None);
 
     let boom = next(&decisions);
-    assert_eq!(boom, Throwable::illegal_state("boom"));
+    assert_eq!(boom, Jvm::from(&Throwable::illegal_state("boom")));
     assert_eq!(boom.original_cause(), None);
     assert_eq!(boom.original_restart_cause(), None);
     let first = next(&decisions);
@@ -184,9 +194,4 @@ fn the_original_restart_cause_is_found_through_nested_restart_failures() {
     assert_eq!(second.original_cause(), Some(&first));
     assert_eq!(second.original_restart_cause(), Some(&boom));
     assert_ne!(first, second);
-    // `Debug` shows the original cause by its text, so a chain of restarts does not nest
-    assert!(
-        format!("{second:?}").contains(&format!("original_cause: {:?}", first.to_string())),
-        "{second:?}"
-    );
 }

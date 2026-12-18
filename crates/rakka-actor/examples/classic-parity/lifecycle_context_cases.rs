@@ -5,6 +5,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
 use rakka_actor::actor::ActorRef;
+use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{
     Actor, ActorContext, AnyMessage, CurrentReceive, Identify, PoisonPill, Props,
@@ -15,7 +16,7 @@ use rakka_actor::actor::system::ActorSystem;
 use rakka_actor::dispatch::Terminated;
 use rakka_actor::event::{Channel, ErrorEvent, UnhandledMessage};
 
-use crate::jvm_view;
+use crate::jvm_view::{self, Jvm};
 use crate::lifecycle_cases::{Log, WAIT};
 
 fn wait<T>(receiver: &Receiver<T>) -> Result<T, String> {
@@ -195,8 +196,8 @@ impl Supervising {
 impl Actor for Supervising {
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let (log, failed) = (self.log.clone(), self.failed.clone());
-        OneForOneStrategy::new(-1, move |cause: &Throwable| {
-            log.line(format!("child failed {}", cause.class()));
+        OneForOneStrategy::new(-1, move |cause: &Failure| {
+            log.line(format!("child failed {}", Jvm::of(cause).class()));
             failed.send(()).expect("the harness waits");
             Directive::Stop
         })

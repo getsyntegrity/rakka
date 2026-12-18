@@ -12,6 +12,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
+use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props, ReceiveTimeout};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
@@ -48,7 +49,7 @@ impl Actor for Recorder {
     fn post_stop(&mut self, _: &mut ActorContext) {
         self.record("post-stop");
     }
-    fn post_restart(&mut self, _: &mut ActorContext, _: &Throwable) {
+    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) {
         self.record("post-restart");
     }
     fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
@@ -83,9 +84,9 @@ struct Parent {
 impl Actor for Parent {
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let decides = self.decides;
-        OneForOneStrategy::new(-1, move |_: &Throwable| decides).into()
+        OneForOneStrategy::new(-1, move |_: &Failure| decides).into()
     }
-    fn pre_restart(&mut self, ctx: &mut ActorContext, reason: &Throwable, m: Option<&AnyMessage>) {
+    fn pre_restart(&mut self, ctx: &mut ActorContext, reason: &Failure, m: Option<&AnyMessage>) {
         if !self.keeps_children {
             rakka_actor::actor::props::default_pre_restart(self, ctx, reason, m);
         }

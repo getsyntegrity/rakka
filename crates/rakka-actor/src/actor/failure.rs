@@ -1,5 +1,5 @@
 // Derived from Apache Pekko 2.0.0 actor/src/main/scala/org/apache/pekko/actor/Actor.scala and actor/src/main/scala/org/apache/pekko/actor/FaultHandling.scala (Apache-2.0).
-//! The native failure value (ADR-0002, NF-1). Nothing in the runtime uses it yet.
+//! The native failure value (ADR-0002).
 
 use std::any::{Any, TypeId};
 use std::cell::RefCell;
@@ -9,6 +9,8 @@ use std::sync::Arc;
 
 use crate::actor::actor_ref::ActorRef;
 use crate::actor::cell::drop_guarded;
+use crate::actor::props::AnyMessage;
+use crate::dispatch::queue_semantics::MessageQueueSemantics;
 
 type BoxedError = Box<dyn Error + Send + Sync + 'static>;
 
@@ -60,6 +62,10 @@ pub enum InitializationPhase {
 pub struct MessageType(TypeId);
 
 impl MessageType {
+    pub(crate) fn of(message: &AnyMessage) -> Self {
+        MessageType((**message).type_id())
+    }
+
     pub fn is<T: 'static>(&self) -> bool {
         self.0 == TypeId::of::<T>()
     }
@@ -77,6 +83,37 @@ impl Failure {
             Ok(failure) => Failure(*failure),
             Err(error) => Self::with(FailureKind::Recoverable, Some(error)),
         }
+    }
+
+    pub(crate) fn killed() -> Self {
+        Self::with(FailureKind::Killed, None)
+    }
+
+    pub(crate) fn death_pact(dead: ActorRef) -> Self {
+        Self::with(FailureKind::DeathPact { dead }, None)
+    }
+
+    pub(crate) fn initialization(
+        actor: ActorRef,
+        phase: InitializationPhase,
+        cause: Failure,
+    ) -> Self {
+        let kind = FailureKind::Initialization {
+            actor,
+            phase,
+            cause,
+        };
+        Self::with(kind, None)
+    }
+
+    /// Of the payload of a panic only a text is kept.
+    pub(crate) fn panicked(payload: Box<dyn Any + Send>) -> Self {
+        let message = payload
+            .downcast_ref::<&str>()
+            .map(|text| text.to_string())
+            .or_else(|| payload.downcast_ref::<String>().cloned());
+        drop_guarded(payload);
+        Self::with(FailureKind::Panic { message }, None)
     }
 
     fn with(kind: FailureKind, error: Option<BoxedError>) -> Self {
@@ -163,6 +200,53 @@ impl fmt::Display for Failure {
 impl fmt::Debug for Failure {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         fmt::Display::fmt(&self.0, f)
+    }
+}
+
+/// What the runtime itself finds wrong, as the user error of a [`Failure`].
+#[non_exhaustive]
+#[derive(Debug, Clone)]
+pub enum RuntimeError {
+    /// The actor needs a message queue with semantics that the one it got does not have.
+    MailboxRequirement {
+        required: MessageQueueSemantics,
+        got: &'static str,
+    },
+    /// The actor could not even be given a cell; what its mailbox raised is the source.
+    CellNotMade(Failure),
+    /// The actor has an instance and no behavior: a restart did not finish.
+    MissingBehavior,
+    /// A child was told to restart without having been suspended. The status is that of its mailbox.
+    RestartNotSuspended { status: u32 },
+    /// An actor is created again only for a failure of its own.
+    CreationForAnotherFailure,
+}
+
+impl fmt::Display for RuntimeError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::MailboxRequirement { required, got } => {
+                write!(f, "a {required} mailbox is required, not {got}")
+            }
+            Self::CellNotMade(_) => f.write_str("the cell of the actor could not be made"),
+            Self::MissingBehavior => f.write_str("the actor has no behavior"),
+            Self::RestartNotSuspended { status } => write!(
+                f,
+                "the mailbox must be suspended during a restart, status={status}"
+            ),
+            Self::CreationForAnotherFailure => {
+                f.write_str("an actor is created again only for a failure of its own")
+            }
+        }
+    }
+}
+
+impl Error for RuntimeError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::CellNotMade(cause) => Some(cause.as_error()),
+            _ => None,
+        }
     }
 }
 

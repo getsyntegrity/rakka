@@ -5,6 +5,7 @@ use std::sync::mpsc::Sender;
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
+use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Kill, Props};
 use rakka_actor::actor::supervision::{
@@ -14,7 +15,7 @@ use rakka_actor::actor::supervision::{
 use rakka_actor::dispatch::Terminated;
 use rakka_actor::event::{Channel, ErrorEvent};
 
-use crate::jvm_view;
+use crate::jvm_view::{self, Jvm};
 use crate::supervision_hooks_cases::{Run, Spawn, Stop, name_of, worker};
 
 pub fn run(name: &str, run: &Run, log: &mut Vec<String>) -> Result<(), String> {
@@ -50,8 +51,11 @@ impl Scenario {
 }
 
 impl SupervisorHooks for Scenario {
-    fn decide(&self, context: &mut ActorContext, cause: &Throwable) -> Directive {
-        if self.name.starts_with("restart-") && cause.class() != "java.lang.IllegalStateException" {
+    fn decide(&self, context: &mut ActorContext, cause: &Failure) -> Directive {
+        if self.name.starts_with("restart-")
+            && Jvm::of(cause).class() != "java.lang.IllegalStateException"
+        {
+            let cause = Jvm::of(cause);
             let message = cause.message().unwrap_or("null");
             self.event(format!("decide {} {message}", cause.class()));
             let resumed =
@@ -70,7 +74,7 @@ impl SupervisorHooks for Scenario {
         context: &mut ActorContext,
         restart: bool,
         child: &ActorRef,
-        cause: &Throwable,
+        cause: &Failure,
         stats: &ChildRestartStats,
         children: &SupervisedChildren,
     ) {
@@ -88,14 +92,17 @@ impl SupervisorHooks for Scenario {
         &self,
         context: &mut ActorContext,
         child: &ActorRef,
-        cause: &Throwable,
+        cause: &Failure,
         stats: &ChildRestartStats,
         children: &SupervisedChildren,
     ) -> bool {
         if self.name == "death-pact" {
-            let dead = cause.dead().map(name_of);
+            let dead = Jvm::of(cause).dead().map(name_of);
             let child = name_of(child);
-            self.event(format!("failed {child} {} {dead:?}", cause.class()));
+            self.event(format!(
+                "failed {child} {} {dead:?}",
+                Jvm::of(cause).class()
+            ));
         }
         default_handle_failure(self, context, child, cause, stats, children)
     }

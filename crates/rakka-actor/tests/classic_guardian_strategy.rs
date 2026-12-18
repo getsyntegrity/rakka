@@ -3,6 +3,9 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::RunningSystem;
 
 use std::sync::mpsc::{Sender, channel};
@@ -68,8 +71,10 @@ impl Actor for ErrorFilter {
         let Some(error) = msg.downcast_ref::<ErrorEvent>() else {
             return false;
         };
-        if error.cause.is_a("java.lang.Exception") && error.cause.message() == Some("hello") {
-            self.0.send(error.message.clone()).unwrap();
+        if jvm_view::cause(error).is_a("java.lang.Exception")
+            && jvm_view::cause(error).message() == Some("hello")
+        {
+            self.0.send(jvm_view::message(error).clone()).unwrap();
         }
         true
     }

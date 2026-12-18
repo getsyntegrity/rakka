@@ -3,12 +3,17 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::{RunningSystem, owned_strings, settle_for_absence, snapshot_of, wait_until};
+use jvm_view::Jvm;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use rakka_actor::actor::ActorRef;
+use rakka_actor::actor::failure::{Failure, FailureKind, InitializationPhase};
 use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Kill, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
@@ -67,19 +72,25 @@ impl Actor for Keeper {
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let answer = self.on_post_restart_failure;
-        OneForOneStrategy::new(3, move |cause: &Throwable| {
-            let fatal = cause.to_string().contains("PostRestartException");
+        OneForOneStrategy::new(3, move |cause: &Failure| {
+            let fatal = matches!(
+                cause.kind(),
+                FailureKind::Initialization {
+                    phase: InitializationPhase::PostRestart { .. },
+                    ..
+                }
+            );
             if fatal { answer } else { Directive::Restart }
         })
         .into()
     }
-    fn pre_restart(&mut self, ctx: &mut ActorContext, cause: &Throwable, _: Option<&AnyMessage>) {
+    fn pre_restart(&mut self, ctx: &mut ActorContext, cause: &Failure, _: Option<&AnyMessage>) {
         if self.stops_children {
             ctx.children().iter().for_each(|child| ctx.stop(child));
         }
-        self.record(format_args!("pre-restart {cause}"));
+        self.record(format_args!("pre-restart {}", Jvm::of(cause)));
     }
-    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Throwable) {
+    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Failure) {
         self.record("post-restart");
         if self.fail_first_post_restart.swap(false, Ordering::SeqCst) {
             throw(Throwable::illegal_state("post-restart"));

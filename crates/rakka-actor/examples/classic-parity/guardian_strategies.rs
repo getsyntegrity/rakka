@@ -1,14 +1,16 @@
 // Derived from Apache Pekko 2.0.0 actor-tests/src/test/scala/org/apache/pekko/actor/ActorSystemSpec.scala:74-78 (Apache-2.0).
 //! The configurators of `oracle/src/main/java/pilot/GuardianStrategies.java`, registered under the same names.
 
-use rakka_actor::actor::fault::Throwable;
+use crate::jvm_view::Jvm;
+use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::supervision::{
     AllForOneStrategy, Directive, OneForOneStrategy, SupervisorStrategies, default_decider,
 };
 
 /// The exception message names the directive; any other message gets the default decider.
-fn by_message(cause: &Throwable) -> Directive {
-    let message = cause.message().unwrap_or("null");
+fn by_message(cause: &Failure) -> Directive {
+    let seen = Jvm::of(cause);
+    let message = seen.message().unwrap_or("null");
     [
         ("resume", Directive::Resume),
         ("restart", Directive::Restart),

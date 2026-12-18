@@ -15,12 +15,13 @@ use crate::actor::behavior::{
 };
 use crate::actor::children::{Children, SuspendReason};
 use crate::actor::deployment::{dispatcher_id, select_dispatcher, warn_about_ignored_router};
+use crate::actor::failure::{Failure, FailureKind, InitializationPhase, MessageType, RuntimeError};
 use crate::actor::fault::{Throwable, throw};
 use crate::actor::props::{
     Actor, ActorContext, ActorIdentity, AnyMessage, DeployedDispatcher, Identify, Kill, PoisonPill,
     Props,
 };
-use crate::actor::receive_timeout::{ReceiveTimeout, ReceiveTimer, influences_receive_timeout};
+use crate::actor::receive_timeout::{ReceiveTimer, influences_receive_timeout};
 use crate::actor::repointable::{PushPolicy, RepointableActorRef};
 use crate::actor::supervision::{
     ChildRestartStats, Directive, SupervisedChildren, SupervisorStrategy,
@@ -72,7 +73,7 @@ struct CellState {
     /// the instance a restart replaced: Pekko keeps it in `_actor` until the factory has produced the new one
     replaced_actor: Option<Box<dyn Actor>>,
     /// the cause of a `Recreate` that waits for the children to die (`Recreation(cause)`)
-    recreate_cause: Option<Throwable>,
+    recreate_cause: Option<Failure>,
     /// `ChildRestartStats` of the children this actor supervises, by child
     restart_stats: std::collections::HashMap<ActorRef, ChildRestartStats>,
     /// `sysmsgStash`: system messages deferred while the cell is suspended or waits for its children to die, oldest first
@@ -128,6 +129,23 @@ pub(crate) fn throwable_of(payload: Box<dyn std::any::Any + Send>) -> Throwable 
     }
 }
 
+/// The failure of an actor callback: a panic, or what old code threw until `Throwable` is removed.
+pub(crate) fn caught(payload: Box<dyn std::any::Any + Send>) -> Failure {
+    match payload.downcast::<Throwable>() {
+        Ok(old) => thrown(*old),
+        Err(panic) => Failure::panicked(panic),
+    }
+}
+
+/// An old value as the user error of a failure. What is not an `Exception` is unrecoverable: the default strategies escalate it.
+pub(crate) fn thrown(old: Throwable) -> Failure {
+    match old.dead() {
+        Some(dead) => Failure::death_pact(dead.clone()),
+        None if old.is_a("java.lang.Exception") => Failure::from(old),
+        None => Failure::unrecoverable(old),
+    }
+}
+
 /// Drops a value of the user (an instance, the current message, a strategy, a panic payload): a panic of its `Drop` stops here, once the
 /// panic hook has reported it, so it cannot cut a transition of the cell short. Never call it with a lock of the cell held.
 pub(crate) fn drop_guarded<T>(value: T) {
@@ -151,7 +169,7 @@ enum NewMailbox {
         unmet: Option<(MessageQueueSemantics, &'static str)>,
     },
     /// `initWithFailure`: a default queue, for a cell whose `Create` carries this failure.
-    Replacement(Throwable),
+    Replacement(Failure),
 }
 
 impl NewMailbox {
@@ -201,37 +219,28 @@ fn reporter_class(instance_class: Option<&'static str>) -> String {
     instance_class.unwrap_or(ACTOR_CLASS).to_owned()
 }
 
-/// `getClass.getName` of a message, for `PreRestartException`: strings and the messages below; any other type is `?` (Q-CELL-6).
-fn message_class(message: &AnyMessage) -> &'static str {
-    match () {
-        _ if message.is::<&str>() || message.is::<String>() => "java.lang.String",
-        _ if message.is::<Kill>() => "org.apache.pekko.actor.Kill$",
-        _ if message.is::<ActorIdentity>() => "org.apache.pekko.actor.ActorIdentity",
-        _ if message.is::<Terminated>() => "org.apache.pekko.actor.Terminated",
-        _ if message.is::<Failed>() => "org.apache.pekko.dispatch.sysmsg.Failed",
-        _ if message.is::<ReceiveTimeout>() => "org.apache.pekko.actor.ReceiveTimeout",
-        _ => "?",
+/// The text `logFailure` publishes: that of the failure, or of its cause when the actor could not be initialized.
+fn logged_message(failure: &Failure) -> String {
+    match failure.kind() {
+        FailureKind::Initialization { cause, .. } => cause.to_string(),
+        _ => failure.to_string(),
     }
 }
 
-/// The text `logFailure` publishes: `getMessage` of the failure, or of its cause when it is an `ActorInitializationException`
-/// that has one (looking through the wrapper of a reflective call).
-fn logged_message(failure: &Throwable) -> Option<String> {
-    let cause = match &failure.cause {
-        Some(cause) if failure.is_a("org.apache.pekko.actor.ActorInitializationException") => cause,
-        _ => return failure.message.clone(),
-    };
-    match &cause.cause {
-        Some(target) if cause.is_a("java.lang.reflect.InvocationTargetException") => {
-            target.message.clone()
+/// `java.lang.InterruptedException`, which only old code throws. It goes with `Throwable` (Q-X-65).
+fn is_interruption(failure: &Failure) -> bool {
+    let old = failure.downcast_ref::<Throwable>();
+    old.is_some_and(Throwable::is_interruption)
+}
+
+/// What a supervisor is told: an interruption goes wrapped, any other failure is the very same one.
+fn reported_to_supervisor(failure: Failure) -> Failure {
+    match failure.downcast_ref::<Throwable>() {
+        Some(old) if old.is_interruption() => {
+            thrown(Throwable::reported_to_supervisor(old.clone()))
         }
-        _ => cause.message.clone(),
+        _ => failure,
     }
-}
-
-/// `Logging.Error.NoCause`.
-fn no_cause() -> Throwable {
-    Throwable::new("org.apache.pekko.event.Logging$Error$NoCause$", None)
 }
 
 /// `new RejectedExecutionException`.
@@ -382,12 +391,9 @@ impl ActorCell {
         outer: ActorRef,
         failure: Throwable,
     ) -> Arc<ActorCell> {
-        let initialization_failure = Throwable::new(
-            "org.apache.pekko.actor.ActorInitializationException",
-            Some(&format!("{path}: failure while creating ActorCell")),
-        )
-        .with_cause(failure)
-        .of_actor(outer.clone());
+        let cause = Failure::from(RuntimeError::CellNotMade(thrown(failure)));
+        let initialization_failure =
+            Failure::initialization(outer.clone(), InitializationPhase::Creation, cause);
         Self::build(
             system,
             system.dispatcher.clone(),
@@ -436,15 +442,9 @@ impl ActorCell {
         // `Dispatch.init`: an unmet queue requirement is a failure delayed into `Create`
         let creation_failure = creation_failure.or_else(|| {
             let (required, got) = unmet?;
-            let me = cell.self_ref();
-            let failure = Throwable::new(
-                "org.apache.pekko.actor.ActorInitializationException",
-                Some(&format!(
-                    "{}: Actor [{me:?}] requires mailbox type [{required}] got [{got}]",
-                    cell.path
-                )),
-            );
-            Some(failure.of_actor(me))
+            let unmet = Failure::from(RuntimeError::MailboxRequirement { required, got });
+            let creation = InitializationPhase::Creation;
+            Some(Failure::initialization(cell.self_ref(), creation, unmet))
         });
         assert!(
             cell.system_queue
@@ -578,7 +578,7 @@ impl ActorCell {
                 report_dispatch_failure(
                     &self.system.events,
                     ErrorEvent {
-                        cause: rejected_execution(),
+                        cause: Some(thrown(rejected_execution())),
                         log_source: DISPATCHER_CLASS.to_owned(),
                         log_class: DISPATCHER_CLASS.to_owned(),
                         message: Some("registerForExecution was rejected twice!".to_owned()),
@@ -703,11 +703,11 @@ impl ActorCell {
 
     /// `ActorCell.handleException` for a failed dispatch (`Dispatch.scala:136-148`): the sender swallows the exception and reports
     /// it.
-    fn swallow_failed_send(&self, cause: Throwable) {
+    fn swallow_failed_send(&self, cause: Failure) {
         report_dispatch_failure(
             &self.system.events,
             ErrorEvent {
-                cause,
+                cause: Some(cause),
                 log_source: self.path.to_string(),
                 log_class: self.log_class(),
                 message: Some("swallowing exception during message send".to_owned()),
@@ -728,8 +728,8 @@ impl ActorCell {
             self.register_for_execution(false, true)
         })) {
             Ok(Ok(_)) => {}
-            Ok(Err(_)) => self.swallow_failed_send(rejected_execution()),
-            Err(payload) => self.swallow_failed_send(throwable_of(payload)),
+            Ok(Err(_)) => self.swallow_failed_send(thrown(rejected_execution())),
+            Err(payload) => self.swallow_failed_send(caught(payload)),
         }
     }
 
@@ -740,11 +740,11 @@ impl ActorCell {
             enqueue_unless_closed(&self.status, &*self.queue, &receiver, env)
         })) {
             Ok(enqueued) => enqueued,
-            Err(payload) => return self.swallow_failed_send(throwable_of(payload)),
+            Err(payload) => return self.swallow_failed_send(caught(payload)),
         };
         // a message the queue refused is already dead-lettered: it needs no turn
         if enqueued.awaits_consumption && self.register_for_execution(true, false).is_err() {
-            self.swallow_failed_send(rejected_execution());
+            self.swallow_failed_send(thrown(rejected_execution()));
         }
         for env in enqueued.dead {
             self.system.dead_letter_mailbox.enqueue(&receiver, env);
@@ -775,17 +775,17 @@ impl ActorCell {
         }));
         // as in `finally`, what it throws replaces what the turn threw
         if let Err(payload) = rescheduled.and(turn) {
-            cell.report_uncaught(throwable_of(payload));
+            cell.report_uncaught(caught(payload));
         }
     }
 
     /// The `uncaughtExceptionHandler` of the system's threads: the thread goes on and the failure is logged. A plain publication
     /// (`ActorSystem.scala:875-880`), without the recursion guard, so what delivering it reports reaches the other subscribers.
-    fn report_uncaught(&self, cause: Throwable) {
+    fn report_uncaught(&self, cause: Failure) {
         const SYSTEM_CLASS: &str = "org.apache.pekko.actor.ActorSystemImpl";
         let thread = std::thread::current();
         let report = ErrorEvent {
-            cause,
+            cause: Some(cause),
             log_source: format!("{SYSTEM_CLASS}({})", self.path.address().system()),
             log_class: SYSTEM_CLASS.to_owned(),
             message: Some(format!(
@@ -816,7 +816,7 @@ impl ActorCell {
                     // actor, and the rest of the batch is still processed
                     // AssertUnwindSafe: as in `fail`; the cell holds no lock across what can throw
                     if let Err(thrown) = catch_unwind(AssertUnwindSafe(|| self.system_invoke(m))) {
-                        self.handle_invoke_failure(throwable_of(thrown));
+                        self.handle_invoke_failure(caught(thrown));
                     }
                 }
                 // the state went down: what was deferred goes before the rest of the batch
@@ -872,7 +872,7 @@ impl ActorCell {
     fn with_actor(
         self: &Arc<Self>,
         f: impl FnOnce(&mut (dyn Actor + 'static), &mut ActorContext),
-    ) -> Result<(), Throwable> {
+    ) -> Result<(), Failure> {
         let Some(mut actor) = self.st.lock().unwrap().actor.take() else {
             return Ok(());
         };
@@ -885,12 +885,12 @@ impl ActorCell {
             f(actor.as_mut(), &mut ctx);
         }));
         self.st.lock().unwrap().actor = Some(actor);
-        result.map_err(throwable_of)
+        result.map_err(caught)
     }
 
     /// `handleInvokeFailure`: suspend the mailbox and every child, mark the actor failed and report to the parent, which decides.
     /// A `Failed` that is still the current message, handled already or not, gives the perpetrator (`FaultHandling.scala:220-224`).
-    fn handle_invoke_failure(self: &Arc<Self>, cause: Throwable) {
+    fn handle_invoke_failure(self: &Arc<Self>, cause: Failure) {
         self.fail(cause, self.current_failed_child(), &[]);
     }
 
@@ -900,7 +900,7 @@ impl ActorCell {
     /// What the handling itself throws is the emergency stop.
     fn fail(
         self: &Arc<Self>,
-        cause: Throwable,
+        cause: Failure,
         failed_child: Option<ActorRef>,
         still_suspended: &[ActorRef],
     ) {
@@ -909,14 +909,14 @@ impl ActorCell {
             self.suspend_and_report(cause.clone(), failed_child, still_suspended);
         }));
         if let Err(payload) = handled {
-            self.emergency_stop(&cause, throwable_of(payload));
+            self.emergency_stop(&cause, caught(payload));
         }
     }
 
     /// The `try` of `handleInvokeFailure`.
     fn suspend_and_report(
         self: &Arc<Self>,
-        cause: Throwable,
+        cause: Failure,
         failed_child: Option<ActorRef>,
         still_suspended: &[ActorRef],
     ) {
@@ -940,16 +940,16 @@ impl ActorCell {
         }
         self.parent.send_system(SystemMessage::Failed {
             child: self.self_ref(),
-            cause: Throwable::reported_to_supervisor(cause),
+            cause: reported_to_supervisor(cause),
         });
     }
 
     /// The `catch` of `handleInvokeFailure` (`FaultHandling.scala:235-244`): `failure` could not be handled because of
     /// `thrown`, so the supervisor is not asked; the children are stopped and the actor terminates without waiting for them.
-    fn emergency_stop(self: &Arc<Self>, failure: &Throwable, thrown: Throwable) {
+    fn emergency_stop(self: &Arc<Self>, failure: &Failure, thrown: Failure) {
         let message = Some("emergency stop: exception in failure handling".to_owned());
         let failure = failure.clone();
-        self.publish_caused_error(thrown, message, Activity::EmergencyStop { failure });
+        self.publish_caused_error(Some(thrown), message, Activity::EmergencyStop { failure });
         // `try children.foreach(stop) finally finishTerminate()`
         // AssertUnwindSafe: `stop_actor` holds no lock across a send
         let stopped = catch_unwind(AssertUnwindSafe(|| {
@@ -1008,7 +1008,7 @@ impl ActorCell {
         }
     }
 
-    fn process_message(self: &Arc<Self>, env: Envelope) -> Result<(), Throwable> {
+    fn process_message(self: &Arc<Self>, env: Envelope) -> Result<(), Failure> {
         // auto-received messages are handled by the cell itself
         if env.message.is::<PoisonPill>() {
             self.self_ref().stop();
@@ -1016,8 +1016,7 @@ impl ActorCell {
         }
         // `Kill` is auto-received: it makes the actor throw `ActorKilledException`
         if env.message.is::<Kill>() {
-            let class = "org.apache.pekko.actor.ActorKilledException";
-            return Err(Throwable::new(class, Some("Kill")));
+            return Err(Failure::killed());
         }
         // `Identify` is auto-received: the cell answers, with no sender, and `receive` never sees it
         if let Some(identify) = env.message.downcast_ref::<Identify>() {
@@ -1052,9 +1051,7 @@ impl ActorCell {
             (CurrentReceive(st.behaviors.current()), cleared)
         };
         if no_behavior {
-            let class = "java.util.NoSuchElementException";
-            return Err(Throwable::new(class, Some("head of empty list"))
-                .with_superclasses(["java.lang.RuntimeException"]));
+            return Err(RuntimeError::MissingBehavior.into());
         }
         let ran = self.with_actor(|a, ctx| a.around_receive(ctx, &receive, &msg));
         drop_guarded(receive);
@@ -1083,7 +1080,7 @@ impl ActorCell {
     }
 
     /// `create(failure)`: a cell that could not be made fails with the exception it was given (`failure.foreach { throw _ }`).
-    fn create(self: &Arc<Self>, failure: Option<Throwable>) {
+    fn create(self: &Arc<Self>, failure: Option<Failure>) {
         if let Some(failure) = failure {
             self.handle_invoke_failure(failure);
             return;
@@ -1092,7 +1089,7 @@ impl ActorCell {
         let actor = match self.new_instance(None) {
             Ok((actor, _)) => actor,
             Err((payload, _)) => {
-                let cause = self.creation_failure(throwable_of(payload));
+                let cause = self.creation_failure(caught(payload));
                 self.handle_invoke_failure(cause);
                 return;
             }
@@ -1101,84 +1098,28 @@ impl ActorCell {
         // what `pre_start` set is scheduled in the same step: what the scheduler refuses fails the creation too
         let started = self
             .with_actor(|a, ctx| a.around_pre_start(ctx))
-            .and_then(|()| self.check_receive_timeout(true));
-        if let Err(thrown) = started {
+            .and_then(|()| self.check_receive_timeout(true).map_err(thrown));
+        if let Err(failure) = started {
             // the half-built actor is dropped (so `postStop` never runs) and the supervisor decides (default: stop)
             self.remove_actor();
-            let cause = self.creation_failure(thrown);
+            let cause = self.creation_failure(failure);
             self.handle_invoke_failure(cause);
         }
     }
 
-    /// `ActorInitializationException(self, "exception during creation, root cause message: [..]", cause)` (`ActorCell.create`).
+    /// `ActorInitializationException(self, _, cause)` of `ActorCell.create`.
     /// An interrupted creation is `setFailedFatally` instead: the failure keeps no perpetrator, so `fault_create` refuses
     /// to make the actor again.
-    fn creation_failure(&self, thrown: Throwable) -> Throwable {
-        if thrown.is_interruption() {
+    fn creation_failure(&self, cause: Failure) -> Failure {
+        if is_interruption(&cause) {
             self.st.lock().unwrap().failed = FailedInfo::FailedFatally;
-            let text = format!("{}: interruption during creation", self.path);
-            return Throwable::new(
-                "org.apache.pekko.actor.ActorInitializationException",
-                Some(&text),
-            )
-            .with_cause(thrown)
-            .of_actor(self.self_ref());
         }
-        let mut root_cause = &thrown; // `rootCauseOf`
-        while let Some(cause) = &root_cause.cause {
-            root_cause = cause;
-        }
-        let root_message = root_cause
-            .message
-            .as_deref()
-            .unwrap_or("No message available");
-        Throwable::new(
-            "org.apache.pekko.actor.ActorInitializationException",
-            Some(&format!(
-                "{}: exception during creation, root cause message: [{root_message}]",
-                self.path
-            )),
-        )
-        .with_cause(thrown)
-        .of_actor(self.self_ref())
-    }
-
-    /// `PreRestartException(self, e, originalCause, optionalMessage)`: its message names the class of the failure that caused the
-    /// restart and that of the message being processed then. Its cause is `e`, what `preRestart` threw.
-    fn pre_restart_failure(
-        &self,
-        thrown: Throwable,
-        cause: &Throwable,
-        message: Option<&AnyMessage>,
-    ) -> Throwable {
-        let message = message.map_or_else(
-            || "None".to_owned(),
-            |message| format!("class {}", message_class(message)),
-        );
-        let (path, class) = (&self.path, &cause.class);
-        let text = format!("{path}: exception in preRestart(class {class}, {message})");
-        Throwable::new("org.apache.pekko.actor.PreRestartException", Some(&text))
-            .with_cause(thrown)
-            .of_restart(self.self_ref(), cause.clone())
-    }
-
-    /// `PostRestartException(self, e, originalCause)`: its message names the class of the failure that caused the restart, its
-    /// cause is `e`, what the factory or `postRestart` threw.
-    fn post_restart_failure(&self, thrown: Throwable, original_cause: &Throwable) -> Throwable {
-        Throwable::new(
-            "org.apache.pekko.actor.PostRestartException",
-            Some(&format!(
-                "{}: exception post restart (class {})",
-                self.path, original_cause.class
-            )),
-        )
-        .with_cause(thrown)
-        .of_restart(self.self_ref(), original_cause.clone())
+        Failure::initialization(self.self_ref(), InitializationPhase::Creation, cause)
     }
 
     /// `actor.supervisorStrategy` (once per handled `Failed` and once per child terminated): asked of the instance of the cell, the
     /// one being replaced while it restarts. `None` without an instance; `Err` is what the user's code panicked with.
-    fn current_strategy(self: &Arc<Self>) -> Option<Result<SupervisorStrategy, Throwable>> {
+    fn current_strategy(self: &Arc<Self>) -> Option<Result<SupervisorStrategy, Failure>> {
         let (actor, restarting) = {
             let mut st = self.st.lock().unwrap();
             match st.actor.take() {
@@ -1195,7 +1136,7 @@ impl ActorCell {
             st.actor = Some(actor);
         }
         drop(st); // before the panic's payload is dropped
-        Some(strategy.map_err(throwable_of))
+        Some(strategy.map_err(caught))
     }
 
     /// The sender of a `Failed` that is still the current message, which `handleInvokeFailure` takes as the perpetrator
@@ -1212,7 +1153,7 @@ impl ActorCell {
     }
 
     /// `handleFailure`: hand the failure of a child to the strategy, and escalate what it does not handle.
-    fn handle_failure(self: &Arc<Self>, child: ActorRef, cause: Throwable) {
+    fn handle_failure(self: &Arc<Self>, child: ActorRef, cause: Failure) {
         let failed = Failed {
             child: child.clone(),
             cause: cause.clone(),
@@ -1248,10 +1189,9 @@ impl ActorCell {
     fn run_hook<T>(
         self: &Arc<Self>,
         hook: impl FnOnce(&mut ActorContext) -> T,
-    ) -> Result<T, Throwable> {
+    ) -> Result<T, Failure> {
         // AssertUnwindSafe: no lock of the cell is held, and what the hook did through the context stays done, as in Pekko
-        catch_unwind(AssertUnwindSafe(|| hook(&mut ActorContext { cell: self })))
-            .map_err(throwable_of)
+        catch_unwind(AssertUnwindSafe(|| hook(&mut ActorContext { cell: self }))).map_err(caught)
     }
 
     fn supervised_children(self: &Arc<Self>) -> SupervisedChildren {
@@ -1275,12 +1215,12 @@ impl ActorCell {
         &self,
         strategy_class: &str,
         child: &ActorRef,
-        cause: &Throwable,
+        cause: &Failure,
         decision: Directive,
     ) {
         let log_source = child.path().to_string();
         let log_class = strategy_class.to_owned();
-        let message = logged_message(cause);
+        let message = Some(logged_message(cause));
         self.publish_unguarded(|events| {
             if decision == Directive::Resume {
                 events.publish_warning(WarningEvent {
@@ -1291,7 +1231,7 @@ impl ActorCell {
                 });
             } else {
                 events.publish_error(ErrorEvent {
-                    cause: cause.clone(),
+                    cause: Some(cause.clone()),
                     log_source,
                     log_class,
                     message,
@@ -1311,7 +1251,7 @@ impl ActorCell {
 
     /// `Escalate` (`handleFailure` returns false, so the supervisor rethrows the child's exception and `handleInvokeFailure` runs for it):
     /// this actor fails with the very same cause; the failed child is not suspended again.
-    fn escalate(self: &Arc<Self>, child: ActorRef, cause: Throwable) {
+    fn escalate(self: &Arc<Self>, child: ActorRef, cause: Failure) {
         self.fail(cause, Some(child), &[]);
     }
 
@@ -1328,7 +1268,7 @@ impl ActorCell {
     /// `faultResume`: the same instance carries on, and the failed message stays the current one. `resumeChildren`: the child whose failure was escalated gets
     /// the cause back (it clears its own failure), every other child only loses one suspension. `cause` is `None` for an actor that was merely suspended
     /// along with its failed parent.
-    fn fault_resume(self: &Arc<Self>, cause: Option<Throwable>) {
+    fn fault_resume(self: &Arc<Self>, cause: Option<Failure>) {
         if self.has_no_instance() {
             // there is no instance to resume (it never got created): `Resume` becomes `Create`
             self.change_into_create(Directive::Resume, cause);
@@ -1358,7 +1298,7 @@ impl ActorCell {
     }
 
     /// `faultRecreate`: `preRestart` on the failed instance, wait for the children to die, then `finishRecreate`.
-    fn fault_recreate(self: &Arc<Self>, cause: Throwable) {
+    fn fault_recreate(self: &Arc<Self>, cause: Failure) {
         if self.has_no_instance() {
             // there is no instance to restart (it never got created): `Recreate` becomes `Create`
             self.change_into_create(Directive::Restart, Some(cause));
@@ -1380,9 +1320,13 @@ impl ActorCell {
             && let Err(thrown) =
                 self.with_actor(|a, ctx| a.around_pre_restart(ctx, &cause, message.as_ref()))
         {
-            let text = thrown.message.clone();
-            let failure = self.pre_restart_failure(thrown, &cause, message.as_ref());
-            self.publish_caused_error(failure, text, Activity::PreRestart);
+            let text = Some(thrown.to_string());
+            let phase = InitializationPhase::PreRestart {
+                original: cause.clone(),
+                message: message.as_ref().map(MessageType::of),
+            };
+            let failure = Failure::initialization(self.self_ref(), phase, thrown);
+            self.publish_caused_error(Some(failure), text, Activity::PreRestart);
         }
         drop(message); // so that the cell's own drop, which is guarded, is the last one
         self.set_current(None); // `clearActorFields`
@@ -1391,11 +1335,8 @@ impl ActorCell {
         // Going on would park the instance with the mailbox open, and what the actor is told would be lost.
         if !self.status.is_suspended() {
             let status = self.status.current_status();
-            let text = format!(
-                "assertion failed: mailbox must be suspended during restart, status={status}"
-            );
-            let refused = Throwable::new("java.lang.AssertionError", Some(&text))
-                .with_superclasses(["java.lang.Error"]);
+            let refused = RuntimeError::RestartNotSuspended { status };
+            let refused = Failure::unrecoverable(refused);
             self.handle_invoke_failure(refused);
             return;
         }
@@ -1418,7 +1359,7 @@ impl ActorCell {
     }
 
     /// `changing <directive> into Create after <cause>`: publishes the error, then `faultCreate`.
-    fn change_into_create(self: &Arc<Self>, directive: Directive, failure: Option<Throwable>) {
+    fn change_into_create(self: &Arc<Self>, directive: Directive, failure: Option<Failure>) {
         let change = format!("{directive:?} into Create");
         self.publish_change(&change, Activity::IntoCreate { directive, failure });
         self.fault_create();
@@ -1444,16 +1385,21 @@ impl ActorCell {
 
     /// `eventStream.publish(Error(self.path.toString, clazz(actor), message))`: an `Error` with no cause.
     pub(crate) fn publish_error(&self, message: String) {
-        self.publish_caused_error(no_cause(), Some(message), Activity::Other);
+        self.publish_caused_error(None, Some(message), Activity::Other);
     }
 
     /// The report of a directive that could not be applied as it was.
     fn publish_change(&self, change: &str, activity: Activity) {
-        self.publish_caused_error(no_cause(), Some(format!("changing {change}")), activity);
+        self.publish_caused_error(None, Some(format!("changing {change}")), activity);
     }
 
     /// `eventStream.publish(Error(cause, self.path.toString, clazz(actor), message))`.
-    fn publish_caused_error(&self, cause: Throwable, message: Option<String>, activity: Activity) {
+    fn publish_caused_error(
+        &self,
+        cause: Option<Failure>,
+        message: Option<String>,
+        activity: Activity,
+    ) {
         let error = ErrorEvent {
             cause,
             log_source: self.path.to_string(),
@@ -1470,8 +1416,7 @@ impl ActorCell {
         // is a failure of this actor (`systemInvoke` hands it to `handleInvokeFailure`).
         let own_failure = matches!(self.st.lock().unwrap().failed, FailedInfo::FailedRef(None));
         if !own_failure {
-            let refused = Throwable::new("java.lang.AssertionError", Some("assertion failed"))
-                .with_superclasses(["java.lang.Error"]);
+            let refused = Failure::unrecoverable(RuntimeError::CreationForAnotherFailure);
             self.handle_invoke_failure(refused);
             return;
         }
@@ -1508,7 +1453,7 @@ impl ActorCell {
 
     /// `finishRecreate`: resume the mailbox, create the fresh instance, run its `postRestart` and only then restart the children that
     /// `preRestart` did not stop.
-    fn finish_recreate(self: &Arc<Self>, cause: Throwable) {
+    fn finish_recreate(self: &Arc<Self>, cause: Failure) {
         // taken before the new instance exists: the children it creates are not restarted
         let survivors = self.children.lock().unwrap().children();
         self.resume_after_failure(true);
@@ -1519,7 +1464,7 @@ impl ActorCell {
                 // the old instance stays in place, so it is stopped (and post-stopped) with the cell; it never receives
                 // again (`FailedFatally`)
                 self.st.lock().unwrap().actor = replaced;
-                self.fail_restart(throwable_of(payload), &cause, &survivors);
+                self.fail_restart(caught(payload), &cause, &survivors);
                 return;
             }
         };
@@ -1527,10 +1472,10 @@ impl ActorCell {
         drop_guarded(replaced);
         let restarted = self
             .with_actor(|a, ctx| a.around_post_restart(ctx, &cause))
-            .and_then(|()| self.check_receive_timeout(true));
-        if let Err(thrown) = restarted {
+            .and_then(|()| self.check_receive_timeout(true).map_err(thrown));
+        if let Err(failure) = restarted {
             // the new instance stays in place (Pekko keeps `_actor`): it gets its `postStop` when the actor stops
-            self.fail_restart(thrown, &cause, &survivors);
+            self.fail_restart(failure, &cause, &survivors);
             return;
         }
         self.publish_lifecycle("restarted"); // before any survivor hears of the restart
@@ -1543,26 +1488,28 @@ impl ActorCell {
     /// `restarting <child>`, the restart of this actor stays done and the caller goes on with the other survivors.
     /// `classic_fault_propagation` reaches that branch through the dead-letter hand-over; no test reaches it through
     /// the executor (AC-CELL-007.4, `MBX-RS-02` pending).
-    fn restart_survivor(&self, survivor: &ActorRef, cause: Throwable) {
+    fn restart_survivor(&self, survivor: &ActorRef, cause: Failure) {
         // AssertUnwindSafe: no lock of the cell is held, and what the send had queued stays queued
         let sent = catch_unwind(AssertUnwindSafe(|| {
             survivor.send_system(SystemMessage::Recreate { cause });
         }));
         if let Err(payload) = sent {
             let message = Some(format!("restarting {survivor:?}"));
-            self.publish_caused_error(throwable_of(payload), message, Activity::Other);
+            self.publish_caused_error(Some(caught(payload)), message, Activity::Other);
         }
     }
 
     /// `setFailedFatally` and `handleInvokeFailure(survivors, PostRestartException)`: the survivors are still suspended.
     fn fail_restart(
         self: &Arc<Self>,
-        thrown: Throwable,
-        original_cause: &Throwable,
+        failure: Failure,
+        original: &Failure,
         survivors: &[ActorRef],
     ) {
         self.st.lock().unwrap().failed = FailedInfo::FailedFatally; // setFailedFatally
-        let failure = self.post_restart_failure(thrown, original_cause);
+        let original = original.clone();
+        let phase = InitializationPhase::PostRestart { original };
+        let failure = Failure::initialization(self.self_ref(), phase, failure);
         self.fail(failure, None, survivors);
     }
 
@@ -1601,8 +1548,8 @@ impl ActorCell {
             }
         }
         if let Err(thrown) = self.with_actor(|a, ctx| a.around_post_stop(ctx)) {
-            let message = thrown.message.clone();
-            self.publish_caused_error(thrown, message, Activity::PostStop);
+            let message = Some(thrown.to_string());
+            self.publish_caused_error(Some(thrown), message, Activity::PostStop);
         }
         // "stopped" comes after the notifications and names the class of the instance, which leaves the cell first
         let stopped_class = self.st.lock().unwrap().actor_class;
@@ -1886,7 +1833,7 @@ impl ActorCell {
             // `handleSupervise` → `point`: `cell.start()` is outside `catchFailures`, so a rejected attach fails this actor
             // (`systemInvoke`'s `handleInvokeFailure(Nil, e)`), not the new one
             if repointable.point().is_err() {
-                self.handle_invoke_failure(rejected_execution());
+                self.handle_invoke_failure(thrown(rejected_execution()));
             }
         }
     }
@@ -1923,7 +1870,7 @@ impl ActorCell {
         });
         if let Some(Err(thrown)) = told {
             let message = Some("handleChildTerminated failed".to_owned());
-            self.publish_caused_error(thrown.clone(), message, Activity::Other);
+            self.publish_caused_error(Some(thrown.clone()), message, Activity::Other);
             self.fail(thrown, self.current_failed_child(), &[]);
         }
         match change {
@@ -2161,7 +2108,7 @@ impl Dispatcher {
         report_dispatch_failure(
             &cell.system.events,
             ErrorEvent {
-                cause: corrupted.clone(),
+                cause: Some(thrown(corrupted.clone())),
                 log_source: DISPATCHER_CLASS.to_owned(),
                 log_class: DISPATCHER_CLASS.to_owned(),
                 message: corrupted.message().map(str::to_owned),
@@ -2220,30 +2167,6 @@ mod child_reservation_race_tests;
 mod deferred_system_message_tests;
 
 #[cfg(test)]
-mod logged_message_tests {
-    use super::*;
-
-    /// `logFailure` matches by subtype: a declared subclass of either class is treated like the class itself.
-    #[test]
-    fn subclasses_of_the_initialization_and_invocation_exceptions_are_looked_through() {
-        let of = |superclass: &str, message: &str| {
-            Throwable::new("a.Sub", Some(message)).with_superclasses([superclass])
-        };
-        let inner = of("java.lang.reflect.InvocationTargetException", "wrapper")
-            .with_cause(Throwable::illegal_state("target"));
-        let init = "org.apache.pekko.actor.ActorInitializationException";
-        assert_eq!(
-            logged_message(&of(init, "outer").with_cause(inner)),
-            Some("target".to_owned())
-        );
-        assert_eq!(
-            logged_message(&of("java.lang.Exception", "outer").with_cause(of(init, "cause"))),
-            Some("outer".to_owned())
-        );
-    }
-}
-
-#[cfg(test)]
 mod terminated_props_tests {
     use super::*;
     use std::time::Duration;
@@ -2273,7 +2196,6 @@ mod terminated_props_tests {
 #[cfg(test)]
 mod reporter_class_tests {
     use super::*;
-    use std::time::Duration;
 
     #[test]
     fn the_reporter_is_the_class_of_the_instance_when_there_is_one() {
@@ -2283,27 +2205,6 @@ mod reporter_class_tests {
     #[test]
     fn without_an_instance_the_reporter_is_the_actor_trait() {
         assert_eq!(reporter_class(None), "org.apache.pekko.actor.Actor");
-    }
-
-    #[test]
-    fn a_message_is_named_by_the_jvm_class_it_stands_for() {
-        let system = crate::actor::system::ActorSystem::create("t-message-class").unwrap();
-        let (actor, cause) = (system.dead_letters(), Throwable::illegal_state("x"));
-        let (correlation_id, actor_ref) = (Arc::new(1_u8), None);
-        #[rustfmt::skip] // one case per line
-        let cases: [(AnyMessage, &str); 8] = [
-            (Arc::new("text"), "java.lang.String"),
-            (Arc::new(String::new()), "java.lang.String"),
-            (Arc::new(Kill), "org.apache.pekko.actor.Kill$"),
-            (Arc::new(ActorIdentity { correlation_id, actor_ref }), "org.apache.pekko.actor.ActorIdentity"),
-            (Arc::new(Terminated { actor: actor.clone(), existence_confirmed: true, address_terminated: false }), "org.apache.pekko.actor.Terminated"),
-            (Arc::new(Failed { child: actor, cause }), "org.apache.pekko.dispatch.sysmsg.Failed"),
-            (Arc::new(ReceiveTimeout { timeout: Duration::from_millis(1) }), "org.apache.pekko.actor.ReceiveTimeout"),
-            (Arc::new(1_u8), "?"), // a user type has no JVM class (Q-CELL-6)
-        ];
-        for (message, class) in cases {
-            assert_eq!(message_class(&message), class);
-        }
     }
 }
 
@@ -2399,7 +2300,7 @@ mod fault_create_tests {
 
     /// Its only child fails to be created. Deciding about that, it records itself, an actor other than the child, as the child's
     /// perpetrator (no public path does) and answers `Restart`; it reports every cause it decides about.
-    struct Parent(Born, Sender<Throwable>);
+    struct Parent(Born, Sender<Failure>);
 
     impl Actor for Parent {
         fn pre_start(&mut self, ctx: &mut ActorContext) {
@@ -2412,7 +2313,7 @@ mod fault_create_tests {
         }
         fn supervisor_strategy(&self) -> SupervisorStrategy {
             let (born, report) = (self.0.clone(), self.1.clone());
-            OneForOneStrategy::new(-1, move |cause: &Throwable| {
+            OneForOneStrategy::new(-1, move |cause: &Failure| {
                 report.send(cause.clone()).unwrap();
                 let Some((child, parent)) = born.lock().unwrap().take() else {
                     return Directive::Stop;
@@ -2440,10 +2341,10 @@ mod fault_create_tests {
         let next = || reported.recv_timeout(std::time::Duration::from_secs(10));
         next().expect("the failed creation");
         let refused = next().expect("the refused second creation");
-        assert_eq!(
-            refused.to_string(),
-            "java.lang.AssertionError: assertion failed"
-        );
-        assert!(refused.is_a("java.lang.Error") && !refused.is_a("java.lang.Exception"));
+        assert!(matches!(refused.kind(), FailureKind::Unrecoverable));
+        assert!(matches!(
+            refused.downcast_ref(),
+            Some(RuntimeError::CreationForAnotherFailure)
+        ));
     }
 }

@@ -9,7 +9,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Barrier, Mutex};
 use std::time::{Duration, Instant};
 
-use crate::jvm_view;
+use crate::jvm_view::{self, Jvm};
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, PoisonPill, Props};
@@ -1336,7 +1336,7 @@ impl Actor for SpiErrors {
             self.0.errors.lock().unwrap().push(format!(
                 "{}|{}|{message}",
                 error.log_source,
-                error.cause.class()
+                jvm_view::cause(error).class()
             ));
         } else if let Some(dead) = msg.downcast_ref::<DeadLetter>()
             && let Some(text) = dead.message.downcast_ref::<String>()
@@ -1419,7 +1419,7 @@ impl MessageQueue for FaultyQueue {
             .message
             .downcast_ref::<ErrorEvent>()
             .is_some_and(|error| {
-                let message = error.message.as_deref();
+                let message = jvm_view::message(error);
                 message.is_some_and(|message| message.starts_with("Uncaught"))
             });
         if self.fault == Fault::EveryEnqueue
@@ -2829,7 +2829,7 @@ impl Actor for InitParent {
         let env = self.env.clone();
         let kid = self.kid.clone();
         OneForOneStrategy::new(10, move |failure| {
-            let mut message = failure.message().unwrap_or_default().to_string();
+            let mut message = Jvm::of(failure).message().unwrap_or_default().to_string();
             // uids are random: only the failed child's own `#uid` is replaced; a missing or foreign one stays and diverges
             if let Some(kid) = &kid {
                 let (path, uid) = (kid.path(), kid.path().uid());
@@ -2841,7 +2841,7 @@ impl Actor for InitParent {
             env.log
                 .lock()
                 .unwrap()
-                .push(format!("failure:{}: {message}", failure.class()));
+                .push(format!("failure:{}: {message}", Jvm::of(failure).class()));
             Directive::Stop
         })
         .into()

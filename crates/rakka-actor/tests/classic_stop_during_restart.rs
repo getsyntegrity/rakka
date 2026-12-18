@@ -12,6 +12,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
 use rakka_actor::dispatch::Terminated;
@@ -49,7 +50,7 @@ impl Actor for Restarting {
         let props = Props::new(move || Lingering(shared.clone()));
         ctx.actor_of(props).unwrap();
     }
-    fn pre_restart(&mut self, ctx: &mut ActorContext, _: &Throwable, _: Option<&AnyMessage>) {
+    fn pre_restart(&mut self, ctx: &mut ActorContext, _: &Failure, _: Option<&AnyMessage>) {
         for child in ctx.children() {
             ctx.stop(&child);
         }
@@ -57,7 +58,7 @@ impl Actor for Restarting {
             self.post_stop(ctx);
         }
     }
-    fn post_restart(&mut self, _: &mut ActorContext, _: &Throwable) {
+    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) {
         self.0.report("restarted");
     }
     fn post_stop(&mut self, ctx: &mut ActorContext) {

@@ -6,12 +6,17 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::{Gate, RunningSystem, settle_for_absence, snapshot_of, wait_until};
+use jvm_view::Jvm;
 
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use rakka_actor::actor::ActorRef;
+use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
 use rakka_actor::actor::selection::ActorSelection;
@@ -132,17 +137,21 @@ impl Actor for Node {
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let (world, name) = (self.world.clone(), self.children.first().copied());
         if name == Some("a") && world.p_restarts_all.load(Ordering::SeqCst) {
-            return AllForOneStrategy::new(-1, move |_: &Throwable| {
+            return AllForOneStrategy::new(-1, move |_: &Failure| {
                 world.top_deciding.hold_until_released();
                 Directive::Restart
             })
             .into();
         }
-        OneForOneStrategy::new(-1, move |cause: &Throwable| {
+        OneForOneStrategy::new(-1, move |cause: &Failure| {
             if name == Some("g") {
                 world.top_deciding.hold_until_released();
             }
-            world.note(format!("decided {}: {}", name.unwrap(), cause.class()));
+            world.note(format!(
+                "decided {}: {}",
+                name.unwrap(),
+                Jvm::of(cause).class()
+            ));
             if world.restarting.load(Ordering::SeqCst) {
                 Directive::Restart
             } else {
@@ -152,12 +161,12 @@ impl Actor for Node {
         .into()
     }
     /// Keeps the children, so that they survive the restart.
-    fn pre_restart(&mut self, ctx: &mut ActorContext, _: &Throwable, _: Option<&AnyMessage>) {
+    fn pre_restart(&mut self, ctx: &mut ActorContext, _: &Failure, _: Option<&AnyMessage>) {
         if ctx.self_ref().path().name() == "p" {
             self.world.p_busy.hold_until_released();
         }
     }
-    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Throwable) {
+    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Failure) {
         let name = ctx.self_ref().path().name().to_owned();
         self.world.note(format!("{name} restarted"));
     }
@@ -387,24 +396,24 @@ impl Actor for Forwarding {
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let (world, name) = (self.world.clone(), self.name);
-        OneForOneStrategy::new(-1, move |cause: &Throwable| match name {
+        OneForOneStrategy::new(-1, move |cause: &Failure| match name {
             "top" => {
                 world.top_deciding.hold_until_released();
                 Directive::Resume
             }
-            "g" if cause.message() == Some("boom") => Directive::Restart,
+            "g" if Jvm::of(cause).message() == Some("boom") => Directive::Restart,
             _ => Directive::Escalate,
         })
         .into()
     }
-    fn pre_restart(&mut self, ctx: &mut ActorContext, _: &Throwable, message: Option<&AnyMessage>) {
+    fn pre_restart(&mut self, ctx: &mut ActorContext, _: &Failure, message: Option<&AnyMessage>) {
         if let Some(failed) = message.filter(|message| message.is::<Failed>()) {
             let me = ctx.self_ref();
             me.tell_any(failed.clone(), Some(me.clone()));
         }
     }
     /// Not the default: "p" kept "c".
-    fn post_restart(&mut self, _: &mut ActorContext, _: &Throwable) {
+    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) {
         self.world.note(format!("{} restarted", self.name));
     }
     fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
@@ -446,9 +455,10 @@ struct Errors(Arc<World>);
 impl Actor for Errors {
     fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
         let error = msg.downcast_ref::<ErrorEvent>().unwrap();
-        let message = error.message.as_deref().unwrap_or("null");
+        let message = jvm_view::message(error).unwrap_or_else(|| "null".to_owned());
         let message = message.split('#').next().unwrap();
-        self.0.note(format!("error: {message}: {}", error.cause));
+        self.0
+            .note(format!("error: {message}: {}", jvm_view::cause(error)));
         true
     }
 }

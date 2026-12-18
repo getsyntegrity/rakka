@@ -1,12 +1,14 @@
 // Derived from Apache Pekko 2.0.0 actor/src/main/scala/org/apache/pekko/actor/ActorCell.scala (Apache-2.0).
 //! The `become` command: drives Rakka as `BecomeOracle.java` drives Pekko; see there for the input.
 
+use crate::jvm_view::Jvm;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
+use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{
     Actor, ActorContext, AnyMessage, CurrentReceive, Props, default_around_receive,
@@ -108,14 +110,14 @@ impl Actor for Hot {
     fn around_pre_restart(
         &mut self,
         ctx: &mut ActorContext,
-        reason: &Throwable,
+        reason: &Failure,
         message: Option<&AnyMessage>,
     ) {
         let told = message.map_or_else(|| "none".to_string(), text);
         self.0.hook(|| format!("around-pre-restart:{told}"));
         self.pre_restart(ctx, reason, message);
     }
-    fn around_post_restart(&mut self, ctx: &mut ActorContext, reason: &Throwable) {
+    fn around_post_restart(&mut self, ctx: &mut ActorContext, reason: &Failure) {
         self.0.hook(|| "around-post-restart".into());
         self.post_restart(ctx, reason);
     }
@@ -125,10 +127,10 @@ impl Actor for Hot {
     fn post_stop(&mut self, _: &mut ActorContext) {
         self.0.hook(|| "post-stop".into());
     }
-    fn pre_restart(&mut self, _: &mut ActorContext, _: &Throwable, _: Option<&AnyMessage>) {
+    fn pre_restart(&mut self, _: &mut ActorContext, _: &Failure, _: Option<&AnyMessage>) {
         self.0.hook(|| "pre-restart".into());
     }
-    fn post_restart(&mut self, _: &mut ActorContext, _: &Throwable) {
+    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) {
         self.0.hook(|| "post-restart".into());
     }
     fn unhandled(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) {
@@ -177,7 +179,8 @@ impl Actor for Parent {
 
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let (run, resume) = (self.run.clone(), self.resume);
-        OneForOneStrategy::new(3, move |cause: &Throwable| {
+        OneForOneStrategy::new(3, move |cause: &Failure| {
+            let cause = Jvm::of(cause);
             let class = cause.class().rsplit('.').next().unwrap_or_default();
             let root = cause
                 .cause()

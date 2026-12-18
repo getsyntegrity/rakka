@@ -12,10 +12,12 @@ mod common;
 #[allow(dead_code)]
 mod jvm_view;
 use common::{Gate, RunningSystem, snapshot_of, wait_until};
+use jvm_view::Jvm;
 
 use std::sync::{Arc, Mutex, Weak};
 
 use rakka_actor::actor::ActorRef;
+use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, PoisonPill, Props};
 use rakka_actor::actor::supervision::{
@@ -135,7 +137,7 @@ struct Variant {
 
 struct Child(Log);
 impl Actor for Child {
-    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Throwable) {
+    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Failure) {
         let name = ctx.self_ref().path().name().to_owned();
         note(&self.0, format!("restarted {name}"));
     }
@@ -206,7 +208,7 @@ impl Actor for Failing {
             return SupervisorStrategy::default();
         }
         let (a, a_gone) = (self.a.clone().unwrap(), self.a_gone.clone());
-        OneForOneStrategy::new(-1, move |_: &Throwable| {
+        OneForOneStrategy::new(-1, move |_: &Failure| {
             a.tell(PoisonPill, None);
             a_gone.hold_until_released();
             Directive::Escalate
@@ -242,8 +244,8 @@ impl Actor for Guardian {
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let log = self.1.clone();
-        OneForOneStrategy::new(-1, move |cause: &Throwable| {
-            note(&log, format!("decided {}", cause.class()));
+        OneForOneStrategy::new(-1, move |cause: &Failure| {
+            note(&log, format!("decided {}", Jvm::of(cause).class()));
             default_decider(cause)
         })
         .into()
@@ -264,7 +266,10 @@ impl Actor for Errors {
         let message = message.as_deref().unwrap_or("null");
         let source = error.log_source.rsplit('/').next().unwrap();
         let source = source.split('#').next().unwrap();
-        note(&self.0, format!("{source}|{}|{message}", error.cause));
+        note(
+            &self.0,
+            format!("{source}|{}|{message}", jvm_view::cause(error)),
+        );
         true
     }
 }

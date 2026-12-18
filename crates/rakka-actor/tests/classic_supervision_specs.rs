@@ -4,7 +4,11 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::RunningSystem;
+use jvm_view::Jvm;
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -12,6 +16,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
+use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Kill, Props};
 use rakka_actor::actor::supervision::{
@@ -66,8 +71,8 @@ impl Actor for Keeper {
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         self.strategy.clone()
     }
-    fn pre_restart(&mut self, _: &mut ActorContext, _: &Throwable, _: Option<&AnyMessage>) {}
-    fn post_restart(&mut self, _: &mut ActorContext, _: &Throwable) {
+    fn pre_restart(&mut self, _: &mut ActorContext, _: &Failure, _: Option<&AnyMessage>) {}
+    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) {
         self.restarted.send(self.name.to_string()).unwrap();
     }
     fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
@@ -86,20 +91,20 @@ fn child_of(parent: &ActorRef, props: Props) -> ActorRef {
 }
 
 fn one_for_one(max: i32, directive: Directive) -> SupervisorStrategy {
-    OneForOneStrategy::new(max, move |_: &Throwable| directive).into()
+    OneForOneStrategy::new(max, move |_: &Failure| directive).into()
 }
 
 fn all_for_one(max: i32, directive: Directive) -> SupervisorStrategy {
-    AllForOneStrategy::new(max, move |_: &Throwable| directive).into()
+    AllForOneStrategy::new(max, move |_: &Failure| directive).into()
 }
 
 struct Hooked(Sender<String>);
 
 impl Actor for Hooked {
-    fn pre_restart(&mut self, _: &mut ActorContext, _: &Throwable, _: Option<&AnyMessage>) {
+    fn pre_restart(&mut self, _: &mut ActorContext, _: &Failure, _: Option<&AnyMessage>) {
         self.0.send("pre-restart".into()).unwrap();
     }
-    fn post_restart(&mut self, _: &mut ActorContext, _: &Throwable) {
+    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) {
         self.0.send("post-restart".into()).unwrap();
     }
 }
@@ -123,8 +128,8 @@ fn a_killed_actor_under_a_restarting_supervisor_runs_both_restart_hooks() {
 struct PingPong(&'static str, Sender<String>);
 
 impl Actor for PingPong {
-    fn post_restart(&mut self, _: &mut ActorContext, reason: &Throwable) {
-        let reason = reason.message().unwrap_or_default().to_string();
+    fn post_restart(&mut self, _: &mut ActorContext, reason: &Failure) {
+        let reason = Jvm::of(reason).message().unwrap_or_default().to_string();
         self.1.send(format!("{}:{reason}", self.0)).unwrap();
     }
     fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
@@ -168,8 +173,8 @@ fn call_kill_call(actors: &[ActorRef; 3], restarts: &Receiver<String>) {
 struct ProbedPingPong(Sender<String>);
 
 impl Actor for ProbedPingPong {
-    fn post_restart(&mut self, _: &mut ActorContext, reason: &Throwable) {
-        let reason = reason.message().unwrap_or_default().to_string();
+    fn post_restart(&mut self, _: &mut ActorContext, reason: &Failure) {
+        let reason = Jvm::of(reason).message().unwrap_or_default().to_string();
         self.0.send(reason).unwrap();
     }
     fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
@@ -304,7 +309,7 @@ impl Actor for Echo {
     fn pre_start(&mut self, _: &mut ActorContext) {
         self.0.pre_starts.fetch_add(1, Ordering::SeqCst);
     }
-    fn post_restart(&mut self, _: &mut ActorContext, _: &Throwable) {
+    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) {
         self.0.post_restarts.fetch_add(1, Ordering::SeqCst);
     }
     fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
@@ -351,8 +356,8 @@ impl FailResumer {
 impl Actor for FailResumer {
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let attempts = self.0.attempts.clone();
-        OneForOneStrategy::new(-1, move |cause: &Throwable| {
-            if cause.class() != "org.apache.pekko.actor.ActorInitializationException" {
+        OneForOneStrategy::new(-1, move |cause: &Failure| {
+            if Jvm::of(cause).class() != "org.apache.pekko.actor.ActorInitializationException" {
                 Directive::Escalate
             } else if attempts.load(Ordering::SeqCst).is_multiple_of(2) {
                 Directive::Resume
@@ -416,7 +421,7 @@ impl Actor for ErrorTexts {
             return false;
         };
         self.0
-            .send(error.message.clone().unwrap_or_default())
+            .send(jvm_view::message(error).clone().unwrap_or_default())
             .unwrap();
         true
     }

@@ -7,7 +7,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 
 use crate::actor::actor_ref::ActorRef;
-use crate::actor::cell::throwable_of;
+use crate::actor::cell::{throwable_of, thrown};
 use crate::actor::fault::Throwable;
 use crate::actor::props::{ActorContext, Props};
 use crate::actor::system::ActorSystem;
@@ -52,7 +52,7 @@ impl fmt::Debug for ExecutionContext {
 pub(crate) fn report_failure(events: &EventStream, cause: Throwable, source: &str, class: &str) {
     events.publish_error(ErrorEvent {
         message: cause.message().map(str::to_owned),
-        cause,
+        cause: Some(thrown(cause)),
         log_source: source.to_owned(),
         log_class: class.to_owned(),
         activity: Activity::RunningTask,

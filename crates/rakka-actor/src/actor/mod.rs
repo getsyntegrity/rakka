@@ -27,6 +27,8 @@ mod mailbox_view_tests;
 #[cfg(test)]
 mod nonblocking_mailbox_tests;
 mod path;
+#[cfg(test)]
+pub(crate) mod pekko_names_tests;
 pub mod props;
 mod receive_timeout;
 #[cfg(test)]

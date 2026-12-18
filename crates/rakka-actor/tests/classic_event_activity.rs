@@ -7,6 +7,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use rakka_actor::actor::failure::{Failure, FailureKind};
 use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
@@ -46,7 +47,7 @@ impl Actor for Boss {
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let directive = self.0;
-        OneForOneStrategy::new(-1, move |_: &Throwable| directive).into()
+        OneForOneStrategy::new(-1, move |_: &Failure| directive).into()
     }
 }
 
@@ -76,7 +77,11 @@ fn a_resume_that_becomes_a_creation_names_the_directive_and_the_failure() {
         panic!("another activity");
     };
     assert_eq!(directive, Directive::Resume);
-    assert!(failure.unwrap().to_string().contains("first start"));
+    let failure = failure.unwrap();
+    let FailureKind::Initialization { cause, .. } = failure.kind() else {
+        panic!("another failure: {failure}");
+    };
+    assert!(cause.to_string().contains("first start"));
 }
 
 #[test]

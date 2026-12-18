@@ -5,7 +5,9 @@
 
 use crate::actor::actor_ref::ActorRef;
 use crate::actor::cell::ActorCell;
+use crate::actor::failure::Failure;
 use crate::actor::fault::{Throwable, throw};
+use crate::actor::pekko_names_tests::{class_of, published};
 use crate::actor::props::{Actor, ActorContext, AnyMessage, Props};
 use crate::actor::system::{ActorSystem, Settings};
 use crate::dispatch::dispatcher::{Executor, Rejected, ThreadPool};
@@ -64,8 +66,8 @@ impl Actor for RsParent {
             }
         }
     }
-    fn pre_restart(&mut self, _: &mut ActorContext, _: &Throwable, _: Option<&AnyMessage>) {}
-    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Throwable) {
+    fn pre_restart(&mut self, _: &mut ActorContext, _: &Failure, _: Option<&AnyMessage>) {}
+    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Failure) {
         let a = ctx.child("a").unwrap();
         wait_until("a suspended and idle", || {
             a.mailbox_view().contains("scheduled=false suspendCount=1 ") && !a.has_system_messages()
@@ -86,7 +88,7 @@ impl Actor for RsParent {
 struct RsChild(&'static str, Log);
 
 impl Actor for RsChild {
-    fn post_restart(&mut self, _: &mut ActorContext, _: &Throwable) {
+    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) {
         self.1.lock().unwrap().push(format!("{}:restarted", self.0));
     }
     fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> bool {
@@ -101,13 +103,14 @@ impl Actor for RsErrors {
     fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
         if let Some(error) = msg.downcast_ref::<ErrorEvent>() {
             let log_class = error.log_class.rsplit(['.', ':']).next().unwrap();
-            let mut message = error.message.clone().unwrap_or_else(|| "null".into());
+            let mut message = published(error);
             if let Some((reference, _uid)) = message.split_once('#') {
                 message = format!("{reference}#uid]");
             }
             self.0.lock().unwrap().push(format!(
                 "{}|{}|{log_class}|{message}",
-                error.log_source, error.cause.class
+                error.log_source,
+                class_of(error.cause.as_ref())
             ));
         }
         true
@@ -156,7 +159,7 @@ fn restart_send_throws(thrower: Thrower) -> String {
     wait_until("the parent to answer", || logged("p:pong"));
     // published after everything the parent's turns published: once it arrives, nothing else is on its way
     system.event_stream().publish_error(ErrorEvent {
-        cause: Throwable::illegal_state("marker"),
+        cause: Some(Throwable::illegal_state("marker").into()),
         log_source: "marker".into(),
         log_class: "marker".into(),
         message: Some("marker".into()),

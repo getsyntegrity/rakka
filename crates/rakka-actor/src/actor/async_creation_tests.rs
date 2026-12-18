@@ -9,6 +9,7 @@
 
 use crate::actor::actor_ref::ActorRef;
 use crate::actor::cell::ActorCell;
+use crate::actor::pekko_names_tests::class_of;
 use crate::actor::props::{Actor, ActorContext, AnyMessage, Props};
 use crate::actor::system::{ActorSystem, Settings};
 use crate::dispatch::dispatcher::{Executor, Rejected};
@@ -417,7 +418,8 @@ fn a_supervise_from_a_child_that_was_never_registered_is_reported_as_an_error() 
         format!("received Supervise from unregistered child {stranger:?}, this will not end well")
     );
     assert_eq!(
-        errors[0].cause.class, "org.apache.pekko.event.Logging$Error$NoCause$",
+        class_of(errors[0].cause.as_ref()),
+        "org.apache.pekko.event.Logging$Error$NoCause$",
         "`Error(source, class, message)` carries `Error.NoCause`"
     );
 }

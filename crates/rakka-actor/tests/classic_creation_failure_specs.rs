@@ -5,13 +5,18 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::RunningSystem;
+use jvm_view::Jvm;
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
+use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
@@ -37,8 +42,8 @@ struct Supervisor {
 impl Actor for Supervisor {
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let otherwise = self.otherwise;
-        OneForOneStrategy::new(self.max, move |cause: &Throwable| {
-            if cause.is_a(INITIALIZATION) {
+        OneForOneStrategy::new(self.max, move |cause: &Failure| {
+            if Jvm::of(cause).is_a(INITIALIZATION) {
                 Directive::Restart
             } else {
                 otherwise
@@ -138,8 +143,10 @@ struct Errors(Sender<(String, Option<String>)>);
 impl Actor for Errors {
     fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
         if let Some(error) = msg.downcast_ref::<ErrorEvent>() {
-            let text = error.cause.message().map(str::to_owned);
-            self.0.send((error.cause.class().to_owned(), text)).unwrap();
+            let text = jvm_view::cause(error).message().map(str::to_owned);
+            self.0
+                .send((jvm_view::cause(error).class().to_owned(), text))
+                .unwrap();
         }
         true
     }

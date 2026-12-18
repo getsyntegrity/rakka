@@ -3,12 +3,17 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::{RunningSystem, owned_strings, settle_for_absence, snapshot_of, wait_until};
+use jvm_view::Jvm;
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
+use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
@@ -30,17 +35,17 @@ impl Actor for Kid {
     fn post_stop(&mut self, _c: &mut ActorContext) {
         self.log.lock().unwrap().push("post-stop".into());
     }
-    fn pre_restart(&mut self, c: &mut ActorContext, reason: &Throwable, _m: Option<&AnyMessage>) {
+    fn pre_restart(&mut self, c: &mut ActorContext, reason: &Failure, _m: Option<&AnyMessage>) {
         self.log.lock().unwrap().push(format!(
             "pre-restart {}",
-            reason.message().unwrap_or_default()
+            Jvm::of(reason).message().unwrap_or_default()
         ));
         for k in c.children() {
             c.stop(&k);
         }
         self.post_stop(c);
     }
-    fn post_restart(&mut self, c: &mut ActorContext, _r: &Throwable) {
+    fn post_restart(&mut self, c: &mut ActorContext, _r: &Failure) {
         self.log.lock().unwrap().push("post-restart".into());
         self.pre_start(c);
     }
@@ -85,7 +90,7 @@ impl Actor for Sup {
         }
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
-        OneForOneStrategy::new(self.max, |e: &Throwable| match e.message() {
+        OneForOneStrategy::new(self.max, |e: &Failure| match Jvm::of(e).message() {
             Some("bres") => Directive::Resume,
             Some("brst") | Some("kill-me") => Directive::Restart,
             Some("bstp") => Directive::Stop,
@@ -361,9 +366,19 @@ struct Collector(Log);
 impl Actor for Collector {
     fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
         let line = if let Some(e) = msg.downcast_ref::<ErrorEvent>() {
-            format!("error {} {} {:?}", e.log_source, e.log_class, e.message)
+            format!(
+                "error {} {} {:?}",
+                e.log_source,
+                e.log_class,
+                jvm_view::message(e)
+            )
         } else if let Some(w) = msg.downcast_ref::<WarningEvent>() {
-            format!("warning {} {} {:?}", w.log_source, w.log_class, w.message)
+            format!(
+                "warning {} {} {:?}",
+                w.log_source,
+                w.log_class,
+                jvm_view::warning_message(w)
+            )
         } else {
             return false;
         };

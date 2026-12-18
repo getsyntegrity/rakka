@@ -186,7 +186,7 @@ mod tests {
         system
             .register_on_termination(move || {
                 let message = ErrorEvent {
-                    cause: Throwable::illegal_state("scheduled"),
+                    cause: Some(Throwable::illegal_state("scheduled").into()),
                     log_source: "callback".to_owned(),
                     log_class: "callback".to_owned(),
                     message: None,

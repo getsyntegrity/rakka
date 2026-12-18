@@ -2,12 +2,17 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::{RunningSystem, snapshot_of, wait_until};
+use jvm_view::Jvm;
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
+use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
 use rakka_actor::actor::supervision::{
@@ -91,13 +96,13 @@ struct Tree {
 }
 
 /// A tree whose `g` applies `decide` and records the class it was asked about.
-fn tree(decide: impl Fn(&Throwable) -> Directive + Send + Sync + 'static) -> Tree {
+fn tree(decide: impl Fn(&Failure) -> Directive + Send + Sync + 'static) -> Tree {
     let system = RunningSystem::create("sys");
     let (log, slot) = (Log::default(), Slot::default());
     let decisions = log.clone();
-    let strategy: SupervisorStrategy = OneForOneStrategy::new(-1, move |cause: &Throwable| {
+    let strategy: SupervisorStrategy = OneForOneStrategy::new(-1, move |cause: &Failure| {
         let directive = decide(cause);
-        let line = format!("g {} {directive:?}", cause.class());
+        let line = format!("g {} {directive:?}", Jvm::of(cause).class());
         decisions.lock().unwrap().push(line);
         directive
     })
@@ -183,7 +188,7 @@ fn a_top_level_actor_whose_creator_fails_is_stopped() {
 #[test]
 fn a_custom_decider_matches_by_superclass() {
     let t = tree(|cause| {
-        if cause.is_a("java.lang.Error") {
+        if Jvm::of(cause).is_a("java.lang.Error") {
             Directive::Resume
         } else {
             Directive::Stop

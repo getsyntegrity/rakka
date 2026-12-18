@@ -4,7 +4,11 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::RunningSystem;
+use jvm_view::Jvm;
 
 use std::panic::{AssertUnwindSafe, catch_unwind, panic_any};
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -12,6 +16,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
+use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
@@ -63,22 +68,24 @@ impl Actor for Supervisor {
         let (events, fault) = (self.0.clone(), self.1);
         let held =
             matches!(fault, Fault::DeciderCapture | Fault::ThrowingDeciderCapture).then(|| Bomb);
-        OneForOneStrategy::new(-1, move |cause: &Throwable| {
+        OneForOneStrategy::new(-1, move |cause: &Failure| {
             let _captured = &held;
             if fault == Fault::ThrowingDeciderCapture {
                 throw(Throwable::illegal_state("decider"));
             }
-            let root = cause.cause().map_or(String::new(), |c| c.to_string());
-            let decides = format!("decides {} {root}", cause.class());
+            let root = Jvm::of(cause)
+                .cause()
+                .map_or(String::new(), |c| c.to_string());
+            let decides = format!("decides {} {root}", Jvm::of(cause).class());
             events.send(decides).unwrap();
-            match cause.class() {
+            match Jvm::of(cause).class() {
                 "java.lang.IllegalStateException" => Directive::Restart,
                 _ => Directive::Stop,
             }
         })
         .into()
     }
-    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Throwable) {
+    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Failure) {
         self.pre_start(ctx);
         self.0.send("supervisor restarted".into()).unwrap();
     }

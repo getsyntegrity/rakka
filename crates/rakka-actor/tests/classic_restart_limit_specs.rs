@@ -11,6 +11,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
+use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
@@ -38,8 +39,8 @@ impl Employee {
 }
 
 impl Actor for Employee {
-    fn pre_restart(&mut self, _: &mut ActorContext, _: &Throwable, _: Option<&AnyMessage>) {}
-    fn post_restart(&mut self, _: &mut ActorContext, _: &Throwable) {
+    fn pre_restart(&mut self, _: &mut ActorContext, _: &Failure, _: Option<&AnyMessage>) {}
+    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) {
         self.report("postRestart");
     }
     fn post_stop(&mut self, _: &mut ActorContext) {
@@ -82,7 +83,7 @@ fn employed(system: &RunningSystem, max: i32) -> (ActorRef, Receiver<String>) {
     let (events, seen) = channel();
     let (born, child) = channel();
     let strategy: SupervisorStrategy =
-        OneForOneStrategy::new(max, |_: &Throwable| Directive::Restart).into();
+        OneForOneStrategy::new(max, |_: &Failure| Directive::Restart).into();
     let boss = Props::new(move || Boss(strategy.clone(), events.clone(), born.clone()));
     system.actor_of(boss).unwrap();
     (next(&child), seen)

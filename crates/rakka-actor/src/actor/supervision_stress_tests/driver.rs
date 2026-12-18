@@ -4,7 +4,6 @@
 
 use super::{Failure, PingOfDeath, World, hierarchy, unwrapped};
 use crate::actor::actor_ref::ActorRef;
-use crate::actor::fault::Throwable;
 use crate::actor::props::{Actor, ActorContext, AnyMessage, Props};
 use crate::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use crate::actor::system::ActorSystem;
@@ -102,7 +101,7 @@ impl Actor for Boss {
 
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let world = self.0.clone();
-        OneForOneStrategy::new(-1, move |cause: &Throwable| {
+        OneForOneStrategy::new(-1, move |cause: &crate::actor::failure::Failure| {
             unwrapped(cause).map_or(Directive::Stop, |id| world.failure(id).directive)
         })
         .into()

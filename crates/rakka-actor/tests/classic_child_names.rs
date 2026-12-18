@@ -6,6 +6,9 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::{Gate, RunningSystem, owned_strings, snapshot_of, wait_until};
 
 use std::sync::{Arc, Barrier, Mutex};
@@ -93,7 +96,9 @@ fn a_second_creation_in_one_message_fails_and_is_logged_once() {
     let collector = system
         .actor_of(on_message(move |_, msg| {
             if let Some(error) = msg.downcast_ref::<ErrorEvent>() {
-                seen.lock().unwrap().push(error.cause.to_string());
+                seen.lock()
+                    .unwrap()
+                    .push(jvm_view::cause(error).to_string());
             }
         }))
         .unwrap();

@@ -10,6 +10,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
+use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
@@ -199,7 +200,7 @@ impl Actor for Supervisor {
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let directive = self.0;
-        OneForOneStrategy::new(3, move |_: &Throwable| directive).into()
+        OneForOneStrategy::new(3, move |_: &Failure| directive).into()
     }
 }
 

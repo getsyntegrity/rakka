@@ -1,10 +1,15 @@
 // Derived from Apache Pekko 2.0.0 actor/src/main/scala/org/apache/pekko/actor/dungeon/FaultHandling.scala (Apache-2.0).
 //! The `Error` of a throwing hook precedes the new instance, and a subscriber that panics wedges neither restart nor termination.
 
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
+
 use std::sync::mpsc::{Sender, channel};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
+use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
@@ -17,9 +22,9 @@ struct Probe(Sender<String>);
 impl Actor for Probe {
     fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
         let seen = if let Some(e) = msg.downcast_ref::<ErrorEvent>() {
-            format!("{}|{:?}", e.cause, e.message)
+            format!("{}|{:?}", jvm_view::cause(e), jvm_view::message(e))
         } else if let Some(w) = msg.downcast_ref::<WarningEvent>() {
-            format!("warning|{:?}", w.message)
+            format!("warning|{:?}", jvm_view::warning_message(w))
         } else {
             (*msg.downcast_ref::<&str>().unwrap()).to_owned()
         };
@@ -52,10 +57,10 @@ const SWALLOWED: &str = "java.lang.RuntimeException: subscriber mailbox|Some(\"s
 struct Failing(ActorRef);
 
 impl Actor for Failing {
-    fn pre_restart(&mut self, _: &mut ActorContext, _: &Throwable, _: Option<&AnyMessage>) {
+    fn pre_restart(&mut self, _: &mut ActorContext, _: &Failure, _: Option<&AnyMessage>) {
         throw(Throwable::illegal_state("hook"));
     }
-    fn post_restart(&mut self, _: &mut ActorContext, _: &Throwable) {
+    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) {
         self.0.tell("restarted", None);
     }
     fn post_stop(&mut self, _: &mut ActorContext) {
