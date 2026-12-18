@@ -51,7 +51,7 @@ impl Actor for Child {
     }
     fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(watched) = msg.downcast_ref::<ActorRef>() {
-            ctx.watch(watched);
+            ctx.watch(watched)?;
             self.log("watching");
             return Ok(Handled::Yes);
         }

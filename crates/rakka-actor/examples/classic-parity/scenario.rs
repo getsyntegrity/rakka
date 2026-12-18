@@ -10,7 +10,6 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
-use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
@@ -18,6 +17,7 @@ use std::time::{Duration, Instant};
 use crate::child_names::{self, Held};
 use crate::json::{Value, parse_value, write_str, write_text};
 use crate::jvm_view::{self, Jvm};
+use rakka_actor::actor::WatchError;
 use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::actor::props::{
@@ -825,7 +825,7 @@ fn payload_json(ctx: &Ctx, thrown: &Jvm) -> String {
 
 impl Scripted {
     /// Makes the children a list of specs describes (`spawnListed` of Scenario.java).
-    fn spawn_listed(&self, c: &mut ActorContext, specs: &[Value]) {
+    fn spawn_listed(&self, c: &mut ActorContext, specs: &[Value]) -> Result<(), Failure> {
         for spec in specs {
             let field = |key: &str| spec.get(key).and_then(Value::as_str);
             let label = field("as").expect("a label");
@@ -834,19 +834,19 @@ impl Scripted {
                 Some(name) => c.actor_of_named(props, &name),
                 None => c.actor_of(props),
             };
-            let child = child.unwrap_or_else(|e| {
-                throw(Throwable::new(e.class().java_name(), Some(e.message())))
-            });
+            let child =
+                child.map_err(|e| Throwable::new(e.class().java_name(), Some(e.message())))?;
             self.ctx.refs.lock().unwrap().insert(label, child.clone());
             if matches!(spec.get("watch"), Some(Value::Bool(true))) {
-                c.watch(&child);
+                c.watch(&child)?;
             }
         }
+        Ok(())
     }
 
     /// What a constructor does with its context (`construct` of Scenario.java).
-    fn construct(&self, c: &mut ActorContext) {
-        self.spawn_listed(c, &self.cfg.spawn_in_constructor);
+    fn construct(&self, c: &mut ActorContext) -> Result<(), Failure> {
+        self.spawn_listed(c, &self.cfg.spawn_in_constructor)?;
         if self.cfg.log_constructor {
             let mut o = String::from("{\"ev\":\"constructed\",\"self\":");
             write_text(&mut o, &path_str(&c.self_ref()));
@@ -865,6 +865,7 @@ impl Scripted {
             self.ctx.add(&self.label, Event::Constructed(o));
         }
         self.apply_receive_timeout(c, "constructor");
+        Ok(())
     }
 
     fn count_strategy_call(&self, record: bool, throw_on: Option<u64>) {
@@ -1084,7 +1085,7 @@ impl Actor for Scripted {
             let me = c.self_ref();
             me.tell_any(message.clone(), Some(me.clone()));
         }
-        self.spawn_listed(c, &self.cfg.spawn_in_pre_restart);
+        self.spawn_listed(c, &self.cfg.spawn_in_pre_restart)?;
         if self.cfg.keep_children {
             return Ok(());
         }
@@ -1363,7 +1364,7 @@ fn props_for(ctx: &Arc<Ctx>, behavior: Option<&Value>, label: Option<String>) ->
             let instances = AtomicU64::new(0);
             let default_pre_restart = cfg.default_pre_restart;
             let same_instance = cfg.same_instance;
-            let scripted = move |c: &mut ActorContext| {
+            let scripted = move |c: &mut ActorContext| -> Result<Scripted, Failure> {
                 let instance = instances.fetch_add(1, Ordering::SeqCst) + 1;
                 let actor = Scripted {
                     label: l.clone(),
@@ -1372,26 +1373,29 @@ fn props_for(ctx: &Arc<Ctx>, behavior: Option<&Value>, label: Option<String>) ->
                     received: 0,
                     generation: instance - 1,
                 };
-                actor.construct(c);
+                actor.construct(c)?;
                 interrupt_in(&cfg.interrupt_in, "constructor");
                 let from = cfg.constructor_fails_from;
                 if from.is_some_and(|from| instance >= from)
                     || cfg.constructor_fails.contains(&instance)
                 {
-                    throw(Throwable::illegal_state("ctor"));
+                    return Err(Throwable::illegal_state("ctor").into());
                 }
-                actor
+                Ok(actor)
             };
             if same_instance {
                 let kept = OnceLock::new();
-                Props::new_with_context(move |c| {
-                    kept.get_or_init(|| SameInstance(Arc::new(Mutex::new(scripted(c)))))
-                        .clone()
+                Props::try_new(move |c| {
+                    if kept.get().is_none() {
+                        let made = SameInstance(Arc::new(Mutex::new(scripted(c)?)));
+                        return Ok(kept.get_or_init(|| made).clone());
+                    }
+                    Ok(kept.get().expect("made before").clone())
                 })
             } else if default_pre_restart {
-                Props::new_with_context(move |c| DefaultPreRestart(scripted(c)))
+                Props::try_new(move |c| Ok(DefaultPreRestart(scripted(c)?)))
             } else {
-                Props::new_with_context(scripted)
+                Props::try_new(scripted)
             }
         }
     }
@@ -1404,7 +1408,7 @@ struct QuietMsg(String);
 #[derive(PartialEq)]
 struct WatchMsg(String);
 
-fn watch_with(c: &mut ActorContext, target: &ActorRef, message: &Value) {
+fn watch_with(c: &mut ActorContext, target: &ActorRef, message: &Value) -> Result<(), WatchError> {
     match message {
         Value::Str(text) => c.watch_with(target, text.clone()),
         Value::Number(number) => c.watch_with(target, *number as i64),
@@ -1415,13 +1419,13 @@ fn watch_with(c: &mut ActorContext, target: &ActorRef, message: &Value) {
     }
 }
 
-/// Renders `ok` or the exception a `watch` / `watch-with` threw, as the oracle does.
-fn registration(o: &mut String, sp: &Value, register: impl FnOnce()) {
-    let Err(thrown) = catch_unwind(AssertUnwindSafe(register)) else {
+/// Renders `ok` or the exception of a refused `watch` / `watch-with`, as the oracle does.
+fn registration(o: &mut String, sp: &Value, registered: Result<(), WatchError>) {
+    let Err(refused) = registered else {
         o.push_str("\"ok\":true");
         return;
     };
-    let thrown = thrown.downcast::<Throwable>().expect("a Throwable");
+    let thrown = Jvm::of_watch(&refused);
     o.push_str("\"ok\":false,\"exception\":");
     s(o, thrown.class());
     if sp.get("no-text").is_none() {
@@ -1509,12 +1513,12 @@ fn command(ctx: &Arc<Ctx>, c: &mut ActorContext, sp: &Value) -> String {
         }
         "watch" => {
             let subject = target("target").expect("known ref");
-            registration(&mut o, sp, || c.watch(&subject));
+            registration(&mut o, sp, c.watch(&subject));
         }
         "watch-with" => {
             let subject = target("target").expect("known ref");
             let message = sp.get("msg").expect("a message");
-            registration(&mut o, sp, || watch_with(c, &subject, message));
+            registration(&mut o, sp, watch_with(c, &subject, message));
         }
         "unwatch" => {
             c.unwatch(&target("target").expect("known ref"));
@@ -1566,7 +1570,7 @@ struct Collector {
 impl Actor for Collector {
     fn pre_start(&mut self, c: &mut ActorContext) -> Result<(), Failure> {
         if let Some(subject) = &self.watch {
-            c.watch(subject);
+            c.watch(subject)?;
         }
         Ok(())
     }

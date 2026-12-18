@@ -87,7 +87,7 @@ struct Parent {
 impl Actor for Parent {
     fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         let child = ctx.actor_of(self.child.clone()).unwrap();
-        ctx.watch(&child);
+        ctx.watch(&child)?;
         self.born.send(child).unwrap();
         Ok(())
     }

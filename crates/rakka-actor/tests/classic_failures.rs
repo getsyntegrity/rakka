@@ -143,7 +143,7 @@ fn restarting_does_not_notify_watchers_and_keeps_the_reference_valid() {
     struct Watch(ActorRef, Log);
     impl Actor for Watch {
         fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
-            ctx.watch(&self.0);
+            ctx.watch(&self.0)?;
             Ok(())
         }
         fn receive(
@@ -239,7 +239,7 @@ fn an_unhandled_terminated_stops_the_watcher_with_death_pact() {
     struct Watcher(ActorRef, Log, bool);
     impl Actor for Watcher {
         fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
-            ctx.watch(&self.0);
+            ctx.watch(&self.0)?;
             Ok(())
         }
         fn post_stop(&mut self, _ctx: &mut ActorContext) -> Result<(), Failure> {

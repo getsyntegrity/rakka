@@ -2,10 +2,10 @@
 //! `behaviorStack`: what `context.become` and `context.unbecome` change (`ActorCell.scala:621-634,641-659`).
 
 use std::any::Any;
+use std::fmt;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use crate::actor::failure::Failure;
-use crate::actor::fault::{Throwable, throw};
 use crate::actor::props::{Actor, ActorContext, AnyMessage, Handled};
 
 /// The actor as `Any`, whatever the size of the type it is seen through; every type that can be an actor has it.
@@ -38,10 +38,41 @@ pub fn ignoring_behavior<A: Actor>(
     Ok(Handled::Yes)
 }
 
-/// The actor is not of the type the behavior was written for.
-struct WrongActorType(&'static str);
+/// A behavior was given a message for an actor that is not of the type it was written for. Both are type paths.
+#[non_exhaustive]
+#[derive(Debug, Clone)]
+pub struct WrongActorType {
+    pub actor: &'static str,
+    pub wanted: &'static str,
+}
 
-type Ran = Result<Result<Handled, Failure>, WrongActorType>;
+impl fmt::Display for WrongActorType {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "a behavior of {} cannot run on {}",
+            self.wanted, self.actor
+        )
+    }
+}
+
+impl std::error::Error for WrongActorType {}
+
+/// `unbecome` in a factory that replaces no instance: there is no actor yet whose `receive` it could go back to.
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy)]
+pub struct UnbecomeError {}
+
+impl fmt::Display for UnbecomeError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("there is no actor yet to go back to its receive")
+    }
+}
+
+impl std::error::Error for UnbecomeError {}
+
+/// What a behavior answers; `Err` is the type it wants when the actor is of another.
+type Ran = Result<Result<Handled, Failure>, &'static str>;
 type Handler = dyn FnMut(&mut dyn Any, &mut ActorContext, &AnyMessage) -> Ran + Send;
 
 /// A behavior given to `become`, its actor type erased. The cell holds a reference of its own while it runs, so one that
@@ -58,7 +89,7 @@ impl Behavior {
     ) -> Behavior {
         Behavior::erased(move |actor, ctx, msg| match actor.downcast_mut::<A>() {
             Some(actor) => Ok(behavior(actor, ctx, msg)),
-            None => Err(WrongActorType(std::any::type_name::<A>())),
+            None => Err(std::any::type_name::<A>()),
         })
     }
 
@@ -83,15 +114,9 @@ impl Behavior {
         let mut handler = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let ran = (*handler)(ActorAsAny::as_any_mut(actor), ctx, msg);
         drop(handler);
-        ran.unwrap_or_else(|WrongActorType(wanted)| {
-            let message = format!(
-                "class {} cannot be cast to class {wanted}",
-                actor.class_name()
-            );
-            throw(Throwable::new(
-                "java.lang.ClassCastException",
-                Some(&message),
-            ))
+        ran.unwrap_or_else(|wanted| {
+            let actor = actor.class_name();
+            Err(WrongActorType { actor, wanted }.into())
         })
     }
 }
@@ -133,9 +158,6 @@ pub(crate) struct BehaviorStack {
     constructing: Option<bool>,
 }
 
-/// `unbecome` read `actor.receive` while there was no actor: the `NullPointerException` of the JVM.
-pub(crate) struct NoActorYet;
-
 impl BehaviorStack {
     /// `emptyBehaviorStack`: no instance was made yet, or its fields were cleared.
     pub(crate) fn is_empty(&self) -> bool {
@@ -162,14 +184,14 @@ impl BehaviorStack {
     }
 
     /// `unbecome()`: drop the current behavior; with at most one left, `actor.receive` is the only one.
-    pub(crate) fn pop(&mut self) -> Result<Vec<Entry>, NoActorYet> {
+    pub(crate) fn pop(&mut self) -> Result<Vec<Entry>, UnbecomeError> {
         if self.entries.len() > 1 {
             return Ok(self.entries.pop().into_iter().collect());
         }
         let receive = match self.constructing {
             None => Entry::Receive,
             Some(true) => Entry::ReplacedReceive,
-            Some(false) => return Err(NoActorYet),
+            Some(false) => return Err(UnbecomeError {}),
         };
         Ok(std::mem::replace(&mut self.entries, vec![receive]))
     }

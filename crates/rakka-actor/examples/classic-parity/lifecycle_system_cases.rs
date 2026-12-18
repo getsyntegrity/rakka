@@ -141,7 +141,7 @@ struct Watching(ActorRef, Sender<()>);
 
 impl Actor for Watching {
     fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
-        ctx.watch(&self.0);
+        ctx.watch(&self.0)?;
         Ok(())
     }
     fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {

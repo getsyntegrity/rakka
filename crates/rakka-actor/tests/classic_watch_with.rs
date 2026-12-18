@@ -5,7 +5,6 @@
 mod common;
 use common::{Gate, RunningSystem, snapshot_of, wait_until};
 
-use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, Mutex};
 
 use rakka_actor::actor::ActorRef;
@@ -31,10 +30,10 @@ impl Actor for Watcher {
         let mut register = |name, armed| ctx.watch_with(&self.0, Fragile(name, armed));
         let seen = match command {
             Some(name @ ("armed" | "calm" | "again")) => {
-                register(if name == "again" { "b" } else { "a" }, name != "calm");
+                register(if name == "again" { "b" } else { "a" }, name != "calm")?;
                 None
             }
-            Some("other") => match catch_unwind(AssertUnwindSafe(|| register("b", true))) {
+            Some("other") => match register("b", true) {
                 Ok(()) => Some("accepted"),
                 Err(_) => Some("rejected"),
             },

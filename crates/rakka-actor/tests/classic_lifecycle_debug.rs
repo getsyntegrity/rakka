@@ -175,7 +175,7 @@ impl Actor for Observer {
             return Ok(Handled::No);
         };
         if *on {
-            ctx.watch(subject);
+            ctx.watch(subject)?;
         } else {
             ctx.unwatch(subject);
         }

@@ -65,7 +65,7 @@ struct Watcher {
 }
 impl Actor for Watcher {
     fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
-        ctx.watch(&self.subject);
+        ctx.watch(&self.subject)?;
         self.watching.send(()).unwrap();
         Ok(())
     }

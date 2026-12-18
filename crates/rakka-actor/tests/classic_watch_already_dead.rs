@@ -31,7 +31,7 @@ struct StartsWatching {
 
 impl Actor for StartsWatching {
     fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
-        ctx.watch(&self.terminal);
+        ctx.watch(&self.terminal)?;
         Ok(())
     }
 

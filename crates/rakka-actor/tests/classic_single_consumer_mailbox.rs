@@ -157,7 +157,7 @@ impl Actor for Runner {
         if msg.is::<Ping>() && self.refs.is_empty() {
             for _ in 0..2 {
                 let player = ctx.actor_of(self.players.clone()).expect("a player");
-                ctx.watch(&player);
+                ctx.watch(&player)?;
                 self.refs.push(player);
             }
             self.refs[0].tell(Ping, Some(&self.refs[1]));

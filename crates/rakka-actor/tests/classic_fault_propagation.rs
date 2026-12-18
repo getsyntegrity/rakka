@@ -201,7 +201,7 @@ struct Watcher(Arc<World>);
 impl Actor for Watcher {
     fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(watched) = msg.downcast_ref::<ActorRef>() {
-            ctx.watch(watched);
+            ctx.watch(watched)?;
             self.0.note("watching");
         } else if msg.is::<Terminated>() {
             self.0.note("a terminated");

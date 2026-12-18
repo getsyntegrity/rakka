@@ -151,7 +151,7 @@ impl Actor for Watcher {
         let log = self.log.clone();
         let props = Props::new(move || Switching(log.clone()));
         let kid = ctx.actor_of_named(props, "kid").expect("a free name");
-        ctx.watch(&kid);
+        ctx.watch(&kid)?;
         if self.ignoring {
             ctx.become_behavior(ignoring_behavior::<Watcher>);
         } else {
@@ -248,7 +248,7 @@ struct Watching(ActorRef, Sender<()>);
 
 impl Actor for Watching {
     fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
-        ctx.watch(&self.0);
+        ctx.watch(&self.0)?;
         Ok(())
     }
     fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {

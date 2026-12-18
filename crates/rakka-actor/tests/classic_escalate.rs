@@ -165,7 +165,7 @@ impl Actor for Top {
                 "p",
             )
             .unwrap();
-        c.watch(&p);
+        c.watch(&p)?;
         *self.mid.lock().unwrap() = Some(p);
         Ok(())
     }

@@ -997,7 +997,7 @@ mod with_real_cells {
                 self.0.lock().unwrap().push("terminated".to_owned());
             } else if let Some(command) = msg.downcast_ref::<Command>() {
                 match command {
-                    Command::Watch(target) => ctx.watch(target),
+                    Command::Watch(target) => ctx.watch(target)?,
                     Command::Unwatch(target) => ctx.unwatch(target),
                 }
             }

@@ -127,7 +127,7 @@ pub fn resume_child(child: &ActorRef, cause: &Failure) {
 }
 
 /// `restartChild`. `suspend_first` is false for the child that failed, which has suspended itself, and true for any other:
-/// a child restarted without being suspended fails with `java.lang.AssertionError`, as in Pekko.
+/// a child restarted without being suspended fails with [`RuntimeError::RestartNotSuspended`](crate::actor::failure::RuntimeError), as in Pekko.
 pub fn restart_child(child: &ActorRef, cause: &Failure, suspend_first: bool) {
     if suspend_first {
         child.send_system(SystemMessage::Suspend);

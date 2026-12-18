@@ -145,7 +145,7 @@ impl Actor for Observer {
             let message = message.trim_end_matches(thread_number);
             format!("{}|{}|{message}", error.log_source, jvm_view::cause(error))
         } else if let Some(actor) = msg.downcast_ref::<ActorRef>() {
-            ctx.watch(actor);
+            ctx.watch(actor)?;
             "watching".to_owned()
         } else if msg.downcast_ref::<Terminated>().is_some() {
             "terminated".to_owned()

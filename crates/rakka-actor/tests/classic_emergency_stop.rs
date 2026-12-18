@@ -90,7 +90,7 @@ struct Watcher(Log, Arc<Gate>, usize);
 impl Actor for Watcher {
     fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(watched) = msg.downcast_ref::<ActorRef>() {
-            ctx.watch(watched);
+            ctx.watch(watched)?;
             note(&self.0, format!("watching {}", watched.path().name()));
         } else if let Some(t) = msg.downcast_ref::<Terminated>() {
             if t.actor.path().name() != "p" {

@@ -4,13 +4,13 @@
 
 use std::fmt;
 
-use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::{
     Failure, FailureKind, InitializationPhase, MessageType, RuntimeError,
 };
 use rakka_actor::actor::fault::Throwable;
 use rakka_actor::actor::props::{ActorIdentity, Kill, ReceiveTimeout};
 use rakka_actor::actor::supervision::Directive;
+use rakka_actor::actor::{ActorRef, UnbecomeError, WatchError, WrongActorType};
 use rakka_actor::dispatch::{Failed, Terminated};
 use rakka_actor::event::{Activity, ErrorEvent, WarningEvent};
 
@@ -18,6 +18,9 @@ const INITIALIZATION: &str = "org.apache.pekko.actor.ActorInitializationExceptio
 const PRE_RESTART: &str = "org.apache.pekko.actor.PreRestartException";
 const POST_RESTART: &str = "org.apache.pekko.actor.PostRestartException";
 const NO_STACK_TRACE: &str = "scala.util.control.NoStackTrace";
+/// What Pekko 2.0.0 on JDK 17 says when a constructor reads `actor.receive` before there is an actor.
+const NO_RECEIVE_YET: &str = "Cannot invoke \"org.apache.pekko.actor.Actor.receive()\" because the return value of \
+                              \"org.apache.pekko.actor.ActorCell.actor()\" is null";
 const INTERRUPTED: &str = "java.lang.InterruptedException";
 
 /// A failure as the exception Pekko would have.
@@ -67,7 +70,22 @@ impl Jvm {
             let error = Throwable::new("java.lang.AssertionError", Some(text));
             Jvm::from(&error.with_superclasses(["java.lang.Error"]))
         };
+        if let Some(wrong) = failure.downcast_ref::<WrongActorType>() {
+            let (actor, wanted) = (wrong.actor, wrong.wanted);
+            let text = format!("class {actor} cannot be cast to class {wanted}");
+            return Jvm::new("java.lang.ClassCastException", Some(&text));
+        }
+        if failure.downcast_ref::<UnbecomeError>().is_some() {
+            return Jvm::new("java.lang.NullPointerException", Some(NO_RECEIVE_YET));
+        }
+        if let Some(refused) = failure.downcast_ref::<WatchError>() {
+            return Jvm::of_watch(refused);
+        }
         match failure.downcast_ref::<RuntimeError>() {
+            Some(RuntimeError::Terminated) => Jvm::new(
+                "org.apache.pekko.actor.IllegalActorStateException",
+                Some("This Actor has been terminated"),
+            ),
             Some(RuntimeError::RestartNotSuspended { status }) => assertion(&format!(
                 "assertion failed: mailbox must be suspended during restart, status={status}"
             )),
@@ -79,6 +97,14 @@ impl Jvm {
             }
             _ => Jvm::new("java.lang.Exception", Some(&failure.to_string())),
         }
+    }
+
+    /// The exception of a refused `watch` or `watchWith`.
+    pub fn of_watch(refused: &WatchError) -> Jvm {
+        Jvm::new(
+            "java.lang.IllegalStateException",
+            Some(&refused.to_string()),
+        )
     }
 
     fn of_initialization(actor: &ActorRef, phase: &InitializationPhase, cause: &Failure) -> Jvm {

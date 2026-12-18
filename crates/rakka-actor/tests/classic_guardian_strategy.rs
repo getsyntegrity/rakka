@@ -51,7 +51,7 @@ struct Probe {
 
 impl Actor for Probe {
     fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
-        ctx.watch(&self.target);
+        ctx.watch(&self.target)?;
         self.watching.send(()).unwrap();
         Ok(())
     }

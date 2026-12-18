@@ -738,7 +738,7 @@ impl Actor for WatchCommander {
             return Ok(Handled::No);
         };
         if command.on {
-            ctx.watch(&command.subject);
+            ctx.watch(&command.subject)?;
         } else {
             ctx.unwatch(&command.subject);
         }
@@ -925,7 +925,7 @@ struct WatchesWhatItIsTold(Arc<Mutex<Vec<String>>>);
 impl Actor for WatchesWhatItIsTold {
     fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(target) = msg.downcast_ref::<ActorRef>() {
-            ctx.watch(target);
+            ctx.watch(target)?;
         } else if msg.is::<Terminated>() {
             self.0.lock().unwrap().push("terminated".to_owned());
         }
@@ -1547,7 +1547,7 @@ struct DeathLogger(Arc<SpiEnv>);
 impl Actor for DeathLogger {
     fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let entry = if let Some(actor) = msg.downcast_ref::<ActorRef>() {
-            ctx.watch(actor);
+            ctx.watch(actor)?;
             "watching".to_owned()
         } else if msg.downcast_ref::<Terminated>().is_some() {
             "terminated:a".to_owned()
@@ -2871,7 +2871,7 @@ impl Actor for InitParent {
             self.attempts += 1;
             let entry = match ctx.actor_of_named(props.clone(), "kid") {
                 Ok(kid) => {
-                    ctx.watch(&kid);
+                    ctx.watch(&kid)?;
                     self.kid = Some(kid);
                     label.to_owned()
                 }

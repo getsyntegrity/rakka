@@ -212,7 +212,7 @@ mod with_real_actors {
             if msg.is::<Terminated>() {
                 self.log.lock().unwrap().push("terminated".to_owned());
             } else {
-                ctx.watch(&self.target);
+                ctx.watch(&self.target)?;
             }
             Ok(Handled::Yes)
         }

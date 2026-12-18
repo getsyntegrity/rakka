@@ -62,7 +62,7 @@ impl Actor for Supervisor {
             Child(events.clone(), fault, holds.then(|| Bomb))
         });
         let child = ctx.actor_of_named(props, "c").unwrap();
-        ctx.watch(&child);
+        ctx.watch(&child)?;
         Ok(())
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {

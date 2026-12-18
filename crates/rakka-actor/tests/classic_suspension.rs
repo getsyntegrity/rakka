@@ -124,7 +124,7 @@ impl Actor for Top {
         let p = c
             .actor_of_named(Props::new(move || BoxActor(make())), "p")
             .unwrap();
-        c.watch(&p);
+        c.watch(&p)?;
         *self.p_slot.lock().unwrap() = Some(p);
         Ok(())
     }

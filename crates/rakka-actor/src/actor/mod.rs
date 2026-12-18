@@ -65,6 +65,7 @@ pub(crate) mod watching;
 
 pub use actor_ref::ActorRef;
 pub use address::Address;
+pub use behavior::{UnbecomeError, WrongActorType};
 pub use deploy::{Deploy, NO_DISPATCHER_GIVEN, NO_MAILBOX_GIVEN, RouterConfig, Scope};
 pub use deployer::{Deployer, DeployerError};
 pub use errors::{
@@ -77,3 +78,4 @@ pub use path::{
     validate_path_element,
 };
 pub use system_from_config::CreateError;
+pub use watching::WatchError;

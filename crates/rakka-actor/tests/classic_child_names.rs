@@ -135,7 +135,7 @@ fn a_child_can_be_recreated_once_the_old_one_is_terminated() {
     let parent = script(
         Arc::new(move |ctx| {
             let child = ctx.actor_of_named(idle(), "foo").unwrap();
-            ctx.watch(&child);
+            ctx.watch(&child).unwrap();
             *watched.lock().unwrap() = Some(child);
         }),
         Arc::new(move |ctx, msg| {

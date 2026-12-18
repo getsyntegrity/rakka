@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex, PoisonError, Weak};
 use crate::actor::ActorPath;
 use crate::actor::actor_ref::{ActorRef, InternalActorRef};
 use crate::actor::behavior::{
-    Behavior, BehaviorStack, CurrentReceive, Entry as StackedBehavior, NoActorYet,
+    Behavior, BehaviorStack, CurrentReceive, Entry as StackedBehavior, UnbecomeError,
 };
 use crate::actor::children::{Children, SuspendReason};
 use crate::actor::deployment::{dispatcher_id, select_dispatcher, warn_about_ignored_router};
@@ -28,7 +28,9 @@ use crate::actor::supervision::{
 };
 use crate::actor::system::SystemInner;
 use crate::actor::validate_path_element;
-use crate::actor::watching::{CustomTermination, InsertionOrdered, check_watching_same};
+use crate::actor::watching::{
+    CustomTermination, InsertionOrdered, WatchError, check_watching_same,
+};
 use crate::actor::{ActorError, ConfigurationError, ErrorClass};
 use crate::dispatch::dispatcher::Dispatcher;
 use crate::dispatch::dispatcher::Rejected;
@@ -45,11 +47,8 @@ use crate::event::{
 };
 use crate::util::helpers::base64_append;
 
-/// The instance a factory made and the one it replaces, or what the factory threw and the one it was to replace.
-type Made = Result<
-    (Box<dyn Actor>, Option<Box<dyn Actor>>),
-    (Box<dyn std::any::Any + Send>, Option<Box<dyn Actor>>),
->;
+/// The instance a factory made and the one it replaces, or why it made none and the one it was to replace.
+type Made = Result<(Box<dyn Actor>, Option<Box<dyn Actor>>), (Failure, Option<Box<dyn Actor>>)>;
 
 #[derive(Default)]
 struct CellState {
@@ -137,7 +136,7 @@ pub(crate) fn caught(payload: Box<dyn std::any::Any + Send>) -> Failure {
     }
 }
 
-/// An old value as the user error of a failure. What is not an `Exception` is unrecoverable: the default strategies escalate it.
+/// Until B6, as [`caught`]: an old value as the user error of a failure. What is not an `Exception` is unrecoverable: the default strategies escalate it.
 pub(crate) fn thrown(old: Throwable) -> Failure {
     if old.is_a("java.lang.Exception") {
         Failure::from(old)
@@ -151,10 +150,6 @@ pub(crate) fn thrown(old: Throwable) -> Failure {
 pub(crate) fn drop_guarded<T>(value: T) {
     let _ = catch_unwind(AssertUnwindSafe(|| drop(value)));
 }
-
-/// What Pekko 2.0.0 on JDK 17 says when a constructor reads `actor.receive` before there is an actor.
-const NO_RECEIVE_YET: &str = "Cannot invoke \"org.apache.pekko.actor.Actor.receive()\" because the return value of \
-                              \"org.apache.pekko.actor.ActorCell.actor()\" is null";
 
 /// Drops behaviors one guard each: two captures that panic under one guard would abort the process.
 fn drop_each(behaviors: Vec<StackedBehavior>) {
@@ -222,7 +217,10 @@ fn reporter_class(instance_class: Option<&'static str>) -> String {
 /// The text `logFailure` publishes: that of the failure, or of its cause when the actor could not be initialized.
 fn logged_message(failure: &Failure) -> String {
     match failure.kind() {
-        FailureKind::Initialization { cause, .. } => cause.to_string(),
+        FailureKind::Initialization { cause, .. } => match cause.downcast_ref() {
+            Some(RuntimeError::CellNotMade(reason)) => reason.to_string(),
+            _ => cause.to_string(),
+        },
         _ => failure.to_string(),
     }
 }
@@ -621,14 +619,15 @@ impl ActorCell {
         // AssertUnwindSafe: no lock of the cell is held and the cell has no instance; the half-built one is gone with the
         // unwind. What the factory did through its context was done by complete calls, so it stays the actor's, as in Pekko.
         // State the factory captures is the user's, as in the JVM.
-        match catch_unwind(AssertUnwindSafe(|| self.props().new_actor(self))) {
+        let made = catch_unwind(AssertUnwindSafe(|| self.props().new_actor(self)));
+        match made.unwrap_or_else(|panic| Err(caught(panic))) {
             Ok(actor) => {
                 let replaced = (self.st.lock().unwrap().behaviors).finish_construction(replaced);
                 Ok((actor, replaced))
             }
-            Err(payload) => {
+            Err(failure) => {
                 self.clear_behaviors();
-                Err((payload, replaced))
+                Err((failure, replaced))
             }
         }
     }
@@ -640,15 +639,10 @@ impl ActorCell {
     }
 
     /// `context.unbecome()`.
-    pub(crate) fn pop_behavior(&self) {
-        let removed = self.st.lock().unwrap().behaviors.pop();
-        match removed {
-            Ok(removed) => drop_each(removed),
-            Err(NoActorYet) => throw(Throwable::new(
-                "java.lang.NullPointerException",
-                Some(NO_RECEIVE_YET),
-            )),
-        }
+    pub(crate) fn pop_behavior(&self) -> Result<(), UnbecomeError> {
+        let removed = self.st.lock().unwrap().behaviors.pop()?; // the guard ends with the statement
+        drop_each(removed);
+        Ok(())
     }
 
     /// `behaviorStack = emptyBehaviorStack`. The captures are dropped outside the state lock.
@@ -1088,8 +1082,8 @@ impl ActorCell {
         // `newActor()` runs the user's factory: a throw there is an `ActorInitializationException`, like one in `preStart`
         let actor = match self.new_instance(None) {
             Ok((actor, _)) => actor,
-            Err((payload, _)) => {
-                let cause = self.creation_failure(caught(payload));
+            Err((failure, _)) => {
+                let cause = self.creation_failure(failure);
                 self.handle_invoke_failure(cause);
                 return;
             }
@@ -1461,11 +1455,11 @@ impl ActorCell {
         let replaced = self.st.lock().unwrap().replaced_actor.take();
         let (fresh, replaced) = match self.new_instance(replaced) {
             Ok(made) => made,
-            Err((payload, replaced)) => {
+            Err((failure, replaced)) => {
                 // the old instance stays in place, so it is stopped (and post-stopped) with the cell; it never receives
                 // again (`FailedFatally`)
                 self.st.lock().unwrap().actor = replaced;
-                self.fail_restart(caught(payload), &cause, &survivors);
+                self.fail_restart(failure, &cause, &survivors);
                 return;
             }
         };
@@ -1890,16 +1884,19 @@ impl ActorCell {
     // ---- death watch ----
 
     /// `context.watch(subject)`, or `watchWith` when there is a `custom` termination message.
-    pub(crate) fn watch(self: &Arc<Self>, subject: &ActorRef, custom: Option<CustomTermination>) {
+    pub(crate) fn watch(
+        self: &Arc<Self>,
+        subject: &ActorRef,
+        custom: Option<CustomTermination>,
+    ) -> Result<(), WatchError> {
         let me = self.self_ref();
         if *subject == me {
-            return;
+            return Ok(());
         }
         let previous = self.st.lock().unwrap().watching.get(subject).cloned();
         if let Some(previous) = previous {
-            // outside the lock: it runs the `PartialEq` of the user, and may throw
-            check_watching_same(&me, subject, previous.as_ref(), custom.as_ref());
-            return;
+            // outside the lock: it runs the `PartialEq` of the user
+            return check_watching_same(&me, subject, previous.as_ref(), custom.as_ref());
         }
         // nothing is refused: it was just looked up, and only this actor's turn adds to `watching`
         let _refused = self
@@ -1912,6 +1909,7 @@ impl ActorCell {
             watchee: subject.clone(),
             watcher: me,
         });
+        Ok(())
     }
 
     /// Removes `subject` from `watching`: `None` if it was not watched, otherwise its custom message, if any.
@@ -1945,7 +1943,10 @@ impl ActorCell {
                 self.publish_lifecycle(&format!("now watched by {watcher:?}"));
             }
         } else if !watchee_self && watcher_self {
-            self.watch(&watchee, None);
+            // what a system message cannot do is a failure of this actor
+            if let Err(refused) = self.watch(&watchee, None) {
+                self.handle_invoke_failure(refused.into());
+            }
         } else {
             self.publish_illegal_watch("Watch", &watchee, &watcher);
         }
@@ -2183,14 +2184,11 @@ mod terminated_props_tests {
             .unwrap()
             .ok();
         let props = cell.props();
-        let thrown = catch_unwind(AssertUnwindSafe(|| props.new_actor(&cell)))
-            .map(drop)
-            .map_err(throwable_of)
-            .unwrap_err();
-        assert_eq!(
-            thrown.to_string(),
-            "org.apache.pekko.actor.IllegalActorStateException: This Actor has been terminated"
-        );
+        let failure = props.new_actor(&cell).map(drop).unwrap_err();
+        assert!(matches!(
+            failure.downcast_ref(),
+            Some(RuntimeError::Terminated)
+        ));
     }
 }
 

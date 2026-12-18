@@ -4,6 +4,9 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::RunningSystem;
 
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -20,9 +23,14 @@ use rakka_actor::event::{Channel, ErrorEvent, UnhandledMessage};
 struct Hot(Sender<String>);
 
 /// Answers `<tag>:<message>` and then obeys the message.
-fn answer(actor: &mut Hot, ctx: &mut ActorContext, tag: &str, message: &str) {
+fn answer(
+    actor: &mut Hot,
+    ctx: &mut ActorContext,
+    tag: &str,
+    message: &str,
+) -> Result<(), Failure> {
     actor.0.send(format!("{tag}:{message}")).unwrap();
-    obey(ctx, message);
+    obey(ctx, message)
 }
 
 /// The behavior that answers as `tag`; it leaves `unknown` unhandled.
@@ -36,21 +44,22 @@ fn tagged(
     {
         Some(&"unknown") | None => Ok(Handled::No),
         Some(message) => {
-            answer(actor, ctx, &tag, message);
+            answer(actor, ctx, &tag, message)?;
             Ok(Handled::Yes)
         }
     }
 }
 
 /// `set <tag>` replaces the behavior, `push <tag>` stacks one, `unbecome` reverts, `fail` throws.
-fn obey(ctx: &mut ActorContext, message: &str) {
+fn obey(ctx: &mut ActorContext, message: &str) -> Result<(), Failure> {
     match message.split_once(' ') {
         Some(("set", tag)) => ctx.become_behavior(tagged(tag)),
         Some(("push", tag)) => ctx.become_stacked(tagged(tag)),
-        _ if message == "unbecome" => ctx.unbecome(),
+        _ if message == "unbecome" => ctx.unbecome()?,
         _ if message == "fail" => throw(Throwable::new("java.lang.RuntimeException", Some("buh"))),
         _ => {}
     }
+    Ok(())
 }
 
 impl Actor for Hot {
@@ -58,7 +67,7 @@ impl Actor for Hot {
         let Some(message) = msg.downcast_ref::<&str>() else {
             return Ok(Handled::No);
         };
-        answer(self, ctx, "receive", message);
+        answer(self, ctx, "receive", message)?;
         Ok(Handled::Yes)
     }
 }
@@ -66,9 +75,11 @@ impl Actor for Hot {
 /// A [`Hot`] whose constructor obeys `constructor` first.
 fn hot(constructor: &'static [&'static str]) -> (Props, Receiver<String>) {
     let (out, seen) = channel();
-    let props = Props::new_with_context(move |ctx| {
-        constructor.iter().for_each(|command| obey(ctx, command));
-        Hot(out.clone())
+    let props = Props::try_new(move |ctx| {
+        constructor
+            .iter()
+            .try_for_each(|command| obey(ctx, command))?;
+        Ok(Hot(out.clone()))
     });
     (props, seen)
 }
@@ -302,7 +313,7 @@ fn a_first_constructor_that_unbecomes_fails_the_creation() {
     let (_probe, errors) = probe(&system, Channel::Error);
     let (_actor, _seen) = spawned(&system, &["unbecome"]);
     let error = next(&errors);
-    let message = error.downcast_ref::<ErrorEvent>().unwrap().message.clone();
+    let message = jvm_view::message(error.downcast_ref::<ErrorEvent>().unwrap());
     let message = message.unwrap();
     let npe = "Cannot invoke \"org.apache.pekko.actor.Actor.receive()\" because the return value of \
                \"org.apache.pekko.actor.ActorCell.actor()\" is null";
@@ -317,13 +328,13 @@ fn a_restarting_constructor_that_unbecomes_leaves_the_replaced_instances_receive
     let (first, seen) = channel();
     let (second, by_the_new_instance) = channel();
     let outs = std::sync::Mutex::new(vec![second, first]);
-    let props = Props::new_with_context(move |ctx| {
+    let props = Props::try_new(move |ctx| {
         let mut outs = outs.lock().unwrap();
         let out = outs.pop().expect("two instances");
         if outs.is_empty() {
-            ctx.unbecome();
+            ctx.unbecome()?;
         }
-        Hot(out)
+        Ok(Hot(out))
     });
     let (born, child) = channel();
     let supervisor =

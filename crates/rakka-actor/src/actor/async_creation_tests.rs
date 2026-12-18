@@ -619,7 +619,7 @@ fn a_watch_and_a_terminate_sent_to_a_child_inside_the_creating_turn_are_applied_
                     .cell
                     .attach_child(Props::new(|| Idle), Some("c"), true)
                     .unwrap();
-                ctx.watch(&created);
+                ctx.watch(&created).unwrap();
                 if unwatch {
                     ctx.unwatch(&created);
                 }

@@ -56,8 +56,8 @@ impl Actor for DeadRecipientWatcher {
     fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(dead) = msg.downcast_ref::<DeadLetter>() {
             match dead.message.downcast_ref::<&str>() {
-                Some(&"custom") => ctx.watch_with(&dead.recipient, "gone"),
-                _ => ctx.watch(&dead.recipient),
+                Some(&"custom") => ctx.watch_with(&dead.recipient, "gone")?,
+                _ => ctx.watch(&dead.recipient)?,
             }
         } else if let Some(t) = msg.downcast_ref::<Terminated>() {
             self.0.line(format!(

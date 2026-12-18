@@ -186,7 +186,7 @@ impl Actor for NameReuser {
         }
         let kid = ctx.actor_of_named(Props::new(|| StopsItself), "kid");
         let kid = kid.unwrap();
-        ctx.watch(&kid);
+        ctx.watch(&kid)?;
         ctx.forward(&kid, msg.clone());
         ctx.become_behavior(move |actor: &mut NameReuser, ctx, msg| {
             let Some(terminated) = msg.downcast_ref::<Terminated>() else {
@@ -194,7 +194,7 @@ impl Actor for NameReuser {
             };
             assert_eq!(terminated.actor, kid);
             actor.0.send("GREEN".to_owned()).unwrap();
-            ctx.unbecome();
+            ctx.unbecome()?;
             Ok(Handled::Yes)
         });
         Ok(Handled::Yes)

@@ -274,7 +274,7 @@ struct Watcher(Arc<Mutex<Vec<Terminated>>>);
 impl Actor for Watcher {
     fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(target) = msg.downcast_ref::<ActorRef>() {
-            ctx.watch(target);
+            ctx.watch(target)?;
             Ok(Handled::Yes)
         } else if let Some(t) = msg.downcast_ref::<Terminated>() {
             self.0.lock().unwrap().push(t.clone());

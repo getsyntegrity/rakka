@@ -142,7 +142,7 @@ struct EmptyWatcher(ActorRef);
 
 impl Actor for EmptyWatcher {
     fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
-        ctx.watch(&self.0);
+        ctx.watch(&self.0)?;
         Ok(())
     }
 }
@@ -151,7 +151,7 @@ struct Monitor(ActorRef, Sender<String>);
 
 impl Actor for Monitor {
     fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
-        ctx.watch(&self.0);
+        ctx.watch(&self.0)?;
         Ok(())
     }
     fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {

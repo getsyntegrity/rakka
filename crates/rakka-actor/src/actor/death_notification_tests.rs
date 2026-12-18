@@ -225,7 +225,7 @@ fn watchers_are_notified_and_watched_actors_unwatched_in_registration_order() {
         .collect();
     for other in &others {
         cell.add_watcher(cell.self_ref(), other.clone());
-        cell.watch(other, None);
+        cell.watch(other, None).unwrap();
     }
 
     cell.tell_watchers_we_died();
@@ -253,12 +253,12 @@ fn a_watch_made_again_goes_to_the_end_of_the_order() {
     });
     for other in &others {
         cell.add_watcher(cell.self_ref(), other.clone());
-        cell.watch(other, None);
+        cell.watch(other, None).unwrap();
     }
     cell.rem_watcher(cell.self_ref(), others[0].clone());
     cell.add_watcher(cell.self_ref(), others[0].clone());
     cell.unwatch(&others[0]);
-    cell.watch(&others[0], None);
+    cell.watch(&others[0], None).unwrap();
     order.lock().unwrap().clear();
 
     cell.tell_watchers_we_died();

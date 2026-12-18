@@ -75,7 +75,7 @@ impl Actor for Boss {
     fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         let employee = Employee(self.1.clone());
         let child = ctx.actor_of(Props::new(move || employee.clone())).unwrap();
-        ctx.watch(&child);
+        ctx.watch(&child)?;
         self.2.send(child).unwrap();
         Ok(())
     }

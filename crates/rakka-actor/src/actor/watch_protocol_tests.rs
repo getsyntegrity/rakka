@@ -7,7 +7,9 @@ use crate::actor::actor_ref::ActorRef;
 use crate::actor::async_creation_tests::recorded;
 use crate::actor::failure::Failure;
 use crate::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
+use crate::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use crate::actor::system::{ActorSystem, Settings};
+use crate::actor::watching::WatchError;
 use crate::dispatch::Terminated;
 use crate::dispatch::sysmsg::SystemMessage;
 use crate::event::{Channel, DebugEvent, WarningEvent};
@@ -224,4 +226,55 @@ fn without_debug_lifecycle_only_the_bug_warning_is_published() {
     scene.unwatch(w, w, o);
     scene.watch(w, w, w);
     assert_eq!(listed(&scene.up_to_mark()), recorded("MBX-WA-05"));
+}
+
+/// Watches `other` with a message of its own, and reports what it fails with through its supervisor.
+struct Registered(ActorRef);
+
+impl Actor for Registered {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
+        Ok(ctx.watch_with(&self.0, "gone")?)
+    }
+}
+
+struct Supervises(ActorRef, Sender<ActorRef>, Sender<Failure>);
+
+impl Actor for Supervises {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
+        let other = self.0.clone();
+        self.1
+            .send(ctx.actor_of(Props::new(move || Registered(other.clone())))?)?;
+        Ok(())
+    }
+    fn supervisor_strategy(&self) -> SupervisorStrategy {
+        let failed = self.2.clone();
+        OneForOneStrategy::new(-1, move |cause: &Failure| {
+            failed.send(cause.clone()).unwrap();
+            Directive::Stop
+        })
+        .into()
+    }
+}
+
+/// `addWatcher` calls `context.watch`, whose `checkWatchingSame` throws: what a system message throws is a failure of the actor.
+#[test]
+fn a_system_watch_that_contradicts_the_registration_fails_the_watcher() {
+    let system = ActorSystem::create("contradicting-watch").unwrap();
+    let dead_letters = system.dead_letters();
+    let other = system
+        .actor_of(Props::new(move || Target(dead_letters.clone())))
+        .unwrap();
+    let ((born, child), (failed, failures)) = (channel(), channel());
+    let subject = other.clone();
+    let parent = Props::new(move || Supervises(subject.clone(), born.clone(), failed.clone()));
+    system.actor_of(parent).unwrap();
+    let child = child.recv_timeout(WAIT).unwrap();
+    child.send_system(SystemMessage::Watch {
+        watchee: other.clone(),
+        watcher: child.clone(),
+    });
+    let failure = failures.recv_timeout(WAIT).expect("the watcher fails");
+    let refused: &WatchError = failure.downcast_ref().unwrap();
+    assert_eq!(refused.subject, other);
+    system.terminate().wait(WAIT);
 }

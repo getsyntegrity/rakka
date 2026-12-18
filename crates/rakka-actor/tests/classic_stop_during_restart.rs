@@ -93,7 +93,7 @@ impl Actor for Parent {
             Restarting(shared.clone(), instance)
         });
         let child = ctx.actor_of_named(props, "r").unwrap();
-        ctx.watch(&child);
+        ctx.watch(&child)?;
         Ok(())
     }
     fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {

@@ -5,6 +5,7 @@ use std::any::{Any, TypeId};
 use std::cell::RefCell;
 use std::error::Error;
 use std::fmt;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 
 use crate::actor::actor_ref::ActorRef;
@@ -214,6 +215,8 @@ pub enum RuntimeError {
     },
     /// The actor could not even be given a cell; what its mailbox raised is the source.
     CellNotMade(Failure),
+    /// The actor has terminated: its props make no other.
+    Terminated,
     /// The actor has an instance and no behavior: a restart did not finish.
     MissingBehavior,
     /// A child was told to restart without having been suspended. The status is that of its mailbox.
@@ -229,6 +232,7 @@ impl fmt::Display for RuntimeError {
                 write!(f, "a {required} mailbox is required, not {got}")
             }
             Self::CellNotMade(_) => f.write_str("the cell of the actor could not be made"),
+            Self::Terminated => f.write_str("the actor has terminated"),
             Self::MissingBehavior => f.write_str("the actor has no behavior"),
             Self::RestartNotSuspended { status } => write!(
                 f,
@@ -275,7 +279,11 @@ impl Drop for Inner {
             return;
         }
         while let Some(next) = DETACHED.with_borrow_mut(|queue| queue.as_mut()?.pop()) {
-            drop_guarded(next); // a user `Drop` that panics must not leave the queue open
+            // a user `Drop` that panics must not leave the queue open, nor one whose payload panics when dropped: that second
+            // payload is never dropped
+            if let Err(again) = catch_unwind(AssertUnwindSafe(|| drop_guarded(next))) {
+                std::mem::forget(again);
+            }
         }
         DETACHED.with_borrow_mut(|queue| *queue = None);
     }

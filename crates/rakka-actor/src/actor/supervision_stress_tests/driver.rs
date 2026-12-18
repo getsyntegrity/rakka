@@ -97,7 +97,7 @@ impl Actor for Boss {
     fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), failure::Failure> {
         let props = hierarchy(&self.0, "head".into(), SIZE, 0);
         let head = ctx.actor_of_named(props, "head").unwrap();
-        ctx.watch(&head);
+        ctx.watch(&head)?;
         Ok(())
     }
 

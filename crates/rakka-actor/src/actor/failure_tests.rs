@@ -255,3 +255,50 @@ fn a_very_long_chain_of_causes_is_shown_and_walked_without_a_frame_per_link() {
         },
     );
 }
+
+/// A panic payload that panics when it is dropped, as a user `Drop` can raise.
+struct Explodes;
+impl Drop for Explodes {
+    fn drop(&mut self) {
+        std::panic::resume_unwind(Box::new("the payload of a drop"));
+    }
+}
+
+/// A user error that panics with it when it is dropped.
+#[derive(Debug)]
+struct PanicsTwice;
+impl fmt::Display for PanicsTwice {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("panics twice")
+    }
+}
+impl Error for PanicsTwice {}
+impl Drop for PanicsTwice {
+    fn drop(&mut self) {
+        std::panic::resume_unwind(Box::new(Explodes));
+    }
+}
+
+/// An error that tells when it is released.
+#[derive(Debug)]
+struct Released(std::sync::mpsc::Sender<()>);
+impl fmt::Display for Released {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("released")
+    }
+}
+impl Error for Released {}
+impl Drop for Released {
+    fn drop(&mut self) {
+        let _ = self.0.send(());
+    }
+}
+
+#[test]
+fn a_drop_whose_panic_payload_panics_too_does_not_keep_later_failures_of_the_thread() {
+    let (release, released) = std::sync::mpsc::channel();
+    let first = Failure::from(PanicsTwice);
+    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| drop(first)));
+    drop(Failure::from(Released(release)));
+    assert!(released.try_recv().is_ok(), "the second failure was kept");
+}

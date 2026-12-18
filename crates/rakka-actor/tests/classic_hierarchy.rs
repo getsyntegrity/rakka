@@ -55,7 +55,7 @@ impl Actor for Probe {
                         .map_err(|e| e.class());
                     *out.lock().unwrap() = Some(r);
                 }
-                Cmd::Watch(a) => ctx.watch(a),
+                Cmd::Watch(a) => ctx.watch(a)?,
                 Cmd::Unwatch(a) => ctx.unwatch(a),
                 Cmd::Stop(a) => ctx.stop(a),
                 Cmd::Child(n, out) => *out.lock().unwrap() = Some(ctx.child(n)),

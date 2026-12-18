@@ -93,7 +93,7 @@ pub enum Activity {
     PreRestart,
     /// `post_stop` failed; the termination goes on.
     PostStop,
-    /// A dispatcher or the scheduler ran a task, which failed.
+    /// An `ExecutionContext` ran a task, which failed.
     RunningTask,
     /// A message was being sent; the sender is not told.
     Sending,

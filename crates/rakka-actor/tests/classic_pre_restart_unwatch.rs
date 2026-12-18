@@ -54,8 +54,8 @@ impl Actor for Parent {
                     .actor_of(Props::new(move || Child(child_log.clone())))
                     .unwrap();
                 match self.watching {
-                    Watching::Plain => ctx.watch(&child),
-                    Watching::With(message) => ctx.watch_with(&child, message),
+                    Watching::Plain => ctx.watch(&child)?,
+                    Watching::With(message) => ctx.watch_with(&child, message)?,
                 }
             }
             Some("hold") => self.gate.hold_until_released(),

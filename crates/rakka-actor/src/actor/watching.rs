@@ -4,11 +4,11 @@
 
 use std::any::Any;
 use std::collections::HashMap;
+use std::fmt;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 
 use crate::actor::ActorRef;
-use crate::actor::fault::{Throwable, throw};
 use crate::actor::props::AnyMessage;
 
 /// `watching` and `watchedBy`: found by reference, walked in the order of registration. Pekko's immutable `Map` and `Set` keep
@@ -112,23 +112,47 @@ fn same_registration(
     }
 }
 
-/// `checkWatchingSame`: throws `IllegalStateException` unless `new` is the registration already made (both `watch`, or equal messages).
+/// `watcher` already watches `subject` with another termination message; the first registration stays. `Display` is the text of Pekko's
+/// exception. A message is shown by value if it is a string, otherwise by its type (Q-DW-4); a plain `watch` is `None`.
+#[non_exhaustive]
+#[derive(Debug, Clone)]
+pub struct WatchError {
+    pub watcher: ActorRef,
+    pub subject: ActorRef,
+    pub previous: String,
+    pub new: String,
+}
+
+impl fmt::Display for WatchError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "Watch({:?}, {:?}) termination message was not overwritten from [{}] to [{}]. \
+             If this was intended, unwatch first before using `watch` / `watchWith` with another message.",
+            self.watcher, self.subject, self.previous, self.new
+        )
+    }
+}
+
+impl std::error::Error for WatchError {}
+
+/// `checkWatchingSame`: refuses `new` unless it is the registration already made (both `watch`, or equal messages).
 pub(crate) fn check_watching_same(
     watcher: &ActorRef,
     subject: &ActorRef,
     previous: Option<&CustomTermination>,
     new: Option<&CustomTermination>,
-) {
+) -> Result<(), WatchError> {
     if same_registration(previous, new) {
-        return;
+        return Ok(());
     }
     let option = |c: Option<&CustomTermination>| c.map_or("None".to_owned(), |c| c.rendered());
-    throw(Throwable::illegal_state(&format!(
-        "Watch({watcher:?}, {subject:?}) termination message was not overwritten from [{}] to [{}]. \
-         If this was intended, unwatch first before using `watch` / `watchWith` with another message.",
-        option(previous),
-        option(new),
-    )));
+    Err(WatchError {
+        watcher: watcher.clone(),
+        subject: subject.clone(),
+        previous: option(previous),
+        new: option(new),
+    })
 }
 
 #[cfg(test)]

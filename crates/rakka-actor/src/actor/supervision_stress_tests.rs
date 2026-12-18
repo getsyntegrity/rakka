@@ -189,7 +189,7 @@ impl Hierarchy {
         let path = format!("{}/{name}", self.path);
         let props = hierarchy(&self.world, path, size, self.level + 1);
         let child = ctx.actor_of_named(props, name).unwrap();
-        ctx.watch(&child);
+        ctx.watch(&child).unwrap();
     }
 
     /// Creates again a child that is gone, telling the driver first.

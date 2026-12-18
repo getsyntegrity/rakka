@@ -46,12 +46,17 @@ impl Run {
 
 struct Hot(Arc<Run>, usize);
 
-fn answer(actor: &mut Hot, ctx: &mut ActorContext, tag: &str, message: &str) {
+fn answer(
+    actor: &mut Hot,
+    ctx: &mut ActorContext,
+    tag: &str,
+    message: &str,
+) -> Result<(), Failure> {
     actor.0.log(format!("{tag}:{message}"));
     if message == "done" {
         actor.0.end();
     }
-    obey(ctx, message);
+    obey(ctx, message)
 }
 
 fn tagged(
@@ -63,18 +68,18 @@ fn tagged(
         .downcast_ref::<String>()
     {
         Some(message) if message != "unknown" => {
-            answer(actor, ctx, &tag, message);
+            answer(actor, ctx, &tag, message)?;
             Ok(Handled::Yes)
         }
         _ => Ok(Handled::No),
     }
 }
 
-fn obey(ctx: &mut ActorContext, command: &str) {
+fn obey(ctx: &mut ActorContext, command: &str) -> Result<(), Failure> {
     match command.split_once(' ') {
         Some(("set", tag)) => ctx.become_behavior(tagged(tag)),
         Some(("push", tag)) => ctx.become_stacked(tagged(tag)),
-        _ if command == "unbecome" => ctx.unbecome(),
+        _ if command == "unbecome" => ctx.unbecome()?,
         _ if command == "fail" => throw(Throwable::illegal_state("buh")),
         _ if command == "stop" => {
             let me = ctx.self_ref();
@@ -82,6 +87,7 @@ fn obey(ctx: &mut ActorContext, command: &str) {
         }
         _ => {}
     }
+    Ok(())
 }
 
 /// The message as the oracle prints it.
@@ -157,7 +163,7 @@ impl Actor for Hot {
             return Ok(Handled::No);
         };
         let tag = format!("receive{}", self.1);
-        answer(self, ctx, &tag, message);
+        answer(self, ctx, &tag, message)?;
         Ok(Handled::Yes)
     }
 }
@@ -173,19 +179,19 @@ struct Parent {
 impl Actor for Parent {
     fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         let (run, constructor) = (self.run.clone(), self.constructor.clone());
-        let props = Props::new_with_context(move |ctx| {
+        let props = Props::try_new(move |ctx| {
             let instance = run.instances.fetch_add(1, Ordering::SeqCst) + 1;
             for command in &constructor {
                 match command.strip_prefix("again ") {
-                    None => obey(ctx, command),
-                    Some(later) if instance > 1 => obey(ctx, later),
+                    None => obey(ctx, command)?,
+                    Some(later) if instance > 1 => obey(ctx, later)?,
                     Some(_) => {}
                 }
             }
-            Hot(run.clone(), instance)
+            Ok(Hot(run.clone(), instance))
         });
         let child = ctx.actor_of_named(props, "hot").expect("a free name");
-        ctx.watch(&child);
+        ctx.watch(&child)?;
         let me = ctx.self_ref();
         for message in self.messages.iter().map(String::as_str).chain(["done"]) {
             child.tell(message.to_string(), Some(&me));

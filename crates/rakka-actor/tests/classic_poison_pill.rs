@@ -58,7 +58,7 @@ struct TerminationProbe {
 
 impl Actor for TerminationProbe {
     fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
-        ctx.watch(&self.subject);
+        ctx.watch(&self.subject)?;
         Ok(())
     }
 
