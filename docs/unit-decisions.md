@@ -210,7 +210,7 @@
 
 ## P12 SCH-RUEDA
 
-13 filas; 18 decisiones distintas en sus filas: 15 respondidas, 0 bloqueantes, 3 propuestas.
+13 filas; 20 decisiones distintas en sus filas: 17 respondidas, 0 bloqueantes, 3 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -219,6 +219,8 @@
 | Q-SCH-10 | accepted (2026-12-10): Se adopta (a): «Autorizo como Owner Q-SCH-10 opción (a) y Q-SCH-11 opción (a).» Se conserva la clasificación y propagación observables de Pekko de las… | 2: AC-SCH-008.3, AC-SCH-009 | — | — | `classic-dispatch` |
 | Q-SCH-11 | accepted (2026-12-10): Se adopta (a): «Autorizo como Owner Q-SCH-10 opción (a) y Q-SCH-11 opción (a).» Se conserva la recuperación del hilo del timer de Pekko… | 3: AC-SCH-008.3, AC-SCH-009, AC-SCH-015 | — | — | `classic-dispatch` |
 | Q-SCH-12 | accepted (2026-12-11): Se adopta la versión corregida de (a): Rakka reproduce Pekko 2.0.0. close() no hace unpark(); el Waiter de producción usa thread::sleep() en lugar de… | 2: AC-SCH-009, AC-SCH-014 | — | — | `classic-dispatch` |
+| Q-SCH-15 | accepted (2026-12-18): Se aprueba (b): la tarea pendiente devuelve ControlFlow y se conserva SCH-RC-02. Se autoriza la excepción acotada al criterio 10 del plan para… | 1: AC-SCH-009 | — | — | `classic-dispatch` |
+| Q-SCH-16 | accepted (2026-12-18): Se aprueba (a): se elimina la lista de clases fatales de la JVM en el cierre del scheduler, no aplicable a Rust. Enmienda sólo la parte de Q-SCH-10 que pide… | 1: AC-SCH-009 | — | — | `classic-dispatch` |
 | Q-SCH-2 | accepted (2026-11-18): aceptar (a). | 1: AC-SCH-010 | Bloquea sólo la carga por nombre. | — | `classic-dispatch` |
 | Q-SCH-4 | rejected (2026-11-18): rechazar (a) (alias deprecado). Elegido (b): sólo schedule_at_fixed_rate, como en 2.0.0. Autoriza la exclusión del alias `schedule` deprecado. | 2: AC-SCH-003, AC-SCH-004 | — | — | `classic-dispatch` |
 | Q-SCH-6 | accepted (2026-12-02): Opción (a): se rechaza ticks-per-wheel <= 0 durante la validación de la configuración, antes de construir la rueda o iniciar el hilo del temporizador.… | 1: AC-SCH-008.1 | — | — | `classic-dispatch` |
@@ -373,7 +375,7 @@
 
 ## P20 SUP-ESTRATEGIAS
 
-10 filas; 19 decisiones distintas en sus filas: 13 respondidas, 0 bloqueantes, 6 propuestas.
+10 filas; 21 decisiones distintas en sus filas: 15 respondidas, 0 bloqueantes, 6 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -382,6 +384,7 @@
 | Q-SUP-1 | accepted_with_changes (2026-11-27): ACCEPTED, alternativa (d), con condiciones. Mantener Throwable e incorporar clasificación y jerarquía suficiente para reproducir los deciders de Pekko.… | 4: AC-SUP-004, AC-SUP-012, AC-SUP-017, AC-SUP-021 | Bloquea: `impl` de AC-SUP-004/012/017 y, indirectamente, AC-SUP-001/003/008/013/018/021 y AC-CELL-002.2/007.4. | Puede avanzar: la planificación de ciclo de vida sin deciders, AC-SUP-006.x (aritmética) y DW. Decidir junto con Q-X-5. | `classic-cell` |
 | Q-SUP-11 | accepted_with_changes (2026-11-30): «Apruebo las cuatro recomendaciones.» Opción (d). «Autorizo SupervisorStrategy::Custom. Debe cubrir los seis puntos de extensión de Pekko mediante una API… | 1: AC-SUP-013 | — | — | `classic-cell` |
 | Q-SUP-2 | accepted_with_changes (2026-11-30): «Apruebo las cuatro recomendaciones.» Opción (a). «Saturar el valor conforme al comportamiento de Pekko 2.0.0. Actualizá la ficha desactualizada y verificá… | 4: AC-SUP-006.1, AC-SUP-006.2, AC-SUP-007, AC-SUP-021 | Bloquea: `impl` de AC-SUP-006.2 (borde de ventana enorme). | Puede avanzar: AC-SUP-006.1 y todo lo demás (la aritmética normal es idéntica). | `classic-cell` |
+| Q-SUP-20 | accepted (2026-12-18): Se aprueba (b): Failure::unrecoverable y FailureKind::Unrecoverable sustituyen a Severe de Q-X-59; las estrategias por defecto escalan ese fallo, `?` nunca lo… | 2: AC-SUP-004, AC-SUP-005 | — | — | `classic-cell` |
 | Q-SUP-6 | accepted_with_changes (2026-11-28): ACCEPTED WITH CHANGES, alternativa (a). Supervisar los fallos recuperables que puedan representarse y capturarse en Rust. Preservar la clasificación… | 2: AC-SUP-004, AC-SUP-005 | — | — | `classic-cell` |
 | Q-SUP-7 | accepted_with_changes (2026-11-27): ACCEPTED con condiciones: encapsular los campos de Throwable e impedir su construcción directa desde fuera del crate. Proporcionar constructores públicos… | 1: AC-SUP-004 | — | — | `classic-cell` |
 | Q-SUP-8 | accepted (2026-11-27): Q-SUP-8: a Registrada en representación del Owner por su autorización expresa (2026-11-28). | 1: AC-SUP-004 | — | — | `classic-cell` |
@@ -390,6 +393,7 @@
 | Q-X-27 | accepted (2026-11-29): Ampliación de Q-X-25 a dependencias pending y partial. «Generalizo el criterio a contratos pending y partial de todo el inventario Classic. Una dependencia no… | 1: AC-SUP-006.1 | — | — | `classic-foundation` |
 | Q-X-5 | accepted_with_changes (2026-11-18): aceptar (A). Documentar que con panic=abort no hay supervisión de panics. | 1: AC-SUP-004 | — | — | `transversal` |
 | Q-X-60 | accepted (2026-12-18): Se aprueba (b), Restart. «Owner approves Q-X-58 through Q-X-62 and Q-MBX-24, with Panic → Restart as the default supervision directive.» Registrada en… | 1: AC-SUP-004 | — | — | `classic-foundation` |
+| Q-X-65 | accepted_with_changes (2026-12-18): Se aprueba (a) con alcance limitado. «ACCEPT option (a), restricted to the explicitly identified JVM interruption cases. Preserve applicable lifecycle,… | 1: AC-SUP-017 | — | — | `classic-foundation` |
 | Q-EVT-8 | propuesta | 1: AC-SUP-017 | Bloquea: AC-EVT-017. | — | `classic-system` |
 | Q-SUP-10 | propuesta | 1: AC-SUP-017 | — | — | `classic-cell` |
 | Q-SUP-17 | propuesta | 1: AC-SUP-013 | — | — | `classic-cell` |
@@ -399,7 +403,7 @@
 
 ## P21 SUP-FALLO
 
-11 filas; 19 decisiones distintas en sus filas: 13 respondidas, 0 bloqueantes, 6 propuestas.
+11 filas; 21 decisiones distintas en sus filas: 15 respondidas, 0 bloqueantes, 6 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -409,6 +413,7 @@
 | Q-SUP-12 | accepted (2026-11-28): Acepto la prueba reducida como evidencia funcional complementaria, no como porte 1:1 del estrés original. Documentar qué condiciones, aserciones y garantías… | 1: AC-SUP-010 | — | — | `classic-cell` |
 | Q-SUP-13 | accepted (2026-11-28): AC-SUP-016 (parada de emergencia) se implementa; y no es una dependencia semántica necesaria de AC-CELL-021, a condición de que la matriz de trazabilidad y la… | 2: AC-CELL-021, AC-SUP-016 | — | — | `classic-cell` |
 | Q-SUP-15 | accepted_with_changes (2026-11-29): «Acepto conservar inicialmente la paridad con Pekko. Registrá el comportamiento, reproducilo mediante una prueba determinista y documentá el riesgo de… | 1: AC-SUP-001 | — | — | `classic-cell` |
+| Q-SUP-20 | accepted (2026-12-18): Se aprueba (b): Failure::unrecoverable y FailureKind::Unrecoverable sustituyen a Severe de Q-X-59; las estrategias por defecto escalan ese fallo, `?` nunca lo… | 1: AC-SUP-001 | — | — | `classic-cell` |
 | Q-SUP-3 | accepted (2026-11-26): aceptar (a): Throwable lleva un campo `cause: Option<Box<Throwable>>`; se acepta que rompe la construcción por literal. logFailure publica el mensaje de la… | 1: AC-SUP-018 | — | — | `classic-cell` |
 | Q-SUP-6 | accepted_with_changes (2026-11-28): ACCEPTED WITH CHANGES, alternativa (a). Supervisar los fallos recuperables que puedan representarse y capturarse en Rust. Preservar la clasificación… | 1: AC-SUP-001 | — | — | `classic-cell` |
 | Q-SUP-9 | accepted (2026-11-28): ACCEPTED, alternativa (a). Corregir la descripción del contrato SUP-010 para que represente fielmente el comportamiento de Pekko. No modificar Rakka… | 1: AC-SUP-010 | — | — | `classic-cell` |
@@ -416,6 +421,7 @@
 | Q-X-27 | accepted (2026-11-29): Ampliación de Q-X-25 a dependencias pending y partial. «Generalizo el criterio a contratos pending y partial de todo el inventario Classic. Una dependencia no… | 1: AC-SUP-001 | — | — | `classic-foundation` |
 | Q-X-4 | accepted_with_changes (2026-11-18): aceptar (A). virtualize y virtual-thread-start-number se aceptan y se ignoran con un warning. minimum-runnable sigue el default de 2.0.0 (-1). | 1: AC-SUP-010 | — | — | `transversal` |
 | Q-X-5 | accepted_with_changes (2026-11-18): aceptar (A). Documentar que con panic=abort no hay supervisión de panics. | 2: AC-SUP-001, AC-SUP-016 | — | — | `transversal` |
+| Q-X-65 | accepted_with_changes (2026-12-18): Se aprueba (a) con alcance limitado. «ACCEPT option (a), restricted to the explicitly identified JVM interruption cases. Preserve applicable lifecycle,… | 1: AC-CELL-021 | — | — | `classic-foundation` |
 | Q-CELL-14 | propuesta | 1: AC-SUP-001 | — | — | `classic-cell` |
 | Q-MBX-17 | propuesta | 1: AC-SUP-001 | — | — | `classic-dispatch` |
 | Q-SUP-14 | propuesta | 2: AC-CELL-021, AC-SUP-016 | — | — | `classic-cell` |
@@ -425,7 +431,7 @@
 
 ## P22 CELL-REINICIO-PARADA
 
-21 filas; 21 decisiones distintas en sus filas: 16 respondidas, 0 bloqueantes, 5 propuestas.
+21 filas; 22 decisiones distintas en sus filas: 17 respondidas, 0 bloqueantes, 5 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -445,6 +451,7 @@
 | Q-X-26 | accepted_with_changes (2026-11-29): CMPA-17 y comportamientos exclusivamente remotos: identificar antes su contrato responsable; no se eliminan. «Autorizo trasladar las aserciones de Ask a su… | 2: AC-CELL-008.1, AC-DW-010 | — | — | `classic-foundation` |
 | Q-X-28 | accepted_with_changes (2026-11-30): Criterio estricto para las siete filas con reserva (auditoría 2026-11-30). «Confirmo el criterio estricto de aceptación, sin congelar ni ralentizar la… | 1: AC-SUP-015 | — | — | `classic-foundation` |
 | Q-X-5 | accepted_with_changes (2026-11-18): aceptar (A). Documentar que con panic=abort no hay supervisión de panics. | 4: AC-CELL-002.2, AC-CELL-007.1, AC-CELL-007.4, AC-CELL-009 | — | — | `transversal` |
+| Q-X-65 | accepted_with_changes (2026-12-18): Se aprueba (a) con alcance limitado. «ACCEPT option (a), restricted to the explicitly identified JVM interruption cases. Preserve applicable lifecycle,… | 2: AC-CELL-030, AC-SUP-011 | — | — | `classic-foundation` |
 | Q-CELL-4 | propuesta | 1: AC-CELL-023 | Bloquea: `validation` de AC-CELL-023 (impl puede avanzar). | Puede avanzar: el resto de CELL. | `classic-cell` |
 | Q-DSP-8 | propuesta | 3: AC-CELL-007.3, AC-CELL-007.4, AC-SUP-015 | — | — | `classic-dispatch` |
 | Q-MBX-17 | propuesta | 1: AC-CELL-030 | — | — | `classic-dispatch` |
@@ -474,11 +481,12 @@
 
 ## P24 MBX-STASH
 
-5 filas; 5 decisiones distintas en sus filas: 3 respondidas, 0 bloqueantes, 2 propuestas.
+5 filas; 6 decisiones distintas en sus filas: 4 respondidas, 0 bloqueantes, 2 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
 | Q-MBX-22 | accepted (2026-12-15): Texto del Owner (copia literal): «Decisiones Owner PR-02a: D1 AUTORIZADA; D2 AUTORIZADA; D3 PENDIENTE. Continuemos con el primer RED autorizado.» Alcance de… | 1: AC-MBX-016 | — | — | `classic-dispatch` |
+| Q-MBX-23 | accepted_with_changes (2026-12-18): Se aprueba con (a) sustituida y (b) vigente. «Q-MBX-23(a) is superseded by Q-MBX-24.» «Preserve Q-MBX-23(b) and its authorized diagnostic policy.» Texto… | 1: AC-MBX-016 | — | — | `classic-dispatch` |
 | Q-MBX-24 | accepted (2026-12-18): Se aprueba (a). «Approve the explicit null-envelope divergence under Q-MBX-24.» «Preserve all original JVM oracle recordings.» «Resume functional Stash… | 2: AC-MBX-016, AC-MBX-017 | — | — | `classic-dispatch` |
 | Q-X-1 | accepted_with_changes (2026-11-18): aceptar (A) (parser HOCON propio). Condición: antes de implementar P07, ampliar el golden con las claves del reference.conf de 2.0.0. | 1: AC-MBX-023 | — | — | `transversal` |
 | Q-MBX-1 | propuesta | 1: AC-MBX-016 | Bloquea la implementación de: AC-MBX-007 y las variantes acotadas de AC-MBX-009/010/011/012 con timeout>0 y AC-MBX-016 (overflow del stash en deque acotado). | Puede avanzar: todas las colas no acotadas, NonBlockingBoundedMailbox (AC-MBX-008) y las acotadas con timeout 0. Requiere decisión del Owner (Q-X-4). | `classic-dispatch` |
@@ -713,11 +721,12 @@
 
 ## P39 TERMINACION
 
-10 filas; 14 decisiones distintas en sus filas: 7 respondidas, 0 bloqueantes, 7 propuestas.
+10 filas; 15 decisiones distintas en sus filas: 8 respondidas, 0 bloqueantes, 7 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
 | Q-CELL-2 | accepted_with_changes (2026-11-28): Registrada por su descripción semántica y no por la letra de una alternativa, por instrucción del Owner: «Registrá la decisión por su descripción semántica… | 1: AC-SYS-005 | — | — | `classic-cell` |
+| Q-SCH-15 | accepted (2026-12-18): Se aprueba (b): la tarea pendiente devuelve ControlFlow y se conserva SCH-RC-02. Se autoriza la excepción acotada al criterio 10 del plan para… | 1: AC-SYS-005 | — | — | `classic-dispatch` |
 | Q-SYS-9 | accepted (2026-12-12): OWNER-SC1T-20261212. Registrada en representación del Owner por su instrucción. Texto del Owner (2026-12-12), completo: «AUTH-SC1T-01: Reproduce the… | 1: AC-SYS-005 | — | — | `classic-system` |
 | Q-X-1 | accepted_with_changes (2026-11-18): aceptar (A) (parser HOCON propio). Condición: antes de implementar P07, ampliar el golden con las claves del reference.conf de 2.0.0. | 1: AC-SYS-022 | — | — | `transversal` |
 | Q-X-2 | accepted_with_changes (2026-11-18): aceptar (A). El error de nombre no registrado es ConfigurationException del crate, como en Pekko. | 1: AC-SYS-021 | — | — | `transversal` |
@@ -836,11 +845,12 @@
 
 ## P46 JAPI-ACTORES
 
-16 filas; 6 decisiones distintas en sus filas: 2 respondidas, 0 bloqueantes, 4 propuestas.
+16 filas; 7 decisiones distintas en sus filas: 3 respondidas, 0 bloqueantes, 4 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
 | Q-SUP-1 | accepted_with_changes (2026-11-27): ACCEPTED, alternativa (d), con condiciones. Mantener Throwable e incorporar clasificación y jerarquía suficiente para reproducir los deciders de Pekko.… | 1: AC-JAPI-005.3 | Bloquea: `impl` de AC-SUP-004/012/017 y, indirectamente, AC-SUP-001/003/008/013/018/021 y AC-CELL-002.2/007.4. | Puede avanzar: la planificación de ciclo de vida sin deciders, AC-SUP-006.x (aritmética) y DW. Decidir junto con Q-X-5. | `classic-cell` |
+| Q-SUP-21 | accepted (2026-12-18): Se aprueba (a). «ACCEPT option (a). JVM-specific isFatal, isNonFatal and sneakyThrow have no place in the native Rust API. Record the affected contract and… | 1: AC-JAPI-005.3 | — | — | `classic-cell` |
 | Q-X-5 | accepted_with_changes (2026-11-18): aceptar (A). Documentar que con panic=abort no hay supervisión de panics. | 2: AC-JAPI-004.4, AC-JAPI-005.3 | — | — | `transversal` |
 | Q-JAPI-1 | propuesta | 13: AC-JAPI-001, AC-JAPI-002, AC-JAPI-003, AC-JAPI-004.2, AC-JAPI-004.3, AC-JAPI-005.1 … (+7) | — | — | `classic-io-ser` |
 | Q-JAPI-2 | propuesta | 5: AC-JAPI-003, AC-JAPI-004.1, AC-JAPI-004.2, AC-JAPI-004.4, AC-JAPI-012 | — | — | `classic-io-ser` |
@@ -1249,4 +1259,4 @@ Una agrupación (estado `group`) no admite respuesta ni impide cerrar. Estas fil
 
 ## Totales
 
-Total de pares unidad–decisión: 692 (385 respondidas, 0 bloqueantes, 307 propuestas).
+Total de pares unidad–decisión: 702 (395 respondidas, 0 bloqueantes, 307 propuestas).

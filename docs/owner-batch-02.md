@@ -492,9 +492,26 @@ Efecto en decisiones previas, sin reinterpretarlas:
 
 | Decisión | Efecto |
 |---|---|
-| Q-MBX-23 (registrada en `34b29082`, aún sin integrar) | (a) sustituida por Q-MBX-24; (b) se conserva. Hoy existe sólo en la rama `slice/mbx-016-stash-core`, preservada en el commit local `8f5b9051`, sin push. Antes de reanudar Stash es obligatorio registrarla en la rama de integración con (a) sustituida y (b) vigente |
+| Q-MBX-23 (registro original en `34b29082`) | Registrada aquí: (a) sustituida por Q-MBX-24; (b), el texto del envelope, vigente |
 | Q-SUP-7 | Sustituida en parte por Q-X-59 y Q-X-61: los constructores y accesores públicos pasan a `Failure`; siguen las invariantes, las cadenas de causas y los tests desde fuera del crate |
 | Q-SUP-1 | Sustituida en parte por Q-X-59 y Q-X-61: `Throwable` y las jerarquías declaradas dejan de ser el modelo de una aplicación; siguen la clasificación y sus directivas |
 | Q-DW-5 | Sustituida en parte por Q-X-59: la carga pasa de `Throwable` a `FailureKind`; siguen los datos `dead` y fallo original |
 | Q-SUP-4, Q-SUP-5, Q-SUP-19; Q-SUP-10 | Siguen propuestas. Las tres primeras sólo conciernen a la vista JVM interna; Q-SUP-10 (conservar el mensaje completo) también al modelo nativo, que conserva sólo su tipo |
 | Q-T-CTX-3, Q-T-SUP-1 | Siguen propuestas; este modelo es un precedente |
+
+## STR-003, segunda parte (2026-12-18): Q-X-63 a Q-X-67, Q-SUP-20, Q-SUP-21, Q-SCH-15, Q-SCH-16 y Q-MBX-23
+
+Instrucción del Owner: «The objective is to eliminate JVM exception semantics from Rakka's native implementation, not to rename Throwable to Failure.» El texto literal de cada respuesta está en su fila de `owner-decisions.tsv`, que escribe el Owner; ninguna autoriza implementación. Inventario: `docs/inventory/native-failure-inventory.tsv`.
+
+- **Q-X-63 (a), Q-X-64 (a):** `Throwable` desaparece del build por defecto y los textos de Pekko los escribe el arnés, sin `__jvm-compat`. El modelo sobre las grabaciones es diagnóstico: la compatibilidad se declara con el replay del runtime en Rust.
+- **Q-X-65 (a):** sin variante para la interrupción, sólo en las 18 grabaciones de abajo.
+- **Q-X-66 (a), Q-X-67 (a):** los nombres Java de once errores de dominio se limpian antes del primer release, sin bloquear M1; 35 slices son una línea base y no un compromiso.
+- **Q-SUP-20 (b):** `Failure::unrecoverable` escala por defecto. Ninguna divergencia; con (a) o (c), `cl-error-through-user`, `gs-default-error-ends` y `gs-stop-error-escalates` dejarían el sistema en marcha. Riesgo alto.
+- **Q-SUP-21 (a):** `isFatal`, `isNonFatal` y `sneakyThrow` no tienen forma nativa; AC-JAPI-005.3 conserva sus 78 veredictos.
+- **Q-SCH-15 (b):** conserva `SCH-RC-02`: una tarea ejecutada de tres, ningún error informado y la terminación falla con la causa. Con (a) serían tres, tres y terminación normal. Excepción acotada al criterio 10 del plan: `CloseError::Stopped` no tiene productor hasta S-B1. Riesgo medio.
+- **Q-SCH-16 (a):** se elimina la lista de clases fatales, sin productor ni grabación. Sólo condiciona NF-13. Riesgo bajo.
+- **Q-MBX-23:** (a) sustituida por Q-MBX-24; (b) vigente.
+
+Q-X-65, texto: en `ie-receive-restart`, `ie-receive-resume`, `ie-receive-twice`, `ie-no-message`, `ie-subclass`, `ie-child-suspended`, `ie-escalated`, `ie-decider`, `ie-pre-restart`, `ie-post-restart`, `ie-post-stop`, `ie-constructor-stop`, `ie-ctor-actor`, `ie-prestart-actor`, `ie-prestart-stop` y `mb-0042` la interrupción sólo cambia nombres o frases, y se conservan directivas, orden, suspensión y limpieza. No aplicables: `ie-create-restart` e `ie-create-resume`, donde una creación interrumpida no se repite; sin interrupción Pekko la repite (`cf-prestart-restart-ok`).
+
+Ninguna de estas decisiones bloquea NF-1 ni NF-2. Q-MBX-17 debe responderse antes de NF-15.
