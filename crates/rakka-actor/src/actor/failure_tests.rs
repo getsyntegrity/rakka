@@ -129,3 +129,61 @@ fn a_failure_is_one_word_and_shareable() {
     let word = size_of::<usize>();
     assert_eq!([size_of::<Failure>(), size_of::<Result<(), Failure>>(), size_of::<Option<Failure>>()], [word; 3]);
 }
+
+const CHILD: &str = "RAKKA_FAILURE_CHAIN";
+const LINKS: usize = 100_000;
+
+/// A stack overflow aborts the process, so the scenario runs on a 128 KiB stack in a child: this test binary again.
+fn in_a_child_on_a_small_stack(test: &str, scenario: fn()) {
+    if std::env::var_os(CHILD).is_none() {
+        let output = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", test])
+            .env(CHILD, "1")
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{}: {}", output.status, String::from_utf8_lossy(&output.stderr));
+        return assert!(String::from_utf8_lossy(&output.stdout).contains("1 passed"));
+    }
+    std::thread::Builder::new().stack_size(128 << 10).spawn(scenario).unwrap().join().unwrap();
+}
+
+/// `LINKS` initializations, each caused by the next (`by_original`: each one the original failure of the next).
+fn initialization_chain(by_original: bool) -> Failure {
+    let actor = named("chain");
+    let mut chain = Failure::with(FailureKind::Killed, None);
+    for _ in 1..LINKS {
+        let (phase, cause) = match by_original {
+            true => (InitializationPhase::PreRestart { original: chain, message: None }, Failure::from(Boom("leaf"))),
+            false => (InitializationPhase::Creation, chain),
+        };
+        chain = Failure::with(FailureKind::Initialization { actor: actor.clone(), phase, cause }, None);
+    }
+    chain
+}
+
+#[test]
+fn a_very_long_chain_of_initialization_causes_is_dropped() {
+    in_a_child_on_a_small_stack("actor::failure::failure_tests::a_very_long_chain_of_initialization_causes_is_dropped", || {
+        drop(initialization_chain(false));
+    });
+}
+
+#[test]
+fn a_very_long_chain_of_original_failures_is_dropped() {
+    in_a_child_on_a_small_stack("actor::failure::failure_tests::a_very_long_chain_of_original_failures_is_dropped", || {
+        drop(initialization_chain(true));
+    });
+}
+
+#[test]
+fn a_very_long_chain_of_causes_is_shown_and_walked_without_a_frame_per_link() {
+    in_a_child_on_a_small_stack("actor::failure::failure_tests::a_very_long_chain_of_causes_is_shown_and_walked_without_a_frame_per_link", || {
+        let chain = initialization_chain(false);
+        assert!(chain.to_string().ends_with("failed in creation") && format!("{chain:?}").len() < 200);
+        let (mut walked, mut link) = (0, chain.as_error() as &dyn std::error::Error);
+        while let Some(cause) = link.source() {
+            (walked, link) = (walked + 1, cause);
+        }
+        assert_eq!(walked, LINKS - 1);
+    });
+}
