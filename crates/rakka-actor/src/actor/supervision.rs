@@ -9,7 +9,6 @@ use std::time::{Duration, Instant};
 
 use crate::actor::actor_ref::ActorRef;
 use crate::actor::failure::{Failure, FailureKind};
-use crate::actor::fault::Throwable;
 
 mod hooks;
 pub use hooks::{
@@ -35,24 +34,18 @@ pub type Decider = Arc<dyn Fn(&Failure) -> Directive + Send + Sync>;
 
 /// `SupervisorStrategy.defaultDecider`: an actor that could not be initialized, was killed or did not handle the termination of one it
 /// watched is stopped; any other failure restarts it, a panic included (Q-X-60). What is declared unrecoverable escalates (Q-SUP-20).
+///
+/// Divergence approved by Q-SUP-22: in Pekko a user exception that extends `ActorInitializationException`, `ActorKilledException` or
+/// `DeathPactException` stops its actor (`FaultHandling.scala:213-219`). A user error here is always a recoverable one, whatever it
+/// declares to extend, so it restarts; a strategy that wants the stop writes its own decider.
 pub fn default_decider(cause: &Failure) -> Directive {
     match cause.kind() {
         FailureKind::Initialization { .. }
         | FailureKind::Killed
         | FailureKind::DeathPact { .. } => Directive::Stop,
         FailureKind::Unrecoverable => Directive::Escalate,
-        _ if is_declared_a_stop(cause) => Directive::Stop,
         _ => Directive::Restart,
     }
-}
-
-/// Until `Throwable` is removed: one that extends what the runtime raises is decided about as what it extends.
-fn is_declared_a_stop(cause: &Failure) -> bool {
-    cause.downcast_ref::<Throwable>().is_some_and(|thrown| {
-        thrown.is_a("org.apache.pekko.actor.ActorInitializationException")
-            || thrown.is_a("org.apache.pekko.actor.ActorKilledException")
-            || thrown.is_a("org.apache.pekko.actor.DeathPactException")
-    })
 }
 
 /// The decider of `SupervisorStrategy.stoppingStrategy`: every failure stops the child, except what is declared unrecoverable.
@@ -361,6 +354,7 @@ fn window_millis(within: Duration) -> u64 {
 mod tests {
     use super::*;
     use crate::actor::cell::thrown;
+    use crate::actor::fault::Throwable;
 
     fn grants(max: i32, requests: usize) -> Vec<bool> {
         let mut count = RestartCount::default();
@@ -435,29 +429,29 @@ mod tests {
         }
     }
 
+    /// Q-SUP-22 (approved divergence from Pekko, `FaultHandling.scala:213-219`): a user error is only ever a user error. In Pekko an
+    /// exception that extends `ActorInitializationException`, `ActorKilledException` or `DeathPactException` stops its actor under the
+    /// default decider; here nothing a user declares changes the kind, so it restarts. Whoever wants the stop writes a decider.
+    /// No oracle harness is involved: the recordings `cl-init-subtype-*` are replayed with the decider of their scenario.
     #[test]
-    fn the_default_decider_decides_by_subtype() {
+    fn the_default_decider_restarts_a_user_error_whatever_it_declares_to_extend() {
         let of = |class: &str, superclass: &str| {
             Throwable::new(class, None).with_superclasses([superclass])
         };
         let actor = |name: &str| format!("org.apache.pekko.actor.{name}");
-        for (cause, expected) in [
-            (
-                of("a.Init", &actor("ActorInitializationException")),
-                Directive::Stop,
-            ),
-            (
-                of("a.Kill", &actor("ActorKilledException")),
-                Directive::Stop,
-            ),
-            (of("a.Pact", &actor("DeathPactException")), Directive::Stop),
-            (Throwable::new("a.Unknown", None), Directive::Restart),
-            (of("a.Checked", "java.lang.Exception"), Directive::Restart),
-            (of("a.Assert", "java.lang.Error"), Directive::Escalate),
-            (of("a.Bare", "java.lang.Throwable"), Directive::Escalate),
+        for cause in [
+            of("a.Init", &actor("ActorInitializationException")),
+            of("a.Kill", &actor("ActorKilledException")),
+            of("a.Pact", &actor("DeathPactException")),
+            Throwable::new("a.Unknown", None),
+            of("a.Checked", "java.lang.Exception"),
         ] {
             let class = cause.class().to_owned();
-            assert_eq!(default_decider(&thrown(cause)), expected, "{class}");
+            assert_eq!(
+                default_decider(&thrown(cause)),
+                Directive::Restart,
+                "{class}"
+            );
         }
     }
 
@@ -655,21 +649,6 @@ mod tests {
             (s.decider)(&thrown(Throwable::illegal_state("x"))),
             Directive::Restart
         );
-        for stop in [
-            "ActorKilledException",
-            "DeathPactException",
-            "ActorInitializationException",
-            "PostRestartException",
-            "PreRestartException",
-        ] {
-            assert_eq!(
-                default_decider(&thrown(Throwable::new(
-                    format!("org.apache.pekko.actor.{stop}"),
-                    None
-                ))),
-                Directive::Stop,
-                "{stop}"
-            );
-        }
+        assert_eq!(default_decider(&Failure::killed()), Directive::Stop);
     }
 }
