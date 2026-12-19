@@ -40,7 +40,7 @@ A producer is a place in production code that builds the variant; the condition 
 | | `RestartNotSuspended` | `actor/cell.rs:1277` | a restart is requested for an actor whose mailbox was not suspended first (`restartChild` without `suspendNonRecursive`) |
 | | `CreationForAnotherFailure` | `actor/cell.rs:1358` | an actor is created again for a failure that is not its own |
 | | `DispatcherCorrupted` | `actor/cell.rs:2051` | the inhabitant count of a dispatcher goes below zero: an actor was unregistered that was never registered |
-| `TerminationError` | `GuardianFailed` | `actor/system.rs:489`, reached only if the system's own walker is stopped by hand: a failed root guardian leaves `when_terminated` pending, as Pekko does (`ActorRefProvider.scala:462-490`; test `a_failed_root_guardian_leaves_when_terminated_pending`) | **no live producer** (Q-SYS-12) |
+| `TerminationError` | `GuardianFailed` | `BubbleWalker::stop` in `actor/system.rs`, reached only if the system's own walker is stopped by hand: a failed root guardian leaves `when_terminated` pending, as Pekko does (`ActorRefProvider.scala:462-490`; test `a_failed_root_guardian_leaves_when_terminated_pending`) | **no live producer** (Q-SYS-12) |
 | | `SchedulerStopped` | `actor/termination.rs:123` | the one consequence of `CloseError::Stopped`, so it has no live producer until S-B1 either (Q-SYS-12) |
 | `CloseError` | `TimedOut` | `actor/scheduler.rs:528` | `close()` does not finish within `shutdown-timeout` |
 | | `Stopped` | `actor/scheduler.rs:551` | a pending task returned `Break(cause)`. **Exception named by Q-SCH-15 (b)**: no task of production returns `Break` yet (`grep -rn 'ControlFlow::Break' crates/rakka-actor/src` finds only the three places that consume it), until S-B1 |

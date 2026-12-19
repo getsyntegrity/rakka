@@ -8,7 +8,7 @@ Categories:
 
 - A. Code of the user becomes a `Failure`: a callback, factory, hook or task of the user panics; the panic is the failure of the actor, or is reported.
 - B. Code of the user outside an actor, or a task of the system: a task or callback panics on a thread of the system; it is reported, or dropped for a task of the pool as before the migration, and the next one runs.
-- C. Queue, executor or subscriber of the user in a send or a turn: what it throws is contained and the turn goes on; it is reported where the runtime has a report for it (`system_dispatch`, `enqueue_user`, `run_mailbox`), and only dropped by the guards of `scheduler.rs:228`, `event/mod.rs:315`, `cell.rs:1188` and `cell.rs:1539` (Q-MBX-17 (a)).
+- C. Queue, executor or subscriber of the user in a send or a turn: what it throws is contained and the turn goes on; it is reported where the runtime has a report for it (`system_dispatch`, `enqueue_user`, `run_mailbox`, `restart_survivor`), and only dropped by the guards of `scheduler.rs:228`, `event/mod.rs:315`, `cell.rs:1188` and `cell.rs:1539`, as before the migration. Q-MBX-17 (a) is about the failures of the user's queue and says nothing of those four guards.
 - D. Ordered teardown: each step of a termination runs even if the one before it panicked; at the end the panic of the step that ran last is raised again, as nested `finally` blocks do.
 - E. Drop of a value of the user: a `Drop` that panics does not cut a transition short and does not abort the process.
 - F. Restore and raise again: the state is put back, then the panic goes on.

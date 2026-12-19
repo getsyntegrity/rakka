@@ -549,7 +549,7 @@ Auditoría completa en `docs/evidence/slices/str-003-oracle-audit.md`. El replay
 |---|---|---|---|
 | Q-SCH-18 — Comparación de `SCH-TR-09` | (a) | Una comparación del oráculo sin contraparte nativa se omite y se nombra | Bajo |
 | Q-SCH-19 — Clase, causa e identidad de lo que lanza una tarea del oráculo | (a) | Once comparaciones de goldens se escriben con `RuntimeException`, sin cadena de causas y sin identidad | Bajo |
-| Q-SYS-12 — Variantes de `TerminationError` sin productor | (b) | Se quita `GuardianFailed`, para el que no hay productor previsto; `SchedulerStopped` sigue bajo la excepción de `CloseError::Stopped` hasta S-B1. (a) las mantiene a ambas, con una excepción sin fin para `GuardianFailed` | Bajo |
+| Q-SYS-12 — Variantes de `TerminationError` sin productor | (b) | Se quita `GuardianFailed`, para el que no hay productor previsto; `SchedulerStopped` sigue bajo la excepción de `CloseError::Stopped` hasta S-B1. (a) las mantiene a ambas, con una excepción sin fin para `GuardianFailed`. (b) enmienda Q-SYS-11 (a), cambia `BubbleWalker::stop` y dos tests | Bajo |
 | Q-SUP-23 — `RuntimeError::CellNotMade(Failure)` y el criterio 4 | (a) | Se acepta una causa de tipo `Failure` dentro de un error del runtime y se amplía la redacción del criterio | Bajo |
 
 Para informar, sin pregunta nueva: el texto de Q-MBX-17 decía que todo panic se contiene y se informa. El panic de una tarea del pool se contiene y se descarta, como antes de la migración (`dispatch/dispatcher.rs:217`); la opción (a) no lo cambia.
