@@ -553,3 +553,50 @@ Auditoría completa en `docs/evidence/slices/str-003-oracle-audit.md`. El replay
 | Q-SUP-23 — `RuntimeError::CellNotMade(Failure)` y el criterio 4 | (a) | Se acepta una causa de tipo `Failure` dentro de un error del runtime y se amplía la redacción del criterio | Bajo |
 
 Para informar, sin pregunta nueva: el texto de Q-MBX-17 decía que todo panic se contiene y se informa. El panic de una tarea del pool se contiene y se descarta, como antes de la migración (`dispatch/dispatcher.rs:217`); la opción (a) no lo cambia.
+
+## RAT-01 (2026-12-19): Q-X-71 a Q-X-76, ratificación estratégica del Owner tras AUD-01R
+
+Línea base auditada: `6c8d93bdaa378b96ef2c5eeac9de14d762d8a888` (AUD-01R: APPROVED_WITH_FINDINGS). Las filas de `owner-decisions.tsv` las escribe el Owner; hasta entonces las seis decisiones quedan propuestas en el registro. Identificadores sobre el máximo (Q-X-70) de `docs/decisions/register.tsv`. Las decisiones no seleccionadas quedan pendientes: no se infiere ninguna otra autorización.
+
+Texto literal del Owner:
+
+> Como Owner, ratifico exclusivamente las siguientes decisiones:
+>
+> - M1 será Syntegrity Platform Ready, incluyendo runtime distribuido.
+> - Designar cf7c621e como M0 Certified Baseline.
+> - Mantener los contratos como fuente de verdad técnica y GitHub como gestor operativo.
+> - Autorizar el cierre del issue #283 con evidencia.
+> - Resolver las ocho divergencias en un Owner batch independiente.
+> - Autorizar AUD-02 con el alcance distribuido y sin implementación.
+>
+> Las decisiones no seleccionadas quedan pendientes.
+
+| Decisión | Ratifica | Sustituye o modifica (sólo lo que contradice) |
+|---|---|---|
+| Q-X-71 | M1 Syntegrity Platform Ready, con runtime distribuido | La definición de M1 de Q-X-36 y la cláusula de Q-X-39 que deja la distribución fuera de M1. Conserva Q-X-37 (Typed obligatorio), Q-X-38, Q-X-11 y Q-X-8 |
+| Q-X-72 | M0 Certified Baseline = `cf7c621ef3778d8b95c873fc78fa0736fd1c054f` | Aplica Q-X-41; no la modifica |
+| Q-X-73 | Contratos y registros como fuente técnica; GitHub como gestor operativo | Ninguna |
+| Q-X-74 | Cierre de #283 con evidencia (hecho el 2026-12-19, verificado: CLOSED, COMPLETED) | Ninguna |
+| Q-X-75 | Las ocho divergencias se resuelven en un lote del Owner independiente | Ninguna; ninguna de las ocho cambia de estado |
+| Q-X-76 | AUD-02, sólo investigación | Ninguna |
+
+Lo que Q-X-71 no hace: no fija el cierre de dependencias, los módulos, el orden, los hitos intermedios ni los criterios de aceptación (los determinan AUD-02, AUD-02R, AUD-03, AUD-04 y AUD-05); no declara obligatorio ningún módulo distribuido de Pekko; no redefine M2, M3 ni M4 (queda por conciliar la cláusula de distribución de M2, la fila SCALE de la correspondencia histórica y el solapamiento de M1 con M3 y M4); no modifica D-PR-11 ni aprueba Durable State; no responde D-PR-5, D-PR-7, D-PR-9, D-PR-10, Q-X-57 ni ADX-001. R-020 queda atendido por esta decisión, sujeto a la integración documental.
+
+Lo que Q-X-72 no hace: la certificación pertenece al SHA `cf7c621e` y no se transfiere a `6c8d93bd` aunque tengan el mismo árbol (`19000202a1aebd92b0f6e18da3f5de467b658281`, Q-X-41). Cuatro mutantes incrementales no certifican toda la refactorización STR-003. No se declaran cumplidos otros criterios de M0. R-034 queda atendido, sujeto a la integración documental.
+
+Lo que Q-X-73 no hace: no crea hitos, épicas, etiquetas ni issues; la conciliación operativa (R-007) es de STR-006 tras la investigación y la planificación. Un PR mergeado o un issue cerrado no completan un contrato.
+
+Q-X-75 pendientes para el lote independiente (estado actual intacto, sin recomendación del auditor como autorización): Q-EVT-9, Q-MBX-20, Q-CELL-12, Q-SCH-5, Q-SUP-10, Q-SUP-14, Q-SER-8 y Q-SUP-5. R-021 sigue abierto. El lote debe aportar el comportamiento real de Pekko y de Rakka, evidencia de fuente y de tests, alternativas, implicaciones de compatibilidad, recomendación y la decisión explícita del Owner.
+
+Q-X-76 excluye: implementación en Rust, ratificación de arquitectura, elección de base de datos o de transporte, ratificación de Tokio, selección o fijación de upstreams externos, identificadores permanentes de contrato, alcance final de hitos y creación de backlog en GitHub. Las áreas a investigar no son alcance ratificado.
+
+Filas para `docs/decisions/owner-decisions.tsv` (columnas `id`, `status`, `decided_on`, `decided_by`, `decision`, separadas por tabulador):
+
+```text
+Q-X-71	accepted	2026-12-19	Owner (instrucción en la sesión)	Se ratifica (a). M1 será Syntegrity Platform Ready, incluyendo runtime distribuido. El alcance, el cierre de dependencias y los criterios se determinan en AUD-02 a AUD-05; no se redefinen M2, M3 ni M4. Texto literal en docs/owner-batch-02.md, sección RAT-01.
+Q-X-72	accepted	2026-12-19	Owner (instrucción en la sesión)	Se ratifica (a). cf7c621ef3778d8b95c873fc78fa0736fd1c054f es el M0 Certified Baseline; la certificación no se transfiere a 6c8d93bd (Q-X-41). Texto literal en docs/owner-batch-02.md, sección RAT-01.
+Q-X-73	accepted	2026-12-19	Owner (instrucción en la sesión)	Se ratifica (a). Los contratos son la fuente de verdad técnica y GitHub el gestor operativo. Texto literal en docs/owner-batch-02.md, sección RAT-01.
+Q-X-74	accepted	2026-12-19	Owner (instrucción en la sesión)	Se ratifica (a). Cierre del issue #283 con evidencia; sólo #283. Texto literal en docs/owner-batch-02.md, sección RAT-01.
+Q-X-75	accepted	2026-12-19	Owner (instrucción en la sesión)	Se ratifica (a). Las ocho divergencias se resuelven en un Owner batch independiente; ninguna cambia de estado. Texto literal en docs/owner-batch-02.md, sección RAT-01.
+Q-X-76	accepted	2026-12-19	Owner (instrucción en la sesión)	Se ratifica (a). AUD-02 con alcance distribuido, sólo investigación y sin implementación. Texto literal en docs/owner-batch-02.md, sección RAT-01.
+```
