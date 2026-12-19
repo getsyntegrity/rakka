@@ -333,7 +333,8 @@ fn the_panic_of(attempt: std::thread::Result<()>) -> String {
 }
 
 /// `finishTerminate` (`FaultHandling.scala:196-220`) is a chain of `finally`: the parent, the watchers and the watched actors
-/// are each told whatever the step before threw, the dispatcher lets the cell go, and the first thing thrown reaches the caller.
+/// are each told whatever the step before threw, the dispatcher lets the cell go, and the last thing thrown reaches the caller, as
+/// in nested `finally` blocks (`a.and(b)` of `finish_terminate` keeps the error of the step that ran last).
 #[test]
 fn a_parent_that_panics_when_told_does_not_keep_the_watchers_and_the_dispatcher_from_the_rest() {
     let system = system("dw-finish-parent");
@@ -426,7 +427,10 @@ fn a_finish_terminate_that_panics_in_an_emergency_stop_still_clears_what_the_cel
     let system = system("dw-emergency-finish");
     let (parent, parent_ref) = watcher("parent");
     parent.throws.store(true, Ordering::SeqCst);
+    let (_, child_ref) = faulty("child");
     let (cell, before) = registered_cell(&system.0, parent_ref);
+    cell.init_child("child", child_ref);
+    assert_eq!(cell.children.lock().unwrap().children().len(), 1);
 
     let stopped = catch_unwind(AssertUnwindSafe(|| {
         cell.emergency_stop(
@@ -438,6 +442,29 @@ fn a_finish_terminate_that_panics_in_an_emergency_stop_still_clears_what_the_cel
     assert_eq!(the_panic_of(stopped), "send");
     assert_eq!(cell.dispatcher().inhabitants(), before - 1);
     assert!(cell.children.lock().unwrap().children().is_empty());
+}
+
+/// Two steps panic: the parent when told, and a watched actor when it is told `Unwatch`, which runs last. As in nested `finally`
+/// blocks, what the last step threw is what reaches the caller, and the earlier panic is dropped.
+#[test]
+fn when_two_steps_of_finish_terminate_panic_the_last_one_reaches_the_caller() {
+    let system = system("dw-finish-two");
+    let (parent, parent_ref) = watcher("parent");
+    parent.throws.store(true, Ordering::SeqCst);
+    let (watched, watched_ref) = faulty("watched");
+    watched.panics_on_unwatch.store(true, Ordering::SeqCst);
+    let (cell, before) = registered_cell(&system.0, parent_ref);
+    cell.watch(&watched_ref, None).unwrap();
+
+    let finished = catch_unwind(AssertUnwindSafe(|| cell.finish_terminate()));
+
+    assert_eq!(the_panic_of(finished), "unwatch");
+    assert_eq!(
+        parent.notified.lock().unwrap().len(),
+        1,
+        "the parent was told"
+    );
+    assert_eq!(cell.dispatcher().inhabitants(), before - 1);
 }
 
 /// `ActorCell.publish` (`ActorCell.scala:747-750`) swallows what a subscriber throws; so does the report of a dispatch failure.

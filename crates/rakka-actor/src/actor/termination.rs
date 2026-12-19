@@ -72,7 +72,7 @@ impl TerminationCallbacks {
     }
 
     /// The provider terminated with `outcome`: the callbacks run one after another on the default dispatcher, then the
-    /// scheduler stops and `whenTerminated` gets `outcome`, unless stopping it is interrupted. Only the first call does
+    /// scheduler stops and `whenTerminated` gets `outcome`, unless a task ends the closing of the scheduler (`CloseError::Stopped`). Only the first call does
     /// anything.
     pub(crate) fn provider_terminated(self: &Arc<Self>, outcome: Outcome) {
         let registered = self
@@ -149,7 +149,8 @@ mod tests {
         system.terminate().wait(WAIT).unwrap().unwrap();
     }
 
-    /// The expected event is what Pekko 2.0.0 prints for case `callbacks-failing` (`andThen` reports to the dispatcher).
+    /// The expected event is what Pekko 2.0.0 prints for case `callbacks-failing` (`andThen` reports to the dispatcher), except the class of
+    /// the cause: the callback of the case throws an `IllegalStateException`, and a callback here can only panic (Q-SCH-19).
     #[test]
     fn a_failing_callback_is_reported_and_the_others_still_run() {
         let system = ActorSystem::create("callbacks-failing").unwrap();

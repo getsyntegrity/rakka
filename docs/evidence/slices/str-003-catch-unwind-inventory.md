@@ -7,9 +7,9 @@ Every site continues, reports or contains a real panic: none turns a returned er
 Categories:
 
 - A. Code of the user becomes a `Failure`: a callback, factory, hook or task of the user panics; the panic is the failure of the actor, or is reported.
-- B. Code of the user outside an actor: a task, callback or subscriber panics on a thread of the system; it is reported and the next one runs.
+- B. Code of the user outside an actor, or a task of the system: a task or callback panics on a thread of the system; it is reported, or dropped for a task of the pool (Q-MBX-17 (a)), and the next one runs.
 - C. Queue, executor or subscriber of the user in a send or a turn: what it throws is contained and reported (Q-MBX-17 (a)); the turn goes on.
-- D. Ordered teardown: each step of a termination runs even if the one before it panicked; the first panic is raised again at the end.
+- D. Ordered teardown: each step of a termination runs even if the one before it panicked; at the end the panic of the step that ran last is raised again, as nested `finally` blocks do.
 - E. Drop of a value of the user: a `Drop` that panics does not cut a transition short and does not abort the process.
 - F. Restore and raise again: the state is put back, then the panic goes on.
 
@@ -19,15 +19,18 @@ Retrospective evidence, taken after the code was written; it is not a RED log. A
 replaced `catch_unwind` with a function that records the call site (`#[track_caller]`) whenever the closure ended in a panic. The whole
 `cargo test -p rakka-actor` ran with it, then the test binaries that reach the sites ran again with `--test-threads=1 --nocapture`, so each
 record is attributed to the test that was running. A site is listed only if a test made its closure panic. Seven sites had none: the tests
-named `a_*` in `actor/death_notification_tests.rs` below were added for them (they pass on the unchanged production code, which they
-characterize), and the same build recorded each of the seven.
+marked (new) in `actor/death_notification_tests.rs` below were added for them (they pass on the unchanged production code, which they
+characterize), and the same build recorded each of the seven. After review C4, one more test fixes which panic reaches the caller when
+two steps of `finish_terminate` panic (`when_two_steps_of_finish_terminate_panic_the_last_one_reaches_the_caller`, killed by the mutant
+that reverses the order), and the test of the emergency stop with a panicking `finish_terminate` now holds a child, so that its check of
+the cleared children can fail (killed by the mutant that does not clear them).
 
 ## Sites
 
 | Category | Site (function, line) | Test that panics there |
 |---|---|---|
 | F | `util/switch.rs` `transcend` `:102`, `resume_unwind` `:104` | `util::switch::tests::revert_when_exception` |
-| C | `dispatch/dispatcher.rs` `start_spawning` `:217` | `classic_dispatcher_threads_lost::losing_every_dispatcher_thread_drops_the_queued_work_and_refuses_more` |
+| B | `dispatch/dispatcher.rs` `start_spawning` `:217` | `classic_dispatcher_threads_lost::losing_every_dispatcher_thread_drops_the_queued_work_and_refuses_more` |
 | E | `actor/cell.rs` `drop_guarded` `:118` | `classic_current_message::a_failed_message_whose_drop_panics_does_not_wedge_the_actor` |
 | A | `actor/cell.rs` `created_for` `:143` | `classic_exception_actor::a_creation_failure_names_the_actor_that_could_not_be_made` |
 | A | `actor/cell.rs` `install_actor` (`class_name`) `:551` | `classic_class_name_panic::an_actor_whose_class_name_panics_works_and_is_reported_by_its_type` |
@@ -56,12 +59,12 @@ characterize), and the same build recorded each of the seven.
 | E | `actor/watching.rs` `drop` `:100` | `classic_watch_with::a_termination_message_whose_drop_panics_does_not_wedge_the_watcher` |
 | B | `actor/execution_context.rs` `execute` `:34` | `classic_actor_context::a_task_of_a_dispatcher_that_fails_does_not_take_the_thread_with_it` |
 | B | `actor/scheduler.rs` `execute`, task `:206` | `scheduler_tests::a_due_internal_task_runs_on_the_timer_thread_and_reports_its_own_failure` |
-| E | `actor/scheduler.rs` `execute`, send `:228` | `scheduler_tests::a_send_that_panics_ends_the_repetition` |
+| C | `actor/scheduler.rs` `execute`, send `:228` | `scheduler_tests::a_send_that_panics_ends_the_repetition` |
 | B | `actor/scheduler.rs` `start`, timer thread `:327` | `scheduler_tests::a_failure_before_any_close_leaves_the_scheduler_as_in_pekko` |
 | B | `actor/scheduler.rs` `start`, its report `:332` | `scheduler_tests::a_fatal_failure_of_a_subscriber_leaves_close_waiting_until_it_times_out` |
 | B | `actor/scheduler.rs` `close`, pending task `:547` | `scheduler_tests::a_panic_on_close_is_reported_whatever_it_is_called_and_the_next_tasks_run` |
 | E | `actor/failure.rs` `drop` `:289` | `failure_tests::a_drop_whose_panic_payload_panics_too_does_not_keep_later_failures_of_the_thread` |
-| E | `event/mod.rs` `report_dispatch_failure` `:315` | `death_notification_tests::a_subscriber_that_panics_does_not_stop_the_report_of_a_dispatch_failure` (new) |
+| C | `event/mod.rs` `report_dispatch_failure` `:315` | `death_notification_tests::a_subscriber_that_panics_does_not_stop_the_report_of_a_dispatch_failure` (new) |
 
 Tests without a crate prefix are in `crates/rakka-actor/src/actor/` (integration tests of `crates/rakka-actor/tests/` carry their file name). `rakka_actor::actor::cell::` is left out of the names above to keep the table readable.
 

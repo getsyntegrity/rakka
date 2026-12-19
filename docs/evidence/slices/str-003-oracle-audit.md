@@ -28,12 +28,17 @@ section Access to the JVM view: tests that compare internal scenarios with the o
 | `SCH-TR-02`, `-05`, `-06`, `-07`, `-08`, `-10` (`recovery_golden`) | the task `K1` throws `IllegalStateException: killer-1`, cause `RuntimeException: root-1`, and the same object is the published cause | the hook that kills the timer thread can only panic | `cause=java.lang.IllegalStateException: killer-1 causeOfCause=java.lang.RuntimeException: root-1 sameInstance=true` becomes `cause=java.lang.RuntimeException: killer-1 causeOfCause=none sameInstance=false` |
 | `MBX-RS-01` (`restart_send_tests.rs`) | the executor throws `IllegalStateException` | the executor is a closure that returns nothing; it can only panic | `java.lang.IllegalStateException` becomes `java.lang.RuntimeException` in the expected line |
 | `MBX-SU-01`, `MBX-SU-02` (`suspension_oracle_tests.rs`) | `supervisorStrategy` throws `IllegalStateException` | `supervisor_strategy()` returns a value, not a `Result`; it can only panic | the same replacement |
+| `callbacks-failing` (`termination.rs`, `a_failing_callback_is_reported_and_the_others_still_run`) | a termination callback throws `IllegalStateException: callback failed` | a callback can only panic | the expected class `java.lang.IllegalStateException` becomes `java.lang.RuntimeException`; the test comment says so (found by review C4) |
 | `MBX-IF-*` (`init_failure_tests.rs`) | Pekko's sentence for a failed creation, "Recreate ... after ..." | the event holds the activity and the failure as data (ADR-0002, error events) | the test writes the sentence from the data, `Restart` to `Recreate` |
 | `SCH-RC-02` (`chain`) | `whenTerminated` fails with a chain of causes, the first link added by `CompletableFuture.get` | `TerminationError` and its `source()` | the chain is rebuilt from the sources; the first link was already excluded before this branch |
 
 All of them are in the code under test: the event is published, the actor or the timer thread fails, the order and the counts are the
 same, and the line still has to be equal to the golden after the replacement. What changes is the class name of a thing the test throws, a
 cause chain that a Rust panic payload cannot carry, and the identity of that payload.
+
+Eleven comparisons carry such a replacement: `SCH-RC-03`; `SCH-TR-02`, `-05`, `-06`, `-07`, `-08`, `-10`; `MBX-RS-01`; `MBX-SU-01`, `-02`; `callbacks-failing`.
+
+Two effects of the replacements make some assertions weaker, and Q-SCH-17 and Q-SCH-19 are what authorize them. In `scheduler_tests.rs`, `errors_line` always writes `causeOfCause=none sameInstance=false` and `recovery_golden` puts the same text in the golden, so those two fields can no longer fail; `forSchedulerException=0` cannot fail either, because no task raises that exception now; and the lines that compare a literal with the golden (the wrapper of `whenTerminated`, `:1640`, `:1705-1708`) prove nothing about the runtime. They are kept because they are what the oracle recorded, not as evidence of behavior.
 
 Two points for the Owner to see even though ADR-0002 covers the class: the cause chain and the identity of the object (`causeOfCause`,
 `sameInstance`) are not named by the ADR, which speaks of the class and the message of a panic. They are asked in Q-SCH-19 below, so that
@@ -57,15 +62,22 @@ the replacement does not rest on an inference.
 
 `SCH-TR-09`, the oracle-only case "a subscriber whose queue is interrupted taking the timer failure does not change the hand-over", had a native
 comparison at the base (`compare_with_a_failing_queue("SCH-TR-09", interruption())`). It has none now: nothing is interrupted natively. Its
-golden is the line of `SCH-TR-08` with the other exception type; what it shows, that the hand-over does not change when a queue fails while
+golden is the line of `SCH-TR-08` with the other exception type, and the sentence of the event differs too (`interrupted during message send`
+against `swallowing exception during message send`, `cases/oracle-only/scheduler.golden`, lines 16 and 17); what it shows, that the hand-over does not change when a queue fails while
 taking the timer failure, is what `SCH-TR-08` compares. Q-X-65 removed exactly two replay cases and kept the other 16 interruption cases
 applicable; it does not name oracle-only ids. The omission is therefore not authorized by the text, and it is asked in Q-SCH-18.
 
+## Latent, with no producer
+
+A `Break` of a due task outside `close()` is reported as the failure of that task (`actor/scheduler.rs:208`), where Pekko only sets the interrupt
+flag of the thread (`LightArrayRevolverScheduler.scala:410`). Q-SCH-15 covers the closing only, and no task of production returns `Break`; the
+ADR says it is settled before S-B1 (review C3, MINOR 2).
+
 ## Decision batch submitted
 
-Two proposed decisions, in `docs/owner-batch-02.md` and `docs/inventory/contracts/classic-dispatch.decisions.tsv` (the file of Q-SCH-17), none answered here:
+Four proposed decisions, in `docs/owner-batch-02.md` and `docs/inventory/contracts/classic-dispatch.decisions.tsv` (the file of Q-SCH-17), none answered here (Q-SCH-18 and Q-SCH-19 are about the oracle; Q-SUP-23 and Q-SYS-12 come from review C4 and are described in `str-003-acceptance.md`):
 
 - Q-SCH-18: what to do with the comparison of `SCH-TR-09`. Recommended (a): it has no native counterpart, as Q-X-65 decided for the two creation
   cases; the id stays in `cases/oracle-ids/scheduler.txt` and in the golden, and the test names the omission.
-- Q-SCH-19: whether the replacements of the table above, in particular the loss of the cause chain and of the identity, are accepted as
-  representation. Recommended (a).
+- Q-SCH-19: whether the replacements of the table above, in particular the loss of the cause chain and of the identity, which also turns two
+  compared fields into constants, are accepted as representation. Recommended (a).

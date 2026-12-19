@@ -113,10 +113,10 @@ B1 to B6 are built on `slice/str-003-native-failure`. C1 and C2 were approved by
 | `ExecutionContext` and executor refusal | `RejectedExecution`, `ActorError::Rejected` | B5, NF-12 |
 | Termination | `TerminationError`, `AlreadyTerminated` | B5, NF-11 |
 | Scheduler: tasks, `close()`, timer thread | `ControlFlow<Failure>`, `CloseError` | B5, NF-13, NF-14 |
-| Dispatcher | contained and reported; `RuntimeError::DispatcherCorrupted` | B5, NF-15 (no production change) |
+| Dispatcher | a pool task is contained and dropped, a user queue is contained and reported; `RuntimeError::DispatcherCorrupted` | B5, NF-15 (no production change) |
 | `Throwable`, `throw`, `fault.rs`, the catching of old values | removed | B6 |
 
-The evidence of the ten acceptance criteria is in [the acceptance record](../../evidence/slices/str-003-acceptance.md); the inventory of `catch_unwind`, with the test that panics at each site, in [its own file](../../evidence/slices/str-003-catch-unwind-inventory.md); what changed in the comparison with the oracle, with the two questions that no decision covers (Q-SCH-18, Q-SCH-19), in [the audit](../../evidence/slices/str-003-oracle-audit.md); and the retrospective RED of NF-11, NF-13, NF-14 and B6, labelled as such, in [its record](../../evidence/slices/str-003-retrospective-red.md). The criterion 10 exception is `CloseError::Stopped`, until S-B1.
+The evidence of the ten acceptance criteria is in [the acceptance record](../../evidence/slices/str-003-acceptance.md); the inventory of `catch_unwind`, with the test that panics at each site, in [its own file](../../evidence/slices/str-003-catch-unwind-inventory.md); what changed in the comparison with the oracle, with the two questions that no decision covers (Q-SCH-18, Q-SCH-19), in [the audit](../../evidence/slices/str-003-oracle-audit.md); and the retrospective RED of NF-11, NF-13, NF-14 and B6, labelled as such, in [its record](../../evidence/slices/str-003-retrospective-red.md). The criterion 10 exception is `CloseError::Stopped`, until S-B1. Criteria 4 and 10 each have one open question for the Owner, `RuntimeError::CellNotMade(Failure)` (Q-SUP-23) and the two variants of `TerminationError` that production does not build (Q-SYS-12); the removal is not closed until they are answered.
 
 AC-JAPI-005.3 (`japi.Throwables`) is not applicable to the native model (Q-SUP-21): the row stays in the denominator with that reason and keeps its 78 recorded verdicts; the tests of the removed type are deleted and the recordings are not.
 

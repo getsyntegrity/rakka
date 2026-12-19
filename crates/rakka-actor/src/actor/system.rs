@@ -97,9 +97,10 @@ impl Error for TerminationCause {
 /// Why `whenTerminated` failed. The cause is its `source()`.
 #[derive(Debug, Clone)]
 pub enum TerminationError {
-    /// A guardian failed, so the system shut down.
+    /// The system was stopped after a guardian failed. A failed root guardian leaves `when_terminated` pending, as in Pekko, so
+    /// production does not build this variant today (Q-SYS-12).
     GuardianFailed(TerminationCause),
-    /// A task ended the closing of the scheduler (Q-SCH-15).
+    /// A task ended the closing of the scheduler (Q-SCH-15). No task of production does until S-B1 (Q-SYS-12).
     SchedulerStopped(TerminationCause),
 }
 

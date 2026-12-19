@@ -27,7 +27,7 @@ impl ExecutionContext {
     }
 
     /// `execute(runnable)`: runs `task` once, on a thread of the dispatcher. A panic of the task is published as an
-    /// error of `TaskInvocation`. An executor that refuses the task is `RejectedExecutionException`.
+    /// error of `TaskInvocation`. An executor that refuses the task is a `RejectedExecution`.
     pub fn execute(&self, task: impl FnOnce() + Send + 'static) -> Result<(), RejectedExecution> {
         let events = self.events.clone();
         let invocation = move || {

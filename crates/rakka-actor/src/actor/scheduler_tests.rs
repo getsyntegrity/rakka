@@ -1966,7 +1966,8 @@ impl InternalActorRef for ReportedEvents {
 /// The name of the timer thread of the scheduler of `Fixture`.
 const TIMER_THREAD: &str = "manual-scheduler-1";
 
-/// The two failures of a subscriber's queue that its cell absorbs, and what each is reported as (`Dispatch.scala:136-148`).
+/// Two panic texts of the queue of a subscriber that its cell absorbs, and what each is reported as (`Dispatch.scala:136-148`): both
+/// are the same sentence, because a panic is the one failure of a queue here.
 fn absorbed_failures() -> [(Option<&'static str>, &'static str); 2] {
     [
         (None, "swallowing exception during message send"),

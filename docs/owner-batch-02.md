@@ -528,7 +528,7 @@ Instrucción del Owner: «Owner approves alternative 1: one coordinated native f
 
 ## STR-003, bloque B5 (2026-12-18): lote de decisiones pendientes
 
-Ninguna está respondida. Bloquean B5, salvo Q-SUP-22, que conviene responder antes del gate de C2. Alternativas completas en los `*.decisions.tsv`.
+Respondidas por el Owner el 2026-12-18, todas (a); el registro está en `docs/decisions/owner-decisions.tsv`. Alternativas completas en los `*.decisions.tsv`.
 
 | Decisión | Recomendada | Qué cambia | Riesgo si resulta mal |
 |---|---|---|---|
@@ -543,9 +543,11 @@ Para informar, sin pregunta nueva, porque está en el plan aceptado (NF-15, «br
 
 ## STR-003, cierre (2026-12-18): lote consolidado de divergencias con el oráculo
 
-Auditoría completa en `docs/evidence/slices/str-003-oracle-audit.md`. El replay de la CLI sobre el candidato no tiene diferencias nuevas (3828/3828 aplicables, 3 no aplicables, 8 diferencias aprobadas anteriores a la rama). Lo que sigue son las dos únicas diferencias que no cubre una decisión; ninguna está respondida.
+Auditoría completa en `docs/evidence/slices/str-003-oracle-audit.md`. El replay de la CLI sobre el candidato no tiene diferencias nuevas (3828/3828 aplicables, 3 no aplicables, 8 diferencias aprobadas anteriores a la rama). Lo que sigue son las diferencias que no cubre una decisión, dos del oráculo y dos que halló la revisión C4 sobre los criterios 4 y 10; ninguna está respondida.
 
 | Decisión | Recomendada | Qué cambia | Riesgo si resulta mal |
 |---|---|---|---|
 | Q-SCH-18 — Comparación de `SCH-TR-09` | (a) | Una comparación del oráculo sin contraparte nativa se omite y se nombra | Bajo |
-| Q-SCH-19 — Causa e identidad de lo que lanza una tarea del oráculo | (a) | Diez comparaciones de goldens se escriben con `RuntimeException`, sin cadena de causas y sin identidad | Bajo |
+| Q-SCH-19 — Clase, causa e identidad de lo que lanza una tarea del oráculo | (a) | Once comparaciones de goldens se escriben con `RuntimeException`, sin cadena de causas y sin identidad | Bajo |
+| Q-SYS-12 — Variantes de `TerminationError` sin productor | (a) | `GuardianFailed` y `SchedulerStopped` se mantienen como excepción nombrada del criterio 10, sin cambio de código | Bajo |
+| Q-SUP-23 — `RuntimeError::CellNotMade(Failure)` y el criterio 4 | (a) | Se acepta una causa de tipo `Failure` dentro de un error del runtime y se amplía la redacción del criterio | Bajo |
