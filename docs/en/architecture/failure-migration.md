@@ -103,6 +103,23 @@ Criteria 1, 2, 3 and 8 are checked with searches over `crates/*/src`; 4 and 5, o
 
 Deadline, unchanged: the removal closes before the first Typed supervision slice (AT-SUP rows), M1 completion or any release, whichever comes first.
 
+## Status at the end of B6
+B1 to B6 are built on `slice/str-003-native-failure`. C1 and C2 were approved by their independent reviews; C3 and C4 are the reviews of the closing. Nothing is integrated: the merge, and any certification after it, need their own authorization of the Owner (Q-X-55, Q-X-70).
+
+| Boundary | Where it ended | Block |
+|---|---|---|
+| Actor callbacks, deciders, events, system messages | `Failure`, `FailureKind`, `Result` in the only `Actor` trait | B1 to B4 |
+| Logging | the cause is `&(dyn Error + 'static)`; `UnsupportedLogLevel` | B5, NF-10 |
+| `ExecutionContext` and executor refusal | `RejectedExecution`, `ActorError::Rejected` | B5, NF-12 |
+| Termination | `TerminationError`, `AlreadyTerminated` | B5, NF-11 |
+| Scheduler: tasks, `close()`, timer thread | `ControlFlow<Failure>`, `CloseError` | B5, NF-13, NF-14 |
+| Dispatcher | contained and reported; `RuntimeError::DispatcherCorrupted` | B5, NF-15 (no production change) |
+| `Throwable`, `throw`, `fault.rs`, the catching of old values | removed | B6 |
+
+The evidence of the ten acceptance criteria is in [the acceptance record](../../evidence/slices/str-003-acceptance.md); the inventory of `catch_unwind`, with the test that panics at each site, in [its own file](../../evidence/slices/str-003-catch-unwind-inventory.md); what changed in the comparison with the oracle, with the two questions that no decision covers (Q-SCH-18, Q-SCH-19), in [the audit](../../evidence/slices/str-003-oracle-audit.md); and the retrospective RED of NF-11, NF-13, NF-14 and B6, labelled as such, in [its record](../../evidence/slices/str-003-retrospective-red.md). The criterion 10 exception is `CloseError::Stopped`, until S-B1.
+
+AC-JAPI-005.3 (`japi.Throwables`) is not applicable to the native model (Q-SUP-21): the row stays in the denominator with that reason and keeps its 78 recorded verdicts; the tests of the removed type are deleted and the recordings are not.
+
 ## Critical path of M1
 - Stash and the Typed adapter come after the integration of this branch (Q-X-70).
 - `crates/rakka-actor` takes no other change until then.

@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 400 decisiones: 0 bloqueantes, 207 propuestas, 131 aceptadas, 58 aceptadas con cambios, 4 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 402 decisiones: 0 bloqueantes, 209 propuestas, 131 aceptadas, 58 aceptadas con cambios, 4 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -1256,6 +1256,26 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Alternativas:** (a) `run()` de LightArrayRevolverScheduler.scala: `log.error` (:311, AC-SCH-009); con `stopped` nulo (:313) el reinicio del hilo, AC-SCH-009: `newThread` (:314), `thread.start()` (:316) y, tras el try/catch, `timerThread = thread` (:323, se ejecuta también si el arranque falló), con `log.info` (:315) en AC-SCH-015; si el arranque falla, `log.error` (:319), `stopped.set` (:320) y `clearAll()` (:321), AC-SCH-009; con `stopped` no nulo (:324-326) `p.success(clearAll())`, AC-SCH-009; el reinicio del hilo no es el relanzamiento de la excepción: `throw t` (:328, fuera del match, en ambas ramas) = AC-SCH-015. Solapamiento con el contrato vigente de AC-SCH-015, que ya cubre crear el hilo nuevo con el mismo Runnable (`thread.start()`), los dos `log.error` (:311 y :319) y declarar el scheduler parado (`stopped.set`, :320); el contrato vigente de AC-SCH-009 cubre `close()`, no el reinicio del hilo. La asignación propuesta no es la contractual vigente; ningún contrato se modifica y el solapamiento no se resuelve sin autorización del Owner / (b) todo en AC-SCH-009
 - **Recomendación:** (a). S-C2 implementa las dos ramas de clearAll (arranque fallido y parada solicitada, ambas con el scheduler parado) o AC-SCH-009 no cierra
 - **Filas afectadas:** AC-SCH-009 ; AC-SCH-015
+- **Unidades afectadas:** SCH
+- **Origen:** classic-dispatch
+
+### Q-SCH-18 — Comparación de SCH-TR-09 (cola interrumpida al recibir el fallo del hilo del temporizador)
+
+- **Estado:** propuesta (sin decisión del Owner)
+- **Evidencia:** cases/oracle-only/scheduler.golden SCH-TR-09 y SCH-TR-08; crates/rakka-actor/src/actor/scheduler_tests.rs (comparación de SCH-TR-09 en 8f1d858e); Q-X-65; docs/evidence/slices/str-003-oracle-audit.md
+- **Alternativas:** (a) sin contraparte nativa, como las dos grabaciones de creación de Q-X-65: el id queda en cases/oracle-ids/scheduler.txt y en el golden, y el test nombra la omisión / (b) una comparación nativa con un panic, que espera la línea de SCH-TR-08 y se llama SCH-TR-09 / (c) más adelante, con una interrupción nativa
+- **Recomendación:** (a). Nada se interrumpe en Rust (Q-X-65) y lo que SCH-TR-09 comprueba, que el traspaso no cambia cuando una cola falla al recibir el fallo, ya lo compara SCH-TR-08. (b) compararía con una línea que no es la grabada para ese caso.
+- **Filas afectadas:** ninguna fila cambia de estado
+- **Unidades afectadas:** SCH
+- **Origen:** classic-dispatch
+
+### Q-SCH-19 — Causa y identidad de lo que lanza una tarea del oráculo, en los goldens de SCH-TR, SCH-RC-03, MBX-RS-01 y MBX-SU
+
+- **Estado:** propuesta (sin decisión del Owner)
+- **Evidencia:** ADR-0002 (Classification: un panic se trata como RuntimeException); cases/oracle-only/scheduler.golden SCH-TR-* y SCH-RC-03; docs/evidence/slices/str-003-oracle-audit.md
+- **Alternativas:** (a) se aceptan como representación: una tarea sólo puede entrar en pánico, así que la clase es RuntimeException, no hay cadena de causas (causeOfCause=none) ni identidad (sameInstance=false), y el test escribe esos nombres / (b) se amplía el contrato de un panic con causa e identidad, lo que reabre ADR-0002 / (c) esas comparaciones pasan a no aplicables
+- **Recomendación:** (a). La conducta del runtime es la misma y la línea sigue comparándose con el golden tras el reemplazo. (b) contradice que un panic conserva su texto y nada más. (c) pierde diez comparaciones que pasan.
+- **Filas afectadas:** ninguna fila cambia de estado
 - **Unidades afectadas:** SCH
 - **Origen:** classic-dispatch
 

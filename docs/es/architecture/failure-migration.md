@@ -103,6 +103,23 @@ Los criterios 1, 2, 3 y 8 se comprueban con búsquedas sobre `crates/*/src`; 4 y
 
 Plazo, sin cambios: la eliminación cierra antes del primer slice de supervisión de Typed (filas AT-SUP), del cierre de M1 o de cualquier release, lo que ocurra primero.
 
+## Estado al final de B6
+B1 a B6 están construidos en `slice/str-003-native-failure`. C1 y C2 las aprobaron sus revisiones independientes; C3 y C4 son las revisiones del cierre. Nada está integrado: el merge, y cualquier certificación posterior, necesitan su propia autorización del Owner (Q-X-55, Q-X-70).
+
+| Frontera | Dónde terminó | Bloque |
+|---|---|---|
+| Callbacks de un actor, deciders, eventos, mensajes de sistema | `Failure`, `FailureKind`, `Result` en el único trait `Actor` | B1 a B4 |
+| Logging | la causa es `&(dyn Error + 'static)`; `UnsupportedLogLevel` | B5, NF-10 |
+| `ExecutionContext` y rechazo del executor | `RejectedExecution`, `ActorError::Rejected` | B5, NF-12 |
+| Terminación | `TerminationError`, `AlreadyTerminated` | B5, NF-11 |
+| Scheduler: tareas, `close()`, hilo del timer | `ControlFlow<Failure>`, `CloseError` | B5, NF-13, NF-14 |
+| Dispatcher | se contiene y se informa; `RuntimeError::DispatcherCorrupted` | B5, NF-15 (sin cambio en producción) |
+| `Throwable`, `throw`, `fault.rs`, la captura de valores antiguos | eliminados | B6 |
+
+La evidencia de los diez criterios de aceptación está en [el registro de aceptación](../../evidence/slices/str-003-acceptance.md); el inventario de `catch_unwind`, con el test que entra en panic en cada sitio, en [su propio archivo](../../evidence/slices/str-003-catch-unwind-inventory.md); lo que cambió en la comparación con el oráculo, con las dos preguntas que ninguna decisión cubre (Q-SCH-18, Q-SCH-19), en [la auditoría](../../evidence/slices/str-003-oracle-audit.md); y el RED retrospectivo de NF-11, NF-13, NF-14 y B6, rotulado como tal, en [su registro](../../evidence/slices/str-003-retrospective-red.md). La excepción del criterio 10 es `CloseError::Stopped`, hasta S-B1.
+
+AC-JAPI-005.3 (`japi.Throwables`) no es aplicable al modelo nativo (Q-SUP-21): la fila sigue en el denominador con ese motivo y conserva sus 78 veredictos grabados; los tests del tipo eliminado se borran y las grabaciones no.
+
 ## Ruta crítica de M1
 - Stash y el adaptador de Typed van después de la integración de esta rama (Q-X-70).
 - `crates/rakka-actor` no recibe ningún otro cambio hasta entonces.
