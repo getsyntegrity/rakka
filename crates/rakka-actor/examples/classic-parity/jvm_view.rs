@@ -456,6 +456,13 @@ pub fn cause(event: &ErrorEvent) -> Jvm {
     }
 }
 
+/// The name Pekko prints for a cause handed to a logger: its class, which only the oracle harness knows.
+pub fn class_of<'a>(cause: &'a (dyn std::error::Error + 'static)) -> &'a str {
+    cause
+        .downcast_ref::<Thrown>()
+        .map_or("unknown", Thrown::class)
+}
+
 /// The text of a cause that an error keeps as a `String`, as `Throwable.toString` writes it: a panic has no class of its own.
 pub fn cause_text(text: &str) -> String {
     match text.strip_prefix("panic: ") {

@@ -1,9 +1,20 @@
 // Derived from Apache Pekko 2.0.0 actor/src/main/scala/org/apache/pekko/event/Logging.scala (Apache-2.0).
 //! `LogLevel` and `LoggingAdapter`: the `{}` templates of the logging API.
 
+use std::error::Error;
 use std::fmt::{self, Display, Write as _};
 
-use crate::actor::fault::{Throwable, throw};
+/// The level given to `notifyLog` is none of the four (Pekko's `IllegalArgumentException("Unsupported log level [...]")`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct UnsupportedLogLevel(pub LogLevel);
+
+impl fmt::Display for UnsupportedLogLevel {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "Unsupported log level [{}]", self.0)
+    }
+}
+
+impl Error for UnsupportedLogLevel {}
 
 /// `Logging.LogLevel`: a greater number is a more detailed level.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -66,11 +77,11 @@ pub trait LoggingAdapter {
     /// `notifyError(message)`; not called when errors are disabled.
     fn notify_error(&self, message: &str);
     /// `notifyError(cause, message)`
-    fn notify_error_with_cause(&self, cause: &Throwable, message: &str);
+    fn notify_error_with_cause(&self, cause: &(dyn Error + 'static), message: &str);
     /// `notifyWarning(message)`
     fn notify_warning(&self, message: &str);
     /// `notifyWarning(cause, message)`: unless an adapter takes the causes of warnings, the message alone.
-    fn notify_warning_with_cause(&self, cause: &Throwable, message: &str) {
+    fn notify_warning_with_cause(&self, cause: &(dyn Error + 'static), message: &str) {
         let _ = cause;
         self.notify_warning(message);
     }
@@ -86,7 +97,12 @@ pub trait LoggingAdapter {
         }
     }
     /// `error(cause, template, args..)`
-    fn error_with_cause(&self, cause: &Throwable, template: &str, args: &[&dyn Display]) {
+    fn error_with_cause(
+        &self,
+        cause: &(dyn Error + 'static),
+        template: &str,
+        args: &[&dyn Display],
+    ) {
         if self.is_error_enabled() {
             self.notify_error_with_cause(cause, &format_log_template(template, args));
         }
@@ -98,7 +114,12 @@ pub trait LoggingAdapter {
         }
     }
     /// `warning(cause, template, args..)`
-    fn warning_with_cause(&self, cause: &Throwable, template: &str, args: &[&dyn Display]) {
+    fn warning_with_cause(
+        &self,
+        cause: &(dyn Error + 'static),
+        template: &str,
+        args: &[&dyn Display],
+    ) {
         if self.is_warning_enabled() {
             self.notify_warning_with_cause(cause, &format_log_template(template, args));
         }
@@ -128,34 +149,40 @@ pub trait LoggingAdapter {
     }
 
     /// `log(level, template, args..)`
-    fn log(&self, level: LogLevel, template: &str, args: &[&dyn Display]) {
+    ///
+    /// # Errors
+    ///
+    /// [`UnsupportedLogLevel`] when the adapter enables a level that is none of the four.
+    fn log(
+        &self,
+        level: LogLevel,
+        template: &str,
+        args: &[&dyn Display],
+    ) -> Result<(), UnsupportedLogLevel> {
         if self.is_enabled(level) {
-            self.notify_log(level, &format_log_template(template, args));
+            return self.notify_log(level, &format_log_template(template, args));
         }
+        Ok(())
     }
 
     /// `notifyLog(level, message)`.
     ///
-    /// # Panics
+    /// # Errors
     ///
-    /// Throws a `java.lang.IllegalArgumentException` for a level that is none of the four.
-    fn notify_log(&self, level: LogLevel, message: &str) {
+    /// [`UnsupportedLogLevel`] for a level that is none of the four (Q-EVT-13).
+    fn notify_log(&self, level: LogLevel, message: &str) -> Result<(), UnsupportedLogLevel> {
         if !(LogLevel::ERROR..=LogLevel::DEBUG).contains(&level) {
-            let text = format!("Unsupported log level [{level}]");
-            throw(Throwable::new(
-                "java.lang.IllegalArgumentException",
-                Some(&text),
-            ));
+            return Err(UnsupportedLogLevel(level));
         }
-        if !self.is_enabled(level) {
-            return;
+        if self.is_enabled(level) {
+            match level {
+                LogLevel::ERROR => self.notify_error(message),
+                LogLevel::WARNING => self.notify_warning(message),
+                LogLevel::INFO => self.notify_info(message),
+                _ => self.notify_debug(message),
+            }
         }
-        match level {
-            LogLevel::ERROR => self.notify_error(message),
-            LogLevel::WARNING => self.notify_warning(message),
-            LogLevel::INFO => self.notify_info(message),
-            _ => self.notify_debug(message),
-        }
+        Ok(())
     }
 }
 

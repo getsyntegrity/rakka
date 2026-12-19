@@ -1,9 +1,9 @@
 // Derived from Apache Pekko 2.0.0 actor/src/main/scala/org/apache/pekko/event/Logging.scala and actor/src/main/scala/org/apache/pekko/actor/ActorLogMarker.scala (Apache-2.0).
 //! `LogMarker`, `ActorLogMarker` and `MarkerLoggingAdapter`: the markers a log statement can carry.
 
+use std::error::Error;
 use std::fmt::{self, Display};
 
-use crate::actor::fault::Throwable;
 use crate::event::LoggingAdapter;
 use crate::event::format_log_template;
 
@@ -112,7 +112,12 @@ pub trait MarkerLoggingAdapter: LoggingAdapter {
     /// The error of `error(marker, message)`.
     fn notify_error_marked(&self, marker: &LogMarker, message: &str);
     /// The error of `error(marker, cause, message)`.
-    fn notify_error_marked_with_cause(&self, marker: &LogMarker, cause: &Throwable, message: &str);
+    fn notify_error_marked_with_cause(
+        &self,
+        marker: &LogMarker,
+        cause: &(dyn Error + 'static),
+        message: &str,
+    );
     /// The warning of `warning(marker, message)`.
     fn notify_warning_marked(&self, marker: &LogMarker, message: &str);
     /// The info of `info(marker, message)`.
@@ -130,7 +135,7 @@ pub trait MarkerLoggingAdapter: LoggingAdapter {
     fn error_marked_with_cause(
         &self,
         marker: &LogMarker,
-        cause: &Throwable,
+        cause: &(dyn Error + 'static),
         template: &str,
         args: &[&dyn Display],
     ) {
