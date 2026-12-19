@@ -9,7 +9,10 @@ use common::{RunningSystem, path_of, wait_until};
 use std::sync::{Arc, Mutex};
 
 use rakka_actor::actor::ActorRef;
-use rakka_actor::actor::props::{Actor, ActorContext, ActorIdentity, AnyMessage, Identify, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{
+    Actor, ActorContext, ActorIdentity, AnyMessage, Handled, Identify, Props,
+};
 use rakka_actor::actor::system::ActorSystem;
 
 /// (correlation id, identified actor, sender of the reply)
@@ -18,9 +21,9 @@ type Replies = Arc<Mutex<Vec<(String, Option<ActorRef>, String)>>>;
 /// Records every `ActorIdentity` and counts any other message as `receive` seeing it.
 struct Asker(Replies);
 impl Actor for Asker {
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(reply) = msg.downcast_ref::<ActorIdentity>() else {
-            return false;
+            return Ok(Handled::No);
         };
         let correlation = reply.correlation_id.downcast_ref::<&str>().unwrap();
         self.0.lock().unwrap().push((
@@ -28,16 +31,16 @@ impl Actor for Asker {
             reply.actor_ref.clone(),
             path_of(&ctx.sender()),
         ));
-        true
+        Ok(Handled::Yes)
     }
 }
 
 /// Records whether an `Identify` ever reached its `receive`.
 struct Target(Arc<Mutex<Vec<bool>>>);
 impl Actor for Target {
-    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         self.0.lock().unwrap().push(msg.is::<Identify>());
-        true
+        Ok(Handled::Yes)
     }
 }
 

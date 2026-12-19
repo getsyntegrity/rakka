@@ -7,7 +7,8 @@ use common::{RunningSystem, path_of, wait_until};
 
 use std::sync::{Arc, Mutex};
 
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::dispatch::Terminated;
 use rakka_actor::event::{Channel, DeadLetter};
 
@@ -21,13 +22,13 @@ fn short(path: String) -> String {
 struct DeadRecipientWatcher(Log);
 
 impl Actor for DeadRecipientWatcher {
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(dead) = msg.downcast_ref::<DeadLetter>() {
             match dead.message.downcast_ref::<&str>() {
-                Some(&"custom") => ctx.watch_with(&dead.recipient, "gone"),
-                _ => ctx.watch(&dead.recipient),
+                Some(&"custom") => ctx.watch_with(&dead.recipient, "gone")?,
+                _ => ctx.watch(&dead.recipient)?,
             }
-            return true;
+            return Ok(Handled::Yes);
         }
         let line = if let Some(t) = msg.downcast_ref::<Terminated>() {
             format!(
@@ -39,10 +40,10 @@ impl Actor for DeadRecipientWatcher {
         } else if let Some(custom) = msg.downcast_ref::<&str>() {
             format!("{custom} from {}", short(path_of(&ctx.sender())))
         } else {
-            return false;
+            return Ok(Handled::No);
         };
         self.0.lock().unwrap().push(line);
-        true
+        Ok(Handled::Yes)
     }
 }
 

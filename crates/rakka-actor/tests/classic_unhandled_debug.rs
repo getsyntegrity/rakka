@@ -10,23 +10,24 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::system::{ActorSystem, Settings};
 use rakka_actor::config::Config;
 use rakka_actor::event::{Channel, DebugEvent, UnhandledMessage};
 
 struct Reports(Sender<String>);
 impl Actor for Reports {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let line = if let Some(d) = msg.downcast_ref::<DebugEvent>() {
             format!("debug {} {} {}", d.log_source, d.log_class, d.message)
         } else if let Some(u) = msg.downcast_ref::<UnhandledMessage>() {
             format!("unhandled {}", u.recipient.path())
         } else {
-            return false;
+            return Ok(Handled::No);
         };
         self.0.send(line).unwrap();
-        true
+        Ok(Handled::Yes)
     }
 }
 

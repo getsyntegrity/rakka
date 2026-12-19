@@ -140,8 +140,8 @@ mod tests {
 #[cfg(test)]
 mod with_real_actors {
     use super::*;
-    use crate::actor::fault::Throwable;
-    use crate::actor::props::{Actor, ActorContext, AnyMessage, Props};
+    use crate::actor::failure::Failure;
+    use crate::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
     use crate::actor::system::ActorSystem;
     use crate::dispatch::sysmsg::Terminated;
     use crate::event::Channel;
@@ -169,24 +169,32 @@ mod with_real_actors {
 
     struct Idle;
     impl Actor for Idle {
-        fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> bool {
-            true
+        fn receive(
+            &mut self,
+            _ctx: &mut ActorContext,
+            _msg: &AnyMessage,
+        ) -> Result<Handled, Failure> {
+            Ok(Handled::Yes)
         }
     }
 
     /// Records the system messages of every `DeadLetter` it receives.
     struct RecordsDeadLetters(Log);
     impl Actor for RecordsDeadLetters {
-        fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+        fn receive(
+            &mut self,
+            _ctx: &mut ActorContext,
+            msg: &AnyMessage,
+        ) -> Result<Handled, Failure> {
             let Some(dead) = msg.downcast_ref::<DeadLetter>() else {
-                return false;
+                return Ok(Handled::No);
             };
             let name = dead
                 .message
                 .downcast_ref::<SystemMessage>()
                 .map_or("user message", name_of);
             self.0.lock().unwrap().push(name.to_owned());
-            true
+            Ok(Handled::Yes)
         }
     }
 
@@ -196,13 +204,17 @@ mod with_real_actors {
         log: Log,
     }
     impl Actor for WatchesOnDemand {
-        fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+        fn receive(
+            &mut self,
+            ctx: &mut ActorContext,
+            msg: &AnyMessage,
+        ) -> Result<Handled, Failure> {
             if msg.is::<Terminated>() {
                 self.log.lock().unwrap().push("terminated".to_owned());
             } else {
-                ctx.watch(&self.target);
+                ctx.watch(&self.target)?;
             }
-            true
+            Ok(Handled::Yes)
         }
     }
 
@@ -277,7 +289,7 @@ mod with_real_actors {
     fn the_other_system_messages_are_dead_letters_too_but_unwatch_and_the_suppressed_ones_are_not()
     {
         let (system, stopped, dead) = system_with_a_stopped_actor("or05-rest");
-        let cause = || Throwable::illegal_state("boom");
+        let cause = || Failure::from(std::fmt::Error);
         let unwatch = SystemMessage::Unwatch {
             watchee: stopped.clone(),
             watcher: system.dead_letters(),

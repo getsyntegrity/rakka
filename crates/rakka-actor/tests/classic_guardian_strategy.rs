@@ -3,14 +3,18 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::RunningSystem;
+use jvm_view::Thrown;
 
 use std::sync::mpsc::{Sender, channel};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
-use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy};
 use rakka_actor::actor::system::{ActorSystem, Settings};
 use rakka_actor::config::Config;
@@ -33,8 +37,8 @@ fn configured(application: &str) -> Settings {
 struct Dies;
 
 impl Actor for Dies {
-    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
-        throw(Throwable::new("java.lang.Exception", Some("hello")))
+    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
+        Err(Thrown::new("java.lang.Exception", Some("hello")).raised())
     }
 }
 
@@ -46,17 +50,18 @@ struct Probe {
 }
 
 impl Actor for Probe {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
-        ctx.watch(&self.target);
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
+        ctx.watch(&self.target)?;
         self.watching.send(()).unwrap();
+        Ok(())
     }
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(t) = msg.downcast_ref::<Terminated>() else {
-            return false;
+            return Ok(Handled::No);
         };
         let seen = (t.actor.clone(), t.existence_confirmed, t.address_terminated);
         self.terminations.send(seen).unwrap();
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -64,14 +69,16 @@ impl Actor for Probe {
 struct ErrorFilter(Sender<Option<String>>);
 
 impl Actor for ErrorFilter {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(error) = msg.downcast_ref::<ErrorEvent>() else {
-            return false;
+            return Ok(Handled::No);
         };
-        if error.cause.is_a("java.lang.Exception") && error.cause.message() == Some("hello") {
-            self.0.send(error.message.clone()).unwrap();
+        if jvm_view::cause(error).is_a("java.lang.Exception")
+            && jvm_view::cause(error).message() == Some("hello")
+        {
+            self.0.send(jvm_view::message(error).clone()).unwrap();
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 

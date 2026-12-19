@@ -8,7 +8,8 @@ use common::RunningSystem;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::event::{Channel, DeadLetter, UnhandledMessage};
 
 fn next(events: &Receiver<String>) -> String {
@@ -20,7 +21,7 @@ fn next(events: &Receiver<String>) -> String {
 /// Reports every dead letter and unhandled message it is told, and the texts sent to it to close a sequence.
 struct Reports(Sender<String>);
 impl Actor for Reports {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let line = if let Some(u) = msg.downcast_ref::<UnhandledMessage>() {
             let text = u.message.downcast_ref::<&str>().expect("a text");
             format!("unhandled {text} {}", u.recipient.path())
@@ -32,7 +33,7 @@ impl Actor for Reports {
             (*text).to_owned()
         };
         self.0.send(line).unwrap();
-        true
+        Ok(Handled::Yes)
     }
 }
 

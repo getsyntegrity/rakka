@@ -8,8 +8,10 @@
 
 use crate::actor::actor_ref::ActorRef;
 use crate::actor::cell::ActorCell;
-use crate::actor::fault::{Throwable, throw};
-use crate::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use crate::actor::failure::Failure;
+use crate::actor::pekko_names_tests::illegal_state;
+use crate::actor::pekko_names_tests::{class_of, published};
+use crate::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use crate::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use crate::actor::system::{ActorSystem, Settings};
 use crate::dispatch::dispatcher::{Executor, Rejected, ThreadPool};
@@ -79,12 +81,12 @@ type Log = Arc<Mutex<Vec<String>>>;
 /// Logs `r:<text>` for every string it receives.
 struct Worker(Log);
 impl Actor for Worker {
-    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(text) = msg.downcast_ref::<String>() else {
-            return false;
+            return Ok(Handled::No);
         };
         self.0.lock().unwrap().push(format!("r:{text}"));
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -95,20 +97,20 @@ struct Listener {
     classes: Log,
 }
 impl Actor for Listener {
-    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(error) = msg.downcast_ref::<ErrorEvent>() {
             self.errors.lock().unwrap().push(format!(
                 "{}|{}|{}",
                 error.log_source,
-                error.cause.class,
-                error.message.as_deref().unwrap_or("null")
+                class_of(error.cause.as_ref()),
+                published(error)
             ));
             self.classes.lock().unwrap().push(error.log_class.clone());
         } else if let Some(dead) = msg.downcast_ref::<DeadLetter>() {
             let text = dead.message.downcast_ref::<String>().cloned();
             self.dead.lock().unwrap().push(text.unwrap_or_default());
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -421,8 +423,8 @@ impl crate::actor::actor_ref::InternalActorRef for ErrorRecorder {
             self.errors.lock().unwrap().push(format!(
                 "{}|{}|{}",
                 error.log_source,
-                error.cause.class,
-                error.message.as_deref().unwrap_or("null")
+                class_of(error.cause.as_ref()),
+                published(error)
             ));
         }
     }
@@ -436,8 +438,9 @@ impl crate::actor::actor_ref::InternalActorRef for ErrorRecorder {
 /// Counts every `preStart` (the oracle's `started`).
 struct CountsStarts(Arc<AtomicUsize>);
 impl Actor for CountsStarts {
-    fn pre_start(&mut self, _ctx: &mut ActorContext) {
+    fn pre_start(&mut self, _ctx: &mut ActorContext) -> Result<(), Failure> {
         self.0.fetch_add(1, Ordering::SeqCst);
+        Ok(())
     }
 }
 
@@ -542,8 +545,8 @@ fn an_attach_rejected_twice_under_the_user_guardian_terminates_the_system() {
 
 struct Boom;
 impl Actor for Boom {
-    fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> bool {
-        crate::actor::fault::throw(crate::actor::fault::Throwable::illegal_state("boom"));
+    fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> Result<Handled, Failure> {
+        Err(illegal_state("boom"))
     }
 }
 
@@ -593,37 +596,25 @@ struct SyncSpawner {
     caught: bool,
 }
 impl Actor for SyncSpawner {
-    fn pre_start(&mut self, _ctx: &mut ActorContext) {
+    fn pre_start(&mut self, _ctx: &mut ActorContext) -> Result<(), Failure> {
         self.starts.fetch_add(1, Ordering::SeqCst);
+        Ok(())
     }
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let note = match msg.downcast_ref::<&str>().copied() {
-            Some("go") => {
-                let created = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    let _ = ctx.actor_of_named(Props::new(|| Worker(Log::default())), "c");
-                }));
-                match created {
-                    Ok(()) => "thrown=none".to_owned(),
-                    Err(thrown) => {
-                        let class = thrown
-                            .downcast_ref::<crate::actor::fault::Throwable>()
-                            .map_or("java.lang.RuntimeException", |t| t.class.as_str())
-                            .to_owned();
-                        if !self.caught {
-                            std::panic::resume_unwind(thrown);
-                        }
-                        format!("thrown={class}")
-                    }
-                }
-            }
+            Some("go") => match ctx.actor_of_named(Props::new(|| Worker(Log::default())), "c") {
+                Ok(_) => "thrown=none".to_owned(),
+                Err(error) if self.caught => format!("thrown={}", error.class().java_name()),
+                Err(error) => return Err(error.into()),
+            },
             Some("again") => match ctx.actor_of_named(Props::new(|| Worker(Log::default())), "c") {
                 Ok(_) => "again=ok".to_owned(),
                 Err(error) => format!("again={}", error.class().java_name()),
             },
-            _ => return false,
+            _ => return Ok(Handled::No),
         };
         *self.note.lock().unwrap() = Some(note);
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -729,36 +720,45 @@ struct Hooked {
     thrown: Arc<AtomicBool>,
 }
 impl Hooked {
-    fn arm_and_throw(&self, message: &str) {
+    fn armed_failure(&self, message: &str) -> Failure {
         self.executor.reject_next(2);
-        throw(Throwable::illegal_state(message));
+        illegal_state(message)
     }
 }
 impl Actor for Hooked {
-    fn pre_start(&mut self, _ctx: &mut ActorContext) {
+    fn pre_start(&mut self, _ctx: &mut ActorContext) -> Result<(), Failure> {
         let fails = self.publication == Publication::ResumeIntoCreate;
         if fails && !self.thrown.swap(true, Ordering::SeqCst) {
-            self.arm_and_throw("init");
+            return Err(self.armed_failure("init"));
         }
+        Ok(())
     }
-    fn pre_restart(&mut self, _: &mut ActorContext, _: &Throwable, _: Option<&AnyMessage>) {
+    fn pre_restart(
+        &mut self,
+        _: &mut ActorContext,
+        _: &Failure,
+        _: Option<&AnyMessage>,
+    ) -> Result<(), Failure> {
         if self.publication == Publication::PreRestart {
-            self.arm_and_throw("hook");
+            return Err(self.armed_failure("hook"));
         }
+        Ok(())
     }
-    fn post_restart(&mut self, _: &mut ActorContext, _: &Throwable) {
+    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) -> Result<(), Failure> {
         let fails = self.publication == Publication::ResumeIntoRestart;
         if fails && !self.thrown.swap(true, Ordering::SeqCst) {
-            throw(Throwable::illegal_state("post"));
+            return Err(illegal_state("post"));
         }
+        Ok(())
     }
-    fn post_stop(&mut self, _: &mut ActorContext) {
+    fn post_stop(&mut self, _: &mut ActorContext) -> Result<(), Failure> {
         if self.publication == Publication::PostStop {
-            self.arm_and_throw("stop");
+            return Err(self.armed_failure("stop"));
         }
+        Ok(())
     }
-    fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> bool {
-        throw(Throwable::illegal_state("boom"));
+    fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> Result<Handled, Failure> {
+        Err(illegal_state("boom"))
     }
 }
 
@@ -778,13 +778,14 @@ struct Resumer {
     executor: Arc<RejectsNext>,
 }
 impl Actor for Resumer {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         let child = ctx.actor_of_named(self.child.clone(), "child").unwrap();
         child.tell("go", None);
+        Ok(())
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let executor = self.executor.clone();
-        OneForOneStrategy::new(-1, move |cause| match cause.class.as_str() {
+        OneForOneStrategy::new(-1, move |cause| match class_of(Some(cause)).as_str() {
             "org.apache.pekko.actor.PostRestartException" => {
                 executor.reject_next(2); // the next publication is `changing Resume into Restart`
                 Directive::Resume
@@ -795,8 +796,8 @@ impl Actor for Resumer {
         .with_logging_enabled(false)
         .into()
     }
-    fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> bool {
-        false
+    fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> Result<Handled, Failure> {
+        Ok(Handled::No)
     }
 }
 
@@ -857,13 +858,13 @@ fn the_reports_made_while_a_pre_restart_failure_is_published_reach_the_subscribe
 
 #[test]
 fn the_reports_made_while_a_resume_turned_into_create_is_published_reach_the_subscribers() {
-    let published = "pekko://mbx/user/parent/child|org.apache.pekko.event.Logging$Error$NoCause$|changing Resume into Create after ";
+    let published = "pekko://mbx/user/parent/child|org.apache.pekko.event.Logging$Error$NoCause$|changing Resume into Create";
     assert_rejection_reports_precede(published, |f| supervise(f, Publication::ResumeIntoCreate));
 }
 
 #[test]
 fn the_reports_made_while_a_resume_turned_into_restart_is_published_reach_the_subscribers() {
-    let published = "pekko://mbx/user/parent/child|org.apache.pekko.event.Logging$Error$NoCause$|changing Resume into Restart after ";
+    let published = "pekko://mbx/user/parent/child|org.apache.pekko.event.Logging$Error$NoCause$|changing Resume into Restart";
     assert_rejection_reports_precede(published, |f| supervise(f, Publication::ResumeIntoRestart));
 }
 

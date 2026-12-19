@@ -10,7 +10,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use rakka_actor::actor::ActorRef;
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::system::Settings;
 use rakka_actor::actor::{ActorError, Deploy, ErrorClass, RouterConfig, Scope};
 use rakka_actor::config::Config;
@@ -25,9 +26,9 @@ struct Worker {
 }
 
 impl Actor for Worker {
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(text) = msg.downcast_ref::<String>() else {
-            return false;
+            return Ok(Handled::No);
         };
         self.received.lock().unwrap().push(text.clone());
         match text.as_str() {
@@ -47,7 +48,7 @@ impl Actor for Worker {
             }
             _ => {}
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 

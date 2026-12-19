@@ -3,13 +3,17 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::{RunningSystem, owned_strings, settle_for_absence, snapshot_of, wait_until};
+use jvm_view::Thrown;
 
 use std::sync::{Arc, Mutex};
 
 use rakka_actor::actor::ActorRef;
-use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Kill, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Kill, Props};
 use rakka_actor::actor::system::ActorSystem;
 use rakka_actor::dispatch::Terminated;
 
@@ -33,21 +37,23 @@ impl Probe {
 }
 
 impl Actor for Probe {
-    fn pre_start(&mut self, _ctx: &mut ActorContext) {
+    fn pre_start(&mut self, _ctx: &mut ActorContext) -> Result<(), Failure> {
         self.log.lock().unwrap().push("pre-start".into());
         if self.prestart_throws {
-            throw(Throwable::illegal_state("init"));
+            return Err(Thrown::illegal_state("init").raised());
         }
+        Ok(())
     }
-    fn post_stop(&mut self, _ctx: &mut ActorContext) {
+    fn post_stop(&mut self, _ctx: &mut ActorContext) -> Result<(), Failure> {
         self.log.lock().unwrap().push("post-stop".into());
+        Ok(())
     }
     fn pre_restart(
         &mut self,
         ctx: &mut ActorContext,
-        reason: &Throwable,
+        reason: &Failure,
         message: Option<&AnyMessage>,
-    ) {
+    ) -> Result<(), Failure> {
         let m = message
             .and_then(|m| m.downcast_ref::<String>().cloned())
             .unwrap_or_default();
@@ -58,25 +64,25 @@ impl Actor for Probe {
         for child in ctx.children() {
             ctx.stop(&child);
         }
-        self.post_stop(ctx);
+        self.post_stop(ctx)
     }
-    fn post_restart(&mut self, ctx: &mut ActorContext, reason: &Throwable) {
+    fn post_restart(&mut self, ctx: &mut ActorContext, reason: &Failure) -> Result<(), Failure> {
         self.log
             .lock()
             .unwrap()
             .push(format!("post-restart {reason}"));
-        self.pre_start(ctx);
+        self.pre_start(ctx)
     }
-    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(m) = msg.downcast_ref::<String>() else {
-            return false;
+            return Ok(Handled::No);
         };
         self.seen += 1;
         self.log.lock().unwrap().push(format!("{m}#{}", self.seen));
         if m == "boom" {
-            throw(Throwable::illegal_state("boom"));
+            return Err(Thrown::illegal_state("boom").raised());
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -139,14 +145,19 @@ fn restarting_does_not_notify_watchers_and_keeps_the_reference_valid() {
     let (w, wlog) = probe(&sys, "w");
     struct Watch(ActorRef, Log);
     impl Actor for Watch {
-        fn pre_start(&mut self, ctx: &mut ActorContext) {
-            ctx.watch(&self.0);
+        fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
+            ctx.watch(&self.0)?;
+            Ok(())
         }
-        fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+        fn receive(
+            &mut self,
+            _ctx: &mut ActorContext,
+            msg: &AnyMessage,
+        ) -> Result<Handled, Failure> {
             if msg.is::<Terminated>() {
                 self.1.lock().unwrap().push("terminated".into());
             }
-            true
+            Ok(Handled::Yes)
         }
     }
     drop(w);
@@ -167,23 +178,27 @@ fn restart_stops_the_children_and_does_not_recreate_them() {
     // oracle: r07-restart-stops-children, r08-new-child-after-restart
     struct Parent(Log);
     impl Actor for Parent {
-        fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+        fn receive(
+            &mut self,
+            ctx: &mut ActorContext,
+            msg: &AnyMessage,
+        ) -> Result<Handled, Failure> {
             match msg.downcast_ref::<String>().map(String::as_str) {
                 Some("spawn") => {
                     let l = self.0.clone();
                     ctx.actor_of_named(Props::new(move || Probe::new(&l)), "kid")
                         .unwrap();
-                    true
+                    Ok(Handled::Yes)
                 }
-                Some("boom") => throw(Throwable::illegal_state("boom")),
+                Some("boom") => Err(Thrown::illegal_state("boom").raised()),
                 Some("count") => {
                     self.0
                         .lock()
                         .unwrap()
                         .push(format!("children={}", ctx.children().len()));
-                    true
+                    Ok(Handled::Yes)
                 }
-                _ => false,
+                _ => Ok(Handled::No),
             }
         }
     }
@@ -226,14 +241,24 @@ fn an_unhandled_terminated_stops_the_watcher_with_death_pact() {
     // oracle: d01-unhandled-terminated-stops, d02-handled-terminated-survives, d03-no-restart-on-deathpact
     struct Watcher(ActorRef, Log, bool);
     impl Actor for Watcher {
-        fn pre_start(&mut self, ctx: &mut ActorContext) {
-            ctx.watch(&self.0);
+        fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
+            ctx.watch(&self.0)?;
+            Ok(())
         }
-        fn post_stop(&mut self, _ctx: &mut ActorContext) {
+        fn post_stop(&mut self, _ctx: &mut ActorContext) -> Result<(), Failure> {
             self.1.lock().unwrap().push("post-stop".into());
+            Ok(())
         }
-        fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
-            msg.is::<Terminated>() && self.2
+        fn receive(
+            &mut self,
+            _ctx: &mut ActorContext,
+            msg: &AnyMessage,
+        ) -> Result<Handled, Failure> {
+            Ok(if msg.is::<Terminated>() && self.2 {
+                Handled::Yes
+            } else {
+                Handled::No
+            })
         }
     }
     let sys = RunningSystem::create("f-pact");

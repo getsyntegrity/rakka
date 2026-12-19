@@ -9,12 +9,13 @@ use std::sync::Arc;
 use std::sync::mpsc::{Sender, channel};
 use std::time::Duration;
 
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::event::{Channel, DeadLetter, Dropped};
 
 struct Reports(&'static str, Sender<String>);
 impl Actor for Reports {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let line = if let Some(d) = msg.downcast_ref::<Dropped>() {
             let text = d.message.downcast_ref::<&str>().expect("a text");
             let sender = d.sender.as_ref().map(|s| s.path().to_string());
@@ -26,10 +27,10 @@ impl Actor for Reports {
         } else if msg.is::<DeadLetter>() {
             format!("{} dead letter", self.0)
         } else {
-            return false;
+            return Ok(Handled::No);
         };
         self.1.send(line).unwrap();
-        true
+        Ok(Handled::Yes)
     }
 }
 

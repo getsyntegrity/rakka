@@ -1,12 +1,13 @@
 // Derived from Apache Pekko 2.0.0 actor/src/main/scala/org/apache/pekko/actor/FaultHandling.scala (Apache-2.0).
 //! The `hooks-*` scenarios of the `supervision` command: drives Rakka as `SupervisionHooksOracle.java` drives Pekko.
 
+use crate::jvm_view::{Jvm, Thrown};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
-use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Kill, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Kill, Props};
 use rakka_actor::actor::supervision::{
     ChildRestartStats, Directive, OneForOneStrategy, SupervisedChildren, SupervisorHooks,
     SupervisorStrategy, default_handle_failure, restart_child, resume_child,
@@ -92,20 +93,29 @@ impl Worker {
 }
 
 impl Actor for Worker {
-    fn pre_restart(&mut self, _: &mut ActorContext, _: &Throwable, _: Option<&AnyMessage>) {}
-    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Throwable) {
+    fn pre_restart(
+        &mut self,
+        _: &mut ActorContext,
+        _: &Failure,
+        _: Option<&AnyMessage>,
+    ) -> Result<(), Failure> {
+        Ok(())
+    }
+    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Failure) -> Result<(), Failure> {
         self.report(ctx, "restarted");
+        Ok(())
     }
-    fn post_stop(&mut self, ctx: &mut ActorContext) {
+    fn post_stop(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         self.report(ctx, "stopped");
+        Ok(())
     }
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         match msg.downcast_ref::<&str>() {
             Some(&"ping") => self.report(ctx, "pong"),
-            Some(text) => throw(Throwable::illegal_state(text)),
-            None => return false,
+            Some(text) => return Err(Thrown::illegal_state(text).raised()),
+            None => return Ok(Handled::No),
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -139,24 +149,26 @@ impl Actor for Boss {
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         self.strategy.clone()
     }
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         for name in self.children.clone() {
             self.make(ctx, worker(&self.events), name);
         }
+        Ok(())
     }
-    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Throwable) {
+    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Failure) -> Result<(), Failure> {
         let me = ctx.self_ref();
         let _ = self.events.send(format!("{} restarted", name_of(&me)));
+        Ok(())
     }
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(Spawn(props, name)) = msg.downcast_ref::<Spawn>() {
             self.make(ctx, props.clone(), name);
         } else if let Some(Stop(child)) = msg.downcast_ref::<Stop>() {
             ctx.stop(child);
         } else if let Some(text) = msg.downcast_ref::<&str>() {
-            throw(Throwable::illegal_state(text));
+            return Err(Thrown::illegal_state(text).raised());
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -164,21 +176,24 @@ impl Actor for Boss {
 struct SenderSeen(Sender<String>);
 
 impl SupervisorHooks for SenderSeen {
-    fn decide(&self, context: &mut ActorContext, cause: &Throwable) -> Directive {
+    fn decide(&self, context: &mut ActorContext, cause: &Failure) -> Result<Directive, Failure> {
         let sender = name_of(&context.sender());
-        let _ = self.0.send(format!("decide {sender} {}", cause.class()));
-        Directive::Stop
+        let _ = self
+            .0
+            .send(format!("decide {sender} {}", Jvm::of(cause).class()));
+        Ok(Directive::Stop)
     }
     fn process_failure(
         &self,
         context: &mut ActorContext,
         _: bool,
         child: &ActorRef,
-        _: &Throwable,
+        _: &Failure,
         _: &ChildRestartStats,
         _: &SupervisedChildren,
-    ) {
+    ) -> Result<(), Failure> {
         context.stop(child);
+        Ok(())
     }
 }
 
@@ -211,10 +226,10 @@ impl Scenario {
 }
 
 impl SupervisorHooks for Scenario {
-    fn decide(&self, context: &mut ActorContext, cause: &Throwable) -> Directive {
-        match (self.name, cause.message()) {
-            ("escalate", Some("resume")) => Directive::Resume,
-            ("escalate", Some("escalate")) => Directive::Escalate,
+    fn decide(&self, context: &mut ActorContext, cause: &Failure) -> Result<Directive, Failure> {
+        match (self.name, Jvm::of(cause).message()) {
+            ("escalate", Some("resume")) => Ok(Directive::Resume),
+            ("escalate", Some("escalate")) => Ok(Directive::Escalate),
             _ => self.inner.decide(context, cause),
         }
     }
@@ -223,15 +238,19 @@ impl SupervisorHooks for Scenario {
         &self,
         context: &mut ActorContext,
         child: &ActorRef,
-        cause: &Throwable,
+        cause: &Failure,
         stats: &ChildRestartStats,
         children: &SupervisedChildren,
-    ) -> bool {
+    ) -> Result<bool, Failure> {
         match self.name {
-            "order" => self.event(format!("handle {} {}", name_of(child), cause.class())),
-            "escalate" if cause.message() == Some("manual") => {
+            "order" => self.event(format!(
+                "handle {} {}",
+                name_of(child),
+                Jvm::of(cause).class()
+            )),
+            "escalate" if Jvm::of(cause).message() == Some("manual") => {
                 resume_child(child, cause);
-                return true;
+                return Ok(true);
             }
             _ => {}
         }
@@ -242,12 +261,13 @@ impl SupervisorHooks for Scenario {
         &self,
         _: &mut ActorContext,
         child: &ActorRef,
-        _: &Throwable,
+        _: &Failure,
         decision: Directive,
-    ) {
+    ) -> Result<(), Failure> {
         if self.name == "order" {
             self.event(format!("log {} {decision:?}", name_of(child)));
         }
+        Ok(())
     }
 
     fn process_failure(
@@ -255,24 +275,25 @@ impl SupervisorHooks for Scenario {
         context: &mut ActorContext,
         restart: bool,
         child: &ActorRef,
-        cause: &Throwable,
+        cause: &Failure,
         stats: &ChildRestartStats,
         children: &SupervisedChildren,
-    ) {
+    ) -> Result<(), Failure> {
         if self.name == "order" {
             let (child_name, all) = (name_of(child), children.stats().len());
             self.event(format!("process {child_name} restart={restart} of {all}"));
             self.inner
-                .process_failure(context, restart, child, cause, stats, children);
+                .process_failure(context, restart, child, cause, stats, children)?;
             self.event(format!("counted {}", stats.max_nr_of_retries_count()));
-            return;
+            return Ok(());
         }
-        if cause.message() == Some("hook") {
-            throw(Throwable::illegal_state("process_failure failed"));
+        if Jvm::of(cause).message() == Some("hook") {
+            return Err(Thrown::illegal_state("process_failure failed").into());
         }
         for each in children.stats() {
             restart_child(each.child(), cause, each.child() != child);
         }
+        Ok(())
     }
 }
 
@@ -297,15 +318,17 @@ struct Grandparent {
 impl Actor for Grandparent {
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let events = self.events.clone();
-        OneForOneStrategy::new(-1, move |cause: &Throwable| {
+        OneForOneStrategy::new(-1, move |cause: &Failure| {
+            let cause = Jvm::of(cause);
             let message = cause.message().unwrap_or("null");
             let _ = events.send(format!("grandparent {message}"));
             Directive::Resume
         })
         .into()
     }
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         let _ = ctx.actor_of_named(self.boss.clone(), "boss");
+        Ok(())
     }
 }
 

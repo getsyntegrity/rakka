@@ -12,30 +12,31 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Barrier};
 use std::thread;
 
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::event::{Channel, DeadLetter};
 
 struct CountsReceived(Arc<AtomicUsize>);
 impl Actor for CountsReceived {
-    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if msg.is::<String>() {
             self.0.fetch_add(1, Ordering::SeqCst);
-            true
+            Ok(Handled::Yes)
         } else {
-            false
+            Ok(Handled::No)
         }
     }
 }
 
 struct CountsDeadLetters(Arc<AtomicUsize>);
 impl Actor for CountsDeadLetters {
-    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         match msg.downcast_ref::<DeadLetter>() {
             Some(dead) if dead.message.is::<String>() => {
                 self.0.fetch_add(1, Ordering::SeqCst);
-                true
+                Ok(Handled::Yes)
             }
-            _ => false,
+            _ => Ok(Handled::No),
         }
     }
 }

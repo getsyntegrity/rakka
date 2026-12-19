@@ -5,15 +5,19 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::{RunningSystem, path_of};
+use jvm_view::Thrown;
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
-use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props, ReceiveTimeout};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props, ReceiveTimeout};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 
 fn next<T>(receiver: &Receiver<T>) -> T {
@@ -42,24 +46,27 @@ impl Recorder {
 }
 
 impl Actor for Recorder {
-    fn pre_start(&mut self, _: &mut ActorContext) {
+    fn pre_start(&mut self, _: &mut ActorContext) -> Result<(), Failure> {
         self.record("pre-start");
+        Ok(())
     }
-    fn post_stop(&mut self, _: &mut ActorContext) {
+    fn post_stop(&mut self, _: &mut ActorContext) -> Result<(), Failure> {
         self.record("post-stop");
+        Ok(())
     }
-    fn post_restart(&mut self, _: &mut ActorContext, _: &Throwable) {
+    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) -> Result<(), Failure> {
         self.record("post-restart");
+        Ok(())
     }
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(text) = msg.downcast_ref::<&str>() else {
-            return false;
+            return Ok(Handled::No);
         };
         self.record(text);
         if *text == "boom" {
-            throw(Throwable::illegal_state("boom"));
+            return Err(Thrown::illegal_state("boom").raised());
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -83,21 +90,27 @@ struct Parent {
 impl Actor for Parent {
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let decides = self.decides;
-        OneForOneStrategy::new(-1, move |_: &Throwable| decides).into()
+        OneForOneStrategy::new(-1, move |_: &Failure| decides).into()
     }
-    fn pre_restart(&mut self, ctx: &mut ActorContext, reason: &Throwable, m: Option<&AnyMessage>) {
+    fn pre_restart(
+        &mut self,
+        ctx: &mut ActorContext,
+        reason: &Failure,
+        m: Option<&AnyMessage>,
+    ) -> Result<(), Failure> {
         if !self.keeps_children {
-            rakka_actor::actor::props::default_pre_restart(self, ctx, reason, m);
+            rakka_actor::actor::props::default_pre_restart(self, ctx, reason, m)?;
         }
+        Ok(())
     }
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         match msg.downcast_ref::<&str>() {
-            Some(&"boom") => throw(Throwable::illegal_state("boom")),
+            Some(&"boom") => return Err(Thrown::illegal_state("boom").raised()),
             Some(&"children") => self.children.send(ctx.children()).unwrap(),
             Some(&"kid") => self.children.send(vec![self.kid.clone()]).unwrap(),
-            _ => return false,
+            _ => return Ok(Handled::No),
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -270,7 +283,7 @@ fn a_restart_does_not_restart_the_child_the_new_constructor_makes() {
     assert_eq!(after, expected);
 }
 
-/// What the oracle cannot say: a Rust panic that carries no `Throwable` (Q-X-5, Q-CELL-9) cleans up like a thrown one (cc-fail-stops).
+/// What the oracle cannot say: a Rust panic that carries no `Thrown` (Q-X-5, Q-CELL-9) cleans up like a thrown one (cc-fail-stops).
 #[test]
 fn a_panic_in_the_factory_after_it_made_a_child_stops_the_child_with_the_actor() {
     let system = RunningSystem::create("t-ctor-panics");
@@ -292,13 +305,17 @@ fn a_panic_in_the_factory_after_it_made_a_child_stops_the_child_with_the_actor()
 fn a_receive_timeout_set_in_the_constructor_arrives() {
     struct Idle(Sender<Duration>);
     impl Actor for Idle {
-        fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+        fn receive(
+            &mut self,
+            ctx: &mut ActorContext,
+            msg: &AnyMessage,
+        ) -> Result<Handled, Failure> {
             let Some(idle) = msg.downcast_ref::<ReceiveTimeout>() else {
-                return false;
+                return Ok(Handled::No);
             };
             ctx.set_receive_timeout(None);
             self.0.send(idle.timeout).unwrap();
-            true
+            Ok(Handled::Yes)
         }
     }
     let system = RunningSystem::create("t-ctor-receive-timeout");

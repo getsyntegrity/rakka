@@ -4,14 +4,18 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::RunningSystem;
+use jvm_view::Thrown;
 
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
-use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use rakka_actor::event::{Channel, ErrorEvent, UnhandledMessage};
 
@@ -19,54 +23,65 @@ use rakka_actor::event::{Channel, ErrorEvent, UnhandledMessage};
 struct Hot(Sender<String>);
 
 /// Answers `<tag>:<message>` and then obeys the message.
-fn answer(actor: &mut Hot, ctx: &mut ActorContext, tag: &str, message: &str) {
+fn answer(
+    actor: &mut Hot,
+    ctx: &mut ActorContext,
+    tag: &str,
+    message: &str,
+) -> Result<(), Failure> {
     actor.0.send(format!("{tag}:{message}")).unwrap();
-    obey(ctx, message);
+    obey(ctx, message)
 }
 
 /// The behavior that answers as `tag`; it leaves `unknown` unhandled.
 fn tagged(
     tag: &str,
-) -> impl FnMut(&mut Hot, &mut ActorContext, &AnyMessage) -> bool + Send + 'static {
+) -> impl FnMut(&mut Hot, &mut ActorContext, &AnyMessage) -> Result<Handled, Failure> + Send + 'static
+{
     let tag = tag.to_string();
     move |actor: &mut Hot, ctx: &mut ActorContext, msg: &AnyMessage| match msg
         .downcast_ref::<&str>()
     {
-        Some(&"unknown") | None => false,
+        Some(&"unknown") | None => Ok(Handled::No),
         Some(message) => {
-            answer(actor, ctx, &tag, message);
-            true
+            answer(actor, ctx, &tag, message)?;
+            Ok(Handled::Yes)
         }
     }
 }
 
 /// `set <tag>` replaces the behavior, `push <tag>` stacks one, `unbecome` reverts, `fail` throws.
-fn obey(ctx: &mut ActorContext, message: &str) {
+fn obey(ctx: &mut ActorContext, message: &str) -> Result<(), Failure> {
     match message.split_once(' ') {
         Some(("set", tag)) => ctx.become_behavior(tagged(tag)),
         Some(("push", tag)) => ctx.become_stacked(tagged(tag)),
-        _ if message == "unbecome" => ctx.unbecome(),
-        _ if message == "fail" => throw(Throwable::new("java.lang.RuntimeException", Some("buh"))),
+        _ if message == "unbecome" => ctx.unbecome()?,
+        _ if message == "fail" => {
+            return Err(Thrown::new("java.lang.RuntimeException", Some("buh")).raised());
+        }
         _ => {}
     }
+    Ok(())
 }
 
 impl Actor for Hot {
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(message) = msg.downcast_ref::<&str>() else {
-            return false;
+            return Ok(Handled::No);
         };
-        answer(self, ctx, "receive", message);
-        true
+        answer(self, ctx, "receive", message)?;
+        Ok(Handled::Yes)
     }
 }
 
 /// A [`Hot`] whose constructor obeys `constructor` first.
 fn hot(constructor: &'static [&'static str]) -> (Props, Receiver<String>) {
     let (out, seen) = channel();
-    let props = Props::new_with_context(move |ctx| {
-        constructor.iter().for_each(|command| obey(ctx, command));
-        Hot(out.clone())
+    let props = Props::try_new(move |ctx| {
+        constructor
+            .iter()
+            .try_for_each(|command| obey(ctx, command))?;
+        Ok(Hot(out.clone()))
     });
     (props, seen)
 }
@@ -95,9 +110,9 @@ fn spawned(
 struct Probe(Sender<AnyMessage>);
 
 impl Actor for Probe {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         self.0.send(msg.clone()).unwrap();
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -194,12 +209,13 @@ fn what_the_current_behavior_does_not_handle_is_unhandled_and_does_not_reach_rec
 struct Supervisor(Directive, Props, Sender<ActorRef>);
 
 impl Actor for Supervisor {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         self.2.send(ctx.actor_of(self.1.clone()).unwrap()).unwrap();
+        Ok(())
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let directive = self.0;
-        OneForOneStrategy::new(3, move |_: &Throwable| directive).into()
+        OneForOneStrategy::new(3, move |_: &Failure| directive).into()
     }
 }
 
@@ -242,16 +258,16 @@ fn a_resume_keeps_the_behavior_that_failed() {
 fn a_behavior_keeps_the_state_it_captured_and_reaches_the_actor() {
     struct Counter(Sender<String>, u32);
     impl Actor for Counter {
-        fn receive(&mut self, ctx: &mut ActorContext, _: &AnyMessage) -> bool {
+        fn receive(&mut self, ctx: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
             self.1 = 10;
             let mut calls = 0;
             ctx.become_behavior(move |actor: &mut Counter, _, _| {
                 calls += 1;
                 actor.1 += 1;
                 actor.0.send(format!("{calls}:{}", actor.1)).unwrap();
-                true
+                Ok(Handled::Yes)
             });
-            true
+            Ok(Handled::Yes)
         }
     }
     let system = RunningSystem::create("t-become-state");
@@ -267,10 +283,10 @@ fn a_behavior_keeps_the_state_it_captured_and_reaches_the_actor() {
 fn a_behavior_of_another_actor_type_fails_the_actor() {
     struct Other(Sender<String>);
     impl Actor for Other {
-        fn receive(&mut self, ctx: &mut ActorContext, _: &AnyMessage) -> bool {
-            ctx.become_behavior(|_: &mut Hot, _, _| true);
+        fn receive(&mut self, ctx: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
+            ctx.become_behavior(|_: &mut Hot, _, _| Ok(Handled::Yes));
             self.0.send("became".into()).unwrap();
-            true
+            Ok(Handled::Yes)
         }
     }
     let system = RunningSystem::create("t-become-wrong-type");
@@ -299,7 +315,7 @@ fn a_first_constructor_that_unbecomes_fails_the_creation() {
     let (_probe, errors) = probe(&system, Channel::Error);
     let (_actor, _seen) = spawned(&system, &["unbecome"]);
     let error = next(&errors);
-    let message = error.downcast_ref::<ErrorEvent>().unwrap().message.clone();
+    let message = jvm_view::message(error.downcast_ref::<ErrorEvent>().unwrap());
     let message = message.unwrap();
     let npe = "Cannot invoke \"org.apache.pekko.actor.Actor.receive()\" because the return value of \
                \"org.apache.pekko.actor.ActorCell.actor()\" is null";
@@ -314,13 +330,13 @@ fn a_restarting_constructor_that_unbecomes_leaves_the_replaced_instances_receive
     let (first, seen) = channel();
     let (second, by_the_new_instance) = channel();
     let outs = std::sync::Mutex::new(vec![second, first]);
-    let props = Props::new_with_context(move |ctx| {
+    let props = Props::try_new(move |ctx| {
         let mut outs = outs.lock().unwrap();
         let out = outs.pop().expect("two instances");
         if outs.is_empty() {
-            ctx.unbecome();
+            ctx.unbecome()?;
         }
-        Hot(out)
+        Ok(Hot(out))
     });
     let (born, child) = channel();
     let supervisor =

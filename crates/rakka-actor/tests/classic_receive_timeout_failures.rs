@@ -3,14 +3,18 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::{Gate, RunningSystem, owned_strings, settle_for_absence, snapshot_of, wait_until};
+use jvm_view::Thrown;
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
-use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props, ReceiveTimeout};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props, ReceiveTimeout};
 use rakka_actor::actor::system::Settings;
 use rakka_actor::event::{Channel, ErrorEvent};
 
@@ -38,33 +42,36 @@ impl Probe {
 }
 
 impl Actor for Probe {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         self.record("pre-start");
         if self.in_pre_start.is_some() {
             ctx.set_receive_timeout(self.in_pre_start);
         }
+        Ok(())
     }
-    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Throwable) {
+    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Failure) -> Result<(), Failure> {
         ctx.set_receive_timeout(self.in_post_restart);
+        Ok(())
     }
-    fn post_stop(&mut self, _: &mut ActorContext) {
+    fn post_stop(&mut self, _: &mut ActorContext) -> Result<(), Failure> {
         self.record("post-stop");
+        Ok(())
     }
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if msg.is::<ReceiveTimeout>() {
             ctx.set_receive_timeout(None);
             self.record("timeout");
-            return true;
+            return Ok(Handled::Yes);
         }
         let text = msg.downcast_ref::<&str>().copied().unwrap_or("?");
         self.record(text);
         match text {
             "big" => ctx.set_receive_timeout(Some(TOO_LONG)),
             "block" => self.gate.hold_until_released(),
-            "crash" => throw(Throwable::illegal_state("crash")),
+            "crash" => return Err(Thrown::illegal_state("crash").raised()),
             _ => {}
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -72,14 +79,19 @@ impl Actor for Probe {
 struct Errors(Log);
 
 impl Actor for Errors {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(error) = msg.downcast_ref::<ErrorEvent>() else {
-            return false;
+            return Ok(Handled::No);
         };
-        let class = error.cause.class().rsplit('.').next().unwrap_or_default();
-        let message = error.message.clone().unwrap_or_default();
+        let class = jvm_view::cause(error)
+            .class()
+            .rsplit('.')
+            .next()
+            .unwrap_or_default()
+            .to_owned();
+        let message = jvm_view::message(error).clone().unwrap_or_default();
         self.0.lock().unwrap().push(format!("{class}: {message}"));
-        true
+        Ok(Handled::Yes)
     }
 }
 

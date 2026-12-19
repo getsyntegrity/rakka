@@ -1,12 +1,17 @@
 // Derived from Apache Pekko 2.0.0 actor/src/main/scala/org/apache/pekko/actor/dungeon/FaultHandling.scala (Apache-2.0).
 //! The `Error` of a throwing hook precedes the new instance, and a subscriber that panics wedges neither restart nor termination.
 
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
+
+use jvm_view::Thrown;
 use std::sync::mpsc::{Sender, channel};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
-use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use rakka_actor::actor::system::ActorSystem;
 use rakka_actor::dispatch::message_queue::{Envelope, MailboxType, MessageQueue};
@@ -15,16 +20,16 @@ use rakka_actor::event::{Channel, ErrorEvent, WarningEvent};
 struct Probe(Sender<String>);
 
 impl Actor for Probe {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let seen = if let Some(e) = msg.downcast_ref::<ErrorEvent>() {
-            format!("{}|{:?}", e.cause, e.message)
+            format!("{}|{:?}", jvm_view::cause(e), jvm_view::message(e))
         } else if let Some(w) = msg.downcast_ref::<WarningEvent>() {
-            format!("warning|{:?}", w.message)
+            format!("warning|{:?}", jvm_view::warning_message(w))
         } else {
             (*msg.downcast_ref::<&str>().unwrap()).to_owned()
         };
         self.0.send(seen).unwrap();
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -52,17 +57,23 @@ const SWALLOWED: &str = "java.lang.RuntimeException: subscriber mailbox|Some(\"s
 struct Failing(ActorRef);
 
 impl Actor for Failing {
-    fn pre_restart(&mut self, _: &mut ActorContext, _: &Throwable, _: Option<&AnyMessage>) {
-        throw(Throwable::illegal_state("hook"));
+    fn pre_restart(
+        &mut self,
+        _: &mut ActorContext,
+        _: &Failure,
+        _: Option<&AnyMessage>,
+    ) -> Result<(), Failure> {
+        Err(Thrown::illegal_state("hook").raised())
     }
-    fn post_restart(&mut self, _: &mut ActorContext, _: &Throwable) {
+    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) -> Result<(), Failure> {
         self.0.tell("restarted", None);
+        Ok(())
     }
-    fn post_stop(&mut self, _: &mut ActorContext) {
-        throw(Throwable::illegal_state("stop"));
+    fn post_stop(&mut self, _: &mut ActorContext) -> Result<(), Failure> {
+        Err(Thrown::illegal_state("stop").raised())
     }
-    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
-        throw(Throwable::illegal_state("boom"));
+    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
+        Err(Thrown::illegal_state("boom").raised())
     }
 }
 
@@ -104,8 +115,8 @@ fn a_throwing_pre_restart_is_published_and_then_the_restart_goes_on() {
 struct Silent;
 
 impl Actor for Silent {
-    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
-        throw(Throwable::new("java.lang.IllegalStateException", None));
+    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
+        Err(Thrown::new("java.lang.IllegalStateException", None).raised())
     }
 }
 
@@ -113,15 +124,16 @@ impl Actor for Silent {
 struct Resumes(Option<ActorRef>);
 
 impl Actor for Resumes {
-    fn pre_start(&mut self, context: &mut ActorContext) {
+    fn pre_start(&mut self, context: &mut ActorContext) -> Result<(), Failure> {
         self.0 = context.actor_of_named(Props::new(|| Silent), "c").ok();
+        Ok(())
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         OneForOneStrategy::new(-1, |_| Directive::Resume).into()
     }
-    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
         self.0.as_ref().unwrap().tell("go", None);
-        true
+        Ok(Handled::Yes)
     }
 }
 

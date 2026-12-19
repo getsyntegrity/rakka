@@ -6,12 +6,16 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::{Gate, RunningSystem, owned_strings, snapshot_of, wait_until};
+use jvm_view::Thrown;
 
 use std::sync::{Arc, Barrier, Mutex};
 
-use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::{ActorError, ActorRef, ErrorClass};
 use rakka_actor::dispatch::Terminated;
 use rakka_actor::dispatch::message_queue::{MailboxType, MessageQueue, UnboundedMailbox};
@@ -30,12 +34,13 @@ struct Script {
 }
 
 impl Actor for Script {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         (self.start)(ctx);
+        Ok(())
     }
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         (self.receive)(ctx, msg);
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -93,7 +98,9 @@ fn a_second_creation_in_one_message_fails_and_is_logged_once() {
     let collector = system
         .actor_of(on_message(move |_, msg| {
             if let Some(error) = msg.downcast_ref::<ErrorEvent>() {
-                seen.lock().unwrap().push(error.cause.to_string());
+                seen.lock()
+                    .unwrap()
+                    .push(jvm_view::cause(error).to_string());
             }
         }))
         .unwrap();
@@ -103,7 +110,7 @@ fn a_second_creation_in_one_message_fails_and_is_logged_once() {
             for _ in 0..2 {
                 if let Err(error) = ctx.actor_of_named(idle(), "duplicate") {
                     let class = "org.apache.pekko.actor.InvalidActorNameException";
-                    throw(Throwable::new(class, Some(error.message())));
+                    Thrown::new(class, Some(error.message())).panic();
                 }
             }
         }))
@@ -128,7 +135,7 @@ fn a_child_can_be_recreated_once_the_old_one_is_terminated() {
     let parent = script(
         Arc::new(move |ctx| {
             let child = ctx.actor_of_named(idle(), "foo").unwrap();
-            ctx.watch(&child);
+            ctx.watch(&child).unwrap();
             *watched.lock().unwrap() = Some(child);
         }),
         Arc::new(move |ctx, msg| {

@@ -5,8 +5,8 @@ use std::sync::mpsc::Sender;
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
-use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Kill, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Kill, Props};
 use rakka_actor::actor::supervision::{
     ChildRestartStats, Directive, OneForOneStrategy, SupervisedChildren, SupervisorHooks,
     SupervisorStrategy, default_handle_failure, restart_child,
@@ -14,6 +14,7 @@ use rakka_actor::actor::supervision::{
 use rakka_actor::dispatch::Terminated;
 use rakka_actor::event::{Channel, ErrorEvent};
 
+use crate::jvm_view::{self, Jvm, Thrown};
 use crate::supervision_hooks_cases::{Run, Spawn, Stop, name_of, worker};
 
 pub fn run(name: &str, run: &Run, log: &mut Vec<String>) -> Result<(), String> {
@@ -49,16 +50,19 @@ impl Scenario {
 }
 
 impl SupervisorHooks for Scenario {
-    fn decide(&self, context: &mut ActorContext, cause: &Throwable) -> Directive {
-        if self.name.starts_with("restart-") && cause.class() != "java.lang.IllegalStateException" {
+    fn decide(&self, context: &mut ActorContext, cause: &Failure) -> Result<Directive, Failure> {
+        if self.name.starts_with("restart-")
+            && Jvm::of(cause).class() != "java.lang.IllegalStateException"
+        {
+            let cause = Jvm::of(cause);
             let message = cause.message().unwrap_or("null");
             self.event(format!("decide {} {message}", cause.class()));
             let resumed =
                 self.name == "restart-then-resume" && cause.is_a("java.lang.AssertionError");
             return if resumed {
-                Directive::Resume
+                Ok(Directive::Resume)
             } else {
-                Directive::Stop
+                Ok(Directive::Stop)
             };
         }
         self.inner.decide(context, cause)
@@ -69,32 +73,36 @@ impl SupervisorHooks for Scenario {
         context: &mut ActorContext,
         restart: bool,
         child: &ActorRef,
-        cause: &Throwable,
+        cause: &Failure,
         stats: &ChildRestartStats,
         children: &SupervisedChildren,
-    ) {
+    ) -> Result<(), Failure> {
         match context.child("b") {
             Some(sibling) if restart && self.name.starts_with("restart-") => {
                 restart_child(&sibling, cause, false);
             }
             _ => self
                 .inner
-                .process_failure(context, restart, child, cause, stats, children),
+                .process_failure(context, restart, child, cause, stats, children)?,
         }
+        Ok(())
     }
 
     fn handle_failure(
         &self,
         context: &mut ActorContext,
         child: &ActorRef,
-        cause: &Throwable,
+        cause: &Failure,
         stats: &ChildRestartStats,
         children: &SupervisedChildren,
-    ) -> bool {
+    ) -> Result<bool, Failure> {
         if self.name == "death-pact" {
-            let dead = cause.dead().map(name_of);
+            let dead = Jvm::of(cause).dead().map(name_of);
             let child = name_of(child);
-            self.event(format!("failed {child} {} {dead:?}", cause.class()));
+            self.event(format!(
+                "failed {child} {} {dead:?}",
+                Jvm::of(cause).class()
+            ));
         }
         default_handle_failure(self, context, child, cause, stats, children)
     }
@@ -104,12 +112,12 @@ impl SupervisorHooks for Scenario {
         context: &mut ActorContext,
         child: &ActorRef,
         children: &SupervisedChildren,
-    ) {
+    ) -> Result<(), Failure> {
         let left = children.refs().len();
         match self.name {
             "similar-kid" => {
                 let kid = context.actor_of_named(Props::new(|| Idle), &name_of(child));
-                let kid = kid.unwrap_or_else(|e| throw(Throwable::illegal_state(e.message())));
+                let kid = kid.map_err(|e| Thrown::illegal_state(e.message()))?;
                 let green = kid != *child && kid.path() == child.path();
                 self.event(format!("similar kid green={green} left={left}"));
             }
@@ -121,6 +129,7 @@ impl SupervisorHooks for Scenario {
             }
             _ => {}
         }
+        Ok(())
     }
 }
 
@@ -131,23 +140,25 @@ impl Actor for Idle {}
 struct EmptyWatcher(ActorRef);
 
 impl Actor for EmptyWatcher {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
-        ctx.watch(&self.0);
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
+        ctx.watch(&self.0)?;
+        Ok(())
     }
 }
 
 struct Monitor(ActorRef, Sender<String>);
 
 impl Actor for Monitor {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
-        ctx.watch(&self.0);
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
+        ctx.watch(&self.0)?;
+        Ok(())
     }
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(terminated) = msg.downcast_ref::<Terminated>() {
             let name = name_of(&terminated.actor);
             let _ = self.1.send(format!("terminated {name}"));
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -177,14 +188,15 @@ fn death_pact(run: &Run, log: &mut Vec<String>) -> Result<(), String> {
 struct LogProbe(Sender<String>);
 
 impl Actor for LogProbe {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(error) = msg.downcast_ref::<ErrorEvent>()
             && error.log_source.contains("/user/boss")
         {
-            let message = error.message.as_deref().unwrap_or("null");
+            let message = jvm_view::message(error);
+            let message = message.as_deref().unwrap_or("null");
             let _ = self.0.send(format!("error {message}"));
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 

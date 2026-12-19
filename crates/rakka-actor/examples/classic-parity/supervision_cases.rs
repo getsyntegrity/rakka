@@ -1,12 +1,13 @@
 // Derived from Apache Pekko 2.0.0 actor/src/main/scala/org/apache/pekko/actor/FaultHandling.scala (Apache-2.0).
 //! The `supervision` command: drives Rakka as `SupervisionOracle.java` drives Pekko; stdin is the name of one scenario.
 
+use crate::jvm_view::Thrown;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
-use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::supervision::{
     AllForOneStrategy, ChildRestartStats, Directive, OneForOneStrategy, SupervisorStrategy,
 };
@@ -133,18 +134,24 @@ impl Employee {
 }
 
 impl Actor for Employee {
-    fn pre_restart(&mut self, _: &mut ActorContext, _: &Throwable, _: Option<&AnyMessage>) {}
-    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Throwable) {
+    fn pre_restart(
+        &mut self,
+        _: &mut ActorContext,
+        _: &Failure,
+        _: Option<&AnyMessage>,
+    ) -> Result<(), Failure> {
+        Ok(())
+    }
+    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Failure) -> Result<(), Failure> {
         self.report(ctx, "restarted");
+        Ok(())
     }
-    fn post_stop(&mut self, ctx: &mut ActorContext) {
+    fn post_stop(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         self.report(ctx, "stopped");
+        Ok(())
     }
-    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
-        throw(Throwable::new(
-            "java.lang.RuntimeException",
-            Some("Crashing..."),
-        ))
+    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
+        Err(Thrown::new("java.lang.RuntimeException", Some("Crashing...")).raised())
     }
 }
 
@@ -159,15 +166,16 @@ impl Actor for Boss {
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         self.strategy.clone()
     }
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         for name in &self.names {
             let employee = Employee(self.events.clone());
             let child = ctx.actor_of_named(Props::new(move || employee.clone()), name);
             let _ = child.map(|child| self.refs.send(child));
         }
+        Ok(())
     }
-    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
-        false
+    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
+        Ok(Handled::No)
     }
 }
 

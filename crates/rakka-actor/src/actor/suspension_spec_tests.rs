@@ -4,8 +4,10 @@
 
 use crate::actor::actor_ref::ActorRef;
 use crate::actor::async_creation_tests::wait_until;
-use crate::actor::fault::{Throwable, throw};
-use crate::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use crate::actor::failure::Failure;
+use crate::actor::pekko_names_tests::named;
+use crate::actor::pekko_names_tests::named_error;
+use crate::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use crate::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use crate::actor::system::ActorSystem;
 use crate::event::{Channel, WarningEvent};
@@ -14,7 +16,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 fn resume_all() -> SupervisorStrategy {
-    OneForOneStrategy::new(-1, |_: &Throwable| Directive::Resume).into()
+    OneForOneStrategy::new(-1, |_: &Failure| Directive::Resume).into()
 }
 
 /// The spec's `Resumer`.
@@ -25,17 +27,17 @@ impl Actor for Resumer {
         resume_all()
     }
 
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         match msg.downcast_ref::<&str>() {
             Some(&"spawn") => {
                 let child = ctx.actor_of(Props::new(|| Resumer)).unwrap();
                 ctx.sender().tell(child, None);
             }
-            Some(&"fail") => throw(Throwable::new("java.lang.Exception", Some("expected"))),
+            Some(&"fail") => return Err(named("java.lang.Exception", "expected")),
             Some(&"ping") => ctx.sender().tell("pong", None),
-            _ => return false,
+            _ => return Ok(Handled::No),
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -45,7 +47,7 @@ struct SlowResumer(Arc<Mutex<Receiver<()>>>);
 impl Actor for SlowResumer {
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let latch = self.0.clone();
-        OneForOneStrategy::new(-1, move |_: &Throwable| {
+        OneForOneStrategy::new(-1, move |_: &Failure| {
             let waited = latch.lock().unwrap().recv_timeout(Duration::from_secs(4));
             assert!(!matches!(waited, Err(RecvTimeoutError::Timeout)));
             Directive::Resume
@@ -53,13 +55,13 @@ impl Actor for SlowResumer {
         .into()
     }
 
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if msg.downcast_ref::<&str>() != Some(&"spawn") {
-            return false;
+            return Ok(Handled::No);
         }
         let child = ctx.actor_of(Props::new(|| Resumer)).unwrap();
         ctx.sender().tell(child, None);
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -67,9 +69,9 @@ impl Actor for SlowResumer {
 struct Probe(Sender<AnyMessage>);
 
 impl Actor for Probe {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         self.0.send(msg.clone()).unwrap();
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -123,7 +125,7 @@ fn suspend_children_while_failing() {
     test_actor.expect_pong();
     let expected = |event: AnyMessage| {
         let warning = event.downcast_ref::<WarningEvent>().unwrap();
-        warning.message.as_deref() == Some("expected")
+        named_error(warning.cause.as_ref()).message.as_deref() == Some("expected")
     };
     assert!(expected(
         warnings.recv_timeout(Duration::from_secs(3)).unwrap()

@@ -5,7 +5,8 @@
 use crate::text_escape::escape_non_ascii_units;
 use crate::xorshift::{Xorshift64, xorshift64_star_next};
 use rakka_actor::actor::ActorRef;
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::system::ActorSystem;
 use rakka_actor::event::{Channel, DeadLetter, Dropped};
 use rakka_actor::util::message_buffer::MessageBufferMap;
@@ -205,12 +206,16 @@ fn shown(message: &AnyMessage) -> String {
 struct Records(Sender<String>);
 
 impl Actor for Records {
-    fn receive(&mut self, context: &mut ActorContext, message: &AnyMessage) -> bool {
+    fn receive(
+        &mut self,
+        context: &mut ActorContext,
+        message: &AnyMessage,
+    ) -> Result<Handled, Failure> {
         let sender = context.sender();
         // the receiver is gone once the case has what it prints
         let line = format!("{} from {}", shown(message), sender.path().name());
         let _ = self.0.send(line);
-        true
+        Ok(Handled::Yes)
     }
 }
 

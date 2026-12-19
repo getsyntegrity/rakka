@@ -10,6 +10,10 @@ use super::*;
 use crate::actor::async_creation_tests::{
     Fixture, Idle, Log, RunsOnDemand, collect_errors, joined, recorded, wait_until,
 };
+use crate::actor::failure::Failure;
+use crate::actor::failure::RuntimeError;
+use crate::actor::pekko_names_tests::class_of;
+use crate::actor::props::Handled;
 use crate::dispatch::dispatcher::Executor;
 use crate::dispatch::mailbox_status::MailboxStatus;
 use crate::dispatch::message_queue::MailboxType;
@@ -20,10 +24,10 @@ use std::time::{Duration, Instant};
 struct Recorder(Log);
 
 impl Actor for Recorder {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let text = *msg.downcast_ref::<&str>().unwrap();
         self.0.lock().unwrap().push(format!("r:{text}"));
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -157,7 +161,7 @@ fn an_actor_stopped_twice_is_unregistered_once() {
 fn an_actor_whose_creation_fails_is_registered_and_unregistered_once() {
     let fixture = Fixture::in_system("t-dsp-failed-creation");
     let dispatcher = fixture.system.0.dispatcher.clone();
-    let props = Props::new(|| -> Idle { throw(Throwable::illegal_state("creation")) });
+    let props = Props::new(|| -> Idle { panic!("creation") });
     let actor = fixture.system.actor_of_named(props, "w").unwrap();
     let actor = fixture.started("w", actor);
     wait_until("the user guardian to stop `w`", || {
@@ -217,10 +221,8 @@ fn unregistering_an_actor_that_was_never_registered_reports_the_corruption_and_t
     let dispatcher = another_dispatcher(&w.cell);
     let thrown = catch_unwind(AssertUnwindSafe(|| dispatcher.unregister(&w.cell)))
         .expect_err("an imbalance throws");
-    let corrupted = Throwable::illegal_state(
-        "ACTOR SYSTEM CORRUPTED!!! A dispatcher can't have less than 0 inhabitants!",
-    );
-    assert_eq!(throwable_of(thrown), corrupted);
+    let corrupted = RuntimeError::DispatcherCorrupted.to_string();
+    assert_eq!(thrown.downcast_ref::<String>(), Some(&corrupted));
     assert_eq!(dispatcher.inhabitants(), -1, "the decrement was applied");
     assert!(!w.cell.status.is_closed(), "the mailbox was not swapped");
     wait_until("the corruption to be published", || {
@@ -228,10 +230,15 @@ fn unregistering_an_actor_that_was_never_registered_reports_the_corruption_and_t
         !errors.lock().unwrap().is_empty()
     });
     let published = errors.lock().unwrap()[0].clone();
-    assert_eq!(published.cause, corrupted);
+    let cause = published.cause.as_ref().expect("a cause");
+    assert!(matches!(
+        cause.downcast_ref(),
+        Some(RuntimeError::DispatcherCorrupted)
+    ));
+    assert_eq!(class_of(Some(cause)), "java.lang.IllegalStateException");
     assert_eq!(published.log_source, DISPATCHER_CLASS);
     assert_eq!(published.log_class, DISPATCHER_CLASS);
-    assert_eq!(published.message.as_deref(), corrupted.message());
+    assert_eq!(published.message.as_deref(), Some(corrupted.as_str()));
 }
 
 /// `handleInvokeFailure` suspends the failed actor through its dispatcher (`FaultHandling.scala:218`).

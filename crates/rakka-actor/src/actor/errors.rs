@@ -144,7 +144,7 @@ java_error_enum!(
         IllegalArgument(IllegalArgumentError)
     }
 );
-/// `org.apache.pekko.ConfigurationException` as `actorOf` throws it: the message and the `Throwable.toString` of the cause.
+/// `org.apache.pekko.ConfigurationException` as `actorOf` throws it: the message and the text of the cause.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ConfigurationError {
     message: String,
@@ -152,7 +152,7 @@ pub struct ConfigurationError {
 }
 
 impl ConfigurationError {
-    /// `cause` is the `Throwable.toString` of what made the configuration unusable.
+    /// `cause` is the text of what made the configuration unusable.
     pub(crate) fn caused_by(message: String, cause: String) -> Self {
         Self {
             message,
@@ -165,11 +165,24 @@ impl ConfigurationError {
         &self.message
     }
 
-    /// `getCause.toString`: the class and message of what made the configuration unusable.
+    /// The text of what made the configuration unusable: `getCause.toString` for an error of the configuration, and `panic: <text>` for a
+    /// mailbox type of the user that panics.
     pub fn cause(&self) -> Option<&str> {
         self.cause.as_deref()
     }
 }
+
+/// `java.util.concurrent.RejectedExecutionException`: the executor of a dispatcher did not accept a task (Q-DSP-13). Pekko's has no message.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RejectedExecution;
+
+impl fmt::Display for RejectedExecution {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("the executor rejected the task")
+    }
+}
+
+impl std::error::Error for RejectedExecution {}
 
 /// What the Classic runtime throws at its callers (`ActorSystem.create`, `actorOf`). Unlike the other errors it
 /// renders like `Throwable.toString`: `<JVM class name>: <message>`.
@@ -183,6 +196,8 @@ pub enum ActorError {
     IllegalArgument(IllegalArgumentError),
     /// `org.apache.pekko.ConfigurationException`.
     Configuration(ConfigurationError),
+    /// `java.util.concurrent.RejectedExecutionException`: the child is registered and its name stays taken, but it never started.
+    Rejected(RejectedExecution),
 }
 
 impl ActorError {
@@ -193,6 +208,7 @@ impl ActorError {
             Self::IllegalState(e) => e.message(),
             Self::IllegalArgument(e) => e.message(),
             Self::Configuration(e) => e.message(),
+            Self::Rejected(_) => "",
         }
     }
 
@@ -203,6 +219,7 @@ impl ActorError {
             Self::IllegalState(e) => e.message_utf16(),
             Self::IllegalArgument(e) => e.message_utf16(),
             Self::Configuration(e) => e.message().encode_utf16().collect(),
+            Self::Rejected(_) => Vec::new(),
         }
     }
 
@@ -217,7 +234,10 @@ impl ActorError {
 
 impl fmt::Display for ActorError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}: {}", self.class().java_name(), self.message())
+        match self {
+            Self::Rejected(_) => f.write_str(self.class().java_name()),
+            _ => write!(f, "{}: {}", self.class().java_name(), self.message()),
+        }
     }
 }
 
@@ -241,6 +261,12 @@ impl From<IllegalArgumentError> for ActorError {
     }
 }
 
+impl From<RejectedExecution> for ActorError {
+    fn from(e: RejectedExecution) -> Self {
+        Self::Rejected(e)
+    }
+}
+
 impl From<ConfigurationError> for ActorError {
     fn from(e: ConfigurationError) -> Self {
         Self::Configuration(e)
@@ -258,6 +284,8 @@ pub enum ErrorClass {
     IllegalArgument,
     /// `org.apache.pekko.ConfigurationException`
     Configuration,
+    /// `java.util.concurrent.RejectedExecutionException`
+    Rejected,
 }
 
 impl ErrorClass {
@@ -268,6 +296,7 @@ impl ErrorClass {
             ErrorClass::IllegalState => "java.lang.IllegalStateException",
             ErrorClass::IllegalArgument => "java.lang.IllegalArgumentException",
             ErrorClass::Configuration => "org.apache.pekko.ConfigurationException",
+            ErrorClass::Rejected => "java.util.concurrent.RejectedExecutionException",
         }
     }
 }
@@ -280,6 +309,7 @@ impl ActorError {
             ActorError::IllegalState(_) => ErrorClass::IllegalState,
             ActorError::IllegalArgument(_) => ErrorClass::IllegalArgument,
             ActorError::Configuration(_) => ErrorClass::Configuration,
+            ActorError::Rejected(_) => ErrorClass::Rejected,
         }
     }
 
@@ -295,6 +325,7 @@ impl ActorError {
                 cause: None,
             }
             .into(),
+            ErrorClass::Rejected => RejectedExecution.into(),
         }
     }
 }

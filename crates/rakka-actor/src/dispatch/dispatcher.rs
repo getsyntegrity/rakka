@@ -476,7 +476,8 @@ mod tests {
 /// sleeps against a 30 ms deadline: here each message "takes" 60 ms of fake time and no thread sleeps).
 #[cfg(test)]
 mod turn_limits_with_real_actors {
-    use crate::actor::props::{Actor, ActorContext, AnyMessage, Props};
+    use crate::actor::failure::Failure;
+    use crate::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
     use crate::actor::system::{ActorSystem, Settings};
     use crate::dispatch::turn::test_clock::ManualClock;
     use std::sync::mpsc::{Receiver, Sender, channel};
@@ -491,10 +492,14 @@ mod turn_limits_with_real_actors {
         release: Mutex<Receiver<()>>,
     }
     impl Actor for Gate {
-        fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> bool {
+        fn receive(
+            &mut self,
+            _ctx: &mut ActorContext,
+            _msg: &AnyMessage,
+        ) -> Result<Handled, Failure> {
             self.entered.send(()).unwrap();
             self.release.lock().unwrap().recv().unwrap();
-            true
+            Ok(Handled::Yes)
         }
     }
 
@@ -510,17 +515,21 @@ mod turn_limits_with_real_actors {
         ready: Sender<()>,
     }
     impl Actor for Works {
-        fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+        fn receive(
+            &mut self,
+            _ctx: &mut ActorContext,
+            msg: &AnyMessage,
+        ) -> Result<Handled, Failure> {
             let Some(text) = msg.downcast_ref::<String>() else {
-                return false;
+                return Ok(Handled::No);
             };
             if text == READY {
                 self.ready.send(()).unwrap();
-                return true;
+                return Ok(Handled::Yes);
             }
             self.log.lock().unwrap().push(format!("r:{text}"));
             self.clock.advance(self.each);
-            true
+            Ok(Handled::Yes)
         }
     }
 
@@ -626,28 +635,36 @@ mod turn_limits_with_real_actors {
         log: Log,
     }
     impl Actor for LoggingGate {
-        fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+        fn receive(
+            &mut self,
+            _ctx: &mut ActorContext,
+            msg: &AnyMessage,
+        ) -> Result<Handled, Failure> {
             if msg.downcast_ref::<String>().map(String::as_str) != Some("block") {
                 self.log.lock().unwrap().push("r:other".to_owned());
-                return true;
+                return Ok(Handled::Yes);
             }
             self.entered.send(()).unwrap();
             self.release.lock().unwrap().recv().unwrap();
             self.log.lock().unwrap().push("r:block".to_owned());
-            true
+            Ok(Handled::Yes)
         }
     }
 
     /// Collects the text of every dead letter.
     struct DeadLetterTexts(Log);
     impl Actor for DeadLetterTexts {
-        fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+        fn receive(
+            &mut self,
+            _ctx: &mut ActorContext,
+            msg: &AnyMessage,
+        ) -> Result<Handled, Failure> {
             let Some(dead) = msg.downcast_ref::<crate::event::DeadLetter>() else {
-                return false;
+                return Ok(Handled::No);
             };
             let text = dead.message.downcast_ref::<String>().cloned();
             self.0.lock().unwrap().push(text.unwrap_or_default());
-            true
+            Ok(Handled::Yes)
         }
     }
 

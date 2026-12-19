@@ -5,7 +5,11 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::RunningSystem;
+use jvm_view::Thrown;
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -13,8 +17,8 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
-use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Kill, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Kill, Props};
 use rakka_actor::actor::supervision::{
     AllForOneStrategy, Directive, OneForOneStrategy, SupervisorStrategy,
 };
@@ -39,11 +43,11 @@ impl Seen {
 struct TestActor(Sender<String>);
 
 impl Actor for TestActor {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         self.0
             .send(msg.downcast_ref::<String>().unwrap().clone())
             .unwrap();
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -56,17 +60,18 @@ struct Supervisor(
 );
 
 impl Actor for Supervisor {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         let child = ctx.actor_of(self.0.clone()).unwrap();
         self.2.send(child.clone()).unwrap();
         self.3 = Some(child);
+        Ok(())
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         self.1.clone()
     }
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         ctx.forward(self.3.as_ref().unwrap(), msg.clone());
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -85,7 +90,7 @@ fn supervised(
 }
 
 fn three_retries() -> OneForOneStrategy {
-    OneForOneStrategy::new(3, |_: &Throwable| Directive::Restart)
+    OneForOneStrategy::new(3, |_: &Failure| Directive::Restart)
 }
 
 /// `LifeCycleTestActor`: reports `<event> <generation>` and leaves `pre_restart` and `post_restart` to the trait.
@@ -108,18 +113,21 @@ impl LifeCycle {
 }
 
 impl Actor for LifeCycle {
-    fn pre_start(&mut self, _: &mut ActorContext) {
+    fn pre_start(&mut self, _: &mut ActorContext) -> Result<(), Failure> {
         self.report("preStart");
+        Ok(())
     }
-    fn post_stop(&mut self, _: &mut ActorContext) {
+    fn post_stop(&mut self, _: &mut ActorContext) -> Result<(), Failure> {
         self.report("postStop");
+        Ok(())
     }
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let status = msg.downcast_ref::<&str>() == Some(&"status");
-        if status {
-            self.report("OK");
+        if !status {
+            return Ok(Handled::No);
         }
-        status
+        self.report("OK");
+        Ok(Handled::Yes)
     }
 }
 
@@ -128,11 +136,11 @@ struct Records(LifeCycle);
 
 #[rustfmt::skip] // one delegation per line
 impl Actor for Records {
-    fn pre_start(&mut self, ctx: &mut ActorContext) { self.0.pre_start(ctx) }
-    fn post_stop(&mut self, ctx: &mut ActorContext) { self.0.post_stop(ctx) }
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool { self.0.receive(ctx, msg) }
-    fn pre_restart(&mut self, _: &mut ActorContext, _: &Throwable, _: Option<&AnyMessage>) { self.0.report("preRestart") }
-    fn post_restart(&mut self, _: &mut ActorContext, _: &Throwable) { self.0.report("postRestart") }
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> { self.0.pre_start(ctx) }
+    fn post_stop(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> { self.0.post_stop(ctx) }
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> { self.0.receive(ctx, msg) }
+    fn pre_restart(&mut self, _: &mut ActorContext, _: &Failure, _: Option<&AnyMessage>) -> Result<(), Failure> { self.0.report("preRestart"); Ok(()) }
+    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) -> Result<(), Failure> { self.0.report("postRestart"); Ok(()) }
 }
 
 /// Kills the child four times under three retries; `restarted` is what each of the first three restarts reports.
@@ -199,17 +207,17 @@ impl SameInstance {
 
 #[rustfmt::skip] // one hook per line
 impl Actor for SameInstance {
-    fn pre_start(&mut self, _: &mut ActorContext) { self.count(0) }
-    fn pre_restart(&mut self, _: &mut ActorContext, _: &Throwable, _: Option<&AnyMessage>) { self.count(1) }
-    fn post_restart(&mut self, _: &mut ActorContext, _: &Throwable) { self.count(2) }
-    fn post_stop(&mut self, _: &mut ActorContext) { self.count(3) }
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn pre_start(&mut self, _: &mut ActorContext) -> Result<(), Failure> { self.count(0); Ok(()) }
+    fn pre_restart(&mut self, _: &mut ActorContext, _: &Failure, _: Option<&AnyMessage>) -> Result<(), Failure> { self.count(1); Ok(()) }
+    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) -> Result<(), Failure> { self.count(2); Ok(()) }
+    fn post_stop(&mut self, _: &mut ActorContext) -> Result<(), Failure> { self.count(3); Ok(()) }
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if msg.downcast_ref::<&str>() == Some(&"crash") {
             self.0.send("crashed".into()).unwrap();
-            throw(Throwable::new("java.lang.RuntimeException", Some("Expected")));
+            return Err(Thrown::new("java.lang.RuntimeException", Some("Expected")).raised());
         }
         ctx.sender().tell("pong".to_string(), None);
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -249,11 +257,17 @@ fn restart_properly_when_same_instance_is_returned() {
 struct Replies;
 
 impl Actor for Replies {
-    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
-        throw(Throwable::new("java.lang.Exception", Some("test")));
+    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
+        Err(Thrown::new("java.lang.Exception", Some("test")).raised())
     }
-    fn pre_restart(&mut self, ctx: &mut ActorContext, _: &Throwable, _: Option<&AnyMessage>) {
+    fn pre_restart(
+        &mut self,
+        ctx: &mut ActorContext,
+        _: &Failure,
+        _: Option<&AnyMessage>,
+    ) -> Result<(), Failure> {
         ctx.sender().tell("failure1".to_string(), None);
+        Ok(())
     }
 }
 
@@ -264,7 +278,7 @@ fn be_able_to_reply_on_failure_during_pre_restart() {
     let test_actor = system
         .actor_of(Props::new(move || TestActor(out.clone())))
         .unwrap();
-    let strategy = AllForOneStrategy::new(5, |_: &Throwable| Directive::Restart);
+    let strategy = AllForOneStrategy::new(5, |_: &Failure| Directive::Restart);
     let (_, child) = supervised(&system, strategy, Props::new(|| Replies));
     child.tell("test", Some(&test_actor));
     Seen(seen).expect(&["failure1"]);

@@ -7,7 +7,8 @@ use std::sync::Mutex;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant};
 
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::scheduler::Cancellable;
 use rakka_actor::actor::system::ActorSystem;
 use rakka_actor::actor::{ActorError, ActorRef};
@@ -124,7 +125,7 @@ fn text(message: &AnyMessage) -> &str {
 struct Recorder(Mutex<Sender<String>>);
 
 impl Actor for Recorder {
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let line = match msg.downcast_ref::<DeadLetter>() {
             Some(dead) => format!(
                 "dead {} sender={} recipient={}",
@@ -135,7 +136,7 @@ impl Actor for Recorder {
             None => format!("{} from {}", text(msg), ctx.sender().path().name()),
         };
         self.0.lock().unwrap().send(line).ok();
-        true
+        Ok(Handled::Yes)
     }
 }
 

@@ -8,7 +8,8 @@ use common::{RunningSystem, settle_for_absence, snapshot_of, wait_until};
 use std::sync::{Arc, Mutex};
 
 use rakka_actor::actor::ActorRef;
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::event::{Channel, DeadLetter, SuppressedDeadLetter};
 
 struct NormalMsg;
@@ -24,13 +25,13 @@ struct Listener {
 }
 
 impl Actor for Listener {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let (kind, message, sender, recipient) = if let Some(d) = msg.downcast_ref::<DeadLetter>() {
             ("DeadLetter", &d.message, &d.sender, &d.recipient)
         } else if let Some(d) = msg.downcast_ref::<SuppressedDeadLetter>() {
             ("SuppressedDeadLetter", &d.message, &d.sender, &d.recipient)
         } else {
-            return false;
+            return Ok(Handled::No);
         };
         let message = if message.is::<NormalMsg>() {
             "NormalMsg"
@@ -42,15 +43,15 @@ impl Actor for Listener {
         assert!(*sender == self.test_actor);
         let line = format!("{kind} {message} {}", recipient.path());
         self.log.lock().unwrap().push(line);
-        true
+        Ok(Handled::Yes)
     }
 }
 
 struct TestActor;
 
 impl Actor for TestActor {
-    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
-        true
+    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
+        Ok(Handled::Yes)
     }
 }
 

@@ -12,7 +12,8 @@ use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::ErrorClass;
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::system::ActorSystem;
 
 const WAIT: Duration = Duration::from_secs(10);
@@ -21,9 +22,10 @@ const WAIT: Duration = Duration::from_secs(10);
 struct Stops(Sender<String>);
 
 impl Actor for Stops {
-    fn post_stop(&mut self, ctx: &mut ActorContext) {
+    fn post_stop(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         let name = ctx.self_ref().path().name().to_owned();
         self.0.send(name).unwrap();
+        Ok(())
     }
 }
 
@@ -60,8 +62,8 @@ fn system_actors_stop_after_the_user_actors() {
 struct Holds;
 
 impl Actor for Holds {
-    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
-        true
+    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
+        Ok(Handled::Yes)
     }
 }
 

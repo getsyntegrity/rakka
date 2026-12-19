@@ -5,11 +5,13 @@
 
 use crate::actor::actor_ref::ActorRef;
 use crate::actor::cell::ActorCell;
-use crate::actor::fault::{Throwable, throw};
-use crate::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use crate::actor::failure::Failure;
+use crate::actor::pekko_names_tests::illegal_state;
+use crate::actor::pekko_names_tests::{class_of, published};
+use crate::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use crate::actor::system::{ActorSystem, Settings};
 use crate::dispatch::dispatcher::{Executor, Rejected, ThreadPool};
-use crate::event::{Channel, ErrorEvent};
+use crate::event::{Activity, Channel, ErrorEvent};
 use crate::util::clock::NanoClock;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -54,7 +56,7 @@ struct Script {
 struct RsParent(Script);
 
 impl Actor for RsParent {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         for name in ["a", "b"] {
             let log = self.0.log.clone();
             let props = Props::new(move || RsChild(name, log.clone()));
@@ -63,34 +65,44 @@ impl Actor for RsParent {
                 *self.0.first_child.lock().unwrap() = Some(child);
             }
         }
+        Ok(())
     }
-    fn pre_restart(&mut self, _: &mut ActorContext, _: &Throwable, _: Option<&AnyMessage>) {}
-    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Throwable) {
+    fn pre_restart(
+        &mut self,
+        _: &mut ActorContext,
+        _: &Failure,
+        _: Option<&AnyMessage>,
+    ) -> Result<(), Failure> {
+        Ok(())
+    }
+    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Failure) -> Result<(), Failure> {
         let a = ctx.child("a").unwrap();
         wait_until("a suspended and idle", || {
             a.mailbox_view().contains("scheduled=false suspendCount=1 ") && !a.has_system_messages()
         });
         self.0.log.lock().unwrap().push("p:restarted".into());
         *self.0.armed.lock().unwrap() = self.0.thrower.lock().unwrap().take();
+        Ok(())
     }
-    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         match msg.downcast_ref::<&str>() {
-            Some(&"boom") => throw(Throwable::illegal_state("boom")),
+            Some(&"boom") => return Err(illegal_state("boom")),
             Some(&"ping") => self.0.log.lock().unwrap().push("p:pong".into()),
             _ => {}
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
 struct RsChild(&'static str, Log);
 
 impl Actor for RsChild {
-    fn post_restart(&mut self, _: &mut ActorContext, _: &Throwable) {
+    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) -> Result<(), Failure> {
         self.1.lock().unwrap().push(format!("{}:restarted", self.0));
+        Ok(())
     }
-    fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> bool {
-        false
+    fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> Result<Handled, Failure> {
+        Ok(Handled::No)
     }
 }
 
@@ -98,19 +110,20 @@ impl Actor for RsChild {
 struct RsErrors(Log);
 
 impl Actor for RsErrors {
-    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(error) = msg.downcast_ref::<ErrorEvent>() {
             let log_class = error.log_class.rsplit(['.', ':']).next().unwrap();
-            let mut message = error.message.clone().unwrap_or_else(|| "null".into());
+            let mut message = published(error);
             if let Some((reference, _uid)) = message.split_once('#') {
                 message = format!("{reference}#uid]");
             }
             self.0.lock().unwrap().push(format!(
                 "{}|{}|{log_class}|{message}",
-                error.log_source, error.cause.class
+                error.log_source,
+                class_of(error.cause.as_ref())
             ));
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -156,10 +169,11 @@ fn restart_send_throws(thrower: Thrower) -> String {
     wait_until("the parent to answer", || logged("p:pong"));
     // published after everything the parent's turns published: once it arrives, nothing else is on its way
     system.event_stream().publish_error(ErrorEvent {
-        cause: Throwable::illegal_state("marker"),
+        cause: Some(illegal_state("marker")),
         log_source: "marker".into(),
         log_class: "marker".into(),
         message: Some("marker".into()),
+        activity: Activity::Other,
     });
     let marker = |e: &String| e.starts_with("marker|");
     wait_until("the marker", || {
@@ -192,6 +206,11 @@ fn recorded(case: &str) -> &'static str {
 
 #[test]
 fn a_restart_send_the_executor_throws_from_is_reported_by_that_send_and_the_others_restart() {
-    let observed = restart_send_throws(Box::new(|| throw(Throwable::illegal_state("execute"))));
-    assert_eq!(observed, recorded("MBX-RS-01"));
+    let observed = restart_send_throws(Box::new(|| panic!("execute")));
+    // what the executor throws is a panic here, which Pekko names as the `RuntimeException` that stands for it (ADR-0002)
+    let expected = recorded("MBX-RS-01").replace(
+        "a|java.lang.IllegalStateException|RsChild|swallowing",
+        "a|java.lang.RuntimeException|RsChild|swallowing",
+    );
+    assert_eq!(observed, expected);
 }

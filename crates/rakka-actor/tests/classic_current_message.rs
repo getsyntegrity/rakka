@@ -3,15 +3,21 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::{RunningSystem, wait_until};
+use jvm_view::{Jvm, Thrown};
 
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
-use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Identify, PoisonPill, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{
+    Actor, ActorContext, AnyMessage, Handled, Identify, PoisonPill, Props,
+};
 use rakka_actor::actor::supervision::{
     AllForOneStrategy, Directive, OneForOneStrategy, SupervisorStrategy,
 };
@@ -26,13 +32,13 @@ impl Drop for Fragile {
 }
 
 #[rustfmt::skip]
-fn fail(text: &str) -> ! { throw(Throwable::illegal_state(text)) }
+fn fail<T>(text: &str) -> Result<T, Failure> { Err(Thrown::illegal_state(text).raised()) }
 
 struct Throws;
 
 #[rustfmt::skip] // one stub per line
 impl Actor for Throws {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool { fail(msg.downcast_ref::<&str>().unwrap()) }
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> { fail(msg.downcast_ref::<&str>().unwrap()) }
 }
 
 /// Reports what it hears: the identity of an `Identify`, and the `PreRestartException` of an `Error`.
@@ -40,13 +46,13 @@ struct Probe(Sender<String>);
 
 #[rustfmt::skip] // one case per line
 impl Actor for Probe {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         match msg.downcast_ref::<ErrorEvent>() {
-            Some(e) if e.cause.class().ends_with("PreRestartException") => self.0.send(e.cause.to_string()).unwrap(),
+            Some(e) if jvm_view::cause(e).class().ends_with("PreRestartException") => self.0.send(jvm_view::cause(e).to_string()).unwrap(),
             Some(_) => {}
             None => self.0.send("identity".into()).unwrap(),
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -62,34 +68,39 @@ impl Subject {
 
 #[rustfmt::skip] // one hook per line
 impl Actor for Subject {
-    fn pre_start(&mut self, ctx: &mut ActorContext) { ctx.actor_of_named(Props::new(|| Throws), "k").unwrap(); }
-    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Throwable) { self.report("postRestart", ctx) }
-    fn post_stop(&mut self, ctx: &mut ActorContext) { self.report("postStop", ctx) }
-    fn pre_restart(&mut self, ctx: &mut ActorContext, _: &Throwable, message: Option<&AnyMessage>) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> { ctx.actor_of_named(Props::new(|| Throws), "k").unwrap(); Ok(()) }
+    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Failure) -> Result<(), Failure> { self.report("postRestart", ctx); Ok(()) }
+    fn post_stop(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> { self.report("postStop", ctx); Ok(()) }
+    fn pre_restart(&mut self, ctx: &mut ActorContext, _: &Failure, message: Option<&AnyMessage>) -> Result<(), Failure> {
         let message = message.map_or("None", |message| match message.is::<Failed>() {
             true => "Failed",
             false => message.downcast_ref::<&str>().copied().unwrap_or("?"),
         });
         self.report(&format!("preRestart {message}"), ctx);
         if self.1 {
-            fail("hook");
+            return fail("hook");
         }
+        Ok(())
     }
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         match msg.downcast_ref::<&str>().copied() {
-            None => fail("fragile"),
-            Some("boom") => fail("boom"),
+            None => return fail("fragile"),
+            Some("boom") => return fail("boom"),
             Some("fail child") => ctx.child("k").unwrap().tell("kboom", None),
             Some(other) => {
                 self.0.send(other.into()).unwrap();
-                return other != "unhandled";
+                return Ok(if other != "unhandled" {
+            Handled::Yes
+        } else {
+            Handled::No
+        });
             }
         }
-        true
+        Ok(Handled::Yes)
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let out = self.0.clone();
-        let decide = move |_: &Throwable| {
+        let decide = move |_: &Failure| {
             out.send("decided".into()).unwrap();
             Directive::Resume
         };
@@ -101,18 +112,19 @@ impl Actor for Subject {
 struct Supervisor(Sender<String>, Sender<[ActorRef; 2]>, Directive, bool);
 
 impl Actor for Supervisor {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         let (out, hook_throws) = (self.0.clone(), self.3);
         let p = Props::new(move || Subject(out.clone(), hook_throws));
         let p = ctx.actor_of_named(p, "p").unwrap();
         let s = ctx.actor_of_named(Props::new(|| Throws), "s").unwrap();
         self.1.send([p, s]).unwrap();
+        Ok(())
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let (out, other) = (self.0.clone(), self.2);
-        let decide = move |cause: &Throwable| {
+        let decide = move |cause: &Failure| {
             out.send("supervised".into()).unwrap();
-            let sibling = cause.message() == Some("sibling");
+            let sibling = Jvm::of(cause).message() == Some("sibling");
             if sibling { Directive::Restart } else { other }
         };
         AllForOneStrategy::new(-1, decide).into()

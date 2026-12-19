@@ -1,5 +1,5 @@
 # STR-003 — Migración al modelo nativo de fallos
-Estado: los 35 slices medidos son la línea base de planificación aceptada por el Owner el 2026-12-18 (Q-X-62, Q-X-67, [ADR-0002](../adr/0002-native-failure-model.md)), no un compromiso fijo de implementación; el trabajo de producción necesita todavía su propia autorización. Es parte de la ruta crítica de M1, no una iniciativa aparte. Contado en `6c73965c924c7ccad78cafaa07d07d7a951739e4` con búsquedas de texto.
+Estado: se implementa como una única refactorización coordinada en seis bloques, autorizada por el Owner el 2026-12-18 (Q-X-69, Q-X-70, [ADR-0002](../adr/0002-native-failure-model.md)). Q-X-70 sustituye la ejecución de Q-X-62 y la línea base de 35 slices de Q-X-67. Es parte de la ruta crítica de M1, no una iniciativa aparte. Contado en `6c73965c924c7ccad78cafaa07d07d7a951739e4` con búsquedas de texto.
 
 ## Objetivo
 Eliminar la semántica de excepciones de la JVM, no renombrar `Throwable` a `Failure`. `Failure` es sólo para la ejecución y la supervisión de actores. Cualquier otra frontera devuelve un error de su propio dominio, y un panic nunca sustituye a un error devuelto.
@@ -28,19 +28,32 @@ Cada línea de producción que nombra `Throwable` y cada llamada a los otros tre
 | Logging | `LoggingAdapter`, `MarkerLoggingAdapter` | una causa que imprimir, `&(dyn Error + 'static)`; un `Failure` entra con `as_error()` |
 | Eventos de error | una causa y una frase que puede contener un nombre de clase | la causa y qué hacía el runtime, como datos |
 | Scheduler | `close()`, tareas internas, receive timeout | errores tipados de rechazo y de cierre; el panic de una tarea se informa |
-| Dispatcher y colas del usuario | tareas del pool, fallos de la cola, dispatcher corrupto | se contienen y se informan; la invariante rota es un `panic!` ordinario |
+| Dispatcher y colas del usuario | tareas del pool, fallos de la cola, dispatcher corrupto | una tarea del pool se contiene y se descarta, una cola del usuario se contiene y se informa; la invariante rota se informa y después es un `panic!` ordinario |
 | `ExecutionContext` | `Result<(), Throwable>` | rechazo tipado del executor |
 | Terminación | `TerminationFuture`, callbacks tardíos | error de terminación tipado |
 | Contexto del actor y creación del sistema | `watch`, `unbecome`, `actor_of`, guardianes | errores tipados, con `?` |
 | `ByteStringBuilder` | `throw` en `temporary` y `result` | un panic ordinario, como un índice o una aserción de Rust |
 
 ## Slices
-Criterios comunes: como mucho 400 líneas efectivas, RED visto antes de GREEN, ninguna grabación editada, replay sin diferencias nuevas, cobertura de al menos 95 % por crate, revisión independiente y certificación externa antes de integrar. "Existentes" cuenta las líneas de hoy que cambian, dos veces, más los `Ok(())` que se añaden; está medido y es un límite inferior. "Tamaño" es el diff previsto.
+Una rama, `slice/str-003-native-failure`, y una integración con un commit de merge, para que los bloques sigan siendo bisecables. El límite de 400 líneas no se aplica a esta iniciativa (Q-X-69); sigue para todas las demás.
+
+| Bloque | Alcance | Termina con |
+|---|---|---|
+| B1 | NF-1 | el valor nativo |
+| B2 | NF-4 a NF-9 | punto de control C1: el estado del runtime, los deciders y los eventos guardan `Failure` |
+| B3 | NF-2 y las firmas de NF-18 a NF-31 | el único trait `Actor` devuelve `Result` |
+| B4 | NF-3, NF-16, NF-17 y los llamadores de NF-18 a NF-31 | punto de control C2 y un gate completo externo |
+| B5 | NF-10 a NF-15 | punto de control C3: cada frontera tiene su propio error |
+| B6 | NF-32 a NF-35 | punto de control C4, un gate completo externo y la aceptación de abajo |
+
+Criterios comunes: RED visto antes de GREEN, todo commit compila, ninguna grabación editada, replay sin diferencias nuevas en cada punto de control, cobertura de al menos 95 % por crate en C2 y C4, y una revisión independiente de sólo lectura en cada punto de control. La integración necesita su propia autorización del Owner, también en C2.
+
+Las filas de abajo son ahora el índice del alcance, al que remite el inventario, y no unidades de integración. "Existentes" cuenta las líneas de hoy que cambian, dos veces, más los `Ok(())` que se añaden; está medido y es un límite inferior. "Tamaño" es el diff previsto antes de Q-X-70.
 
 | Slice | Contenido | Necesita | Existentes | Tamaño |
 |---|---|---|---|---|
-| NF-1 | `Failure`, `FailureKind`, liberación iterativa, tests en ejecución de 100 000 eslabones sobre una pila de 128 KiB | — | 0 | 350 |
-| NF-2 | `Actor` nativo, `Handled`, puente desde el trait antiguo; la celda llama sólo al nativo | NF-1 | 14 | 380 |
+| NF-1 | `Failure`, `FailureKind`, liberación iterativa, tests en ejecución de 100 000 eslabones sobre una pila de 128 KiB | — | 0 | 595 |
+| NF-2 | `Actor` devuelve `Result`, `Handled`; sin segundo trait y sin puente | NF-1 | 14 | 380 |
 | NF-3 | `Props::try_new`, behaviors falibles | NF-2 | 4 | 200 |
 | NF-4 | Los mensajes de sistema y el estado de la celda guardan `Failure`; `is_same` hasta el abuelo | NF-2 | 56 | 300 |
 | NF-5 | Deciders | NF-4 | 10 | 250 |
@@ -57,25 +70,25 @@ Criterios comunes: como mucho 400 líneas efectivas, RED visto antes de GREEN, n
 | NF-16 | `watch` (73 llamadas), `unbecome`, `actor_of`, guardianes | NF-12 | 156 | 330 |
 | NF-17 | `ByteStringBuilder` | NF-8 | 28 | 80 |
 | NF-18 a NF-31 | 14 slices, cada uno con 270 líneas medidas como mucho: 9 de tests de integración (2261), 2 de tests unitarios (535), 3 de ejemplos (714) | NF-3, NF-9, Q-X-65 | 3510 | 3510 o más |
-| NF-32 a NF-35 | Eliminación: `fault.rs` (909 líneas), el trait antiguo y su puente (unas 180), tests exclusivos de `Throwable` (169) | todos | 1260 | 1260 |
+| NF-32 a NF-35 | Eliminación: `fault.rs` (909 líneas), tests exclusivos de `Throwable` (169) | todos | 1260 | 1260 |
 
 - 35 slices y unas 9150 líneas, frente a 20 y 5750. La diferencia son las fronteras que la línea base no incluía y la eliminación: los borrados cuentan, así que sólo `fault.rs` necesita tres slices.
-- Las 387 implementaciones de `Actor` tienen 323 `receive` y 303 hooks. Cada archivo se migra una vez, porque ambos traits, los deciders y los campos de los eventos conviven hasta la eliminación.
-- Un slice que superaría 400 líneas se divide antes de su revisión y se actualiza esta tabla. Los más probables son NF-4, NF-8 y NF-16.
-- El slice de ejemplos que migra `scenario.rs` también saca del replay a `ie-create-restart` e `ie-create-resume` (Q-X-65). Hasta entonces ambos se reproducen como hoy. El slice mide como mucho 270 líneas y tiene espacio para esto, así que la línea base sigue en 35 slices. Una fila en `cases/not-applicable.tsv` no basta; en el mismo commit:
+- Las 387 implementaciones de `Actor` tienen 323 `receive` y 303 hooks. Sus firmas cambian en un commit mecánico, y lo que lanzan, en otros posteriores.
+- Un commit es mecánico o semántico, nunca ambas cosas, y su mensaje lo dice.
+- El slice de ejemplos que migra `scenario.rs` también saca del replay a `ie-create-restart` e `ie-create-resume` (Q-X-65). Hasta entonces ambos se reproducen como hoy. Una fila en `cases/not-applicable.tsv` no basta; en el mismo commit:
   - el arnés rechaza las dos entradas con el error explícito que `tools/parity/replay_lib.py` ya exige: salida 2, nada en stdout, "outside the API domain" en stderr;
   - `recorded_pekko.rs` espera ese rechazo en su test de escenarios, y su test de rutas deja de exigir que toda fila sea un caso de `path-from-string`.
-- Cada uno de NF-11 a NF-15 empieza por la API de su frontera, que ADR-0002 dejó diferida, y presenta al Owner cualquier divergencia nueva.
+- Las preguntas abiertas de API de B5, que ADR-0002 dejó diferidas, van al Owner en un único lote mientras se construyen B2 a B4. Ninguna se da por respondida.
 
 ## Transición
-- El trait antiguo conserva su ruta y una única implementación genérica lo adapta. No hay hooks `try_*`.
-- Sólo el puente convierte entre `Throwable` y `Failure`. Para `Failure` el valor antiguo es un error de usuario más: ni lo nombra ni lo expone.
-- Mientras exista el puente, sólo él responde la directiva por defecto de un valor antiguo que no es una `Exception`. Desaparece con la eliminación, igual que las ramas de interrupción de la celda, que sólo alcanza un valor antiguo.
-- Desde NF-2 ningún slice añade un actor del modelo antiguo, y la cuenta de implementaciones antiguas nunca sube.
+- Hay un solo trait `Actor`. Cambia en su lugar, sin un segundo trait, sin implementación genérica y sin hooks `try_*`.
+- Hasta B6, un valor que el código antiguo todavía lanza lo atrapa una única función privada de la celda, que lo guarda como el error de usuario de un `Failure`. No es pública y nunca se integra después de C4.
+- Mientras exista esa función, el runtime responde todavía la directiva por defecto de un valor antiguo según su clase, y siguen las ramas de interrupción de la celda. Ambas cosas desaparecen en B6.
+- Desde B4 ningún actor lanza un `Throwable`.
 
 ## Aceptación de la eliminación
 Todo esto se cumple en un mismo commit, en el build por defecto:
-1. `Throwable`, `throw`, `throwable_of`, el trait antiguo y el puente no existen, con ningún nombre ni reexportación.
+1. `Throwable`, `throw`, `throwable_of` y el envoltorio privado no existen, con ningún nombre ni reexportación.
 2. `panic_any` no está en producción, y cada `resume_unwind` continúa una carga atrapada en la misma función.
 3. Ninguna decisión lee un nombre de clase ni una lista de nombres: nada equivale a `is_a`, `with_superclasses`, `NoStackTrace` ni a las listas de fatales.
 4. `Failure` sólo es público en hooks, behaviors, `Props`, deciders, `SupervisorHooks`, `resume_child`, `restart_child`, el mensaje `Failed` y la causa de un evento.
@@ -90,13 +103,30 @@ Los criterios 1, 2, 3 y 8 se comprueban con búsquedas sobre `crates/*/src`; 4 y
 
 Plazo, sin cambios: la eliminación cierra antes del primer slice de supervisión de Typed (filas AT-SUP), del cierre de M1 o de cualquier release, lo que ocurra primero.
 
+## Estado al final de B6
+B1 a B6 están construidos en `slice/str-003-native-failure`. C1 y C2 las aprobaron sus revisiones independientes; C3 y C4 son las revisiones del cierre. Nada está integrado: el merge, y cualquier certificación posterior, necesitan su propia autorización del Owner (Q-X-55, Q-X-70).
+
+| Frontera | Dónde terminó | Bloque |
+|---|---|---|
+| Callbacks de un actor, deciders, eventos, mensajes de sistema | `Failure`, `FailureKind`, `Result` en el único trait `Actor` | B1 a B4 |
+| Logging | la causa es `&(dyn Error + 'static)`; `UnsupportedLogLevel` | B5, NF-10 |
+| `ExecutionContext` y rechazo del executor | `RejectedExecution`, `ActorError::Rejected` | B5, NF-12 |
+| Terminación | `TerminationError`, `AlreadyTerminated` | B5, NF-11 |
+| Scheduler: tareas, `close()`, hilo del timer | `ControlFlow<Failure>`, `CloseError` | B5, NF-13, NF-14 |
+| Dispatcher | una tarea del pool se contiene y se descarta, una cola del usuario se contiene y se informa; `RuntimeError::DispatcherCorrupted` | B5, NF-15 (pool y cola sin cambio); B6 para la invariante rota |
+| `Throwable`, `throw`, `fault.rs`, la captura de valores antiguos | eliminados | B6 |
+
+La evidencia de los diez criterios de aceptación está en [el registro de aceptación](../../evidence/slices/str-003-acceptance.md); el inventario de `catch_unwind`, con el test que entra en panic en cada sitio, en [su propio archivo](../../evidence/slices/str-003-catch-unwind-inventory.md); lo que cambió en la comparación con el oráculo, con sus dos decisiones (Q-SCH-18 (a), Q-SCH-19 (a)), en [la auditoría](../../evidence/slices/str-003-oracle-audit.md); y el RED retrospectivo de NF-11, NF-13, NF-14 y B6, rotulado como tal, en [su registro](../../evidence/slices/str-003-retrospective-red.md). Las excepciones del criterio 10 son `CloseError::Stopped` y su única consecuencia `TerminationError::SchedulerStopped`, hasta S-B1 (Q-SCH-15, Q-SYS-12 (b), que quitó `GuardianFailed`); el criterio 4 tiene una excepción, `RuntimeError::CellNotMade(Failure)` (Q-SUP-23 (a)).
+
+AC-JAPI-005.3 (`japi.Throwables`) no es aplicable al modelo nativo (Q-SUP-21): la fila sigue en el denominador con ese motivo y conserva sus 78 veredictos grabados; los tests del tipo eliminado se borran y las grabaciones no.
+
 ## Ruta crítica de M1
-- NF-1 y NF-2 van antes de Stash, y ninguna decisión abierta los bloquea.
-- NF-3 a NF-8 van antes del adaptador de Typed, que necesita las causas y los deciders.
-- El resto queda fuera de la ruta hasta su plazo y puede ocupar el tiempo del segundo implementador.
+- Stash y el adaptador de Typed van después de la integración de esta rama (Q-X-70).
+- `crates/rakka-actor` no recibe ningún otro cambio hasta entonces.
+- Una integración anterior, en C2, necesita una autorización aparte del Owner.
 
 ## Stash
-AC-MBX-016 se reanuda inmediatamente después de integrar NF-2 (Q-MBX-24). Nada más bloquea su núcleo sobre un deque no acotado. NF-1 solo no basta, porque `ctx.stash()?` necesita un `receive` que devuelva `Result`.
+AC-MBX-016 se reanuda inmediatamente después de integrar esta rama (Q-MBX-24, con el momento de Q-X-70). Nada más bloquea su núcleo sobre un deque no acotado.
 
 | En el worktree en pausa | Tratamiento |
 |---|---|
@@ -123,8 +153,8 @@ Q-X-66 la separa de esta migración, y no bloquea M1. Q-X-68 la amplía de once 
 - Hito, aceptado por el Owner: antes del primer release. Empieza después de la eliminación.
 
 ## Riesgos
-- Entre NF-2 y NF-35 conviven dos modelos; el puente es el único lugar donde se encuentran.
-- "Existentes" no ve las líneas reformateadas ni los tipos de test nuevos, así que algún slice de NF-18 a NF-31 puede tener que dividirse.
+- La rama vive días y su diff final es grande: las revisiones se hacen de C1 a C4 sobre commits congelados, y la última cubre el delta y la aceptación.
+- "Existentes" no ve las líneas reformateadas ni los tipos de test nuevos: el tamaño real se mide en cada punto de control.
 - Un renderizador en el arnés podría ocultar un defecto: sólo puede leer valores públicos, y las directivas, el orden y los estados se siguen comparando sin él.
 
 ## Referencias

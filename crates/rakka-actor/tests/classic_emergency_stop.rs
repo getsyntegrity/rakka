@@ -8,13 +8,17 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::{Gate, RunningSystem, snapshot_of, wait_until};
+use jvm_view::{Jvm, Thrown};
 
 use std::sync::{Arc, Mutex, Weak};
 
 use rakka_actor::actor::ActorRef;
-use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, PoisonPill, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, PoisonPill, Props};
 use rakka_actor::actor::supervision::{
     Directive, OneForOneStrategy, SupervisorStrategy, default_decider,
 };
@@ -35,7 +39,7 @@ impl Drop for Unreportable {
         if self.0 > 0 {
             std::panic::resume_unwind(Box::new(Unreportable(self.0 - 1)));
         }
-        throw(Throwable::illegal_state("unreportable"));
+        Thrown::illegal_state("unreportable").panic();
     }
 }
 
@@ -75,17 +79,17 @@ impl MailboxType for RefusingMailbox {
 
 struct Ignores;
 impl Actor for Ignores {
-    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
-        true
+    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
+        Ok(Handled::Yes)
     }
 }
 
 /// Opens the gate when its count of children of "p" ("a", or "a" and "b") are gone, and logs the end of "p".
 struct Watcher(Log, Arc<Gate>, usize);
 impl Actor for Watcher {
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(watched) = msg.downcast_ref::<ActorRef>() {
-            ctx.watch(watched);
+            ctx.watch(watched)?;
             note(&self.0, format!("watching {}", watched.path().name()));
         } else if let Some(t) = msg.downcast_ref::<Terminated>() {
             if t.actor.path().name() != "p" {
@@ -97,7 +101,7 @@ impl Actor for Watcher {
                 note(&self.0, "p terminated");
             }
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -112,7 +116,7 @@ struct Held {
 impl Drop for Held {
     fn drop(&mut self) {
         if self.panics {
-            throw(Throwable::illegal_state("drop of the props of a"));
+            Thrown::illegal_state("drop of the props of a").panic();
         }
     }
 }
@@ -132,25 +136,27 @@ struct Variant {
 
 struct Child(Log);
 impl Actor for Child {
-    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Throwable) {
+    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Failure) -> Result<(), Failure> {
         let name = ctx.self_ref().path().name().to_owned();
         note(&self.0, format!("restarted {name}"));
+        Ok(())
     }
-    fn post_stop(&mut self, ctx: &mut ActorContext) {
+    fn post_stop(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         let name = ctx.self_ref().path().name().to_owned();
         note(&self.0, format!("post-stop {name}"));
+        Ok(())
     }
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if msg.downcast_ref::<&str>() == Some(&"fail") {
-            throw(Throwable::illegal_state("child"));
+            return Err(Thrown::illegal_state("child").raised());
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
 /// "p": two children; on "boom" it stops "a", waits until it is gone (still listed: p is busy) and throws `thrown`.
 struct Failing {
-    thrown: Throwable,
+    thrown: Thrown,
     log: Log,
     a_gone: Arc<Gate>,
     watcher: ActorRef,
@@ -159,7 +165,7 @@ struct Failing {
     a: Option<ActorRef>,
 }
 impl Actor for Failing {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         for name in ["a", "b"] {
             let log = self.log.clone();
             let alive = Arc::new(());
@@ -182,9 +188,10 @@ impl Actor for Failing {
             }
         }
         self.watcher.tell(ctx.self_ref(), None);
+        Ok(())
     }
     /// `post-stop-children` and `post-stop-spawn` of the recorded case.
-    fn post_stop(&mut self, ctx: &mut ActorContext) {
+    fn post_stop(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         note(&self.log, "post-stop p");
         let mut names: Vec<String> = ctx
             .children()
@@ -196,6 +203,7 @@ impl Actor for Failing {
         let late = ctx.actor_of_named(Props::new(|| Ignores), "late");
         let outcome = late.map(|_| "created").map_err(|e| e.to_string());
         note(&self.log, format!("post-stop p spawns: {outcome:?}"));
+        Ok(())
     }
     /// When "escalated", the decider stops "a", waits until it is gone and escalates the failure of "b".
     fn supervisor_strategy(&self) -> SupervisorStrategy {
@@ -203,19 +211,19 @@ impl Actor for Failing {
             return SupervisorStrategy::default();
         }
         let (a, a_gone) = (self.a.clone().unwrap(), self.a_gone.clone());
-        OneForOneStrategy::new(-1, move |_: &Throwable| {
+        OneForOneStrategy::new(-1, move |_: &Failure| {
             a.tell(PoisonPill, None);
             a_gone.hold_until_released();
             Directive::Escalate
         })
         .into()
     }
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let command = *msg.downcast_ref::<&str>().unwrap();
         if command == "fail b" {
             let b = ctx.children().into_iter().find(|c| c.path().name() == "b");
             b.unwrap().tell("fail", None);
-            return true;
+            return Ok(Handled::Yes);
         }
         if command == "boom" {
             for child in ctx.children() {
@@ -224,44 +232,49 @@ impl Actor for Failing {
                 }
             }
             self.a_gone.hold_until_released();
-            throw(self.thrown.clone());
+            return Err(self.thrown.clone().raised());
         }
         note(&self.log, "received after the failure");
-        true
+        Ok(Handled::Yes)
     }
 }
 
 /// The parent of "p": it logs every cause its decider is asked about.
 struct Guardian(Props, Log);
 impl Actor for Guardian {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         ctx.actor_of_named(self.0.clone(), "p").unwrap();
+        Ok(())
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let log = self.1.clone();
-        OneForOneStrategy::new(-1, move |cause: &Throwable| {
-            note(&log, format!("decided {}", cause.class()));
+        OneForOneStrategy::new(-1, move |cause: &Failure| {
+            note(&log, format!("decided {}", Jvm::of(cause).class()));
             default_decider(cause)
         })
         .into()
     }
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         for p in ctx.children() {
             p.tell_any(msg.clone(), None);
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
 struct Errors(Log);
 impl Actor for Errors {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let error = msg.downcast_ref::<ErrorEvent>().unwrap();
-        let message = error.message.as_deref().unwrap_or("null");
+        let message = jvm_view::message(error);
+        let message = message.as_deref().unwrap_or("null");
         let source = error.log_source.rsplit('/').next().unwrap();
         let source = source.split('#').next().unwrap();
-        note(&self.0, format!("{source}|{}|{message}", error.cause));
-        true
+        note(
+            &self.0,
+            format!("{source}|{}|{message}", jvm_view::cause(error)),
+        );
+        Ok(Handled::Yes)
     }
 }
 
@@ -287,7 +300,7 @@ impl Outcome {
 }
 
 /// "p" fails with `thrown` and the report of the refused `Suspend` fails.
-fn fail_p_with(name: &str, thrown: Throwable, variant: Variant) -> Outcome {
+fn fail_p_with(name: &str, thrown: Thrown, variant: Variant) -> Outcome {
     let system = RunningSystem::create(name);
     let (log, errors): (Log, Log) = Default::default();
     let a_gone = Arc::new(Gate::default());
@@ -369,9 +382,8 @@ const STOPPED: [&str; 6] = [
     r#"post-stop p spawns: Ok("created")"#,
 ];
 
-fn quiet_failure() -> Throwable {
-    Throwable::new("test.Quiet", Some("boom"))
-        .with_superclasses(["scala.util.control.NoStackTrace"])
+fn quiet_failure() -> Thrown {
+    Thrown::new("test.Quiet", Some("boom")).with_superclasses(["scala.util.control.NoStackTrace"])
 }
 
 #[test]
@@ -456,7 +468,7 @@ fn two_drops_of_the_user_that_panic_do_not_abort_the_process() {
 
 #[test]
 fn an_interrupted_receive_can_end_in_the_emergency_stop() {
-    let thrown = Throwable::new("java.lang.InterruptedException", Some("boom"));
+    let thrown = Thrown::new("java.lang.InterruptedException", Some("boom"));
     let outcome = fail_p_with("emergency-interrupted", thrown, Variant::default());
     assert_eq!(outcome.seen, STOPPED);
     // Pekko goes on with a JVM stack trace, which has no counterpart (Q-SUP-14): only what comes before it is compared

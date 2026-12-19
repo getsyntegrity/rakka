@@ -1,10 +1,18 @@
 // Derived from Apache Pekko 2.0.0 actor-tests/src/test/java/org/apache/pekko/event/LoggingAdapterTest.java and actor/src/main/scala/org/apache/pekko/event/Logging.scala (Apache-2.0).
 use std::cell::{Cell, RefCell};
 use std::fmt;
-use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use super::*;
-use crate::actor::fault::Throwable;
+
+/// A user error that is handed to the adapter as a cause.
+#[derive(Debug)]
+struct Boom(&'static str);
+impl fmt::Display for Boom {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.0)
+    }
+}
+impl std::error::Error for Boom {}
 
 /// A `LoggingAdapter` that records what it is notified of.
 #[derive(Default)]
@@ -38,8 +46,8 @@ impl LoggingAdapter for Recorder {
     fn notify_error(&self, message: &str) {
         self.record(format!("error:{message}"));
     }
-    fn notify_error_with_cause(&self, cause: &Throwable, message: &str) {
-        self.record(format!("error({}):{message}", cause.class()));
+    fn notify_error_with_cause(&self, cause: &(dyn std::error::Error + 'static), message: &str) {
+        self.record(format!("error({cause}):{message}"));
     }
     fn notify_warning(&self, message: &str) {
         self.record(format!("warning:{message}"));
@@ -79,7 +87,7 @@ fn each_placeholder_takes_the_next_argument_and_the_rest_stays_literal() {
 #[test]
 fn every_level_formats_its_template_and_hands_it_to_its_own_notification() {
     let log = Recorder::default();
-    let cause = Throwable::new("java.lang.IllegalStateException", Some("c"));
+    let cause = Boom("c");
 
     log.error("e {}", &[&1]);
     log.error_with_cause(&cause, "e {}", &[&2]);
@@ -92,7 +100,7 @@ fn every_level_formats_its_template_and_hands_it_to_its_own_notification() {
         log.calls(),
         [
             "error:e 1",
-            "error(java.lang.IllegalStateException):e 2",
+            "error(c):e 2",
             "warning:w 3",
             // an adapter that does not take causes of warnings gets the message alone
             "warning:w 4",
@@ -118,7 +126,7 @@ fn a_disabled_level_formats_nothing_and_notifies_nothing() {
     };
     let rendered = Cell::new(0);
     let a = Counted(&rendered);
-    let cause = Throwable::new("java.lang.IllegalStateException", None);
+    let cause = Boom("c");
 
     log.error("{}", &[&a]);
     log.error_with_cause(&cause, "{}", &[&a]);
@@ -126,9 +134,9 @@ fn a_disabled_level_formats_nothing_and_notifies_nothing() {
     log.warning_with_cause(&cause, "{}", &[&a]);
     log.info("{}", &[&a]);
     log.debug("{}", &[&a]);
-    log.log(LogLevel::ERROR, "{}", &[&a]);
+    log.log(LogLevel::ERROR, "{}", &[&a]).unwrap();
     for level in 1..=4 {
-        log.notify_log(LogLevel(level), "m");
+        log.notify_log(LogLevel(level), "m").unwrap();
     }
 
     assert_eq!(log.calls(), Vec::<String>::new());
@@ -149,7 +157,7 @@ fn a_level_chosen_at_run_time_is_enabled_only_if_it_is_one_of_the_four() {
 
     let enabled: Vec<bool> = levels.iter().map(|l| log.is_enabled(*l)).collect();
     for level in levels {
-        log.log(level, "level {}", &[&level.0]);
+        log.log(level, "level {}", &[&level.0]).unwrap();
     }
 
     assert_eq!(enabled, [true, true, true, true, false, false]);
@@ -165,18 +173,17 @@ fn a_level_chosen_at_run_time_is_enabled_only_if_it_is_one_of_the_four() {
 }
 
 #[test]
-fn notifying_a_level_that_is_none_of_the_four_is_an_illegal_argument() {
+fn notifying_a_level_that_is_none_of_the_four_is_an_error_that_is_returned() {
     let log = Recorder::default();
     for (level, text) in [
         (LogLevel::OFF, "LogLevel(-2147483648)"),
         (LogLevel(7), "LogLevel(7)"),
     ] {
-        let thrown = catch_unwind(AssertUnwindSafe(|| log.notify_log(level, "m"))).unwrap_err();
-        let thrown = thrown.downcast_ref::<Throwable>().expect("a Throwable");
-        assert_eq!(thrown.class(), "java.lang.IllegalArgumentException");
+        let refused = log.notify_log(level, "m").unwrap_err();
+        assert_eq!(refused, UnsupportedLogLevel(level));
         assert_eq!(
-            thrown.message(),
-            Some(format!("Unsupported log level [{text}]").as_str())
+            refused.to_string(),
+            format!("Unsupported log level [{text}]")
         );
     }
     assert!(log.calls().is_empty());

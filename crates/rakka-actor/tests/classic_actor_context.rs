@@ -11,8 +11,9 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
+use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::props::{
-    Actor, ActorContext, AnyMessage, Identify, Props, empty_behavior, ignoring_behavior,
+    Actor, ActorContext, AnyMessage, Handled, Identify, Props, empty_behavior, ignoring_behavior,
 };
 use rakka_actor::actor::system::ActorSystem;
 use rakka_actor::event::{Channel, UnhandledMessage};
@@ -27,24 +28,24 @@ fn next<T>(receiver: &Receiver<T>) -> T {
 struct Switching(Sender<String>);
 
 impl Actor for Switching {
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         match *msg.downcast_ref::<&str>().expect("a text") {
             "empty" => ctx.become_behavior(empty_behavior::<Switching>),
             "ignore" => ctx.become_behavior(ignoring_behavior::<Switching>),
             text => self.0.send(text.to_owned()).unwrap(),
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
 struct Unhandled(Sender<String>);
 
 impl Actor for Unhandled {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let event = msg.downcast_ref::<UnhandledMessage>().expect("subscribed");
         let text = event.message.downcast_ref::<&str>().expect("a text");
         self.0.send((*text).to_owned()).unwrap();
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -82,13 +83,14 @@ fn the_empty_behavior_handles_nothing() {
 struct Asks(ActorRef, Sender<()>);
 
 impl Actor for Asks {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         let message_id: AnyMessage = Arc::new(());
         self.0.tell(Identify { message_id }, Some(&ctx.self_ref()));
+        Ok(())
     }
-    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
         self.1.send(()).unwrap();
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -123,7 +125,7 @@ struct Seen(String);
 struct Reports(Sender<Seen>);
 
 impl Actor for Reports {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         let line = format!(
             "{} parent={} system={}",
             ctx.self_ref().path(),
@@ -144,6 +146,7 @@ impl Actor for Reports {
                     .unwrap();
             })
             .unwrap();
+        Ok(())
     }
 }
 

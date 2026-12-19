@@ -5,7 +5,8 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use rakka_actor::actor::ActorRef;
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::system::ActorSystem;
 use rakka_actor::config::Config;
 use rakka_actor::dispatch::Terminated;
@@ -52,11 +53,11 @@ pub fn path(actor: &ActorRef) -> String {
 struct DeadRecipientWatcher(Log);
 
 impl Actor for DeadRecipientWatcher {
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(dead) = msg.downcast_ref::<DeadLetter>() {
             match dead.message.downcast_ref::<&str>() {
-                Some(&"custom") => ctx.watch_with(&dead.recipient, "gone"),
-                _ => ctx.watch(&dead.recipient),
+                Some(&"custom") => ctx.watch_with(&dead.recipient, "gone")?,
+                _ => ctx.watch(&dead.recipient)?,
             }
         } else if let Some(t) = msg.downcast_ref::<Terminated>() {
             self.0.line(format!(
@@ -69,9 +70,9 @@ impl Actor for DeadRecipientWatcher {
             self.0
                 .line(format!("{custom} from {}", path(&ctx.sender())));
         } else {
-            return false;
+            return Ok(Handled::No);
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -182,7 +183,7 @@ impl Held {
 struct Reporter(Held);
 
 impl Actor for Reporter {
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let message = msg.downcast_ref::<String>().cloned().unwrap_or_default();
         let name = ctx.self_ref().path().name().to_owned();
         self.0
@@ -193,7 +194,7 @@ impl Actor for Reporter {
             let guard = lock.lock().unwrap();
             drop(opened.wait_timeout_while(guard, WAIT, |released| !*released));
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -287,13 +288,13 @@ pub const BOUNDED_ONE: &str =
 struct DeadTexts(Log);
 
 impl Actor for DeadTexts {
-    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(dead) = msg.downcast_ref::<DeadLetter>() else {
-            return false;
+            return Ok(Handled::No);
         };
         let text = dead.message.downcast_ref::<String>().cloned();
         self.0.line(text.unwrap_or_default());
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -426,7 +427,7 @@ impl Actor for BoundedReporter {
     fn required_message_queue() -> Option<MessageQueueSemantics> {
         Some(MessageQueueSemantics::BOUNDED)
     }
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         self.0.receive(ctx, msg)
     }
 }

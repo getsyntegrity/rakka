@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use crate::actor::actor_ref::ActorRef;
-use crate::actor::fault::Throwable;
+use crate::actor::failure::{Failure, FailureKind};
 
 mod hooks;
 pub use hooks::{
@@ -29,31 +29,30 @@ pub enum Directive {
     Escalate,
 }
 
-/// Maps what a child threw to a [`Directive`] (Pekko's `Decider`, a total function here).
-pub type Decider = Arc<dyn Fn(&Throwable) -> Directive + Send + Sync>;
+/// Maps the failure of a child to a [`Directive`] (Pekko's `Decider`, a total function here).
+pub type Decider = Arc<dyn Fn(&Failure) -> Directive + Send + Sync>;
 
-/// `SupervisorStrategy.defaultDecider`: `ActorInitializationException`, `ActorKilledException` and
-/// `DeathPactException`, subtypes included, stop the child; any other `Exception` restarts it. What is not an `Exception`
-/// escalates (Pekko's decider is not defined there and `handleFailure` applies `escalateDefault`; a [`Decider`] is total).
-pub fn default_decider(cause: &Throwable) -> Directive {
-    if cause.is_a("org.apache.pekko.actor.ActorInitializationException")
-        || cause.is_a("org.apache.pekko.actor.ActorKilledException")
-        || cause.is_a("org.apache.pekko.actor.DeathPactException")
-    {
-        Directive::Stop
-    } else if cause.is_a("java.lang.Exception") {
-        Directive::Restart
-    } else {
-        Directive::Escalate
+/// `SupervisorStrategy.defaultDecider`: an actor that could not be initialized, was killed or did not handle the termination of one it
+/// watched is stopped; any other failure restarts it, a panic included (Q-X-60). What is declared unrecoverable escalates (Q-SUP-20).
+///
+/// Divergence approved by Q-SUP-22: in Pekko a user exception that extends `ActorInitializationException`, `ActorKilledException` or
+/// `DeathPactException` stops its actor (`FaultHandling.scala:213-219`). A user error here is always a recoverable one, whatever it
+/// declares to extend, so it restarts; a strategy that wants the stop writes its own decider.
+pub fn default_decider(cause: &Failure) -> Directive {
+    match cause.kind() {
+        FailureKind::Initialization { .. }
+        | FailureKind::Killed
+        | FailureKind::DeathPact { .. } => Directive::Stop,
+        FailureKind::Unrecoverable => Directive::Escalate,
+        _ => Directive::Restart,
     }
 }
 
-/// The decider of `SupervisorStrategy.stoppingStrategy`: every `Exception` stops the child, the rest escalates.
-fn stopping_decider(cause: &Throwable) -> Directive {
-    if cause.is_a("java.lang.Exception") {
-        Directive::Stop
-    } else {
-        Directive::Escalate
+/// The decider of `SupervisorStrategy.stoppingStrategy`: every failure stops the child, except what is declared unrecoverable.
+fn stopping_decider(cause: &Failure) -> Directive {
+    match cause.kind() {
+        FailureKind::Unrecoverable => Directive::Escalate,
+        _ => Directive::Stop,
     }
 }
 
@@ -73,7 +72,7 @@ pub struct OneForOneStrategy {
 impl OneForOneStrategy {
     pub fn new(
         max_nr_of_retries: i32,
-        decider: impl Fn(&Throwable) -> Directive + Send + Sync + 'static,
+        decider: impl Fn(&Failure) -> Directive + Send + Sync + 'static,
     ) -> Self {
         OneForOneStrategy {
             max_nr_of_retries,
@@ -126,7 +125,7 @@ pub struct AllForOneStrategy {
 impl AllForOneStrategy {
     pub fn new(
         max_nr_of_retries: i32,
-        decider: impl Fn(&Throwable) -> Directive + Send + Sync + 'static,
+        decider: impl Fn(&Failure) -> Directive + Send + Sync + 'static,
     ) -> Self {
         AllForOneStrategy {
             max_nr_of_retries,
@@ -354,6 +353,7 @@ fn window_millis(within: Duration) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::actor::pekko_names_tests::{illegal_state, named};
 
     fn grants(max: i32, requests: usize) -> Vec<bool> {
         let mut count = RestartCount::default();
@@ -395,36 +395,46 @@ mod tests {
         }
     }
 
+    /// Q-X-60 and Q-SUP-20: the kinds of a failure.
     #[test]
-    fn the_default_decider_escalates_what_is_not_an_exception() {
-        for class in ["java.lang.Error", "java.lang.Throwable"] {
-            let cause = Throwable::new(class, Some("boom"));
-            assert_eq!(default_decider(&cause), Directive::Escalate, "{class}");
+    fn the_default_deciders_decide_by_kind() {
+        let panic = || Failure::panicked(Box::new("boom"));
+        let declared = || Failure::unrecoverable(fmt::Error);
+        let stopping = OneForOneStrategy::stopping_strategy().decider;
+        for (failure, default, stops) in [
+            (
+                Failure::from(fmt::Error),
+                Directive::Restart,
+                Directive::Stop,
+            ),
+            (panic(), Directive::Restart, Directive::Stop),
+            (Failure::killed(), Directive::Stop, Directive::Stop),
+            (declared(), Directive::Escalate, Directive::Escalate),
+        ] {
+            assert_eq!(default_decider(&failure), default, "{failure}");
+            assert_eq!(stopping(&failure), stops, "{failure}");
         }
     }
 
+    /// Q-SUP-22 (approved divergence from Pekko, `FaultHandling.scala:213-219`): a user error is only ever a user error. In Pekko an
+    /// exception that extends `ActorInitializationException`, `ActorKilledException` or `DeathPactException` stops its actor under the
+    /// default decider; here nothing a user declares changes the kind, so it restarts. Whoever wants the stop writes a decider.
+    /// No oracle harness is involved: the recordings `cl-init-subtype-*` are replayed with the decider of their scenario.
     #[test]
-    fn the_default_decider_decides_by_subtype() {
-        let of = |class: &str, superclass: &str| {
-            Throwable::new(class, None).with_superclasses([superclass])
-        };
-        let actor = |name: &str| format!("org.apache.pekko.actor.{name}");
-        for (cause, expected) in [
-            (
-                of("a.Init", &actor("ActorInitializationException")),
-                Directive::Stop,
-            ),
-            (
-                of("a.Kill", &actor("ActorKilledException")),
-                Directive::Stop,
-            ),
-            (of("a.Pact", &actor("DeathPactException")), Directive::Stop),
-            (Throwable::new("a.Unknown", None), Directive::Restart),
-            (of("a.Checked", "java.lang.Exception"), Directive::Restart),
-            (of("a.Assert", "java.lang.Error"), Directive::Escalate),
-            (of("a.Bare", "java.lang.Throwable"), Directive::Escalate),
+    fn the_default_decider_restarts_a_user_error_whatever_it_declares_to_extend() {
+        // a user error that is named like what the runtime raises is still a user error
+        for class in [
+            "org.apache.pekko.actor.ActorInitializationException",
+            "org.apache.pekko.actor.ActorKilledException",
+            "org.apache.pekko.actor.DeathPactException",
+            "a.Unknown",
+            "java.lang.Exception",
         ] {
-            assert_eq!(default_decider(&cause), expected, "{}", cause.class);
+            assert_eq!(
+                default_decider(&named(class, "boom")),
+                Directive::Restart,
+                "{class}"
+            );
         }
     }
 
@@ -434,13 +444,10 @@ mod tests {
         let s = OneForOneStrategy::stopping_strategy();
         assert_eq!(s.max_nr_of_retries, -1);
         assert!(s.logging_enabled);
-        assert_eq!((s.decider)(&Throwable::illegal_state("x")), Directive::Stop);
+        assert_eq!((s.decider)(&illegal_state("x")), Directive::Stop);
+        assert_eq!((s.decider)(&named("a.Unknown", "x")), Directive::Stop);
         assert_eq!(
-            (s.decider)(&Throwable::new("a.Unknown", None)),
-            Directive::Stop
-        );
-        assert_eq!(
-            (s.decider)(&Throwable::new("java.lang.Error", None)),
+            (s.decider)(&Failure::unrecoverable(fmt::Error)),
             Directive::Escalate
         );
     }
@@ -449,7 +456,7 @@ mod tests {
     #[test]
     fn the_two_configurators_of_pekko_create_its_two_strategies() {
         let strategies = SupervisorStrategies::default();
-        let error = Throwable::illegal_state("x");
+        let error = illegal_state("x");
         for (name, expected) in [
             (SupervisorStrategies::DEFAULT, Directive::Restart),
             (SupervisorStrategies::STOPPING, Directive::Stop),
@@ -615,25 +622,7 @@ mod tests {
     fn the_default_strategy_is_unlimited_and_decides_by_class() {
         let s = OneForOneStrategy::default();
         assert_eq!(s.max_nr_of_retries, -1);
-        assert_eq!(
-            (s.decider)(&Throwable::illegal_state("x")),
-            Directive::Restart
-        );
-        for stop in [
-            "ActorKilledException",
-            "DeathPactException",
-            "ActorInitializationException",
-            "PostRestartException",
-            "PreRestartException",
-        ] {
-            assert_eq!(
-                default_decider(&Throwable::new(
-                    format!("org.apache.pekko.actor.{stop}"),
-                    None
-                )),
-                Directive::Stop,
-                "{stop}"
-            );
-        }
+        assert_eq!((s.decider)(&illegal_state("x")), Directive::Restart);
+        assert_eq!(default_decider(&Failure::killed()), Directive::Stop);
     }
 }

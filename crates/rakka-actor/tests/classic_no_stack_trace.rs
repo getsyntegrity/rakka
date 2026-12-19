@@ -5,14 +5,18 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::{RunningSystem, settle_for_absence, snapshot_of, wait_until};
+use jvm_view::{Jvm, Thrown};
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use rakka_actor::actor::ActorRef;
-use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Kill, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Kill, Props};
 use rakka_actor::actor::supervision::Directive::{self, Restart, Resume, Stop};
 use rakka_actor::actor::supervision::{OneForOneStrategy, SupervisorStrategy};
 
@@ -36,26 +40,28 @@ impl Child {
 }
 
 impl Actor for Child {
-    fn pre_start(&mut self, _c: &mut ActorContext) {
+    fn pre_start(&mut self, _c: &mut ActorContext) -> Result<(), Failure> {
         self.log("started");
+        Ok(())
     }
-    fn post_stop(&mut self, _c: &mut ActorContext) {
+    fn post_stop(&mut self, _c: &mut ActorContext) -> Result<(), Failure> {
         self.log("stopped");
+        Ok(())
     }
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(watched) = msg.downcast_ref::<ActorRef>() {
-            ctx.watch(watched);
+            ctx.watch(watched)?;
             self.log("watching");
-            return true;
+            return Ok(Handled::Yes);
         }
         let Some(text) = msg.downcast_ref::<&str>() else {
-            return false; // `Terminated`: the death pact
+            return Ok(Handled::No); // `Terminated`: the death pact
         };
         if *text == "boom" {
-            throw(Throwable::illegal_state("boom"));
+            return Err(Thrown::illegal_state("boom").raised());
         }
         self.log(text);
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -63,18 +69,19 @@ impl Actor for Child {
 struct Supervisor(SupervisorStrategy, Vec<(&'static str, Props)>, Refs);
 
 impl Actor for Supervisor {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         for (name, props) in &self.1 {
             let created = ctx.actor_of_named(props.clone(), name).unwrap();
             self.2.lock().unwrap().push(created);
         }
+        Ok(())
     }
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(name) = msg.downcast_ref::<&str>() else {
-            return false;
+            return Ok(Handled::No);
         };
         ctx.stop(&ctx.child(name).expect("the child to stop"));
-        true
+        Ok(Handled::Yes)
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         self.0.clone()
@@ -83,12 +90,12 @@ impl Actor for Supervisor {
 
 fn recording(
     decisions: &Log,
-    decide: impl Fn(&Throwable) -> Directive + Send + Sync + 'static,
+    decide: impl Fn(&Failure) -> Directive + Send + Sync + 'static,
 ) -> SupervisorStrategy {
     let decisions = decisions.clone();
-    OneForOneStrategy::new(-1, move |cause: &Throwable| {
+    OneForOneStrategy::new(-1, move |cause: &Failure| {
         let directive = decide(cause);
-        let line = format!("{} {directive:?}", cause.class());
+        let line = format!("{} {directive:?}", Jvm::of(cause).class());
         decisions.lock().unwrap().push(line);
         directive
     })
@@ -113,8 +120,8 @@ struct Tree {
 fn tree(order: Match) -> Tree {
     let system = RunningSystem::create("sys");
     let (decisions, escalated) = (Log::default(), Log::default());
-    let strategy = recording(&decisions, move |cause: &Throwable| {
-        let found = order.iter().find(|(class, _)| cause.is_a(class));
+    let strategy = recording(&decisions, move |cause: &Failure| {
+        let found = order.iter().find(|(class, _)| Jvm::of(cause).is_a(class));
         found.map_or(Directive::Escalate, |(_, directive)| *directive)
     });
     let logs = [Log::default(), Log::default()];

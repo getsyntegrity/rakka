@@ -5,7 +5,9 @@
 use crate::actor::actor_ref::ActorRef;
 use crate::actor::async_creation_tests::wait_until;
 use crate::actor::cell::FailedInfo;
-use crate::actor::fault::{Throwable, throw};
+use crate::actor::failure::Failure;
+use crate::actor::pekko_names_tests::illegal_state;
+use crate::actor::props::Handled;
 use crate::actor::props::{Actor, ActorContext, AnyMessage, Props};
 use crate::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use crate::actor::system::ActorSystem;
@@ -25,15 +27,16 @@ struct Records {
 struct Node(&'static str, Directive, Vec<Node>, Records);
 
 impl Actor for Node {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         self.3.born.lock().unwrap().push((self.0, ctx.self_ref()));
         for child in self.2.clone() {
             ctx.actor_of(Props::new(move || child.clone())).unwrap();
         }
+        Ok(())
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let (records, answer) = (self.3.clone(), self.1);
-        OneForOneStrategy::new(-1, move |cause: &Throwable| {
+        OneForOneStrategy::new(-1, move |cause: &Failure| {
             if answer != Directive::Escalate {
                 records.decided.lock().unwrap().push(cause.to_string());
                 drop(records.gate.lock().unwrap_or_else(PoisonError::into_inner));
@@ -42,13 +45,19 @@ impl Actor for Node {
         })
         .into()
     }
-    fn pre_restart(&mut self, _: &mut ActorContext, _: &Throwable, msg: Option<&AnyMessage>) {
+    fn pre_restart(
+        &mut self,
+        _: &mut ActorContext,
+        _: &Failure,
+        msg: Option<&AnyMessage>,
+    ) -> Result<(), Failure> {
         let text = msg.and_then(|msg| msg.downcast_ref::<&str>().copied());
         self.3.restarted_with.lock().unwrap().extend(text);
+        Ok(())
     }
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let text = msg.downcast_ref::<&str>().unwrap();
-        throw(Throwable::illegal_state(text));
+        Err(illegal_state(text))
     }
 }
 
@@ -89,7 +98,7 @@ fn a_failed_actor_that_fails_again_is_suspended_with_its_children_and_reported_a
     assert!(child.is_failed());
     child.tell("second", None);
     wait_suspended(&[(&child, 1), (&leaf, 1)]);
-    let cause = Throwable::illegal_state("recreate");
+    let cause = illegal_state("recreate");
     child.0.send_system(SystemMessage::Recreate { cause });
     let restarted = || records.restarted_with.lock().unwrap().clone();
     wait_until("restart", || !restarted().is_empty());

@@ -4,15 +4,19 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::RunningSystem;
+use jvm_view::Thrown;
 
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
-use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::supervision::{
     AllForOneStrategy, ChildRestartStats, Directive, SupervisedChildren, SupervisorHooks,
     SupervisorStrategy,
@@ -29,9 +33,10 @@ fn next<T>(receiver: &Receiver<T>) -> T {
 struct SlowToStop(Sender<String>, Arc<Mutex<Receiver<()>>>);
 
 impl Actor for SlowToStop {
-    fn post_stop(&mut self, _: &mut ActorContext) {
+    fn post_stop(&mut self, _: &mut ActorContext) -> Result<(), Failure> {
         let _ = self.0.send("grandchild stopping".to_owned());
         next(&self.1.lock().unwrap());
+        Ok(())
     }
 }
 
@@ -39,24 +44,25 @@ impl Actor for SlowToStop {
 struct Healthy(Sender<String>, Props);
 
 impl Actor for Healthy {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         ctx.actor_of_named(self.1.clone(), "grandchild").unwrap();
+        Ok(())
     }
-    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Throwable) {
+    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Failure) -> Result<(), Failure> {
         self.0.send("healthy restarted".to_owned()).unwrap();
-        self.pre_start(ctx);
+        self.pre_start(ctx)
     }
-    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
         self.0.send("healthy pong".to_owned()).unwrap();
-        true
+        Ok(Handled::Yes)
     }
 }
 
 struct Failing;
 
 impl Actor for Failing {
-    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
-        throw(Throwable::illegal_state("boom"));
+    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
+        Err(Thrown::illegal_state("boom").raised())
     }
 }
 
@@ -66,11 +72,12 @@ impl Actor for Pair {
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         AllForOneStrategy::new(-1, |_| Directive::Restart).into()
     }
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         let failing = ctx.actor_of_named(Props::new(|| Failing), "failing");
         self.1.send(failing.unwrap()).unwrap();
         let healthy = ctx.actor_of_named(self.0.clone(), "healthy");
         self.1.send(healthy.unwrap()).unwrap();
+        Ok(())
     }
 }
 
@@ -109,18 +116,18 @@ fn a_healthy_sibling_is_suspended_before_it_is_restarted() {
 struct ReportsOrder(Sender<Vec<String>>);
 
 impl SupervisorHooks for ReportsOrder {
-    fn decide(&self, _: &mut ActorContext, _: &Throwable) -> Directive {
-        Directive::Restart
+    fn decide(&self, _: &mut ActorContext, _: &Failure) -> Result<Directive, Failure> {
+        Ok(Directive::Restart)
     }
     fn process_failure(
         &self,
         _: &mut ActorContext,
         _: bool,
         _: &ActorRef,
-        _: &Throwable,
+        _: &Failure,
         _: &ChildRestartStats,
         children: &SupervisedChildren,
-    ) {
+    ) -> Result<(), Failure> {
         let names = |actors: Vec<ActorRef>| {
             let name = |actor: &ActorRef| actor.path().name().to_owned();
             actors.iter().map(name).collect::<Vec<_>>()
@@ -129,6 +136,7 @@ impl SupervisorHooks for ReportsOrder {
         let of_stats = of_stats.iter().map(|stats| stats.child().clone());
         self.0.send(names(children.refs())).unwrap();
         self.0.send(names(of_stats.collect())).unwrap();
+        Ok(())
     }
 }
 
@@ -138,11 +146,12 @@ impl Actor for Three {
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         self.0.clone()
     }
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         for name in ["c", "a", "b"] {
             let child = ctx.actor_of_named(Props::new(|| Failing), name);
             self.1.send(child.unwrap()).unwrap();
         }
+        Ok(())
     }
 }
 
@@ -163,10 +172,10 @@ fn a_strategy_walks_the_children_in_name_order() {
 struct StopsItself;
 
 impl Actor for StopsItself {
-    fn receive(&mut self, ctx: &mut ActorContext, _: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
         let me = ctx.self_ref();
         ctx.stop(&me);
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -174,24 +183,24 @@ impl Actor for StopsItself {
 struct NameReuser(Sender<String>);
 
 impl Actor for NameReuser {
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if !msg.is::<&str>() {
-            return false;
+            return Ok(Handled::No);
         }
         let kid = ctx.actor_of_named(Props::new(|| StopsItself), "kid");
         let kid = kid.unwrap();
-        ctx.watch(&kid);
+        ctx.watch(&kid)?;
         ctx.forward(&kid, msg.clone());
         ctx.become_behavior(move |actor: &mut NameReuser, ctx, msg| {
             let Some(terminated) = msg.downcast_ref::<Terminated>() else {
-                return false;
+                return Ok(Handled::No);
             };
             assert_eq!(terminated.actor, kid);
             actor.0.send("GREEN".to_owned()).unwrap();
-            ctx.unbecome();
-            true
+            ctx.unbecome()?;
+            Ok(Handled::Yes)
         });
-        true
+        Ok(Handled::Yes)
     }
 }
 

@@ -17,7 +17,8 @@ use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
 use std::time::{Duration, Instant};
 
 use rakka_actor::actor::ActorRef;
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::system::Settings;
 use rakka_actor::dispatch::Terminated;
 use rakka_actor::dispatch::bounded_node_queue::NonBlockingBoundedMailbox;
@@ -121,9 +122,13 @@ struct Player {
 }
 
 impl Actor for Player {
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(
+        &mut self,
+        ctx: &mut ActorContext,
+        msg: &AnyMessage,
+    ) -> Result<Handled, failure::Failure> {
         if !msg.is::<Ping>() {
-            return false;
+            return Ok(Handled::No);
         }
         self.remaining -= 1;
         self.delivered.fetch_add(1, Ordering::Relaxed);
@@ -131,7 +136,7 @@ impl Actor for Player {
         if self.remaining == 0 {
             ctx.stop(&ctx.self_ref());
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -144,11 +149,15 @@ struct Runner {
 }
 
 impl Actor for Runner {
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(
+        &mut self,
+        ctx: &mut ActorContext,
+        msg: &AnyMessage,
+    ) -> Result<Handled, failure::Failure> {
         if msg.is::<Ping>() && self.refs.is_empty() {
             for _ in 0..2 {
                 let player = ctx.actor_of(self.players.clone()).expect("a player");
-                ctx.watch(&player);
+                ctx.watch(&player)?;
                 self.refs.push(player);
             }
             self.refs[0].tell(Ping, Some(&self.refs[1]));
@@ -158,12 +167,13 @@ impl Actor for Runner {
                 ctx.stop(&ctx.self_ref());
             }
         }
-        true
+        Ok(Handled::Yes)
     }
 
     /// `expectTerminated(runner)` of the spec: the runner itself ends.
-    fn post_stop(&mut self, _ctx: &mut ActorContext) {
+    fn post_stop(&mut self, _ctx: &mut ActorContext) -> Result<(), failure::Failure> {
         let _ = self.stopped.send(());
+        Ok(())
     }
 }
 

@@ -13,7 +13,7 @@ mod logging;
 mod marker;
 pub(crate) mod unhandled_forwarder;
 
-pub use logging::{LogLevel, LoggingAdapter, format_log_template};
+pub use logging::{LogLevel, LoggingAdapter, UnsupportedLogLevel, format_log_template};
 pub use marker::{LogMarker, MarkerLoggingAdapter, actor_log_marker_dead_letter};
 
 use std::any::{Any, TypeId};
@@ -23,8 +23,9 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, Mutex, RwLock};
 
 use crate::actor::actor_ref::ActorRef;
-use crate::actor::fault::Throwable;
+use crate::actor::failure::Failure;
 use crate::actor::props::{AnyMessage, PoisonPill};
+use crate::actor::supervision::Directive;
 use crate::dispatch::sysmsg::Terminated;
 
 /// `org.apache.pekko.actor.DeadLetter`
@@ -79,21 +80,52 @@ pub struct Dropped {
     pub recipient: Option<ActorRef>,
 }
 
+/// What the reporter of an event was doing, with the failures involved. The sentence of the event names none of them: whoever wants one
+/// in a text writes it from here.
+#[derive(Debug, Clone)]
+#[non_exhaustive]
+pub enum Activity {
+    /// Nothing more than the sentence of the event says.
+    Other,
+    /// A supervisor applied its decision to the child that failed with the cause.
+    Supervising,
+    /// `pre_restart` failed; the restart goes on.
+    PreRestart,
+    /// `post_stop` failed; the termination goes on.
+    PostStop,
+    /// An `ExecutionContext` ran a task, which failed.
+    RunningTask,
+    /// A message was being sent; the sender is not told.
+    Sending,
+    /// The handling of `failure` failed with the cause, so the actor stops without asking its supervisor.
+    EmergencyStop { failure: Failure },
+    /// The instance failed while it restarted, so it cannot go on: a resume restarts it.
+    ResumeIntoRestart { failure: Failure },
+    /// There is no instance to which `directive` could apply, so the actor is created again. `failure` is what the supervisor
+    /// decided about, if it did.
+    IntoCreate {
+        directive: Directive,
+        failure: Option<Failure>,
+    },
+}
+
 /// `org.apache.pekko.event.Logging.Error`: an error the runtime reports on the event stream.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub struct ErrorEvent {
-    /// The exception (`cause`).
-    pub cause: Throwable,
+    /// The failure the event is about; `None` is `Logging.Error.NoCause`.
+    pub cause: Option<Failure>,
     /// `logSource`: the path of the actor or the class name of the component that reports it.
     pub log_source: String,
     /// `logClass`: the class of the reporter.
     pub log_class: String,
     /// The text of the event; `None` is Pekko's `null`, the `getMessage` of an exception that has none.
     pub message: Option<String>,
+    /// What the reporter was doing.
+    pub activity: Activity,
 }
 
 /// `org.apache.pekko.event.Logging.Warning`: a warning the runtime reports on the event stream.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub struct WarningEvent {
     /// `logSource`: the path of the actor that reports it.
     pub log_source: String,
@@ -101,6 +133,8 @@ pub struct WarningEvent {
     pub log_class: String,
     /// The text of the event; `None` is Pekko's `null`.
     pub message: Option<String>,
+    /// The failure the warning is about, if it is about one.
+    pub cause: Option<Failure>,
 }
 
 /// `org.apache.pekko.event.Logging.Debug`: what the runtime reports on the event stream when a `pekko.actor.debug` flag asks
@@ -264,7 +298,9 @@ pub(crate) fn report_dispatch_failure(events: &EventStream, event: ErrorEvent) {
             "[ERROR] [{}] {} ({})",
             event.log_source,
             event.message.as_deref().unwrap_or("null"),
-            event.cause
+            event
+                .cause
+                .map_or_else(String::new, |cause| cause.to_string())
         );
         return;
     }

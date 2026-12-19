@@ -8,7 +8,8 @@ use common::{RunningSystem, path_of, settle_for_absence, wait_until};
 use std::sync::{Arc, Mutex};
 
 use rakka_actor::actor::ActorRef;
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, PoisonPill, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, PoisonPill, Props};
 use rakka_actor::actor::system::{ActorSystem, Settings};
 use rakka_actor::actor::{ActorError, ErrorClass};
 use rakka_actor::dispatch::Terminated;
@@ -17,13 +18,13 @@ use rakka_actor::event::{Channel, DeadLetter, UnhandledMessage};
 /// Stores every message of type `T` it receives.
 struct Collect<T>(Arc<Mutex<Vec<T>>>);
 impl<T: Clone + Send + Sync + 'static> Actor for Collect<T> {
-    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         match msg.downcast_ref::<T>() {
             Some(m) => {
                 self.0.lock().unwrap().push(m.clone());
-                true
+                Ok(Handled::Yes)
             }
-            None => false,
+            None => Ok(Handled::No),
         }
     }
 }
@@ -271,15 +272,15 @@ fn dead_letters_republishes_a_dead_letter_as_is_and_ignores_suppressed_messages(
 /// Watches the target it is told about (`Watch(ref)` as a `ActorRef` message).
 struct Watcher(Arc<Mutex<Vec<Terminated>>>);
 impl Actor for Watcher {
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(target) = msg.downcast_ref::<ActorRef>() {
-            ctx.watch(target);
-            true
+            ctx.watch(target)?;
+            Ok(Handled::Yes)
         } else if let Some(t) = msg.downcast_ref::<Terminated>() {
             self.0.lock().unwrap().push(t.clone());
-            true
+            Ok(Handled::Yes)
         } else {
-            false
+            Ok(Handled::No)
         }
     }
 }
@@ -323,11 +324,12 @@ fn watching_dead_letters_is_not_answered_but_watching_a_stopped_actor_is() {
 fn stopping_an_actor_that_is_not_top_level_stops_it_directly() {
     struct Parent(Arc<Mutex<Option<ActorRef>>>);
     impl Actor for Parent {
-        fn pre_start(&mut self, ctx: &mut ActorContext) {
+        fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
             *self.0.lock().unwrap() = Some(
                 ctx.actor_of_named(Props::new(|| Collect::<String>(Default::default())), "kid")
                     .unwrap(),
             );
+            Ok(())
         }
     }
     let sys = RunningSystem::create("t-stop-nested");

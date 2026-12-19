@@ -3,10 +3,10 @@
 //! notifications.
 
 use std::cell::{Cell, RefCell};
+use std::error::Error;
 use std::fmt::{self, Display};
-use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use rakka_actor::actor::fault::Throwable;
+use crate::jvm_view::{Thrown, class_of};
 use rakka_actor::event::{LogLevel, LoggingAdapter};
 
 #[derive(Default)]
@@ -37,8 +37,8 @@ impl LoggingAdapter for Recorder {
     fn notify_error(&self, message: &str) {
         self.record(format!("error:{message}"));
     }
-    fn notify_error_with_cause(&self, cause: &Throwable, message: &str) {
-        self.record(format!("error({}):{message}", cause.class()));
+    fn notify_error_with_cause(&self, cause: &(dyn Error + 'static), message: &str) {
+        self.record(format!("error({}):{message}", class_of(cause)));
     }
     fn notify_warning(&self, message: &str) {
         self.record(format!("warning:{message}"));
@@ -61,8 +61,8 @@ impl Display for Counted<'_> {
     }
 }
 
-fn illegal_state(message: &str) -> Throwable {
-    Throwable::new("java.lang.IllegalStateException", Some(message))
+fn illegal_state(message: &str) -> Thrown {
+    Thrown::new("java.lang.IllegalStateException", Some(message))
 }
 
 fn every_method(log: &Recorder, rendered: &Cell<usize>) {
@@ -74,17 +74,13 @@ fn every_method(log: &Recorder, rendered: &Cell<usize>) {
     log.warning_with_cause(&cause, "w {}", &[&a]);
     log.info("i {}", &[&a]);
     log.debug("d {}", &[&a]);
-    log.log(LogLevel::ERROR, "l {}", &[&a]);
-    log.log(LogLevel::DEBUG, "l {}", &[&a]);
+    log.log(LogLevel::ERROR, "l {}", &[&a]).unwrap();
+    log.log(LogLevel::DEBUG, "l {}", &[&a]).unwrap();
 }
 
 fn refused(log: &Recorder, level: i32) {
-    let thrown = catch_unwind(AssertUnwindSafe(|| log.notify_log(LogLevel(level), "m")));
-    if let Some(thrown) = thrown
-        .err()
-        .and_then(|payload| payload.downcast::<Throwable>().ok())
-    {
-        log.record(format!("refused:{}", thrown.message().unwrap_or("null")));
+    if let Err(refused) = log.notify_log(LogLevel(level), "m") {
+        log.record(format!("refused:{refused}"));
     }
 }
 
@@ -141,7 +137,7 @@ const CASES: &[(&str, bool, Case)] = &[
     ("LF-LEVELS", false, |log, _| {
         for level in [1, 2, 3, 4, i32::MIN, 7] {
             log.record(format!("enabled:{}", log.is_enabled(LogLevel(level))));
-            log.log(LogLevel(level), "level {}", &[&level]);
+            log.log(LogLevel(level), "level {}", &[&level]).unwrap();
         }
     }),
     ("LF-NOTIFY-UNSUPPORTED", false, |log, _| {
@@ -151,7 +147,7 @@ const CASES: &[(&str, bool, Case)] = &[
     }),
     ("LF-NOTIFY-DISABLED", true, |log, _| {
         for level in 1..=4 {
-            log.notify_log(LogLevel(level), "m");
+            log.notify_log(LogLevel(level), "m").unwrap();
         }
     }),
 ];

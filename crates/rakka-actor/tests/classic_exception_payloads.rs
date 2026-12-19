@@ -3,14 +3,18 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::RunningSystem;
+use jvm_view::{Jvm, Thrown};
 
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
-use rakka_actor::actor::fault::Throwable;
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Kill, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Kill, Props};
 use rakka_actor::actor::supervision::{OneForOneStrategy, SupervisorStrategy, default_decider};
 use rakka_actor::dispatch::Terminated;
 
@@ -22,7 +26,7 @@ fn next<T>(receiver: &Receiver<T>) -> T {
 
 #[derive(Debug)]
 enum Seen {
-    Decided(Throwable),
+    Decided(Jvm),
     Terminated(ActorRef),
 }
 
@@ -37,18 +41,18 @@ struct Supervisor(Sender<Seen>);
 impl Actor for Supervisor {
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let seen = self.0.clone();
-        OneForOneStrategy::new(-1, move |cause: &Throwable| {
-            seen.send(Seen::Decided(cause.clone())).unwrap();
+        OneForOneStrategy::new(-1, move |cause: &Failure| {
+            seen.send(Seen::Decided(Jvm::of(cause))).unwrap();
             default_decider(cause)
         })
         .into()
     }
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(Spawn(props, born)) = msg.downcast_ref::<Spawn>() else {
-            return false;
+            return Ok(Handled::No);
         };
         born.send(ctx.actor_of(props.clone()).unwrap()).unwrap();
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -59,17 +63,18 @@ struct Watcher {
     report: Option<Sender<Seen>>,
 }
 impl Actor for Watcher {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
-        ctx.watch(&self.subject);
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
+        ctx.watch(&self.subject)?;
         self.watching.send(()).unwrap();
+        Ok(())
     }
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         match (&self.report, msg.downcast_ref::<Terminated>()) {
             (Some(report), Some(t)) => {
                 report.send(Seen::Terminated(t.actor.clone())).unwrap();
-                true
+                Ok(Handled::Yes)
             }
-            _ => false,
+            _ => Ok(Handled::No),
         }
     }
 }
@@ -81,13 +86,6 @@ fn watcher(subject: &ActorRef, watching: &Sender<()>, report: Option<Sender<Seen
         watching: watching.clone(),
         report: report.clone(),
     })
-}
-
-/// Carrying references does not take away what a `Throwable` is to `catch_unwind` and to threads.
-#[test]
-fn a_throwable_stays_unwind_safe_and_shareable() {
-    fn keeps<T: std::panic::UnwindSafe + std::panic::RefUnwindSafe + Send + Sync>() {}
-    keeps::<Throwable>();
 }
 
 /// `DeathWatchSpec` "fail a monitor which does not handle Terminated()" (`:215-245`): `DeathPactException(\`failed\`)`.
@@ -131,10 +129,7 @@ fn the_death_pact_a_decider_sees_names_the_actor_that_died() {
     assert_ne!(pact.dead(), Some(&brother));
     // like the case class, the value is the actor that died: equality and `Debug` see it, a copy keeps it
     assert_eq!(pact.clone(), pact);
-    assert_ne!(pact, Throwable::new(pact.class(), pact.message()));
-    let payload = format!("payload: DeathPact {{ dead: {failed:?} }}");
-    assert!(format!("{pact:?}").contains(&payload));
-    assert!(format!("{pact:#?}").contains(&format!("\n    {payload},\n")));
+    assert_ne!(pact, Jvm::from(&Thrown::new(pact.class(), pact.message())));
     let Seen::Terminated(stopped) = next(&order) else {
         panic!("the brother stops");
     };

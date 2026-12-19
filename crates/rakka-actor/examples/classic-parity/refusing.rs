@@ -2,8 +2,8 @@
 //! The oracle's `pilot.Refusing` mailbox: it refuses the `DeadLetter` of a message sent to "a" with something that cannot be
 //! reported either. In Pekko the `getMessage` of the exception throws; here the disposal of the panic payload does.
 
+use crate::jvm_view::Thrown;
 use rakka_actor::actor::ActorRef;
-use rakka_actor::actor::fault::{Throwable, throw};
 use rakka_actor::dispatch::message_queue::{Envelope, MailboxType, MessageQueue, UnboundedMailbox};
 use rakka_actor::event::DeadLetter;
 
@@ -15,7 +15,7 @@ impl Drop for Unreportable {
         if self.0 > 0 {
             std::panic::resume_unwind(Box::new(Unreportable(self.0 - 1)));
         }
-        throw(Throwable::illegal_state("unreportable"));
+        Thrown::illegal_state("unreportable").panic();
     }
 }
 

@@ -2,15 +2,20 @@
 //! `ActorSystem` (local, Classic): provider, guardians and the termination chain.
 //! Follows `ActorSystem.scala` and `LocalActorRefProvider` in `ActorRefProvider.scala`.
 
-use crate::actor::fault::{Throwable, throw};
+use crate::actor::ConfigurationError;
+use crate::actor::failure::Failure;
 use crate::dispatch::message_queue::UnboundedMailbox;
+use std::error::Error;
+use std::fmt;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock, Weak};
 use std::time::Duration;
 
 use crate::actor::actor_ref::{ActorRef, InternalActorRef};
 use crate::actor::cell::{ActorCell, DEFAULT_DISPATCHER_ID, LocalActorRef};
-use crate::actor::props::{Actor, ActorContext, ActorIdentity, AnyMessage, Identify, Props};
+use crate::actor::props::{
+    Actor, ActorContext, ActorIdentity, AnyMessage, Handled, Identify, Props,
+};
 use crate::actor::scheduler::{ParkWaiter, Scheduler, TimerHooks, Waiter};
 use crate::actor::selection::ActorSelection;
 use crate::actor::supervision::{
@@ -27,7 +32,7 @@ use crate::dispatch::queue_semantics::MessageQueueSemantics;
 use crate::dispatch::sysmsg::{StopChild, SystemMessage, Terminated};
 use crate::dispatch::turn::TurnPolicy;
 use crate::event::unhandled_forwarder::{UNHANDLED_FORWARDER_NAME, UnhandledForwarder};
-use crate::event::{Channel, DeadLetter, ErrorEvent, EventStream, SuppressedDeadLetter};
+use crate::event::{Activity, Channel, DeadLetter, ErrorEvent, EventStream, SuppressedDeadLetter};
 use crate::util::clock::{Clock, NanoClock};
 
 /// A write-once value other threads can wait for (`Promise`/`Future`).
@@ -68,11 +73,68 @@ impl<T: Clone> Promise<T> {
     }
 }
 
-/// `whenTerminated`: a `Future[Terminated]`, so one outcome: `wait` gives `None` on timeout, `Some(Ok(Terminated))` or `Some(Err(cause))`. It fails
-/// through the walker's `stop()` after a guardian failed (`terminationPromise.completeWith(causeOfTermination.future)`, `ActorRefProvider.scala:467`),
-/// or when stopping the scheduler is interrupted: `ExecutionException("Boxed Exception")` with the interruption as cause, replacing any earlier
-/// outcome (`ActorSystem.scala:1193-1196,1354`).
-pub type TerminationFuture = Arc<Promise<Result<Terminated, Throwable>>>;
+/// `whenTerminated`: a `Future[Terminated]`, so one outcome: `wait` gives `None` on timeout, `Some(Ok(Terminated))` or `Some(Err(error))`. It fails
+/// only when stopping the scheduler is ended by a task (`ActorSystem.scala:1193-1196,1354`; no task does it until S-B1), replacing any earlier
+/// outcome. A failed root guardian leaves it pending (Q-SYS-12 (b)).
+pub type TerminationFuture = Arc<Promise<Result<Terminated, TerminationError>>>;
+
+/// What the cause of a [`TerminationError`] says, read with `source()` (Q-SYS-11).
+#[derive(Debug, Clone)]
+pub struct TerminationCause(Failure);
+
+impl fmt::Display for TerminationCause {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(&self.0, f)
+    }
+}
+
+impl Error for TerminationCause {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        self.0.as_error().source()
+    }
+}
+
+/// Why `whenTerminated` failed. The cause is its `source()`.
+#[derive(Debug, Clone)]
+pub enum TerminationError {
+    /// A task ended the closing of the scheduler (Q-SCH-15). No task of production does until S-B1 (Q-SYS-12). A failed root guardian has
+    /// no variant: it leaves `when_terminated` pending, as in Pekko.
+    SchedulerStopped(TerminationCause),
+}
+
+impl TerminationError {
+    pub(crate) fn scheduler_stopped(cause: Failure) -> Self {
+        Self::SchedulerStopped(TerminationCause(cause))
+    }
+}
+
+impl fmt::Display for TerminationError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::SchedulerStopped(_) => "a task ended the closing of the scheduler",
+        })
+    }
+}
+
+impl Error for TerminationError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::SchedulerStopped(cause) => Some(cause),
+        }
+    }
+}
+
+/// `registerOnTermination` after the system terminated, so also from a callback. It is not a failure of the termination.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AlreadyTerminated;
+
+impl fmt::Display for AlreadyTerminated {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("ActorSystem already terminated.")
+    }
+}
+
+impl Error for AlreadyTerminated {}
 
 /// The few `pekko.actor.default-dispatcher` settings the port supports (no HOCON `Config` yet).
 #[derive(Debug, Clone)]
@@ -329,7 +391,7 @@ pub(crate) struct BubbleWalker {
     pub(crate) termination: TerminationFuture,
     /// `causeOfTermination`: the walker's own promise. It completes with the cause when a guardian fails, or with `Terminated` in `stop()`;
     /// while it is pending the walker is walking (`isWalking`) and handles messages.
-    pub(crate) cause_of_termination: Arc<Promise<Result<Terminated, Throwable>>>,
+    pub(crate) cause_of_termination: Arc<Promise<Result<Terminated, Failure>>>,
     dispatchers: Vec<Arc<Dispatcher>>,
     /// What runs between `terminationPromise` and `whenTerminated` (a walker made alone, in tests, has none).
     callbacks: OnceLock<Arc<TerminationCallbacks>>,
@@ -409,23 +471,30 @@ impl InternalActorRef for BubbleWalker {
         }
     }
     fn stop(&self) {
+        // a failed guardian leaves the public future pending (Q-SYS-12 (b)): no `TerminationError` carries its cause, so no callback runs
+        // either and the dispatchers are shut down here
+        let mut guardian_failed = false;
         if let Some(root) = self.root.get() {
             // `causeOfTermination.trySuccess(Terminated(root))` (a no-op once a guardian failed), then
-            // `terminationPromise.completeWith(causeOfTermination.future)`: the public future gets whatever the internal one holds, success or failure
+            // `terminationPromise.completeWith(causeOfTermination.future)`
             self.cause_of_termination.complete(Ok(Terminated {
                 actor: root.clone(),
                 existence_confirmed: true,
                 address_terminated: true,
             }));
-            if let Some(outcome) = self.cause_of_termination.wait(Duration::ZERO) {
-                self.termination.complete(outcome.clone());
-                if let Some(callbacks) = self.callbacks.get() {
-                    callbacks.provider_terminated(outcome);
+            match self.cause_of_termination.wait(Duration::ZERO) {
+                Some(Ok(terminated)) => {
+                    self.termination.complete(Ok(terminated.clone()));
+                    if let Some(callbacks) = self.callbacks.get() {
+                        callbacks.provider_terminated(Ok(terminated));
+                    }
                 }
+                Some(Err(_)) => guardian_failed = true,
+                None => {}
             }
         }
         // the default dispatcher runs the termination callbacks: they shut it down when they are done
-        let callbacks = self.callbacks.get();
+        let callbacks = self.callbacks.get().filter(|_| !guardian_failed);
         for d in &self.dispatchers {
             if !callbacks.is_some_and(|c| c.shuts_down(d)) {
                 d.shutdown_for_good();
@@ -451,12 +520,13 @@ fn forward_unhandled_as_debug(system_guardian: &Arc<ActorCell>, events: &Arc<Eve
 // ---- guardian actors ----
 
 /// `log.error(cause, message)` of the provider (`Logging.withMarker(eventStream, classOf[LocalActorRefProvider])`).
-fn log_provider_error(events: &EventStream, cause: &Throwable, message: String) {
+fn log_provider_error(events: &EventStream, cause: &Failure, message: String) {
     events.publish_error(ErrorEvent {
-        cause: cause.clone(),
+        cause: Some(cause.clone()),
         log_source: "LocalActorRefProvider".to_owned(),
         log_class: "org.apache.pekko.actor.LocalActorRefProvider".to_owned(),
         message: Some(message),
+        activity: Activity::Other,
     });
 }
 
@@ -483,17 +553,24 @@ impl Actor for Guardian {
         self.strategy.clone()
     }
     /// "guardian MUST NOT lose its children during restart".
-    fn pre_restart(&mut self, _: &mut ActorContext, _: &Throwable, _: Option<&AnyMessage>) {}
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn pre_restart(
+        &mut self,
+        _: &mut ActorContext,
+        _: &Failure,
+        _: Option<&AnyMessage>,
+    ) -> Result<(), Failure> {
+        Ok(())
+    }
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if msg.is::<Terminated>() {
             let me = ctx.self_ref();
             ctx.stop(&me);
-            true
+            Ok(Handled::Yes)
         } else if let Some(stop) = msg.downcast_ref::<StopChild>() {
             ctx.stop(&stop.0);
-            true
+            Ok(Handled::Yes)
         } else {
-            false
+            Ok(Handled::No)
         }
     }
 }
@@ -508,20 +585,27 @@ impl Actor for SystemGuardian {
         Some(MessageQueueSemantics::UNBOUNDED)
     }
     /// "guardian MUST NOT lose its children during restart". Its strategy is the default one (`systemGuardianStrategy`).
-    fn pre_restart(&mut self, _: &mut ActorContext, _: &Throwable, _: Option<&AnyMessage>) {}
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn pre_restart(
+        &mut self,
+        _: &mut ActorContext,
+        _: &Failure,
+        _: Option<&AnyMessage>,
+    ) -> Result<(), Failure> {
+        Ok(())
+    }
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(t) = msg.downcast_ref::<Terminated>() {
             if t.actor == self.guardian {
                 // no termination hooks registered: time for the system guardian to stop
                 let me = ctx.self_ref();
                 ctx.stop(&me);
             }
-            true
+            Ok(Handled::Yes)
         } else if let Some(stop) = msg.downcast_ref::<StopChild>() {
             ctx.stop(&stop.0);
-            true
+            Ok(Handled::Yes)
         } else {
-            false
+            Ok(Handled::No)
         }
     }
 }
@@ -643,7 +727,16 @@ impl ActorSystem {
         sys.walker.set(bubble.clone()).ok();
         let walker = ActorRef(bubble.clone());
         let root_events = sys.events.clone();
-        // a guardian whose default mailbox cannot be made: `ActorSystem.create` throws what it threw
+        // a guardian whose default mailbox cannot be made: `ActorSystem.create` fails, and stops the threads it started, because there is
+        // no system to terminate
+        let threads = [sys.dispatcher.clone(), internal_dispatcher.clone()];
+        let no_mailbox = |cause: Failure| {
+            // nothing is scheduled yet; all that can fail is a timer that does not stop in time, and the creation fails already
+            let _ = scheduler.close();
+            threads.iter().for_each(|pool| pool.shutdown_for_good());
+            let problem = "the mailbox of a guardian could not be created".to_owned();
+            ConfigurationError::caused_by(problem, cause.to_string())
+        };
         let root = ActorCell::new_local(
             &sys,
             internal_dispatcher.clone(),
@@ -654,7 +747,7 @@ impl ActorSystem {
             walker,
             root_path.clone(),
         )
-        .unwrap_or_else(|thrown| throw(thrown));
+        .map_err(no_mailbox)?;
         bubble.root.set(root.self_ref()).ok();
         sys.root_guardian.set(root.clone()).ok();
 
@@ -668,9 +761,9 @@ impl ActorSystem {
                 root.self_ref(),
                 root_path.new_child(name, 0),
             )
-            .unwrap_or_else(|thrown| throw(thrown));
+            .map_err(no_mailbox)?;
             root.init_child(name, cell.self_ref());
-            cell
+            Ok::<_, ConfigurationError>(cell)
         };
         // `guardianStrategy`: only `/user` takes it; `/system` keeps the default one
         let user = make_guardian(
@@ -679,7 +772,7 @@ impl ActorSystem {
                 strategy: guardian_strategy.clone(),
             })
             .with_resolved_mailbox(default_mailbox.clone()),
-        );
+        )?;
         sys.guardian.set(user.clone()).ok();
         let user_ref = user.self_ref();
         let system_guardian = make_guardian(
@@ -688,7 +781,7 @@ impl ActorSystem {
                 guardian: user_ref.clone(),
             })
             .with_resolved_mailbox(default_mailbox.clone()),
-        );
+        )?;
         sys.system_guardian.set(system_guardian.clone()).ok();
 
         // provider.init: start the root, then chain death watchers so that killing the guardian stops everything
@@ -844,11 +937,11 @@ impl ActorSystem {
     /// [`when_terminated`](Self::when_terminated) completes. Callbacks run one at a time, the last registered first; one
     /// that panics is reported and the rest still run.
     ///
-    /// Once the system terminated, so also from a callback, this is `RejectedExecutionException`.
+    /// Once the system terminated, so also from a callback, this is [`AlreadyTerminated`].
     pub fn register_on_termination(
         &self,
         callback: impl FnOnce() + Send + 'static,
-    ) -> Result<(), Throwable> {
+    ) -> Result<(), AlreadyTerminated> {
         self.0.termination.add(Box::new(callback))
     }
 }

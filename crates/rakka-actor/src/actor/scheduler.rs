@@ -7,7 +7,9 @@
 //! `Waiter` ([`TimerHooks`]). Both seams are internal: replacing the scheduler from outside the crate is AC-SCH-010.
 
 use std::any::Any;
+use std::error::Error;
 use std::fmt;
+use std::ops::ControlFlow;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex, Weak};
@@ -15,14 +17,14 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use crate::actor::actor_ref::ActorRef;
-use crate::actor::cell::{drop_guarded, throwable_of};
+use crate::actor::cell::drop_guarded;
 use crate::actor::errors::{ActorError, ErrorClass};
-use crate::actor::fault::Throwable;
+use crate::actor::failure::Failure;
 use crate::actor::props::AnyMessage;
 use crate::actor::system::Promise;
 use crate::actor::timer_wheel::{Entry, TimerTask, Wheel, round_up};
-use crate::dispatch::dispatcher::{Dispatcher, Task};
-use crate::event::{ErrorEvent, EventStream};
+use crate::dispatch::dispatcher::Dispatcher;
+use crate::event::{Activity, ErrorEvent, EventStream};
 use crate::util::clock::Clock;
 
 /// `pekko.scheduler.tick-duration` (10 ms) and `ticks-per-wheel` (512), the `reference.conf` defaults.
@@ -104,9 +106,10 @@ enum Job {
 
 /// A `Runnable` scheduled by the system itself on the inline `ExecutionContext` of `scheduleShutdownAction`.
 pub(crate) struct InternalTask {
-    pub(crate) run: Task,
-    /// `ec.reportFailure`: where a panic of `run` goes when it runs on time.
-    pub(crate) report_failure: Box<dyn FnOnce(Throwable) + Send>,
+    /// `Break(cause)` is what ends the closing of the scheduler (Q-SCH-15): the tasks after it do not run and the termination fails with `cause`.
+    pub(crate) run: Box<dyn FnOnce() -> ControlFlow<Failure> + Send>,
+    /// `ec.reportFailure`: where a panic of `run`, or its `Break` when it runs on time, goes.
+    pub(crate) report_failure: Box<dyn FnOnce(Failure) + Send>,
     /// `Scheduler.TaskRunOnClose`: run by `close()` when still pending.
     pub(crate) on_close: bool,
 }
@@ -200,8 +203,10 @@ fn execute(dispatcher: &Dispatcher, job: Job) {
     let delivery = match job {
         Job::Send(delivery) => delivery,
         Job::Run(task) => {
-            if let Err(panic) = catch_unwind(AssertUnwindSafe(task.run)) {
-                (task.report_failure)(throwable_of(panic));
+            match catch_unwind(AssertUnwindSafe(task.run)) {
+                Ok(ControlFlow::Continue(())) => {}
+                Ok(ControlFlow::Break(cause)) => (task.report_failure)(cause),
+                Err(panic) => (task.report_failure)(Failure::panicked(panic)),
             }
             return;
         }
@@ -323,7 +328,7 @@ impl Scheduler {
                     run_timer(&mut wheel, &timer_queue, &timer_dispatcher, &hooks)
                 }));
                 if let Err(panic) = ran {
-                    let cause = throwable_of(panic);
+                    let cause = Failure::panicked(panic);
                     let published = catch_unwind(AssertUnwindSafe(|| {
                         publish_timer_failure(&log, source, cause)
                     }));
@@ -481,7 +486,12 @@ impl Scheduler {
             drop(queue);
             match job {
                 job @ Job::Send(_) => execute(&self.dispatcher, job),
-                Job::Run(task) => (task.run)(),
+                // on the caller: a panic is not caught, and what the task breaks with is reported
+                Job::Run(task) => {
+                    if let ControlFlow::Break(cause) = (task.run)() {
+                        (task.report_failure)(cause);
+                    }
+                }
             }
             return Ok(None);
         }
@@ -505,17 +515,17 @@ impl Scheduler {
     }
 
     /// `close()`: stops the timer thread, then runs on the caller, with no lock held, the pending run-on-close tasks of
-    /// the wheel and of the queue, in that order; the rest is discarded, and a handle can still cancel it. A
-    /// `SchedulerException` is ignored; another non-fatal failure is logged; an interruption or a fatal error is returned
-    /// and the next tasks do not run. Only the first call does anything. Called before `whenTerminated` completes. Past
-    /// `shutdown-timeout` it fails with `TimeoutException` and runs nothing.
-    pub(crate) fn close(&self) -> Result<(), Throwable> {
+    /// the wheel and of the queue, in that order; the rest is discarded, and a handle can still cancel it. A task that
+    /// panics is logged and the next one runs; one that breaks ends the closing, runs none of the rest and is the error
+    /// returned (Q-SCH-15). Only the first call does anything. Called before `whenTerminated` completes. Past
+    /// `shutdown-timeout` it fails with [`CloseError::TimedOut`] and runs nothing.
+    pub(crate) fn close(&self) -> Result<(), CloseError> {
         self.queue.lock().unwrap().closed = true;
         let Some(thread) = self.thread.lock().unwrap().take() else {
             return Ok(());
         };
         if self.stopped.wait(self.shutdown_timeout).is_none() {
-            return Err(timed_out(self.shutdown_timeout));
+            return Err(CloseError::TimedOut(self.shutdown_timeout));
         }
         let pending = match thread.join() {
             Ok(mut pending) => std::mem::take(&mut pending.0),
@@ -534,23 +544,21 @@ impl Scheduler {
             let Some(Job::Run(task)) = claimed else {
                 continue;
             };
-            let Err(panic) = catch_unwind(AssertUnwindSafe(task.run)) else {
-                continue;
+            let cause = match catch_unwind(AssertUnwindSafe(task.run)) {
+                Ok(ControlFlow::Continue(())) => continue,
+                Ok(ControlFlow::Break(cause)) => {
+                    pending.for_each(drop_guarded);
+                    return Err(CloseError::Stopped(cause));
+                }
+                Err(panic) => Failure::panicked(panic),
             };
-            let cause = throwable_of(panic);
-            if cause.is_interruption() || FATAL.iter().any(|class| cause.is_a(class)) {
-                pending.for_each(drop_guarded);
-                return Err(cause);
-            }
-            if cause.is_a("org.apache.pekko.actor.SchedulerException") {
-                continue;
-            }
             tracing::error!(error = %cause, "exception while executing timer task");
             self.events.publish_error(ErrorEvent {
-                cause,
+                cause: Some(cause),
                 log_source: self.log_source.clone(),
                 log_class: SYSTEM_CLASS.to_owned(),
                 message: Some("exception while executing timer task".to_owned()),
+                activity: Activity::Other,
             });
         }
         Ok(())
@@ -574,30 +582,59 @@ fn release(wheel: &mut Wheel<Job>) {
 }
 
 /// `log.error(t, "exception on LARS’ timer thread")` of the system's `log`.
-fn publish_timer_failure(events: &EventStream, log_source: String, cause: Throwable) {
+fn publish_timer_failure(events: &EventStream, log_source: String, cause: Failure) {
     events.publish_error(ErrorEvent {
-        cause,
+        cause: Some(cause),
         log_source,
         log_class: SYSTEM_CLASS.to_owned(),
         message: Some("exception on LARS\u{2019} timer thread".to_owned()),
+        activity: Activity::Other,
     });
 }
 
-/// `Await.result` past `timeout`, read in whole milliseconds as Scala prints a `FiniteDuration`.
-fn timed_out(timeout: Duration) -> Throwable {
-    let millis = timeout.as_millis();
-    let plural = if millis == 1 { "" } else { "s" };
-    let message = format!("Future timed out after [{millis} millisecond{plural}]");
-    Throwable::new("java.util.concurrent.TimeoutException", Some(&message))
+/// Why `close()` did not finish its work.
+#[derive(Debug, Clone)]
+pub(crate) enum CloseError {
+    /// `Await.result` past `shutdown-timeout`; nothing ran.
+    TimedOut(Duration),
+    /// A pending task asked to stop the closing (Q-SCH-15), with its reason. No task of the system breaks until S-B1, which is the producer.
+    Stopped(Failure),
 }
 
-/// What Scala's `NonFatal` does not catch, apart from `InterruptedException`.
-const FATAL: [&str; 4] = [
-    "java.lang.VirtualMachineError",
-    "java.lang.ThreadDeath",
-    "java.lang.LinkageError",
-    "scala.util.control.ControlThrowable",
-];
+impl fmt::Display for CloseError {
+    /// The timeout reads as Scala prints a `FiniteDuration`, in whole milliseconds.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::TimedOut(timeout) => {
+                let millis = timeout.as_millis();
+                let plural = if millis == 1 { "" } else { "s" };
+                write!(f, "Future timed out after [{millis} millisecond{plural}]")
+            }
+            Self::Stopped(_) => f.write_str("a task stopped the closing of the scheduler"),
+        }
+    }
+}
+
+/// For tests: two errors are the same when they read the same.
+#[cfg(test)]
+impl PartialEq for CloseError {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::TimedOut(a), Self::TimedOut(b)) => a == b,
+            (Self::Stopped(a), Self::Stopped(b)) => a.to_string() == b.to_string(),
+            _ => false,
+        }
+    }
+}
+
+impl Error for CloseError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::Stopped(cause) => Some(cause.as_error()),
+            Self::TimedOut(_) => None,
+        }
+    }
+}
 
 /// The class of the system's `log`.
 const SYSTEM_CLASS: &str = "org.apache.pekko.actor.ActorSystemImpl";

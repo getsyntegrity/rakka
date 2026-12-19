@@ -24,6 +24,7 @@ mod fronteras_cases;
 mod guardian_strategies;
 mod hooked;
 mod json;
+mod jvm_view;
 mod lifecycle_cases;
 mod lifecycle_context_cases;
 mod lifecycle_system_cases;
@@ -98,7 +99,20 @@ fn print_ids(out: &mut impl Write, lines: Vec<(String, String)>) {
     }
 }
 
+/// The scripts of `ByteStringBuilder` corrupt one on purpose, and the recordings have nothing on the standard error: only the panic of
+/// the builder is kept quiet, any other is reported as always.
+fn expect_the_panics_of_a_corrupted_builder() {
+    let report = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |panic| {
+        let of_builder = |at: &std::panic::Location| at.file().ends_with("byte_string/builder.rs");
+        if !panic.location().is_some_and(of_builder) {
+            report(panic);
+        }
+    }));
+}
+
 fn main() -> ExitCode {
+    expect_the_panics_of_a_corrupted_builder();
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.len() != 1 {
         return usage();

@@ -6,14 +6,16 @@ use std::sync::Arc;
 
 use crate::actor::actor_ref::ActorRef;
 use crate::actor::behavior::Behavior;
+use crate::actor::behavior::UnbecomeError;
 pub use crate::actor::behavior::{ActorAsAny, CurrentReceive, empty_behavior, ignoring_behavior};
 use crate::actor::cell::{ActorCell, DEFAULT_DISPATCHER_ID};
 use crate::actor::deploy::{Deploy, NO_MAILBOX_GIVEN};
 use crate::actor::errors::IllegalArgumentError;
-use crate::actor::fault::{Throwable, throw};
+use crate::actor::failure::{Failure, RuntimeError};
 pub use crate::actor::receive_timeout::ReceiveTimeout;
 use crate::actor::supervision::{OneForOneStrategy, SupervisorStrategy};
 use crate::actor::watching::CustomTermination;
+use crate::actor::watching::WatchError;
 use crate::dispatch::dispatcher::Dispatcher;
 use crate::dispatch::mailboxes::{MailboxSelectionError, Mailboxes};
 use crate::dispatch::message_queue::{MailboxType, MessageQueue, UnboundedMailbox};
@@ -29,7 +31,7 @@ pub type AnyMessage = Arc<dyn Any + Send + Sync>;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PoisonPill;
 
-/// `org.apache.pekko.actor.Kill`: makes the actor fail with `ActorKilledException`, which the default strategy answers with a stop.
+/// `org.apache.pekko.actor.Kill`: makes the actor fail as [`FailureKind::Killed`](crate::actor::failure::FailureKind), which the default strategy answers with a stop.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Kill;
 
@@ -49,8 +51,16 @@ pub struct ActorIdentity {
     pub actor_ref: Option<ActorRef>,
 }
 
-/// `org.apache.pekko.actor.Actor`. Hooks default to no-ops; `receive` returns whether the message was
-/// handled (`false` is Pekko's `unhandled`, which publishes an `UnhandledMessage` on the event stream).
+/// Whether a behavior handled its message. `No` is Pekko's `unhandled`, which publishes an `UnhandledMessage` on the event stream.
+#[must_use]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Handled {
+    Yes,
+    No,
+}
+
+/// `org.apache.pekko.actor.Actor`. Hooks default to no-ops. What a hook or `receive` returns as an error is the failure of the actor and goes
+/// to its supervisor; `?` takes any error.
 pub trait Actor: ActorAsAny + Send {
     /// `getClass.getName` of the running instance, as the runtime reports it in `logClass`. A JVM class name has no Rust
     /// equivalent: the default is the type path of the implementor.
@@ -70,9 +80,13 @@ pub trait Actor: ActorAsAny + Send {
         None
     }
     /// Called before the first message and after the actor is created (`preStart`); on a restart `post_restart` calls it by default.
-    fn pre_start(&mut self, _ctx: &mut ActorContext) {}
+    fn pre_start(&mut self, _ctx: &mut ActorContext) -> Result<(), Failure> {
+        Ok(())
+    }
     /// Called when the actor stops, for any reason (`postStop`).
-    fn post_stop(&mut self, _ctx: &mut ActorContext) {}
+    fn post_stop(&mut self, _ctx: &mut ActorContext) -> Result<(), Failure> {
+        Ok(())
+    }
     /// `supervisorStrategy`: how this actor handles the failures of its children.
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         OneForOneStrategy::default_strategy().into()
@@ -82,23 +96,23 @@ pub trait Actor: ActorAsAny + Send {
     fn pre_restart(
         &mut self,
         ctx: &mut ActorContext,
-        reason: &Throwable,
+        reason: &Failure,
         message: Option<&AnyMessage>,
-    ) {
-        default_pre_restart(self, ctx, reason, message);
+    ) -> Result<(), Failure> {
+        default_pre_restart(self, ctx, reason, message)
     }
     /// Called on the new instance after a restart. Default: `pre_start`.
-    fn post_restart(&mut self, ctx: &mut ActorContext, _reason: &Throwable) {
-        self.pre_start(ctx);
+    fn post_restart(&mut self, ctx: &mut ActorContext, _reason: &Failure) -> Result<(), Failure> {
+        self.pre_start(ctx)
     }
-    /// Handles one message and returns whether it was handled; `false` is Pekko's `unhandled`, which publishes an `UnhandledMessage`. A panic inside `receive` is the actor's failure and goes to the supervisor.
-    fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> bool {
-        false
+    /// Handles one message. A panic inside `receive` is a failure of the actor too, but never a way to report one.
+    fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> Result<Handled, Failure> {
+        Ok(Handled::No)
     }
     /// `unhandled(message)`: called for a message the current behavior did not handle. Default: [`default_unhandled`]. An
     /// override replaces all of it.
-    fn unhandled(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) {
-        default_unhandled(ctx, msg);
+    fn unhandled(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<(), Failure> {
+        default_unhandled(ctx, msg)
     }
 
     // The `around*` methods are `protected[pekko]` in Pekko: the cell calls them, never the hook itself, so that the
@@ -111,33 +125,37 @@ pub trait Actor: ActorAsAny + Send {
         ctx: &mut ActorContext,
         receive: &CurrentReceive,
         msg: &AnyMessage,
-    ) {
-        default_around_receive(self, ctx, receive, msg);
+    ) -> Result<(), Failure> {
+        default_around_receive(self, ctx, receive, msg)
     }
     /// `aroundPreStart`: `pre_start`.
     #[doc(hidden)]
-    fn around_pre_start(&mut self, ctx: &mut ActorContext) {
-        self.pre_start(ctx);
+    fn around_pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
+        self.pre_start(ctx)
     }
     /// `aroundPostStop`: `post_stop`.
     #[doc(hidden)]
-    fn around_post_stop(&mut self, ctx: &mut ActorContext) {
-        self.post_stop(ctx);
+    fn around_post_stop(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
+        self.post_stop(ctx)
     }
     /// `aroundPreRestart`: `pre_restart`.
     #[doc(hidden)]
     fn around_pre_restart(
         &mut self,
         ctx: &mut ActorContext,
-        reason: &Throwable,
+        reason: &Failure,
         message: Option<&AnyMessage>,
-    ) {
-        self.pre_restart(ctx, reason, message);
+    ) -> Result<(), Failure> {
+        self.pre_restart(ctx, reason, message)
     }
     /// `aroundPostRestart`: `post_restart`.
     #[doc(hidden)]
-    fn around_post_restart(&mut self, ctx: &mut ActorContext, reason: &Throwable) {
-        self.post_restart(ctx, reason);
+    fn around_post_restart(
+        &mut self,
+        ctx: &mut ActorContext,
+        reason: &Failure,
+    ) -> Result<(), Failure> {
+        self.post_restart(ctx, reason)
     }
 }
 
@@ -149,23 +167,25 @@ pub fn default_around_receive<A: Actor + ?Sized>(
     ctx: &mut ActorContext,
     receive: &CurrentReceive,
     msg: &AnyMessage,
-) {
-    if !receive.apply(actor, ctx, msg) {
-        actor.unhandled(ctx, msg);
+) -> Result<(), Failure> {
+    match receive.apply(actor, ctx, msg)? {
+        Handled::Yes => Ok(()),
+        Handled::No => actor.unhandled(ctx, msg),
     }
 }
 
 /// The default [`Actor::unhandled`], for an override to call (`super.unhandled`): a [`Terminated`] fails the actor with
-/// `DeathPactException`; anything else is published as an `UnhandledMessage` on the event stream.
-pub fn default_unhandled(ctx: &mut ActorContext, msg: &AnyMessage) {
+/// [`FailureKind::DeathPact`](crate::actor::failure::FailureKind); anything else is published as an `UnhandledMessage` on the event stream.
+pub fn default_unhandled(ctx: &mut ActorContext, msg: &AnyMessage) -> Result<(), Failure> {
     if let Some(terminated) = msg.downcast_ref::<Terminated>() {
-        throw(Throwable::death_pact(terminated.actor.clone()));
+        return Err(Failure::death_pact(terminated.actor.clone()));
     }
     ctx.cell.system.events.publish_unhandled(UnhandledMessage {
         message: msg.clone(),
         sender: ctx.sender(),
         recipient: ctx.self_ref(),
     });
+    Ok(())
 }
 
 /// The default [`Actor::pre_restart`], for an override to call (`super.preRestart`): `unwatch` and `stop` every child, so no termination
@@ -173,18 +193,18 @@ pub fn default_unhandled(ctx: &mut ActorContext, msg: &AnyMessage) {
 pub fn default_pre_restart<A: Actor + ?Sized>(
     actor: &mut A,
     ctx: &mut ActorContext,
-    _reason: &Throwable,
+    _reason: &Failure,
     _message: Option<&AnyMessage>,
-) {
+) -> Result<(), Failure> {
     for child in ctx.children() {
         ctx.unwatch(&child);
         ctx.stop(&child);
     }
-    actor.post_stop(ctx);
+    actor.post_stop(ctx)
 }
 
 /// The user's factory as the cell runs it: with the context of the cell that gets the instance.
-type ActorFactory = Arc<dyn Fn(&mut ActorContext) -> Box<dyn Actor> + Send + Sync>;
+type ActorFactory = Arc<dyn Fn(&mut ActorContext) -> Result<Box<dyn Actor>, Failure> + Send + Sync>;
 
 /// The actor type of [`Props::terminated`], of which there is never an instance.
 struct Terminating;
@@ -232,8 +252,16 @@ impl Props {
     pub fn new_with_context<A: Actor, F: Fn(&mut ActorContext) -> A + Send + Sync + 'static>(
         f: F,
     ) -> Props {
+        Props::try_new(move |ctx| Ok(f(ctx)))
+    }
+
+    /// Props whose factory can fail, with the context of [`new_with_context`](Self::new_with_context): the error it returns is the cause
+    /// of a failed creation, or of a failed restart.
+    pub fn try_new<A: Actor>(
+        f: impl Fn(&mut ActorContext) -> Result<A, Failure> + Send + Sync + 'static,
+    ) -> Props {
         Props {
-            factory: Arc::new(move |ctx| Box::new(f(ctx))),
+            factory: Arc::new(move |ctx| Ok(Box::new(f(ctx)?))),
             mailbox: None,
             mailbox_id: None,
             required_queue: A::required_message_queue(),
@@ -266,14 +294,9 @@ impl Props {
     }
 
     /// `ActorCell.terminatedProps`: what a terminated actor has instead of the props it was made with. Making an actor
-    /// with them throws `IllegalActorStateException`.
+    /// with them fails.
     pub(crate) fn terminated() -> Props {
-        Props::new_with_context(|_| -> Terminating {
-            throw(Throwable::new(
-                "org.apache.pekko.actor.IllegalActorStateException",
-                Some("This Actor has been terminated"),
-            ))
-        })
+        Props::try_new(|_| -> Result<Terminating, Failure> { Err(RuntimeError::Terminated.into()) })
     }
 
     /// The type path of the actor these props make.
@@ -449,7 +472,7 @@ impl Props {
     }
 
     /// Runs the factory with the context of `cell`, the one getting the instance.
-    pub(crate) fn new_actor(&self, cell: &Arc<ActorCell>) -> Box<dyn Actor> {
+    pub(crate) fn new_actor(&self, cell: &Arc<ActorCell>) -> Result<Box<dyn Actor>, Failure> {
         (self.factory)(&mut ActorContext { cell })
     }
 }
@@ -525,24 +548,28 @@ impl ActorContext<'_> {
 
     /// `context.watch(actor)`: a `Terminated` message is delivered when `actor` terminates.
     ///
-    /// Throws (`fault::throw`) `java.lang.IllegalStateException` if `actor` is watched with [`watch_with`](Self::watch_with).
-    pub fn watch(&mut self, actor: &ActorRef) {
-        self.cell.watch(actor, None);
+    /// Refused if `actor` is watched with [`watch_with`](Self::watch_with).
+    pub fn watch(&mut self, actor: &ActorRef) -> Result<(), WatchError> {
+        self.cell.watch(actor, None)
     }
 
     /// `context.watchWith(actor, message)`: `message` is delivered through `receive`, as an ordinary message with `actor` as sender,
     /// when `actor` terminates. Watching oneself does nothing.
     ///
     /// Registering again is accepted only with an equal message; otherwise, or if `actor` is watched with [`watch`](Self::watch), it
-    /// throws (`fault::throw`) `java.lang.IllegalStateException` and the first registration stays. Call
+    /// is refused and the first registration stays. Call
     /// [`unwatch`](Self::unwatch) first to change it.
     ///
     /// Equality is that of the concrete Rust type and value (`PartialEq`), which differs from Scala's `==`: `1_i32` and `1_i64`, or
     /// `"a"` and `String::from("a")`, are different messages, and a value that is not equal to itself (`NaN`) is never accepted twice.
-    /// The exception text shows `String` and `&str` messages by value and any other type by its Rust type name.
-    pub fn watch_with<M: Any + PartialEq + Send + Sync>(&mut self, actor: &ActorRef, message: M) {
+    /// The text of the error shows `String` and `&str` messages by value and any other type by its Rust type name.
+    pub fn watch_with<M: Any + PartialEq + Send + Sync>(
+        &mut self,
+        actor: &ActorRef,
+        message: M,
+    ) -> Result<(), WatchError> {
         self.cell
-            .watch(actor, Some(CustomTermination::new(message)));
+            .watch(actor, Some(CustomTermination::new(message)))
     }
 
     /// `context.unwatch(actor)`: no `Terminated` for `actor` is delivered after this returns.
@@ -560,10 +587,12 @@ impl ActorContext<'_> {
     /// end, discards it.
     ///
     /// `A` is not checked here, because the context is not generic: when the behavior gets a message and the actor is not an
-    /// `A`, the actor fails with `java.lang.ClassCastException`, which its supervisor decides about.
+    /// `A`, the actor fails with [`WrongActorType`](crate::actor::WrongActorType), which its supervisor decides about.
     pub fn become_behavior<A: Actor>(
         &mut self,
-        behavior: impl FnMut(&mut A, &mut ActorContext, &AnyMessage) -> bool + Send + 'static,
+        behavior: impl FnMut(&mut A, &mut ActorContext, &AnyMessage) -> Result<Handled, Failure>
+        + Send
+        + 'static,
     ) {
         self.cell.push_behavior(Behavior::of(behavior), true);
     }
@@ -572,7 +601,9 @@ impl ActorContext<'_> {
     /// behavior below, for [`unbecome`](Self::unbecome) to return to.
     pub fn become_stacked<A: Actor>(
         &mut self,
-        behavior: impl FnMut(&mut A, &mut ActorContext, &AnyMessage) -> bool + Send + 'static,
+        behavior: impl FnMut(&mut A, &mut ActorContext, &AnyMessage) -> Result<Handled, Failure>
+        + Send
+        + 'static,
     ) {
         self.cell.push_behavior(Behavior::of(behavior), false);
     }
@@ -581,8 +612,8 @@ impl ActorContext<'_> {
     ///
     /// As in Pekko, a constructor that does this with nothing below fails the creation, and one that runs for a restart
     /// leaves the new instance running the `receive` of the instance it replaces.
-    pub fn unbecome(&mut self) {
-        self.cell.pop_behavior();
+    pub fn unbecome(&mut self) -> Result<(), UnbecomeError> {
+        self.cell.pop_behavior()
     }
 
     /// `target.forward(msg)`: sends keeping the original sender.

@@ -13,7 +13,8 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
 
 use rakka_actor::actor::ActorRef;
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::dispatch::bounded_node_queue::NonBlockingBoundedMailbox;
 use rakka_actor::dispatch::message_queue::Envelope;
 use rakka_actor::event::{Channel, DeadLetter};
@@ -49,22 +50,22 @@ struct HoldsFirstMessage {
 }
 
 impl Actor for HoldsFirstMessage {
-    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(text) = msg.downcast_ref::<String>() else {
-            return false;
+            return Ok(Handled::No);
         };
         self.received.lock().unwrap().push(text.clone());
         if text == "first" {
             self.gate.hold_until_released();
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
 struct DeadLetterListener(Arc<Mutex<Vec<DeadRecord>>>);
 
 impl Actor for DeadLetterListener {
-    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(dead) = msg.downcast_ref::<DeadLetter>()
             && let Some(text) = dead.message.downcast_ref::<String>()
         {
@@ -74,7 +75,7 @@ impl Actor for DeadLetterListener {
                 path_of(&dead.recipient),
             ));
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 

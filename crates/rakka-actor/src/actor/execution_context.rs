@@ -7,12 +7,12 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 
 use crate::actor::actor_ref::ActorRef;
-use crate::actor::cell::throwable_of;
-use crate::actor::fault::Throwable;
+use crate::actor::errors::RejectedExecution;
+use crate::actor::failure::{Failure, FailureKind};
 use crate::actor::props::{ActorContext, Props};
 use crate::actor::system::ActorSystem;
 use crate::dispatch::dispatcher::Dispatcher;
-use crate::event::{ErrorEvent, EventStream};
+use crate::event::{Activity, ErrorEvent, EventStream};
 
 /// `ExecutionContextExecutor`: runs tasks on the threads of a dispatcher.
 #[derive(Clone)]
@@ -27,18 +27,18 @@ impl ExecutionContext {
     }
 
     /// `execute(runnable)`: runs `task` once, on a thread of the dispatcher. A panic of the task is published as an
-    /// error of `TaskInvocation`. An executor that refuses the task is `RejectedExecutionException`.
-    pub fn execute(&self, task: impl FnOnce() + Send + 'static) -> Result<(), Throwable> {
+    /// error of `TaskInvocation`. An executor that refuses the task is a `RejectedExecution`.
+    pub fn execute(&self, task: impl FnOnce() + Send + 'static) -> Result<(), RejectedExecution> {
         let events = self.events.clone();
         let invocation = move || {
             if let Err(payload) = catch_unwind(AssertUnwindSafe(task)) {
                 let class = "org.apache.pekko.dispatch.TaskInvocation";
-                report_failure(&events, throwable_of(payload), "TaskInvocation", class);
+                report_failure(&events, Failure::panicked(payload), "TaskInvocation", class);
             }
         };
         self.dispatcher
             .run(Box::new(invocation))
-            .map_err(|_| Throwable::new("java.util.concurrent.RejectedExecutionException", None))
+            .map_err(|_| RejectedExecution)
     }
 }
 
@@ -48,13 +48,18 @@ impl fmt::Debug for ExecutionContext {
     }
 }
 
-/// `Error(cause, source, class, cause.getMessage)` of a task a dispatcher ran.
-pub(crate) fn report_failure(events: &EventStream, cause: Throwable, source: &str, class: &str) {
+/// `Error(cause, source, class, cause.getMessage)` of a task a dispatcher ran: the text of a panic is its message.
+pub(crate) fn report_failure(events: &EventStream, cause: Failure, source: &str, class: &str) {
+    let message = match cause.kind() {
+        FailureKind::Panic { message } => message.clone(),
+        _ => Some(cause.to_string()),
+    };
     events.publish_error(ErrorEvent {
-        message: cause.message().map(str::to_owned),
-        cause,
+        message,
+        cause: Some(cause),
         log_source: source.to_owned(),
         log_class: class.to_owned(),
+        activity: Activity::RunningTask,
     });
 }
 
@@ -111,10 +116,7 @@ mod tests {
         let dispatcher = Dispatcher::with_executor(Arc::new(Refusing), turns, Arc::new(NanoClock));
         let context = ExecutionContext::new(dispatcher, EventStream::new());
         let rejected = context.execute(|| ()).unwrap_err();
-        assert_eq!(
-            rejected.class(),
-            "java.util.concurrent.RejectedExecutionException"
-        );
+        assert_eq!(rejected, RejectedExecution);
         assert_eq!(format!("{context:?}"), "ExecutionContext");
     }
 }

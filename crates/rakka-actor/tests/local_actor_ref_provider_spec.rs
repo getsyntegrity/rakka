@@ -11,14 +11,19 @@ use std::sync::mpsc::{Sender, channel};
 use std::time::Duration;
 
 use rakka_actor::actor::ErrorClass;
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::system::ActorSystem;
 
 struct Empty;
 
 impl Actor for Empty {
-    fn receive(&mut self, _context: &mut ActorContext, _message: &AnyMessage) -> bool {
-        false
+    fn receive(
+        &mut self,
+        _context: &mut ActorContext,
+        _message: &AnyMessage,
+    ) -> Result<Handled, Failure> {
+        Ok(Handled::No)
     }
 }
 
@@ -51,11 +56,15 @@ fn throw_suitable_exceptions_for_malformed_actor_names() {
 struct CreatesWhileStopping(Sender<(ErrorClass, String)>);
 
 impl Actor for CreatesWhileStopping {
-    fn receive(&mut self, _context: &mut ActorContext, _message: &AnyMessage) -> bool {
-        false
+    fn receive(
+        &mut self,
+        _context: &mut ActorContext,
+        _message: &AnyMessage,
+    ) -> Result<Handled, Failure> {
+        Ok(Handled::No)
     }
 
-    fn post_stop(&mut self, context: &mut ActorContext) {
+    fn post_stop(&mut self, context: &mut ActorContext) -> Result<(), Failure> {
         for name in ["", "kid"] {
             let refused = context
                 .actor_of_named(Props::new(|| Empty), name)
@@ -63,6 +72,7 @@ impl Actor for CreatesWhileStopping {
             let told = (refused.class(), refused.message().to_owned());
             self.0.send(told).unwrap();
         }
+        Ok(())
     }
 }
 

@@ -6,7 +6,8 @@ use std::sync::mpsc::{Sender, channel};
 use std::time::Duration;
 
 use crate::actor::actor_ref::ActorRef;
-use crate::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use crate::actor::failure::Failure;
+use crate::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use crate::actor::system::ActorSystem;
 use crate::dispatch::message_queue::{Envelope, MailboxType, MessageQueue, UnboundedMailbox};
 
@@ -45,11 +46,11 @@ impl MailboxType for ReportingMailbox {
 struct ReportsCurrent(Sender<String>);
 
 impl Actor for ReportsCurrent {
-    fn receive(&mut self, ctx: &mut ActorContext, _msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, _msg: &AnyMessage) -> Result<Handled, Failure> {
         let state = ctx.cell.st.lock().unwrap();
         let current = state.current.as_ref().expect("a current message");
         self.0.send(format!("{:?}", current.identity())).unwrap();
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -74,13 +75,13 @@ fn the_current_message_is_the_envelope_that_was_dequeued() {
 struct SendsItself(Sender<String>);
 
 impl Actor for SendsItself {
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if msg.is::<&str>() {
             let envelope = Envelope::new(Arc::new(1_u8), None);
             self.0.send(format!("{:?}", envelope.identity())).unwrap();
             ctx.cell.local_ref().0.send_message(envelope);
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 

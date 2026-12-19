@@ -4,13 +4,17 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::{RunningSystem, owned_strings, settle_for_absence, snapshot_of, wait_until};
+use jvm_view::Thrown;
 
 use std::sync::{Arc, Mutex};
 
 use rakka_actor::actor::ActorRef;
-use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 
 type Log = Arc<Mutex<Vec<String>>>;
@@ -48,29 +52,38 @@ impl Node {
 impl Actor for Node {
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let node = self.clone();
-        OneForOneStrategy::new(3, move |_: &Throwable| {
+        OneForOneStrategy::new(3, move |_: &Failure| {
             node.record("decides");
             drop(node.deciding.lock().unwrap());
             node.answer
         })
         .into()
     }
-    fn pre_restart(&mut self, _: &mut ActorContext, _: &Throwable, _: Option<&AnyMessage>) {}
-    fn post_restart(&mut self, _: &mut ActorContext, _: &Throwable) {
+    fn pre_restart(
+        &mut self,
+        _: &mut ActorContext,
+        _: &Failure,
+        _: Option<&AnyMessage>,
+    ) -> Result<(), Failure> {
+        Ok(())
+    }
+    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) -> Result<(), Failure> {
         self.record("post-restart");
+        Ok(())
     }
-    fn post_stop(&mut self, _: &mut ActorContext) {
+    fn post_stop(&mut self, _: &mut ActorContext) -> Result<(), Failure> {
         self.record("post-stop");
+        Ok(())
     }
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(child) = msg.downcast_ref::<Node>() {
             let node = child.clone();
             let spawned = ctx.actor_of(Props::new(move || node.clone())).unwrap();
             self.children.lock().unwrap().push(spawned);
         } else if msg.downcast_ref::<&str>() == Some(&"fail") {
-            throw(Throwable::illegal_state("fail"));
+            return Err(Thrown::illegal_state("fail").raised());
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 

@@ -3,14 +3,18 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::{Gate, RunningSystem, snapshot_of, wait_until};
+use jvm_view::Thrown;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use rakka_actor::actor::ActorRef;
-use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::dispatch::Terminated;
 use rakka_actor::dispatch::message_queue::{Envelope, MailboxType, MessageQueue, UnboundedMailbox};
 use rakka_actor::event::{Channel, DeadLetter, ErrorEvent};
@@ -34,7 +38,7 @@ enum Fault {
 }
 
 fn boom(what: &str) -> ! {
-    throw(Throwable::illegal_state(&format!("{what} boom")))
+    Thrown::illegal_state(&format!("{what} boom")).panic()
 }
 
 fn is_bad(envelope: &Envelope) -> bool {
@@ -60,13 +64,13 @@ impl MessageQueue for FaultyQueue {
         }
         if self.fault == Fault::InterruptedEnqueue && is_bad(&envelope) {
             let class = "java.lang.InterruptedException";
-            throw(Throwable::new(class, Some("enqueue boom")));
+            Thrown::new(class, Some("enqueue boom")).panic();
         }
         if let Fault::KilledEnqueue(message) = self.fault
             && is_bad(&envelope)
         {
             let class = "org.apache.pekko.actor.ActorKilledException";
-            throw(Throwable::new(class, message));
+            Thrown::new(class, message).panic();
         }
         self.inner.enqueue(receiver, envelope)
     }
@@ -116,7 +120,7 @@ impl MailboxType for FaultyMailbox {
 /// Logs every string; `block` and `block-then-stop` hold the turn until the gate opens.
 struct Worker(Log, Arc<Gate>);
 impl Actor for Worker {
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(text) = msg.downcast_ref::<String>() {
             if text.starts_with("block") {
                 self.1.hold_until_released();
@@ -126,31 +130,32 @@ impl Actor for Worker {
             }
             self.0.lock().unwrap().push(text.clone());
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
 /// `Error`s and dead letters, and the `Terminated` of the actor it is told to watch.
 struct Observer(Log);
 impl Actor for Observer {
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let seen = if let Some(error) = msg.downcast_ref::<ErrorEvent>() {
-            let message = error.message.as_deref().unwrap_or("null");
+            let message = jvm_view::message(error);
+            let message = message.as_deref().unwrap_or("null");
             let thread_number: &[char] = &['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', ']'];
             let message = message.trim_end_matches(thread_number);
-            format!("{}|{}|{message}", error.log_source, error.cause)
+            format!("{}|{}|{message}", error.log_source, jvm_view::cause(error))
         } else if let Some(actor) = msg.downcast_ref::<ActorRef>() {
-            ctx.watch(actor);
+            ctx.watch(actor)?;
             "watching".to_owned()
         } else if msg.downcast_ref::<Terminated>().is_some() {
             "terminated".to_owned()
         } else if msg.downcast_ref::<DeadLetter>().is_some() {
             "dead letter".to_owned()
         } else {
-            return false;
+            return Ok(Handled::No);
         };
         self.0.lock().unwrap().push(seen);
-        true
+        Ok(Handled::Yes)
     }
 }
 

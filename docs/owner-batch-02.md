@@ -517,3 +517,39 @@ Q-X-65, texto: en `ie-receive-restart`, `ie-receive-resume`, `ie-receive-twice`,
 Ninguna de estas decisiones bloquea NF-1 ni NF-2. Q-MBX-17 debe responderse antes de NF-15.
 
 **Enmienda de alcance, Q-X-68 (a), 2026-12-18:** la iniciativa de Q-X-66 cubre todos los errores de dominio verificados con nombres Java, 25 tipos y no once. Su hito, antes del primer release, y que no bloquea M1 no cambian. La lista está en `docs/es/architecture/failure-migration.md`.
+
+## STR-003, ejecución (2026-12-18): Q-X-69 y Q-X-70
+
+Instrucción del Owner: «Owner approves alternative 1: one coordinated native failure refactoring initiative.» El texto literal está en las filas de `owner-decisions.tsv`.
+
+- **Q-X-69 (a):** excepción al límite de 400 líneas sólo para STR-003. Riesgo medio: un diff final grande, que se revisa en cuatro puntos de control.
+- **Q-X-70 (a):** seis bloques en `slice/str-003-native-failure`, sin segundo trait ni puente. Ninguna decisión de arquitectura de ADR-0002 cambia, ni el plazo de eliminación. Stash se reanuda al integrar la rama.
+- Las preguntas de API de B5, Q-MBX-17 incluida, se presentaron en un lote aparte, que el Owner respondió (todas (a)).
+
+## STR-003, bloque B5 (2026-12-18): lote de decisiones pendientes
+
+Respondidas por el Owner el 2026-12-18, todas (a); el registro está en `docs/decisions/owner-decisions.tsv`. Alternativas completas en los `*.decisions.tsv`.
+
+| Decisión | Recomendada | Qué cambia | Riesgo si resulta mal |
+|---|---|---|---|
+| Q-SUP-22 — Subclases del usuario de los fallos del runtime | (a) | El decider por defecto reinicia un error que en Pekko se detendría por herencia; dos grabaciones lo muestran | Medio |
+| Q-MBX-17 — Fallos de la cola del usuario (ya propuesta) | (a) | Nada: todo panic se contiene y se informa; Pekko termina la JVM con los fatales | Medio |
+| Q-DSP-13 — Rechazo del executor | (a) | `execute` y `actor_of` devuelven un error tipado; un nombre más en `ErrorClass` hasta el primer release | Bajo |
+| Q-SYS-11 — Error de la terminación | (a) | `TerminationError` y `AlreadyTerminated` sustituyen a `Throwable` | Bajo |
+| Q-SCH-17 — `SchedulerException` al cerrar | (a) | Una regla sin productor desaparece | Bajo |
+| Q-EVT-13 — Loggers | (a) | La causa es `&(dyn Error)`; un nivel inválido es un error devuelto | Bajo |
+
+Para informar, sin pregunta nueva, porque está en el plan aceptado (NF-15, «broken invariant»): un dispatcher con menos de cero habitantes se informa igual que hoy y después entra en pánico con `panic!`, así que a partir de B5 también se ejecuta el panic hook de la aplicación.
+
+## STR-003, cierre (2026-12-18): lote consolidado de divergencias con el oráculo
+
+Auditoría completa en `docs/evidence/slices/str-003-oracle-audit.md`. El replay de la CLI sobre el candidato no tiene diferencias nuevas (3828/3828 aplicables, 3 no aplicables, 8 diferencias aprobadas anteriores a la rama). Lo que sigue son las diferencias que no cubre una decisión, dos del oráculo y dos que halló la revisión C4 sobre los criterios 4 y 10; ninguna está respondida.
+
+| Decisión | Recomendada | Qué cambia | Riesgo si resulta mal |
+|---|---|---|---|
+| Q-SCH-18 — Comparación de `SCH-TR-09` | (a) | Una comparación del oráculo sin contraparte nativa se omite y se nombra | Bajo |
+| Q-SCH-19 — Clase, causa e identidad de lo que lanza una tarea del oráculo | (a) | Once comparaciones de goldens se escriben con `RuntimeException`, sin cadena de causas y sin identidad | Bajo |
+| Q-SYS-12 — Variantes de `TerminationError` sin productor | (b) | Se quita `GuardianFailed`, para el que no hay productor previsto; `SchedulerStopped` sigue bajo la excepción de `CloseError::Stopped` hasta S-B1. (a) las mantiene a ambas, con una excepción sin fin para `GuardianFailed`. (b) enmienda Q-SYS-11 (a), cambia `BubbleWalker::stop` y dos tests | Bajo |
+| Q-SUP-23 — `RuntimeError::CellNotMade(Failure)` y el criterio 4 | (a) | Se acepta una causa de tipo `Failure` dentro de un error del runtime y se amplía la redacción del criterio | Bajo |
+
+Para informar, sin pregunta nueva: el texto de Q-MBX-17 decía que todo panic se contiene y se informa. El panic de una tarea del pool se contiene y se descarta, como antes de la migración (`dispatch/dispatcher.rs:217`); la opción (a) no lo cambia.

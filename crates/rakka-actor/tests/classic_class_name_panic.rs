@@ -4,14 +4,18 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::RunningSystem;
+use jvm_view::Thrown;
 
 use std::panic::panic_any;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
-use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::event::{Channel, ErrorEvent};
 
 fn expect(events: &Receiver<String>, event: &str) {
@@ -31,13 +35,13 @@ impl Actor for Mislabelled {
     fn class_name(&self) -> &'static str {
         panic!("class_name")
     }
-    fn post_stop(&mut self, _: &mut ActorContext) {
-        throw(Throwable::illegal_state("stop"));
+    fn post_stop(&mut self, _: &mut ActorContext) -> Result<(), Failure> {
+        Err(Thrown::illegal_state("stop").raised())
     }
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let text = msg.downcast_ref::<&str>().unwrap();
         self.0.send((*text).to_owned()).unwrap();
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -45,10 +49,10 @@ impl Actor for Mislabelled {
 struct ErrorClasses(Sender<String>);
 
 impl Actor for ErrorClasses {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let error = msg.downcast_ref::<ErrorEvent>().unwrap();
         self.0.send(error.log_class.clone()).unwrap();
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -87,10 +91,10 @@ impl Drop for Bomb {
 struct Echo(Sender<String>);
 
 impl Actor for Echo {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let text = msg.downcast_ref::<&str>().unwrap();
         self.0.send(format!("child {text}")).unwrap();
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -104,27 +108,36 @@ impl Actor for MislabelledAfterRestart {
         }
         "first"
     }
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         let events = self.0.clone();
         let props = Props::new(move || Echo(events.clone()));
         ctx.actor_of_named(props, "c").unwrap();
+        Ok(())
     }
-    fn pre_restart(&mut self, _: &mut ActorContext, _: &Throwable, _: Option<&AnyMessage>) {}
-    fn post_restart(&mut self, _: &mut ActorContext, _: &Throwable) {
+    fn pre_restart(
+        &mut self,
+        _: &mut ActorContext,
+        _: &Failure,
+        _: Option<&AnyMessage>,
+    ) -> Result<(), Failure> {
+        Ok(())
+    }
+    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) -> Result<(), Failure> {
         self.0.send("restarted".into()).unwrap();
+        Ok(())
     }
-    fn post_stop(&mut self, _: &mut ActorContext) {
-        throw(Throwable::illegal_state("stop")); // to have a report about the instance
+    fn post_stop(&mut self, _: &mut ActorContext) -> Result<(), Failure> {
+        Err(Thrown::illegal_state("stop").raised()) // to have a report about the instance
     }
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         match *msg.downcast_ref::<&str>().unwrap() {
-            "fail" => throw(Throwable::illegal_state("boom")),
+            "fail" => return Err(Thrown::illegal_state("boom").raised()),
             text => {
                 self.0.send(text.to_owned()).unwrap();
                 ctx.child("c").unwrap().tell(text, None);
             }
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 

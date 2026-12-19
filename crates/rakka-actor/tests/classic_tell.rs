@@ -9,7 +9,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 
 use rakka_actor::actor::ActorRef;
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, PoisonPill, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, PoisonPill, Props};
 use rakka_actor::actor::system::{ActorSystem, Settings};
 use rakka_actor::event::{Channel, DeadLetter, UnhandledMessage};
 
@@ -18,15 +19,15 @@ type Log = Arc<Mutex<Vec<(String, String)>>>; // (message, sender path)
 /// Records every `String` it receives with its sender.
 struct Recorder(Log);
 impl Actor for Recorder {
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(m) = msg.downcast_ref::<String>() {
             self.0
                 .lock()
                 .unwrap()
                 .push((m.clone(), path_of(&ctx.sender())));
-            true
+            Ok(Handled::Yes)
         } else {
-            false
+            Ok(Handled::No)
         }
     }
 }
@@ -81,7 +82,7 @@ fn poison_pill_stops_after_earlier_messages_and_later_ones_are_dead_letters() {
     // dead letters arrive as `DeadLetter` events: a tiny adapter actor turns them into strings
     struct DlAdapter(ActorRef);
     impl Actor for DlAdapter {
-        fn receive(&mut self, _c: &mut ActorContext, msg: &AnyMessage) -> bool {
+        fn receive(&mut self, _c: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
             if let Some(d) = msg.downcast_ref::<DeadLetter>() {
                 let text = d
                     .message
@@ -90,9 +91,9 @@ fn poison_pill_stops_after_earlier_messages_and_later_ones_are_dead_letters() {
                     .unwrap_or_default();
                 let note = format!("{text}|{}|{}", path_of(&d.sender), path_of(&d.recipient));
                 self.0.tell(note, None);
-                true
+                Ok(Handled::Yes)
             } else {
-                false
+                Ok(Handled::No)
             }
         }
     }
@@ -124,9 +125,9 @@ fn unhandled_messages_are_published_with_sender_and_recipient() {
     let seen: Arc<(Mutex<Vec<String>>, Condvar)> = Arc::default();
     struct Watcher(Arc<(Mutex<Vec<String>>, Condvar)>);
     impl Actor for Watcher {
-        fn receive(&mut self, _c: &mut ActorContext, msg: &AnyMessage) -> bool {
+        fn receive(&mut self, _c: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
             let Some(u) = msg.downcast_ref::<UnhandledMessage>() else {
-                return false;
+                return Ok(Handled::No);
             };
             self.0.0.lock().unwrap().push(format!(
                 "{}|{}",
@@ -134,7 +135,7 @@ fn unhandled_messages_are_published_with_sender_and_recipient() {
                 path_of(&u.recipient)
             ));
             self.0.1.notify_all();
-            true
+            Ok(Handled::Yes)
         }
     }
     let s2 = seen.clone();
@@ -156,27 +157,29 @@ fn single_thread_dispatcher_runs_throughput_messages_per_turn() {
     // observed on Pekko 2.0.0: with throughput 3, two actors alternate in turns of 3 messages
     struct Gate(Arc<(Mutex<bool>, Condvar)>, Arc<AtomicUsize>);
     impl Actor for Gate {
-        fn pre_start(&mut self, _c: &mut ActorContext) {
+        fn pre_start(&mut self, _c: &mut ActorContext) -> Result<(), Failure> {
             self.1.fetch_add(1, Ordering::SeqCst);
+            Ok(())
         }
-        fn receive(&mut self, _c: &mut ActorContext, _m: &AnyMessage) -> bool {
+        fn receive(&mut self, _c: &mut ActorContext, _m: &AnyMessage) -> Result<Handled, Failure> {
             let g = self.0.0.lock().unwrap();
             drop(self.0.1.wait_while(g, |open| !*open).unwrap());
-            true
+            Ok(Handled::Yes)
         }
     }
     struct Tagged(&'static str, Arc<Mutex<Vec<String>>>, Arc<AtomicUsize>);
     impl Actor for Tagged {
-        fn pre_start(&mut self, _c: &mut ActorContext) {
+        fn pre_start(&mut self, _c: &mut ActorContext) -> Result<(), Failure> {
             self.2.fetch_add(1, Ordering::SeqCst);
+            Ok(())
         }
-        fn receive(&mut self, _c: &mut ActorContext, m: &AnyMessage) -> bool {
+        fn receive(&mut self, _c: &mut ActorContext, m: &AnyMessage) -> Result<Handled, Failure> {
             self.1.lock().unwrap().push(format!(
                 "{}{}",
                 self.0,
                 m.downcast_ref::<usize>().unwrap()
             ));
-            true
+            Ok(Handled::Yes)
         }
     }
     let sys = RunningSystem::create_with_settings(

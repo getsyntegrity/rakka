@@ -5,8 +5,10 @@
 
 use crate::actor::actor_ref::ActorRef;
 use crate::actor::async_creation_tests::{Log, joined, recorded, wait_until};
-use crate::actor::fault::{Throwable, throw};
-use crate::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use crate::actor::failure::Failure;
+use crate::actor::pekko_names_tests::illegal_state;
+use crate::actor::pekko_names_tests::{class_of, message_of};
+use crate::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use crate::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use crate::actor::system::ActorSystem;
 use crate::dispatch::sysmsg::SystemMessage;
@@ -20,7 +22,7 @@ use std::time::Duration;
 struct Worker(Log, Arc<Mutex<()>>);
 
 impl Actor for Worker {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let text = *msg.downcast_ref::<&str>().unwrap();
         if text == "block" {
             self.0.lock().unwrap().push("entered".into());
@@ -28,7 +30,7 @@ impl Actor for Worker {
             self.0.lock().unwrap().retain(|entry| entry != "entered");
         }
         self.0.lock().unwrap().push(format!("r:{text}"));
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -143,16 +145,17 @@ struct Shared {
 struct Holder(Shared);
 
 impl Actor for Holder {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         let shared = self.0.clone();
         let props = Props::new(move || Fragile(shared.clone()));
         let parent = ctx.actor_of_named(props, "p").unwrap();
         self.0.born.send(parent).unwrap();
+        Ok(())
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let shared = self.0.clone();
-        OneForOneStrategy::new(-1, move |cause: &Throwable| {
-            let text = cause.message.clone().unwrap();
+        OneForOneStrategy::new(-1, move |cause: &Failure| {
+            let text = message_of(cause).unwrap();
             shared.log.lock().unwrap().push(format!("decide:{text}"));
             let permits = shared.permits.lock().unwrap();
             let _ = permits.recv_timeout(Duration::from_secs(10));
@@ -160,8 +163,8 @@ impl Actor for Holder {
         })
         .into()
     }
-    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
-        false
+    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
+        Ok(Handled::No)
     }
 }
 
@@ -169,33 +172,34 @@ impl Actor for Holder {
 struct Fragile(Shared);
 
 impl Actor for Fragile {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         for name in ["c", "d"] {
             let child = ctx.actor_of_named(Props::new(|| Silent), name).unwrap();
             self.0.born.send(child).unwrap();
         }
+        Ok(())
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         if self.0.fail_next.swap(false, SeqCst) {
-            throw(Throwable::illegal_state("strategy"));
+            panic!("strategy");
         }
         SupervisorStrategy::default()
     }
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let text = *msg.downcast_ref::<&str>().unwrap();
         if text == "boom" {
-            throw(Throwable::illegal_state("boom"));
+            return Err(illegal_state("boom"));
         }
         self.0.log.lock().unwrap().push(format!("r:{text}"));
-        true
+        Ok(Handled::Yes)
     }
 }
 
 struct Silent;
 
 impl Actor for Silent {
-    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
-        false
+    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
+        Ok(Handled::No)
     }
 }
 
@@ -203,15 +207,15 @@ impl Actor for Silent {
 struct Errors(Log);
 
 impl Actor for Errors {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(error) = msg.downcast_ref::<ErrorEvent>()
             && error.log_source == "pekko://mbx/user/s/p"
         {
             let message = error.message.clone().unwrap_or_default();
-            let line = format!("{}|{message}", error.cause.class);
+            let line = format!("{}|{message}", class_of(error.cause.as_ref()));
             self.0.lock().unwrap().push(line);
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -307,7 +311,12 @@ fn a_failed_actor_that_fails_again_counts_again_recursively() {
         "afterFirstFailure: {first} | afterSecondFailure: {second} | afterOneResume: {half} \
          | afterTwoResumes: {done} log=[{log}] errors=[{errors}]"
     );
-    assert_eq!(observed, recorded("MBX-SU-01"));
+    // the strategy of the oracle throws an `IllegalStateException`; here it panics, which Pekko names as a `RuntimeException`
+    let expected = recorded("MBX-SU-01").replace(
+        "java.lang.IllegalStateException|handleChildTerminated failed",
+        "java.lang.RuntimeException|handleChildTerminated failed",
+    );
+    assert_eq!(observed, expected);
 }
 
 #[test]
@@ -336,5 +345,10 @@ fn a_failure_inside_a_suspension_by_another_counts_again_recursively() {
         "suspended: {suspended} | afterFailure: {failed} | afterSupervisorResume: {half} \
          | afterResume: {done} log=[{log}] errors=[{errors}]"
     );
-    assert_eq!(observed, recorded("MBX-SU-02"));
+    // the strategy of the oracle throws an `IllegalStateException`; here it panics, which Pekko names as a `RuntimeException`
+    let expected = recorded("MBX-SU-02").replace(
+        "java.lang.IllegalStateException|handleChildTerminated failed",
+        "java.lang.RuntimeException|handleChildTerminated failed",
+    );
+    assert_eq!(observed, expected);
 }

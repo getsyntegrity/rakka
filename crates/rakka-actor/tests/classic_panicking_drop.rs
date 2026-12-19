@@ -4,7 +4,11 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::RunningSystem;
+use jvm_view::{Jvm, Thrown};
 
 use std::panic::{AssertUnwindSafe, catch_unwind, panic_any};
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -12,8 +16,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
-use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use rakka_actor::dispatch::message_queue::{Envelope, MailboxType, MessageQueue};
 use rakka_actor::event::Channel;
@@ -46,7 +50,7 @@ enum Fault {
 struct Supervisor(Sender<String>, Fault);
 
 impl Actor for Supervisor {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         let (events, fault) = (self.0.clone(), self.1);
         let born = Mutex::new(0);
         let props = Props::new(move || {
@@ -57,57 +61,62 @@ impl Actor for Supervisor {
             Child(events.clone(), fault, holds.then(|| Bomb))
         });
         let child = ctx.actor_of_named(props, "c").unwrap();
-        ctx.watch(&child);
+        ctx.watch(&child)?;
+        Ok(())
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let (events, fault) = (self.0.clone(), self.1);
         let held =
             matches!(fault, Fault::DeciderCapture | Fault::ThrowingDeciderCapture).then(|| Bomb);
-        OneForOneStrategy::new(-1, move |cause: &Throwable| {
+        OneForOneStrategy::new(-1, move |cause: &Failure| {
             let _captured = &held;
             if fault == Fault::ThrowingDeciderCapture {
-                throw(Throwable::illegal_state("decider"));
+                Thrown::illegal_state("decider").panic();
             }
-            let root = cause.cause().map_or(String::new(), |c| c.to_string());
-            let decides = format!("decides {} {root}", cause.class());
+            let root = Jvm::of(cause)
+                .cause()
+                .map_or(String::new(), |c| c.to_string());
+            let decides = format!("decides {} {root}", Jvm::of(cause).class());
             events.send(decides).unwrap();
-            match cause.class() {
+            match Jvm::of(cause).class() {
                 "java.lang.IllegalStateException" => Directive::Restart,
                 _ => Directive::Stop,
             }
         })
         .into()
     }
-    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Throwable) {
-        self.pre_start(ctx);
+    fn post_restart(&mut self, ctx: &mut ActorContext, _: &Failure) -> Result<(), Failure> {
+        self.pre_start(ctx)?;
         self.0.send("supervisor restarted".into()).unwrap();
+        Ok(())
     }
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         match msg.downcast_ref::<&str>() {
             Some(&"ping") => self.0.send("supervisor alive".into()).unwrap(),
             Some(&message) => ctx.child("c").unwrap().tell(message, None),
             None => self.0.send("child terminated".into()).unwrap(),
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
 struct Child(Sender<String>, Fault, #[allow(dead_code)] Option<Bomb>);
 
 impl Actor for Child {
-    fn pre_start(&mut self, _: &mut ActorContext) {
+    fn pre_start(&mut self, _: &mut ActorContext) -> Result<(), Failure> {
         match self.1 {
-            Fault::FailedStartThenDrop => throw(Throwable::illegal_state("start")),
+            Fault::FailedStartThenDrop => return Err(Thrown::illegal_state("start").raised()),
             Fault::BombPayload => panic_any(Bomb),
             _ => {}
         }
+        Ok(())
     }
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if msg.downcast_ref::<&str>() == Some(&"fail") {
-            throw(Throwable::illegal_state("boom"));
+            return Err(Thrown::illegal_state("boom").raised());
         }
         self.0.send("child alive".into()).unwrap();
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -229,18 +238,19 @@ fn a_subscriber_panic_payload_whose_drop_panics_does_not_stop_the_decision() {
 struct Stacker(Sender<String>);
 
 impl Actor for Stacker {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         for _ in 0..2 {
             let bomb = Bomb;
             ctx.become_stacked(move |actor: &mut Stacker, _, msg| {
                 let _held = &bomb;
                 if msg.downcast_ref::<&str>() == Some(&"fail") {
-                    throw(Throwable::illegal_state("boom"));
+                    return Err(Thrown::illegal_state("boom").raised());
                 }
                 actor.0.send("stacked".into()).unwrap();
-                true
+                Ok(Handled::Yes)
             });
         }
+        Ok(())
     }
 }
 
@@ -261,9 +271,10 @@ fn stacked_behaviors_whose_drops_panic_do_not_stop_a_restart_or_a_termination() 
 struct Lingering(Sender<()>, Arc<Mutex<()>>);
 
 impl Actor for Lingering {
-    fn post_stop(&mut self, _: &mut ActorContext) {
+    fn post_stop(&mut self, _: &mut ActorContext) -> Result<(), Failure> {
         self.0.send(()).unwrap();
         drop(self.1.lock());
+        Ok(())
     }
 }
 
@@ -271,13 +282,14 @@ impl Actor for Lingering {
 struct SlowRestart(Sender<()>, Arc<Mutex<()>>, #[allow(dead_code)] Bomb);
 
 impl Actor for SlowRestart {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         let (stopping, gate) = (self.0.clone(), self.1.clone());
         let props = Props::new(move || Lingering(stopping.clone(), gate.clone()));
         ctx.actor_of(props).unwrap();
+        Ok(())
     }
-    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
-        throw(Throwable::illegal_state("boom"));
+    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
+        Err(Thrown::illegal_state("boom").raised())
     }
 }
 

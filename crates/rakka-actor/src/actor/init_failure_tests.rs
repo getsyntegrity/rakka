@@ -13,11 +13,16 @@ use crate::actor::async_creation_tests::{
     Fixture, Idle, Log, collect_errors, joined, recorded, wait_until,
 };
 use crate::actor::cell::ActorCell;
-use crate::actor::fault::{Throwable, throw};
-use crate::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use crate::actor::failure::Failure;
+use crate::actor::pekko_names_tests::illegal_state;
+use crate::actor::pekko_names_tests::{class_of, published, text_of};
+use crate::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use crate::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
-use crate::actor::system::SystemInner;
-use crate::event::{Channel, DeadLetter};
+use crate::actor::system::{ActorSystem, Settings, SystemInner};
+use crate::dispatch::dispatcher::{Executor, Rejected};
+use crate::dispatch::mailboxes::Mailboxes;
+use crate::dispatch::message_queue::{MailboxType, MessageQueue};
+use crate::event::{Activity, Channel, DeadLetter};
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -29,11 +34,8 @@ fn cell_that_cannot_be_made(
     _parent: ActorRef,
     _path: ActorPath,
     _outer: &ActorRef,
-) -> Result<Arc<ActorCell>, Throwable> {
-    Err(Throwable::new(
-        "java.lang.IllegalStateException",
-        Some("mailbox boom"),
-    ))
+) -> Result<Arc<ActorCell>, Failure> {
+    Err(illegal_state("mailbox boom"))
 }
 
 /// The oracle's `Worker`: counts its `preStart`s and logs `r:<text>` for the strings it receives.
@@ -53,15 +55,16 @@ impl Worker {
 }
 
 impl Actor for Worker {
-    fn pre_start(&mut self, _ctx: &mut ActorContext) {
+    fn pre_start(&mut self, _ctx: &mut ActorContext) -> Result<(), Failure> {
         self.starts.fetch_add(1, Ordering::SeqCst);
+        Ok(())
     }
-    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(text) = msg.downcast_ref::<String>() else {
-            return false;
+            return Ok(Handled::No);
         };
         self.log.lock().unwrap().push(format!("r:{text}"));
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -83,9 +86,9 @@ impl Actor for RestartingParent {
         };
         OneForOneStrategy::new(10, move |_| directive).into()
     }
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if msg.downcast_ref::<String>().map(String::as_str) != Some("go") {
-            return false;
+            return Ok(Handled::No);
         }
         let child = if self.cell_can_be_made {
             ctx.cell
@@ -100,7 +103,7 @@ impl Actor for RestartingParent {
         }
         .unwrap();
         *self.child.lock().unwrap() = Some(child);
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -263,8 +266,8 @@ fn the_replacement_of_a_cell_that_cannot_be_made_ignores_the_selected_bounded_ma
 struct NeedsABoundedQueue;
 
 impl Actor for NeedsABoundedQueue {
-    fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> bool {
-        true
+    fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> Result<Handled, Failure> {
+        Ok(Handled::Yes)
     }
 
     fn required_message_queue() -> Option<crate::dispatch::queue_semantics::MessageQueueSemantics> {
@@ -282,19 +285,15 @@ impl Actor for RecordingParent {
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let causes = self.causes.clone();
         OneForOneStrategy::new(10, move |cause| {
-            causes.lock().unwrap().push(format!(
-                "{}: {}",
-                cause.class,
-                cause.message.as_deref().unwrap_or("")
-            ));
+            causes.lock().unwrap().push(text_of(cause));
             Directive::Stop
         })
         .into()
     }
 
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if msg.downcast_ref::<String>().map(String::as_str) != Some("go") {
-            return false;
+            return Ok(Handled::No);
         }
         ctx.cell
             .attach_child_made_by(
@@ -304,7 +303,7 @@ impl Actor for RecordingParent {
                 cell_that_cannot_be_made,
             )
             .unwrap();
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -357,13 +356,17 @@ fn collect_dead_letters(fixture: &Fixture) -> Arc<Mutex<Vec<String>>> {
     let dead: Arc<Mutex<Vec<String>>> = Arc::default();
     struct Collects(Arc<Mutex<Vec<String>>>);
     impl Actor for Collects {
-        fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+        fn receive(
+            &mut self,
+            _ctx: &mut ActorContext,
+            msg: &AnyMessage,
+        ) -> Result<Handled, Failure> {
             if let Some(letter) = msg.downcast_ref::<DeadLetter>()
                 && let Some(text) = letter.message.downcast_ref::<String>()
             {
                 self.0.lock().unwrap().push(text.clone());
             }
-            true
+            Ok(Handled::Yes)
         }
     }
     let collector = fixture
@@ -394,22 +397,23 @@ struct Rebuilder {
 }
 
 impl Actor for Rebuilder {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         let attempt = self.starts.fetch_add(1, Ordering::SeqCst) + 1;
         let (children_started, log) = (self.children_started.clone(), Log::default());
         ctx.actor_of_named(Worker::props(&children_started, &log), "k")
             .expect("the previous `k` is gone before the actor is created again");
         self.log.lock().unwrap().push(format!("preStart:{attempt}"));
         if attempt == 1 {
-            throw(Throwable::illegal_state("first start fails"));
+            return Err(illegal_state("first start fails"));
         }
+        Ok(())
     }
-    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(text) = msg.downcast_ref::<String>() else {
-            return false;
+            return Ok(Handled::No);
         };
         self.log.lock().unwrap().push(format!("r:{text}"));
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -479,13 +483,24 @@ fn published_errors(errors: &Mutex<Vec<crate::event::ErrorEvent>>) -> Vec<String
         .lock()
         .unwrap()
         .iter()
-        .filter(|error| error.cause.class != "org.apache.pekko.actor.ActorInitializationException")
+        .filter(|error| {
+            class_of(error.cause.as_ref()) != "org.apache.pekko.actor.ActorInitializationException"
+        })
         .map(|error| {
+            let said = error.message.as_deref().unwrap();
+            // the sentence of Pekko, which names the directive by its system message and ends with the failure
+            let said = match &error.activity {
+                Activity::IntoCreate { failure, .. } => format!(
+                    "{} after {}",
+                    said.replace("Restart", "Recreate"),
+                    text_of(failure.as_ref().unwrap())
+                ),
+                _ => said.to_owned(),
+            };
             format!(
-                "{}|{}|{}",
+                "{}|{}|{said}",
                 error.log_source,
-                error.cause.class,
-                error.message.as_deref().unwrap()
+                class_of(error.cause.as_ref())
             )
         })
         .collect()
@@ -519,10 +534,12 @@ fn the_supervisor_logs_the_message_of_what_made_the_cell_fail() {
         let errors = errors.lock().unwrap();
         let of_the_failure = errors
             .iter()
-            .filter(|e| e.cause.class == "org.apache.pekko.actor.ActorInitializationException")
+            .filter(|e| {
+                class_of(e.cause.as_ref()) == "org.apache.pekko.actor.ActorInitializationException"
+            })
             .map(|e| {
-                let message = e.message.as_deref().unwrap_or("null");
-                format!("{}|{}|{message}", e.log_source, e.cause.class)
+                let message = published(e);
+                format!("{}|{}|{message}", e.log_source, class_of(e.cause.as_ref()))
             });
         of_the_failure.collect::<Vec<_>>()
     };
@@ -533,4 +550,51 @@ fn the_supervisor_logs_the_message_of_what_made_the_cell_fail() {
         format!("errors=[{}]", logged().join(", ")),
         recorded("MBX-IF-06")
     );
+}
+
+/// A default mailbox that cannot be made, for the guardians.
+struct NoDefaultMailbox;
+
+impl MailboxType for NoDefaultMailbox {
+    fn create(&self, _dead_letters: &ActorRef) -> Box<dyn MessageQueue> {
+        std::panic::resume_unwind(Box::new("no default mailbox"))
+    }
+}
+
+/// Runs nothing and tells whether it was shut down.
+#[derive(Default)]
+struct Idling(std::sync::atomic::AtomicBool);
+
+impl Executor for Idling {
+    fn execute(&self, _: Arc<ActorCell>) -> Result<(), Rejected> {
+        Ok(())
+    }
+    fn shutdown(&self) {
+        self.0.store(true, Ordering::SeqCst);
+    }
+}
+
+/// `ActorSystem.create` that fails after its threads started stops them: nobody else can, there is no system to terminate.
+#[test]
+fn a_system_whose_guardians_cannot_be_made_leaves_no_thread_behind() {
+    let executor = Arc::new(Idling::default());
+    let mut settings = Settings::default();
+    let mailboxes = &mut settings.mailboxes;
+    mailboxes.register(Mailboxes::DEFAULT_MAILBOX_ID, NoDefaultMailbox);
+    let refused = ActorSystem::create_with_executor(
+        "unmade",
+        settings,
+        Arc::new(crate::util::clock::NanoClock),
+        executor.clone(),
+    )
+    .err();
+    assert!(refused.is_some());
+    assert!(executor.0.load(Ordering::SeqCst), "the pool goes on");
+    // the thread of the scheduler holds the dispatcher, and so the executor, while it runs
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while Arc::strong_count(&executor) > 1 {
+        let late = std::time::Instant::now() > deadline;
+        assert!(!late, "the timer goes on");
+        std::thread::yield_now();
+    }
 }

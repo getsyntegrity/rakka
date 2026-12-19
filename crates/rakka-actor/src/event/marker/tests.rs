@@ -2,7 +2,15 @@
 use std::cell::RefCell;
 
 use super::*;
-use crate::actor::fault::Throwable;
+
+#[derive(Debug)]
+struct Boom(&'static str);
+impl std::fmt::Display for Boom {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.0)
+    }
+}
+impl std::error::Error for Boom {}
 use crate::event::LoggingAdapter;
 
 /// A marker adapter that records what it is notified of; `enabled` decides every level.
@@ -40,7 +48,7 @@ impl LoggingAdapter for Recorder {
         self.enabled
     }
     fn notify_error(&self, _message: &str) {}
-    fn notify_error_with_cause(&self, _cause: &Throwable, _message: &str) {}
+    fn notify_error_with_cause(&self, _cause: &(dyn std::error::Error + 'static), _message: &str) {}
     fn notify_warning(&self, _message: &str) {}
     fn notify_info(&self, _message: &str) {}
     fn notify_debug(&self, _message: &str) {}
@@ -50,8 +58,13 @@ impl MarkerLoggingAdapter for Recorder {
     fn notify_error_marked(&self, marker: &LogMarker, message: &str) {
         self.record(format!("error({marker}):{message}"));
     }
-    fn notify_error_marked_with_cause(&self, marker: &LogMarker, cause: &Throwable, message: &str) {
-        self.record(format!("error({marker},{}):{message}", cause.class()));
+    fn notify_error_marked_with_cause(
+        &self,
+        marker: &LogMarker,
+        cause: &(dyn std::error::Error + 'static),
+        message: &str,
+    ) {
+        self.record(format!("error({marker},{cause}):{message}"));
     }
     fn notify_warning_marked(&self, marker: &LogMarker, message: &str) {
         self.record(format!("warning({marker}):{message}"));
@@ -118,14 +131,11 @@ fn each_level_hands_the_marker_and_the_formatted_message_to_its_notification() {
 #[test]
 fn an_error_with_a_marker_keeps_its_cause() {
     let log = Recorder::new(true);
-    let cause = Throwable::new(
-        "java.lang.IllegalStateException",
-        Some("Security Exception"),
-    );
+    let cause = Boom("Security Exception");
     log.error_marked_with_cause(&LogMarker::security(), &cause, "crash {}", &[&"now"]);
     assert_eq!(
         log.calls(),
-        ["error(LogMarker(SECURITY,Map()),java.lang.IllegalStateException):crash now"]
+        ["error(LogMarker(SECURITY,Map()),Security Exception):crash now"]
     );
 }
 
@@ -139,7 +149,7 @@ fn a_disabled_level_notifies_nothing_and_does_not_format() {
     }
     let log = Recorder::new(false);
     let security = LogMarker::security();
-    let cause = Throwable::new("java.lang.IllegalStateException", Some("c"));
+    let cause = Boom("c");
     log.error_marked(&security, "{}", &[&Exploding]);
     log.error_marked_with_cause(&security, &cause, "{}", &[&Exploding]);
     log.warning_marked(&security, "{}", &[&Exploding]);

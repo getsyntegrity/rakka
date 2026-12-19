@@ -7,7 +7,7 @@ use std::sync::mpsc::channel;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use rakka_actor::actor::system::ActorSystem;
+use rakka_actor::actor::system::{ActorSystem, AlreadyTerminated};
 
 const WAIT: Duration = Duration::from_secs(10);
 
@@ -46,10 +46,8 @@ fn registering_after_termination_is_rejected() {
     system.terminate();
     ended(&system);
     let rejected = system.register_on_termination(|| ()).unwrap_err();
-    assert_eq!(
-        rejected.to_string(),
-        "java.util.concurrent.RejectedExecutionException: ActorSystem already terminated."
-    );
+    assert_eq!(rejected, AlreadyTerminated);
+    assert_eq!(rejected.to_string(), "ActorSystem already terminated.");
 }
 
 #[test]

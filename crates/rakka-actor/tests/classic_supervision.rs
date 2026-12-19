@@ -3,14 +3,18 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::{RunningSystem, owned_strings, settle_for_absence, snapshot_of, wait_until};
+use jvm_view::{Jvm, Thrown};
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use rakka_actor::actor::ActorRef;
-use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::failure::{Failure, FailureKind};
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Kill, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use rakka_actor::event::{Channel, ErrorEvent, WarningEvent};
 
@@ -24,44 +28,47 @@ struct Kid {
 }
 
 impl Actor for Kid {
-    fn pre_start(&mut self, _c: &mut ActorContext) {
+    fn pre_start(&mut self, _c: &mut ActorContext) -> Result<(), Failure> {
         self.log.lock().unwrap().push("pre-start".into());
+        Ok(())
     }
-    fn post_stop(&mut self, _c: &mut ActorContext) {
+    fn post_stop(&mut self, _c: &mut ActorContext) -> Result<(), Failure> {
         self.log.lock().unwrap().push("post-stop".into());
+        Ok(())
     }
-    fn pre_restart(&mut self, c: &mut ActorContext, reason: &Throwable, _m: Option<&AnyMessage>) {
+    fn pre_restart(
+        &mut self,
+        c: &mut ActorContext,
+        reason: &Failure,
+        _m: Option<&AnyMessage>,
+    ) -> Result<(), Failure> {
         self.log.lock().unwrap().push(format!(
             "pre-restart {}",
-            reason.message().unwrap_or_default()
+            Jvm::of(reason).message().unwrap_or_default()
         ));
         for k in c.children() {
             c.stop(&k);
         }
-        self.post_stop(c);
+        self.post_stop(c)
     }
-    fn post_restart(&mut self, c: &mut ActorContext, _r: &Throwable) {
+    fn post_restart(&mut self, c: &mut ActorContext, _r: &Failure) -> Result<(), Failure> {
         self.log.lock().unwrap().push("post-restart".into());
-        self.pre_start(c);
+        self.pre_start(c)
     }
-    fn receive(&mut self, _c: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _c: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(m) = msg.downcast_ref::<String>() else {
-            return false;
+            return Ok(Handled::No);
         };
         self.seen += 1;
         self.log.lock().unwrap().push(format!("{m}#{}", self.seen));
         match m.as_str() {
-            "bres" | "brst" | "bstp" | "other" => throw(Throwable::illegal_state(m)),
-            "kill-me" => throw(Throwable::new(
-                "org.apache.pekko.actor.ActorKilledException",
-                Some("kill-me"),
-            )),
-            _ => true,
+            "bres" | "brst" | "bstp" | "other" => Err(Thrown::illegal_state(m).raised()),
+            _ => Ok(Handled::Yes),
         }
     }
 }
 
-/// Supervisor with two children `c1` and `c2`; `bres`/`brst`/`bstp` map to the directives, `kill-me` to Restart, `max` is `maxNrOfRetries`.
+/// Supervisor with two children `c1` and `c2`; `bres`/`brst`/`bstp` map to the directives, a `Kill` to Restart, `max` is `maxNrOfRetries`.
 struct Sup {
     logs: [Log; 2],
     refs: Arc<Mutex<Vec<ActorRef>>>,
@@ -69,7 +76,7 @@ struct Sup {
 }
 
 impl Actor for Sup {
-    fn pre_start(&mut self, c: &mut ActorContext) {
+    fn pre_start(&mut self, c: &mut ActorContext) -> Result<(), Failure> {
         for (i, name) in ["c1", "c2"].into_iter().enumerate() {
             let log = self.logs[i].clone();
             let kid = c
@@ -83,11 +90,13 @@ impl Actor for Sup {
                 .unwrap();
             self.refs.lock().unwrap().push(kid);
         }
+        Ok(())
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
-        OneForOneStrategy::new(self.max, |e: &Throwable| match e.message() {
+        OneForOneStrategy::new(self.max, |e: &Failure| match Jvm::of(e).message() {
             Some("bres") => Directive::Resume,
-            Some("brst") | Some("kill-me") => Directive::Restart,
+            Some("brst") => Directive::Restart,
+            _ if matches!(e.kind(), FailureKind::Killed) => Directive::Restart,
             Some("bstp") => Directive::Stop,
             _ => rakka_actor::actor::supervision::default_decider(e),
         })
@@ -186,13 +195,14 @@ fn restart_replaces_the_instance_and_continues_with_the_queued_messages() {
 fn a_decider_can_restart_what_the_default_would_stop() {
     // oracle: the decider is consulted first (a12 uses the default for unmapped exceptions)
     let f = fixture("s-override", -1);
-    say(&f.c1, &["kill-me", "after"]);
+    f.c1.tell(Kill, None);
+    say(&f.c1, &["after"]);
     wait_until("after", || {
         snapshot_of(&f.l1).iter().any(|e| e.starts_with("after"))
     });
     assert!(
         snapshot_of(&f.l1).contains(&"post-restart".to_string()),
-        "restarted although ActorKilledException stops by default"
+        "restarted although a killed actor stops by default"
     );
     assert!(!f.c1.is_terminated());
 }
@@ -359,16 +369,26 @@ fn a_negative_limit_never_stops_the_child() {
 struct Collector(Log);
 
 impl Actor for Collector {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let line = if let Some(e) = msg.downcast_ref::<ErrorEvent>() {
-            format!("error {} {} {:?}", e.log_source, e.log_class, e.message)
+            format!(
+                "error {} {} {:?}",
+                e.log_source,
+                e.log_class,
+                jvm_view::message(e)
+            )
         } else if let Some(w) = msg.downcast_ref::<WarningEvent>() {
-            format!("warning {} {} {:?}", w.log_source, w.log_class, w.message)
+            format!(
+                "warning {} {} {:?}",
+                w.log_source,
+                w.log_class,
+                jvm_view::warning_message(w)
+            )
         } else {
-            return false;
+            return Ok(Handled::No);
         };
         self.0.lock().unwrap().push(line);
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -405,22 +425,23 @@ struct Decides {
 }
 
 impl Actor for Decides {
-    fn pre_start(&mut self, c: &mut ActorContext) {
+    fn pre_start(&mut self, c: &mut ActorContext) -> Result<(), Failure> {
         let log = self.log.clone();
         let child = Props::new(move || Kid {
             log: log.clone(),
             seen: 0,
         });
         c.actor_of_named(child, "c").unwrap();
+        Ok(())
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let directive = self.directive;
         let strategy = OneForOneStrategy::new(-1, move |_| directive);
         strategy.with_logging_enabled(self.logging).into()
     }
-    fn receive(&mut self, c: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, c: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         c.children()[0].tell_any(msg.clone(), None);
-        true
+        Ok(Handled::Yes)
     }
 }
 

@@ -7,6 +7,9 @@
 use super::*;
 use crate::actor::async_creation_tests::{Fixture, Log, joined};
 use crate::actor::children::{Children, SuspendReason};
+use crate::actor::failure::Failure;
+use crate::actor::pekko_names_tests::{illegal_state, named_error};
+use crate::actor::props::Handled;
 use crate::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use std::collections::BTreeMap;
 
@@ -18,27 +21,34 @@ struct Parent(Log, Born);
 impl Actor for Parent {
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let log = self.0.clone();
-        OneForOneStrategy::new(-1, move |cause: &Throwable| {
-            let message = cause.message().unwrap_or_default();
+        OneForOneStrategy::new(-1, move |cause: &Failure| {
+            let message = named_error(Some(cause)).message.clone().unwrap_or_default();
             log.lock().unwrap().push(format!("decides {message}"));
             Directive::Resume
         })
         .into()
     }
-    fn pre_restart(&mut self, ctx: &mut ActorContext, _: &Throwable, _: Option<&AnyMessage>) {
+    fn pre_restart(
+        &mut self,
+        ctx: &mut ActorContext,
+        _: &Failure,
+        _: Option<&AnyMessage>,
+    ) -> Result<(), Failure> {
         self.0.lock().unwrap().push("preRestart".to_owned());
         ctx.stop(&self.1.lock().unwrap()[2]);
+        Ok(())
     }
-    fn post_restart(&mut self, _: &mut ActorContext, _: &Throwable) {
+    fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) -> Result<(), Failure> {
         self.0.lock().unwrap().push("postRestart".to_owned());
+        Ok(())
     }
-    fn receive(&mut self, ctx: &mut ActorContext, _: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
         for name in ["first", "second", "dying"] {
             let child = Props::new(|| crate::actor::async_creation_tests::Idle);
             let child = ctx.actor_of_named(child, name).unwrap();
             self.1.lock().unwrap().push(child);
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -66,7 +76,7 @@ impl Waiting {
         for _ in 0..suspensions {
             parent.send_system(SystemMessage::Suspend);
         }
-        let cause = Throwable::illegal_state("restart");
+        let cause = illegal_state("restart");
         parent.send_system(SystemMessage::Recreate { cause });
         let waiting = Waiting {
             fixture,
@@ -86,7 +96,7 @@ impl Waiting {
     fn failed(&self, child: usize, message: &str) {
         self.parent.send_system(SystemMessage::Failed {
             child: self.children[child].clone(),
-            cause: Throwable::illegal_state(message),
+            cause: illegal_state(message),
         });
     }
 }
@@ -152,8 +162,8 @@ fn a_resume_deferred_while_waiting_runs_when_the_restart_ends_still_suspended() 
 /// Hands out the cell of the actor from its factory.
 struct Holder;
 impl Actor for Holder {
-    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
-        true
+    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
+        Ok(Handled::Yes)
     }
 }
 

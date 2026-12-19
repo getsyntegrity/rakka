@@ -9,7 +9,8 @@ use common::{RunningSystem, path_of, wait_until};
 use std::sync::{Arc, Mutex};
 
 use rakka_actor::actor::ActorRef;
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 
 type Log = Arc<Mutex<Vec<String>>>;
 
@@ -19,7 +20,7 @@ struct Run(Box<dyn Fn(&mut ActorContext) + Send + Sync>);
 struct Node(Log);
 
 impl Actor for Node {
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(run) = msg.downcast_ref::<Run>() {
             (run.0)(ctx);
         } else {
@@ -31,7 +32,7 @@ impl Actor for Node {
             );
             self.0.lock().unwrap().push(heard);
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 

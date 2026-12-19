@@ -4,11 +4,10 @@
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use crate::actor::cell::throwable_of;
 use crate::actor::execution_context::report_failure;
-use crate::actor::fault::Throwable;
-use crate::actor::scheduler::Scheduler;
-use crate::actor::system::{Promise, TerminationFuture};
+use crate::actor::failure::Failure;
+use crate::actor::scheduler::{CloseError, Scheduler};
+use crate::actor::system::{AlreadyTerminated, Promise, TerminationError, TerminationFuture};
 use crate::dispatch::Terminated;
 use crate::dispatch::dispatcher::Dispatcher;
 use crate::event::EventStream;
@@ -16,7 +15,7 @@ use crate::event::EventStream;
 type Callback = Box<dyn FnOnce() + Send>;
 
 /// What `provider.terminationFuture` answers.
-pub(crate) type Outcome = Result<Terminated, Throwable>;
+pub(crate) type Outcome = Result<Terminated, TerminationError>;
 
 pub(crate) struct TerminationCallbacks {
     /// `None` once the provider terminated: nothing more can be registered.
@@ -55,7 +54,7 @@ impl TerminationCallbacks {
     }
 
     /// `add`: the callback runs before all those registered earlier.
-    pub(crate) fn add(&self, callback: Callback) -> Result<(), Throwable> {
+    pub(crate) fn add(&self, callback: Callback) -> Result<(), AlreadyTerminated> {
         let mut registered = self
             .registered
             .lock()
@@ -67,16 +66,13 @@ impl TerminationCallbacks {
             }
             None => {
                 drop(registered);
-                Err(Throwable::new(
-                    "java.util.concurrent.RejectedExecutionException",
-                    Some("ActorSystem already terminated."),
-                ))
+                Err(AlreadyTerminated)
             }
         }
     }
 
     /// The provider terminated with `outcome`: the callbacks run one after another on the default dispatcher, then the
-    /// scheduler stops and `whenTerminated` gets `outcome`, unless stopping it is interrupted. Only the first call does
+    /// scheduler stops and `whenTerminated` gets `outcome`, unless a task ends the closing of the scheduler (`CloseError::Stopped`). Only the first call does
     /// anything.
     pub(crate) fn provider_terminated(self: &Arc<Self>, outcome: Outcome) {
         let registered = self
@@ -112,7 +108,7 @@ impl TerminationCallbacks {
             if let Err(payload) = catch_unwind(AssertUnwindSafe(callback)) {
                 // `andThen` hands it to `reportFailure` of the dispatcher
                 let class = "org.apache.pekko.dispatch.Dispatcher";
-                report_failure(&self.events, throwable_of(payload), class, class);
+                report_failure(&self.events, Failure::panicked(payload), class, class);
             }
         }
         self.finish(outcome);
@@ -122,16 +118,14 @@ impl TerminationCallbacks {
         // `stopScheduler` is a termination callback too (`andThen`)
         match self.scheduler.close() {
             Ok(()) => {}
-            // `andThen` does not catch it, so the future fails, wrapped by Scala's `Promise.resolve`; nothing is reported
-            Err(cause) if cause.is_interruption() => {
-                let class = "java.util.concurrent.ExecutionException";
-                let boxed = Throwable::new(class, Some("Boxed Exception"));
-                outcome = Err(boxed.with_cause(cause));
+            // `andThen` does not catch it, so the future fails; nothing is reported
+            Err(CloseError::Stopped(cause)) => {
+                outcome = Err(TerminationError::scheduler_stopped(cause));
             }
-            // non-fatal: reported, and termination goes on. Fatal ones too until AC-SYS-015 (Pekko leaves them pending)
-            Err(cause) => {
+            // reported, and termination goes on
+            Err(timed_out @ CloseError::TimedOut(_)) => {
                 let class = "org.apache.pekko.dispatch.Dispatcher";
-                report_failure(&self.events, cause, class, class);
+                report_failure(&self.events, Failure::from(timed_out), class, class);
             }
         }
         self.dispatcher.shutdown_for_good();
@@ -145,7 +139,7 @@ mod tests {
     use crate::actor::actor_ref::ActorRef;
     use crate::actor::guardian_failure_tests::record_errors;
     use crate::actor::system::ActorSystem;
-    use crate::event::ErrorEvent;
+    use crate::event::{Activity, ErrorEvent};
     use std::time::{Duration, Instant};
 
     const WAIT: Duration = Duration::from_secs(10);
@@ -155,7 +149,8 @@ mod tests {
         system.terminate().wait(WAIT).unwrap().unwrap();
     }
 
-    /// The expected event is what Pekko 2.0.0 prints for case `callbacks-failing` (`andThen` reports to the dispatcher).
+    /// The expected event is what Pekko 2.0.0 prints for case `callbacks-failing` (`andThen` reports to the dispatcher), except the class of
+    /// the cause: the callback of the case throws an `IllegalStateException`, and a callback here can only panic (Q-SCH-19).
     #[test]
     fn a_failing_callback_is_reported_and_the_others_still_run() {
         let system = ActorSystem::create("callbacks-failing").unwrap();
@@ -167,13 +162,13 @@ mod tests {
             move || ran.lock().unwrap().push(line)
         };
         system.register_on_termination(says(1)).unwrap();
-        let fails = || crate::actor::fault::throw(Throwable::illegal_state("callback failed"));
+        let fails = || panic!("callback failed");
         system.register_on_termination(fails).unwrap();
         system.register_on_termination(says(3)).unwrap();
         ended(&system);
         assert_eq!(*ran.lock().unwrap(), [3, 1]);
         let expected =
-            format!("{DISPATCHER}|{DISPATCHER}|java.lang.IllegalStateException|callback failed");
+            format!("{DISPATCHER}|{DISPATCHER}|java.lang.RuntimeException|callback failed");
         assert_eq!(*recorder.errors.lock().unwrap(), [expected]);
     }
 
@@ -186,10 +181,11 @@ mod tests {
         system
             .register_on_termination(move || {
                 let message = ErrorEvent {
-                    cause: Throwable::illegal_state("scheduled"),
+                    cause: Some(crate::actor::pekko_names_tests::illegal_state("scheduled")),
                     log_source: "callback".to_owned(),
                     log_class: "callback".to_owned(),
                     message: None,
+                    activity: Activity::Other,
                 };
                 let target = ActorRef(heard.clone());
                 let delay = Duration::from_millis(1);

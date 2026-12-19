@@ -5,15 +5,19 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::RunningSystem;
+use jvm_view::{Jvm, Thrown};
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
-use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use rakka_actor::event::{Channel, ErrorEvent};
 
@@ -37,8 +41,8 @@ struct Supervisor {
 impl Actor for Supervisor {
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let otherwise = self.otherwise;
-        OneForOneStrategy::new(self.max, move |cause: &Throwable| {
-            if cause.is_a(INITIALIZATION) {
+        OneForOneStrategy::new(self.max, move |cause: &Failure| {
+            if Jvm::of(cause).is_a(INITIALIZATION) {
                 Directive::Restart
             } else {
                 otherwise
@@ -46,12 +50,13 @@ impl Actor for Supervisor {
         })
         .into()
     }
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         self.made = Some(ctx.actor_of_named(self.child.clone(), "child").unwrap());
+        Ok(())
     }
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         ctx.forward(self.made.as_ref().unwrap(), msg.clone());
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -83,20 +88,18 @@ impl Child {
 }
 
 impl Actor for Child {
-    fn pre_start(&mut self, _: &mut ActorContext) {
+    fn pre_start(&mut self, _: &mut ActorContext) -> Result<(), Failure> {
         self.out
             .send(format!("preStart {}", self.generation))
             .unwrap();
         if self.generation < self.failures {
-            throw(Throwable::new(
-                "java.lang.Exception",
-                Some("test exception"),
-            ));
+            return Err(Thrown::new("java.lang.Exception", Some("test exception")).raised());
         }
+        Ok(())
     }
-    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
         self.out.send("pong".to_owned()).unwrap();
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -136,19 +139,21 @@ fn a_custom_restart_of_a_failed_creation_gives_a_working_second_child() {
 
 struct Errors(Sender<(String, Option<String>)>);
 impl Actor for Errors {
-    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(error) = msg.downcast_ref::<ErrorEvent>() {
-            let text = error.cause.message().map(str::to_owned);
-            self.0.send((error.cause.class().to_owned(), text)).unwrap();
+            let text = jvm_view::cause(error).message().map(str::to_owned);
+            self.0
+                .send((jvm_view::cause(error).class().to_owned(), text))
+                .unwrap();
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
 struct Unmade;
 impl Actor for Unmade {
-    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> bool {
-        true
+    fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
+        Ok(Handled::Yes)
     }
 }
 
@@ -161,7 +166,9 @@ fn the_message_of_the_exception_starts_with_the_path_of_the_actor() {
         .actor_of(Props::new(move || Errors(out.clone())))
         .unwrap();
     system.event_stream().subscribe(&listener, Channel::Error);
-    let failing = Props::new(|| -> Unmade { throw(Throwable::illegal_state("ctor")) });
+    let failing = Props::try_new(|_| -> Result<Unmade, Failure> {
+        Err(Thrown::illegal_state("ctor").raised())
+    });
     system.actor_of_named(failing, "failingActor").unwrap();
     let (class, message) = next(&errors);
     assert_eq!(class, INITIALIZATION);

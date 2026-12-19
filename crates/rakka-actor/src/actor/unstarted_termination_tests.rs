@@ -9,8 +9,9 @@
 use super::async_creation_tests::{Fixture, Log, RunsOnDemand, joined, recorded};
 use crate::actor::actor_ref::ActorRef;
 use crate::actor::cell::ActorCell;
-use crate::actor::fault::Throwable;
-use crate::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use crate::actor::failure::Failure;
+use crate::actor::pekko_names_tests::illegal_state;
+use crate::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use crate::actor::repointable::RepointableActorRef;
 use crate::dispatch::dispatcher::{Executor, Rejected};
 use crate::dispatch::sysmsg::SystemMessage;
@@ -23,29 +24,32 @@ use std::time::Duration;
 /// Logs its lifecycle as `<label>:preStart` / `<label>:postStop`.
 struct Life(Log, &'static str);
 impl Actor for Life {
-    fn pre_start(&mut self, _ctx: &mut ActorContext) {
+    fn pre_start(&mut self, _ctx: &mut ActorContext) -> Result<(), Failure> {
         self.0.lock().unwrap().push(format!("{}:preStart", self.1));
+        Ok(())
     }
-    fn post_stop(&mut self, _ctx: &mut ActorContext) {
+    fn post_stop(&mut self, _ctx: &mut ActorContext) -> Result<(), Failure> {
         self.0.lock().unwrap().push(format!("{}:postStop", self.1));
+        Ok(())
     }
-    fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> bool {
-        true
+    fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> Result<Handled, Failure> {
+        Ok(Handled::Yes)
     }
 }
 
 /// Logs `c:preStart` and `c:r:<text>` for the strings it receives.
 struct Echoes(Log);
 impl Actor for Echoes {
-    fn pre_start(&mut self, _ctx: &mut ActorContext) {
+    fn pre_start(&mut self, _ctx: &mut ActorContext) -> Result<(), Failure> {
         self.0.lock().unwrap().push("c:preStart".to_owned());
+        Ok(())
     }
-    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(text) = msg.downcast_ref::<String>() else {
-            return false;
+            return Ok(Handled::No);
         };
         self.0.lock().unwrap().push(format!("c:r:{text}"));
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -76,13 +80,15 @@ struct StopsThenCreates {
     child: Arc<Mutex<Option<ActorRef>>>,
 }
 impl Actor for StopsThenCreates {
-    fn pre_start(&mut self, _ctx: &mut ActorContext) {
+    fn pre_start(&mut self, _ctx: &mut ActorContext) -> Result<(), Failure> {
         self.log.lock().unwrap().push("P:preStart".to_owned());
+        Ok(())
     }
-    fn post_stop(&mut self, _ctx: &mut ActorContext) {
+    fn post_stop(&mut self, _ctx: &mut ActorContext) -> Result<(), Failure> {
         self.log.lock().unwrap().push("P:postStop".to_owned());
+        Ok(())
     }
-    fn receive(&mut self, ctx: &mut ActorContext, _msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, _msg: &AnyMessage) -> Result<Handled, Failure> {
         ctx.self_ref().stop();
         let log = self.log.clone();
         let created = ctx
@@ -92,16 +98,16 @@ impl Actor for StopsThenCreates {
         created.tell("m1".to_owned(), None);
         created.tell("m2".to_owned(), None);
         *self.child.lock().unwrap() = Some(created);
-        true
+        Ok(Handled::Yes)
     }
 }
 
 /// Logs the kind of every dead letter it receives (`Supervise` for that system message).
 struct RecordsDeadLetters(Log);
 impl Actor for RecordsDeadLetters {
-    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(dead) = msg.downcast_ref::<DeadLetter>() else {
-            return false;
+            return Ok(Handled::No);
         };
         let kind = match dead.message.downcast_ref::<SystemMessage>() {
             Some(SystemMessage::Supervise { .. }) => "Supervise",
@@ -109,7 +115,7 @@ impl Actor for RecordsDeadLetters {
             None => "user message",
         };
         self.0.lock().unwrap().push(kind.to_owned());
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -208,31 +214,33 @@ struct Restartable {
     child: Arc<Mutex<Option<ActorRef>>>,
 }
 impl Actor for Restartable {
-    fn pre_start(&mut self, _ctx: &mut ActorContext) {
+    fn pre_start(&mut self, _ctx: &mut ActorContext) -> Result<(), Failure> {
         self.log.lock().unwrap().push("P:preStart".to_owned());
+        Ok(())
     }
     fn pre_restart(
         &mut self,
         ctx: &mut ActorContext,
-        _reason: &Throwable,
+        _reason: &Failure,
         _message: Option<&AnyMessage>,
-    ) {
+    ) -> Result<(), Failure> {
         self.log.lock().unwrap().push("P:preRestart".to_owned());
         for child in ctx.children() {
             ctx.stop(&child);
         }
-        self.post_stop(ctx);
+        self.post_stop(ctx)
     }
-    fn post_stop(&mut self, _ctx: &mut ActorContext) {
+    fn post_stop(&mut self, _ctx: &mut ActorContext) -> Result<(), Failure> {
         self.log.lock().unwrap().push("P:postStop".to_owned());
+        Ok(())
     }
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if msg.downcast_ref::<String>().map(String::as_str) != Some("go") {
-            return false;
+            return Ok(Handled::No);
         }
         ctx.self_ref().send_system(SystemMessage::Suspend);
         ctx.self_ref().send_system(SystemMessage::Recreate {
-            cause: Throwable::new("java.lang.IllegalStateException", Some("restart")),
+            cause: illegal_state("restart"),
         });
         let log = self.log.clone();
         let created = ctx
@@ -241,7 +249,7 @@ impl Actor for Restartable {
             .unwrap();
         created.tell("m1".to_owned(), None);
         *self.child.lock().unwrap() = Some(created);
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -371,7 +379,7 @@ impl Drop for ReleaseOnDrop {
 /// Creates `k` in `preStart` and logs it.
 struct MakesChildInPreStart(Log);
 impl Actor for MakesChildInPreStart {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         self.0.lock().unwrap().push("c:preStart".to_owned());
         ctx.cell
             .attach_child(
@@ -381,12 +389,13 @@ impl Actor for MakesChildInPreStart {
             )
             .unwrap();
         self.0.lock().unwrap().push("c:made-k".to_owned());
+        Ok(())
     }
-    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if let Some(text) = msg.downcast_ref::<String>() {
             self.0.lock().unwrap().push(format!("c:r:{text}"));
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -461,10 +470,11 @@ struct HoldsItsDeath {
     release: Arc<Mutex<Receiver<()>>>,
 }
 impl Actor for HoldsItsDeath {
-    fn pre_start(&mut self, _ctx: &mut ActorContext) {
+    fn pre_start(&mut self, _ctx: &mut ActorContext) -> Result<(), Failure> {
         self.log.lock().unwrap().push("k1:preStart".to_owned());
+        Ok(())
     }
-    fn post_stop(&mut self, _ctx: &mut ActorContext) {
+    fn post_stop(&mut self, _ctx: &mut ActorContext) -> Result<(), Failure> {
         self.log.lock().unwrap().push("k1:postStop".to_owned());
         self.release
             .lock()
@@ -475,9 +485,10 @@ impl Actor for HoldsItsDeath {
             .lock()
             .unwrap()
             .push("k1:postStop-released".to_owned());
+        Ok(())
     }
-    fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> bool {
-        true
+    fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> Result<Handled, Failure> {
+        Ok(Handled::Yes)
     }
 }
 
@@ -500,7 +511,7 @@ struct HoldsAChild {
     ends: EndsItself,
 }
 impl Actor for HoldsAChild {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         self.log.lock().unwrap().push("P:preStart".to_owned());
         if self.instances.fetch_add(1, Ordering::SeqCst) == 0 {
             let (log, release) = (self.log.clone(), self.release.clone());
@@ -513,32 +524,34 @@ impl Actor for HoldsAChild {
             )
             .expect("k1");
         }
+        Ok(())
     }
     fn pre_restart(
         &mut self,
         ctx: &mut ActorContext,
-        _reason: &Throwable,
+        _reason: &Failure,
         _message: Option<&AnyMessage>,
-    ) {
+    ) -> Result<(), Failure> {
         self.log.lock().unwrap().push("P:preRestart".to_owned());
         for child in ctx.children() {
             ctx.stop(&child);
         }
-        self.post_stop(ctx);
+        self.post_stop(ctx)
     }
-    fn post_stop(&mut self, _ctx: &mut ActorContext) {
+    fn post_stop(&mut self, _ctx: &mut ActorContext) -> Result<(), Failure> {
         self.log.lock().unwrap().push("P:postStop".to_owned());
+        Ok(())
     }
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if msg.downcast_ref::<String>().map(String::as_str) != Some("go") {
-            return false;
+            return Ok(Handled::No);
         }
         match self.ends {
             EndsItself::ByStopping => ctx.self_ref().stop(),
             EndsItself::ByRestarting => {
                 ctx.self_ref().send_system(SystemMessage::Suspend);
                 ctx.self_ref().send_system(SystemMessage::Recreate {
-                    cause: Throwable::new("java.lang.IllegalStateException", Some("restart")),
+                    cause: illegal_state("restart"),
                 });
             }
         }
@@ -549,7 +562,7 @@ impl Actor for HoldsAChild {
             .unwrap();
         created.tell("m1".to_owned(), None);
         *self.child.lock().unwrap() = Some(created);
-        true
+        Ok(Handled::Yes)
     }
 }
 

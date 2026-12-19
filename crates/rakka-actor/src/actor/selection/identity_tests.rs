@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use super::ActorSelection;
 use crate::actor::actor_ref::ActorRef;
+use crate::actor::failure::Failure;
 use crate::actor::props::{Actor, ActorContext, Props};
 use crate::actor::system::ActorSystem;
 
@@ -19,9 +20,10 @@ impl Actor for Silent {}
 /// `c2`: creates `c21` and hands its reference out.
 struct Parent(Sender<ActorRef>);
 impl Actor for Parent {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), Failure> {
         let child = ctx.actor_of_named(Props::new(|| Silent), "c21").unwrap();
         self.0.send(child).unwrap();
+        Ok(())
     }
 }
 

@@ -2,8 +2,9 @@
 //! Cases of the AC-EVT-015 oracle (`MarkerLoggingOracle.java`): what a `MarkerLoggingAdapter` notifies, per level and marker.
 
 use std::cell::RefCell;
+use std::error::Error;
 
-use rakka_actor::actor::fault::Throwable;
+use crate::jvm_view::{Thrown, class_of};
 use rakka_actor::event::{
     LogLevel, LogMarker, LoggingAdapter, MarkerLoggingAdapter, actor_log_marker_dead_letter,
 };
@@ -37,7 +38,7 @@ impl LoggingAdapter for Recorder {
         self.enabled(LogLevel::DEBUG)
     }
     fn notify_error(&self, _message: &str) {}
-    fn notify_error_with_cause(&self, _cause: &Throwable, _message: &str) {}
+    fn notify_error_with_cause(&self, _cause: &(dyn Error + 'static), _message: &str) {}
     fn notify_warning(&self, _message: &str) {}
     fn notify_info(&self, _message: &str) {}
     fn notify_debug(&self, _message: &str) {}
@@ -47,8 +48,13 @@ impl MarkerLoggingAdapter for Recorder {
     fn notify_error_marked(&self, marker: &LogMarker, message: &str) {
         self.record(format!("error({marker}):{message}"));
     }
-    fn notify_error_marked_with_cause(&self, marker: &LogMarker, cause: &Throwable, message: &str) {
-        self.record(format!("error({marker},{}):{message}", cause.class()));
+    fn notify_error_marked_with_cause(
+        &self,
+        marker: &LogMarker,
+        cause: &(dyn Error + 'static),
+        message: &str,
+    ) {
+        self.record(format!("error({marker},{}):{message}", class_of(cause)));
     }
     fn notify_warning_marked(&self, marker: &LogMarker, message: &str) {
         self.record(format!("warning({marker}):{message}"));
@@ -61,8 +67,8 @@ impl MarkerLoggingAdapter for Recorder {
     }
 }
 
-fn illegal_state(message: &str) -> Throwable {
-    Throwable::new("java.lang.IllegalStateException", Some(message))
+fn illegal_state(message: &str) -> Thrown {
+    Thrown::new("java.lang.IllegalStateException", Some(message))
 }
 
 fn every_level(log: &Recorder) {

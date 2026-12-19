@@ -5,12 +5,18 @@
 
 #[allow(dead_code)] // each test binary uses only some of the shared helpers
 mod common;
+#[path = "../examples/classic-parity/jvm_view.rs"]
+#[allow(dead_code)]
+mod jvm_view;
 use common::{Gate, RunningSystem, owned_strings, snapshot_of, wait_until};
+use jvm_view::Thrown;
 
 use std::sync::{Arc, Mutex};
 
-use rakka_actor::actor::fault::{Throwable, throw};
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props, default_pre_restart};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{
+    Actor, ActorContext, AnyMessage, Handled, Props, default_pre_restart,
+};
 use rakka_actor::dispatch::Terminated;
 
 type Log = Arc<Mutex<Vec<String>>>;
@@ -23,8 +29,9 @@ enum Watching {
 
 struct Child(Log);
 impl Actor for Child {
-    fn post_stop(&mut self, _: &mut ActorContext) {
+    fn post_stop(&mut self, _: &mut ActorContext) -> Result<(), Failure> {
         self.0.lock().unwrap().push("child-stopped".to_owned());
+        Ok(())
     }
 }
 
@@ -38,10 +45,10 @@ struct Parent {
 }
 
 impl Actor for Parent {
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         if msg.is::<Terminated>() {
             self.log.lock().unwrap().push("terminated".to_owned());
-            return true;
+            return Ok(Handled::Yes);
         }
         match msg.downcast_ref::<&str>().copied() {
             Some("watch") => {
@@ -50,16 +57,16 @@ impl Actor for Parent {
                     .actor_of(Props::new(move || Child(child_log.clone())))
                     .unwrap();
                 match self.watching {
-                    Watching::Plain => ctx.watch(&child),
-                    Watching::With(message) => ctx.watch_with(&child, message),
+                    Watching::Plain => ctx.watch(&child)?,
+                    Watching::With(message) => ctx.watch_with(&child, message)?,
                 }
             }
             Some("hold") => self.gate.hold_until_released(),
-            Some("boom") => throw(Throwable::illegal_state("boom")),
+            Some("boom") => return Err(Thrown::illegal_state("boom").raised()),
             Some(other) => self.log.lock().unwrap().push(other.to_owned()),
-            None => return false,
+            None => return Ok(Handled::No),
         }
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -67,12 +74,18 @@ impl Actor for Parent {
 struct StopsOnly(Parent);
 
 impl Actor for StopsOnly {
-    fn pre_restart(&mut self, ctx: &mut ActorContext, _: &Throwable, _: Option<&AnyMessage>) {
+    fn pre_restart(
+        &mut self,
+        ctx: &mut ActorContext,
+        _: &Failure,
+        _: Option<&AnyMessage>,
+    ) -> Result<(), Failure> {
         for child in ctx.children() {
             ctx.stop(&child);
         }
+        Ok(())
     }
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         self.0.receive(ctx, msg)
     }
 }
@@ -84,17 +97,19 @@ impl Actor for CallsDefault {
     fn pre_restart(
         &mut self,
         ctx: &mut ActorContext,
-        reason: &Throwable,
+        reason: &Failure,
         message: Option<&AnyMessage>,
-    ) {
+    ) -> Result<(), Failure> {
         self.0.log.lock().unwrap().push("before".to_owned());
-        default_pre_restart(self, ctx, reason, message);
+        default_pre_restart(self, ctx, reason, message)?;
         self.0.log.lock().unwrap().push("after".to_owned());
+        Ok(())
     }
-    fn post_stop(&mut self, _: &mut ActorContext) {
+    fn post_stop(&mut self, _: &mut ActorContext) -> Result<(), Failure> {
         self.0.log.lock().unwrap().push("post-stop".to_owned());
+        Ok(())
     }
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         self.0.receive(ctx, msg)
     }
 }

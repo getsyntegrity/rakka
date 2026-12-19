@@ -406,6 +406,8 @@ mod identity_tests;
 
 #[cfg(test)]
 mod tests {
+    use crate::actor::failure::Failure;
+    use crate::actor::props::Handled;
     use std::sync::mpsc::{Receiver, Sender, channel};
     use std::sync::{Arc, Mutex};
     use std::time::Duration;
@@ -418,14 +420,18 @@ mod tests {
     struct Recorder(Sender<String>, Arc<Mutex<Receiver<()>>>);
 
     impl Actor for Recorder {
-        fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+        fn receive(
+            &mut self,
+            ctx: &mut ActorContext,
+            msg: &AnyMessage,
+        ) -> Result<Handled, Failure> {
             let message = *msg.downcast_ref::<&str>().unwrap();
             let heard = format!("{} {message}", ctx.self_ref().path().name());
             self.0.send(heard).unwrap();
             if message == "hold" {
                 self.1.lock().unwrap().recv_timeout(WAIT).unwrap();
             }
-            true
+            Ok(Handled::Yes)
         }
     }
 

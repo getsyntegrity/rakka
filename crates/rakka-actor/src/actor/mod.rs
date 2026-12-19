@@ -13,7 +13,7 @@ mod deployer;
 mod deployment;
 mod errors;
 pub mod execution_context;
-pub mod fault;
+pub mod failure;
 #[cfg(test)]
 pub(crate) mod guardian_failure_tests;
 #[cfg(test)]
@@ -26,6 +26,8 @@ mod mailbox_view_tests;
 #[cfg(test)]
 mod nonblocking_mailbox_tests;
 mod path;
+#[cfg(test)]
+pub(crate) mod pekko_names_tests;
 pub mod props;
 mod receive_timeout;
 #[cfg(test)]
@@ -62,15 +64,17 @@ pub(crate) mod watching;
 
 pub use actor_ref::ActorRef;
 pub use address::Address;
+pub use behavior::{UnbecomeError, WrongActorType};
 pub use deploy::{Deploy, NO_DISPATCHER_GIVEN, NO_MAILBOX_GIVEN, RouterConfig, Scope};
 pub use deployer::{Deployer, DeployerError};
 pub use errors::{
     ActorError, AddressParseError, ChildError, ConfigurationError, ErrorClass, FromStringError,
     IllegalArgumentError, IllegalStateError, InvalidActorNameError, MalformedUrlError,
-    NumberFormatError, UnsupportedOperationError,
+    NumberFormatError, RejectedExecution, UnsupportedOperationError,
 };
 pub use path::{
     ActorPath, actor_path_extractor, is_valid_path_element, relative_actor_path_elements,
     validate_path_element,
 };
 pub use system_from_config::CreateError;
+pub use watching::WatchError;

@@ -12,8 +12,9 @@
 mod driver;
 
 use crate::actor::actor_ref::ActorRef;
-use crate::actor::fault::{Throwable, throw};
-use crate::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use crate::actor::failure::{self, FailureKind};
+use crate::actor::pekko_names_tests::{Named, named};
+use crate::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use crate::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use crate::dispatch::Terminated;
 use driver::{Event, Random};
@@ -100,18 +101,31 @@ impl World {
     }
 }
 
+/// Where a failure cannot be returned (a constructor, a decider) it is a panic that says its id.
 fn throw_failure(id: usize) -> ! {
-    throw(Throwable::new(FAILURE, Some(&id.to_string())))
+    panic!("{id}")
+}
+
+/// Where a failure is returned.
+fn failure_of(id: usize) -> failure::Failure {
+    named(FAILURE, &id.to_string())
 }
 
 /// The id of a thrown `Failure`.
-fn failure_id(thrown: &Throwable) -> Option<usize> {
-    (thrown.class() == FAILURE).then(|| thrown.message().unwrap().parse().unwrap())
+fn failure_id(thrown: &failure::Failure) -> Option<usize> {
+    if let FailureKind::Panic { message: Some(id) } = thrown.kind() {
+        return id.parse().ok();
+    }
+    let thrown = thrown.downcast_ref::<Named>()?;
+    (thrown.class == FAILURE).then(|| thrown.message.as_deref().unwrap().parse().unwrap())
 }
 
 /// The spec's `unwrap`: the failure itself, or the one a constructor, `preStart` or `postRestart` threw.
-fn unwrapped(thrown: &Throwable) -> Option<usize> {
-    failure_id(thrown).or_else(|| thrown.cause().and_then(failure_id))
+fn unwrapped(thrown: &failure::Failure) -> Option<usize> {
+    failure_id(thrown).or_else(|| match thrown.kind() {
+        FailureKind::Initialization { cause, .. } => failure_id(cause),
+        _ => None,
+    })
 }
 
 /// The `failed` and `suspended` flags of one instance.
@@ -184,7 +198,7 @@ impl Hierarchy {
         let path = format!("{}/{name}", self.path);
         let props = hierarchy(&self.world, path, size, self.level + 1);
         let child = ctx.actor_of_named(props, name).unwrap();
-        ctx.watch(&child);
+        ctx.watch(&child).unwrap();
     }
 
     /// Creates again a child that is gone, telling the driver first.
@@ -201,7 +215,7 @@ impl Hierarchy {
     }
 
     /// The failing branch of `receive`.
-    fn fail(&self, id: usize) -> ! {
+    fn fail(&self, id: usize) -> failure::Failure {
         let failure = self.world.failure(id);
         self.flags.set(failure.directive);
         let copy = self.world.add(failure.copy(failure.depth));
@@ -209,12 +223,12 @@ impl Hierarchy {
         let state = states.get_mut(&self.path).unwrap();
         state.fail_constr = Some((failure.fail_constr, copy));
         drop(states);
-        throw_failure(id)
+        failure_of(id)
     }
 }
 
 impl Actor for Hierarchy {
-    fn pre_start(&mut self, ctx: &mut ActorContext) {
+    fn pre_start(&mut self, ctx: &mut ActorContext) -> Result<(), failure::Failure> {
         self.world.send(Event::Ready(ctx.self_ref()));
         let rest = self.size - 1;
         let mut state = State::default();
@@ -228,14 +242,21 @@ impl Actor for Hierarchy {
             }
         }
         self.world.states().insert(self.path.clone(), state);
+        Ok(())
     }
 
-    fn pre_restart(&mut self, ctx: &mut ActorContext, cause: &Throwable, _: Option<&AnyMessage>) {
+    fn pre_restart(
+        &mut self,
+        ctx: &mut ActorContext,
+        cause: &failure::Failure,
+        _: Option<&AnyMessage>,
+    ) -> Result<(), failure::Failure> {
         if std::mem::replace(&mut self.pre_restart_called, true) {
-            return self.broken("preRestart called twice");
+            self.broken("preRestart called twice");
+            return Ok(());
         }
         let Some(id) = failure_id(cause) else {
-            return;
+            return Ok(());
         };
         let failure = self.world.failure(id);
         for child in ctx.children().iter().take(failure.stop_kids) {
@@ -244,11 +265,16 @@ impl Actor for Hierarchy {
         }
         if take_throw(&failure.fail_pre) {
             self.world.hit("preRestart threw");
-            throw_failure(id);
+            return Err(failure_of(id));
         }
+        Ok(())
     }
 
-    fn post_restart(&mut self, ctx: &mut ActorContext, cause: &Throwable) {
+    fn post_restart(
+        &mut self,
+        ctx: &mut ActorContext,
+        cause: &failure::Failure,
+    ) -> Result<(), failure::Failure> {
         self.world.hit("restarted");
         let kids = self.world.states()[&self.path].kids.clone();
         for (name, size) in &kids {
@@ -260,18 +286,20 @@ impl Actor for Hierarchy {
             self.broken("invariant violated: children lost or added by the restart");
         }
         // a failure, or the `PostRestartException` of this very actor around one
-        let own = format!("{}: ", ctx.self_ref().path());
-        let wrapped = cause.message().is_some_and(|text| text.starts_with(&own));
+        let own = ctx.self_ref();
+        let wrapped =
+            matches!(cause.kind(), FailureKind::Initialization { actor, .. } if *actor == own);
         let thrown = failure_id(cause).or_else(|| unwrapped(cause).filter(|_| wrapped));
         if let Some(id) = thrown
             && take_throw(&self.world.failure(id).fail_post)
         {
             self.world.hit("postRestart threw");
-            throw_failure(id);
+            return Err(failure_of(id));
         }
+        Ok(())
     }
 
-    fn post_stop(&mut self, _: &mut ActorContext) {
+    fn post_stop(&mut self, _: &mut ActorContext) -> Result<(), failure::Failure> {
         if self.flags.failed.load(SeqCst) || self.flags.suspended.load(SeqCst) {
             self.world.send(Event::NotResumed(self.path.clone()));
         } else {
@@ -279,12 +307,13 @@ impl Actor for Hierarchy {
                 .states()
                 .insert(self.path.clone(), State::default());
         }
+        Ok(())
     }
 
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let (world, flags, path) = (self.world.clone(), self.flags.clone(), self.path.clone());
         let (level, dying) = (self.level, self.pongs_to_go > 0);
-        OneForOneStrategy::new(-1, move |cause: &Throwable| {
+        OneForOneStrategy::new(-1, move |cause: &failure::Failure| {
             let Some(id) = unwrapped(cause) else {
                 let what = format!("{path}: unhandled exception {cause}");
                 world.send(Event::Broken(what));
@@ -315,19 +344,23 @@ impl Actor for Hierarchy {
         .into()
     }
 
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(
+        &mut self,
+        ctx: &mut ActorContext,
+        msg: &AnyMessage,
+    ) -> Result<Handled, failure::Failure> {
         // `check`
         self.flags.suspended.store(false, SeqCst);
         if self.flags.failed.load(SeqCst) {
             self.broken("processing message while failed");
-            return true;
+            return Ok(Handled::Yes);
         }
         if !ctx.self_ref().mailbox_view().contains("suspendCount=0 ") {
             self.broken("processing message while suspended");
-            return true;
+            return Ok(Handled::Yes);
         }
         if let Some(&id) = msg.downcast_ref::<usize>() {
-            self.fail(id);
+            return Err(self.fail(id));
         } else if msg.downcast_ref::<&str>() == Some(&"ping") {
             // as the spec: about 3 % of the pings take a millisecond
             let slow = self.world.random.lock().unwrap().below(103) >= 100;
@@ -360,8 +393,8 @@ impl Actor for Hierarchy {
                 self.stop_and_report(ctx);
             }
         } else {
-            return false;
+            return Ok(Handled::No);
         }
-        true
+        Ok(Handled::Yes)
     }
 }

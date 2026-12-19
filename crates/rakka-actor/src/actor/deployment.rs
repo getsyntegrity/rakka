@@ -64,6 +64,7 @@ pub(crate) fn warn_about_ignored_router(
             "Configuration says that [{path}] should be a router, but code disagrees. Remove the config or add a \
              routerConfig to its Props."
         )),
+        cause: None,
     });
 }
 

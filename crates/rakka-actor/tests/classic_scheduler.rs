@@ -7,7 +7,8 @@ use std::sync::Mutex;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant};
 
-use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Props};
+use rakka_actor::actor::failure::Failure;
+use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::system::ActorSystem;
 use rakka_actor::actor::{ActorRef, ErrorClass};
 use rakka_actor::event::{Channel, DeadLetter};
@@ -19,13 +20,13 @@ const ENQUEUE_AFTER_SHUTDOWN: &str = "cannot enqueue after timer shutdown";
 struct Probe(Mutex<Sender<(String, String)>>);
 
 impl Actor for Probe {
-    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let Some(text) = msg.downcast_ref::<&str>() else {
-            return false;
+            return Ok(Handled::No);
         };
         let sender = ctx.sender().path().name().to_string();
         self.0.lock().unwrap().send((text.to_string(), sender)).ok();
-        true
+        Ok(Handled::Yes)
     }
 }
 
@@ -188,7 +189,7 @@ fn a_fixed_delay_message_repeats_to_a_real_actor_until_cancelled() {
 struct Letters(Mutex<Sender<String>>);
 
 impl Actor for Letters {
-    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> bool {
+    fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let line = match msg.downcast_ref::<DeadLetter>() {
             Some(dead) => format!(
                 "dead {} to {}",
@@ -198,7 +199,7 @@ impl Actor for Letters {
             None => msg.downcast_ref::<&str>().copied().unwrap_or("?").into(),
         };
         self.0.lock().unwrap().send(line).ok();
-        true
+        Ok(Handled::Yes)
     }
 }
 
