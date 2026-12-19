@@ -1,5 +1,5 @@
 # STR-001.A — Visión estratégica
-Estado: aceptada por el Owner el 2026-12-16 (Q-X-35 a Q-X-42).
+Estado: aceptada por el Owner el 2026-12-16 (Q-X-35 a Q-X-42); M1 redefinido el 2026-12-19 (Q-X-71, propuesta hasta que el Owner escriba su fila).
 
 ## Norte
 Rakka es una plataforma de ejecución distribuida nativa de Rust para aplicaciones, workflows durables y agentes de IA. La prioridad inmediata es destrabar Syntegrity Platform. La migración de Apache Pekko 2.0.0 permanece en alcance.
@@ -9,8 +9,8 @@ Rakka es una plataforma de ejecución distribuida nativa de Rust para aplicacion
 |---|---|
 | M0 | Línea base certificada; la evidencia sólo se reutiliza para el SHA y árbol exactos y sólo si satisface la política de certificación vigente (Q-X-41) |
 | M0.1 | STR-001 a STR-006: arquitectura estratégica y planificación; cada uno se abre con autorización del Owner (Q-X-42) |
-| M1 | Listo para el desarrollo de Syntegrity: cierre transitivo de las capacidades que usa, con Typed obligatorio y como API principal de Syntegrity; no se requiere completar Classic antes de comenzar Typed (Q-X-37) |
-| M2 | Listo para la producción de Syntegrity; distribución sólo si eso la exige (Q-X-39) |
+| M1 | Syntegrity Platform Ready: un runtime de aplicaciones distribuido capaz de sostener Syntegrity Platform, con Typed obligatorio y como API principal de Syntegrity; no se requiere completar Classic antes de comenzar Typed (Q-X-37, Q-X-71). El alcance, el cierre de dependencias y los criterios de aceptación aún no están ratificados |
+| M2 | Listo para la producción de Syntegrity; distribución sólo si eso la exige (Q-X-39); conciliación con M1 pendiente |
 | M3 | Migración completa: cada módulo de Apache Pekko 2.0.0 inventariado; adaptaciones y exclusiones requieren evidencia y autorización del Owner (Q-X-38) |
 | M4 | Plataforma de ejecución distribuida: workflows durables, agentes, workers, servidor, herramientas operativas |
 

@@ -7,7 +7,7 @@ Baseline audited: `6c8d93bd`. M0 Certified Baseline designated by the Owner: `cf
 ## Slices (each ≤ 400 lines)
 
 - [x] Slice 1: decision records (`classic-foundation.decisions.tsv`, `owner-batch-02.md` section RAT-01, regenerated `register.tsv` and `decisions.md`, counters in README and `implementation-order.md`).
-- [ ] Slice 2: milestone documents (`docs/platform-ready.md`, `docs/en|es/vision/vision.md`, README roadmap).
+- [x] Slice 2: milestone documents (`docs/platform-ready.md`, `docs/en|es/vision/vision.md`, README roadmap).
 
 ## Out of scope
 
