@@ -7,8 +7,9 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 
 use crate::actor::actor_ref::ActorRef;
-use crate::actor::cell::{throwable_of, thrown};
+use crate::actor::cell::caught;
 use crate::actor::errors::RejectedExecution;
+use crate::actor::failure::{Failure, FailureKind};
 use crate::actor::fault::Throwable;
 use crate::actor::props::{ActorContext, Props};
 use crate::actor::system::ActorSystem;
@@ -34,7 +35,7 @@ impl ExecutionContext {
         let invocation = move || {
             if let Err(payload) = catch_unwind(AssertUnwindSafe(task)) {
                 let class = "org.apache.pekko.dispatch.TaskInvocation";
-                report_failure(&events, throwable_of(payload), "TaskInvocation", class);
+                report_failure(&events, caught(payload), "TaskInvocation", class);
             }
         };
         self.dispatcher
@@ -49,11 +50,19 @@ impl fmt::Debug for ExecutionContext {
     }
 }
 
-/// `Error(cause, source, class, cause.getMessage)` of a task a dispatcher ran.
-pub(crate) fn report_failure(events: &EventStream, cause: Throwable, source: &str, class: &str) {
+/// `Error(cause, source, class, cause.getMessage)` of a task a dispatcher ran: the text of a panic is its message.
+pub(crate) fn report_failure(events: &EventStream, cause: Failure, source: &str, class: &str) {
+    let message = match cause.kind() {
+        FailureKind::Panic { message } => message.clone(),
+        // until B6: what old code threw has its own `getMessage`
+        _ => match cause.downcast_ref::<Throwable>() {
+            Some(old) => old.message().map(str::to_owned),
+            None => Some(cause.to_string()),
+        },
+    };
     events.publish_error(ErrorEvent {
-        message: cause.message().map(str::to_owned),
-        cause: Some(thrown(cause)),
+        message,
+        cause: Some(cause),
         log_source: source.to_owned(),
         log_class: class.to_owned(),
         activity: Activity::RunningTask,

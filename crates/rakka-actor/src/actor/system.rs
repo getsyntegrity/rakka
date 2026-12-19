@@ -4,8 +4,9 @@
 
 use crate::actor::ConfigurationError;
 use crate::actor::failure::Failure;
-use crate::actor::fault::Throwable;
 use crate::dispatch::message_queue::UnboundedMailbox;
+use std::error::Error;
+use std::fmt;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock, Weak};
 use std::time::Duration;
@@ -72,11 +73,74 @@ impl<T: Clone> Promise<T> {
     }
 }
 
-/// `whenTerminated`: a `Future[Terminated]`, so one outcome: `wait` gives `None` on timeout, `Some(Ok(Terminated))` or `Some(Err(cause))`. It fails
+/// `whenTerminated`: a `Future[Terminated]`, so one outcome: `wait` gives `None` on timeout, `Some(Ok(Terminated))` or `Some(Err(error))`. It fails
 /// through the walker's `stop()` after a guardian failed (`terminationPromise.completeWith(causeOfTermination.future)`, `ActorRefProvider.scala:467`),
-/// or when stopping the scheduler is interrupted: `ExecutionException("Boxed Exception")` with the interruption as cause, replacing any earlier
-/// outcome (`ActorSystem.scala:1193-1196,1354`).
-pub type TerminationFuture = Arc<Promise<Result<Terminated, Throwable>>>;
+/// or when stopping the scheduler is ended by a task (`ActorSystem.scala:1193-1196,1354`), replacing any earlier outcome.
+pub type TerminationFuture = Arc<Promise<Result<Terminated, TerminationError>>>;
+
+/// What the cause of a [`TerminationError`] says, read with `source()` (Q-SYS-11).
+#[derive(Debug, Clone)]
+pub struct TerminationCause(Failure);
+
+impl fmt::Display for TerminationCause {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(&self.0, f)
+    }
+}
+
+impl Error for TerminationCause {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        self.0.as_error().source()
+    }
+}
+
+/// Why `whenTerminated` failed. The cause is its `source()`.
+#[derive(Debug, Clone)]
+pub enum TerminationError {
+    /// A guardian failed, so the system shut down.
+    GuardianFailed(TerminationCause),
+    /// A task ended the closing of the scheduler (Q-SCH-15).
+    SchedulerStopped(TerminationCause),
+}
+
+impl TerminationError {
+    pub(crate) fn guardian_failed(cause: Failure) -> Self {
+        Self::GuardianFailed(TerminationCause(cause))
+    }
+
+    pub(crate) fn scheduler_stopped(cause: Failure) -> Self {
+        Self::SchedulerStopped(TerminationCause(cause))
+    }
+}
+
+impl fmt::Display for TerminationError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::GuardianFailed(_) => "a guardian failed and the system shut down",
+            Self::SchedulerStopped(_) => "a task ended the closing of the scheduler",
+        })
+    }
+}
+
+impl Error for TerminationError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::GuardianFailed(cause) | Self::SchedulerStopped(cause) => Some(cause),
+        }
+    }
+}
+
+/// `registerOnTermination` after the system terminated, so also from a callback. It is not a failure of the termination.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AlreadyTerminated;
+
+impl fmt::Display for AlreadyTerminated {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("ActorSystem already terminated.")
+    }
+}
+
+impl Error for AlreadyTerminated {}
 
 /// The few `pekko.actor.default-dispatcher` settings the port supports (no HOCON `Config` yet).
 #[derive(Debug, Clone)]
@@ -422,7 +486,7 @@ impl InternalActorRef for BubbleWalker {
                 address_terminated: true,
             }));
             if let Some(outcome) = self.cause_of_termination.wait(Duration::ZERO) {
-                let outcome = outcome.map_err(termination_error);
+                let outcome = outcome.map_err(TerminationError::guardian_failed);
                 self.termination.complete(outcome.clone());
                 if let Some(callbacks) = self.callbacks.get() {
                     callbacks.provider_terminated(outcome);
@@ -451,14 +515,6 @@ fn forward_unhandled_as_debug(system_guardian: &Arc<ActorCell>, events: &Arc<Eve
     {
         events.subscribe(&forwarder, Channel::UnhandledMessage);
     }
-}
-
-/// The public future still fails with an old value; its own error type comes with the boundaries (B5).
-fn termination_error(cause: Failure) -> Throwable {
-    cause
-        .downcast_ref::<Throwable>()
-        .cloned()
-        .unwrap_or_else(|| Throwable::new("java.lang.Exception", Some(&cause.to_string())))
 }
 
 // ---- guardian actors ----
@@ -881,11 +937,11 @@ impl ActorSystem {
     /// [`when_terminated`](Self::when_terminated) completes. Callbacks run one at a time, the last registered first; one
     /// that panics is reported and the rest still run.
     ///
-    /// Once the system terminated, so also from a callback, this is `RejectedExecutionException`.
+    /// Once the system terminated, so also from a callback, this is [`AlreadyTerminated`].
     pub fn register_on_termination(
         &self,
         callback: impl FnOnce() + Send + 'static,
-    ) -> Result<(), Throwable> {
+    ) -> Result<(), AlreadyTerminated> {
         self.0.termination.add(Box::new(callback))
     }
 }

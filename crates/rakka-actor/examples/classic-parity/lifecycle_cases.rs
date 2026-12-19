@@ -75,7 +75,10 @@ fn register(
 ) {
     match system.register_on_termination(callback) {
         Ok(()) => log.line(format!("{label} accepted")),
-        Err(rejected) => log.line(format!("{label} {rejected}")),
+        // the name of the JVM exception is written here, by the harness that prints what Pekko prints
+        Err(rejected) => log.line(format!(
+            "{label} java.util.concurrent.RejectedExecutionException: {rejected}"
+        )),
     }
 }
 

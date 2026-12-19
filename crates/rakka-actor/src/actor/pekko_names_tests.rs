@@ -3,6 +3,7 @@
 
 use crate::actor::failure::{Failure, FailureKind, InitializationPhase, RuntimeError};
 use crate::actor::fault::Throwable;
+use crate::actor::scheduler::CloseError;
 use crate::actor::{ActorError, RejectedExecution};
 use crate::event::{Activity, ErrorEvent};
 
@@ -34,7 +35,11 @@ pub(crate) fn class_of(cause: Option<&Failure>) -> String {
                 _ => None,
             });
             // anything else has no name here, so that a wrong error cannot pass for the expected one
-            let named = old.or(refused).or(rejected).or(invariant);
+            let timeout = cause
+                .downcast_ref::<CloseError>()
+                .filter(|closing| matches!(closing, CloseError::TimedOut(_)))
+                .map(|_| "java.util.concurrent.TimeoutException");
+            let named = old.or(refused).or(rejected).or(timeout).or(invariant);
             return named
                 .unwrap_or("an error without a name of Pekko")
                 .to_owned();
@@ -67,9 +72,12 @@ fn message_of(failure: &Failure) -> Option<String> {
             };
             Some(format!("{path}: {text}"))
         }
-        _ => failure
-            .downcast_ref::<Throwable>()
-            .and_then(|old| old.message().map(str::to_owned)),
+        _ => match failure.downcast_ref::<CloseError>() {
+            Some(timed_out @ CloseError::TimedOut(_)) => Some(timed_out.to_string()),
+            _ => failure
+                .downcast_ref::<Throwable>()
+                .and_then(|old| old.message().map(str::to_owned)),
+        },
     }
 }
 

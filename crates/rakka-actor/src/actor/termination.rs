@@ -4,11 +4,11 @@
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use crate::actor::cell::throwable_of;
+use crate::actor::cell::caught;
 use crate::actor::execution_context::report_failure;
-use crate::actor::fault::Throwable;
-use crate::actor::scheduler::Scheduler;
-use crate::actor::system::{Promise, TerminationFuture};
+use crate::actor::failure::Failure;
+use crate::actor::scheduler::{CloseError, Scheduler};
+use crate::actor::system::{AlreadyTerminated, Promise, TerminationError, TerminationFuture};
 use crate::dispatch::Terminated;
 use crate::dispatch::dispatcher::Dispatcher;
 use crate::event::EventStream;
@@ -16,7 +16,7 @@ use crate::event::EventStream;
 type Callback = Box<dyn FnOnce() + Send>;
 
 /// What `provider.terminationFuture` answers.
-pub(crate) type Outcome = Result<Terminated, Throwable>;
+pub(crate) type Outcome = Result<Terminated, TerminationError>;
 
 pub(crate) struct TerminationCallbacks {
     /// `None` once the provider terminated: nothing more can be registered.
@@ -55,7 +55,7 @@ impl TerminationCallbacks {
     }
 
     /// `add`: the callback runs before all those registered earlier.
-    pub(crate) fn add(&self, callback: Callback) -> Result<(), Throwable> {
+    pub(crate) fn add(&self, callback: Callback) -> Result<(), AlreadyTerminated> {
         let mut registered = self
             .registered
             .lock()
@@ -67,10 +67,7 @@ impl TerminationCallbacks {
             }
             None => {
                 drop(registered);
-                Err(Throwable::new(
-                    "java.util.concurrent.RejectedExecutionException",
-                    Some("ActorSystem already terminated."),
-                ))
+                Err(AlreadyTerminated)
             }
         }
     }
@@ -112,7 +109,7 @@ impl TerminationCallbacks {
             if let Err(payload) = catch_unwind(AssertUnwindSafe(callback)) {
                 // `andThen` hands it to `reportFailure` of the dispatcher
                 let class = "org.apache.pekko.dispatch.Dispatcher";
-                report_failure(&self.events, throwable_of(payload), class, class);
+                report_failure(&self.events, caught(payload), class, class);
             }
         }
         self.finish(outcome);
@@ -122,16 +119,14 @@ impl TerminationCallbacks {
         // `stopScheduler` is a termination callback too (`andThen`)
         match self.scheduler.close() {
             Ok(()) => {}
-            // `andThen` does not catch it, so the future fails, wrapped by Scala's `Promise.resolve`; nothing is reported
-            Err(cause) if cause.is_interruption() => {
-                let class = "java.util.concurrent.ExecutionException";
-                let boxed = Throwable::new(class, Some("Boxed Exception"));
-                outcome = Err(boxed.with_cause(cause));
+            // `andThen` does not catch it, so the future fails; nothing is reported
+            Err(CloseError::Stopped(cause)) => {
+                outcome = Err(TerminationError::scheduler_stopped(cause));
             }
-            // non-fatal: reported, and termination goes on. Fatal ones too until AC-SYS-015 (Pekko leaves them pending)
-            Err(cause) => {
+            // reported, and termination goes on
+            Err(timed_out @ CloseError::TimedOut(_)) => {
                 let class = "org.apache.pekko.dispatch.Dispatcher";
-                report_failure(&self.events, cause, class, class);
+                report_failure(&self.events, Failure::from(timed_out), class, class);
             }
         }
         self.dispatcher.shutdown_for_good();
@@ -143,6 +138,7 @@ impl TerminationCallbacks {
 mod tests {
     use super::*;
     use crate::actor::actor_ref::ActorRef;
+    use crate::actor::fault::Throwable;
     use crate::actor::guardian_failure_tests::record_errors;
     use crate::actor::system::ActorSystem;
     use crate::event::{Activity, ErrorEvent};

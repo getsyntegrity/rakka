@@ -11,7 +11,7 @@ use crate::actor::actor_ref::{ActorRef, InternalActorRef};
 use crate::actor::fault::Throwable;
 use crate::actor::pekko_names_tests::class_of;
 use crate::actor::system::{ActorSystem, Settings};
-use crate::actor::system::{BubbleWalker, Promise};
+use crate::actor::system::{BubbleWalker, Promise, TerminationError};
 use crate::dispatch::bounded_node_queue::NonBlockingBoundedMailbox;
 use crate::dispatch::mailboxes::Mailboxes;
 use crate::dispatch::message_queue::{MailboxType, MessageQueue, UnboundedMailbox};
@@ -109,7 +109,13 @@ fn stop_called_directly_after_the_failure_fails_the_public_future_with_the_cause
         .termination
         .wait(Duration::ZERO)
         .expect("completed by stop()");
-    assert_eq!(outcome.unwrap_err().message.as_deref(), Some("root"));
+    let error = outcome.unwrap_err();
+    assert!(
+        matches!(error, TerminationError::GuardianFailed(_)),
+        "{error}"
+    );
+    let cause = std::error::Error::source(&error).expect("the cause is its source");
+    assert!(cause.to_string().ends_with(": root"), "{cause}");
 }
 
 #[test]
