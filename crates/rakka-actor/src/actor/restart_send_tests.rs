@@ -6,7 +6,7 @@
 use crate::actor::actor_ref::ActorRef;
 use crate::actor::cell::ActorCell;
 use crate::actor::failure::Failure;
-use crate::actor::fault::{Throwable, throw};
+use crate::actor::pekko_names_tests::illegal_state;
 use crate::actor::pekko_names_tests::{class_of, published};
 use crate::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use crate::actor::system::{ActorSystem, Settings};
@@ -86,7 +86,7 @@ impl Actor for RsParent {
     }
     fn receive(&mut self, _ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         match msg.downcast_ref::<&str>() {
-            Some(&"boom") => throw(Throwable::illegal_state("boom")),
+            Some(&"boom") => return Err(illegal_state("boom")),
             Some(&"ping") => self.0.log.lock().unwrap().push("p:pong".into()),
             _ => {}
         }
@@ -169,7 +169,7 @@ fn restart_send_throws(thrower: Thrower) -> String {
     wait_until("the parent to answer", || logged("p:pong"));
     // published after everything the parent's turns published: once it arrives, nothing else is on its way
     system.event_stream().publish_error(ErrorEvent {
-        cause: Some(Throwable::illegal_state("marker").into()),
+        cause: Some(illegal_state("marker")),
         log_source: "marker".into(),
         log_class: "marker".into(),
         message: Some("marker".into()),
@@ -206,6 +206,11 @@ fn recorded(case: &str) -> &'static str {
 
 #[test]
 fn a_restart_send_the_executor_throws_from_is_reported_by_that_send_and_the_others_restart() {
-    let observed = restart_send_throws(Box::new(|| throw(Throwable::illegal_state("execute"))));
-    assert_eq!(observed, recorded("MBX-RS-01"));
+    let observed = restart_send_throws(Box::new(|| panic!("execute")));
+    // what the executor throws is a panic here, which Pekko names as the `RuntimeException` that stands for it (ADR-0002)
+    let expected = recorded("MBX-RS-01").replace(
+        "a|java.lang.IllegalStateException|RsChild|swallowing",
+        "a|java.lang.RuntimeException|RsChild|swallowing",
+    );
+    assert_eq!(observed, expected);
 }

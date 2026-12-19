@@ -13,7 +13,7 @@ mod driver;
 
 use crate::actor::actor_ref::ActorRef;
 use crate::actor::failure::{self, FailureKind};
-use crate::actor::fault::{Throwable, throw};
+use crate::actor::pekko_names_tests::{Named, named};
 use crate::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use crate::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use crate::dispatch::Terminated;
@@ -101,14 +101,23 @@ impl World {
     }
 }
 
+/// Where a failure cannot be returned (a constructor, a decider) it is a panic that says its id.
 fn throw_failure(id: usize) -> ! {
-    throw(Throwable::new(FAILURE, Some(&id.to_string())))
+    panic!("{id}")
+}
+
+/// Where a failure is returned.
+fn failure_of(id: usize) -> failure::Failure {
+    named(FAILURE, &id.to_string())
 }
 
 /// The id of a thrown `Failure`.
 fn failure_id(thrown: &failure::Failure) -> Option<usize> {
-    let thrown = thrown.downcast_ref::<Throwable>()?;
-    (thrown.class() == FAILURE).then(|| thrown.message().unwrap().parse().unwrap())
+    if let FailureKind::Panic { message: Some(id) } = thrown.kind() {
+        return id.parse().ok();
+    }
+    let thrown = thrown.downcast_ref::<Named>()?;
+    (thrown.class == FAILURE).then(|| thrown.message.as_deref().unwrap().parse().unwrap())
 }
 
 /// The spec's `unwrap`: the failure itself, or the one a constructor, `preStart` or `postRestart` threw.
@@ -206,7 +215,7 @@ impl Hierarchy {
     }
 
     /// The failing branch of `receive`.
-    fn fail(&self, id: usize) -> ! {
+    fn fail(&self, id: usize) -> failure::Failure {
         let failure = self.world.failure(id);
         self.flags.set(failure.directive);
         let copy = self.world.add(failure.copy(failure.depth));
@@ -214,7 +223,7 @@ impl Hierarchy {
         let state = states.get_mut(&self.path).unwrap();
         state.fail_constr = Some((failure.fail_constr, copy));
         drop(states);
-        throw_failure(id)
+        failure_of(id)
     }
 }
 
@@ -256,7 +265,7 @@ impl Actor for Hierarchy {
         }
         if take_throw(&failure.fail_pre) {
             self.world.hit("preRestart threw");
-            throw_failure(id);
+            return Err(failure_of(id));
         }
         Ok(())
     }
@@ -285,7 +294,7 @@ impl Actor for Hierarchy {
             && take_throw(&self.world.failure(id).fail_post)
         {
             self.world.hit("postRestart threw");
-            throw_failure(id);
+            return Err(failure_of(id));
         }
         Ok(())
     }
@@ -351,7 +360,7 @@ impl Actor for Hierarchy {
             return Ok(Handled::Yes);
         }
         if let Some(&id) = msg.downcast_ref::<usize>() {
-            self.fail(id);
+            return Err(self.fail(id));
         } else if msg.downcast_ref::<&str>() == Some(&"ping") {
             // as the spec: about 3 % of the pings take a millisecond
             let slow = self.world.random.lock().unwrap().below(103) >= 100;

@@ -4,7 +4,6 @@
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use crate::actor::cell::caught;
 use crate::actor::execution_context::report_failure;
 use crate::actor::failure::Failure;
 use crate::actor::scheduler::{CloseError, Scheduler};
@@ -109,7 +108,7 @@ impl TerminationCallbacks {
             if let Err(payload) = catch_unwind(AssertUnwindSafe(callback)) {
                 // `andThen` hands it to `reportFailure` of the dispatcher
                 let class = "org.apache.pekko.dispatch.Dispatcher";
-                report_failure(&self.events, caught(payload), class, class);
+                report_failure(&self.events, Failure::panicked(payload), class, class);
             }
         }
         self.finish(outcome);
@@ -138,7 +137,6 @@ impl TerminationCallbacks {
 mod tests {
     use super::*;
     use crate::actor::actor_ref::ActorRef;
-    use crate::actor::fault::Throwable;
     use crate::actor::guardian_failure_tests::record_errors;
     use crate::actor::system::ActorSystem;
     use crate::event::{Activity, ErrorEvent};
@@ -163,13 +161,13 @@ mod tests {
             move || ran.lock().unwrap().push(line)
         };
         system.register_on_termination(says(1)).unwrap();
-        let fails = || crate::actor::fault::throw(Throwable::illegal_state("callback failed"));
+        let fails = || panic!("callback failed");
         system.register_on_termination(fails).unwrap();
         system.register_on_termination(says(3)).unwrap();
         ended(&system);
         assert_eq!(*ran.lock().unwrap(), [3, 1]);
         let expected =
-            format!("{DISPATCHER}|{DISPATCHER}|java.lang.IllegalStateException|callback failed");
+            format!("{DISPATCHER}|{DISPATCHER}|java.lang.RuntimeException|callback failed");
         assert_eq!(*recorder.errors.lock().unwrap(), [expected]);
     }
 
@@ -182,7 +180,7 @@ mod tests {
         system
             .register_on_termination(move || {
                 let message = ErrorEvent {
-                    cause: Some(Throwable::illegal_state("scheduled").into()),
+                    cause: Some(crate::actor::pekko_names_tests::illegal_state("scheduled")),
                     log_source: "callback".to_owned(),
                     log_class: "callback".to_owned(),
                     message: None,

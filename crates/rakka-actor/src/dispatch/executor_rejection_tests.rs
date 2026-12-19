@@ -9,7 +9,7 @@
 use crate::actor::actor_ref::ActorRef;
 use crate::actor::cell::ActorCell;
 use crate::actor::failure::Failure;
-use crate::actor::fault::{Throwable, throw};
+use crate::actor::pekko_names_tests::illegal_state;
 use crate::actor::pekko_names_tests::{class_of, published};
 use crate::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use crate::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
@@ -546,7 +546,7 @@ fn an_attach_rejected_twice_under_the_user_guardian_terminates_the_system() {
 struct Boom;
 impl Actor for Boom {
     fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> Result<Handled, Failure> {
-        crate::actor::fault::throw(crate::actor::fault::Throwable::illegal_state("boom"));
+        Err(illegal_state("boom"))
     }
 }
 
@@ -720,16 +720,16 @@ struct Hooked {
     thrown: Arc<AtomicBool>,
 }
 impl Hooked {
-    fn arm_and_throw(&self, message: &str) {
+    fn armed_failure(&self, message: &str) -> Failure {
         self.executor.reject_next(2);
-        throw(Throwable::illegal_state(message));
+        illegal_state(message)
     }
 }
 impl Actor for Hooked {
     fn pre_start(&mut self, _ctx: &mut ActorContext) -> Result<(), Failure> {
         let fails = self.publication == Publication::ResumeIntoCreate;
         if fails && !self.thrown.swap(true, Ordering::SeqCst) {
-            self.arm_and_throw("init");
+            return Err(self.armed_failure("init"));
         }
         Ok(())
     }
@@ -740,25 +740,25 @@ impl Actor for Hooked {
         _: Option<&AnyMessage>,
     ) -> Result<(), Failure> {
         if self.publication == Publication::PreRestart {
-            self.arm_and_throw("hook");
+            return Err(self.armed_failure("hook"));
         }
         Ok(())
     }
     fn post_restart(&mut self, _: &mut ActorContext, _: &Failure) -> Result<(), Failure> {
         let fails = self.publication == Publication::ResumeIntoRestart;
         if fails && !self.thrown.swap(true, Ordering::SeqCst) {
-            throw(Throwable::illegal_state("post"));
+            return Err(illegal_state("post"));
         }
         Ok(())
     }
     fn post_stop(&mut self, _: &mut ActorContext) -> Result<(), Failure> {
         if self.publication == Publication::PostStop {
-            self.arm_and_throw("stop");
+            return Err(self.armed_failure("stop"));
         }
         Ok(())
     }
     fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> Result<Handled, Failure> {
-        throw(Throwable::illegal_state("boom"));
+        Err(illegal_state("boom"))
     }
 }
 

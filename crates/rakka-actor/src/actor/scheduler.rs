@@ -17,7 +17,7 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use crate::actor::actor_ref::ActorRef;
-use crate::actor::cell::{caught, drop_guarded};
+use crate::actor::cell::drop_guarded;
 use crate::actor::errors::{ActorError, ErrorClass};
 use crate::actor::failure::Failure;
 use crate::actor::props::AnyMessage;
@@ -206,7 +206,7 @@ fn execute(dispatcher: &Dispatcher, job: Job) {
             match catch_unwind(AssertUnwindSafe(task.run)) {
                 Ok(ControlFlow::Continue(())) => {}
                 Ok(ControlFlow::Break(cause)) => (task.report_failure)(cause),
-                Err(panic) => (task.report_failure)(caught(panic)),
+                Err(panic) => (task.report_failure)(Failure::panicked(panic)),
             }
             return;
         }
@@ -328,7 +328,7 @@ impl Scheduler {
                     run_timer(&mut wheel, &timer_queue, &timer_dispatcher, &hooks)
                 }));
                 if let Err(panic) = ran {
-                    let cause = caught(panic);
+                    let cause = Failure::panicked(panic);
                     let published = catch_unwind(AssertUnwindSafe(|| {
                         publish_timer_failure(&log, source, cause)
                     }));
@@ -550,7 +550,7 @@ impl Scheduler {
                     pending.for_each(drop_guarded);
                     return Err(CloseError::Stopped(cause));
                 }
-                Err(panic) => caught(panic),
+                Err(panic) => Failure::panicked(panic),
             };
             tracing::error!(error = %cause, "exception while executing timer task");
             self.events.publish_error(ErrorEvent {

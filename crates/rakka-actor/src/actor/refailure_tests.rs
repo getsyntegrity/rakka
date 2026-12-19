@@ -6,7 +6,7 @@ use crate::actor::actor_ref::ActorRef;
 use crate::actor::async_creation_tests::wait_until;
 use crate::actor::cell::FailedInfo;
 use crate::actor::failure::Failure;
-use crate::actor::fault::{Throwable, throw};
+use crate::actor::pekko_names_tests::illegal_state;
 use crate::actor::props::Handled;
 use crate::actor::props::{Actor, ActorContext, AnyMessage, Props};
 use crate::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
@@ -57,7 +57,7 @@ impl Actor for Node {
     }
     fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let text = msg.downcast_ref::<&str>().unwrap();
-        throw(Throwable::illegal_state(text));
+        Err(illegal_state(text))
     }
 }
 
@@ -98,7 +98,7 @@ fn a_failed_actor_that_fails_again_is_suspended_with_its_children_and_reported_a
     assert!(child.is_failed());
     child.tell("second", None);
     wait_suspended(&[(&child, 1), (&leaf, 1)]);
-    let cause = Throwable::illegal_state("recreate").into();
+    let cause = illegal_state("recreate");
     child.0.send_system(SystemMessage::Recreate { cause });
     let restarted = || records.restarted_with.lock().unwrap().clone();
     wait_until("restart", || !restarted().is_empty());

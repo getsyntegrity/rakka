@@ -8,8 +8,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use crate::actor::actor_ref::{ActorRef, InternalActorRef};
-use crate::actor::fault::Throwable;
-use crate::actor::pekko_names_tests::class_of;
+use crate::actor::pekko_names_tests::{class_of, named};
 use crate::actor::system::{ActorSystem, Settings};
 use crate::actor::system::{BubbleWalker, Promise, TerminationError};
 use crate::dispatch::bounded_node_queue::NonBlockingBoundedMailbox;
@@ -90,11 +89,10 @@ fn walker_with_a_root() -> (Arc<BubbleWalker>, ActorRef) {
 fn the_root_failed(root: &ActorRef) -> SystemMessage {
     SystemMessage::Failed {
         child: root.clone(),
-        cause: Throwable::new(
+        cause: named(
             "org.apache.pekko.actor.ActorInitializationException",
-            Some("root"),
-        )
-        .into(),
+            "root",
+        ),
     }
 }
 

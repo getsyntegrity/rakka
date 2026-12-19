@@ -10,7 +10,7 @@ use super::async_creation_tests::{Fixture, Log, RunsOnDemand, joined, recorded};
 use crate::actor::actor_ref::ActorRef;
 use crate::actor::cell::ActorCell;
 use crate::actor::failure::Failure;
-use crate::actor::fault::Throwable;
+use crate::actor::pekko_names_tests::illegal_state;
 use crate::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use crate::actor::repointable::RepointableActorRef;
 use crate::dispatch::dispatcher::{Executor, Rejected};
@@ -240,7 +240,7 @@ impl Actor for Restartable {
         }
         ctx.self_ref().send_system(SystemMessage::Suspend);
         ctx.self_ref().send_system(SystemMessage::Recreate {
-            cause: Throwable::illegal_state("restart").into(),
+            cause: illegal_state("restart"),
         });
         let log = self.log.clone();
         let created = ctx
@@ -551,7 +551,7 @@ impl Actor for HoldsAChild {
             EndsItself::ByRestarting => {
                 ctx.self_ref().send_system(SystemMessage::Suspend);
                 ctx.self_ref().send_system(SystemMessage::Recreate {
-                    cause: Throwable::illegal_state("restart").into(),
+                    cause: illegal_state("restart"),
                 });
             }
         }

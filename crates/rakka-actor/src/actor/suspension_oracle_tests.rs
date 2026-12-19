@@ -6,8 +6,8 @@
 use crate::actor::actor_ref::ActorRef;
 use crate::actor::async_creation_tests::{Log, joined, recorded, wait_until};
 use crate::actor::failure::Failure;
-use crate::actor::fault::{Throwable, throw};
-use crate::actor::pekko_names_tests::{class_of, old};
+use crate::actor::pekko_names_tests::illegal_state;
+use crate::actor::pekko_names_tests::{class_of, message_of};
 use crate::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use crate::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use crate::actor::system::ActorSystem;
@@ -155,7 +155,7 @@ impl Actor for Holder {
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let shared = self.0.clone();
         OneForOneStrategy::new(-1, move |cause: &Failure| {
-            let text = old(Some(cause)).message().unwrap().to_owned();
+            let text = message_of(cause).unwrap();
             shared.log.lock().unwrap().push(format!("decide:{text}"));
             let permits = shared.permits.lock().unwrap();
             let _ = permits.recv_timeout(Duration::from_secs(10));
@@ -181,14 +181,14 @@ impl Actor for Fragile {
     }
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         if self.0.fail_next.swap(false, SeqCst) {
-            throw(Throwable::illegal_state("strategy"));
+            panic!("strategy");
         }
         SupervisorStrategy::default()
     }
     fn receive(&mut self, _: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let text = *msg.downcast_ref::<&str>().unwrap();
         if text == "boom" {
-            throw(Throwable::illegal_state("boom"));
+            return Err(illegal_state("boom"));
         }
         self.0.log.lock().unwrap().push(format!("r:{text}"));
         Ok(Handled::Yes)
@@ -311,7 +311,12 @@ fn a_failed_actor_that_fails_again_counts_again_recursively() {
         "afterFirstFailure: {first} | afterSecondFailure: {second} | afterOneResume: {half} \
          | afterTwoResumes: {done} log=[{log}] errors=[{errors}]"
     );
-    assert_eq!(observed, recorded("MBX-SU-01"));
+    // the strategy of the oracle throws an `IllegalStateException`; here it panics, which Pekko names as a `RuntimeException`
+    let expected = recorded("MBX-SU-01").replace(
+        "java.lang.IllegalStateException|handleChildTerminated failed",
+        "java.lang.RuntimeException|handleChildTerminated failed",
+    );
+    assert_eq!(observed, expected);
 }
 
 #[test]
@@ -340,5 +345,10 @@ fn a_failure_inside_a_suspension_by_another_counts_again_recursively() {
         "suspended: {suspended} | afterFailure: {failed} | afterSupervisorResume: {half} \
          | afterResume: {done} log=[{log}] errors=[{errors}]"
     );
-    assert_eq!(observed, recorded("MBX-SU-02"));
+    // the strategy of the oracle throws an `IllegalStateException`; here it panics, which Pekko names as a `RuntimeException`
+    let expected = recorded("MBX-SU-02").replace(
+        "java.lang.IllegalStateException|handleChildTerminated failed",
+        "java.lang.RuntimeException|handleChildTerminated failed",
+    );
+    assert_eq!(observed, expected);
 }

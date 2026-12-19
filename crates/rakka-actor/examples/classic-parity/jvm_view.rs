@@ -7,7 +7,6 @@ use std::fmt;
 use rakka_actor::actor::failure::{
     Failure, FailureKind, InitializationPhase, MessageType, RuntimeError,
 };
-use rakka_actor::actor::fault::Throwable;
 use rakka_actor::actor::props::{ActorIdentity, Kill, ReceiveTimeout};
 use rakka_actor::actor::supervision::Directive;
 use rakka_actor::actor::{
@@ -249,14 +248,6 @@ impl Jvm {
             let error = Thrown::new("java.lang.AssertionError", Some(text));
             Jvm::from(&error.with_superclasses(["java.lang.Error"]))
         };
-        if let Some(old) = failure.downcast_ref::<Throwable>() {
-            // what B5 has not migrated yet: there a panic is a `RuntimeException`
-            let panicked = old.message().and_then(Thrown::of_text);
-            return panicked.map_or_else(
-                || Jvm::new(old.class(), old.message()),
-                |thrown| Jvm::from(&thrown),
-            );
-        }
         if failure.downcast_ref::<RejectedExecution>().is_some() {
             return Jvm::new("java.util.concurrent.RejectedExecutionException", None);
         }
@@ -479,7 +470,7 @@ pub fn cause_text(text: &str) -> String {
 }
 
 /// `SupervisorStrategy.defaultDecider` for a scenario whose user declares a subclass of what the runtime raises. A Rust error cannot extend
-/// `FailureKind`, so the native default restarts the actor: `cl-init-subtype-stops` and `cl-init-subtype-cause` (open question to the Owner).
+/// `FailureKind`, so the native default restarts the actor: `cl-init-subtype-stops` and `cl-init-subtype-cause` (Q-SUP-22, approved).
 pub fn default_decider(failure: &Failure) -> Directive {
     let declared = failure.downcast_ref::<Thrown>().is_some_and(|thrown| {
         [

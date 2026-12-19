@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use crate::actor::ActorPath;
 use crate::actor::actor_ref::{ActorRef, InternalActorRef};
 use crate::actor::failure::Failure;
-use crate::actor::fault::{Throwable, throw};
+use crate::actor::pekko_names_tests::named;
 use crate::actor::pekko_names_tests::{class_of, published};
 use crate::actor::props::Handled;
 use crate::actor::props::{Actor, ActorContext, AnyMessage, Kill, Props};
@@ -166,7 +166,7 @@ struct Dies;
 
 impl Actor for Dies {
     fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
-        throw(Throwable::new("java.lang.Exception", Some("hello")))
+        Err(named("java.lang.Exception", "hello"))
     }
 }
 
@@ -179,7 +179,7 @@ impl Actor for CountsRestarts {
         Ok(())
     }
     fn receive(&mut self, _: &mut ActorContext, _: &AnyMessage) -> Result<Handled, Failure> {
-        throw(Throwable::new("java.lang.Exception", Some("hello")))
+        Err(named("java.lang.Exception", "hello"))
     }
 }
 
@@ -276,7 +276,7 @@ fn a_restarted_user_or_system_guardian_keeps_its_children() {
         });
         guardian.self_ref().send_system(SystemMessage::Suspend);
         guardian.self_ref().send_system(SystemMessage::Recreate {
-            cause: Throwable::illegal_state("restart").into(),
+            cause: crate::actor::pekko_names_tests::illegal_state("restart"),
         });
         wait_until("the child to be restarted or stopped", || {
             seen.restarted.load(Ordering::SeqCst) == 1 || child.is_terminated()

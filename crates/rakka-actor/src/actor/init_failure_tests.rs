@@ -14,7 +14,7 @@ use crate::actor::async_creation_tests::{
 };
 use crate::actor::cell::ActorCell;
 use crate::actor::failure::Failure;
-use crate::actor::fault::{Throwable, throw};
+use crate::actor::pekko_names_tests::illegal_state;
 use crate::actor::pekko_names_tests::{class_of, published, text_of};
 use crate::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use crate::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
@@ -35,7 +35,7 @@ fn cell_that_cannot_be_made(
     _path: ActorPath,
     _outer: &ActorRef,
 ) -> Result<Arc<ActorCell>, Failure> {
-    Err(Throwable::illegal_state("mailbox boom").into())
+    Err(illegal_state("mailbox boom"))
 }
 
 /// The oracle's `Worker`: counts its `preStart`s and logs `r:<text>` for the strings it receives.
@@ -404,7 +404,7 @@ impl Actor for Rebuilder {
             .expect("the previous `k` is gone before the actor is created again");
         self.log.lock().unwrap().push(format!("preStart:{attempt}"));
         if attempt == 1 {
-            throw(Throwable::illegal_state("first start fails"));
+            return Err(illegal_state("first start fails"));
         }
         Ok(())
     }

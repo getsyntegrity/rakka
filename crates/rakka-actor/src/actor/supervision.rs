@@ -353,8 +353,7 @@ fn window_millis(within: Duration) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::actor::cell::thrown;
-    use crate::actor::fault::Throwable;
+    use crate::actor::pekko_names_tests::{illegal_state, named};
 
     fn grants(max: i32, requests: usize) -> Vec<bool> {
         let mut count = RestartCount::default();
@@ -396,19 +395,7 @@ mod tests {
         }
     }
 
-    #[test]
-    fn the_default_decider_escalates_what_is_not_an_exception() {
-        for class in ["java.lang.Error", "java.lang.Throwable"] {
-            let cause = Throwable::new(class, Some("boom"));
-            assert_eq!(
-                default_decider(&thrown(cause)),
-                Directive::Escalate,
-                "{class}"
-            );
-        }
-    }
-
-    /// Q-X-60 and Q-SUP-20: the kinds without an old value behind them.
+    /// Q-X-60 and Q-SUP-20: the kinds of a failure.
     #[test]
     fn the_default_deciders_decide_by_kind() {
         let panic = || Failure::panicked(Box::new("boom"));
@@ -435,20 +422,16 @@ mod tests {
     /// No oracle harness is involved: the recordings `cl-init-subtype-*` are replayed with the decider of their scenario.
     #[test]
     fn the_default_decider_restarts_a_user_error_whatever_it_declares_to_extend() {
-        let of = |class: &str, superclass: &str| {
-            Throwable::new(class, None).with_superclasses([superclass])
-        };
-        let actor = |name: &str| format!("org.apache.pekko.actor.{name}");
-        for cause in [
-            of("a.Init", &actor("ActorInitializationException")),
-            of("a.Kill", &actor("ActorKilledException")),
-            of("a.Pact", &actor("DeathPactException")),
-            Throwable::new("a.Unknown", None),
-            of("a.Checked", "java.lang.Exception"),
+        // a user error that is named like what the runtime raises is still a user error
+        for class in [
+            "org.apache.pekko.actor.ActorInitializationException",
+            "org.apache.pekko.actor.ActorKilledException",
+            "org.apache.pekko.actor.DeathPactException",
+            "a.Unknown",
+            "java.lang.Exception",
         ] {
-            let class = cause.class().to_owned();
             assert_eq!(
-                default_decider(&thrown(cause)),
+                default_decider(&named(class, "boom")),
                 Directive::Restart,
                 "{class}"
             );
@@ -461,16 +444,10 @@ mod tests {
         let s = OneForOneStrategy::stopping_strategy();
         assert_eq!(s.max_nr_of_retries, -1);
         assert!(s.logging_enabled);
+        assert_eq!((s.decider)(&illegal_state("x")), Directive::Stop);
+        assert_eq!((s.decider)(&named("a.Unknown", "x")), Directive::Stop);
         assert_eq!(
-            (s.decider)(&thrown(Throwable::illegal_state("x"))),
-            Directive::Stop
-        );
-        assert_eq!(
-            (s.decider)(&thrown(Throwable::new("a.Unknown", None))),
-            Directive::Stop
-        );
-        assert_eq!(
-            (s.decider)(&thrown(Throwable::new("java.lang.Error", None))),
+            (s.decider)(&Failure::unrecoverable(fmt::Error)),
             Directive::Escalate
         );
     }
@@ -479,7 +456,7 @@ mod tests {
     #[test]
     fn the_two_configurators_of_pekko_create_its_two_strategies() {
         let strategies = SupervisorStrategies::default();
-        let error = thrown(Throwable::illegal_state("x"));
+        let error = illegal_state("x");
         for (name, expected) in [
             (SupervisorStrategies::DEFAULT, Directive::Restart),
             (SupervisorStrategies::STOPPING, Directive::Stop),
@@ -645,10 +622,7 @@ mod tests {
     fn the_default_strategy_is_unlimited_and_decides_by_class() {
         let s = OneForOneStrategy::default();
         assert_eq!(s.max_nr_of_retries, -1);
-        assert_eq!(
-            (s.decider)(&thrown(Throwable::illegal_state("x"))),
-            Directive::Restart
-        );
+        assert_eq!((s.decider)(&illegal_state("x")), Directive::Restart);
         assert_eq!(default_decider(&Failure::killed()), Directive::Stop);
     }
 }

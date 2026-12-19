@@ -5,8 +5,8 @@
 use crate::actor::actor_ref::ActorRef;
 use crate::actor::async_creation_tests::wait_until;
 use crate::actor::failure::Failure;
-use crate::actor::fault::{Throwable, throw};
-use crate::actor::pekko_names_tests::old;
+use crate::actor::pekko_names_tests::named;
+use crate::actor::pekko_names_tests::named_error;
 use crate::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use crate::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use crate::actor::system::ActorSystem;
@@ -33,7 +33,7 @@ impl Actor for Resumer {
                 let child = ctx.actor_of(Props::new(|| Resumer)).unwrap();
                 ctx.sender().tell(child, None);
             }
-            Some(&"fail") => throw(Throwable::new("java.lang.Exception", Some("expected"))),
+            Some(&"fail") => return Err(named("java.lang.Exception", "expected")),
             Some(&"ping") => ctx.sender().tell("pong", None),
             _ => return Ok(Handled::No),
         }
@@ -125,7 +125,7 @@ fn suspend_children_while_failing() {
     test_actor.expect_pong();
     let expected = |event: AnyMessage| {
         let warning = event.downcast_ref::<WarningEvent>().unwrap();
-        old(warning.cause.as_ref()).message() == Some("expected")
+        named_error(warning.cause.as_ref()).message.as_deref() == Some("expected")
     };
     assert!(expected(
         warnings.recv_timeout(Duration::from_secs(3)).unwrap()

@@ -5,7 +5,7 @@
 use super::async_creation_tests::{Fixture, wait_until};
 use crate::actor::actor_ref::ActorRef;
 use crate::actor::failure::Failure;
-use crate::actor::fault::{Throwable, throw};
+use crate::actor::pekko_names_tests::illegal_state;
 use crate::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use crate::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use crate::actor::system::ActorSystem;
@@ -140,7 +140,7 @@ struct Failing;
 
 impl Actor for Failing {
     fn receive(&mut self, _ctx: &mut ActorContext, _msg: &AnyMessage) -> Result<Handled, Failure> {
-        throw(Throwable::illegal_state("failing on purpose"))
+        Err(illegal_state("failing on purpose"))
     }
 }
 

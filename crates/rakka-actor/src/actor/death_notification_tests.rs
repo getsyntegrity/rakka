@@ -50,7 +50,7 @@ impl InternalActorRef for Watcher {
             let sent = (actor, existence_confirmed, address_terminated);
             self.notified.lock().unwrap().push(sent);
             if self.throws.load(Ordering::SeqCst) {
-                throw(Throwable::illegal_state("send"));
+                panic!("send");
             }
         }
     }

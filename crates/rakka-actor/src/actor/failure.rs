@@ -223,6 +223,8 @@ pub enum RuntimeError {
     RestartNotSuspended { status: u32 },
     /// An actor is created again only for a failure of its own.
     CreationForAnotherFailure,
+    /// A dispatcher found fewer than zero inhabitants: an actor was unregistered that never was registered.
+    DispatcherCorrupted,
 }
 
 impl fmt::Display for RuntimeError {
@@ -241,6 +243,9 @@ impl fmt::Display for RuntimeError {
             Self::CreationForAnotherFailure => {
                 f.write_str("an actor is created again only for a failure of its own")
             }
+            Self::DispatcherCorrupted => f.write_str(
+                "ACTOR SYSTEM CORRUPTED!!! A dispatcher can't have less than 0 inhabitants!",
+            ),
         }
     }
 }

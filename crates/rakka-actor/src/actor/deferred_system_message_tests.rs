@@ -8,7 +8,7 @@ use super::*;
 use crate::actor::async_creation_tests::{Fixture, Log, joined};
 use crate::actor::children::{Children, SuspendReason};
 use crate::actor::failure::Failure;
-use crate::actor::pekko_names_tests::old;
+use crate::actor::pekko_names_tests::{illegal_state, named_error};
 use crate::actor::props::Handled;
 use crate::actor::supervision::{Directive, OneForOneStrategy, SupervisorStrategy};
 use std::collections::BTreeMap;
@@ -22,7 +22,7 @@ impl Actor for Parent {
     fn supervisor_strategy(&self) -> SupervisorStrategy {
         let log = self.0.clone();
         OneForOneStrategy::new(-1, move |cause: &Failure| {
-            let message = old(Some(cause)).message().unwrap_or_default();
+            let message = named_error(Some(cause)).message.clone().unwrap_or_default();
             log.lock().unwrap().push(format!("decides {message}"));
             Directive::Resume
         })
@@ -76,7 +76,7 @@ impl Waiting {
         for _ in 0..suspensions {
             parent.send_system(SystemMessage::Suspend);
         }
-        let cause = Throwable::illegal_state("restart").into();
+        let cause = illegal_state("restart");
         parent.send_system(SystemMessage::Recreate { cause });
         let waiting = Waiting {
             fixture,
@@ -96,7 +96,7 @@ impl Waiting {
     fn failed(&self, child: usize, message: &str) {
         self.parent.send_system(SystemMessage::Failed {
             child: self.children[child].clone(),
-            cause: Throwable::illegal_state(message).into(),
+            cause: illegal_state(message),
         });
     }
 }
