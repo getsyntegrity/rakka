@@ -12,7 +12,7 @@ What exists today:
 
 - **Implemented:** `AC-PATH`; the core of `AC-UTIL`; HOCON, settings, `Deploy`/`Deployer`, provider selection and `ActorSystemSetup` (`AC-CFG`, partial); and a pilot Classic runtime: a local `ActorSystem` with guardians, cells, children, `tell`/sender/dead letters, supervision (`OneForOne`/`AllForOne`; Resume, Restart, Stop, Escalate), DeathWatch, `Identify`/`ActorIdentity` (no `ActorSelection`) and a single-thread-pool dispatcher. That runtime is not yet integrated with `Config` (it uses its own `Settings`) and lacks special mailboxes, `become`, `ActorSelection`, a complete scheduler and a complete `Props`. Which rows are validated against Pekko and which are not: [`docs/evidence/slices/p01-reconciliacion-piloto-classic.md`](docs/evidence/slices/p01-reconciliacion-piloto-classic.md).
 - **Documented, not implemented:** the migration inventory of 785 rows (525 Classic, 260 Typed), of which 785 `extracted` and 0 `listed`, its contracts and the decision register. `extracted` means the contract was read and its assertions cited, nothing more. Rows were reviewed against Pekko 1.7.1 and re-anchored to 2.0.0 (547 rows are marked "review against 2.0.0", see [`docs/inventory/pekko-2.0.0-reanchor.md`](docs/inventory/pekko-2.0.0-reanchor.md)).
-- **Decisions:** [`docs/decisions.md`](docs/decisions.md) (404 decisions: 0 blocking, 207 proposed, 135 accepted, 58 accepted with changes, 4 rejected).
+- **Decisions:** [`docs/decisions.md`](docs/decisions.md) (410 decisions: 0 blocking, 207 proposed, 141 accepted, 58 accepted with changes, 4 rejected).
 
 Everything under "Target capabilities" below is **planned** unless the list above says otherwise.
 
@@ -63,9 +63,9 @@ These describe intent, not shipped features.
 
 Approved milestones, from [`docs/platform-ready.md`](docs/platform-ready.md). A milestone closes only when its rows are `done` with no open `Q:`, recorded oracle cases show no unapproved divergence, coverage meets the threshold, the external PR gate approves the integration SHA and an independent review is recorded.
 
-- **M0 Certified Baseline.** An Owner-chosen SHA of the integration branch, certified with the external PR gate.
+- **M0 Certified Baseline.** An Owner-chosen SHA of the integration branch, certified with the external PR gate. Designated: `cf7c621e` (Q-X-72).
 - **M0.1 Strategic Architecture & Planning.** STR-001 to STR-006, each opened with Owner authorization.
-- **M1 Syntegrity Development Ready.** The transitive closure of the capabilities Syntegrity uses to develop, with Typed as the main API over the Classic kernel.
+- **M1 Syntegrity Platform Ready.** A distributed application runtime that can sustain Syntegrity Platform, with Typed mandatory as the main API over the Classic kernel (Q-X-71). Scope and acceptance criteria are not yet ratified.
 - **M2 Syntegrity Production Ready.** The production closure for Syntegrity; distribution only if that requirement demands it.
 - **M3 Pekko Migration Complete.** Every Apache Pekko 2.0.0 module inventoried; adaptations, substitutions and exclusions need evidence and Owner authorization.
 - **M4 Rakka Distributed Execution Platform.** Durable execution, workflows, agents, workers, a server and operational tooling. M3 and M4 are not necessarily sequential.

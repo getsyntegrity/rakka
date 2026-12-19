@@ -2,7 +2,7 @@
 
 Registro documental de PR-01 (2026-12-15). Base certificada: `319ed2c1c610a4a2b6241dc0cb90a5f8fd02a35b`. Paquete de planificación (fuera del repositorio): `rakka-pending-2026-12-15/platform-ready/` (`ROADMAP.md` revisión 1, `decisions.tsv`, `slices.tsv`, `contract-matrix.tsv`; sumas SHA-256 en `SHA256SUMS`, verificadas). Fuente de las ratificaciones: instrucción del Owner de PR-01, 2026-12-15. Este archivo no sustituye a `docs/decisions/owner-decisions.tsv` (sólo lo edita el Owner) ni a `docs/decisions.md` (generado).
 
-> **Sustitución parcial (STR-001 S0, 2026-12-16).** El Owner ratificó Q-X-35 a Q-X-45. Sustituyen D-PR-1, D-PR-3 y la tabla de hitos; modifican D-PR-6, y D-PR-4 y D-PR-15 se leen con los nuevos hitos. El texto de abajo se conserva literal como historial; lo vigente y la correspondencia están en la sección [Sustitución (STR-001, 2026-12-16)](#sustitución-str-001-2026-12-16).
+> **Sustitución parcial (STR-001 S0, 2026-12-16).** El Owner ratificó Q-X-35 a Q-X-45. Sustituyen D-PR-1, D-PR-3 y la tabla de hitos; modifican D-PR-6, y D-PR-4 y D-PR-15 se leen con los nuevos hitos. El texto de abajo se conserva literal como historial; lo vigente y la correspondencia están en la sección [Sustitución (STR-001, 2026-12-16)](#sustitución-str-001-2026-12-16). La ratificación RAT-01 (2026-12-19) redefine M1 y designa la línea base de M0: ver [Ratificación RAT-01](#ratificación-rat-01-2026-12-19).
 
 ## Decisiones ratificadas
 
@@ -67,9 +67,9 @@ Q-X-8, Q-X-11 y Q-X-12 no cambian. Q-X-10 queda ampliada por Q-X-38; Q-X-13 qued
 
 | Hito | Entrega |
 |---|---|
-| M0 Certified Baseline | Un SHA de `feat/pekko-rust-pilot-migration` elegido por el Owner, certificado con el gate PR externo y con la evidencia local conciliada. Se reutilizan certificaciones existentes del SHA y árbol exactos que satisfagan la política vigente; no se repiten, y la coincidencia de árbol sola no reutiliza la certificación de otro SHA (Q-X-41). |
+| M0 Certified Baseline | Un SHA de `feat/pekko-rust-pilot-migration` elegido por el Owner (designado: `cf7c621e`, Q-X-72), certificado con el gate PR externo y con la evidencia local conciliada. Se reutilizan certificaciones existentes del SHA y árbol exactos que satisfagan la política vigente; no se repiten, y la coincidencia de árbol sola no reutiliza la certificación de otro SHA (Q-X-41). |
 | M0.1 Strategic Architecture & Planning | STR-001 a STR-006 (Q-X-42). Cada STR se abre con autorización del Owner. |
-| M1 Syntegrity Development Ready | El cierre transitivo C(R) de las capacidades que Syntegrity usa para desarrollar, con Typed como API principal sobre el kernel Classic (Q-X-8, Q-X-37). |
+| M1 Syntegrity Platform Ready | Runtime de aplicaciones distribuido capaz de sostener Syntegrity Platform, con Typed obligatorio como API principal sobre el kernel Classic (Q-X-8, Q-X-37, Q-X-71). Alcance, cierre de dependencias y criterios: pendientes de AUD-02 a AUD-05. Sustituye a «Syntegrity Development Ready» (Q-X-36). |
 | M2 Syntegrity Production Ready | El cierre de producción de Syntegrity; la distribución sólo si ese requisito la exige (Q-X-39). |
 | M3 Pekko Migration Complete | Todos los módulos de Apache Pekko 2.0.0, cada uno inventariado; adaptaciones, sustituciones y exclusiones con evidencia y autorización del Owner (Q-X-38). |
 | M4 Rakka Distributed Execution Platform | Ejecución durable, workflows, agentes, workers, servidor y herramientas operativas. M3 y M4 no son necesariamente secuenciales. |
@@ -93,3 +93,29 @@ Los identificadores de la tabla "Hitos" de arriba se citan desde ahora como PR-M
 | TYPED | M1 (Typed es obligatorio en M1, Q-X-37); lo que quede fuera de C(R), M3 |
 
 Las notas del inventario que citan D-PR-4 (AC-SCH-009) o D-PR-13 (AC-MBX-016) siguen siendo correctas y se leen con esta tabla.
+
+## Ratificación RAT-01 (2026-12-19)
+
+El Owner ratificó Q-X-71 a Q-X-76 tras AUD-01R (texto literal en `docs/owner-batch-02.md`, sección RAT-01). Las secciones anteriores no se editan, salvo la tabla de hitos vigentes (M0 y M1). El Owner registró las seis decisiones como `accepted` en `owner-decisions.tsv` el 2026-12-19.
+
+### M1 (Q-X-71)
+
+- **Antes (Q-X-36):** «M1 Syntegrity Development Ready»: cierre transitivo C(R) de lo que Syntegrity usa para desarrollar; la distribución sólo en M2 y sólo si la producción la exige (Q-X-39).
+- **Ahora:** «M1 Syntegrity Platform Ready», que incluye un runtime de aplicaciones distribuido. Sustituye únicamente la definición de M1 de Q-X-36 y la cláusula de Q-X-39 que dejaba la distribución fuera de M1.
+- **Se conserva:** Pekko First, Apache Pekko 2.0.0 como referencia de comportamiento, implementación nativa en Rust, Typed obligatorio (Q-X-37), migración completa como objetivo de largo plazo (Q-X-38) y la autorización del Owner para toda divergencia.
+- **No ratificado:** el cierre exacto de dependencias, los límites de módulo, la secuencia, los hitos intermedios y los criterios de aceptación. Los determinan AUD-02, AUD-02R, AUD-03, AUD-04 y AUD-05. Ningún módulo distribuido de Pekko pasa a ser obligatorio por esta decisión.
+- **Conciliación pendiente (no se redefine M2, M3 ni M4):** la cláusula de distribución de M2, la fila SCALE y las de PR-M3 a PR-M5 de la correspondencia histórica, y el solapamiento entre M1, M3 y M4.
+- **Siguen abiertas, sin inferir aprobación:** D-PR-5, D-PR-7, D-PR-9, D-PR-10, Q-X-57 y ADX-001. D-PR-11 (incluido DurableState) sigue vigente sin cambios.
+
+### M0 Certified Baseline (Q-X-72)
+
+- **Designado:** `cf7c621ef3778d8b95c873fc78fa0736fd1c054f`, árbol `19000202a1aebd92b0f6e18da3f5de467b658281`, rama `slice/str-003-native-failure`, ancestro de la rama de integración.
+- **SHA auditado (distinto):** `6c8d93bdaa378b96ef2c5eeac9de14d762d8a888`, merge de #766. Tiene el mismo árbol, pero no tiene gate propio y no hereda la certificación (Q-X-41).
+- **Evidencia verificada contra los registros primarios:** gate externo APPROVED, 9/9, 441 s (`state.json` sha256 `92b0bf4a…`); 1561 tests pasados, 0 fallidos, 2 ignorados; replay 3828/3828 aplicables, 3 no aplicables, 8 diferencias aprobadas, 0 divergencias; cobertura de líneas 98,05 %; campaña incremental de mutantes 4/4 detectados, PASS (no certifica toda la refactorización STR-003); revisión independiente APPROVED (0 bloqueantes, 0 mayores, 8 menores).
+- **No declarado:** el cumplimiento de otros criterios de M0 sin evidencia.
+
+### Gobierno del backlog (Q-X-73)
+
+- **Fuente de verdad técnica:** inventarios de contratos, especificaciones de comportamiento, registros de decisiones (arquitectura y Owner), matrices de paridad, evidencia de oráculo, de certificación y de revisión independiente.
+- **Gestión operativa (GitHub):** hitos, troncales, épicas, issues, relaciones padre-hijo, dependencias, PR y avance.
+- Un PR mergeado o un issue cerrado no completan un contrato; la cobertura no mide completitud funcional. La conciliación del backlog es de STR-006, tras la investigación y la planificación.
