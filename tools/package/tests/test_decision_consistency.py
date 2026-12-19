@@ -283,7 +283,7 @@ class DecisionConsistencyInPackageCheck(PackageSandbox):
 
     def test_package_check_reports_known_violations_and_fails_on_a_new_one(self):
         output = self.run_check()
-        self.assertIn("decision_consistency known=11", output)
+        self.assertIn("decision_consistency known=10", output)
         self.assertIn("temporary exception, not an approved decision", output)
         self.assertNotIn("FAIL decision-consistency", output)
         register = self.read("docs/decisions/register.tsv").split("\n")
