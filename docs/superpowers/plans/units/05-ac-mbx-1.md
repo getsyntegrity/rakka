@@ -20,7 +20,7 @@ Filas ya `done` en esta unidad (no se reabren): AC-MBX-005, AC-MBX-019.
 Decisiones:
 
 - Bloqueantes: ninguna.
-- Propuestas aún sin decisión del Owner: `Q-CFG-31`, `Q-DSP-2`, `Q-DSP-5`, `Q-DSP-9`, `Q-EVT-9`, `Q-MBX-1`, `Q-MBX-11`, `Q-MBX-17`, `Q-MBX-18`, `Q-MBX-19`, `Q-MBX-2`, `Q-MBX-20`, `Q-MBX-3`, `Q-MBX-4`, `Q-MBX-7`.
+- Propuestas aún sin decisión del Owner: `Q-CFG-31`, `Q-DSP-2`, `Q-DSP-5`, `Q-DSP-9`, `Q-EVT-9`, `Q-MBX-1`, `Q-MBX-11`, `Q-MBX-18`, `Q-MBX-19`, `Q-MBX-2`, `Q-MBX-20`, `Q-MBX-3`, `Q-MBX-4`, `Q-MBX-7`.
 - Regla: una fila con decisión abierta se implementa hasta donde el contrato no depende de ella y queda `partial`; nunca se cierra sobre una recomendación no aceptada.
 
 ## Estrategia de oráculo y procedencia

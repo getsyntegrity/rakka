@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 393 decisiones: 0 bloqueantes, 208 propuestas, 123 aceptadas, 58 aceptadas con cambios, 4 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 400 decisiones: 0 bloqueantes, 207 propuestas, 131 aceptadas, 58 aceptadas con cambios, 4 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -1017,16 +1017,6 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Recomendación:** (b) como destino de paridad (criterio del Owner, 2026-11-21: la creación asíncrona de hijos, la supervisión y la propagación de fallos son contratos pendientes; la creación síncrona actual es un estado TRANSITORIO explícito, no una desviación aceptada). División vertical: A) `RepointableActorRef` y `UnstartedCell` como tipos propios, sin conectar a `actor_of` (cola de usuario y de sistema, instalación de la celda real con los mensajes de sistema primero y los de usuario en orden; oráculo MBX-UC-01..04); B) conectar `attach_child` con `Supervise(async=true)` SÓLO en la ruta de `system.actorOf`/`attachChild` (en Pekko `context.actorOf` es síncrono: `makeChild(async = false)`, un `LocalActorRef` ya adjunto), con la suspensión heredada en ambas (arranque dentro del turno del padre, hijo que hereda la suspensión del padre; cambia el momento de arranque de todos los actores: revalida el corpus de 2960 casos, los 407 escenarios y los fuzzers de jerarquía/tell/escenarios); C) rutas de fallo: `catchFailures`/`initWithFailure` y el rechazo en `attach` (MBX-RJ-05: falla el supervisor y el actor nuevo no arranca). Consecuencias observables: sólo el momento de arranque, el orden de los mensajes previos al arranque y los fallos de creación; nada de PR 6 queda bloqueado. Registro de la respuesta pendiente en docs/decisions/owner-decisions.tsv (sólo lo edita el Owner).
 - **Filas afectadas:** AC-DSP-002,AC-CELL-003,AC-MBX-002
 - **Unidades afectadas:** MBX
-- **Origen:** classic-dispatch
-
-### Q-MBX-17 — Qué fallos de la cola del usuario se atrapan al enviar y durante un turno
-
-- **Estado:** propuesta (sin decisión del Owner)
-- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/dungeon/Dispatch.scala:136-171 ; actor/src/main/scala/org/apache/pekko/actor/ActorSystem.scala:875-897 ; actor/src/main/resources/reference.conf:90 ; crates/rakka-actor/src/actor/cell.rs
-- **Alternativas:** (a) atrapar todo panic o Throwable desenrollado / (b) imitar a Pekko: dejar escapar los fatales al enviar y, en un turno, terminar el proceso (default) o el sistema
-- **Recomendación:** (a), implementada provisionalmente. Consecuencia: el default de Pekko es `pekko.jvm-exit-on-fatal-error = on` (reference.conf:90): un error fatal en un hilo del pool durante un turno termina la JVM (`System.exit(-1)`); sólo con `off` se llama `terminate()`. Al enviar, el fatal llega al emisor. Rakka lo informa y sigue funcionando
-- **Filas afectadas:** AC-CELL-030 ; AC-MBX-002
-- **Unidades afectadas:** CELL ; MBX
 - **Origen:** classic-dispatch
 
 ### Q-MBX-18 — Política de rendimiento del ping-pong tras corregir la contención del `ThreadPool`
@@ -2610,6 +2600,17 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Origen:** classic-dispatch
 - **Respuesta del Owner:** Opción (a), aprobada sólo como decisión temporal de integración, no como autorización permanente de una divergencia: el primer executor se crea con el dispatcher (el ConfigurationException probado no cambia) y sólo las generaciones siguientes son perezosas; un fallo al crear una generación siguiente es un rechazo y el siguiente uso reintenta. Su resolución definitiva es obligatoria antes de cerrar AC-DSP-001. (Owner (instrucción en la sesión), 2026-12-10)
 
+### Q-DSP-13 — Rechazo tipado del executor en ExecutionContext::execute, en actor_of y en los informes
+
+- **Estado:** aceptada
+- **Evidencia:** crates/rakka-actor/src/actor/execution_context.rs:31-41; crates/rakka-actor/src/actor/cell.rs (attach_child_made_by, register_for_execution); upstream/pekko actor/src/main/scala/org/apache/pekko/actor/dungeon/Children.scala:317-350; criterio 5 del plan
+- **Alternativas:** (a) tipo público RejectedExecution: lo devuelve execute, y actor_of lo devuelve como ActorError::Rejected con una clase más en ErrorClass / (b) actor_of devuelve Ok y el hijo queda registrado sin arrancar / (c) actor_of entra en pánico
+- **Recomendación:** (a). Es lo que hace Pekko: el llamador recibe el fallo, el nombre sigue tomado y el hijo registrado. Añade un nombre de la JVM a ErrorClass, que el criterio 5 no permite sin autorización; desaparece con los demás antes del primer release (Q-X-66).
+- **Filas afectadas:** ninguna fila cambia de estado (arquitectura)
+- **Unidades afectadas:** DSP
+- **Origen:** classic-dispatch
+- **Respuesta del Owner:** Se aprueba (a), la recomendada. (Owner (instrucción en la sesión), 2026-12-18)
+
 ### Q-DW-2 — Hooks de remote en DeathWatch: AddressTerminated, AddressTerminatedTopic y orden remoto→local
 
 - **Estado:** aceptada con cambios
@@ -2697,6 +2698,17 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Unidades afectadas:** EVT
 - **Origen:** classic-system
 - **Respuesta del Owner:** Objetivo definitivo: valores tipados, alternativa (b). Autorizada provisionalmente, sólo para esta integración, la representación textual actual de las propiedades de LogMarker. El orden de inserción queda aceptado como divergencia explícita. Las claves duplicadas deberán reproducir la semántica de Pekko (la última asignación gana): pendiente de implementar. AC-EVT-015 permanece partial hasta completar los slices (valores tipados y claves duplicadas). (Owner (instrucción en la sesión), 2026-12-09)
+
+### Q-EVT-13 — Causa de los loggers y nivel inválido en notify_log
+
+- **Estado:** aceptada
+- **Evidencia:** crates/rakka-actor/src/event/logging.rs:69,73,89,101,145; crates/rakka-actor/src/event/marker.rs:115; plan (Domains, Logging)
+- **Alternativas:** (a) la causa es &(dyn Error + 'static) y notify_log devuelve Result<(), UnsupportedLogLevel> / (b) lo mismo para la causa y LogLevel pasa a ser un enum cerrado / (c) notify_log entra en pánico
+- **Recomendación:** (a). La causa ya está en el plan aceptado. (b) hace irrepresentable el caso, pero LogLevel deja de aceptar los enteros de Pekko y sus casos grabados con niveles inválidos salen del replay.
+- **Filas afectadas:** ninguna fila cambia de estado (arquitectura)
+- **Unidades afectadas:** EVT
+- **Origen:** classic-dispatch
+- **Respuesta del Owner:** Se aprueba (a), la recomendada. (Owner (instrucción en la sesión), 2026-12-18)
 
 ### Q-FSM-4 — Estado inexistente: terminate sin context.stop(self)
 
@@ -2829,6 +2841,17 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Unidades afectadas:** MBX
 - **Origen:** classic-dispatch
 - **Respuesta del Owner:** ACCEPTED, opción (c), con condiciones. La exclusión del límite de 30 segundos del gate habitual es provisional. El criterio original de Pekko debe conservarse. Investigar y corregir la contención del ThreadPool mediante TDD, con mediciones antes y después. Las pruebas de rendimiento no deben quedar permanentemente ignoradas. Reevaluar la reincorporación del límite de 30 segundos al gate después de corregir el ThreadPool. La política definitiva de rendimiento requiere aprobación del Owner. Registrada en representación del Owner por su autorización expresa. (Owner (instrucción en la sesión), 2026-11-27)
+
+### Q-MBX-17 — Qué fallos de la cola del usuario se atrapan al enviar y durante un turno
+
+- **Estado:** aceptada
+- **Evidencia:** actor/src/main/scala/org/apache/pekko/actor/dungeon/Dispatch.scala:136-171 ; actor/src/main/scala/org/apache/pekko/actor/ActorSystem.scala:875-897 ; actor/src/main/resources/reference.conf:90 ; crates/rakka-actor/src/actor/cell.rs
+- **Alternativas:** (a) atrapar todo panic o Throwable desenrollado / (b) imitar a Pekko: dejar escapar los fatales al enviar y, en un turno, terminar el proceso (default) o el sistema
+- **Recomendación:** (a), implementada provisionalmente. Consecuencia: el default de Pekko es `pekko.jvm-exit-on-fatal-error = on` (reference.conf:90): un error fatal en un hilo del pool durante un turno termina la JVM (`System.exit(-1)`); sólo con `off` se llama `terminate()`. Al enviar, el fatal llega al emisor. Rakka lo informa y sigue funcionando
+- **Filas afectadas:** AC-CELL-030 ; AC-MBX-002
+- **Unidades afectadas:** CELL ; MBX
+- **Origen:** classic-dispatch
+- **Respuesta del Owner:** Se aprueba (a), la recomendada. (Owner (instrucción en la sesión), 2026-12-18)
 
 ### Q-MBX-22 — Identidad de referencia de Envelope
 
@@ -3160,6 +3183,17 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Origen:** classic-dispatch
 - **Respuesta del Owner:** Se aprueba (a): se elimina la lista de clases fatales de la JVM en el cierre del scheduler, no aplicable a Rust. Enmienda sólo la parte de Q-SCH-10 que pide un mapeo a Throwable; no responde Q-SYS-2 ni Q-SYS-10. (Owner (instrucción en la sesión), 2026-12-18)
 
+### Q-SCH-17 — SchedulerException de una tarea interna durante close()
+
+- **Estado:** aceptada
+- **Evidencia:** upstream/pekko actor/src/main/scala/org/apache/pekko/actor/LightArrayRevolverScheduler.scala:190-197; crates/rakka-actor/src/actor/scheduler.rs:545; crates/rakka-actor/src/actor/scheduler_tests.rs:1328,1357,1594; Q-SCH-15
+- **Alternativas:** (a) la regla desaparece: una tarea que no quiere ser informada devuelve ControlFlow::Continue / (b) un tercer resultado de la tarea, «ignorado»
+- **Recomendación:** (a). Ningún código de producción lanza esa excepción y Continue ya significa que no hay nada que informar. La línea SCH-RC-01 se compara con una tarea que devuelve Continue.
+- **Filas afectadas:** ninguna fila cambia de estado (arquitectura)
+- **Unidades afectadas:** SCH
+- **Origen:** classic-dispatch
+- **Respuesta del Owner:** Se aprueba (a), la recomendada. (Owner (instrucción en la sesión), 2026-12-18)
+
 ### Q-SER-1 — Resolución de bindings y manifests sin jerarquía de clases JVM
 
 - **Estado:** aceptada
@@ -3314,6 +3348,17 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Origen:** classic-cell
 - **Respuesta del Owner:** Se aprueba (a). «ACCEPT option (a). JVM-specific isFatal, isNonFatal and sneakyThrow have no place in the native Rust API. Record the affected contract and authorized applicability change.» (Owner (instrucción en la sesión), 2026-12-18)
 
+### Q-SUP-22 — Errores del usuario que en Pekko extienden ActorInitializationException, ActorKilledException o DeathPactException
+
+- **Estado:** aceptada
+- **Evidencia:** upstream/pekko actor/src/main/scala/org/apache/pekko/actor/FaultHandling.scala:213-219; crates/rakka-actor/src/actor/supervision.rs (default_decider); rust/app-cases/cl-init-subtype-stops, cl-init-subtype-cause; ADR-0002 (Classification)
+- **Alternativas:** (a) un error del usuario es siempre Recoverable y el decider por defecto lo reinicia: quien quiera otra cosa escribe su decider, y las dos grabaciones se reproducen con el decider del escenario / (b) un constructor público Failure::stopping(e), con una directiva por defecto Stop / (c) las dos grabaciones pasan a no aplicables
+- **Recomendación:** (a). En Rust un error no extiende FailureKind y ADR-0002 ya dice que se decide por tipo o por clase de fallo. Es una divergencia observable del decider por defecto, sólo para subclases declaradas por el usuario. (b) añade API que nadie pidió; (c) pierde dos comparaciones que hoy pasan.
+- **Filas afectadas:** AC-SUP-001
+- **Unidades afectadas:** SUP
+- **Origen:** classic-cell
+- **Respuesta del Owner:** Se aprueba (a), la recomendada. (Owner (instrucción en la sesión), 2026-12-18)
+
 ### Q-SYS-7 — Forma pública de crear un ActorSystem desde una Config y de exponer sus Settings
 
 - **Estado:** aceptada
@@ -3346,6 +3391,17 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Unidades afectadas:** SYS
 - **Origen:** classic-system
 - **Respuesta del Owner:** OWNER-SC1T-20261212. Registrada en representación del Owner por su instrucción. Texto del Owner (2026-12-12), completo: «AUTH-SC1T-01: Reproduce the observable Scala Boxed Exception wrapper, including its fully qualified class, message and original InterruptedException cause, supported by upstream and differential evidence.» «AUTH-SC1T-02: Reproduce replacement of an earlier termination outcome by the scheduler interruption, as demonstrated by upstream.» «AUTH-SC1T-03: Reopen AC-SYS-005, add A3 and regenerate the inventory externally.» «AUTH-SC1T-04: Keep fatal termination behavior unchanged within S-C1t. This is a scope restriction, not acceptance of the existing AC-SYS-015 divergence.» «Q-SYS-9 must distinguish upstream behavioral parity from authorized divergence.» «Do not extend these authorizations to other slices.» Lo que sigue lo redacta quien registra y no es texto del Owner. Paridad con upstream (AUTH-SC1T-01 y 02): la interrupción de la parada del scheduler hace fallar whenTerminated como Pekko 2.0.0; el envoltorio y la causa constan en ActorSystem.scala:1193-1196,1354, Promise.resolve de Scala 2.13.18 y SCH-RC-02; SCH-RC-02 observa además la sustitución de un éxito y ningún informe de error (conducta de upstream, no incluida en los textos AUTH), y la sustitución de un fallo anterior consta sólo por la fuente. AUTH-SC1T-03 es una acción de trazabilidad. Divergencia autorizada: ninguna. AUTH-SC1T-04 es una restricción de alcance: ante un fallo fatal Rakka completa la terminación y Pekko la deja pendiente; esa divergencia no está aceptada y corresponde a AC-SYS-015. Alcance: sólo S-C1t. No cambia la terminación normal, el timeout de parada ni la API pública, y no cierra AC-SCH-009 ni SCH-RC-*. (Owner (instrucción en la sesión), 2026-12-12)
+
+### Q-SYS-11 — Error de la terminación del sistema y del registro tardío de un callback
+
+- **Estado:** aceptada
+- **Evidencia:** crates/rakka-actor/src/actor/system.rs (TerminationFuture, register_on_termination); crates/rakka-actor/src/actor/termination.rs:58,118-135; Q-SCH-15; criterio 4 del plan
+- **Alternativas:** (a) TerminationError con GuardianFailed y SchedulerStopped, con la causa en source(), y un tipo aparte AlreadyTerminated para el registro tardío / (b) un único enum para ambos / (c) Failure en el futuro público
+- **Recomendación:** (a). Failure queda fuera de la terminación, como pide el criterio 4, y la causa se lee con source(). El registro tardío no es un fallo de la terminación. Que un close() agotado sólo se informe no cambia (Q-SYS-10).
+- **Filas afectadas:** ninguna fila cambia de estado (arquitectura)
+- **Unidades afectadas:** SYS
+- **Origen:** classic-system
+- **Respuesta del Owner:** Se aprueba (a), la recomendada. (Owner (instrucción en la sesión), 2026-12-18)
 
 ### Q-T-BEH-1 — Forma del tipo Behavior en Rust, setup re-ejecutable y reutilizacion del valor
 
@@ -4160,4 +4216,26 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Unidades afectadas:** todas
 - **Origen:** classic-foundation
 - **Respuesta del Owner:** Se aprueba (a). «Owner approves extending the deferred initiative to all verified domain error types exposing unnecessary Java nomenclature, not just eleven.» Enmienda sólo el número de tipos de Q-X-66: su hito («Complete Java-name cleanup before the first release.») y que no bloquea M1 siguen vigentes. (Owner (instrucción en la sesión), 2026-12-18)
+
+### Q-X-69 — Excepción al límite de 400 líneas para toda la refactorización STR-003
+
+- **Estado:** aceptada
+- **Evidencia:** Q-X-52 (rechazó una excepción para S7 y pide autorización aparte para cada una); 386 implementaciones de Actor en 125 archivos comparten un trait; NF-1 mide 595 líneas
+- **Alternativas:** (a) excepción específica para STR-003, en una rama, con cuatro revisiones independientes / (b) mantener el límite y los 35 slices
+- **Recomendación:** (a), autorizada por el Owner. El límite general no cambia para las demás iniciativas y Q-X-52 sigue rechazada para S7. No rebaja TDD, cobertura, paridad ni revisión.
+- **Filas afectadas:** ninguna fila cambia de estado (arquitectura)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Se autoriza (a). «A specific exception to the 400-line limit for the entire STR-003 refactoring. Record it as a new Owner decision. The general limit remains unchanged for other initiatives.» (Owner (instrucción en la sesión), 2026-12-18)
+
+### Q-X-70 — STR-003 en seis bloques coordinados, sin segundo trait ni puente (sustituye la ejecución de Q-X-62 y la línea base de Q-X-67)
+
+- **Estado:** aceptada
+- **Evidencia:** docs/en|es/architecture/failure-migration.md (Slices); Q-X-62 descartó el cambio directo sólo por el límite de 400 líneas, que Q-X-69 exceptúa
+- **Alternativas:** (a) una rama con seis bloques, revisiones C1 a C4, certificación completa externa en C2 y C4 y un commit de merge / (b) de tres a seis PR / (c) los 35 slices con dos traits
+- **Recomendación:** (a), autorizada por el Owner. Conserva las demás decisiones de arquitectura y el plazo de eliminación de Q-X-62. El momento de Stash en Q-MBX-24 pasa de la integración de NF-2 a la de esta rama. Integrar, también en C2, exige autorización aparte. Sin certificación posterior al merge (Q-X-55).
+- **Filas afectadas:** ninguna fila cambia de estado (arquitectura)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Se autoriza (a). «Replace the transitional execution strategy of Q-X-62 and the 35-slice baseline of Q-X-67 with the six-block coordinated plan. Preserve all accepted architectural decisions and the mandatory removal deadline.» «Authorize the merge-commit strategy to preserve bisectable implementation commits. Actual integration still requires final Owner authorization.» «The C2 early integration option requires separate Owner authorization.» «No permanent transitional trait or compatibility bridge.» «No post-merge certification.» (Owner (instrucción en la sesión), 2026-12-18)
 

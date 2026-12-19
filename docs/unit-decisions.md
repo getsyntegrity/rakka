@@ -278,7 +278,7 @@
 
 ## P15 MBX-NUCLEO
 
-7 filas; 16 decisiones distintas en sus filas: 10 respondidas, 0 bloqueantes, 6 propuestas.
+7 filas; 16 decisiones distintas en sus filas: 11 respondidas, 0 bloqueantes, 5 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -286,6 +286,7 @@
 | Q-DSP-10 | accepted (2026-12-10): Opción (a), aprobada sólo como decisión temporal de integración, no como autorización permanente de una divergencia: hasta S-B2 los apagados de dispatchers al… | 1: AC-DSP-001 | — | — | `classic-dispatch` |
 | Q-DSP-11 | accepted (2026-12-10): Opción (a), aprobada sólo como decisión temporal de integración, no como autorización permanente de una divergencia: el primer executor se crea con el… | 1: AC-DSP-001 | — | — | `classic-dispatch` |
 | Q-MBX-10 | accepted (2026-11-20): aceptar (a): la secuencia de 10 PR del ADR-0001 §6. Los PR 4-10 siguen condicionados a las decisiones Q-MBX pendientes que cada uno cita. | 2: AC-MBX-001, AC-MBX-002 | — | — | `classic-dispatch` |
+| Q-MBX-17 | accepted (2026-12-18): Se aprueba (a), la recomendada. | 1: AC-MBX-002 | — | — | `classic-dispatch` |
 | Q-MBX-5 | accepted (2026-11-20): aceptar (a) con `Mutex<Vec>` invertido al drenar: la cola de mensajes de sistema es FIFO observable (más antiguo primero), con centinela de cierre y sin… | 2: AC-MBX-001, AC-MBX-002 | — | — | `classic-dispatch` |
 | Q-MBX-6 | accepted (2026-11-20): aceptar (b): pool de hilos propio, coherente con Q-X-4 (A); el turno de mailbox es un trabajo del pool; `throughput` y `throughput-deadline-time` son… | 5: AC-DSP-001, AC-DSP-002, AC-DSP-003, AC-DSP-023, AC-MBX-002 | Bloquea la implementación de AC-MBX-002 y AC-DSP-002/003 hasta decidir Q-X-4; el diseño del runner con reloj inyectable puede avanzar. | — | `classic-dispatch` |
 | Q-MBX-9 | accepted (2026-11-20): aceptar (B): estado del mailbox separado de las colas de sistema y de usuario (ADR-0001). No aprueba Q-MBX-1, Q-MBX-2, Q-MBX-3, Q-MBX-5 ni Q-MBX-6. | 2: AC-MBX-001, AC-MBX-002 | — | — | `classic-dispatch` |
@@ -296,7 +297,6 @@
 | Q-DSP-5 | propuesta | 2: AC-DSP-003, AC-MBX-002 | — | — | `classic-dispatch` |
 | Q-DSP-9 | propuesta | 2: AC-DSP-023, AC-MBX-001 | — | — | `classic-dispatch` |
 | Q-MBX-11 | propuesta | 2: AC-DSP-002, AC-MBX-002 | — | — | `classic-dispatch` |
-| Q-MBX-17 | propuesta | 1: AC-MBX-002 | — | — | `classic-dispatch` |
 | Q-SCH-13 | propuesta | 1: AC-DSP-001 | — | — | `classic-dispatch` |
 
 ## P16 DSP-EJECUTORES
@@ -403,17 +403,19 @@
 
 ## P21 SUP-FALLO
 
-11 filas; 21 decisiones distintas en sus filas: 15 respondidas, 0 bloqueantes, 6 propuestas.
+11 filas; 22 decisiones distintas en sus filas: 17 respondidas, 0 bloqueantes, 5 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
 | Q-CELL-2 | accepted_with_changes (2026-11-28): Registrada por su descripción semántica y no por la letra de una alternativa, por instrucción del Owner: «Registrá la decisión por su descripción semántica… | 1: AC-CELL-021 | — | — | `classic-cell` |
 | Q-CELL-7 | accepted (2026-11-26): aceptar (b): helper público que ejecute los pasos del preRestart por defecto (unwatch y stop de cada hijo, luego post_stop) para que un override pueda… | 1: AC-CELL-006 | — | — | `classic-cell` |
+| Q-MBX-17 | accepted (2026-12-18): Se aprueba (a), la recomendada. | 1: AC-SUP-001 | — | — | `classic-dispatch` |
 | Q-SUP-1 | accepted_with_changes (2026-11-27): ACCEPTED, alternativa (d), con condiciones. Mantener Throwable e incorporar clasificación y jerarquía suficiente para reproducir los deciders de Pekko.… | 2: AC-SUP-008, AC-SUP-018 | Bloquea: `impl` de AC-SUP-004/012/017 y, indirectamente, AC-SUP-001/003/008/013/018/021 y AC-CELL-002.2/007.4. | Puede avanzar: la planificación de ciclo de vida sin deciders, AC-SUP-006.x (aritmética) y DW. Decidir junto con Q-X-5. | `classic-cell` |
 | Q-SUP-12 | accepted (2026-11-28): Acepto la prueba reducida como evidencia funcional complementaria, no como porte 1:1 del estrés original. Documentar qué condiciones, aserciones y garantías… | 1: AC-SUP-010 | — | — | `classic-cell` |
 | Q-SUP-13 | accepted (2026-11-28): AC-SUP-016 (parada de emergencia) se implementa; y no es una dependencia semántica necesaria de AC-CELL-021, a condición de que la matriz de trazabilidad y la… | 2: AC-CELL-021, AC-SUP-016 | — | — | `classic-cell` |
 | Q-SUP-15 | accepted_with_changes (2026-11-29): «Acepto conservar inicialmente la paridad con Pekko. Registrá el comportamiento, reproducilo mediante una prueba determinista y documentá el riesgo de… | 1: AC-SUP-001 | — | — | `classic-cell` |
 | Q-SUP-20 | accepted (2026-12-18): Se aprueba (b): Failure::unrecoverable y FailureKind::Unrecoverable sustituyen a Severe de Q-X-59; las estrategias por defecto escalan ese fallo, `?` nunca lo… | 1: AC-SUP-001 | — | — | `classic-cell` |
+| Q-SUP-22 | accepted (2026-12-18): Se aprueba (a), la recomendada. | 1: AC-SUP-001 | — | — | `classic-cell` |
 | Q-SUP-3 | accepted (2026-11-26): aceptar (a): Throwable lleva un campo `cause: Option<Box<Throwable>>`; se acepta que rompe la construcción por literal. logFailure publica el mensaje de la… | 1: AC-SUP-018 | — | — | `classic-cell` |
 | Q-SUP-6 | accepted_with_changes (2026-11-28): ACCEPTED WITH CHANGES, alternativa (a). Supervisar los fallos recuperables que puedan representarse y capturarse en Rust. Preservar la clasificación… | 1: AC-SUP-001 | — | — | `classic-cell` |
 | Q-SUP-9 | accepted (2026-11-28): ACCEPTED, alternativa (a). Corregir la descripción del contrato SUP-010 para que represente fielmente el comportamiento de Pekko. No modificar Rakka… | 1: AC-SUP-010 | — | — | `classic-cell` |
@@ -423,7 +425,6 @@
 | Q-X-5 | accepted_with_changes (2026-11-18): aceptar (A). Documentar que con panic=abort no hay supervisión de panics. | 2: AC-SUP-001, AC-SUP-016 | — | — | `transversal` |
 | Q-X-65 | accepted_with_changes (2026-12-18): Se aprueba (a) con alcance limitado. «ACCEPT option (a), restricted to the explicitly identified JVM interruption cases. Preserve applicable lifecycle,… | 1: AC-CELL-021 | — | — | `classic-foundation` |
 | Q-CELL-14 | propuesta | 1: AC-SUP-001 | — | — | `classic-cell` |
-| Q-MBX-17 | propuesta | 1: AC-SUP-001 | — | — | `classic-dispatch` |
 | Q-SUP-14 | propuesta | 2: AC-CELL-021, AC-SUP-016 | — | — | `classic-cell` |
 | Q-SUP-16 | propuesta | 1: AC-SUP-002 | — | — | `classic-cell` |
 | Q-SUP-17 | propuesta | 1: AC-SUP-020 | — | — | `classic-cell` |
@@ -431,7 +432,7 @@
 
 ## P22 CELL-REINICIO-PARADA
 
-21 filas; 22 decisiones distintas en sus filas: 17 respondidas, 0 bloqueantes, 5 propuestas.
+21 filas; 22 decisiones distintas en sus filas: 18 respondidas, 0 bloqueantes, 4 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -441,6 +442,7 @@
 | Q-CELL-9 | accepted_with_changes (2026-11-27): ACCEPTED con condiciones: la captura de panics recuperables mediante catch_unwind en la frontera de creación de actores, como adaptación explícita al modelo… | 1: AC-CELL-002.2 | — | — | `classic-cell` |
 | Q-DW-2 | accepted_with_changes (2026-11-30): «Apruebo las cuatro recomendaciones.» Opción (a). «Autorizo la implementación mínima de is_local y los conjuntos de vigilancia. Preservá una arquitectura… | 1: AC-DW-010 | Bloquea: `impl` de AC-DW-012 y el orden remoto→local de AC-DW-010. | Puede avanzar: el resto de DW (el orden local es el único observable sin remote). | `classic-cell` |
 | Q-DW-5 | accepted_with_changes (2026-11-28): ACCEPTED WITH CHANGES, alternativa (b). Implementar una carga tipada que permita representar los datos específicos de las excepciones, incluyendo dead y… | 2: AC-CELL-007.1, AC-CELL-007.4 | — | — | `classic-cell` |
+| Q-MBX-17 | accepted (2026-12-18): Se aprueba (a), la recomendada. | 1: AC-CELL-030 | — | — | `classic-dispatch` |
 | Q-REF-10 | accepted_with_changes (2026-11-30): «Apruebo las cuatro recomendaciones.» Opción (b). «Publicar SuppressedDeadLetter cuando corresponda. Reutilizá el tipo existente y preservá las condiciones… | 1: AC-CELL-011 | Bloquea el cierre de AC-REF-014, AC-CELL-011 y AC-REF-016. | — | `classic-cell` |
 | Q-SUP-11 | accepted_with_changes (2026-11-30): «Apruebo las cuatro recomendaciones.» Opción (d). «Autorizo SupervisorStrategy::Custom. Debe cubrir los seis puntos de extensión de Pekko mediante una API… | 2: AC-CELL-007.2, AC-CELL-007.4 | — | — | `classic-cell` |
 | Q-SUP-3 | accepted (2026-11-26): aceptar (a): Throwable lleva un campo `cause: Option<Box<Throwable>>`; se acepta que rompe la construcción por literal. logFailure publica el mensaje de la… | 3: AC-CELL-002.2, AC-CELL-007.1, AC-CELL-007.4 | — | — | `classic-cell` |
@@ -454,7 +456,6 @@
 | Q-X-65 | accepted_with_changes (2026-12-18): Se aprueba (a) con alcance limitado. «ACCEPT option (a), restricted to the explicitly identified JVM interruption cases. Preserve applicable lifecycle,… | 2: AC-CELL-030, AC-SUP-011 | — | — | `classic-foundation` |
 | Q-CELL-4 | propuesta | 1: AC-CELL-023 | Bloquea: `validation` de AC-CELL-023 (impl puede avanzar). | Puede avanzar: el resto de CELL. | `classic-cell` |
 | Q-DSP-8 | propuesta | 3: AC-CELL-007.3, AC-CELL-007.4, AC-SUP-015 | — | — | `classic-dispatch` |
-| Q-MBX-17 | propuesta | 1: AC-CELL-030 | — | — | `classic-dispatch` |
 | Q-REF-2 | propuesta | 1: AC-CELL-002.2 | Bloquea: `impl` de AC-REF-008 y la parte reflexiva de AC-REF-007.1/.2; AC-CELL-002.2 sólo en el texto de InstantiationException. | Puede avanzar: Props con closure + trait ActorFactory, AC-CELL-002.1, AC-CELL-026. | `classic-cell` |
 | Q-SUP-10 | propuesta | 1: AC-CELL-007.1 | — | — | `classic-cell` |
 
@@ -1259,4 +1260,4 @@ Una agrupación (estado `group`) no admite respuesta ni impide cerrar. Estas fil
 
 ## Totales
 
-Total de pares unidad–decisión: 702 (395 respondidas, 0 bloqueantes, 307 propuestas).
+Total de pares unidad–decisión: 703 (399 respondidas, 0 bloqueantes, 304 propuestas).
