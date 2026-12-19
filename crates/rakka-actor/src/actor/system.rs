@@ -74,8 +74,9 @@ impl<T: Clone> Promise<T> {
 }
 
 /// `whenTerminated`: a `Future[Terminated]`, so one outcome: `wait` gives `None` on timeout, `Some(Ok(Terminated))` or `Some(Err(error))`. It fails
-/// through the walker's `stop()` after a guardian failed (`terminationPromise.completeWith(causeOfTermination.future)`, `ActorRefProvider.scala:467`),
-/// or when stopping the scheduler is ended by a task (`ActorSystem.scala:1193-1196,1354`), replacing any earlier outcome.
+/// through the walker's `stop()` after a guardian failed (`terminationPromise.completeWith(causeOfTermination.future)`, `ActorRefProvider.scala:467`;
+/// production does not reach it: a failed root guardian leaves the future pending, Q-SYS-12), or when stopping the scheduler is ended by a task
+/// (`ActorSystem.scala:1193-1196,1354`; no task does it until S-B1), replacing any earlier outcome.
 pub type TerminationFuture = Arc<Promise<Result<Terminated, TerminationError>>>;
 
 /// What the cause of a [`TerminationError`] says, read with `source()` (Q-SYS-11).

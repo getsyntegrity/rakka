@@ -524,7 +524,7 @@ Instrucción del Owner: «Owner approves alternative 1: one coordinated native f
 
 - **Q-X-69 (a):** excepción al límite de 400 líneas sólo para STR-003. Riesgo medio: un diff final grande, que se revisa en cuatro puntos de control.
 - **Q-X-70 (a):** seis bloques en `slice/str-003-native-failure`, sin segundo trait ni puente. Ninguna decisión de arquitectura de ADR-0002 cambia, ni el plazo de eliminación. Stash se reanuda al integrar la rama.
-- Las preguntas de API de B5, Q-MBX-17 incluida, siguen abiertas y se presentan en un lote aparte.
+- Las preguntas de API de B5, Q-MBX-17 incluida, se presentaron en un lote aparte, que el Owner respondió (todas (a)).
 
 ## STR-003, bloque B5 (2026-12-18): lote de decisiones pendientes
 
@@ -549,5 +549,7 @@ Auditoría completa en `docs/evidence/slices/str-003-oracle-audit.md`. El replay
 |---|---|---|---|
 | Q-SCH-18 — Comparación de `SCH-TR-09` | (a) | Una comparación del oráculo sin contraparte nativa se omite y se nombra | Bajo |
 | Q-SCH-19 — Clase, causa e identidad de lo que lanza una tarea del oráculo | (a) | Once comparaciones de goldens se escriben con `RuntimeException`, sin cadena de causas y sin identidad | Bajo |
-| Q-SYS-12 — Variantes de `TerminationError` sin productor | (a) | `GuardianFailed` y `SchedulerStopped` se mantienen como excepción nombrada del criterio 10, sin cambio de código | Bajo |
+| Q-SYS-12 — Variantes de `TerminationError` sin productor | (b) | Se quita `GuardianFailed`, para el que no hay productor previsto; `SchedulerStopped` sigue bajo la excepción de `CloseError::Stopped` hasta S-B1. (a) las mantiene a ambas, con una excepción sin fin para `GuardianFailed` | Bajo |
 | Q-SUP-23 — `RuntimeError::CellNotMade(Failure)` y el criterio 4 | (a) | Se acepta una causa de tipo `Failure` dentro de un error del runtime y se amplía la redacción del criterio | Bajo |
+
+Para informar, sin pregunta nueva: el texto de Q-MBX-17 decía que todo panic se contiene y se informa. El panic de una tarea del pool se contiene y se descarta, como antes de la migración (`dispatch/dispatcher.rs:217`); la opción (a) no lo cambia.

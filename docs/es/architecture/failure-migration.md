@@ -28,7 +28,7 @@ Cada línea de producción que nombra `Throwable` y cada llamada a los otros tre
 | Logging | `LoggingAdapter`, `MarkerLoggingAdapter` | una causa que imprimir, `&(dyn Error + 'static)`; un `Failure` entra con `as_error()` |
 | Eventos de error | una causa y una frase que puede contener un nombre de clase | la causa y qué hacía el runtime, como datos |
 | Scheduler | `close()`, tareas internas, receive timeout | errores tipados de rechazo y de cierre; el panic de una tarea se informa |
-| Dispatcher y colas del usuario | tareas del pool, fallos de la cola, dispatcher corrupto | se contienen y se informan; la invariante rota es un `panic!` ordinario |
+| Dispatcher y colas del usuario | tareas del pool, fallos de la cola, dispatcher corrupto | una tarea del pool se contiene y se descarta, una cola del usuario se contiene y se informa; la invariante rota se informa y después es un `panic!` ordinario |
 | `ExecutionContext` | `Result<(), Throwable>` | rechazo tipado del executor |
 | Terminación | `TerminationFuture`, callbacks tardíos | error de terminación tipado |
 | Contexto del actor y creación del sistema | `watch`, `unbecome`, `actor_of`, guardianes | errores tipados, con `?` |
@@ -113,7 +113,7 @@ B1 a B6 están construidos en `slice/str-003-native-failure`. C1 y C2 las aproba
 | `ExecutionContext` y rechazo del executor | `RejectedExecution`, `ActorError::Rejected` | B5, NF-12 |
 | Terminación | `TerminationError`, `AlreadyTerminated` | B5, NF-11 |
 | Scheduler: tareas, `close()`, hilo del timer | `ControlFlow<Failure>`, `CloseError` | B5, NF-13, NF-14 |
-| Dispatcher | una tarea del pool se contiene y se descarta, una cola del usuario se contiene y se informa; `RuntimeError::DispatcherCorrupted` | B5, NF-15 (sin cambio en producción) |
+| Dispatcher | una tarea del pool se contiene y se descarta, una cola del usuario se contiene y se informa; `RuntimeError::DispatcherCorrupted` | B5, NF-15 (pool y cola sin cambio); B6 para la invariante rota |
 | `Throwable`, `throw`, `fault.rs`, la captura de valores antiguos | eliminados | B6 |
 
 La evidencia de los diez criterios de aceptación está en [el registro de aceptación](../../evidence/slices/str-003-acceptance.md); el inventario de `catch_unwind`, con el test que entra en panic en cada sitio, en [su propio archivo](../../evidence/slices/str-003-catch-unwind-inventory.md); lo que cambió en la comparación con el oráculo, con las dos preguntas que ninguna decisión cubre (Q-SCH-18, Q-SCH-19), en [la auditoría](../../evidence/slices/str-003-oracle-audit.md); y el RED retrospectivo de NF-11, NF-13, NF-14 y B6, rotulado como tal, en [su registro](../../evidence/slices/str-003-retrospective-red.md). La excepción del criterio 10 es `CloseError::Stopped`, hasta S-B1. Los criterios 4 y 10 tienen cada uno una pregunta abierta para el Owner, `RuntimeError::CellNotMade(Failure)` (Q-SUP-23) y las dos variantes de `TerminationError` que la producción no construye (Q-SYS-12); la eliminación no se cierra hasta que se respondan.

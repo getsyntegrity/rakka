@@ -1,6 +1,6 @@
 // Derived from Apache Pekko 2.0.0 actor/src/main/scala/org/apache/pekko/actor/Actor.scala, actor/src/main/scala/org/apache/pekko/actor/ActorCell.scala, actor/src/main/scala/org/apache/pekko/actor/dungeon/FaultHandling.scala, actor/src/main/scala/org/apache/pekko/actor/dungeon/Dispatch.scala and actor/src/main/scala/org/apache/pekko/event/Logging.scala (Apache-2.0).
 //! What Pekko would show of a failure: its class, its message and its causes, written from the public values of a [`Failure`]. Only the
-//! oracle harness and the tests that compare with Pekko use it: the runtime does not know it (Q-X-64). It reads, and never decides.
+//! oracle harness and the tests that compare with Pekko use it: the runtime does not know it (Q-X-64). It reads; the one decision it holds, `default_decider`, is the decider of the oracle's scenarios (Q-SUP-22).
 
 use std::fmt;
 

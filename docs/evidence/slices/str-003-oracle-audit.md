@@ -38,7 +38,7 @@ cause chain that a Rust panic payload cannot carry, and the identity of that pay
 
 Eleven comparisons carry such a replacement: `SCH-RC-03`; `SCH-TR-02`, `-05`, `-06`, `-07`, `-08`, `-10`; `MBX-RS-01`; `MBX-SU-01`, `-02`; `callbacks-failing`.
 
-Two effects of the replacements make some assertions weaker, and Q-SCH-17 and Q-SCH-19 are what authorize them. In `scheduler_tests.rs`, `errors_line` always writes `causeOfCause=none sameInstance=false` and `recovery_golden` puts the same text in the golden, so those two fields can no longer fail; `forSchedulerException=0` cannot fail either, because no task raises that exception now; and the lines that compare a literal with the golden (the wrapper of `whenTerminated`, `:1640`, `:1705-1708`) prove nothing about the runtime. They are kept because they are what the oracle recorded, not as evidence of behavior.
+Some assertions of `scheduler_tests.rs` became weaker with the replacements. Q-SCH-17 (accepted) authorizes the one about `SchedulerException`; the rest follow from Q-SCH-19, which is only proposed, and so are part of what the Owner is asked. `errors_line` always writes `causeOfCause=none sameInstance=false` and `recovery_golden` puts the same text in the golden, and the dispatch part of the `SCH-TR-08` comparison writes `causeOfCause=none` on its own, so those fields can no longer fail; `forSchedulerException=0` cannot fail, because no task raises that exception now; `terminate_with_pending` compares the outcome of `terminate()` with that of `when_terminated()` by `to_string()`, which is fixed per variant, so a different cause would pass; and the lines that compare a literal with the golden (the wrapper of `whenTerminated`, in `recorded_termination_failure` and `stop_after_provider`) prove nothing about the runtime. They are kept because they are what the oracle recorded, not as evidence of behavior. Two more tests changed the class of a panic without comparing with a golden (the tracing test of `close()`, and the one that expects `java.lang.RuntimeException: first` and `: second`); they are outside the scope of this audit.
 
 Two points for the Owner to see even though ADR-0002 covers the class: the cause chain and the identity of the object (`causeOfCause`,
 `sameInstance`) are not named by the ADR, which speaks of the class and the message of a panic. They are asked in Q-SCH-19 below, so that
@@ -75,7 +75,7 @@ ADR says it is settled before S-B1 (review C3, MINOR 2).
 
 ## Decision batch submitted
 
-Four proposed decisions, in `docs/owner-batch-02.md` and `docs/inventory/contracts/classic-dispatch.decisions.tsv` (the file of Q-SCH-17), none answered here (Q-SCH-18 and Q-SCH-19 are about the oracle; Q-SUP-23 and Q-SYS-12 come from review C4 and are described in `str-003-acceptance.md`):
+Four proposed decisions, in `docs/owner-batch-02.md` and in the `decisions.tsv` of `classic-dispatch` (Q-SCH-18, Q-SCH-19), `classic-system` (Q-SYS-12) and `classic-cell` (Q-SUP-23), none answered here (Q-SCH-18 and Q-SCH-19 are about the oracle; Q-SUP-23 and Q-SYS-12 come from review C4 and are described in `str-003-acceptance.md`):
 
 - Q-SCH-18: what to do with the comparison of `SCH-TR-09`. Recommended (a): it has no native counterpart, as Q-X-65 decided for the two creation
   cases; the id stays in `cases/oracle-ids/scheduler.txt` and in the golden, and the test names the omission.

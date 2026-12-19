@@ -28,7 +28,7 @@ Every production line that names `Throwable` and every call to the other three m
 | Logging | `LoggingAdapter`, `MarkerLoggingAdapter` | a cause to print, `&(dyn Error + 'static)`; a `Failure` enters through `as_error()` |
 | Error events | a cause and a sentence that may contain a class name | the cause and what the runtime was doing, as data |
 | Scheduler | `close()`, internal tasks, receive timeout | typed errors of refusal and of closing; the panic of a task is reported |
-| Dispatcher and user queues | pool tasks, queue failures, corrupted dispatcher | contained and reported; the broken invariant is an ordinary `panic!` |
+| Dispatcher and user queues | pool tasks, queue failures, corrupted dispatcher | a pool task is contained and dropped, a user queue is contained and reported; the broken invariant is reported and then an ordinary `panic!` |
 | `ExecutionContext` | `Result<(), Throwable>` | typed refusal of the executor |
 | Termination | `TerminationFuture`, late callbacks | typed termination error |
 | Actor context and system creation | `watch`, `unbecome`, `actor_of`, guardians | typed errors, with `?` |
@@ -113,7 +113,7 @@ B1 to B6 are built on `slice/str-003-native-failure`. C1 and C2 were approved by
 | `ExecutionContext` and executor refusal | `RejectedExecution`, `ActorError::Rejected` | B5, NF-12 |
 | Termination | `TerminationError`, `AlreadyTerminated` | B5, NF-11 |
 | Scheduler: tasks, `close()`, timer thread | `ControlFlow<Failure>`, `CloseError` | B5, NF-13, NF-14 |
-| Dispatcher | a pool task is contained and dropped, a user queue is contained and reported; `RuntimeError::DispatcherCorrupted` | B5, NF-15 (no production change) |
+| Dispatcher | a pool task is contained and dropped, a user queue is contained and reported; `RuntimeError::DispatcherCorrupted` | B5, NF-15 (pool and queue unchanged); B6 for the corrupted invariant |
 | `Throwable`, `throw`, `fault.rs`, the catching of old values | removed | B6 |
 
 The evidence of the ten acceptance criteria is in [the acceptance record](../../evidence/slices/str-003-acceptance.md); the inventory of `catch_unwind`, with the test that panics at each site, in [its own file](../../evidence/slices/str-003-catch-unwind-inventory.md); what changed in the comparison with the oracle, with the two questions that no decision covers (Q-SCH-18, Q-SCH-19), in [the audit](../../evidence/slices/str-003-oracle-audit.md); and the retrospective RED of NF-11, NF-13, NF-14 and B6, labelled as such, in [its record](../../evidence/slices/str-003-retrospective-red.md). The criterion 10 exception is `CloseError::Stopped`, until S-B1. Criteria 4 and 10 each have one open question for the Owner, `RuntimeError::CellNotMade(Failure)` (Q-SUP-23) and the two variants of `TerminationError` that production does not build (Q-SYS-12); the removal is not closed until they are answered.

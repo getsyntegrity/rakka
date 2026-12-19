@@ -1434,7 +1434,7 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Estado:** propuesta (sin decisión del Owner)
 - **Evidencia:** crates/rakka-actor/src/actor/failure.rs:217; crates/rakka-actor/src/actor/cell.rs:338; docs/en/architecture/failure-migration.md (criterio 4); revisión C4
 - **Alternativas:** (a) aceptar que un error del runtime lleve el Failure que impidió hacer la celda de un hijo, como causa de un fallo de inicialización, y ampliar la redacción del criterio 4 con esa excepción / (b) guardar la causa como Arc<dyn Error + Send + Sync> y no como Failure / (c) quitar la causa y dejar sólo su texto
-- **Recomendación:** (a). Es la causa de un fallo de inicialización, un dato de lo que el runtime estaba haciendo (ADR-0002, eventos con la causa como dato); (b) añade una conversión a cambio de nada; (c) pierde la cadena de causas que el replay imprime.
+- **Recomendación:** (a). Es la causa de un fallo de inicialización, un dato de lo que el runtime estaba haciendo (ADR-0002, eventos con la causa como dato) y conserva la cadena de causas que el replay imprime. (b) cumple el criterio 4 tal como está escrito, sin excepción, a costa de una conversión y de perder la identidad (is_same) de esa causa; (c) pierde la cadena de causas.
 - **Filas afectadas:** ninguna fila cambia de estado (arquitectura)
 - **Unidades afectadas:** SUP
 - **Origen:** classic-cell
@@ -1514,7 +1514,7 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Estado:** propuesta (sin decisión del Owner)
 - **Evidencia:** crates/rakka-actor/src/actor/system.rs:99-104,489; crates/rakka-actor/src/actor/termination.rs:122-123; docs/evidence/slices/str-003-acceptance.md (criterio 10); revisión C4; upstream/pekko actor/src/main/scala/org/apache/pekko/actor/ActorRefProvider.scala:462-490; Q-SYS-11; Q-SCH-15
 - **Alternativas:** (a) ampliar a ambas variantes la excepción del criterio 10 que Q-SCH-15 da a CloseError::Stopped, hasta que exista un productor (S-B1 para SchedulerStopped; un cambio del arranque del sistema para GuardianFailed) / (b) quitar GuardianFailed ahora y mantener SchedulerStopped como consecuencia de la excepción de Q-SCH-15 / (c) quitar las dos variantes y dejar TerminationError sin variantes hasta que haya un productor
-- **Recomendación:** (a). Q-SYS-11 aprobó la forma de TerminationError; el futuro de un guardián raíz que falla queda pendiente como en Pekko, así que GuardianFailed sólo es alcanzable parando a mano el caminante del sistema. Quitarlas cambia API pública sin que nada lo pida y habría que volver a añadirlas.
+- **Recomendación:** (b). Q-SYS-11 aprobó la forma de TerminationError, pero el futuro de un guardián raíz que falla queda pendiente como en Pekko y no hay productor previsto para GuardianFailed: una excepción no tendría fecha de fin, y el criterio 10 manda quitar una variante sin productor. SchedulerStopped es la consecuencia directa de CloseError::Stopped, que ya tiene su excepción hasta S-B1. (a) evita tocar API pública ahora, a costa de una excepción sin fin para GuardianFailed; (c) la quita también donde sí habrá productor.
 - **Filas afectadas:** AC-SYS (terminación)
 - **Unidades afectadas:** SYS
 - **Origen:** classic-system

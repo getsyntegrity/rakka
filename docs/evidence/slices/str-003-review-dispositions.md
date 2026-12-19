@@ -36,5 +36,15 @@ corrected commit, and for the Owner where a finding is a decision.
 | MINOR 10: stale text | `termination.rs` and the context of ADR-0002 corrected |
 
 Mutants the reviews proposed and that were run in a copy outside the tree: reverse the order of `and` in `finish_terminate` (killed by the new
-test), do not clear the children of an emergency stop (killed by the strengthened test). Not run: `scheduler.rs:208` (ignore the `Break` of a
+test), do not clear the children of an emergency stop (killed by the strengthened test). Not run: `cell.rs:926` (`stopped.and(finished)`; no test makes both steps of an emergency stop panic, so it is expected to survive), `scheduler.rs:208` (ignore the `Break` of a
 due task), `system.rs:93`, `scheduler.rs:550`, `supervision.rs:40`, `cell.rs:1778`, `failure.rs:290`; they remain for a campaign that the reviewer chooses (Q-X-31).
+
+## Review of the corrections (C4b), over `e713daa8`
+
+Verdict APPROVED, 0 blockers, 0 majors, seven minors, all about documents and comments. They were corrected in the next commit, which changes
+no production logic: the audit lists the weak assertions it had left out and no longer says that a proposed decision authorizes anything; the
+context of ADR-0002 is in the past tense; the dispatcher rows of the plan and the inventory agree (a pool task is dropped, as before the
+migration, which the text of Q-MBX-17 did not say; the owner batch now says it); category C says where the panic is only dropped; the two
+proposals Q-SYS-12 and Q-SUP-23 state the case against their own recommendation, and the recommendation of Q-SYS-12 is now (b); the
+documents of the decisions and of the comments are consistent. The mutant `cell.rs:926` is accounted for above. The final commit has not been
+read by a reviewer: it changes documents and doc comments only (see its `git show --stat`).
