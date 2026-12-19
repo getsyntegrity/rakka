@@ -540,3 +540,12 @@ Ninguna está respondida. Bloquean B5, salvo Q-SUP-22, que conviene responder an
 | Q-EVT-13 — Loggers | (a) | La causa es `&(dyn Error)`; un nivel inválido es un error devuelto | Bajo |
 
 Para informar, sin pregunta nueva, porque está en el plan aceptado (NF-15, «broken invariant»): un dispatcher con menos de cero habitantes se informa igual que hoy y después entra en pánico con `panic!`, así que a partir de B5 también se ejecuta el panic hook de la aplicación.
+
+## STR-003, cierre (2026-12-18): lote consolidado de divergencias con el oráculo
+
+Auditoría completa en `docs/evidence/slices/str-003-oracle-audit.md`. El replay de la CLI sobre el candidato no tiene diferencias nuevas (3828/3828 aplicables, 3 no aplicables, 8 diferencias aprobadas anteriores a la rama). Lo que sigue son las dos únicas diferencias que no cubre una decisión; ninguna está respondida.
+
+| Decisión | Recomendada | Qué cambia | Riesgo si resulta mal |
+|---|---|---|---|
+| Q-SCH-18 — Comparación de `SCH-TR-09` | (a) | Una comparación del oráculo sin contraparte nativa se omite y se nombra | Bajo |
+| Q-SCH-19 — Causa e identidad de lo que lanza una tarea del oráculo | (a) | Diez comparaciones de goldens se escriben con `RuntimeException`, sin cadena de causas y sin identidad | Bajo |

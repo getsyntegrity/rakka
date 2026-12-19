@@ -2378,6 +2378,6 @@ fn compare_with_a_failing_queue(id: &str, thrown: &'static str) {
 #[test]
 fn a_subscriber_whose_queue_fails_on_the_timer_failure_is_reported_as_in_pekko() {
     // `dungeon/Dispatch.scala` `handleException`, `SCH-TR-08`. `SCH-TR-09`, the same with an `InterruptedException`, has no native
-    // counterpart: nothing is interrupted here (Q-X-65), and a panic is the one failure of a queue
+    // counterpart: nothing is interrupted here, and a panic is the one failure of a queue. The omission is proposed as Q-SCH-18
     compare_with_a_failing_queue("SCH-TR-08", "enqueue fails");
 }
