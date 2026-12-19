@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 410 decisiones: 0 bloqueantes, 213 propuestas, 135 aceptadas, 58 aceptadas con cambios, 4 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 410 decisiones: 0 bloqueantes, 207 propuestas, 141 aceptadas, 58 aceptadas con cambios, 4 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -2299,66 +2299,6 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Unidades afectadas:** todas
 - **Origen:** classic-foundation
 
-### Q-X-71 — M1 pasa a ser Syntegrity Platform Ready e incluye el runtime distribuido
-
-- **Estado:** propuesta (sin decisión del Owner)
-- **Evidencia:** Instrucción explícita del Owner del 2026-12-19 (RAT-01; texto literal en docs/owner-batch-02.md, sección RAT-01); AUD-01R R-020; Q-X-36; Q-X-37; Q-X-39
-- **Alternativas:** (a) M1 es Syntegrity Platform Ready, con runtime de aplicaciones distribuido / (b) conservar M1 Syntegrity Development Ready / (c) conservar M1 y mover lo distribuido a M2
-- **Recomendación:** (a), ratificada por el Owner. Sustituye sólo lo que contradice: la definición de M1 de Q-X-36 y la cláusula de Q-X-39 que deja la distribución fuera de M1. Se conservan Pekko First, Apache Pekko 2.0.0 como referencia, la implementación nativa en Rust, Typed obligatorio (Q-X-37), la migración completa como objetivo (Q-X-38) y la autorización del Owner para cada divergencia. El alcance exacto, el cierre de dependencias, los límites de módulo, el orden, los hitos intermedios y los criterios de aceptación NO están ratificados: los fijan AUD-02, AUD-02R, AUD-03, AUD-04 y AUD-05. No redefine M2, M3 ni M4; no modifica D-PR-11 ni aprueba Durable State; D-PR-5, D-PR-7, D-PR-9, D-PR-10, Q-X-57 y ADX-001 siguen abiertas.
-- **Filas afectadas:** ninguna fila del inventario (estrategia y planificación)
-- **Unidades afectadas:** todas
-- **Origen:** classic-foundation
-
-### Q-X-72 — M0 Certified Baseline: cf7c621e
-
-- **Estado:** propuesta (sin decisión del Owner)
-- **Evidencia:** Instrucción explícita del Owner del 2026-12-19 (RAT-01); AUD-01R R-034; Q-X-41
-- **Alternativas:** (a) designar cf7c621ef3778d8b95c873fc78fa0736fd1c054f / (b) designar 6c8d93bd y certificarlo de nuevo
-- **Recomendación:** (a), ratificada por el Owner. cf7c621e tiene un gate externo APPROVED sobre su SHA y árbol exactos y es ancestro de la rama de integración. 6c8d93bd (SHA auditado) tiene el mismo árbol pero no hereda la certificación (Q-X-41). La designación no declara cumplidos otros criterios de M0.
-- **Filas afectadas:** ninguna fila del inventario (estrategia y planificación)
-- **Unidades afectadas:** todas
-- **Origen:** classic-foundation
-
-### Q-X-73 — Gobierno del backlog: contratos como fuente técnica, GitHub como gestor operativo
-
-- **Estado:** propuesta (sin decisión del Owner)
-- **Evidencia:** Instrucción explícita del Owner del 2026-12-19 (RAT-01); AUD-01R R-007, R-009
-- **Alternativas:** (a) contratos y registros como fuente de verdad técnica; GitHub gestiona hitos, troncales, épicas, issues, dependencias, PR y avance / (b) GitHub como fuente única
-- **Recomendación:** (a), ratificada por el Owner. Un PR mergeado o un issue cerrado no completan un contrato; la cobertura no mide completitud funcional. STR-006 hará la conciliación después de la investigación y la planificación; RAT-01 no crea hitos, épicas, etiquetas ni issues.
-- **Filas afectadas:** ninguna fila del inventario (estrategia y planificación)
-- **Unidades afectadas:** todas
-- **Origen:** classic-foundation
-
-### Q-X-74 — Cierre del issue #283 con evidencia
-
-- **Estado:** propuesta (sin decisión del Owner)
-- **Evidencia:** Instrucción explícita del Owner del 2026-12-19 (RAT-01); AUD-01R R-009; Q-CELL-1; AC-CELL-005
-- **Alternativas:** (a) cerrar #283 con evidencia / (b) dejarlo abierto
-- **Recomendación:** (a), autorizada por el Owner. Sólo #283. Registro: docs/owner-batch-02.md, sección RAT-01. No cambia el estado de ninguna fila del inventario.
-- **Filas afectadas:** ninguna fila del inventario (gestión operativa)
-- **Unidades afectadas:** todas
-- **Origen:** classic-foundation
-
-### Q-X-75 — Las ocho divergencias sin autorización se resuelven en un lote del Owner independiente
-
-- **Estado:** propuesta (sin decisión del Owner)
-- **Evidencia:** Instrucción explícita del Owner del 2026-12-19 (RAT-01); AUD-01R R-021
-- **Alternativas:** (a) lote independiente con comportamiento real de Pekko y de Rakka, evidencia, alternativas, compatibilidad y recomendación / (b) resolverlas dentro de RAT-01
-- **Recomendación:** (a), ratificada por el Owner. Sólo ordena el procedimiento: no acepta, rechaza ni retira Q-EVT-9, Q-MBX-20, Q-CELL-12, Q-SCH-5, Q-SUP-10, Q-SUP-14, Q-SER-8 ni Q-SUP-5, que conservan su estado.
-- **Filas afectadas:** ninguna fila del inventario (estrategia y planificación)
-- **Unidades afectadas:** todas
-- **Origen:** classic-foundation
-
-### Q-X-76 — AUD-02: investigación del runtime distribuido de Apache Pekko 2.0, sin implementación
-
-- **Estado:** propuesta (sin decisión del Owner)
-- **Evidencia:** Instrucción explícita del Owner del 2026-12-19 (RAT-01); AUD-01R
-- **Alternativas:** (a) autorizar AUD-02 con alcance distribuido y sin implementación / (b) no autorizarla
-- **Recomendación:** (a), autorizada por el Owner. Sólo investigación. Excluye implementación en Rust, ratificación de arquitectura, elección de base de datos o transporte, ratificación de Tokio, selección o fijación de upstreams externos, identificadores permanentes de contrato, alcance final de hitos y creación de backlog en GitHub.
-- **Filas afectadas:** ninguna fila del inventario (estrategia y planificación)
-- **Unidades afectadas:** todas
-- **Origen:** classic-foundation
-
 ## 6. Respuestas del Owner por unidad
 
 Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la sección 4).
@@ -4342,4 +4282,70 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Unidades afectadas:** todas
 - **Origen:** classic-foundation
 - **Respuesta del Owner:** Se autoriza (a). «Replace the transitional execution strategy of Q-X-62 and the 35-slice baseline of Q-X-67 with the six-block coordinated plan. Preserve all accepted architectural decisions and the mandatory removal deadline.» «Authorize the merge-commit strategy to preserve bisectable implementation commits. Actual integration still requires final Owner authorization.» «The C2 early integration option requires separate Owner authorization.» «No permanent transitional trait or compatibility bridge.» «No post-merge certification.» (Owner (instrucción en la sesión), 2026-12-18)
+
+### Q-X-71 — M1 pasa a ser Syntegrity Platform Ready e incluye el runtime distribuido
+
+- **Estado:** aceptada
+- **Evidencia:** Instrucción explícita del Owner del 2026-12-19 (RAT-01; texto literal en docs/owner-batch-02.md, sección RAT-01); AUD-01R R-020; Q-X-36; Q-X-37; Q-X-39
+- **Alternativas:** (a) M1 es Syntegrity Platform Ready, con runtime de aplicaciones distribuido / (b) conservar M1 Syntegrity Development Ready / (c) conservar M1 y mover lo distribuido a M2
+- **Recomendación:** (a), ratificada por el Owner. Sustituye sólo lo que contradice: la definición de M1 de Q-X-36 y la cláusula de Q-X-39 que deja la distribución fuera de M1. Se conservan Pekko First, Apache Pekko 2.0.0 como referencia, la implementación nativa en Rust, Typed obligatorio (Q-X-37), la migración completa como objetivo (Q-X-38) y la autorización del Owner para cada divergencia. El alcance exacto, el cierre de dependencias, los límites de módulo, el orden, los hitos intermedios y los criterios de aceptación NO están ratificados: los fijan AUD-02, AUD-02R, AUD-03, AUD-04 y AUD-05. No redefine M2, M3 ni M4; no modifica D-PR-11 ni aprueba Durable State; D-PR-5, D-PR-7, D-PR-9, D-PR-10, Q-X-57 y ADX-001 siguen abiertas.
+- **Filas afectadas:** ninguna fila del inventario (estrategia y planificación)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Se ratifica (a). M1 será Syntegrity Platform Ready, incluyendo runtime distribuido. El alcance, el cierre de dependencias y los criterios se determinan en AUD-02 a AUD-05; no se redefinen M2, M3 ni M4. Texto literal en docs/owner-batch-02.md, sección RAT-01. (Owner (instrucción en la sesión), 2026-12-19)
+
+### Q-X-72 — M0 Certified Baseline: cf7c621e
+
+- **Estado:** aceptada
+- **Evidencia:** Instrucción explícita del Owner del 2026-12-19 (RAT-01); AUD-01R R-034; Q-X-41
+- **Alternativas:** (a) designar cf7c621ef3778d8b95c873fc78fa0736fd1c054f / (b) designar 6c8d93bd y certificarlo de nuevo
+- **Recomendación:** (a), ratificada por el Owner. cf7c621e tiene un gate externo APPROVED sobre su SHA y árbol exactos y es ancestro de la rama de integración. 6c8d93bd (SHA auditado) tiene el mismo árbol pero no hereda la certificación (Q-X-41). La designación no declara cumplidos otros criterios de M0.
+- **Filas afectadas:** ninguna fila del inventario (estrategia y planificación)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Se ratifica (a). cf7c621ef3778d8b95c873fc78fa0736fd1c054f es el M0 Certified Baseline; la certificación no se transfiere a 6c8d93bd (Q-X-41). Texto literal en docs/owner-batch-02.md, sección RAT-01. (Owner (instrucción en la sesión), 2026-12-19)
+
+### Q-X-73 — Gobierno del backlog: contratos como fuente técnica, GitHub como gestor operativo
+
+- **Estado:** aceptada
+- **Evidencia:** Instrucción explícita del Owner del 2026-12-19 (RAT-01); AUD-01R R-007, R-009
+- **Alternativas:** (a) contratos y registros como fuente de verdad técnica; GitHub gestiona hitos, troncales, épicas, issues, dependencias, PR y avance / (b) GitHub como fuente única
+- **Recomendación:** (a), ratificada por el Owner. Un PR mergeado o un issue cerrado no completan un contrato; la cobertura no mide completitud funcional. STR-006 hará la conciliación después de la investigación y la planificación; RAT-01 no crea hitos, épicas, etiquetas ni issues.
+- **Filas afectadas:** ninguna fila del inventario (estrategia y planificación)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Se ratifica (a). Los contratos son la fuente de verdad técnica y GitHub el gestor operativo. Texto literal en docs/owner-batch-02.md, sección RAT-01. (Owner (instrucción en la sesión), 2026-12-19)
+
+### Q-X-74 — Cierre del issue #283 con evidencia
+
+- **Estado:** aceptada
+- **Evidencia:** Instrucción explícita del Owner del 2026-12-19 (RAT-01); AUD-01R R-009; Q-CELL-1; AC-CELL-005
+- **Alternativas:** (a) cerrar #283 con evidencia / (b) dejarlo abierto
+- **Recomendación:** (a), autorizada por el Owner. Sólo #283. Registro: docs/owner-batch-02.md, sección RAT-01. No cambia el estado de ninguna fila del inventario.
+- **Filas afectadas:** ninguna fila del inventario (gestión operativa)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Se ratifica (a). Cierre del issue #283 con evidencia; sólo #283. Texto literal en docs/owner-batch-02.md, sección RAT-01. (Owner (instrucción en la sesión), 2026-12-19)
+
+### Q-X-75 — Las ocho divergencias sin autorización se resuelven en un lote del Owner independiente
+
+- **Estado:** aceptada
+- **Evidencia:** Instrucción explícita del Owner del 2026-12-19 (RAT-01); AUD-01R R-021
+- **Alternativas:** (a) lote independiente con comportamiento real de Pekko y de Rakka, evidencia, alternativas, compatibilidad y recomendación / (b) resolverlas dentro de RAT-01
+- **Recomendación:** (a), ratificada por el Owner. Sólo ordena el procedimiento: no acepta, rechaza ni retira Q-EVT-9, Q-MBX-20, Q-CELL-12, Q-SCH-5, Q-SUP-10, Q-SUP-14, Q-SER-8 ni Q-SUP-5, que conservan su estado.
+- **Filas afectadas:** ninguna fila del inventario (estrategia y planificación)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Se ratifica (a). Las ocho divergencias se resuelven en un Owner batch independiente; ninguna cambia de estado. Texto literal en docs/owner-batch-02.md, sección RAT-01. (Owner (instrucción en la sesión), 2026-12-19)
+
+### Q-X-76 — AUD-02: investigación del runtime distribuido de Apache Pekko 2.0, sin implementación
+
+- **Estado:** aceptada
+- **Evidencia:** Instrucción explícita del Owner del 2026-12-19 (RAT-01); AUD-01R
+- **Alternativas:** (a) autorizar AUD-02 con alcance distribuido y sin implementación / (b) no autorizarla
+- **Recomendación:** (a), autorizada por el Owner. Sólo investigación. Excluye implementación en Rust, ratificación de arquitectura, elección de base de datos o transporte, ratificación de Tokio, selección o fijación de upstreams externos, identificadores permanentes de contrato, alcance final de hitos y creación de backlog en GitHub.
+- **Filas afectadas:** ninguna fila del inventario (estrategia y planificación)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Se ratifica (a). AUD-02 con alcance distribuido, sólo investigación y sin implementación. Texto literal en docs/owner-batch-02.md, sección RAT-01. (Owner (instrucción en la sesión), 2026-12-19)
 

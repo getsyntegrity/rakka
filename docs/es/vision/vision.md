@@ -1,5 +1,5 @@
 # STR-001.A — Visión estratégica
-Estado: aceptada por el Owner el 2026-12-16 (Q-X-35 a Q-X-42); M1 redefinido el 2026-12-19 (Q-X-71, propuesta hasta que el Owner escriba su fila).
+Estado: aceptada por el Owner el 2026-12-16 (Q-X-35 a Q-X-42); M1 redefinido el 2026-12-19 (Q-X-71, aceptada el 2026-12-19).
 
 ## Norte
 Rakka es una plataforma de ejecución distribuida nativa de Rust para aplicaciones, workflows durables y agentes de IA. La prioridad inmediata es destrabar Syntegrity Platform. La migración de Apache Pekko 2.0.0 permanece en alcance.

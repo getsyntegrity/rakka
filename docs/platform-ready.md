@@ -96,7 +96,7 @@ Las notas del inventario que citan D-PR-4 (AC-SCH-009) o D-PR-13 (AC-MBX-016) si
 
 ## Ratificación RAT-01 (2026-12-19)
 
-El Owner ratificó Q-X-71 a Q-X-76 tras AUD-01R (texto literal en `docs/owner-batch-02.md`, sección RAT-01). Las secciones anteriores no se editan, salvo la tabla de hitos vigentes (M0 y M1). Las filas de `owner-decisions.tsv` las escribe el Owner; hasta entonces las decisiones constan como propuestas.
+El Owner ratificó Q-X-71 a Q-X-76 tras AUD-01R (texto literal en `docs/owner-batch-02.md`, sección RAT-01). Las secciones anteriores no se editan, salvo la tabla de hitos vigentes (M0 y M1). El Owner registró las seis decisiones como `accepted` en `owner-decisions.tsv` el 2026-12-19.
 
 ### M1 (Q-X-71)
 

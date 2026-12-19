@@ -1,5 +1,5 @@
 # STR-001.A — Strategic vision
-Status: accepted by the Owner on 2026-12-16 (Q-X-35 to Q-X-42); M1 redefined on 2026-12-19 (Q-X-71, proposed until the Owner writes its row).
+Status: accepted by the Owner on 2026-12-16 (Q-X-35 to Q-X-42); M1 redefined on 2026-12-19 (Q-X-71, accepted on 2026-12-19).
 
 ## North Star
 Rakka is a Rust-native distributed execution platform for applications, durable workflows and AI agents. The immediate priority is to unblock Syntegrity Platform. The Apache Pekko 2.0.0 migration remains in scope.

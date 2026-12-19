@@ -556,7 +556,7 @@ Para informar, sin pregunta nueva: el texto de Q-MBX-17 decía que todo panic se
 
 ## RAT-01 (2026-12-19): Q-X-71 a Q-X-76, ratificación estratégica del Owner tras AUD-01R
 
-Línea base auditada: `6c8d93bdaa378b96ef2c5eeac9de14d762d8a888` (AUD-01R: APPROVED_WITH_FINDINGS). Las filas de `owner-decisions.tsv` las escribe el Owner; hasta entonces las seis decisiones quedan propuestas en el registro. Identificadores sobre el máximo (Q-X-70) de `docs/decisions/register.tsv`. Las decisiones no seleccionadas quedan pendientes: no se infiere ninguna otra autorización.
+Línea base auditada: `6c8d93bdaa378b96ef2c5eeac9de14d762d8a888` (AUD-01R: APPROVED_WITH_FINDINGS). El Owner registró las seis filas como `accepted` en `owner-decisions.tsv` el 2026-12-19 (idénticas a las preparadas más abajo). Identificadores sobre el máximo (Q-X-70) de `docs/decisions/register.tsv`. Las decisiones no seleccionadas quedan pendientes: no se infiere ninguna otra autorización.
 
 Texto literal del Owner:
 
