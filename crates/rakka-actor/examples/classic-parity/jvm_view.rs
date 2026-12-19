@@ -10,7 +10,9 @@ use rakka_actor::actor::failure::{
 use rakka_actor::actor::fault::Throwable;
 use rakka_actor::actor::props::{ActorIdentity, Kill, ReceiveTimeout};
 use rakka_actor::actor::supervision::Directive;
-use rakka_actor::actor::{ActorError, ActorRef, UnbecomeError, WatchError, WrongActorType};
+use rakka_actor::actor::{
+    ActorError, ActorRef, RejectedExecution, UnbecomeError, WatchError, WrongActorType,
+};
 use rakka_actor::dispatch::{Failed, Terminated};
 use rakka_actor::event::{Activity, ErrorEvent, WarningEvent};
 
@@ -254,6 +256,9 @@ impl Jvm {
                 || Jvm::new(old.class(), old.message()),
                 |thrown| Jvm::from(&thrown),
             );
+        }
+        if failure.downcast_ref::<RejectedExecution>().is_some() {
+            return Jvm::new("java.util.concurrent.RejectedExecutionException", None);
         }
         if let Some(refused) = failure.downcast_ref::<ActorError>() {
             return Jvm::new(refused.class().java_name(), Some(refused.message()));

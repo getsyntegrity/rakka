@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 use crate::actor::actor_ref::ActorRef;
 use crate::actor::cell::{throwable_of, thrown};
+use crate::actor::errors::RejectedExecution;
 use crate::actor::fault::Throwable;
 use crate::actor::props::{ActorContext, Props};
 use crate::actor::system::ActorSystem;
@@ -28,7 +29,7 @@ impl ExecutionContext {
 
     /// `execute(runnable)`: runs `task` once, on a thread of the dispatcher. A panic of the task is published as an
     /// error of `TaskInvocation`. An executor that refuses the task is `RejectedExecutionException`.
-    pub fn execute(&self, task: impl FnOnce() + Send + 'static) -> Result<(), Throwable> {
+    pub fn execute(&self, task: impl FnOnce() + Send + 'static) -> Result<(), RejectedExecution> {
         let events = self.events.clone();
         let invocation = move || {
             if let Err(payload) = catch_unwind(AssertUnwindSafe(task)) {
@@ -38,7 +39,7 @@ impl ExecutionContext {
         };
         self.dispatcher
             .run(Box::new(invocation))
-            .map_err(|_| Throwable::new("java.util.concurrent.RejectedExecutionException", None))
+            .map_err(|_| RejectedExecution)
     }
 }
 
@@ -112,10 +113,7 @@ mod tests {
         let dispatcher = Dispatcher::with_executor(Arc::new(Refusing), turns, Arc::new(NanoClock));
         let context = ExecutionContext::new(dispatcher, EventStream::new());
         let rejected = context.execute(|| ()).unwrap_err();
-        assert_eq!(
-            rejected.class(),
-            "java.util.concurrent.RejectedExecutionException"
-        );
+        assert_eq!(rejected, RejectedExecution);
         assert_eq!(format!("{context:?}"), "ExecutionContext");
     }
 }

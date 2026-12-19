@@ -602,24 +602,11 @@ impl Actor for SyncSpawner {
     }
     fn receive(&mut self, ctx: &mut ActorContext, msg: &AnyMessage) -> Result<Handled, Failure> {
         let note = match msg.downcast_ref::<&str>().copied() {
-            Some("go") => {
-                let created = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    let _ = ctx.actor_of_named(Props::new(|| Worker(Log::default())), "c");
-                }));
-                match created {
-                    Ok(()) => "thrown=none".to_owned(),
-                    Err(thrown) => {
-                        let class = thrown
-                            .downcast_ref::<crate::actor::fault::Throwable>()
-                            .map_or("java.lang.RuntimeException", |t| t.class.as_str())
-                            .to_owned();
-                        if !self.caught {
-                            std::panic::resume_unwind(thrown);
-                        }
-                        format!("thrown={class}")
-                    }
-                }
-            }
+            Some("go") => match ctx.actor_of_named(Props::new(|| Worker(Log::default())), "c") {
+                Ok(_) => "thrown=none".to_owned(),
+                Err(error) if self.caught => format!("thrown={}", error.class().java_name()),
+                Err(error) => return Err(error.into()),
+            },
             Some("again") => match ctx.actor_of_named(Props::new(|| Worker(Log::default())), "c") {
                 Ok(_) => "again=ok".to_owned(),
                 Err(error) => format!("again={}", error.class().java_name()),

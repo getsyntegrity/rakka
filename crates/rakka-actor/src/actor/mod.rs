@@ -71,7 +71,7 @@ pub use deployer::{Deployer, DeployerError};
 pub use errors::{
     ActorError, AddressParseError, ChildError, ConfigurationError, ErrorClass, FromStringError,
     IllegalArgumentError, IllegalStateError, InvalidActorNameError, MalformedUrlError,
-    NumberFormatError, UnsupportedOperationError,
+    NumberFormatError, RejectedExecution, UnsupportedOperationError,
 };
 pub use path::{
     ActorPath, actor_path_extractor, is_valid_path_element, relative_actor_path_elements,

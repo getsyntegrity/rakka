@@ -324,7 +324,7 @@ pub fn context_accessors(system: &ActorSystem, log: &Log) -> Result<(), String> 
 pub fn context_task_failure(system: &ActorSystem, log: &Log) -> Result<(), String> {
     let events = subscribe(system, log, Channel::Error)?;
     let dispatcher = system.dispatcher();
-    let rejected = |e: rakka_actor::actor::fault::Throwable| e.to_string();
+    let rejected = |e: rakka_actor::actor::RejectedExecution| e.to_string();
     dispatcher
         .execute(|| Thrown::illegal_state("boom").panic())
         .map_err(rejected)?;

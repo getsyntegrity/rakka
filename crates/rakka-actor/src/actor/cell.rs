@@ -31,7 +31,7 @@ use crate::actor::validate_path_element;
 use crate::actor::watching::{
     CustomTermination, InsertionOrdered, WatchError, check_watching_same,
 };
-use crate::actor::{ActorError, ConfigurationError, ErrorClass};
+use crate::actor::{ActorError, ConfigurationError, ErrorClass, RejectedExecution};
 use crate::dispatch::dispatcher::Dispatcher;
 use crate::dispatch::dispatcher::Rejected;
 use crate::dispatch::dispatchers::DispatcherError;
@@ -226,8 +226,8 @@ fn logged_message(failure: &Failure) -> String {
 }
 
 /// `new RejectedExecutionException`.
-fn rejected_execution() -> Throwable {
-    Throwable::new("java.util.concurrent.RejectedExecutionException", None)
+fn rejected_execution() -> Failure {
+    Failure::from(RejectedExecution)
 }
 
 /// `LocalActorRef`.
@@ -555,7 +555,7 @@ impl ActorCell {
                 report_dispatch_failure(
                     &self.system.events,
                     ErrorEvent {
-                        cause: Some(thrown(rejected_execution())),
+                        cause: Some(rejected_execution()),
                         log_source: DISPATCHER_CLASS.to_owned(),
                         log_class: DISPATCHER_CLASS.to_owned(),
                         message: Some("registerForExecution was rejected twice!".to_owned()),
@@ -701,7 +701,7 @@ impl ActorCell {
             self.register_for_execution(false, true)
         })) {
             Ok(Ok(_)) => {}
-            Ok(Err(_)) => self.swallow_failed_send(thrown(rejected_execution())),
+            Ok(Err(_)) => self.swallow_failed_send(rejected_execution()),
             Err(payload) => self.swallow_failed_send(caught(payload)),
         }
     }
@@ -717,7 +717,7 @@ impl ActorCell {
         };
         // a message the queue refused is already dead-lettered: it needs no turn
         if enqueued.awaits_consumption && self.register_for_execution(true, false).is_err() {
-            self.swallow_failed_send(thrown(rejected_execution()));
+            self.swallow_failed_send(rejected_execution());
         }
         for env in enqueued.dead {
             self.system.dead_letter_mailbox.enqueue(&receiver, env);
@@ -1774,7 +1774,7 @@ impl ActorCell {
             // `actor.start()` is after `initChild` and outside the `try` that unreserves the name: the caller gets the exception,
             // the name stays taken and the child stays registered (`Children.scala:317-350`)
             if child.start().is_err() {
-                throw(rejected_execution());
+                return Err(RejectedExecution.into());
             }
             Ok(child_ref)
         }
@@ -1805,7 +1805,7 @@ impl ActorCell {
             // `handleSupervise` → `point`: `cell.start()` is outside `catchFailures`, so a rejected attach fails this actor
             // (`systemInvoke`'s `handleInvokeFailure(Nil, e)`), not the new one
             if repointable.point().is_err() {
-                self.handle_invoke_failure(thrown(rejected_execution()));
+                self.handle_invoke_failure(rejected_execution());
             }
         }
     }

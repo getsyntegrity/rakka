@@ -5,7 +5,6 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Instant;
 
-use rakka_actor::actor::ActorError;
 use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
@@ -67,12 +66,7 @@ fn make(system: &ActorSystem, log: &Log, name: &str) {
             log.line(format!("made {path} under system guardian={under}"));
         }
         Err(refused) => {
-            let message = match &refused {
-                ActorError::InvalidActorName(e) => e.message(),
-                ActorError::IllegalState(e) => e.message(),
-                ActorError::IllegalArgument(e) => e.message(),
-                ActorError::Configuration(e) => e.message(),
-            };
+            let message = refused.message();
             let class = refused.class().java_name();
             log.line(format!("[{name}] {class}: {}", without_uids(message)));
         }
