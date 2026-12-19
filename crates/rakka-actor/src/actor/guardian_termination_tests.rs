@@ -10,7 +10,7 @@ use std::time::Duration;
 use crate::actor::actor_ref::{ActorRef, InternalActorRef};
 use crate::actor::pekko_names_tests::{class_of, named};
 use crate::actor::system::{ActorSystem, Settings};
-use crate::actor::system::{BubbleWalker, Promise, TerminationError};
+use crate::actor::system::{BubbleWalker, Promise};
 use crate::dispatch::bounded_node_queue::NonBlockingBoundedMailbox;
 use crate::dispatch::mailboxes::Mailboxes;
 use crate::dispatch::message_queue::{MailboxType, MessageQueue, UnboundedMailbox};
@@ -73,6 +73,40 @@ fn a_failed_root_guardian_leaves_when_terminated_pending() {
     assert!(walker.dispatchers_are_shut_down());
 }
 
+#[test]
+fn a_manual_stop_after_the_root_failed_runs_no_termination_callback_and_shuts_the_dispatchers_down()
+{
+    // Q-SYS-12 (b): the failed guardian has no `TerminationError`, so nothing runs the callbacks that would shut the default dispatcher down
+    let mut settings = Settings::default();
+    settings.mailboxes.register(
+        Mailboxes::DEFAULT_MAILBOX_ID,
+        BoundedForTheRoot(AtomicUsize::new(0)),
+    );
+    let system = ActorSystem::create_with_settings("root-fails-then-stops", settings).unwrap();
+    let walker = system
+        .0
+        .walker
+        .get()
+        .expect("the walker of the system")
+        .clone();
+    let _cleanup = DispatchersGuard(walker.clone());
+    let callback_ran = Arc::new(AtomicUsize::new(0));
+    let witness = callback_ran.clone();
+    system
+        .register_on_termination(move || {
+            witness.fetch_add(1, Ordering::SeqCst);
+        })
+        .expect("the system has not terminated");
+    walker
+        .notification_discarded
+        .wait(Duration::from_secs(10))
+        .expect("the death notification of the root reaches the walker");
+    walker.stop();
+    assert!(walker.dispatchers_are_shut_down());
+    assert!(!system.when_terminated().is_completed());
+    assert_eq!(callback_ran.load(Ordering::SeqCst), 0);
+}
+
 /// A walker on its own with a recorder as root: its messages are driven one by one, so the order is the test's, not a thread's.
 fn walker_with_a_root() -> (Arc<BubbleWalker>, ActorRef) {
     let (_, root) = recorder("pekko://sys/");
@@ -97,23 +131,13 @@ fn the_root_failed(root: &ActorRef) -> SystemMessage {
 }
 
 #[test]
-fn stop_called_directly_after_the_failure_fails_the_public_future_with_the_cause() {
-    // `stop()` tries to complete the internal promise with `Terminated` (it already failed) and links `terminationPromise` to it:
-    // `completeWith(causeOfTermination.future)` (ActorRefProvider.scala:464-468)
+fn stop_called_directly_after_the_failure_leaves_the_public_future_pending() {
+    // Q-SYS-12 (b): a failed root guardian leaves `when_terminated` pending and no `TerminationError` carries its cause; `stop()` still
+    // shuts the dispatchers down but completes no public future
     let (walker, root) = walker_with_a_root();
     walker.send_system(the_root_failed(&root));
     walker.stop();
-    let outcome = walker
-        .termination
-        .wait(Duration::ZERO)
-        .expect("completed by stop()");
-    let error = outcome.unwrap_err();
-    assert!(
-        matches!(error, TerminationError::GuardianFailed(_)),
-        "{error}"
-    );
-    let cause = std::error::Error::source(&error).expect("the cause is its source");
-    assert!(cause.to_string().ends_with(": root"), "{cause}");
+    assert!(!walker.termination.is_completed());
 }
 
 #[test]

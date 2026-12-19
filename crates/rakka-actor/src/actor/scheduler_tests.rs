@@ -1721,8 +1721,8 @@ fn a_scheduler_stop_that_breaks_publishes_no_error_event() {
 fn a_scheduler_stop_that_breaks_replaces_a_failure_the_provider_already_had() {
     // `ActorSystem.scala:1354`: what `andThen` does not catch is the result of the future, whatever it held before
     let (outcome, _published) = stop_after_provider(interruption(), |_| {
-        Err(TerminationError::guardian_failed(
-            crate::actor::pekko_names_tests::illegal_state("guardian failed"),
+        Err(TerminationError::scheduler_stopped(
+            crate::actor::pekko_names_tests::illegal_state("an earlier failure"),
         ))
     });
     let failure = outcome.expect_err("`whenTerminated` fails");
@@ -2379,6 +2379,6 @@ fn compare_with_a_failing_queue(id: &str, thrown: &'static str) {
 #[test]
 fn a_subscriber_whose_queue_fails_on_the_timer_failure_is_reported_as_in_pekko() {
     // `dungeon/Dispatch.scala` `handleException`, `SCH-TR-08`. `SCH-TR-09`, the same with an `InterruptedException`, has no native
-    // counterpart: nothing is interrupted here, and a panic is the one failure of a queue. The omission is proposed as Q-SCH-18
+    // counterpart: nothing is interrupted here, and a panic is the one failure of a queue. The omission is Q-SCH-18 (a)
     compare_with_a_failing_queue("SCH-TR-08", "enqueue fails");
 }

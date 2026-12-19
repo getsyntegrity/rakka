@@ -74,9 +74,8 @@ impl<T: Clone> Promise<T> {
 }
 
 /// `whenTerminated`: a `Future[Terminated]`, so one outcome: `wait` gives `None` on timeout, `Some(Ok(Terminated))` or `Some(Err(error))`. It fails
-/// through the walker's `stop()` after a guardian failed (`terminationPromise.completeWith(causeOfTermination.future)`, `ActorRefProvider.scala:467`;
-/// production does not reach it: a failed root guardian leaves the future pending, Q-SYS-12), or when stopping the scheduler is ended by a task
-/// (`ActorSystem.scala:1193-1196,1354`; no task does it until S-B1), replacing any earlier outcome.
+/// only when stopping the scheduler is ended by a task (`ActorSystem.scala:1193-1196,1354`; no task does it until S-B1), replacing any earlier
+/// outcome. A failed root guardian leaves it pending (Q-SYS-12 (b)).
 pub type TerminationFuture = Arc<Promise<Result<Terminated, TerminationError>>>;
 
 /// What the cause of a [`TerminationError`] says, read with `source()` (Q-SYS-11).
@@ -98,18 +97,12 @@ impl Error for TerminationCause {
 /// Why `whenTerminated` failed. The cause is its `source()`.
 #[derive(Debug, Clone)]
 pub enum TerminationError {
-    /// The system was stopped after a guardian failed. A failed root guardian leaves `when_terminated` pending, as in Pekko, so
-    /// production does not build this variant today (Q-SYS-12).
-    GuardianFailed(TerminationCause),
-    /// A task ended the closing of the scheduler (Q-SCH-15). No task of production does until S-B1 (Q-SYS-12).
+    /// A task ended the closing of the scheduler (Q-SCH-15). No task of production does until S-B1 (Q-SYS-12). A failed root guardian has
+    /// no variant: it leaves `when_terminated` pending, as in Pekko.
     SchedulerStopped(TerminationCause),
 }
 
 impl TerminationError {
-    pub(crate) fn guardian_failed(cause: Failure) -> Self {
-        Self::GuardianFailed(TerminationCause(cause))
-    }
-
     pub(crate) fn scheduler_stopped(cause: Failure) -> Self {
         Self::SchedulerStopped(TerminationCause(cause))
     }
@@ -118,7 +111,6 @@ impl TerminationError {
 impl fmt::Display for TerminationError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
-            Self::GuardianFailed(_) => "a guardian failed and the system shut down",
             Self::SchedulerStopped(_) => "a task ended the closing of the scheduler",
         })
     }
@@ -127,7 +119,7 @@ impl fmt::Display for TerminationError {
 impl Error for TerminationError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
-            Self::GuardianFailed(cause) | Self::SchedulerStopped(cause) => Some(cause),
+            Self::SchedulerStopped(cause) => Some(cause),
         }
     }
 }
@@ -479,24 +471,30 @@ impl InternalActorRef for BubbleWalker {
         }
     }
     fn stop(&self) {
+        // a failed guardian leaves the public future pending (Q-SYS-12 (b)): no `TerminationError` carries its cause, so no callback runs
+        // either and the dispatchers are shut down here
+        let mut guardian_failed = false;
         if let Some(root) = self.root.get() {
             // `causeOfTermination.trySuccess(Terminated(root))` (a no-op once a guardian failed), then
-            // `terminationPromise.completeWith(causeOfTermination.future)`: the public future gets whatever the internal one holds, success or failure
+            // `terminationPromise.completeWith(causeOfTermination.future)`
             self.cause_of_termination.complete(Ok(Terminated {
                 actor: root.clone(),
                 existence_confirmed: true,
                 address_terminated: true,
             }));
-            if let Some(outcome) = self.cause_of_termination.wait(Duration::ZERO) {
-                let outcome = outcome.map_err(TerminationError::guardian_failed);
-                self.termination.complete(outcome.clone());
-                if let Some(callbacks) = self.callbacks.get() {
-                    callbacks.provider_terminated(outcome);
+            match self.cause_of_termination.wait(Duration::ZERO) {
+                Some(Ok(terminated)) => {
+                    self.termination.complete(Ok(terminated.clone()));
+                    if let Some(callbacks) = self.callbacks.get() {
+                        callbacks.provider_terminated(Ok(terminated));
+                    }
                 }
+                Some(Err(_)) => guardian_failed = true,
+                None => {}
             }
         }
         // the default dispatcher runs the termination callbacks: they shut it down when they are done
-        let callbacks = self.callbacks.get();
+        let callbacks = self.callbacks.get().filter(|_| !guardian_failed);
         for d in &self.dispatchers {
             if !callbacks.is_some_and(|c| c.shuts_down(d)) {
                 d.shutdown_for_good();

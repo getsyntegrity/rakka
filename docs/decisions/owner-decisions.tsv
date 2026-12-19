@@ -192,3 +192,7 @@ Q-DSP-13	accepted	2026-12-18	Owner (instrucción en la sesión)	Se aprueba (a), 
 Q-SYS-11	accepted	2026-12-18	Owner (instrucción en la sesión)	Se aprueba (a), la recomendada.
 Q-SCH-17	accepted	2026-12-18	Owner (instrucción en la sesión)	Se aprueba (a), la recomendada.
 Q-EVT-13	accepted	2026-12-18	Owner (instrucción en la sesión)	Se aprueba (a), la recomendada.
+Q-SCH-18	accepted	2026-12-18	Owner (script de registro externo)	Se aprueba (a), la recomendada.
+Q-SYS-12	accepted	2026-12-18	Owner (script de registro externo)	Se aprueba (b), la recomendada.
+Q-SUP-23	accepted	2026-12-18	Owner (script de registro externo)	Se aprueba (a), la recomendada.
+Q-SCH-19	accepted	2026-12-19	Owner (script de registro externo)	Se aprueba (a), la recomendada. Los campos normalizados causeOfCause (none) y sameInstance (false) dejan de ser aserciones de paridad independientes: son constantes en ambos lados tras el reemplazo y el test escribe esos nombres. RuntimeException queda como representación sólo del oráculo; el runtime nativo no la expone.

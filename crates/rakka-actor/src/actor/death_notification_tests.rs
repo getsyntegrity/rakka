@@ -444,6 +444,28 @@ fn a_finish_terminate_that_panics_in_an_emergency_stop_still_clears_what_the_cel
     assert!(cell.children.lock().unwrap().children().is_empty());
 }
 
+/// Both steps of an emergency stop panic: the child when it is stopped and the parent when it is told. As in `try ... finally`, what the
+/// last step (`finishTerminate`) threw reaches the caller, and the panic of the stop of the children is dropped.
+#[test]
+fn when_both_steps_of_an_emergency_stop_panic_the_last_one_reaches_the_caller() {
+    let system = system("dw-emergency-both");
+    let (parent, parent_ref) = watcher("parent");
+    parent.throws.store(true, Ordering::SeqCst);
+    let (child, child_ref) = faulty("child");
+    child.panics_on_stop.store(true, Ordering::SeqCst);
+    let (cell, _) = registered_cell(&system.0, parent_ref);
+    cell.init_child("child", child_ref);
+
+    let stopped = catch_unwind(AssertUnwindSafe(|| {
+        cell.emergency_stop(
+            &Failure::panicked(Box::new("first")),
+            Failure::panicked(Box::new("second")),
+        )
+    }));
+
+    assert_eq!(the_panic_of(stopped), "send");
+}
+
 /// Two steps panic: the parent when told, and a watched actor when it is told `Unwatch`, which runs last. As in nested `finally`
 /// blocks, what the last step threw is what reaches the caller, and the earlier panic is dropped.
 #[test]

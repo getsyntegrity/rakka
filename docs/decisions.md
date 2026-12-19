@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 404 decisiones: 0 bloqueantes, 211 propuestas, 131 aceptadas, 58 aceptadas con cambios, 4 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 404 decisiones: 0 bloqueantes, 207 propuestas, 135 aceptadas, 58 aceptadas con cambios, 4 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -1259,26 +1259,6 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Unidades afectadas:** SCH
 - **Origen:** classic-dispatch
 
-### Q-SCH-18 — Comparación de SCH-TR-09 (cola interrumpida al recibir el fallo del hilo del temporizador)
-
-- **Estado:** propuesta (sin decisión del Owner)
-- **Evidencia:** cases/oracle-only/scheduler.golden SCH-TR-09 y SCH-TR-08; crates/rakka-actor/src/actor/scheduler_tests.rs (comparación de SCH-TR-09 en 8f1d858e); Q-X-65; docs/evidence/slices/str-003-oracle-audit.md
-- **Alternativas:** (a) sin contraparte nativa, como las dos grabaciones de creación de Q-X-65: el id queda en cases/oracle-ids/scheduler.txt y en el golden, y el test nombra la omisión / (b) una comparación nativa con un panic, que espera la línea de SCH-TR-08 y se llama SCH-TR-09 / (c) más adelante, con una interrupción nativa
-- **Recomendación:** (a). Nada se interrumpe en Rust (Q-X-65) y lo que SCH-TR-09 comprueba, que el traspaso no cambia cuando una cola falla al recibir el fallo, ya lo compara SCH-TR-08; la frase del evento también difiere (interrupted during message send frente a swallowing exception during message send). (b) compararía con una línea que no es la grabada para ese caso.
-- **Filas afectadas:** ninguna fila cambia de estado
-- **Unidades afectadas:** SCH
-- **Origen:** classic-dispatch
-
-### Q-SCH-19 — Clase, causa e identidad de lo que lanza una tarea del oráculo, en los goldens de SCH-TR, SCH-RC-03, MBX-RS-01, MBX-SU y callbacks-failing
-
-- **Estado:** propuesta (sin decisión del Owner)
-- **Evidencia:** ADR-0002 (Classification: un panic se trata como RuntimeException); cases/oracle-only/scheduler.golden SCH-TR-* y SCH-RC-03; docs/evidence/slices/str-003-oracle-audit.md
-- **Alternativas:** (a) se aceptan como representación: una tarea sólo puede entrar en pánico, así que la clase es RuntimeException, no hay cadena de causas (causeOfCause=none) ni identidad (sameInstance=false), y el test escribe esos nombres / (b) se amplía el contrato de un panic con causa e identidad, lo que reabre ADR-0002 / (c) esas comparaciones pasan a no aplicables
-- **Recomendación:** (a). La conducta del runtime es la misma y la línea sigue comparándose con el golden tras el reemplazo. (b) contradice que un panic conserva su texto y nada más. (c) pierde once comparaciones que pasan. Con el reemplazo, dos campos comparados (causeOfCause y sameInstance) pasan a ser constantes en ambos lados.
-- **Filas afectadas:** ninguna fila cambia de estado
-- **Unidades afectadas:** SCH
-- **Origen:** classic-dispatch
-
 ### Q-SER-2 — Java serialization (JavaSerializer, DisabledJavaSerializer, java.io.Serializable, JavaSerializer.currentSystem, serialización Java de ActorRef)
 
 - **Estado:** propuesta (sin decisión del Owner)
@@ -1429,16 +1409,6 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Unidades afectadas:** SUP
 - **Origen:** classic-cell
 
-### Q-SUP-23 — RuntimeError::CellNotMade(Failure) fuera de la lista del criterio 4
-
-- **Estado:** propuesta (sin decisión del Owner)
-- **Evidencia:** crates/rakka-actor/src/actor/failure.rs:217; crates/rakka-actor/src/actor/cell.rs:338; docs/en/architecture/failure-migration.md (criterio 4); revisión C4
-- **Alternativas:** (a) aceptar que un error del runtime lleve el Failure que impidió hacer la celda de un hijo, como causa de un fallo de inicialización, y ampliar la redacción del criterio 4 con esa excepción / (b) guardar la causa como Arc<dyn Error + Send + Sync> y no como Failure / (c) quitar la causa y dejar sólo su texto
-- **Recomendación:** (a). Es la causa de un fallo de inicialización, un dato de lo que el runtime estaba haciendo (ADR-0002, eventos con la causa como dato) y conserva la cadena de causas que el replay imprime. (b) cumple el criterio 4 tal como está escrito, sin excepción, a costa de una conversión y de perder la identidad (is_same) de esa causa; (c) pierde la cadena de causas.
-- **Filas afectadas:** ninguna fila cambia de estado (arquitectura)
-- **Unidades afectadas:** SUP
-- **Origen:** classic-cell
-
 ### Q-SYS-1 — ¿Drop del último handle de ActorSystem termina el sistema? (close/AutoCloseable)
 
 - **Estado:** propuesta (sin decisión del Owner)
@@ -1506,16 +1476,6 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Alternativas:** (a) fallar whenTerminated como Pekko; (b) informar el error y completar con éxito (conducta actual)
 - **Recomendación:** (a).
 - **Filas afectadas:** AC-SYS-006
-- **Unidades afectadas:** SYS
-- **Origen:** classic-system
-
-### Q-SYS-12 — Variantes de TerminationError sin productor en producción
-
-- **Estado:** propuesta (sin decisión del Owner)
-- **Evidencia:** crates/rakka-actor/src/actor/system.rs (TerminationError, BubbleWalker::stop); crates/rakka-actor/src/actor/termination.rs:122-123; docs/evidence/slices/str-003-acceptance.md (criterio 10); revisión C4; upstream/pekko actor/src/main/scala/org/apache/pekko/actor/ActorRefProvider.scala:462-490; Q-SYS-11; Q-SCH-15
-- **Alternativas:** (a) ampliar a ambas variantes la excepción del criterio 10 que Q-SCH-15 da a CloseError::Stopped, hasta que exista un productor (S-B1 para SchedulerStopped; un cambio del arranque del sistema para GuardianFailed) / (b) quitar GuardianFailed ahora y mantener SchedulerStopped como consecuencia de la excepción de Q-SCH-15; enmienda Q-SYS-11 (a), que nombra GuardianFailed, BubbleWalker::stop construye la variante para reflejar el completeWith de Pekko y necesitaría otro resultado, y dos tests la usan (guardian_termination_tests y scheduler_tests) / (c) quitar las dos variantes y dejar TerminationError sin variantes hasta que haya un productor
-- **Recomendación:** (b). Q-SYS-11 aprobó la forma de TerminationError, pero el futuro de un guardián raíz que falla queda pendiente como en Pekko y no hay productor previsto para GuardianFailed: una excepción no tendría fecha de fin, y el criterio 10 manda quitar una variante sin productor. SchedulerStopped es la consecuencia directa de CloseError::Stopped, que ya tiene su excepción hasta S-B1. (a) evita tocar API pública ahora, a costa de una excepción sin fin para GuardianFailed; (c) la quita también donde sí habrá productor.
-- **Filas afectadas:** AC-SYS (terminación)
 - **Unidades afectadas:** SYS
 - **Origen:** classic-system
 
@@ -3234,6 +3194,28 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Origen:** classic-dispatch
 - **Respuesta del Owner:** Se aprueba (a), la recomendada. (Owner (instrucción en la sesión), 2026-12-18)
 
+### Q-SCH-18 — Comparación de SCH-TR-09 (cola interrumpida al recibir el fallo del hilo del temporizador)
+
+- **Estado:** aceptada
+- **Evidencia:** cases/oracle-only/scheduler.golden SCH-TR-09 y SCH-TR-08; crates/rakka-actor/src/actor/scheduler_tests.rs (comparación de SCH-TR-09 en 8f1d858e); Q-X-65; docs/evidence/slices/str-003-oracle-audit.md
+- **Alternativas:** (a) sin contraparte nativa, como las dos grabaciones de creación de Q-X-65: el id queda en cases/oracle-ids/scheduler.txt y en el golden, y el test nombra la omisión / (b) una comparación nativa con un panic, que espera la línea de SCH-TR-08 y se llama SCH-TR-09 / (c) más adelante, con una interrupción nativa
+- **Recomendación:** (a). Nada se interrumpe en Rust (Q-X-65) y lo que SCH-TR-09 comprueba, que el traspaso no cambia cuando una cola falla al recibir el fallo, ya lo compara SCH-TR-08; la frase del evento también difiere (interrupted during message send frente a swallowing exception during message send). (b) compararía con una línea que no es la grabada para ese caso.
+- **Filas afectadas:** ninguna fila cambia de estado
+- **Unidades afectadas:** SCH
+- **Origen:** classic-dispatch
+- **Respuesta del Owner:** Se aprueba (a), la recomendada. (Owner (script de registro externo), 2026-12-18)
+
+### Q-SCH-19 — Clase, causa e identidad de lo que lanza una tarea del oráculo, en los goldens de SCH-TR, SCH-RC-03, MBX-RS-01, MBX-SU y callbacks-failing
+
+- **Estado:** aceptada
+- **Evidencia:** ADR-0002 (Classification: un panic se trata como RuntimeException); cases/oracle-only/scheduler.golden SCH-TR-* y SCH-RC-03; docs/evidence/slices/str-003-oracle-audit.md
+- **Alternativas:** (a) se aceptan como representación: una tarea sólo puede entrar en pánico, así que la clase es RuntimeException, no hay cadena de causas (causeOfCause=none) ni identidad (sameInstance=false), y el test escribe esos nombres / (b) se amplía el contrato de un panic con causa e identidad, lo que reabre ADR-0002 / (c) esas comparaciones pasan a no aplicables
+- **Recomendación:** (a). La conducta del runtime es la misma y la línea sigue comparándose con el golden tras el reemplazo. (b) contradice que un panic conserva su texto y nada más. (c) pierde once comparaciones que pasan. Con el reemplazo, dos campos comparados (causeOfCause y sameInstance) pasan a ser constantes en ambos lados.
+- **Filas afectadas:** ninguna fila cambia de estado
+- **Unidades afectadas:** SCH
+- **Origen:** classic-dispatch
+- **Respuesta del Owner:** Se aprueba (a), la recomendada. Los campos normalizados causeOfCause (none) y sameInstance (false) dejan de ser aserciones de paridad independientes: son constantes en ambos lados tras el reemplazo y el test escribe esos nombres. RuntimeException queda como representación sólo del oráculo; el runtime nativo no la expone. (Owner (script de registro externo), 2026-12-19)
+
 ### Q-SER-1 — Resolución de bindings y manifests sin jerarquía de clases JVM
 
 - **Estado:** aceptada
@@ -3399,6 +3381,17 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Origen:** classic-cell
 - **Respuesta del Owner:** Se aprueba (a), la recomendada. (Owner (instrucción en la sesión), 2026-12-18)
 
+### Q-SUP-23 — RuntimeError::CellNotMade(Failure) fuera de la lista del criterio 4
+
+- **Estado:** aceptada
+- **Evidencia:** crates/rakka-actor/src/actor/failure.rs:217; crates/rakka-actor/src/actor/cell.rs:338; docs/en/architecture/failure-migration.md (criterio 4); revisión C4
+- **Alternativas:** (a) aceptar que un error del runtime lleve el Failure que impidió hacer la celda de un hijo, como causa de un fallo de inicialización, y ampliar la redacción del criterio 4 con esa excepción / (b) guardar la causa como Arc<dyn Error + Send + Sync> y no como Failure / (c) quitar la causa y dejar sólo su texto
+- **Recomendación:** (a). Es la causa de un fallo de inicialización, un dato de lo que el runtime estaba haciendo (ADR-0002, eventos con la causa como dato) y conserva la cadena de causas que el replay imprime. (b) cumple el criterio 4 tal como está escrito, sin excepción, a costa de una conversión y de perder la identidad (is_same) de esa causa; (c) pierde la cadena de causas.
+- **Filas afectadas:** ninguna fila cambia de estado (arquitectura)
+- **Unidades afectadas:** SUP
+- **Origen:** classic-cell
+- **Respuesta del Owner:** Se aprueba (a), la recomendada. (Owner (script de registro externo), 2026-12-18)
+
 ### Q-SYS-7 — Forma pública de crear un ActorSystem desde una Config y de exponer sus Settings
 
 - **Estado:** aceptada
@@ -3442,6 +3435,17 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Unidades afectadas:** SYS
 - **Origen:** classic-system
 - **Respuesta del Owner:** Se aprueba (a), la recomendada. (Owner (instrucción en la sesión), 2026-12-18)
+
+### Q-SYS-12 — Variantes de TerminationError sin productor en producción
+
+- **Estado:** aceptada
+- **Evidencia:** crates/rakka-actor/src/actor/system.rs (TerminationError, BubbleWalker::stop); crates/rakka-actor/src/actor/termination.rs:122-123; docs/evidence/slices/str-003-acceptance.md (criterio 10); revisión C4; upstream/pekko actor/src/main/scala/org/apache/pekko/actor/ActorRefProvider.scala:462-490; Q-SYS-11; Q-SCH-15
+- **Alternativas:** (a) ampliar a ambas variantes la excepción del criterio 10 que Q-SCH-15 da a CloseError::Stopped, hasta que exista un productor (S-B1 para SchedulerStopped; un cambio del arranque del sistema para GuardianFailed) / (b) quitar GuardianFailed ahora y mantener SchedulerStopped como consecuencia de la excepción de Q-SCH-15; enmienda Q-SYS-11 (a), que nombra GuardianFailed, BubbleWalker::stop construye la variante para reflejar el completeWith de Pekko y necesitaría otro resultado, y dos tests la usan (guardian_termination_tests y scheduler_tests) / (c) quitar las dos variantes y dejar TerminationError sin variantes hasta que haya un productor
+- **Recomendación:** (b). Q-SYS-11 aprobó la forma de TerminationError, pero el futuro de un guardián raíz que falla queda pendiente como en Pekko y no hay productor previsto para GuardianFailed: una excepción no tendría fecha de fin, y el criterio 10 manda quitar una variante sin productor. SchedulerStopped es la consecuencia directa de CloseError::Stopped, que ya tiene su excepción hasta S-B1. (a) evita tocar API pública ahora, a costa de una excepción sin fin para GuardianFailed; (c) la quita también donde sí habrá productor.
+- **Filas afectadas:** AC-SYS (terminación)
+- **Unidades afectadas:** SYS
+- **Origen:** classic-system
+- **Respuesta del Owner:** Se aprueba (b), la recomendada. (Owner (script de registro externo), 2026-12-18)
 
 ### Q-T-BEH-1 — Forma del tipo Behavior en Rust, setup re-ejecutable y reutilizacion del valor
 
