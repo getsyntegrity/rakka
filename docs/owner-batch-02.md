@@ -600,3 +600,91 @@ Q-X-74	accepted	2026-12-19	Owner (instrucción en la sesión)	Se ratifica (a). C
 Q-X-75	accepted	2026-12-19	Owner (instrucción en la sesión)	Se ratifica (a). Las ocho divergencias se resuelven en un Owner batch independiente; ninguna cambia de estado. Texto literal en docs/owner-batch-02.md, sección RAT-01.
 Q-X-76	accepted	2026-12-19	Owner (instrucción en la sesión)	Se ratifica (a). AUD-02 con alcance distribuido, sólo investigación y sin implementación. Texto literal en docs/owner-batch-02.md, sección RAT-01.
 ```
+
+## AUD-03C (2026-12-20): Q-X-77 a Q-X-79, interoperabilidad, formatos persistidos y contexto
+
+El Owner registró las tres filas como `accepted` en `owner-decisions.tsv` el 2026-12-20. Las decisiones no seleccionadas quedan pendientes: no se infiere ninguna otra autorización.
+
+Texto literal del Owner (D-1 y D-2, encargo AUD-03C — Owner Ratification and AUD-03G.1 Preparation, SHA-256 4b131942a73aeab35f34c3972ca4a5fa7d2d5b5ad0b5cbd0807ab59241ad50d6):
+
+> ### D-1 — OQ-03A-03: interoperabilidad de clusters
+>
+> Decisión: B.
+>
+> No se requiere un cluster mixto compuesto por nodos Rakka y nodos Apache Pekko JVM.
+>
+> Rakka deberá definir sus propias garantías de interoperabilidad entre nodos compatibles.
+>
+> La preservación de conceptos, identificadores o convenciones de Pekko podrá evaluarse cuando tenga valor arquitectónico, sin convertirla en una obligación de compatibilidad binaria.
+>
+> Los nodos incompatibles deberán rechazarse mediante un comportamiento explícito y diagnosticable.
+>
+> La interoperabilidad con clusters Pekko queda fuera del alcance actual.
+>
+> ### D-2 — OQ-03A-04 / D-PR-10: formatos persistidos
+>
+> Decisión: B.
+>
+> Rakka no está obligado a leer ni producir los mismos bytes persistidos que Apache Pekko.
+>
+> Se autoriza diseñar formatos de persistencia propios, explícitamente versionados y sujetos a garantías de evolución y recuperación.
+>
+> Separar rigurosamente:
+>
+> - Equivalencia semántica.
+> - Compatibilidad de API.
+> - Compatibilidad de protocolo de red.
+> - Compatibilidad de formatos persistidos.
+> - Compatibilidad entre versiones de Rakka.
+>
+> D-PR-10 debe aplicarse exclusivamente dentro de su alcance sobre formatos persistidos.
+>
+> La decisión no autoriza excepciones generales a los contratos semánticos ni a los oráculos existentes.
+>
+> Cuando corresponda, AUD-03G.1 deberá proponer una forma de verificar equivalencia semántica sin exigir identidad binaria con Pekko.
+>
+> No se autoriza modificar todavía los oráculos ni sus golden files.
+
+Texto literal del Owner (OQ-03A-06, encargo AUD-03C-FIX):
+
+> 4. Acepto OQ-03A-06, alternativa X1 + X3, incluyendo la preservación del sobre de mensaje y la separación entre contexto y autoridad.
+
+Texto literal posterior relacionado del Owner (encargo AUD-03C-CLOSE, cláusulas 5 a 7):
+
+> 5. Ratifico OQ-R-01, alternativa (iii): CTX-01, CTX-02 y CTX-06. Las restantes reglas serán decididas en sus etapas correspondientes.
+> 6. Ratifico OQ-R-02 como principio arquitectónico, conservando las once fronteras de propagación como propuestas.
+> 7. Ratifico OQ-R-03: las colas deben preservar el sobre original del mensaje.
+
+Resolución explícita del Owner sobre el alcance de OQ-03A-06 (encargo AUD-03G.1 — Owner Ratification and Registry Authorization, RC-01, SHA-256 fa077c218188f42d48efbc5de2f60a15fc407012f5ee5ba6ab99528d6289c495):
+
+> Confirmo el alcance estrecho de OQ-03A-06.
+>
+> La resolución X1 + X3 debe interpretarse dentro de las cláusulas posteriores ratificadas del Owner:
+>
+> - CTX-01.
+> - CTX-02.
+> - CTX-06.
+> - OQ-R-02 como principio.
+> - OQ-R-03 dentro de su alcance ratificado.
+>
+> CTX-03, CTX-04, CTX-05, CTX-07 y PB-01 a PB-11 no se consideran ratificados por esta resolución.
+>
+> La decisión específica OD-G1-08 alcanza únicamente la parte de formatos de PB-10 definida anteriormente.
+>
+> Preservar todas las fuentes del conflicto y registrar esta resolución explícita, sin alterar el texto histórico.
+
+Fuentes del conflicto que resuelve RC-01. Se conservan; su texto histórico no se altera:
+
+| Fuente | Naturaleza | Qué dice |
+|---|---|---|
+| AUD-03C-FIX/owner-authorization.md §3, línea 62 | Lectura del autor, corregible por el Owner | Interpreta X1 + X3 como aceptación de CTX-01 a CTX-07 completas |
+| AUD-03C-CLOSE/owner-ratification.md §1, cláusulas 5 a 7 | Texto literal del Owner, posterior | Ratifica OQ-R-01 (iii) con CTX-01, CTX-02 y CTX-06; OQ-R-02 como principio; OQ-R-03 |
+| AUD-03C-CLOSE/owner-ratification.md §5, línea 77 | Texto del autor | Enumera OQ-03A-06 (X1 + X3) entre las decisiones que siguen en pie, sin acotar su alcance |
+
+Lectura arquitectónica (no es texto del Owner): siguen como propuesta CTX-03, CTX-04, CTX-05 y CTX-07, y las once fronteras de propagación PB-01 a PB-11. La parte de formatos de PB-10 fue ratificada aparte por el Owner (OD-G1-08, AUD-03G.1) y no se registra en esta sección.
+
+| Decisión | Ratifica | Sustituye o modifica |
+|---|---|---|
+| Q-X-77 | OQ-03A-03 = (b) | Ninguna |
+| Q-X-78 | OQ-03A-04 y D-PR-10 = (b) | Responde D-PR-10, abierta en docs/platform-ready.md y en Q-X-71 |
+| Q-X-79 | OQ-03A-06 = X1 + X3, con el alcance estrecho confirmado en RC-01 | Ninguna. Fija cuál de las lecturas de las fuentes anteriores se registra |

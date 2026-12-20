@@ -119,3 +119,7 @@ El Owner ratificó Q-X-71 a Q-X-76 tras AUD-01R (texto literal en `docs/owner-ba
 - **Fuente de verdad técnica:** inventarios de contratos, especificaciones de comportamiento, registros de decisiones (arquitectura y Owner), matrices de paridad, evidencia de oráculo, de certificación y de revisión independiente.
 - **Gestión operativa (GitHub):** hitos, troncales, épicas, issues, relaciones padre-hijo, dependencias, PR y avance.
 - Un PR mergeado o un issue cerrado no completan un contrato; la cobertura no mide completitud funcional. La conciliación del backlog es de STR-006, tras la investigación y la planificación.
+
+## D-PR-10 respondida (2026-12-20)
+
+D-PR-10 queda respondida por Q-X-78; texto literal del Owner en docs/owner-batch-02.md, sección AUD-03C. Las menciones anteriores de D-PR-10 como abierta se conservan como historia.
