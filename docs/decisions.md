@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 410 decisiones: 0 bloqueantes, 207 propuestas, 141 aceptadas, 58 aceptadas con cambios, 4 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 413 decisiones: 0 bloqueantes, 207 propuestas, 144 aceptadas, 58 aceptadas con cambios, 4 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -4348,4 +4348,37 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Unidades afectadas:** todas
 - **Origen:** classic-foundation
 - **Respuesta del Owner:** Se ratifica (a). AUD-02 con alcance distribuido, sólo investigación y sin implementación. Texto literal en docs/owner-batch-02.md, sección RAT-01. (Owner (instrucción en la sesión), 2026-12-19)
+
+### Q-X-77 — Interoperabilidad de clusters con nodos Apache Pekko JVM
+
+- **Estado:** aceptada
+- **Evidencia:** Decisión del Owner del 2026-12-20 (AUD-03C-OWNER-AUTHORIZATION, D-1); AUD-03A/owner-decisions.md §5; A2R2-08
+- **Alternativas:** (a) sí, certificada / (b) no se promete; rechazo explícito del nodo ajeno / (c) no, con formato propio
+- **Recomendación:** (b), ratificada por el Owner; texto literal en owner-decisions.tsv, fila Q-X-77.
+- **Filas afectadas:** ninguna fila del inventario (estrategia y planificación)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Texto literal del Owner (D-1): «Decisión: B. No se requiere un cluster mixto compuesto por nodos Rakka y nodos Apache Pekko JVM. Rakka deberá definir sus propias garantías de interoperabilidad entre nodos compatibles. La preservación de conceptos, identificadores o convenciones de Pekko podrá evaluarse cuando tenga valor arquitectónico, sin convertirla en una obligación de compatibilidad binaria. Los nodos incompatibles deberán rechazarse mediante un comportamiento explícito y diagnosticable. La interoperabilidad con clusters Pekko queda fuera del alcance actual.» Origen: OQ-03A-03 (AUD-03C-OWNER-AUTHORIZATION/owner-ratification.md, mensaje 1, D-1). Texto completo en docs/owner-batch-02.md, sección AUD-03C. (Owner (instrucción en la sesión), 2026-12-20)
+
+### Q-X-78 — Compatibilidad de bytes persistidos con Apache Pekko (D-PR-10)
+
+- **Estado:** aceptada
+- **Evidencia:** Decisión del Owner del 2026-12-20 (AUD-03C-OWNER-AUTHORIZATION, D-2); AUD-03A/owner-decisions.md §6; AUD-02-FIX/persistence-cqrs.md §5
+- **Alternativas:** (a) sobre, snapshots e ids compatibles / (b) formato propio con versión / (c) sólo lectura de lo escrito por Pekko
+- **Recomendación:** (b), ratificada por el Owner; texto literal en owner-decisions.tsv, fila Q-X-78.
+- **Filas afectadas:** ninguna fila del inventario (estrategia y planificación)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Texto literal del Owner (D-2): «Decisión: B. Rakka no está obligado a leer ni producir los mismos bytes persistidos que Apache Pekko. Se autoriza diseñar formatos de persistencia propios, explícitamente versionados y sujetos a garantías de evolución y recuperación. Separar rigurosamente: - Equivalencia semántica. - Compatibilidad de API. - Compatibilidad de protocolo de red. - Compatibilidad de formatos persistidos. - Compatibilidad entre versiones de Rakka. D-PR-10 debe aplicarse exclusivamente dentro de su alcance sobre formatos persistidos. La decisión no autoriza excepciones generales a los contratos semánticos ni a los oráculos existentes. Cuando corresponda, AUD-03G.1 deberá proponer una forma de verificar equivalencia semántica sin exigir identidad binaria con Pekko. No se autoriza modificar todavía los oráculos ni sus golden files.» Origen: OQ-03A-04 y D-PR-10 (AUD-03C-OWNER-AUTHORIZATION/owner-ratification.md, mensaje 1, D-2). Texto completo en docs/owner-batch-02.md, sección AUD-03C. (Owner (instrucción en la sesión), 2026-12-20)
+
+### Q-X-79 — Reserva de contexto en el sobre de mensaje
+
+- **Estado:** aceptada
+- **Evidencia:** Decisión del Owner del 2026-12-20 (AUD-03C-FIX/owner-authorization.md §1, punto 4); alcance en AUD-03C-CLOSE/owner-ratification.md §1, cláusulas 5 a 7; AUD-03C/context-identity-authority.md; resolución RC-01 del Owner (AUD-03G.1-OWNER-AUTHORIZATION/owner-ratification.md)
+- **Alternativas:** X1 nada / X2 campo opaco opcional / X1 + X3 nada, con fronteras escritas
+- **Recomendación:** X1 + X3, ratificada por el Owner; texto literal en owner-decisions.tsv, fila Q-X-79. Lectura, no texto literal: el Owner confirmó en RC-01 (AUD-03G.1) el alcance estrecho, es decir CTX-01, CTX-02 y CTX-06, OQ-R-02 como principio y OQ-R-03 dentro de su alcance ratificado. CTX-03, CTX-04, CTX-05, CTX-07 y las fronteras PB-01 a PB-11 no quedan ratificadas por esta decisión.
+- **Filas afectadas:** ninguna fila del inventario (estrategia y planificación)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Texto literal del Owner (AUD-03C-FIX, punto 4): «Acepto OQ-03A-06, alternativa X1 + X3, incluyendo la preservación del sobre de mensaje y la separación entre contexto y autoridad.» Texto literal posterior relacionado del Owner (AUD-03C-CLOSE, cláusulas 5 a 7): «Ratifico OQ-R-01, alternativa (iii): CTX-01, CTX-02 y CTX-06. Las restantes reglas serán decididas en sus etapas correspondientes.» «Ratifico OQ-R-02 como principio arquitectónico, conservando las once fronteras de propagación como propuestas.» «Ratifico OQ-R-03: las colas deben preservar el sobre original del mensaje.» Resolución explícita del Owner sobre el alcance (AUD-03G.1, RC-01): «Confirmo el alcance estrecho de OQ-03A-06. La resolución X1 + X3 debe interpretarse dentro de las cláusulas posteriores ratificadas del Owner: - CTX-01. - CTX-02. - CTX-06. - OQ-R-02 como principio. - OQ-R-03 dentro de su alcance ratificado. CTX-03, CTX-04, CTX-05, CTX-07 y PB-01 a PB-11 no se consideran ratificados por esta resolución. La decisión específica OD-G1-08 alcanza únicamente la parte de formatos de PB-10 definida anteriormente. Preservar todas las fuentes del conflicto y registrar esta resolución explícita, sin alterar el texto histórico.» Origen: OQ-03A-06 (AUD-03C-FIX/owner-authorization.md §1, punto 4; AUD-03C-CLOSE/owner-ratification.md §1; AUD-03G.1-OWNER-AUTHORIZATION/owner-ratification.md, RC-01). Texto completo y fuentes del conflicto en docs/owner-batch-02.md, sección AUD-03C. (Owner (instrucción en la sesión), 2026-12-20)
 
