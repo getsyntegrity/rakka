@@ -1,5 +1,5 @@
 # STR-004.A — Arquitectura de persistencia independiente del almacenamiento
-Estado: propuesta (Q-X-57); sólo documentación. Cubre la parte de interfaces de almacenamiento de STR-004 y no abre ningún otro tema de STR-004 (Q-X-42). No se autoriza ninguna implementación, crate ni cambio de runtime.
+Estado: propuesta (Q-X-57); aceptada el 2026-12-21 exclusivamente respecto del principio de independencia del almacenamiento, con las declaraciones particulares de proveedores separadas y pendientes; sólo documentación. Cubre la parte de interfaces de almacenamiento de STR-004 y no abre ningún otro tema de STR-004 (Q-X-42). No se autoriza ninguna implementación, crate ni cambio de runtime.
 
 ## Principio
 Rakka y Syntegrity Platform pueden cambiar de proveedor de persistencia sin cambiar el kernel ni el comportamiento de dominio, siempre que el nuevo proveedor conserve las mismas garantías contractuales. Pekko First (Q-X-11): los contratos son los de Apache Pekko 2.0.0; Rakka no añade abstracciones propias. La persistencia está fuera del inventario actual (Q-X-10) y dentro del alcance de evaluación de M3 (Q-X-38).

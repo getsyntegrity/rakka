@@ -105,7 +105,7 @@ El Owner ratificó Q-X-71 a Q-X-76 tras AUD-01R (texto literal en `docs/owner-ba
 - **Se conserva:** Pekko First, Apache Pekko 2.0.0 como referencia de comportamiento, implementación nativa en Rust, Typed obligatorio (Q-X-37), migración completa como objetivo de largo plazo (Q-X-38) y la autorización del Owner para toda divergencia.
 - **No ratificado:** el cierre exacto de dependencias, los límites de módulo, la secuencia, los hitos intermedios y los criterios de aceptación. Los determinan AUD-02, AUD-02R, AUD-03, AUD-04 y AUD-05. Ningún módulo distribuido de Pekko pasa a ser obligatorio por esta decisión.
 - **Conciliación pendiente (no se redefine M2, M3 ni M4):** la cláusula de distribución de M2, la fila SCALE y las de PR-M3 a PR-M5 de la correspondencia histórica, y el solapamiento entre M1, M3 y M4.
-- **Siguen abiertas, sin inferir aprobación:** D-PR-5, D-PR-7, D-PR-9, D-PR-10, Q-X-57 y ADX-001. D-PR-11 (incluido DurableState) sigue vigente sin cambios.
+- **Siguen abiertas, sin inferir aprobación:** D-PR-5, D-PR-7, D-PR-9, D-PR-10, Q-X-57 y ADX-001. D-PR-11 (incluido DurableState) sigue vigente sin cambios. Nota (2026-12-21): Q-X-57 quedó aceptada exclusivamente respecto del principio de independencia del almacenamiento; las declaraciones de proveedor siguen pendientes. La mención anterior de Q-X-57 como abierta se conserva como historia.
 
 ### M0 Certified Baseline (Q-X-72)
 

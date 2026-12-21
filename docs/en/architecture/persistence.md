@@ -1,5 +1,5 @@
 # STR-004.A — Storage-independent persistence architecture
-Status: proposed (Q-X-57); documentation only. It covers the storage-interface part of STR-004 and opens no other STR-004 topic (Q-X-42). No implementation, crate or runtime change is authorized.
+Status: proposed (Q-X-57); accepted on 2026-12-21 exclusively for the principle of storage independence, with provider-specific declarations still separate and pending; documentation only. It covers the storage-interface part of STR-004 and opens no other STR-004 topic (Q-X-42). No implementation, crate or runtime change is authorized.
 
 ## Principle
 Rakka and Syntegrity Platform can change persistence provider without changing the kernel or domain behavior, provided the new provider keeps the same contractual guarantees. Pekko First (Q-X-11): the contracts are those of Apache Pekko 2.0.0; Rakka adds no abstraction of its own. Persistence is outside the current inventory (Q-X-10) and inside the M3 evaluation scope (Q-X-38).

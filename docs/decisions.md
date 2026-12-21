@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 413 decisiones: 0 bloqueantes, 207 propuestas, 144 aceptadas, 58 aceptadas con cambios, 4 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 434 decisiones: 0 bloqueantes, 206 propuestas, 159 aceptadas, 65 aceptadas con cambios, 4 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -2289,16 +2289,6 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Unidades afectadas:** todas
 - **Origen:** classic-foundation
 
-### Q-X-57 — Persistencia independiente del almacenamiento (STR-004.A)
-
-- **Estado:** propuesta (sin decisión del Owner)
-- **Evidencia:** docs/en|es/architecture/persistence.md; upstream/pekko persistence/src/main/scala/org/apache/pekko/persistence/journal/AsyncWriteJournal.scala:443-520, snapshot/SnapshotStore.scala:137-181, state/scaladsl/DurableStateUpdateStore.scala:29-63; persistence-query/src/main/scala/org/apache/pekko/persistence/query/ReadJournalProvider.scala:17-40; Q-X-10; Q-X-11; Q-X-38
-- **Alternativas:** (a) adoptar el principio: Journal, Snapshot Store, Persistence Query y Durable State de Pekko 2.0.0 son contratos separados; kernel y dominio dependen sólo de ellos; los proveedores son adaptadores elegidos por configuración y conformes con el port del TCK de Pekko de cada contrato que declaran; reemplazo transparente sólo entre garantías declaradas iguales; migración de datos y transacciones quedan fuera de los contratos / (b) ligar la persistencia a un motor concreto desde el inicio / (c) no fijar principio hasta abrir STR-004 completo
-- **Recomendación:** (a). Sólo documentación: no autoriza implementación, crates, proveedor ni base de datos de actores; PostgreSQL, Oracle, RocksDB y una base orientada a actores son ilustrativos; sin interfaces más allá de Pekko.
-- **Filas afectadas:** ninguna fila del inventario (arquitectura de persistencia)
-- **Unidades afectadas:** todas
-- **Origen:** classic-foundation
-
 ## 6. Respuestas del Owner por unidad
 
 Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la sección 4).
@@ -4140,6 +4130,17 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Origen:** classic-foundation
 - **Respuesta del Owner:** Se ratifica (a). Los movimientos puros con blob y modo idénticos (R100) cuentan cero líneas efectivas. Se mantiene el límite de 400 líneas y se informan los conteos raw y rename-aware. (Owner (instrucción en la sesión), 2026-12-17)
 
+### Q-X-57 — Persistencia independiente del almacenamiento (STR-004.A)
+
+- **Estado:** aceptada
+- **Evidencia:** docs/en|es/architecture/persistence.md; upstream/pekko persistence/src/main/scala/org/apache/pekko/persistence/journal/AsyncWriteJournal.scala:443-520, snapshot/SnapshotStore.scala:137-181, state/scaladsl/DurableStateUpdateStore.scala:29-63; persistence-query/src/main/scala/org/apache/pekko/persistence/query/ReadJournalProvider.scala:17-40; Q-X-10; Q-X-11; Q-X-38
+- **Alternativas:** (a) adoptar el principio: Journal, Snapshot Store, Persistence Query y Durable State de Pekko 2.0.0 son contratos separados; kernel y dominio dependen sólo de ellos; los proveedores son adaptadores elegidos por configuración y conformes con el port del TCK de Pekko de cada contrato que declaran; reemplazo transparente sólo entre garantías declaradas iguales; migración de datos y transacciones quedan fuera de los contratos / (b) ligar la persistencia a un motor concreto desde el inicio / (c) no fijar principio hasta abrir STR-004 completo
+- **Recomendación:** (a). Sólo documentación: no autoriza implementación, crates, proveedor ni base de datos de actores; PostgreSQL, Oracle, RocksDB y una base orientada a actores son ilustrativos; sin interfaces más allá de Pekko.
+- **Filas afectadas:** ninguna fila del inventario (arquitectura de persistencia)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Texto literal del Owner (mensaje AUD-03DE-REGISTRY, §7 Q-X-57): «Ratifico REG-Q-02, alternativa (a). Q-X-57 queda accepted exclusivamente respecto del principio de independencia del almacenamiento. Las declaraciones particulares de proveedores permanecen separadas y pendientes cuando corresponda. No considerar ratificada ninguna declaración de proveedor adicional mediante esta decisión.» Origen: mensaje AUD-03DE-REGISTRY (Owner, 2026-12-21) §7, REG-Q-02 alternativa (a); fila existente Q-X-57 de docs/decisions/register.tsv. Texto completo en docs/owner-batch-02.md, sección AUD-03DE (2026-12-21). (Owner (instrucción en la sesión), 2026-12-21)
+
 ### Q-X-58 — Canal de los fallos recuperables: Result en los callbacks del actor
 
 - **Estado:** aceptada
@@ -4381,4 +4382,235 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Unidades afectadas:** todas
 - **Origen:** classic-foundation
 - **Respuesta del Owner:** Texto literal del Owner (AUD-03C-FIX, punto 4): «Acepto OQ-03A-06, alternativa X1 + X3, incluyendo la preservación del sobre de mensaje y la separación entre contexto y autoridad.» Texto literal posterior relacionado del Owner (AUD-03C-CLOSE, cláusulas 5 a 7): «Ratifico OQ-R-01, alternativa (iii): CTX-01, CTX-02 y CTX-06. Las restantes reglas serán decididas en sus etapas correspondientes.» «Ratifico OQ-R-02 como principio arquitectónico, conservando las once fronteras de propagación como propuestas.» «Ratifico OQ-R-03: las colas deben preservar el sobre original del mensaje.» Resolución explícita del Owner sobre el alcance (AUD-03G.1, RC-01): «Confirmo el alcance estrecho de OQ-03A-06. La resolución X1 + X3 debe interpretarse dentro de las cláusulas posteriores ratificadas del Owner: - CTX-01. - CTX-02. - CTX-06. - OQ-R-02 como principio. - OQ-R-03 dentro de su alcance ratificado. CTX-03, CTX-04, CTX-05, CTX-07 y PB-01 a PB-11 no se consideran ratificados por esta resolución. La decisión específica OD-G1-08 alcanza únicamente la parte de formatos de PB-10 definida anteriormente. Preservar todas las fuentes del conflicto y registrar esta resolución explícita, sin alterar el texto histórico.» Origen: OQ-03A-06 (AUD-03C-FIX/owner-authorization.md §1, punto 4; AUD-03C-CLOSE/owner-ratification.md §1; AUD-03G.1-OWNER-AUTHORIZATION/owner-ratification.md, RC-01). Texto completo y fuentes del conflicto en docs/owner-batch-02.md, sección AUD-03C. (Owner (instrucción en la sesión), 2026-12-20)
+
+### Q-X-80 — Nivel de promesa de G1: sin resultado absoluto
+
+- **Estado:** aceptada con cambios
+- **Evidencia:** Decisión del Owner del 2026-12-21 (AUD-03DE-JOINT-FINAL/owner-ratification.md §1, sección 5, G1); AUD-03DE-CLOSE/registry-final-proposal.tsv, REG-DE-01; OQ-03A-09; JQ-03; Q-X-35
+- **Alternativas:** Las alternativas del revisor figuran en AUD-03DE-JOINT-FINAL/review-evidence/AUD-03DE-JOINT-R-owner-decisions.md (DG-A1, JM-G1)
+- **Recomendación:** (a) con cambios, ratificada por el Owner; texto literal en owner-decisions.tsv, fila Q-X-80. Lectura del Architect, no texto literal: G1 no se promete como resultado absoluto; los mecanismos de Pekko de JM-G1 se ratifican como V-01 con los supuestos A1 a A6, sus límites y los contraejemplos CE-1 a CE-7; JK-05 distingue cuatro clases de mecanismo (detección con reacción, prevención por tiempo, prevención por orden de protocolo y exclusión efectiva). G1 no ofrece la cuarta clase, exclusión efectiva; G2 sólo la ofrece mediante proveedores que declaran y demuestran esa capacidad; esta lectura no amplía la promesa de G1.
+- **Filas afectadas:** ninguna fila del inventario (estrategia y planificación)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Texto literal del Owner (AUD-03DE-JOINT-FINAL, §5 Ratificación DG-A1, introducción): «Ratifico A1-e conforme al texto enmendado de AUD-03DE-JOINT-R-owner-decisions.md, con las siguientes precisiones vinculantes.» Texto literal del Owner (AUD-03DE-JOINT-FINAL, §5 Ratificación DG-A1, G1): «No se promete como resultado absoluto una única entidad activa por identificador. Se ratifican los mecanismos semánticos enumerados en JM-G1, conservando sus supuestos, limitaciones y contraejemplos. Distinguir prevención por tiempo, prevención por protocolo y detección con reacción.» Origen: AUD-03DE-JOINT-FINAL/owner-ratification.md §1, sección 5, subsección G1. Texto completo en docs/owner-batch-02.md, sección AUD-03DE (2026-12-21). (Owner (instrucción en la sesión), 2026-12-21)
+
+### Q-X-81 — Línea base del journal; PD-11 y PD-06 opcionales; RF-14 no adoptado
+
+- **Estado:** aceptada con cambios
+- **Evidencia:** Decisión del Owner del 2026-12-21 (AUD-03DE-JOINT-FINAL/owner-ratification.md §1, sección 5, G2 y Otras capacidades); AUD-03DE-CLOSE/registry-final-proposal.tsv, REG-DE-02; C-E-01a; C-E-01b; Q-JC-E-01
+- **Alternativas:** Las alternativas del revisor figuran en AUD-03DE-JOINT-FINAL/review-evidence/AUD-03DE-JOINT-R-owner-decisions.md (DG-A1, C-E-01a y C-E-01b)
+- **Recomendación:** (a) con cambios, ratificada por el Owner; texto literal en owner-decisions.tsv, fila Q-X-81. Lectura del Architect, no texto literal: se conserva el contrato de journal de Pekko; PD-11 y PD-06 son capacidades opcionales declaradas; un duplicado bajo PD-11 es un fallo de escritura; no se añade identidad del escritor a los metadatos de snapshot. Precedencia: en todo lo que afecte a la exclusión de escritura, las resoluciones finales OC-FINAL-01 y OC-FINAL-02 del Owner, registradas en Q-X-82, prevalecen sobre la formulación de G2 considerada aisladamente (por ejemplo, una época ausente, obsoleta o no concedida es un fallo de la operación, no un rechazo recuperable); el literal del Owner de esta fila no se modifica.
+- **Filas afectadas:** ninguna fila del inventario (estrategia y planificación)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Texto literal del Owner (AUD-03DE-JOINT-FINAL, §5 Ratificación DG-A1, introducción): «Ratifico A1-e conforme al texto enmendado de AUD-03DE-JOINT-R-owner-decisions.md, con las siguientes precisiones vinculantes.» Texto literal del Owner (AUD-03DE-JOINT-FINAL, §5 Ratificación DG-A1, G2): «La exclusión de escritura es una capacidad opcional del proveedor, no una exigencia universal. Cuando se ofrece: - El almacenamiento emite épocas durables, monotónicas y linealizables por persistence id. - La recuperación obtiene la época antes de leer el número de secuencia más alto y reproducir eventos. - Toda escritura y eliminación de eventos y snapshots lleva la época. - La validación de la época y la mutación protegida son atómicas. - Únicamente se acepta la época vigente efectivamente concedida. - Se rechazan las operaciones sin época, con época obsoleta o con época no concedida. - La negativa debida a una época obsoleta se informa como fallo de la operación correspondiente. - Se conserva la distinción entre fallo de escritura y rechazo de escritura. - El fallo de persistencia de una encarnación obsoleta debe seguir el contrato de terminación correspondiente. La encarnación que obtuvo la época vigente tiene autoridad de escritura, aunque no sea la que el runtime distribuido considera actualmente propietaria. No se garantiza disponibilidad ante competencia entre encarnaciones. Incorporar JX-G2-09, incluyendo epoch ping-pong, como contraejemplo INFERRED no ejecutado.» Texto literal del Owner (AUD-03DE-JOINT-FINAL, §5 Ratificación DG-A1, Otras capacidades): «PD-11 y PD-06 permanecen como capacidades opcionales declaradas. No se adopta RF-14.» Origen: AUD-03DE-JOINT-FINAL/owner-ratification.md §1, sección 5, subsecciones G2 y Otras capacidades. Texto completo en docs/owner-batch-02.md, sección AUD-03DE (2026-12-21). (Owner (instrucción en la sesión), 2026-12-21)
+
+### Q-X-82 — Exclusión de escritura como capacidad opcional declarada, con autoridad de escritura e informe de rechazo
+
+- **Estado:** aceptada con cambios
+- **Evidencia:** Decisión del Owner del 2026-12-21 (AUD-03DE-JOINT-FINAL/owner-ratification.md §1, sección 5, G2; AUD-03DE-CLOSE/owner-ratification.md §2, OC-FINAL-01 y OC-FINAL-02); AUD-03DE-CLOSE/registry-final-proposal.tsv, REG-DE-03; C-E-01a (e); Q-JC-E-10; OX-01
+- **Alternativas:** Las alternativas del revisor figuran en AUD-03DE-JOINT-FINAL/review-evidence/AUD-03DE-JOINT-R-owner-decisions.md (DG-A1, C-E-01a (e))
+- **Recomendación:** (a) con cambios, ratificada por el Owner; texto literal en owner-decisions.tsv, fila Q-X-82. Lectura del Architect, no texto literal: épocas durables, monotónicas y linealizables emitidas por el almacenamiento; la época se obtiene antes de leer el número de secuencia más alto; la llevan las escrituras y eliminaciones de eventos y snapshots; validación atómica; sólo se acepta la época vigente concedida; tres nociones (época vigente, época conocida, autoridad de escritura); la pérdida de la respuesta que concede una época no restablece épocas anteriores; una época ausente, obsoleta o no concedida se rechaza y se informa como fallo de la operación, no como rechazo recuperable; las consecuencias de un fallo de escritura de eventos no se extienden automáticamente a fallos de snapshots o eliminaciones; no se promete disponibilidad, recuperación automática, reintento ni adquisición idempotente; JX-G2-09 (a) a (c) como contraejemplo INFERRED, no ejecutado.
+- **Filas afectadas:** ninguna fila del inventario (estrategia y planificación)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Texto literal del Owner (AUD-03DE-JOINT-FINAL, §5 Ratificación DG-A1, introducción): «Ratifico A1-e conforme al texto enmendado de AUD-03DE-JOINT-R-owner-decisions.md, con las siguientes precisiones vinculantes.» Texto literal del Owner (AUD-03DE-JOINT-FINAL, §5 Ratificación DG-A1, G2): «La exclusión de escritura es una capacidad opcional del proveedor, no una exigencia universal. Cuando se ofrece: - El almacenamiento emite épocas durables, monotónicas y linealizables por persistence id. - La recuperación obtiene la época antes de leer el número de secuencia más alto y reproducir eventos. - Toda escritura y eliminación de eventos y snapshots lleva la época. - La validación de la época y la mutación protegida son atómicas. - Únicamente se acepta la época vigente efectivamente concedida. - Se rechazan las operaciones sin época, con época obsoleta o con época no concedida. - La negativa debida a una época obsoleta se informa como fallo de la operación correspondiente. - Se conserva la distinción entre fallo de escritura y rechazo de escritura. - El fallo de persistencia de una encarnación obsoleta debe seguir el contrato de terminación correspondiente. La encarnación que obtuvo la época vigente tiene autoridad de escritura, aunque no sea la que el runtime distribuido considera actualmente propietaria. No se garantiza disponibilidad ante competencia entre encarnaciones. Incorporar JX-G2-09, incluyendo epoch ping-pong, como contraejemplo INFERRED no ejecutado.» Texto literal del Owner (AUD-03DE-CLOSE, OC-FINAL-01, autoridad de escritura): «Confirmo la interpretación de FF-02. Distinguir: 1. Época vigente: última época emitida durablemente por el almacenamiento para ese persistence id. 2. Época conocida: época efectivamente recibida por una encarnación. 3. Autoridad de escritura: capacidad de presentar la época vigente concedida y superar su validación atómica junto con la operación. La pérdida de la respuesta que concede una época no restablece la validez de épocas anteriores. No se promete recuperación automática de esa autoridad, disponibilidad ni un mecanismo concreto de reintento o adquisición idempotente. Incorporar el caso de pérdida de respuesta como contraejemplo INFERRED, no ejecutado.» Texto literal del Owner (AUD-03DE-CLOSE, OC-FINAL-02, operaciones no autorizadas): «Toda operación protegida que presente una época ausente, obsoleta o no concedida debe ser rechazada por el almacenamiento e informada al runtime como fallo de la operación correspondiente, no como rechazo recuperable del contrato de persistencia. No extender automáticamente a fallos de snapshots o eliminaciones las consecuencias propias de un fallo de escritura de eventos.» Origen: AUD-03DE-JOINT-FINAL/owner-ratification.md §1, sección 5, subsección G2; AUD-03DE-CLOSE/owner-ratification.md §2, bloques OC-FINAL-01 y OC-FINAL-02. Texto completo en docs/owner-batch-02.md, sección AUD-03DE (2026-12-21). (Owner (instrucción en la sesión), 2026-12-21)
+
+### Q-X-83 — Exposición de capacidades y capacidades exigidas
+
+- **Estado:** aceptada
+- **Evidencia:** Decisión del Owner del 2026-12-21 (AUD-03DE-JOINT-FINAL/owner-ratification.md §1, sección 5, Selección de garantías); AUD-03DE-CLOSE/registry-final-proposal.tsv, REG-DE-04; R-08 opción (5b); OX-02
+- **Alternativas:** Las alternativas del revisor figuran en AUD-03DE-JOINT-FINAL/review-evidence/AUD-03DE-JOINT-R-owner-decisions.md (R-08)
+- **Recomendación:** (5b), ratificada por el Owner; texto literal en owner-decisions.tsv, fila Q-X-83. Lectura del Architect, no texto literal: el runtime expone las capacidades declaradas; un despliegue puede exigir capacidades y se rechaza el arranque si falta alguna; no hay degradación silenciosa; la comprobación lee declaraciones y queda acotada por su veracidad (FRW-03).
+- **Filas afectadas:** ninguna fila del inventario (estrategia y planificación)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Texto literal del Owner (AUD-03DE-JOINT-FINAL, §5 Ratificación DG-A1, introducción): «Ratifico A1-e conforme al texto enmendado de AUD-03DE-JOINT-R-owner-decisions.md, con las siguientes precisiones vinculantes.» Texto literal del Owner (AUD-03DE-JOINT-FINAL, §5 Ratificación DG-A1, Selección de garantías): «Ratifico la opción adicional R-08, apartado (5b). El runtime expone las capacidades declaradas de cada proveedor. Un despliegue puede exigir determinadas capacidades y debe rechazar el arranque si el proveedor no ofrece alguna de las exigidas. No se permite degradación silenciosa de garantías requeridas.» Origen: AUD-03DE-JOINT-FINAL/owner-ratification.md §1, sección 5, subsección Selección de garantías. Texto completo en docs/owner-batch-02.md, sección AUD-03DE (2026-12-21). (Owner (instrucción en la sesión), 2026-12-21)
+
+### Q-X-84 — Evidencia de las capacidades añadidas
+
+- **Estado:** aceptada
+- **Evidencia:** Decisión del Owner del 2026-12-21 (AUD-03DE-JOINT-FINAL/owner-ratification.md §1, sección 5, Evidencia); AUD-03DE-CLOSE/registry-final-proposal.tsv, REG-DE-05; EVP V-02; EC-6
+- **Alternativas:** Las alternativas del revisor figuran en AUD-03DE-JOINT-FINAL/review-evidence/AUD-03DE-JOINT-R-owner-decisions.md (R-22)
+- **Recomendación:** Ratificada por el Owner; texto literal en owner-decisions.tsv, fila Q-X-84. Lectura del Architect, no texto literal: V-02 con conformidad EC-6, valores escritos a mano y revisados por quien no es el autor; la declaración no es evidencia; FIJ-S01 a FIJ-S03 y JX-G2-09 (c); no son evidencia de G1 ni de G3.
+- **Filas afectadas:** ninguna fila del inventario (estrategia y planificación)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Texto literal del Owner (AUD-03DE-JOINT-FINAL, §5 Ratificación DG-A1, introducción): «Ratifico A1-e conforme al texto enmendado de AUD-03DE-JOINT-R-owner-decisions.md, con las siguientes precisiones vinculantes.» Texto literal del Owner (AUD-03DE-JOINT-FINAL, §5 Ratificación DG-A1, Evidencia): «Las capacidades nativas añadidas son V-02 y requieren conformidad EC-6. La declaración del proveedor por sí sola no constituye evidencia. Incorporar los escenarios de R-22: - Adquisición concurrente de épocas. - Escritura concurrente con incremento de época. - Recuperación iniciada por una encarnación obsoleta. Estas capacidades no demuestran G1 ni protegen efectos externos G3.» Origen: AUD-03DE-JOINT-FINAL/owner-ratification.md §1, sección 5, subsección Evidencia. Texto completo en docs/owner-batch-02.md, sección AUD-03DE (2026-12-21). (Owner (instrucción en la sesión), 2026-12-21)
+
+### Q-X-85 — Oferta y valor predeterminado del filtro de replay
+
+- **Estado:** aceptada con cambios
+- **Evidencia:** Decisión del Owner del 2026-12-21 (AUD-03DE-JOINT-FINAL/owner-ratification.md §1, sección 6, DG-A2); AUD-03DE-CLOSE/registry-final-proposal.tsv, REG-DE-06; C-E-06 Q2; FP-03; FP-09c; regla de divergencias de AGENTS.md
+- **Alternativas:** Las alternativas del revisor figuran en AUD-03DE-JOINT-FINAL/review-evidence/AUD-03DE-JOINT-R-owner-decisions.md (DG-A2, A2-ii)
+- **Recomendación:** A2-ii con cambios, ratificada por el Owner; texto literal en owner-decisions.tsv, fila Q-X-85. Lectura del Architect, no texto literal: se ofrecen cuatro modos; `fail` es el predeterminado de Rakka, divergencia autorizada respecto de repair-by-discard-old de Pekko; la reparación sólo por elección explícita; en fail y warn no se descarta ningún evento como reparación y en fail el replay fracasa (RF-05e); las reglas completas prevalecen; sólo actúa en el replay del journal; FP-09c sólo para registros no decodificables. Pendiente: anotación Q: y registro de divergencia del oráculo (DOC-12).
+- **Filas afectadas:** ninguna fila del inventario (estrategia y planificación)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Texto literal del Owner (AUD-03DE-JOINT-FINAL, §6 Ratificación DG-A2): «Ratifico el ofrecimiento de los cuatro modos de replay filter: - repair-by-discard-old - fail - warn - off Selecciono A2-ii: fail como valor predeterminado de Rakka. Autorizo expresamente esta divergencia respecto del valor predeterminado de Pekko, motivada por evitar la recuperación automática de un estado potencialmente inconsistente mediante descarte de eventos. La semántica de los cuatro modos conserva sus respectivos contratos documentados. repair-by-discard-old permanece disponible mediante elección explícita. Incorporar la aclaración de R-09 a FP-03 para el modo que permite descarte, así como las limitaciones de R-21. Las reglas efectivas completas del filtro, incluyendo los descartes del escritor actual con secuencias inferiores, prevalecen sobre cualquier resumen incompleto. El descarte no constituye protección frente a pérdida de eventos confirmados. El filtro sólo actúa durante replay del journal. No protege snapshots, consultas ni eventos ya liberados de su ventana. FP-09c queda confirmado exclusivamente para registros no decodificables. No elevar los estados INFERRED o NOT VERIFIED por ejecución.» Origen: AUD-03DE-JOINT-FINAL/owner-ratification.md §1, sección 6. Texto completo en docs/owner-batch-02.md, sección AUD-03DE (2026-12-21). (Owner (instrucción en la sesión), 2026-12-21)
+
+### Q-X-86 — Estado del coordinador, CPX-03 y almacenes de remember-entities
+
+- **Estado:** aceptada con cambios
+- **Evidencia:** Decisión del Owner del 2026-12-21 (AUD-03DE-JOINT-FINAL/owner-ratification.md §1, sección 7, DG-B1); AUD-03DE-CLOSE/registry-final-proposal.tsv, REG-DE-07; OQ-03A-10; CPX-03; Q-JC-E-07; Q-JC-E-08; Q-X-38
+- **Alternativas:** Las alternativas del revisor figuran en AUD-03DE-JOINT-FINAL/review-evidence/AUD-03DE-JOINT-R-owner-decisions.md (DG-B1)
+- **Recomendación:** OQ-03A-10 (a), CPX-03 (a), DG-B1-S (s1), ratificadas por el Owner; texto literal en owner-decisions.tsv, fila Q-X-86. Lectura del Architect, no texto literal: paridad con Pekko, sin época de coordinador por ahora; modo state-store de persistencia excluido; ambos almacenes de remember-entities en alcance. CPX-03 también satisface NO LEGACY BY DEFAULT.
+- **Filas afectadas:** ninguna fila del inventario (estrategia y planificación)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Texto literal del Owner (AUD-03DE-JOINT-FINAL, §7, introducción): «Ratifico los textos del revisor independiente, con sus enmiendas, para:» Texto literal del Owner (AUD-03DE-JOINT-FINAL, §7, DG-B1): «- DG-B1: OQ-03A-10 (a), CPX-03 (a), DG-B1-S (s1). Incorporar R-13.» Texto literal del Owner (AUD-03DE-JOINT-FINAL, §7, declaraciones de proveedor): «Preservar las declaraciones de proveedor no ratificadas como obligaciones pendientes y las garantías dependientes como condicionales.» Texto literal del Owner (AUD-03DE-JOINT-FINAL, §7, contratos y formatos): «No considerar la selección de contratos y formatos como selección de motor de transporte o base de datos.» Origen: AUD-03DE-JOINT-FINAL/owner-ratification.md §1, sección 7, apartado DG-B1. Texto completo en docs/owner-batch-02.md, sección AUD-03DE (2026-12-21). (Owner (instrucción en la sesión), 2026-12-21)
+
+### Q-X-87 — Contrato de transporte antes del mecanismo
+
+- **Estado:** aceptada con cambios
+- **Evidencia:** Decisión del Owner del 2026-12-21 (AUD-03DE-JOINT-FINAL/owner-ratification.md §1, sección 7, DG-B2); AUD-03DE-CLOSE/registry-final-proposal.tsv, REG-DE-08; ADX-001; D-PR-12
+- **Alternativas:** Las alternativas del revisor figuran en AUD-03DE-JOINT-FINAL/review-evidence/AUD-03DE-JOINT-R-owner-decisions.md (DG-B2)
+- **Recomendación:** OQ-03A-07 (d) y OQ-03A-08 (a), ratificadas por el Owner; texto literal en owner-decisions.tsv, fila Q-X-87. Lectura del Architect, no texto literal: OQ-03A-07 (d) con la frase sobre el protocolo de red; OQ-03A-08 (a) con la puerta FIJ-07.
+- **Filas afectadas:** ninguna fila del inventario (estrategia y planificación)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Texto literal del Owner (AUD-03DE-JOINT-FINAL, §7, introducción): «Ratifico los textos del revisor independiente, con sus enmiendas, para:» Texto literal del Owner (AUD-03DE-JOINT-FINAL, §7, DG-B2): «- DG-B2: OQ-03A-07 (d), OQ-03A-08 (a). Incorporar R-12.» Texto literal del Owner (AUD-03DE-JOINT-FINAL, §7, declaraciones de proveedor): «Preservar las declaraciones de proveedor no ratificadas como obligaciones pendientes y las garantías dependientes como condicionales.» Texto literal del Owner (AUD-03DE-JOINT-FINAL, §7, contratos y formatos): «No considerar la selección de contratos y formatos como selección de motor de transporte o base de datos.» Origen: AUD-03DE-JOINT-FINAL/owner-ratification.md §1, sección 7, apartado DG-B2. Texto completo en docs/owner-batch-02.md, sección AUD-03DE (2026-12-21). (Owner (instrucción en la sesión), 2026-12-21)
+
+### Q-X-88 — Frontera de nodo y contexto
+
+- **Estado:** aceptada
+- **Evidencia:** Decisión del Owner del 2026-12-21 (AUD-03DE-JOINT-FINAL/owner-ratification.md §1, sección 7, DG-B3); AUD-03DE-CLOSE/registry-final-proposal.tsv, REG-DE-09; DO-14; Q-X-79
+- **Alternativas:** Las alternativas del revisor figuran en AUD-03DE-JOINT-FINAL/review-evidence/AUD-03DE-JOINT-R-owner-decisions.md (DG-B3)
+- **Recomendación:** CTX-05 (a), PB-10 (a), RV-01 (b), C-E-05 (a), ratificadas por el Owner; texto literal en owner-decisions.tsv, fila Q-X-88. Lectura del Architect, no texto literal: CTX-05 se responde aquí; CTX-03 y CTX-04 quedan para AUD-03F.
+- **Filas afectadas:** ninguna fila del inventario (estrategia y planificación)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Texto literal del Owner (AUD-03DE-JOINT-FINAL, §7, introducción): «Ratifico los textos del revisor independiente, con sus enmiendas, para:» Texto literal del Owner (AUD-03DE-JOINT-FINAL, §7, DG-B3): «- DG-B3: CTX-05 (a), PB-10 (a), RV-01 (b), C-E-05 (a).» Texto literal del Owner (AUD-03DE-JOINT-FINAL, §7, declaraciones de proveedor): «Preservar las declaraciones de proveedor no ratificadas como obligaciones pendientes y las garantías dependientes como condicionales.» Texto literal del Owner (AUD-03DE-JOINT-FINAL, §7, contratos y formatos): «No considerar la selección de contratos y formatos como selección de motor de transporte o base de datos.» Origen: AUD-03DE-JOINT-FINAL/owner-ratification.md §1, sección 7, apartado DG-B3. Texto completo en docs/owner-batch-02.md, sección AUD-03DE (2026-12-21). (Owner (instrucción en la sesión), 2026-12-21)
+
+### Q-X-89 — Identidad, versionado y admisión de formatos
+
+- **Estado:** aceptada con cambios
+- **Evidencia:** Decisión del Owner del 2026-12-21 (AUD-03DE-JOINT-FINAL/owner-ratification.md §1, sección 7, DG-B4); AUD-03DE-CLOSE/registry-final-proposal.tsv, REG-DE-10; Q-X-77; Q-X-78; DO-01 a DO-07
+- **Alternativas:** Las alternativas del revisor figuran en AUD-03DE-JOINT-FINAL/review-evidence/AUD-03DE-JOINT-R-owner-decisions.md (DG-B4)
+- **Recomendación:** FP-05 (a), C-E-07 (a), FP-R2 (a), C-E-08 (b), IDB-01 (b), MOM-01 (c) con portador (a1) y MOM-01-S (r1) con la aclaración R-11, ratificadas por el Owner; texto literal en owner-decisions.tsv, fila Q-X-89. Lectura del Architect, no texto literal: obligación DOJ-16 (ED-06).
+- **Filas afectadas:** ninguna fila del inventario (estrategia y planificación)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Texto literal del Owner (AUD-03DE-JOINT-FINAL, §7, introducción): «Ratifico los textos del revisor independiente, con sus enmiendas, para:» Texto literal del Owner (AUD-03DE-JOINT-FINAL, §7, DG-B4): «- DG-B4: FP-05 (a), C-E-07 (a), FP-R2 (a), C-E-08 (b), IDB-01 (b), MOM-01 (c) con carrier (a1), MOM-01-S (r1) con la aclaración R-11.» Texto literal del Owner (AUD-03DE-JOINT-FINAL, §7, declaraciones de proveedor): «Preservar las declaraciones de proveedor no ratificadas como obligaciones pendientes y las garantías dependientes como condicionales.» Texto literal del Owner (AUD-03DE-JOINT-FINAL, §7, contratos y formatos): «No considerar la selección de contratos y formatos como selección de motor de transporte o base de datos.» Origen: AUD-03DE-JOINT-FINAL/owner-ratification.md §1, sección 7, apartado DG-B4. Texto completo en docs/owner-batch-02.md, sección AUD-03DE (2026-12-21). (Owner (instrucción en la sesión), 2026-12-21)
+
+### Q-X-90 — Independencia del almacenamiento y alcance de persistencia
+
+- **Estado:** aceptada
+- **Evidencia:** Decisión del Owner del 2026-12-21 (AUD-03DE-JOINT-FINAL/owner-ratification.md §1, sección 7, DG-B5); AUD-03DE-CLOSE/registry-final-proposal.tsv, REG-DE-11; Q-X-57; D-PR-11
+- **Alternativas:** Las alternativas del revisor figuran en AUD-03DE-JOINT-FINAL/review-evidence/AUD-03DE-JOINT-R-owner-decisions.md (DG-B5)
+- **Recomendación:** C-E-03 (a), C-E-04 (a) y C-E-11 (a), ratificadas por el Owner; texto literal en owner-decisions.tsv, fila Q-X-90. Lectura del Architect, no texto literal: C-E-03 se ratifica junto con DG-A1; las declaraciones de proveedor no ratificadas siguen pendientes y las garantías dependientes, condicionales. La fila propia de Q-X-57 se registra aparte, con alcance limitado al principio.
+- **Filas afectadas:** ninguna fila del inventario (estrategia y planificación)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Texto literal del Owner (AUD-03DE-JOINT-FINAL, §7, introducción): «Ratifico los textos del revisor independiente, con sus enmiendas, para:» Texto literal del Owner (AUD-03DE-JOINT-FINAL, §7, DG-B5): «- DG-B5: C-E-03 (a), C-E-04 (a), C-E-11 (a).» Texto literal del Owner (AUD-03DE-JOINT-FINAL, §7, C-E-03): «C-E-03 queda ratificada conjuntamente con DG-A1.» Texto literal del Owner (AUD-03DE-JOINT-FINAL, §7, declaraciones de proveedor): «Preservar las declaraciones de proveedor no ratificadas como obligaciones pendientes y las garantías dependientes como condicionales.» Texto literal del Owner (AUD-03DE-JOINT-FINAL, §7, contratos y formatos): «No considerar la selección de contratos y formatos como selección de motor de transporte o base de datos.» Origen: AUD-03DE-JOINT-FINAL/owner-ratification.md §1, sección 7, apartado DG-B5. Texto completo en docs/owner-batch-02.md, sección AUD-03DE (2026-12-21). (Owner (instrucción en la sesión), 2026-12-21)
+
+### Q-X-91 — Valores seguros por defecto y vía de evidencia (diferida)
+
+- **Estado:** aceptada
+- **Evidencia:** Decisión del Owner del 2026-12-21 (mensaje AUD-03DE-REGISTRY, §5, DG-C1); AUD-03DE-CLOSE/registry-final-proposal.tsv, REG-DE-12; G-TS-01
+- **Alternativas:** (a) diferir expresamente, con condición de entrada (REG-Q-01 (a)) / (b) dejar la cuestión como pregunta abierta, estado proposed / (c) agregar un estado deferred al vocabulario del registro (tarea aparte, cambia tools/package)
+- **Recomendación:** (a), ratificada por el Owner (REG-Q-01); texto literal en owner-decisions.tsv, fila Q-X-91. Lectura del Architect, no texto literal: SEC-01 a SEC-04 hasta la épica de transporte y seguridad; NOC-01 hasta AUD-03G.2. Condiciones selladas que se conservan: DEF-C1-1 a DEF-C1-5 (AUD-03DE-JOINT-FINAL/deferred-decisions.tsv). Es la decisión de diferir; no acepta por anticipado las funcionalidades diferidas.
+- **Filas afectadas:** ninguna fila del inventario (estrategia y planificación)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Texto literal del Owner (mensaje AUD-03DE-REGISTRY, §5 Resolución B2, DG-C1): «Diferida expresamente por el Owner (DG-C1): SEC-01 a SEC-04 hasta la épica de transporte y seguridad, y NOC-01 hasta AUD-03G.2.» Texto literal del Owner (mensaje AUD-03DE-REGISTRY, §5 Resolución B2, párrafo compartido): «Ratifico REG-Q-01, alternativa (a). Los siguientes diferimientos son decisiones accepted del Owner. Esto no implica aceptación anticipada de las funcionalidades diferidas.» Origen: mensaje AUD-03DE-REGISTRY (Owner, 2026-12-21) §5, DG-C1. Texto completo en docs/owner-batch-02.md, sección AUD-03DE (2026-12-21). (Owner (instrucción en la sesión), 2026-12-21)
+
+### Q-X-92 — Mecanismos de transporte accidentales (diferida)
+
+- **Estado:** aceptada
+- **Evidencia:** Decisión del Owner del 2026-12-21 (mensaje AUD-03DE-REGISTRY, §5, DG-C2); AUD-03DE-CLOSE/registry-final-proposal.tsv, REG-DE-13; Q-X-38; Q-X-98
+- **Alternativas:** (a) diferir expresamente, con condición de entrada (REG-Q-01 (a)) / (b) dejar la cuestión como pregunta abierta, estado proposed / (c) agregar un estado deferred al vocabulario del registro (tarea aparte, cambia tools/package)
+- **Recomendación:** (a), ratificada por el Owner (REG-Q-01); texto literal en owner-decisions.tsv, fila Q-X-92. Lectura del Architect, no texto literal: CPX-01 y CPX-02 hasta la épica de transporte, sujetas a Q-X-38 y NO LEGACY BY DEFAULT. Condiciones selladas que se conservan: DEF-C2-1 y DEF-C2-2 (AUD-03DE-JOINT-FINAL/deferred-decisions.tsv). Es la decisión de diferir; no acepta por anticipado las funcionalidades diferidas.
+- **Filas afectadas:** ninguna fila del inventario (estrategia y planificación)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Texto literal del Owner (mensaje AUD-03DE-REGISTRY, §5 Resolución B2, DG-C2): «Diferida expresamente por el Owner (DG-C2): CPX-01 y CPX-02 hasta la épica de transporte, sujetas a Q-X-38 y NO LEGACY BY DEFAULT.» Texto literal del Owner (mensaje AUD-03DE-REGISTRY, §5 Resolución B2, párrafo compartido): «Ratifico REG-Q-01, alternativa (a). Los siguientes diferimientos son decisiones accepted del Owner. Esto no implica aceptación anticipada de las funcionalidades diferidas.» Origen: mensaje AUD-03DE-REGISTRY (Owner, 2026-12-21) §5, DG-C2. Texto completo en docs/owner-batch-02.md, sección AUD-03DE (2026-12-21). (Owner (instrucción en la sesión), 2026-12-21)
+
+### Q-X-93 — Alcance de la evidencia, oráculo e inyección de fallos (diferida)
+
+- **Estado:** aceptada
+- **Evidencia:** Decisión del Owner del 2026-12-21 (mensaje AUD-03DE-REGISTRY, §5, DG-C3); AUD-03DE-CLOSE/registry-final-proposal.tsv, REG-DE-14; Q-X-46; Q-X-12; D-PR-8
+- **Alternativas:** (a) diferir expresamente, con condición de entrada (REG-Q-01 (a)) / (b) dejar la cuestión como pregunta abierta, estado proposed / (c) agregar un estado deferred al vocabulario del registro (tarea aparte, cambia tools/package)
+- **Recomendación:** (a), ratificada por el Owner (REG-Q-01); texto literal en owner-decisions.tsv, fila Q-X-93. Lectura del Architect, no texto literal: ORC-01 y C-E-10 hasta AUD-03G.2; C-E-09 hasta antes de cualquier slice del oráculo de persistencia; D-PR-8 sin cambios; la tarea de inyección de fallos requiere autorización separada bajo Q-X-46. Condiciones selladas que se conservan: DEF-C3-1 a DEF-C3-4 (AUD-03DE-JOINT-FINAL/deferred-decisions.tsv). En particular DEF-C3-4: la tarea de inyección de fallos es posterior a JC-21 sobre el hash de ese paquete, es una tarea futura bajo Q-X-46 que debe incorporar los tres escenarios de R-22 (adquisición concurrente de épocas, escritura concurrente con incremento de época y recuperación iniciada por una encarnación obsoleta; FIJ-S01 a FIJ-S03), y no se autoriza todavía ninguna herramienta de inyección de fallos; D-PR-8 no se amplía. Es la decisión de diferir; no acepta por anticipado las funcionalidades diferidas.
+- **Filas afectadas:** ninguna fila del inventario (estrategia y planificación)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Texto literal del Owner (mensaje AUD-03DE-REGISTRY, §5 Resolución B2, DG-C3): «Diferida expresamente por el Owner (DG-C3): - ORC-01 hasta AUD-03G.2. - C-E-09 hasta antes de cualquier slice del oráculo de persistencia. - C-E-10 hasta AUD-03G.2. - D-PR-8 permanece sin cambios. - La tarea de inyección de fallos requiere autorización separada bajo Q-X-46.» Texto literal del Owner (mensaje AUD-03DE-REGISTRY, §5 Resolución B2, párrafo compartido): «Ratifico REG-Q-01, alternativa (a). Los siguientes diferimientos son decisiones accepted del Owner. Esto no implica aceptación anticipada de las funcionalidades diferidas.» Origen: mensaje AUD-03DE-REGISTRY (Owner, 2026-12-21) §5, DG-C3. Texto completo en docs/owner-batch-02.md, sección AUD-03DE (2026-12-21). (Owner (instrucción en la sesión), 2026-12-21)
+
+### Q-X-94 — Calificadores de recuperación (diferida)
+
+- **Estado:** aceptada
+- **Evidencia:** Decisión del Owner del 2026-12-21 (mensaje AUD-03DE-REGISTRY, §5, DG-C4); AUD-03DE-CLOSE/registry-final-proposal.tsv, REG-DE-15; AM-06
+- **Alternativas:** (a) diferir expresamente, con condición de entrada (REG-Q-01 (a)) / (b) dejar la cuestión como pregunta abierta, estado proposed / (c) agregar un estado deferred al vocabulario del registro (tarea aparte, cambia tools/package)
+- **Recomendación:** (a), ratificada por el Owner (REG-Q-01); texto literal en owner-decisions.tsv, fila Q-X-94. Lectura del Architect, no texto literal: C-E-06 Q1, Q3 y Q4, FP-06d y FP-09d hasta antes del cierre de las garantías de recuperación. Condiciones selladas que se conservan: DEF-C4-1 a DEF-C4-5 (AUD-03DE-JOINT-FINAL/deferred-decisions.tsv). Es la decisión de diferir; no acepta por anticipado las funcionalidades diferidas.
+- **Filas afectadas:** ninguna fila del inventario (estrategia y planificación)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Texto literal del Owner (mensaje AUD-03DE-REGISTRY, §5 Resolución B2, DG-C4): «Diferida expresamente por el Owner (DG-C4): C-E-06 Q1, Q3, Q4, FP-06d y FP-09d hasta antes del cierre de las garantías de recuperación.» Texto literal del Owner (mensaje AUD-03DE-REGISTRY, §5 Resolución B2, párrafo compartido): «Ratifico REG-Q-01, alternativa (a). Los siguientes diferimientos son decisiones accepted del Owner. Esto no implica aceptación anticipada de las funcionalidades diferidas.» Origen: mensaje AUD-03DE-REGISTRY (Owner, 2026-12-21) §5, DG-C4. Texto completo en docs/owner-batch-02.md, sección AUD-03DE (2026-12-21). (Owner (instrucción en la sesión), 2026-12-21)
+
+### Q-X-95 — Detalles de formatos persistidos (diferida)
+
+- **Estado:** aceptada
+- **Evidencia:** Decisión del Owner del 2026-12-21 (mensaje AUD-03DE-REGISTRY, §5, DG-C5); AUD-03DE-CLOSE/registry-final-proposal.tsv, REG-DE-16; Q-X-77; Q-X-78
+- **Alternativas:** (a) diferir expresamente, con condición de entrada (REG-Q-01 (a)) / (b) dejar la cuestión como pregunta abierta, estado proposed / (c) agregar un estado deferred al vocabulario del registro (tarea aparte, cambia tools/package)
+- **Recomendación:** (a), ratificada por el Owner (REG-Q-01); texto literal en owner-decisions.tsv, fila Q-X-95. Lectura del Architect, no texto literal: Ventana de compatibilidad hacia adelante de C-E-07, subpregunta de rolling update de C-E-08 y C-E-12 hasta antes del primer codec persistido nativo; C-E-13 hasta antes del primer registro persistido. Condiciones selladas que se conservan: DEF-C5-1 a DEF-C5-4 (AUD-03DE-JOINT-FINAL/deferred-decisions.tsv). Es la decisión de diferir; no acepta por anticipado las funcionalidades diferidas.
+- **Filas afectadas:** ninguna fila del inventario (estrategia y planificación)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Texto literal del Owner (mensaje AUD-03DE-REGISTRY, §5 Resolución B2, DG-C5): «Diferida expresamente por el Owner (DG-C5): ventana de compatibilidad hacia adelante de C-E-07, subpregunta de rolling update de C-E-08 y C-E-12 hasta antes del primer codec persistido nativo. C-E-13 hasta antes del primer registro persistido.» Texto literal del Owner (mensaje AUD-03DE-REGISTRY, §5 Resolución B2, párrafo compartido): «Ratifico REG-Q-01, alternativa (a). Los siguientes diferimientos son decisiones accepted del Owner. Esto no implica aceptación anticipada de las funcionalidades diferidas.» Origen: mensaje AUD-03DE-REGISTRY (Owner, 2026-12-21) §5, DG-C5. Texto completo en docs/owner-batch-02.md, sección AUD-03DE (2026-12-21). (Owner (instrucción en la sesión), 2026-12-21)
+
+### Q-X-96 — Lado de lectura (diferida)
+
+- **Estado:** aceptada
+- **Evidencia:** Decisión del Owner del 2026-12-21 (mensaje AUD-03DE-REGISTRY, §5, DG-C6); AUD-03DE-CLOSE/registry-final-proposal.tsv, REG-DE-17; -
+- **Alternativas:** (a) diferir expresamente, con condición de entrada (REG-Q-01 (a)) / (b) dejar la cuestión como pregunta abierta, estado proposed / (c) agregar un estado deferred al vocabulario del registro (tarea aparte, cambia tools/package)
+- **Recomendación:** (a), ratificada por el Owner (REG-Q-01); texto literal en owner-decisions.tsv, fila Q-X-96. Lectura del Architect, no texto literal: C-E-02 hasta investigar Projection en una tarea autorizada y antes de establecer contratos del read side; los contratos de query E-G-25 y E-G-26 siguen vigentes. Condición sellada que se conserva: DEF-C6-1 (AUD-03DE-JOINT-FINAL/deferred-decisions.tsv). Es la decisión de diferir; no acepta por anticipado las funcionalidades diferidas.
+- **Filas afectadas:** ninguna fila del inventario (estrategia y planificación)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Texto literal del Owner (mensaje AUD-03DE-REGISTRY, §5 Resolución B2, DG-C6): «Diferida expresamente por el Owner (DG-C6): C-E-02 hasta que se haya investigado Projection en una tarea autorizada y antes de establecer contratos del read side. Los contratos de query E-G-25 y E-G-26 permanecen vigentes.» Texto literal del Owner (mensaje AUD-03DE-REGISTRY, §5 Resolución B2, párrafo compartido): «Ratifico REG-Q-01, alternativa (a). Los siguientes diferimientos son decisiones accepted del Owner. Esto no implica aceptación anticipada de las funcionalidades diferidas.» Origen: mensaje AUD-03DE-REGISTRY (Owner, 2026-12-21) §5, DG-C6. Texto completo en docs/owner-batch-02.md, sección AUD-03DE (2026-12-21). (Owner (instrucción en la sesión), 2026-12-21)
+
+### Q-X-97 — Puerta de inventario INV-01 antes de implementar filas distribuidas (DG-C7)
+
+- **Estado:** aceptada
+- **Evidencia:** Decisión del Owner del 2026-12-21 (mensaje AUD-03DE-REGISTRY, §5, DG-C7); AUD-03DE-CLOSE/registry-final-proposal.tsv, REG-DE-18; Q-X-38
+- **Alternativas:** (a) diferir expresamente, con condición de entrada (REG-Q-01 (a)) / (b) dejar la cuestión como pregunta abierta, estado proposed / (c) agregar un estado deferred al vocabulario del registro (tarea aparte, cambia tools/package)
+- **Recomendación:** (a), ratificada por el Owner (REG-Q-01); texto literal en owner-decisions.tsv, fila Q-X-97. Lectura del Architect, no texto literal: INV-01 es condición previa de cualquier implementación de filas distribuidas; la clasificación de deprecaciones y legacy forma parte del inventario; no se autoriza ejecutar el inventario ni eliminar código; no se crea tarea. Condición sellada que se conserva: DEF-C7-1 (AUD-03DE-JOINT-FINAL/deferred-decisions.tsv).
+- **Filas afectadas:** ninguna fila del inventario (estrategia y planificación)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Texto literal del Owner (mensaje AUD-03DE-REGISTRY, §5 Resolución B2, DG-C7): «Ratifico DG-C7: INV-01 constituye una condición previa obligatoria para cualquier implementación de filas distribuidas. La clasificación de deprecaciones y legacy es parte del inventario. No autorizo todavía la ejecución del inventario ni eliminaciones de código.» Texto literal del Owner (mensaje AUD-03DE-REGISTRY, §5 Resolución B2, párrafo compartido): «Ratifico REG-Q-01, alternativa (a). Los siguientes diferimientos son decisiones accepted del Owner. Esto no implica aceptación anticipada de las funcionalidades diferidas.» Origen: mensaje AUD-03DE-REGISTRY (Owner, 2026-12-21) §5, DG-C7. Texto completo en docs/owner-batch-02.md, sección AUD-03DE (2026-12-21). (Owner (instrucción en la sesión), 2026-12-21)
+
+### Q-X-98 — NO LEGACY BY DEFAULT
+
+- **Estado:** aceptada
+- **Evidencia:** Decisión del Owner del 2026-12-21 (AUD-03DE-JOINT-FINAL/owner-ratification.md §1, segundo bloque pegado; AUD-03DE-CLOSE/owner-ratification.md §2, OC-FINAL-03); AUD-03DE-CLOSE/registry-final-proposal.tsv, REG-DE-19; Q-X-38; Q-X-35; Q-X-77
+- **Alternativas:** (a) principio transversal vinculante / (b) criterio por defecto sin autorización por categoría / (c) no adoptar; el candidato 'refina Q-X-38' se sustituyó porque prejuzgaba la relación (FRF-02)
+- **Recomendación:** Ratificada por el Owner; texto literal en owner-decisions.tsv, fila Q-X-98. Lectura del Architect, no texto literal: principio transversal vinculante de nueve puntos (NL-01 a NL-06); la relación con Q-X-38 es la que declara el Owner en OC-FINAL-03 y se registra en Q-X-100; coherente con Q-X-35 y Q-X-77. El principio abarca los ítems 1 a 9; la instrucción posterior del encargo sobre no abrir otra auditoría no forma parte de él. RP-19 y RP-20, citados en el literal de OC-FINAL-03, son identificadores de la propuesta documental, no del registro (véase Q-X-100).
+- **Filas afectadas:** ninguna fila del inventario (estrategia y planificación)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Texto literal del Owner (AUD-03DE-JOINT-FINAL, principio NO LEGACY BY DEFAULT): «Incorporo el siguiente principio arquitectónico transversal y vinculante para Rakka Platform: NO LEGACY BY DEFAULT. 1. Rakka no tiene como objetivo la compatibilidad con versiones históricas de Apache Pekko ni la migración de aplicaciones existentes. 2. Queda excluida por defecto la incorporación de APIs, módulos, mecanismos y configuraciones formalmente deprecados, obsoletos o mantenidos exclusivamente por retrocompatibilidad histórica. 3. Cuando un mecanismo deprecado sostenga una garantía semántica relevante, preservar la garantía mediante su alternativa vigente o una solución nativa de Rust. 4. No confundir una API madura y vigente con una API obsoleta. 5. Toda excepción requiere justificación arquitectónica, evidencia y autorización expresa del Owner. 6. Incorporar esta política a los futuros inventarios, contratos, épicas, issues y criterios de aceptación de la Factory. 7. Revisar su impacto sobre las decisiones pendientes de D/E, especialmente CPX-03, y trasladar la obligación de clasificación al inventario INV-01. 8. Las exclusiones deberán quedar trazadas a evidencia de deprecación u obsolescencia y a las garantías afectadas. 9. El código existente deberá inventariarse antes de eliminarse. No se autoriza ninguna eliminación automática ni refactorización en esta etapa.» Texto literal del Owner (AUD-03DE-CLOSE, OC-FINAL-03, NO LEGACY BY DEFAULT y Q-X-38): «El principio NO LEGACY BY DEFAULT constituye autorización expresa por categoría para excluir APIs, módulos, mecanismos y configuraciones formalmente deprecados, con evidencia verificable. Para esa categoría no se requiere una nueva autorización individual del Owner por cada elemento. Esta autorización no elimina las exigencias de Q-X-38 sobre evidencia, trazabilidad, preservación de garantías y revisión independiente. Si la obsolescencia no está formalmente acreditada, existe ambigüedad o la exclusión cambia una garantía esencial, se mantiene la autorización individual. No se autoriza eliminar automáticamente código existente. La clasificación e inventario deben preceder cualquier eliminación. Preparar la relación normativa explícita con Q-X-38 en RP-19 y RP-20. No interpretar la antigüedad, comentarios históricos o referencias a retrocompatibilidad como prueba suficiente de deprecación.» Origen: AUD-03DE-JOINT-FINAL/owner-ratification.md §1, segundo bloque pegado; AUD-03DE-CLOSE/owner-ratification.md §2, bloque OC-FINAL-03. Texto completo en docs/owner-batch-02.md, sección AUD-03DE (2026-12-21). (Owner (instrucción en la sesión), 2026-12-21)
+
+### Q-X-100 — Relación de NO LEGACY BY DEFAULT con Q-X-38
+
+- **Estado:** aceptada
+- **Evidencia:** Decisión del Owner del 2026-12-21 (AUD-03DE-CLOSE/owner-ratification.md §2, OC-FINAL-03); AUD-03DE-CLOSE/registry-final-proposal.tsv, REG-DE-20; Q-X-38 (accepted_with_changes, 2026-12-16, sin cambios)
+- **Alternativas:** (a) refina Q-X-38 / (b) autorización por categoría acotada por las exigencias de Q-X-38 / (c) sustituye Q-X-38
+- **Recomendación:** (b), declarada por el Owner (OC-FINAL-03); texto literal en owner-decisions.tsv, fila Q-X-100. Lectura del Architect, no texto literal: autorización por categoría para excluir APIs, módulos, mecanismos y configuraciones formalmente deprecados, con evidencia verificable y sin autorización por elemento; OC-FINAL-03 declara que subsisten las exigencias de Q-X-38 sobre evidencia, trazabilidad, preservación de garantías y revisión independiente (el texto histórico registrado de Q-X-38 menciona expresamente la evidencia y la autorización del Owner; las demás exigencias proceden de OC-FINAL-03 y no se atribuyen a ese texto histórico); se mantiene la autorización individual si la obsolescencia no está acreditada, hay ambigüedad o cambia una garantía esencial; no se elimina código automáticamente; clasificación e inventario antes de cualquier eliminación; antigüedad, comentarios históricos y referencias a retrocompatibilidad no bastan como prueba. El texto registrado de Q-X-38 no se edita; la relación normativa es la que fija OC-FINAL-03. RP-19 y RP-20, citados en la instrucción de preparación del literal, son identificadores de la propuesta documental (AUD-03DE-CLOSE/registry-final-proposal.tsv, REG-DE-19 y REG-DE-20), no identificadores del registro.
+- **Filas afectadas:** ninguna fila del inventario (estrategia y planificación)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Texto literal del Owner (AUD-03DE-CLOSE, OC-FINAL-03, NO LEGACY BY DEFAULT y Q-X-38): «El principio NO LEGACY BY DEFAULT constituye autorización expresa por categoría para excluir APIs, módulos, mecanismos y configuraciones formalmente deprecados, con evidencia verificable. Para esa categoría no se requiere una nueva autorización individual del Owner por cada elemento. Esta autorización no elimina las exigencias de Q-X-38 sobre evidencia, trazabilidad, preservación de garantías y revisión independiente. Si la obsolescencia no está formalmente acreditada, existe ambigüedad o la exclusión cambia una garantía esencial, se mantiene la autorización individual. No se autoriza eliminar automáticamente código existente. La clasificación e inventario deben preceder cualquier eliminación. Preparar la relación normativa explícita con Q-X-38 en RP-19 y RP-20. No interpretar la antigüedad, comentarios históricos o referencias a retrocompatibilidad como prueba suficiente de deprecación.» Origen: AUD-03DE-CLOSE/owner-ratification.md §2, bloque OC-FINAL-03. Texto completo en docs/owner-batch-02.md, sección AUD-03DE (2026-12-21). (Owner (instrucción en la sesión), 2026-12-21)
+
+### Q-X-101 — Disposiciones de proceso
+
+- **Estado:** aceptada
+- **Evidencia:** Decisión del Owner del 2026-12-21 (AUD-03DE-JOINT-FINAL/owner-ratification.md §1, sección 9; AUD-03DE-CLOSE/owner-ratification.md §1, sección 10); AUD-03DE-CLOSE/registry-final-proposal.tsv, REG-DE-21
+- **Alternativas:** (a) aceptar con registro de desviaciones y limitaciones / (b) rechazar la evidencia documental
+- **Recomendación:** Ratificada por el Owner; texto literal en owner-decisions.tsv, fila Q-X-101. Lectura del Architect, no texto literal: DV-J-01 queda como desviación sin autorización retroactiva; R-19 aceptada con sus límites de independencia; R-16 y R-20 como limitaciones de evidencia; PO-01 sólo resolución documental, el conflicto de memoria sigue abierto y no es normativo; DV-F-01, DV-F-02, DV-F-04 y los ítems de DOJ-15 calificados sin autorización retroactiva; se conservan los ítems FRP y FRL.
+- **Filas afectadas:** ninguna fila del inventario (estrategia y planificación)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** Texto literal del Owner (AUD-03DE-JOINT-FINAL, §9 Disposición de proceso): «- DV-J-01 y R-18: registrar el acceso más amplio de lo autorizado como desviación. No se autoriza retroactivamente. - R-19: acepto utilizar la revisión realizada por una sesión distinta y un modelo diferente, reconociendo los límites de independencia por familia de modelos y entorno compartido. - R-16 y R-20: conservar como limitaciones de evidencia. - PO-01: aceptar únicamente la resolución documental acreditada por los paquetes sellados. El conflicto de memoria permanece abierto y no podrá actuar como fuente normativa. No borrar ni alterar el historial de desviaciones.» Texto literal del Owner (AUD-03DE-CLOSE, §10 Disposición de proceso): «Acepto utilizar la evidencia documental disponible para el cierre arquitectónico. Las desviaciones DV-F-01, DV-F-02, DV-F-04 y las heredadas registradas en DOJ-15 quedan calificadas como desviaciones o limitaciones de proceso, según corresponda. Su aceptación para este cierre no constituye autorización retroactiva y no elimina sus registros. Conservar todos los ítems FRP y FRL. No modificar mecanismos de control ni limpiar archivos externos.» Origen: AUD-03DE-JOINT-FINAL/owner-ratification.md §1, sección 9; AUD-03DE-CLOSE/owner-ratification.md §1, sección 10. Texto completo en docs/owner-batch-02.md, sección AUD-03DE (2026-12-21). (Owner (instrucción en la sesión), 2026-12-21)
 
