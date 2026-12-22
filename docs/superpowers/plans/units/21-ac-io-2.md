@@ -9,7 +9,9 @@ Entra: las filas listadas en la tabla de trazabilidad (inventario `docs/inventor
 ## Prerrequisitos
 
 - Spec 20 `AC-IO-1` (`20-ac-io-1.md`), por las filas AC-IO-008.4, AC-IO-009.2.
+- Spec 03 `AC-CFG-1` (`03-ac-cfg-1.md`), por las filas AC-CFG-014.
 - Spec 06 `AC-DSP-1` (`06-ac-dsp-1.md`), por las filas AC-DSP-011.
+- Spec 17 `AC-RT-1` (`17-ac-rt-1.md`), por las filas AC-RT-016.
 
 Decisiones:
 

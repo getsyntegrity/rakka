@@ -10,11 +10,12 @@ Filas retiradas en Pekko 2.0.0 (`removed_upstream`; no se implementan ni cuentan
 
 ## Prerrequisitos
 
+- Spec 05 `AC-MBX-1` (`05-ac-mbx-1.md`), por las filas AC-MBX-016, AC-MBX-018.
+- Spec 08 `AC-EVT-1` (`08-ac-evt-1.md`), por las filas AC-EVT-001, AC-EVT-018.
+- Spec 07 `AC-SCH-1` (`07-ac-sch-1.md`), por las filas AC-SCH-001, AC-SCH-002, AC-SCH-003, AC-SCH-010, AC-SCH-011.
 - Spec 16 `AC-FSM-1` (`16-ac-fsm-1.md`), por las filas AC-FSM-001.1, AC-FSM-001.2.
 - Spec 04 `AC-REF-1` (`04-ac-ref-1.md`), por las filas AC-REF-007.1, AC-REF-007.2, AC-REF-011, AC-REF-013.
-- Spec 08 `AC-EVT-1` (`08-ac-evt-1.md`), por las filas AC-EVT-001.
 - Spec 11 `AC-SYS-1` (`11-ac-sys-1.md`), por las filas AC-SYS-004.
-- Spec 07 `AC-SCH-1` (`07-ac-sch-1.md`), por las filas AC-SCH-001, AC-SCH-002, AC-SCH-003, AC-SCH-010.
 - Spec 20 `AC-IO-1` (`20-ac-io-1.md`), por las filas AC-IO-002.1, AC-IO-005, AC-IO-006.2, AC-IO-007.
 - Spec 02 `AC-UTIL-1` (`02-ac-util-1.md`), por las filas AC-UTIL-020.
 - Spec 19 `AC-SER-1` (`19-ac-ser-1.md`), por las filas AC-SER-002.

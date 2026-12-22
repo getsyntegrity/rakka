@@ -24,7 +24,7 @@ Filas retiradas en Pekko 2.0.0 (`removed_upstream`; no se implementan ni cuentan
 - Spec 05 `AC-MBX-1` (`05-ac-mbx-1.md`), por las filas AC-MBX-013.
 - Spec 17 `AC-RT-1` (`17-ac-rt-1.md`), por las filas AC-RT-003.1. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 01 `AC-PATH-1` (`01-ac-path-1.md`), por las filas AC-PATH-015.
-- Spec 04 `AC-REF-1` (`04-ac-ref-1.md`), por las filas AC-REF-010, AC-REF-011, AC-REF-012.
+- Spec 04 `AC-REF-1` (`04-ac-ref-1.md`), por las filas AC-REF-010, AC-REF-011, AC-REF-015, AC-REF-016, AC-REF-019.
 - Spec 15 `AC-ASK-1` (`15-ac-ask-1.md`), por las filas AC-ASK-002. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 19 `AC-SER-1` (`19-ac-ser-1.md`), por las filas AC-SER-001.3. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 02 `AC-UTIL-1` (`02-ac-util-1.md`), por las filas AC-UTIL-016.9.
@@ -96,7 +96,7 @@ Filas: AC-SYS-019, AC-SYS-020, AC-SYS-022, AC-SYS-023, AC-SYS-024, AC-SYS-025. C
 | AC-SYS-013 | ExtendedActorSystem: provider, guardian, systemGuardian, systemActorOf,… | trait o métodos `pub` marcados unstable | actor-tests/src/test/scala/org/apache/pekko/actor/ActorSystemSpec.scala:319-323 ;… | Q-SYS-6 |
 | AC-SYS-014 | close() (AutoCloseable): terminate + espera hasta close-actor-system-timeout | método explícito `close_blocking(&self)`; sin `Drop` que termine (Q-SYS-1) | actor-tests/src/test/scala/org/apache/pekko/actor/ActorSystemSpec.scala:266-273 ;… | Q-SYS-1 |
 | AC-SYS-015 | Errores fatales no capturados: jvm-exit-on-fatal-error → System.exit(-1); si… | hook de panic en hilos propios + política configurable | derivada del código (ver bloque de contrato) | Q-SUP-19, Q-SYS-2, Q-X-5 |
-| AC-SYS-016 | LocalActorRefProvider.actorOf: merge de Deploy, ruta router vs no-router,… | fábrica en `provider::local::spawn` | actor-tests/src/test/scala/org/apache/pekko/actor/LocalActorRefProviderSpec.scala:131-197… | Q-X-2, Q-X-5 |
+| AC-SYS-016 | LocalActorRefProvider.actorOf: merge de Deploy, ruta router vs no-router,… | fábrica en `provider::local::spawn` | actor-tests/src/test/scala/org/apache/pekko/actor/LocalActorRefProviderSpec.scala:131-197… | Q-X-2, Q-X-25, Q-X-27, Q-X-5 |
 | AC-SYS-017 | Actores temporales: tempPath, tempContainer,… | mapa concurrente nombre→ref con contador atómico | actor-tests/src/test/scala/org/apache/pekko/pattern/AskSpec.scala:248-266 ;… | - |
 | AC-SYS-018 | SPI ActorRefProvider (@DoNotInherit): rootGuardian, guardian, systemGuardian,… | trait sellado `ActorRefProvider` con impl local | actor-tests/src/test/scala/org/apache/pekko/actor/ProviderSelectionSpec.scala:38-43 ;… | Q-CFG-9, Q-SYS-6, Q-X-10, Q-X-2 |
 | AC-SYS-019 | terminationFuture del proveedor y 'bubble-walker'… | oneshot interno + ref mínimo | derivada del código (ver bloque de contrato) | - |
