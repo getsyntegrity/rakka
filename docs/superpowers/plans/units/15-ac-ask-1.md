@@ -85,7 +85,7 @@ Filas: AC-ASK-015.3, AC-ASK-015.4, AC-ASK-015.5, AC-ASK-015.6, AC-ASK-016, AC-AS
 | AC-ASK-005 | StatusReply (Success/Error/Ack) y askWithStatus | `enum StatusReply<T> { Success(T), Error(Box<dyn Error + Send + Sync>) }` +… | actor-tests/src/test/scala/org/apache/pekko/pattern/StatusReplySpec.scala:31,39,46,53,60,… | Q-ASK-1, Q-X-9 |
 | AC-ASK-006 | pipeTo / pipeToSelection (Future y CompletionStage) y Status.Failure | `fn pipe_to<T>(fut: impl Future<Output=Result<T,E>>, target: ActorRef, sender:… | actor-tests/src/test/scala/org/apache/pekko/pattern/PipeToSpec.scala:29,35,41,49,55,66,73… | Q-X-4, Q-X-5 |
 | AC-ASK-007 | gracefulStop | `async fn graceful_stop(target: &ActorRef, timeout: Duration, stop: impl Into<Msg>) ->… | actor-tests/src/test/scala/org/apache/pekko/pattern/PatternSpec.scala:39-57 | Q-ASK-1 |
-| AC-ASK-008 | after / timeout (FutureTimeoutSupport) | `async fn after<T>(d, fut)`/`timeout(d, fut)` sobre tokio::time | actor-tests/src/test/scala/org/apache/pekko/pattern/PatternSpec.scala:60-94 | Q-ASK-1, Q-CS-7 |
+| AC-ASK-008 | after / timeout (FutureTimeoutSupport) | `async fn after<T>(d, fut)`/`timeout(d, fut)` sobre tokio::time | actor-tests/src/test/scala/org/apache/pekko/pattern/PatternSpec.scala:60-94 | Q-ASK-1, Q-CS-7, Q-X-100, Q-X-98 |
 | AC-ASK-009.1 | retry: conteo de intentos, excepciones lanzadas como fallos, agotamiento | `async fn retry<T,E>(attempt: impl FnMut() -> Fut, attempts: u32, policy) ->… | actor-tests/src/test/scala/org/apache/pekko/pattern/RetrySpec.scala:30-95,142-187 | Q-ASK-10, Q-X-5 |
 | AC-ASK-009.2 | retry: demora fija, funcion de demora y backoff exponencial (calculateDelay) | enum `RetryDelay { None, Fixed(Duration), Func(Box<dyn Fn(u32)->Option<Duration>>),… | actor-tests/src/test/scala/org/apache/pekko/pattern/RetrySpec.scala:97-140 ;… | Q-ASK-10, Q-X-4 |
 | AC-ASK-009.3 | retry: predicado shouldRetry (por valor y por excepcion) | parametro `should_retry: Fn(&Result<T,E>) -> bool` con defecto `result.is_err()` | actor-tests/src/test/scala/org/apache/pekko/pattern/RetrySpec.scala:189-218 | Q-X-5 |
@@ -105,7 +105,7 @@ Filas: AC-ASK-015.3, AC-ASK-015.4, AC-ASK-015.5, AC-ASK-015.6, AC-ASK-016, AC-AS
 | AC-ASK-015.5 | BackoffOpts.onStop: finalStopMessage | campo `final_stop_message: Option<Box<dyn Fn(&Msg)->bool>>` | actor-tests/src/test/scala/org/apache/pekko/pattern/BackoffSupervisorSpec.scala:394-431 | Q-ASK-7 |
 | AC-ASK-015.6 | BackoffSupervisor: composicion de la estrategia de supervision del hijo… | Estrategia del hijo como decide(&Failure) -> Directive compuesto en el constructor… | actor-tests/src/test/scala/org/apache/pekko/pattern/BackoffSupervisorSpec.scala:92-117,11… | Q-ASK-7, Q-X-5 |
 | AC-ASK-016 | Backoff (API vieja) / BackoffOptions deprecada | Q-ASK-8 propone no portar la API deprecada (equivalente: BackoffOpts) | sin tests de la API deprecada en Pekko 1.7.1 (grep en actor-tests, actor-typed*,… | Q-ASK-10, Q-ASK-8 |
-| AC-ASK-017 | Patterns / PatternsCS (fachadas Java) | Q-ASK-9 propone no portar las fachadas Java (el API Rust unico las cubre) | actor-tests/src/test/java/org/apache/pekko/pattern/PatternsTest.java:81-112,114-126,128-2… | Q-ASK-1, Q-ASK-10, Q-ASK-9, Q-X-5 |
+| AC-ASK-017 | Patterns / PatternsCS (fachadas Java) | Q-ASK-9 propone no portar las fachadas Java (el API Rust unico las cubre) | actor-tests/src/test/java/org/apache/pekko/pattern/PatternsTest.java:81-112,114-126,128-2… | Q-ASK-1, Q-ASK-10, Q-ASK-9, Q-X-29, Q-X-5 |
 
 ## Gates y criterio de cierre
 

@@ -175,7 +175,7 @@
 
 ## P10 CFG-DEPLOY
 
-3 filas; 9 decisiones distintas en sus filas: 7 respondidas, 0 bloqueantes, 2 propuestas.
+3 filas; 10 decisiones distintas en sus filas: 8 respondidas, 0 bloqueantes, 2 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -185,7 +185,8 @@
 | Q-UTIL-8 | accepted (2026-11-18): aceptar (c). Autoriza no reproducir makePattern bit a bit. | 1: AC-CFG-012.2 | Bloquea: nada si se adopta (a) o (c) con Glob como referencia; el Owner sólo debe autorizar que makePattern NO se reproduzca bit a bit (AC-UTIL-023). | — | `classic-foundation` |
 | Q-X-2 | accepted_with_changes (2026-11-18): aceptar (A). El error de nombre no registrado es ConfigurationException del crate, como en Pekko. | 2: AC-CFG-012.1, AC-CFG-013 | — | — | `transversal` |
 | Q-X-21 | accepted (2026-11-27): ACCEPTED, alternativa (c). La paridad observable estricta se establece como principio transversal de toda la migración de Apache Pekko a Rakka. Replicar la… | 3: AC-CFG-012.1, AC-CFG-012.2, AC-CFG-013 | Bloquea: el cierre de AC-CFG-013, AC-CFG-012.1, AC-CFG-012.2 y AC-UTIL-009 hasta que cada diferencia desaparezca o quede bloqueada por una dependencia. Reversible. | — | `classic-foundation` |
-| Q-X-25 | accepted (2026-11-29): Cierre por dependencias semánticas específicas, generalizado a todo el inventario Classic. «Generalizo este criterio a todo el inventario Classic. Un contrato… | 1: AC-CFG-012.2 | — | — | `classic-foundation` |
+| Q-X-25 | accepted (2026-11-29): Cierre por dependencias semánticas específicas, generalizado a todo el inventario Classic. «Generalizo este criterio a todo el inventario Classic. Un contrato… | 2: AC-CFG-012.2, AC-CFG-013 | — | — | `classic-foundation` |
+| Q-X-27 | accepted (2026-11-29): Ampliación de Q-X-25 a dependencias pending y partial. «Generalizo el criterio a contratos pending y partial de todo el inventario Classic. Una dependencia no… | 1: AC-CFG-013 | — | — | `classic-foundation` |
 | Q-CFG-35 | propuesta | 1: AC-CFG-013 | Bloquea: el cierre de AC-CFG-013; puede avanzar: todo el comportamiento de datos. Reversible. Propuesta de sustitución por la instrucción del Owner del 2026-11-20: Q-X-21 (paridad observable estricta); esta ficha se conserva por… | — | `classic-foundation` |
 | Q-CFG-36 | propuesta | 1: AC-CFG-012.1 | Bloquea: el cierre de AC-CFG-012.1; puede avanzar: todo el resto. Reversible. Propuesta de sustitución por la instrucción del Owner del 2026-11-20: Q-X-21 (paridad observable estricta); esta ficha se conserva por trazabilidad. | — | `classic-foundation` |
 
@@ -301,17 +302,19 @@
 
 ## P16 DSP-EJECUTORES
 
-19 filas; 18 decisiones distintas en sus filas: 7 respondidas, 0 bloqueantes, 11 propuestas.
+19 filas; 20 decisiones distintas en sus filas: 9 respondidas, 0 bloqueantes, 11 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
 | Q-DSP-10 | accepted (2026-12-10): Opción (a), aprobada sólo como decisión temporal de integración, no como autorización permanente de una divergencia: hasta S-B2 los apagados de dispatchers al… | 1: AC-DSP-016.1 | — | — | `classic-dispatch` |
 | Q-UTIL-11 | accepted_with_changes (2026-11-18): aceptar (a) con la lista actualizada a 2.0.0. ReentrantGuard y ccompat se marcan como "eliminado en 2.0.0", no como exclusión. Crear filas para Clock y… | 2: AC-UTIL-018.4, AC-UTIL-018.5 | Bloquea: nada; puede avanzar: el resto con (a). | — | `classic-foundation` |
 | Q-X-1 | accepted_with_changes (2026-11-18): aceptar (A) (parser HOCON propio). Condición: antes de implementar P07, ampliar el golden con las claves del reference.conf de 2.0.0. | 1: AC-DSP-004 | — | — | `transversal` |
+| Q-X-100 | accepted (2026-12-21): Texto literal del Owner (AUD-03DE-CLOSE, OC-FINAL-03, NO LEGACY BY DEFAULT y Q-X-38): «El principio NO LEGACY BY DEFAULT constituye autorización expresa por… | 1: AC-DSP-017.2 | — | — | `classic-foundation` |
 | Q-X-2 | accepted_with_changes (2026-11-18): aceptar (A). El error de nombre no registrado es ConfigurationException del crate, como en Pekko. | 1: AC-DSP-010 | — | — | `transversal` |
 | Q-X-29 | accepted_with_changes (2026-11-30): Código eliminado en Pekko 2.0.0: se registra como removed_upstream. «Autorizo registrar el código eliminado de Pekko 2.0.0 como removed_upstream, previa… | 1: AC-DSP-004 | — | — | `classic-foundation` |
 | Q-X-4 | accepted_with_changes (2026-11-18): aceptar (A). virtualize y virtual-thread-start-number se aceptan y se ignoran con un warning. minimum-runnable sigue el default de 2.0.0 (-1). | 5: AC-DSP-006, AC-DSP-008, AC-DSP-013, AC-UTIL-018.4, AC-UTIL-018.5 | — | — | `transversal` |
 | Q-X-5 | accepted_with_changes (2026-11-18): aceptar (A). Documentar que con panic=abort no hay supervisión de panics. | 1: AC-DSP-016.1 | — | — | `transversal` |
+| Q-X-98 | accepted (2026-12-21): Texto literal del Owner (AUD-03DE-JOINT-FINAL, principio NO LEGACY BY DEFAULT): «Incorporo el siguiente principio arquitectónico transversal y vinculante para… | 1: AC-DSP-017.2 | — | — | `classic-foundation` |
 | Q-CFG-31 | propuesta | 2: AC-DSP-004, AC-DSP-010 | Bloquea: AC-CFG-016, AC-CFG-008 y AC-SYS-008 (cierre, quedan partial); puede avanzar: el resto. Reversible. | — | `classic-foundation` |
 | Q-CFG-32 | propuesta | 1: AC-DSP-006 | Bloquea: el cierre de AC-CFG-015 (queda partial); puede avanzar: lo demás. Reversible. | — | `classic-foundation` |
 | Q-DSP-1 | propuesta | 9: AC-DSP-005, AC-DSP-006, AC-DSP-008, AC-DSP-009, AC-DSP-010, AC-DSP-011 … (+3) | Bloquea la implementación de AC-DSP-008/009/013/014/019; puede avanzar: lectura/validación de claves y las funciones puras `scaledPoolSize` y `resolveMinimumRunnable`. | — | `classic-dispatch` |
@@ -597,14 +600,16 @@
 
 ## P31 ASK
 
-17 filas; 8 decisiones distintas en sus filas: 4 respondidas, 0 bloqueantes, 4 propuestas.
+17 filas; 10 decisiones distintas en sus filas: 6 respondidas, 0 bloqueantes, 4 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
 | Q-UTIL-29 | accepted (2026-11-29): Las aserciones de Ask se trasladan a su contrato correspondiente, sin perder trazabilidad. «Autorizo trasladar las aserciones de Ask a su contrato… | 1: AC-ASK-001.3 | — | — | `classic-foundation` |
+| Q-X-100 | accepted (2026-12-21): Texto literal del Owner (AUD-03DE-CLOSE, OC-FINAL-03, NO LEGACY BY DEFAULT y Q-X-38): «El principio NO LEGACY BY DEFAULT constituye autorización expresa por… | 1: AC-ASK-008 | — | — | `classic-foundation` |
 | Q-X-3 | accepted (2026-11-18): aceptar (A). | 4: AC-ASK-001.1, AC-ASK-001.2, AC-ASK-001.3, AC-ASK-003 | — | — | `transversal` |
 | Q-X-4 | accepted_with_changes (2026-11-18): aceptar (A). virtualize y virtual-thread-start-number se aceptan y se ignoran con un warning. minimum-runnable sigue el default de 2.0.0 (-1). | 4: AC-ASK-001.1, AC-ASK-001.3, AC-ASK-006, AC-ASK-009.2 | — | — | `transversal` |
 | Q-X-5 | accepted_with_changes (2026-11-18): aceptar (A). Documentar que con panic=abort no hay supervisión de panics. | 3: AC-ASK-006, AC-ASK-009.1, AC-ASK-009.3 | — | — | `transversal` |
+| Q-X-98 | accepted (2026-12-21): Texto literal del Owner (AUD-03DE-JOINT-FINAL, principio NO LEGACY BY DEFAULT): «Incorporo el siguiente principio arquitectónico transversal y vinculante para… | 1: AC-ASK-008 | — | — | `classic-foundation` |
 | Q-ASK-1 | propuesta | 9: AC-ASK-001.1, AC-ASK-001.2, AC-ASK-001.3, AC-ASK-003, AC-ASK-004, AC-ASK-005 … (+3) | Bloquea el diseno de la firma publica de ask/gracefulStop/after/retry (AC-ASK-001.*, 003, 004, 007, 008, 010); puede avanzar la validacion de entradas (AC-ASK-001.2 A3-A5) y los textos con tests de unidad sin runtime. | — | `classic-patterns` |
 | Q-ASK-10 | propuesta | 2: AC-ASK-009.1, AC-ASK-009.2 | — | — | `classic-patterns` |
 | Q-ASK-2 | propuesta | 2: AC-ASK-002, AC-ASK-010 | Bloquea solo AC-ASK-010 A5; AC-ASK-002 puede avanzar. | — | `classic-patterns` |
@@ -684,13 +689,15 @@
 
 ## P36 RT-ESTRATEGIAS
 
-9 filas; 8 decisiones distintas en sus filas: 3 respondidas, 0 bloqueantes, 5 propuestas.
+9 filas; 10 decisiones distintas en sus filas: 5 respondidas, 0 bloqueantes, 5 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
 | Q-MBX-6 | accepted (2026-11-20): aceptar (b): pool de hilos propio, coherente con Q-X-4 (A); el turno de mailbox es un trabajo del pool; `throughput` y `throughput-deadline-time` son… | 1: AC-DSP-012 | Bloquea la implementación de AC-MBX-002 y AC-DSP-002/003 hasta decidir Q-X-4; el diseño del runner con reloj inyectable puede avanzar. | — | `classic-dispatch` |
 | Q-RT-4 | accepted (2026-11-18): aceptar (a), como vista interna (no API pública estable) en AC-MBX-019. | 1: AC-RT-008 | Bloquea la integracion de AC-RT-008, 013.2 y 014 (reportMessageCount); NO bloquea la logica pura de AC-RT-013.1 (capacity/rampup/backoff), de AC-RT-014 (resize/optimize/explore con carga inyectada) ni los constructores. Es el… | — | `classic-patterns` |
+| Q-X-100 | accepted (2026-12-21): Texto literal del Owner (AUD-03DE-CLOSE, OC-FINAL-03, NO LEGACY BY DEFAULT y Q-X-38): «El principio NO LEGACY BY DEFAULT constituye autorización expresa por… | 2: AC-DSP-012, AC-DSP-021 | — | — | `classic-foundation` |
 | Q-X-3 | accepted (2026-11-18): aceptar (A). | 1: AC-RT-009.1 | — | — | `transversal` |
+| Q-X-98 | accepted (2026-12-21): Texto literal del Owner (AUD-03DE-JOINT-FINAL, principio NO LEGACY BY DEFAULT): «Incorporo el siguiente principio arquitectónico transversal y vinculante para… | 2: AC-DSP-012, AC-DSP-021 | — | — | `classic-foundation` |
 | Q-ASK-1 | propuesta | 1: AC-RT-010 | Bloquea el diseno de la firma publica de ask/gracefulStop/after/retry (AC-ASK-001.*, 003, 004, 007, 008, 010); puede avanzar la validacion de entradas (AC-ASK-001.2 A3-A5) y los textos con tests de unidad sin runtime. | — | `classic-patterns` |
 | Q-DSP-1 | propuesta | 1: AC-DSP-012 | Bloquea la implementación de AC-DSP-008/009/013/014/019; puede avanzar: lectura/validación de claves y las funciones puras `scaledPoolSize` y `resolveMinimumRunnable`. | — | `classic-dispatch` |
 | Q-RT-5 | propuesta | 3: AC-RT-009.1, AC-RT-009.2, AC-RT-009.3 | Bloquea la paridad exacta de AC-RT-009.1 A2; AC-RT-009.2/.3 (puras) pueden avanzar y validarse contra el oraculo. | — | `classic-patterns` |
@@ -699,13 +706,15 @@
 
 ## P37 RT-CONFIG
 
-9 filas; 6 decisiones distintas en sus filas: 4 respondidas, 0 bloqueantes, 2 propuestas.
+9 filas; 8 decisiones distintas en sus filas: 6 respondidas, 0 bloqueantes, 2 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
 | Q-RT-4 | accepted (2026-11-18): aceptar (a), como vista interna (no API pública estable) en AC-MBX-019. | 3: AC-RT-013.1, AC-RT-013.2, AC-RT-014 | Bloquea la integracion de AC-RT-008, 013.2 y 014 (reportMessageCount); NO bloquea la logica pura de AC-RT-013.1 (capacity/rampup/backoff), de AC-RT-014 (resize/optimize/explore con carga inyectada) ni los constructores. Es el… | — | `classic-patterns` |
 | Q-X-1 | accepted_with_changes (2026-11-18): aceptar (A) (parser HOCON propio). Condición: antes de implementar P07, ampliar el golden con las claves del reference.conf de 2.0.0. | 4: AC-RT-004, AC-RT-013.3, AC-RT-014, AC-RT-016 | — | — | `transversal` |
 | Q-X-2 | accepted_with_changes (2026-11-18): aceptar (A). El error de nombre no registrado es ConfigurationException del crate, como en Pekko. | 3: AC-CFG-012.3, AC-CFG-014, AC-RT-016 | — | — | `transversal` |
+| Q-X-25 | accepted (2026-11-29): Cierre por dependencias semánticas específicas, generalizado a todo el inventario Classic. «Generalizo este criterio a todo el inventario Classic. Un contrato… | 1: AC-RT-016 | — | — | `classic-foundation` |
+| Q-X-27 | accepted (2026-11-29): Ampliación de Q-X-25 a dependencias pending y partial. «Generalizo el criterio a contratos pending y partial de todo el inventario Classic. Una dependencia no… | 1: AC-RT-016 | — | — | `classic-foundation` |
 | Q-X-5 | accepted_with_changes (2026-11-18): aceptar (A). Documentar que con panic=abort no hay supervisión de panics. | 1: AC-RT-014 | — | — | `transversal` |
 | Q-RT-3 | propuesta | 3: AC-RT-004, AC-RT-013.3, AC-RT-016 | Bloquea AC-RT-004, 013.3, 016 y la creacion de AC-RT-014 desde configuracion; los constructores programaticos pueden avanzar. | — | `classic-patterns` |
 | Q-RT-9 | propuesta | 1: AC-RT-014 | Bloquea solo la validacion diferencial de empates (AC-RT-014 A9); no bloquea nada mas. | — | `classic-patterns` |
@@ -838,7 +847,7 @@
 |---|---|---|---|---|---|
 | Q-TK-1 | accepted (2026-11-18): aceptar (a): dispatcher inline obligatorio para el testActor. | 2: AC-TK-002.1, AC-TK-007 | Bloquea: AC-TK-001.1, AC-TK-002.1, AC-TK-006.1, AC-TK-006.2 y el port de los specs que usen testActor/TestProbe con 0 ms. | Puede avanzar: el resto de AC-SYS/AC-EVT/AC-TK y los specs con esperas no nulas (con sondeo, opción b). | `classic-system` |
 | Q-X-2 | accepted_with_changes (2026-11-18): aceptar (A). El error de nombre no registrado es ConfigurationException del crate, como en Pekko. | 1: AC-TK-015 | — | — | `transversal` |
-| Q-X-29 | accepted_with_changes (2026-11-30): Código eliminado en Pekko 2.0.0: se registra como removed_upstream. «Autorizo registrar el código eliminado de Pekko 2.0.0 como removed_upstream, previa… | 1: AC-TK-001.3 | — | — | `classic-foundation` |
+| Q-X-29 | accepted_with_changes (2026-11-30): Código eliminado en Pekko 2.0.0: se registra como removed_upstream. «Autorizo registrar el código eliminado de Pekko 2.0.0 como removed_upstream, previa… | 2: AC-TK-001.3, AC-TK-007 | — | — | `classic-foundation` |
 | Q-X-3 | accepted (2026-11-18): aceptar (A). | 2: AC-TK-002.3, AC-TK-003 | — | — | `transversal` |
 | Q-X-30 | accepted_with_changes (2026-11-30): Separación entre comportamiento productivo e infraestructura de pruebas (Warning de TestEventListener). «Autorizo la reasignación de la línea Warning generada… | 1: AC-TK-005.3 | — | — | `classic-foundation` |
 | Q-X-5 | accepted_with_changes (2026-11-18): aceptar (A). Documentar que con panic=abort no hay supervisión de panics. | 3: AC-TK-001.2, AC-TK-002.3, AC-TK-017 | — | — | `transversal` |
@@ -855,12 +864,13 @@
 
 ## P46 JAPI-ACTORES
 
-16 filas; 7 decisiones distintas en sus filas: 3 respondidas, 0 bloqueantes, 4 propuestas.
+16 filas; 8 decisiones distintas en sus filas: 4 respondidas, 0 bloqueantes, 4 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
 | Q-SUP-1 | accepted_with_changes (2026-11-27): ACCEPTED, alternativa (d), con condiciones. Mantener Throwable e incorporar clasificación y jerarquía suficiente para reproducir los deciders de Pekko.… | 1: AC-JAPI-005.3 | Bloquea: `impl` de AC-SUP-004/012/017 y, indirectamente, AC-SUP-001/003/008/013/018/021 y AC-CELL-002.2/007.4. | Puede avanzar: la planificación de ciclo de vida sin deciders, AC-SUP-006.x (aritmética) y DW. Decidir junto con Q-X-5. | `classic-cell` |
 | Q-SUP-21 | accepted (2026-12-18): Se aprueba (a). «ACCEPT option (a). JVM-specific isFatal, isNonFatal and sneakyThrow have no place in the native Rust API. Record the affected contract and… | 1: AC-JAPI-005.3 | — | — | `classic-cell` |
+| Q-X-29 | accepted_with_changes (2026-11-30): Código eliminado en Pekko 2.0.0: se registra como removed_upstream. «Autorizo registrar el código eliminado de Pekko 2.0.0 como removed_upstream, previa… | 1: AC-JAPI-003 | — | — | `classic-foundation` |
 | Q-X-5 | accepted_with_changes (2026-11-18): aceptar (A). Documentar que con panic=abort no hay supervisión de panics. | 2: AC-JAPI-004.4, AC-JAPI-005.3 | — | — | `transversal` |
 | Q-JAPI-1 | propuesta | 13: AC-JAPI-001, AC-JAPI-002, AC-JAPI-003, AC-JAPI-004.2, AC-JAPI-004.3, AC-JAPI-005.1 … (+7) | — | — | `classic-io-ser` |
 | Q-JAPI-2 | propuesta | 5: AC-JAPI-003, AC-JAPI-004.1, AC-JAPI-004.2, AC-JAPI-004.4, AC-JAPI-012 | — | — | `classic-io-ser` |
@@ -869,10 +879,11 @@
 
 ## P47 JAPI-EXTRA
 
-7 filas; 8 decisiones distintas en sus filas: 1 respondidas, 0 bloqueantes, 7 propuestas.
+7 filas; 9 decisiones distintas en sus filas: 2 respondidas, 0 bloqueantes, 7 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
+| Q-X-29 | accepted_with_changes (2026-11-30): Código eliminado en Pekko 2.0.0: se registra como removed_upstream. «Autorizo registrar el código eliminado de Pekko 2.0.0 como removed_upstream, previa… | 1: AC-ASK-017 | — | — | `classic-foundation` |
 | Q-X-5 | accepted_with_changes (2026-11-18): aceptar (A). Documentar que con panic=abort no hay supervisión de panics. | 2: AC-ASK-017, AC-JAPI-009.1 | — | — | `transversal` |
 | Q-ASK-1 | propuesta | 1: AC-ASK-017 | Bloquea el diseno de la firma publica de ask/gracefulStop/after/retry (AC-ASK-001.*, 003, 004, 007, 008, 010); puede avanzar la validacion de entradas (AC-ASK-001.2 A3-A5) y los textos con tests de unidad sin runtime. | — | `classic-patterns` |
 | Q-ASK-10 | propuesta | 1: AC-ASK-017 | — | — | `classic-patterns` |
@@ -1090,10 +1101,11 @@
 
 ## P61 T-JAVADSL
 
-17 filas; 7 decisiones distintas en sus filas: 1 respondidas, 0 bloqueantes, 6 propuestas.
+17 filas; 8 decisiones distintas en sus filas: 2 respondidas, 0 bloqueantes, 6 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
+| Q-X-29 | accepted_with_changes (2026-11-30): Código eliminado en Pekko 2.0.0: se registra como removed_upstream. «Autorizo registrar el código eliminado de Pekko 2.0.0 como removed_upstream, previa… | 1: AT-JAPI-006.1 | — | — | `classic-foundation` |
 | Q-X-8 | accepted (2026-11-18): aceptar (a): Typed sobre Classic. | 2: AT-CTX-017, AT-JAPI-006.5 | — | — | `transversal` |
 | Q-T-BEH-6 | propuesta | 1: AT-JAPI-001.3 | Bloquea AT-BEH-018/019 (dependen tambien de Q-X-7); no bloquea el resto de BEH. | — | `typed-core` |
 | Q-T-CTX-2 | propuesta | 1: AT-CTX-017 | — | — | `typed-core` |
@@ -1104,12 +1116,14 @@
 
 ## P62 T-TK-SONDA
 
-17 filas; 7 decisiones distintas en sus filas: 2 respondidas, 0 bloqueantes, 5 propuestas.
+17 filas; 9 decisiones distintas en sus filas: 4 respondidas, 0 bloqueantes, 5 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
 | Q-X-1 | accepted_with_changes (2026-11-18): aceptar (A) (parser HOCON propio). Condición: antes de implementar P07, ampliar el golden con las claves del reference.conf de 2.0.0. | 2: AT-TK-002.6, AT-TK-010 | — | — | `transversal` |
+| Q-X-100 | accepted (2026-12-21): Texto literal del Owner (AUD-03DE-CLOSE, OC-FINAL-03, NO LEGACY BY DEFAULT y Q-X-38): «El principio NO LEGACY BY DEFAULT constituye autorización expresa por… | 1: AT-TK-009.3 | — | — | `classic-foundation` |
 | Q-X-4 | accepted_with_changes (2026-11-18): aceptar (A). virtualize y virtual-thread-start-number se aceptan y se ignoran con un warning. minimum-runnable sigue el default de 2.0.0 (-1). | 1: AT-TK-007 | — | — | `transversal` |
+| Q-X-98 | accepted (2026-12-21): Texto literal del Owner (AUD-03DE-JOINT-FINAL, principio NO LEGACY BY DEFAULT): «Incorporo el siguiente principio arquitectónico transversal y vinculante para… | 1: AT-TK-009.3 | — | — | `classic-foundation` |
 | Q-T-EVT-1 | propuesta | 1: AT-TK-008 | Bloquea: cierre de AT-EVT-004, AT-PS-001.2, AT-RT-004. | Puede avanzar: AT-EVT-001..003 y el resto de AT-PS. | `typed-extended` |
 | Q-T-SER-1 | propuesta | 4: AT-TK-009.1, AT-TK-009.2, AT-TK-009.3, AT-TK-009.4 | Bloquea: AT-DLV-005.1-3 (impl), AT-SER-001/002 (impl) y AT-TK-009 (SerializationTestKit). | Puede avanzar: el resto de DLV y la especificacion de 005.*. | `typed-extended` |
 | Q-T-TK-1 | propuesta | 9: AT-TK-001.2, AT-TK-001.3, AT-TK-002.1, AT-TK-002.2, AT-TK-002.3, AT-TK-002.4 … (+3) | Bloquea: nombrar la API de TestProbe e impl de AT-TK-001.*/002.* hasta Q-X-4. | Puede avanzar: AT-TK-004.*, 005.*, 006.1/006.2 y los contratos. | `typed-extended` |
@@ -1118,10 +1132,11 @@
 
 ## P63 T-TK-COMPORTAMIENTO
 
-19 filas; 9 decisiones distintas en sus filas: 2 respondidas, 0 bloqueantes, 7 propuestas.
+19 filas; 10 decisiones distintas en sus filas: 3 respondidas, 0 bloqueantes, 7 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
+| Q-X-29 | accepted_with_changes (2026-11-30): Código eliminado en Pekko 2.0.0: se registra como removed_upstream. «Autorizo registrar el código eliminado de Pekko 2.0.0 como removed_upstream, previa… | 1: AT-TK-004.6 | — | — | `classic-foundation` |
 | Q-X-7 | accepted (2026-11-18): aceptar (A). | 2: AT-TK-003.5, AT-TK-011 | — | — | `transversal` |
 | Q-X-8 | accepted (2026-11-18): aceptar (a): Typed sobre Classic. | 4: AT-TK-003.1, AT-TK-003.2, AT-TK-011, AT-TK-012 | — | — | `transversal` |
 | Q-T-CTX-1 | propuesta | 1: AT-TK-004.4 | Bloquea AT-CTX-011; no bloquea ask/pipeToSelf. | — | `typed-core` |
@@ -1270,4 +1285,4 @@ Una agrupación (estado `group`) no admite respuesta ni impide cerrar. Estas fil
 
 ## Totales
 
-Total de pares unidad–decisión: 713 (409 respondidas, 0 bloqueantes, 304 propuestas).
+Total de pares unidad–decisión: 728 (424 respondidas, 0 bloqueantes, 304 propuestas).

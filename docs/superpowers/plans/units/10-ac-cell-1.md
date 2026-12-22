@@ -12,7 +12,9 @@ Filas ya `done` en esta unidad (no se reabren): AC-CELL-001, AC-CELL-004, AC-CEL
 
 - Spec 12 `AC-SUP-1` (`12-ac-sup-1.md`), por las filas AC-SUP-004, AC-SUP-015. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 05 `AC-MBX-1` (`05-ac-mbx-1.md`), por las filas AC-MBX-001, AC-MBX-002, AC-MBX-003.
+- Spec 01 `AC-PATH-1` (`01-ac-path-1.md`), por las filas AC-PATH-016.
 - Spec 04 `AC-REF-1` (`04-ac-ref-1.md`), por las filas AC-REF-002, AC-REF-018, AC-REF-019, AC-REF-020.
+- Spec 11 `AC-SYS-1` (`11-ac-sys-1.md`), por las filas AC-SYS-016. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 07 `AC-SCH-1` (`07-ac-sch-1.md`), por las filas AC-SCH-001.
 - Spec 06 `AC-DSP-1` (`06-ac-dsp-1.md`), por las filas AC-DSP-016.1, AC-DSP-016.2.
 - Spec 03 `AC-CFG-1` (`03-ac-cfg-1.md`), por las filas AC-CFG-011.

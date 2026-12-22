@@ -17,7 +17,7 @@ Entra: las filas listadas en la tabla de trazabilidad (inventario `docs/inventor
 - Spec 24 `AT-SIG-1` (`24-at-sig-1.md`), por las filas AT-SIG-004.
 - Spec 35 `AT-LOG-1` (`35-at-log-1.md`), por las filas AT-LOG-001, AT-LOG-002. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 39 `AT-RCP-1` (`39-at-rcp-1.md`), por las filas AT-RCP-002. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
-- Spec 30 `AT-TMR-1` (`30-at-tmr-1.md`), por las filas AT-TMR-001, AT-TMR-002, AT-TMR-003, AT-TMR-004, AT-TMR-005, AT-TMR-007.1. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
+- Spec 30 `AT-TMR-1` (`30-at-tmr-1.md`), por las filas AT-TMR-001, AT-TMR-002, AT-TMR-003, AT-TMR-004, AT-TMR-007.1. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 25 `AT-REF-1` (`25-at-ref-1.md`), por las filas AT-REF-001.
 - Spec 34 `AT-EVT-1` (`34-at-evt-1.md`), por las filas AT-EVT-002. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 09 `AC-TK-1` (`09-ac-tk-1.md`), por las filas AC-TK-001.5.
@@ -104,7 +104,7 @@ Filas: AT-TK-005.2, AT-TK-005.3, AT-TK-006.1, AT-TK-006.2, AT-TK-006.3, AT-TK-00
 | AT-TK-004.3 | Effects: Watched, WatchedWith y Unwatched | variantes Watched/WatchedWith/Unwatched sin entrega automatica. | actor-testkit-typed/src/test/scala/org/apache/pekko/actor/testkit/typed/scaladsl/Behavior… | Q-T-TK-4 |
 | AT-TK-004.4 | Effects: MessageAdapter, SpawnedAdapter y SpawnedAnonymousAdapter | Effect::MessageAdapter con type_id y funcion; adaptacion por tipo exacto (Q-T-CTX-1). | actor-testkit-typed/src/test/scala/org/apache/pekko/actor/testkit/typed/scaladsl/Behavior… | Q-T-CTX-1, Q-T-TK-4 |
 | AT-TK-004.5 | Effects: ReceiveTimeoutSet, ReceiveTimeoutCancelled, Scheduled y NoEffects | variantes ReceiveTimeoutSet/ReceiveTimeoutCancelled/Scheduled/NoEffects. | actor-testkit-typed/src/test/scala/org/apache/pekko/actor/testkit/typed/scaladsl/Behavior… | Q-T-TK-4 |
-| AT-TK-004.6 | Effects: TimerScheduled, TimerCancelled y simulacion de timers | Effect::TimerScheduled{.., send} y TimerMode de 5 variantes; claves segun Q-T-TMR-1. | actor-testkit-typed/src/test/scala/org/apache/pekko/actor/testkit/typed/scaladsl/Behavior… | Q-T-TK-4, Q-T-TK-5, Q-T-TMR-1 |
+| AT-TK-004.6 | Effects: TimerScheduled, TimerCancelled y simulacion de timers | Effect::TimerScheduled{.., send} y TimerMode de 5 variantes; claves segun Q-T-TMR-1. | actor-testkit-typed/src/test/scala/org/apache/pekko/actor/testkit/typed/scaladsl/Behavior… | Q-T-TK-4, Q-T-TK-5, Q-T-TMR-1, Q-X-29 |
 | AT-TK-004.7 | Effects: fabricas Effects (scaladsl/javadsl) y convenciones de Effect | constructores asociados de Effect; una sola API Rust cubre scaladsl y javadsl… | actor-testkit-typed/src/test/scala/org/apache/pekko/actor/testkit/typed/scaladsl/Behavior… | Q-T-JAPI-1, Q-T-TK-4 |
 | AT-TK-005.1 | TestInbox | TestInbox<M> FIFO con ref local; errores y rechazo de ask. | actor-testkit-typed/src/test/scala/org/apache/pekko/actor/testkit/typed/scaladsl/Behavior… | Q-T-TK-1, Q-T-TK-4 |
 | AT-TK-005.2 | ReplyInbox | ReplyInbox<R> con Option<TestInbox<R>>. | actor-testkit-typed/src/test/scala/org/apache/pekko/actor/testkit/typed/scaladsl/Behavior… | Q-T-TK-4 |

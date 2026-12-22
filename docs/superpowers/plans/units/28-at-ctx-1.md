@@ -16,7 +16,7 @@ Entra: las filas listadas en la tabla de trazabilidad (inventario `docs/inventor
 - Spec 13 `AC-DW-1` (`13-ac-dw-1.md`), por las filas AC-DW-005.
 - Spec 24 `AT-SIG-1` (`24-at-sig-1.md`), por las filas AT-SIG-004, AT-SIG-007.
 - Spec 07 `AC-SCH-1` (`07-ac-sch-1.md`), por las filas AC-SCH-001.
-- Spec 06 `AC-DSP-1` (`06-ac-dsp-1.md`), por las filas AC-DSP-016.1.
+- Spec 06 `AC-DSP-1` (`06-ac-dsp-1.md`), por las filas AC-DSP-016.1, AC-DSP-017.1.
 - Spec 38 `AT-ASK-1` (`38-at-ask-1.md`), por las filas AT-ASK-001, AT-ASK-002. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 15 `AC-ASK-1` (`15-ac-ask-1.md`), por las filas AC-ASK-005.
 - Spec 23 `AT-BEH-1` (`23-at-beh-1.md`), por las filas AT-BEH-011.
