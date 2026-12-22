@@ -69,7 +69,7 @@ class RemovedUpstream(PackageSandbox):
     def test_progress_lists_removed_rows_in_their_own_section(self):
         self.regenerate()
         section = self.progress_section("Filas retiradas en upstream (no cuentan como done)")
-        self.assertIn("6 fila(s)", section)
+        self.assertIn("7 fila(s)", section)
         self.assertIn(LISTED, section)
 
     def test_progress_separates_migrated_removed_and_not_applicable_rows(self):
@@ -78,7 +78,7 @@ class RemovedUpstream(PackageSandbox):
         rows = {line.split("|")[1].strip(): [cell.strip() for cell in line.split("|")[2:-1]]
                 for line in section.splitlines() if line.startswith("| ")}
         self.assertEqual(["Classic", "Typed", "Total"], rows["Categoría"])
-        self.assertEqual(["6", "0", "6"], rows["Retiradas en upstream (no cuentan como done)"])
+        self.assertEqual(["6", "1", "7"], rows["Retiradas en upstream (no cuentan como done)"])
         self.assertEqual(["4", "0", "4"], rows["Done sin implementación propia: eliminado en 2.0.0"])
         self.assertEqual(["3", "0", "3"], rows["Done sin implementación propia: equivalencia documentada"])
         self.assertEqual(["5", "0", "5"], rows["Excluidas por el Owner (no aplicables)"])

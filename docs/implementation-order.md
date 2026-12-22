@@ -58,7 +58,7 @@ Fases: 1 valores sin concurrencia (PATH, UTIL, CFG); 2 runtime Classic (REF, MBX
 | AT-TK | 42 | 26, 27 |
 | AT-CTX | 18 | 28 |
 | AT-SYS | 15 | 29 |
-| AT-TMR | 9 | 30 |
+| AT-TMR | 8 | 30 |
 | AT-STASH | 6 | 31 |
 | AT-SUP | 24 | 32 |
 | AT-ADP | 13 | 33 |
