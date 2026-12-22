@@ -14,7 +14,7 @@ Entra: las filas listadas en la tabla de trazabilidad (inventario `docs/inventor
 - Spec 35 `AT-LOG-1` (`35-at-log-1.md`), por las filas AT-LOG-001, AT-LOG-002.
 - Spec 28 `AT-CTX-1` (`28-at-ctx-1.md`), por las filas AT-CTX-001, AT-CTX-002, AT-CTX-003, AT-CTX-004, AT-CTX-005, AT-CTX-006, AT-CTX-007, AT-CTX-008, AT-CTX-009, AT-CTX-010, AT-CTX-011, AT-CTX-012, AT-CTX-013, AT-CTX-014, AT-CTX-015, AT-CTX-016, AT-CTX-017.
 - Spec 38 `AT-ASK-1` (`38-at-ask-1.md`), por las filas AT-ASK-001, AT-ASK-002, AT-ASK-003, AT-ASK-004.
-- Spec 30 `AT-TMR-1` (`30-at-tmr-1.md`), por las filas AT-TMR-001, AT-TMR-002, AT-TMR-003, AT-TMR-004, AT-TMR-005, AT-TMR-006, AT-TMR-007.1.
+- Spec 30 `AT-TMR-1` (`30-at-tmr-1.md`), por las filas AT-TMR-001, AT-TMR-002, AT-TMR-003, AT-TMR-004, AT-TMR-006, AT-TMR-007.1.
 - Spec 31 `AT-STASH-1` (`31-at-stash-1.md`), por las filas AT-STASH-001, AT-STASH-002, AT-STASH-003, AT-STASH-004, AT-STASH-005, AT-STASH-006.
 - Spec 40 `AT-RT-1` (`40-at-rt-1.md`), por las filas AT-RT-001, AT-RT-002.1, AT-RT-002.2, AT-RT-002.3, AT-RT-003, AT-RT-004, AT-RT-005, AT-RT-006.
 - Spec 33 `AT-ADP-1` (`33-at-adp-1.md`), por las filas AT-ADP-001, AT-ADP-002, AT-ADP-003, AT-ADP-004, AT-ADP-005.
@@ -73,7 +73,7 @@ Filas: AT-JAPI-006.2, AT-JAPI-006.3, AT-JAPI-006.4, AT-JAPI-006.5. Contratos y a
 | AT-JAPI-005.2 | javadsl.ActorContext.ask / askWithStatus: convencion (respuesta, excepcion) | ctx.ask(target, \\|reply_to\\| req, timeout, \\|result: Result<Res, AskError>\\| msg); se… | actor-typed-tests/src/test/java/org/apache/pekko/actor/typed/javadsl/ActorContextAskTest.… | Q-T-JAPI-1 |
 | AT-JAPI-005.3 | javadsl.ActorContext.pipeToSelf(CompletionStage) | ctx.pipe_to_self(future, \\|result\\| Option<T>): se preserva ejecucion en el actor,… | actor-typed-tests/src/test/java/org/apache/pekko/actor/typed/javadsl/ActorContextPipeToSe… | Q-T-JAPI-1 |
 | AT-JAPI-005.4 | javadsl.ActorContext.messageAdapter(Class, Function) | Adaptadores por TypeId; se preserva uno por tipo, reemplazo, mismo ref y orden inverso;… | actor-typed-tests/src/test/java/org/apache/pekko/actor/typed/javadsl/ActorCompile.java:11… | Q-T-JAPI-1 |
-| AT-JAPI-006.1 | javadsl.TimerScheduler: Duration Java y startPeriodicTimer | std::time::Duration en una API unica (Q-T-JAPI-1); se preserva AT-TMR-002..007.1; la… | actor-typed-tests/src/test/java/org/apache/pekko/actor/typed/javadsl/ActorCompile.java:13… | Q-T-JAPI-1, Q-T-TMR-3 |
+| AT-JAPI-006.1 | javadsl.TimerScheduler: Duration Java y startPeriodicTimer | std::time::Duration en una API unica (Q-T-JAPI-1); se preserva AT-TMR-002..007.1; la… | actor-typed-tests/src/test/java/org/apache/pekko/actor/typed/javadsl/ActorCompile.java:13… | Q-T-JAPI-1, Q-T-TMR-3, Q-X-29 |
 | AT-JAPI-006.2 | javadsl.StashBuffer (vista Java de StashBufferImpl) | Un unico StashBuffer<T> (Q-T-JAPI-1); se preserva AT-STASH-*; dos traits y… | actor-typed-tests/src/test/java/org/apache/pekko/actor/typed/javadsl/StashBufferTest.java… | Q-T-JAPI-1 |
 | AT-JAPI-006.3 | javadsl.Routers (fachada sobre los builders de router) | Una API unica (Q-T-JAPI-1); se preserva AT-RT-*; sobrecargas, Predicate/Function y el… | actor-typed-tests/src/test/java/org/apache/pekko/actor/typed/javadsl/RoutersTest.java:41-… | Q-T-JAPI-1 |
 | AT-JAPI-006.4 | javadsl.AskPattern (ask/askWithStatus fuera de un actor) | ask(...) -> impl Future en una API unica (Q-T-JAPI-1); se preserva AT-ASK-*;… | actor-typed-tests/src/test/java/org/apache/pekko/actor/typed/javadsl/WatchTest.java:84-12… | Q-T-JAPI-1 |

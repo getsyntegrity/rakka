@@ -15,16 +15,16 @@ Filas retiradas en Pekko 2.0.0 (`removed_upstream`; no se implementan ni cuentan
 - Spec 03 `AC-CFG-1` (`03-ac-cfg-1.md`), por las filas AC-CFG-001, AC-CFG-005, AC-CFG-007, AC-CFG-008, AC-CFG-015.
 - Spec 14 `AC-EXT-1` (`14-ac-ext-1.md`), por las filas AC-EXT-001.2, AC-EXT-003. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 08 `AC-EVT-1` (`08-ac-evt-1.md`), por las filas AC-EVT-006, AC-EVT-007, AC-EVT-009, AC-EVT-010, AC-EVT-011, AC-EVT-015.
+- Spec 07 `AC-SCH-1` (`07-ac-sch-1.md`), por las filas AC-SCH-001, AC-SCH-009.
 - Spec 12 `AC-SUP-1` (`12-ac-sup-1.md`), por las filas AC-SUP-014. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 18 `AC-CS-1` (`18-ac-cs-1.md`), por las filas AC-CS-004.1, AC-CS-004.2, AC-CS-004.3, AC-CS-006.1, AC-CS-006.2, AC-CS-009. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 06 `AC-DSP-1` (`06-ac-dsp-1.md`), por las filas AC-DSP-001, AC-DSP-006, AC-DSP-007, AC-DSP-015.
 - Spec 09 `AC-TK-1` (`09-ac-tk-1.md`), por las filas AC-TK-001.1.
 - Spec 13 `AC-DW-1` (`13-ac-dw-1.md`), por las filas AC-DW-012. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
-- Spec 07 `AC-SCH-1` (`07-ac-sch-1.md`), por las filas AC-SCH-001.
+- Spec 04 `AC-REF-1` (`04-ac-ref-1.md`), por las filas AC-REF-001.2, AC-REF-010, AC-REF-011, AC-REF-015, AC-REF-016, AC-REF-019, AC-REF-027.
 - Spec 05 `AC-MBX-1` (`05-ac-mbx-1.md`), por las filas AC-MBX-013.
 - Spec 17 `AC-RT-1` (`17-ac-rt-1.md`), por las filas AC-RT-003.1. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 01 `AC-PATH-1` (`01-ac-path-1.md`), por las filas AC-PATH-015.
-- Spec 04 `AC-REF-1` (`04-ac-ref-1.md`), por las filas AC-REF-010, AC-REF-011, AC-REF-015, AC-REF-016, AC-REF-019.
 - Spec 15 `AC-ASK-1` (`15-ac-ask-1.md`), por las filas AC-ASK-002. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 19 `AC-SER-1` (`19-ac-ser-1.md`), por las filas AC-SER-001.3. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 02 `AC-UTIL-1` (`02-ac-util-1.md`), por las filas AC-UTIL-016.9.

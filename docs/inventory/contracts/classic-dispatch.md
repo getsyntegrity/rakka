@@ -508,7 +508,7 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko`, 9a54d129). Las citas `path:line` d
 - **Fuente**: `actor/src/main/scala/org/apache/pekko/dispatch/Mailboxes.scala:285-321`; `reference.conf:649-653`.
 - **Condiciones**: precedencia: sección del mailbox, luego dispatcher, luego default-mailbox (`:326-329`); cache por `dispatcher + "-" + mailbox` (`:313`).
 - **Orden**: n/a.
-- **Dependencias**: AC-MBX-016, AC-DSP-004.
+- **Dependencias**: AC-MBX-016, AC-DSP-004; AC-DSP-022
 - **Equivalente Rust**: `Mailboxes::stash_capacity(dispatcher_id, mailbox_id) -> i32`.
 - **Aserciones**: A1 vía dispatcher, vía mailbox y vía alias de dispatcher — `ActorWithBoundedStashSpec.scala:151-174` (`StashOverflowException` en el 21.º y `DeadLetter` según el caso).
 - **Oráculo**: no aplica.
@@ -602,7 +602,7 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko`, 9a54d129). Las citas `path:line` d
 
 **Orden / concurrencia.** `internalDispatcher` es un `val` evaluado al construir `Dispatchers`; no hay carrera.
 
-**Dependencias.** AC-CFG-015, AC-DSP-004, AC-DSP-010, AC-SYS (BootstrapSetup).
+**Dependencias.** AC-CFG-015, AC-DSP-004, AC-DSP-010, AC-SYS (BootstrapSetup); AC-DSP-009
 
 **Equivalente Rust propuesto.** `ActorSystemSetup::with_default_executor(Arc<dyn Executor>)` (o `BootstrapSetup::default_execution_context`) consumido por el configurador `default-executor`; tres ids fijos con la misma configuración por defecto; alias permitido para `internal-dispatcher`. Se preserva: un EC externo sólo reemplaza a `default-executor`, nunca se apaga desde el dispatcher, y se registra el `Debug`. Diferencia: nombres de hilo y dimensionado dependen del executor aportado.
 
@@ -1111,7 +1111,7 @@ Fila descompuesta: los contextos de ejecución (`ExecutionContexts`, `SameThread
 
 - **Contrato observable / Fuente / Condiciones**: ver TSV (contrato refinado). Variantes: Runnable, closure, `(receiver, message)` con `sender` implícito (`actor/src/main/scala/org/apache/pekko/actor/Scheduler.scala:355-419`); `maxFrequency` (`:499`).
 - **Orden/concurrencia**: ejecuta en el `ExecutionContext` pasado; delay<=0 ejecuta ya en ese ec (devuelve un `Cancellable` no cancelable: `cancel()` y `isCancelled` son false, `LightArrayRevolverScheduler.scala:205-209,420-424`).
-- **Dependencias**: AC-DSP-016.1.
+- **Dependencias**: AC-DSP-016.1; AC-SCH-008.3
 - **Equivalente Rust**: `Scheduler::schedule_once(delay, task) -> Cancellable` con reloj inyectable (Q-SCH-1). Diferencia: `ExecutionContext` => `Executor`.
 - **Aserciones**: A1 dos tareas a 300 ms (una a un actor y una closure, sobre un latch de 3) no corren antes de 100 ms (`getCount == 3`) y tras 2 s el latch queda en 1 — `SchedulerSpec.scala:97-116`; A2 cancelar 10 tareas de 1 s no entrega nada en 2 s — `:121-125`; A3 nunca dispara antes de tiempo: 300 mensajes a 20 ms, el actor lanza si `nanoTime < ts` — `:156-176`; A4 delay máximo tick*Int.MaxValue se acepta, +tick => IllegalArgumentException — `:477-484`; A5 un timeout múltiplo de la rueda (3200 ms) se ejecuta antes de 5 s — `:178-188`; A6 100000 tareas con retardos aleatorios <3 s se ejecutan todas (latencias medidas, sin aserción numérica) — `:190-212`.
 - **Oráculo**: no aplica (timing); la función de redondeo `roundUp` sí es pura y comparable (AC-SCH-008.2).

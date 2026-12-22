@@ -550,6 +550,7 @@ Fuente de verdad: Apache Pekko 1.7.1 (`upstream/pekko`, 9a54d129). Rutas de test
 - **Errores**: `IllegalArgumentException` con prefijo `requirement failed: ` en `retry` Java: "Parameter attempt should not be null." (Patterns.scala:515,544,648,692,718,782,815,840,881), "Parameter minBackoff should not be null." y, por un defecto de copia (mismo texto para ambos), "Parameter minBackoff should not be null." tambien cuando `maxBackoff == null` (Patterns.scala:649-650, 693-694) - caracteristica a decidir (replicar el texto erroneo o corregirlo; el Owner solo si se porta la fachada).
 - **Orden / concurrencia**: las de AC-ASK-001..009.
 - **Dependencias**: AC-ASK-001.1 ; AC-ASK-003 ; AC-ASK-004 ; AC-ASK-005 ; AC-ASK-006 ; AC-ASK-007 ; AC-ASK-008 ; AC-ASK-009.1 ; AC-ASK-009.2 ; AC-ASK-009.3
+- **Cláusula retirada en 2.0.0 (W-01, Q-X-29)**: PatternsCS; evidencia actor/src/main/mima-filters/2.0.x.backwards.excludes/remove-deprecated-methods.excludes:76. No es una obligación de esta fila. La garantía la conserva: Patterns.
 - **Equivalente Rust propuesto**: ninguno propio (Q-ASK-9 propone no portar: la API Rust es unica y asincrona; `CompletionStage`, `Callable`, `Optional`, `BiPredicate`, `Timeout` Java y `timeoutMillis` no tienen representacion distinta). Los comportamientos observables que SI importan quedan cubiertos por las filas delegadas: tipo de excepcion y texto de `AskTimeoutException`, "Timeout of <d> expired" y numero de intentos de `retry` (4 llamadas con attempts=3, PatternsTest.java:266-288). Unica diferencia no cubierta por otra fila: el formato ISO-8601 de la duracion en el mensaje de `timeout` de la API CompletionStage (ver abajo); en Rust un unico formato de `Display` para `Duration` (el de AC-ASK-008) basta. Si el Owner exige portar: modulo `patterns_compat` con funciones finas sobre la API principal. Viabilidad: trivial.
 - **Aserciones**:
   - A1: `ask(actor, "hey!", 3000)` completa con `JavaAPITestActor.ANSWER` - actor-tests/src/test/java/org/apache/pekko/pattern/PatternsTest.java:81-90 ; `ask(selection, new Identify("yo!"), 3000)` devuelve el `ActorIdentity` del actor - :94-104 ; version CompletionStage con `Duration.ofSeconds(3)` - :106-128.
@@ -1261,7 +1262,7 @@ Fuente de verdad: Apache Pekko 1.7.1 (`upstream/pekko`, 9a54d129). Rutas de test
 - **Fuente**: actor/src/main/scala/org/apache/pekko/actor/CoordinatedShutdown.scala:682-778 ; tests: actor-tests/src/test/scala/org/apache/pekko/actor/CoordinatedShutdownSpec.scala:142-169,366-401
 - **Condiciones**: fromPhase desconocida: orderedPhases.dropWhile(_ != p) deja vacio (no hay error) - derivada del codigo actor/src/main/scala/org/apache/pekko/actor/CoordinatedShutdown.scala:770-773.
 - **Orden / concurrencia / ciclo de vida**: Ejecuta en system.dispatchers.internalDispatcher; cada fase es flatMap de la anterior.
-- **Dependencias**: AC-CS-003.1
+- **Dependencias**: AC-CS-003.1; AC-EVT-013.3
 - **Equivalente Rust propuesto**: `fn run(&self, reason: Reason, from_phase: Option<&str>) -> SharedFuture<Done>` **Diferencias observables**: ninguna prevista.
 - **Aserciones**:
   - A1: run desde "b": se ejecutan B y C (no A); shutdownReason == Some(CustomReason) - actor-tests/src/test/scala/org/apache/pekko/actor/CoordinatedShutdownSpec.scala:366-384.
@@ -1277,7 +1278,7 @@ Fuente de verdad: Apache Pekko 1.7.1 (`upstream/pekko`, 9a54d129). Rutas de test
 - **Fuente**: actor/src/main/scala/org/apache/pekko/actor/CoordinatedShutdown.scala:422-463,715-778 ; tests: actor-tests/src/test/scala/org/apache/pekko/actor/CoordinatedShutdownSpec.scala:403-463
 - **Condiciones**: after() lanza IllegalStateException cuando el scheduler esta cerrado: se devuelve result.
 - **Orden / concurrencia / ciclo de vida**: firstCompletedOf(result, timeoutFut).
-- **Dependencias**: AC-CS-004.1 ; AC-SCH-001
+- **Dependencias**: AC-CS-004.1 ; AC-SCH-001; AC-ASK-008
 - **Equivalente Rust propuesto**: tokio::time::timeout por fase + politica `recover` **Diferencias observables**: La duracion se muestra como "100 milliseconds" (toString de Duration de Scala): el formato debe replicarse en el Display.
 - **Aserciones**:
   - A1: recover=on: a1 falla ("boom") -> warning "Task [a1] failed in phase [a]: boom"; la fase a espera a a2 (100 ms); b (100 ms, nunca completa) -> warning "Coordinated shutdown phase [b] timed out after 100 milliseconds"; C se ejecuta - actor-tests/src/test/scala/org/apache/pekko/actor/CoordinatedShutdownSpec.scala:403-441.

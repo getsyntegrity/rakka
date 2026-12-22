@@ -1454,7 +1454,7 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Orden / concurrencia / ciclo de vida.** El mapeo corre en el actor, no en el hilo del Future.
 
-**Dependencias.** AT-SIG-007
+**Dependencias.** AT-SIG-007; AC-DSP-017.1
 
 **Equivalente Rust propuesto.** ctx.pipe_to_self(future, |Result<V, E>| -> M): spawnea la future en el runtime y envia el mensaje mapeado. **Diferencias observables:** No existe el caso null.
 

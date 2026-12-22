@@ -657,7 +657,7 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko` @ 9a54d1294c3ac7821bbed3c940769c3d5
 - **Fuente**: actor/src/main/scala/org/apache/pekko/actor/dungeon/Dispatch.scala:78-115 ; actor/src/main/scala/org/apache/pekko/actor/ActorCell.scala:641-702
 - **Condiciones** (normales, límites, errores, efectos): Normal: preStart corre una vez por incarnation. Instancia null → ActorInitializationException(self, "Actor instance passed to actorOf can't be 'null'") (ActorCell.scala:628-629). Con un fallo, ver AC-CELL-002.2.
 - **Orden / concurrencia / ciclo de vida**: Create se encola antes de cualquier mensaje de usuario porque el actor no está adjunto al dispatcher hasta start(); el hijo creado con context.actorOf tiene Supervise enviado al padre en init (síncrono para el padre), mientras que system.actorOf pasa por Supervise(async=true) al guardián (AC-REF-020).
-- **Dependencias**: AC-SUP-004
+- **Dependencias**: AC-SUP-004; AC-CELL-026
 - **Equivalente Rust propuesto**: fábrica de Props ejecutada en la tarea del actor durante Create; `pre_start` tras construir
 - **Diferencias observables**: ninguna.
 - **Aserciones**:
@@ -1055,7 +1055,7 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko` @ 9a54d1294c3ac7821bbed3c940769c3d5
 - **Fuente**: actor/src/main/scala/org/apache/pekko/actor/dungeon/Children.scala:279-352 ; actor/src/main/scala/org/apache/pekko/actor/dungeon/Dispatch.scala:78-115 ; actor/src/main/scala/org/apache/pekko/actor/ActorCell.scala:712-733
 - **Condiciones** (normales, límites, errores, efectos): Supervise ignorado si la celda está en Termination (isTerminating). Para hijos RepointableActorRef con async, handleSupervise llama point(catchFailures=true).
 - **Orden / concurrencia / ciclo de vida**: el hijo hereda "N" Suspend del padre para no procesar mensajes mientras el padre falla.
-- **Dependencias**: AC-CELL-015.1 ; AC-REF-020
+- **Dependencias**: AC-CELL-015.1 ; AC-REF-020; AC-PATH-016; AC-SYS-016
 - **Equivalente Rust propuesto**: `make_child` con reserva atómica y suspensión heredada
 - **Diferencias observables**: ninguna.
 - **Aserciones**:
@@ -1360,7 +1360,7 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko` @ 9a54d1294c3ac7821bbed3c940769c3d5
 - **Fuente**: actor/src/main/scala/org/apache/pekko/actor/dungeon/FaultHandling.scala:49-87,214-245 ; actor/src/main/scala/org/apache/pekko/actor/ActorCell.scala:568-585 ; docs/src/main/paradox/general/supervision.md:59-79
 - **Condiciones** (normales, límites, errores, efectos): Si falla el propio manejo (p. ej. enviar al padre): parada de emergencia (AC-SUP-016). uid = self.path.uid.
 - **Orden / concurrencia / ciclo de vida**: el padre recibe Failed por cola de sistema (no ordenado con mensajes de usuario). "NEVER SEND THE SAME SYSTEM MESSAGE OBJECT TO TWO ACTORS" (se crea un Failed nuevo por envío).
-- **Dependencias**: AC-CELL-013.1
+- **Dependencias**: AC-CELL-013.1; AC-SUP-010; AC-SUP-016
 - **Equivalente Rust propuesto**: handler devuelve `Err`/panic capturado con `catch_unwind` → `SystemMessage::Failed`
 - **Diferencias observables**: Q-X-5.
 - **Aserciones**:
@@ -1594,7 +1594,7 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko` @ 9a54d1294c3ac7821bbed3c940769c3d5
 - **Fuente**: actor/src/main/scala/org/apache/pekko/actor/FaultHandling.scala:315-465 ; actor/src/main/scala/org/apache/pekko/actor/dungeon/FaultHandling.scala:305-351
 - **Condiciones** (normales, límites, errores, efectos): handleChildTerminated se invoca tras quitar al hijo del contenedor; sus excepciones se loguean (AC-SUP-020). La documentación de `SupervisorStrategy.handleChildTerminated` (FaultHandling.scala:334-338) dice que las excepciones lanzadas durante la terminación NO hacen fallar al actor, pero el código de la celda siempre publica el Error "handleChildTerminated failed" y llama `handleInvokeFailure(Nil, e)` (dungeon/FaultHandling.scala:334-340): se envía `Failed` al padre incluso durante la terminación; lo que lo vuelve inocuo es que el padre, al reiniciar/reanudar, encuentra un contenedor no normal y sólo equilibra el contador de suspensión (`faultRecreate` con `isNormal == false` → `faultResume(null)`, FaultHandling.scala:115-118) — derivado del código (no afirmado por spec; sólo se afirma el log, SupervisorMiscSpec.scala:158-162).
 - **Orden / concurrencia / ciclo de vida**: handleFailure corre dentro del procesamiento de Failed.
-- **Dependencias**: AC-SUP-006.1
+- **Dependencias**: AC-SUP-006.1; AC-SUP-018
 - **Equivalente Rust propuesto**: trait `SupervisorStrategy` con métodos por defecto
 - **Diferencias observables**: ninguna.
 - **Aserciones**:
@@ -1611,7 +1611,7 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko` @ 9a54d1294c3ac7821bbed3c940769c3d5
 - **Fuente**: actor/src/main/scala/org/apache/pekko/actor/ActorRefProvider.scala:319-333,525-582,620-627 ; actor/src/main/resources/reference.conf:119-123
 - **Condiciones** (normales, límites, errores, efectos): ActorSystem con guardianProps custom: actorOf desde fuera lanza UnsupportedOperationException.
 - **Orden / concurrencia / ciclo de vida**: init del provider envía Watch(guardian, systemGuardian) y Watch(systemGuardian, rootGuardian).
-- **Dependencias**: AC-SYS-003 ; AC-CFG-013
+- **Dependencias**: AC-SYS-003 ; AC-CFG-013; AC-SUP-005
 - **Equivalente Rust propuesto**: estrategias fijas + registro de configuradores
 - **Diferencias observables**: Q-X-2.
 - **Aserciones**:
@@ -1822,7 +1822,7 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko` @ 9a54d1294c3ac7821bbed3c940769c3d5
 - **Fuente**: actor/src/main/scala/org/apache/pekko/actor/dungeon/DeathWatch.scala:52-66,122-132
 - **Condiciones** (normales, límites, errores, efectos): Mensaje exacto: "Watch(<self>, <ref>) termination message was not overwritten from [<previous>] to [<newMessage>]. If this was intended, unwatch first before using `watch` / `watchWith` with another message." donde previous/newMessage son Option (None / Some(msg)) (DeathWatch.scala:127-130). watch tras watchWith (o al revés) también lanza porque cambian Some/None. Mismo mensaje (igualdad) no lanza.
 - **Orden / concurrencia / ciclo de vida**: al entregar, currentMessage se reemplaza por el mensaje custom (para que stash guarde el custom).
-- **Dependencias**: AC-DW-001
+- **Dependencias**: AC-DW-001; AC-REF-001.3
 - **Equivalente Rust propuesto**: `ctx.watch_with(&ActorRef, msg)`
 - **Diferencias observables**: igualdad de mensajes custom (== de Scala) → PartialEq en Rust.
 - **Aserciones**:

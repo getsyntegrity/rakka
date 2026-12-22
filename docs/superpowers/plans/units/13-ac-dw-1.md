@@ -10,7 +10,7 @@ Filas ya `done` en esta unidad (no se reabren): AC-DW-001, AC-DW-003, AC-DW-004,
 
 ## Prerrequisitos
 
-- Spec 04 `AC-REF-1` (`04-ac-ref-1.md`), por las filas AC-REF-015.
+- Spec 04 `AC-REF-1` (`04-ac-ref-1.md`), por las filas AC-REF-001.3, AC-REF-015.
 - Spec 10 `AC-CELL-1` (`10-ac-cell-1.md`), por las filas AC-CELL-013.1.
 - Spec 14 `AC-EXT-1` (`14-ac-ext-1.md`), por las filas AC-EXT-001.1, AC-EXT-001.2. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 05 `AC-MBX-1` (`05-ac-mbx-1.md`), por las filas AC-MBX-016.

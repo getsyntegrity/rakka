@@ -88,7 +88,7 @@ Filas: AC-RT-013.3, AC-RT-014, AC-RT-015, AC-RT-016. Contratos y aserciones: `do
 | AC-RT-013.3 | Resizer.fromConfig: seleccion DefaultResizer vs OptimalSizeExploringResizer,… | `Resizer::from_config(&Config) -> Result<Option<Resizer>, ResizerInitError>` | actor-tests/src/test/scala/org/apache/pekko/routing/ResizerSpec.scala:61-102 | Q-RT-3, Q-X-1 |
 | AC-RT-014 | OptimalSizeExploringResizer | OptimalSizeExploringResizer con traits inyectables RouteeLoad, Clock y Rng;… | actor-tests/src/test/scala/org/apache/pekko/routing/MetricsBasedResizerSpec.scala:89-111,… | Q-RT-4, Q-RT-9, Q-X-1, Q-X-5 |
 | AC-RT-015 | Listeners / Listen / Deafen / WithListeners | trait `Listeners { fn listeners(&mut self) -> &mut BTreeSet<ActorRef>; fn gossip(&self,… | actor-tests/src/test/scala/org/apache/pekko/actor/routing/ListenerSpec.scala:29-70 | Q-RT-8 |
-| AC-RT-016 | Configuracion de deployment de routers (router.type-mapping, nr-of-instances,… | registro de fabricas por nombre (`router.type-mapping`) y `fn from_config(&Config)` por… | actor-tests/src/test/scala/org/apache/pekko/routing/ConfiguredLocalRoutingSpec.scala:139-… | Q-RT-3, Q-X-1, Q-X-2 |
+| AC-RT-016 | Configuracion de deployment de routers (router.type-mapping, nr-of-instances,… | registro de fabricas por nombre (`router.type-mapping`) y `fn from_config(&Config)` por… | actor-tests/src/test/scala/org/apache/pekko/routing/ConfiguredLocalRoutingSpec.scala:139-… | Q-RT-3, Q-X-1, Q-X-2, Q-X-25, Q-X-27 |
 
 ## Gates y criterio de cierre
 

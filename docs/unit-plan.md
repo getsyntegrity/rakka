@@ -95,7 +95,7 @@ Orden **derivado** de las dependencias declaradas en las tablas de cada ola (esa
 | 48 | P34 | 4 | P23, P26, P30, P33 |
 | 49 | P36 | 4 | P13, P15, P16, P28, P35 |
 | 50 | P37 | 4 | P10, P28, P35, P36 |
-| 51 | P38 | 5 | P08, P26, P27, P30 |
+| 51 | P38 | 5 | P08, P26, P27, P30, P34 |
 | 52 | P39 | 5 | P08, P25, P38 |
 | 53 | P42 | 5 | P04, P08, P16, P26, P30, P35 |
 | 54 | P40 | 5 | P04, P08, P09, P34, P42, P74 |
@@ -398,7 +398,7 @@ Orden **derivado** de las dependencias declaradas en las tablas de cada ola (esa
 - **Resultado verificable:** Deployer: parseo pekko.actor.deployment, lookup con comodines, Deploy/Scope.
 - **Filas (3; impl: pending 3):** asignacion explicita en `docs/unit-rows.tsv`: AC-CFG-012.1, AC-CFG-012.2, AC-CFG-013.
 - **Exclusiones/costuras:** CFG-012.3/.4 (RouterConfig y resizers) se difieren a P37 (RT-CONFIG); aqui el campo router es un valor opaco (costura DEPLOY-S1).
-- **Decisiones:** 9 distintas en sus filas; respondidas: 7 (ver detalle); propuestas sin respuesta: Q-CFG-35, Q-CFG-36. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P10). <!-- generated:unit-decisions -->
+- **Decisiones:** 10 distintas en sus filas; respondidas: 8 (ver detalle); propuestas sin respuesta: Q-CFG-35, Q-CFG-36. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P10). <!-- generated:unit-decisions -->
 - **Dependencias:** P01, P03, P07.
 - **Archivos previstos:** `crates/rakka-actor/src/actor/{deploy,deployer}.rs` (nuevos; nombres orientativos).
 - **Tests/oraculo:** specs DeployerSpec parciales + unidad.
@@ -493,7 +493,7 @@ Orden **derivado** de las dependencias declaradas en las tablas de cada ola (esa
 - **Resultado verificable:** Registro de dispatchers, ejecutores (fork-join, pool, pinned, affinity, virtual), batching y contextos de ejecucion.
 - **Filas (19; impl: pending 19):** asignacion explicita en `docs/unit-rows.tsv`: AC-UTIL-018.4, AC-UTIL-018.5, AC-DSP-004, AC-DSP-005, AC-DSP-006, AC-DSP-008, AC-DSP-009, AC-DSP-010, AC-DSP-011, AC-DSP-013, AC-DSP-014, AC-DSP-015, AC-DSP-016.1, AC-DSP-016.2, AC-DSP-017.1, AC-DSP-017.2, AC-DSP-018, AC-DSP-019, AC-DSP-022.
 - **Exclusiones/costuras:** Q-DSP-1 decide los ejecutores; DSP-007 (seleccion por actor) a P28. Desde 2026-11-01 incluye AC-UTIL-018.4 y AC-UTIL-018.5 (proceden de P05). **Requiere subdivision (registrado, no aplicado):** 19 filas heterogeneas (configuracion y busqueda de dispatchers, pools de hilos, ejecucion/batching y contextos de ejecucion); atomicidad no acreditada y la unidad NO esta lista para implementar. 018.4 y AC-DSP-017.1 describen la misma pieza (SameThreadExecutionContextSpec:40-66); la direccion de su dependencia no la fija ningun contrato (`Future.scala:104` muestra que `ExecutionContexts.parasitic` usa `SameThreadExecutionContext()`); se implementa una sola vez. La regla de `reportFailure` de `parasitic` (biblioteca de Scala) esta sin medir.
-- **Decisiones:** 18 distintas en sus filas; respondidas: 7 (ver detalle); propuestas sin respuesta: 11 (ver detalle). Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P16). <!-- generated:unit-decisions -->
+- **Decisiones:** 20 distintas en sus filas; respondidas: 9 (ver detalle); propuestas sin respuesta: 11 (ver detalle). Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P16). <!-- generated:unit-decisions -->
 - **Dependencias:** P08, P09, P15.
 - **Archivos previstos:** `crates/rakka-actor/src/dispatch/{dispatchers,executors}.rs` (nuevos; nombres orientativos).
 - **Tests/oraculo:** DispatchersSpec + unidad.
@@ -694,7 +694,7 @@ Orden **derivado** de las dependencias declaradas en las tablas de cada ola (esa
 - **Resultado verificable:** ask, PromiseActorRef, actores temporales, StatusReply, pipeTo, gracefulStop, after/retry.
 - **Filas (17; impl: pending 17):** asignacion explicita en `docs/unit-rows.tsv`: AC-SYS-017, AC-SYS-025, AC-REF-027, AC-ASK-001.1, AC-ASK-001.2, AC-ASK-001.3, AC-ASK-002, AC-ASK-003, AC-ASK-004, AC-ASK-005, AC-ASK-006, AC-ASK-007, AC-ASK-008, AC-ASK-009.1, AC-ASK-009.2, AC-ASK-009.3, AC-ASK-010.
 - **Exclusiones/costuras:** Q-ASK-1 abierta fija la forma del Future.
-- **Decisiones:** 8 distintas en sus filas; respondidas: Q-UTIL-29, Q-X-3, Q-X-4, Q-X-5; propuestas sin respuesta: Q-ASK-1, Q-ASK-10, Q-ASK-2, Q-CS-7. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P31). <!-- generated:unit-decisions -->
+- **Decisiones:** 10 distintas en sus filas; respondidas: Q-UTIL-29, Q-X-100, Q-X-3, Q-X-4, Q-X-5, Q-X-98; propuestas sin respuesta: Q-ASK-1, Q-ASK-10, Q-ASK-2, Q-CS-7. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P31). <!-- generated:unit-decisions -->
 - **Dependencias:** P23, P26, P27, P29.
 - **Archivos previstos:** `crates/rakka-actor/src/pattern/{ask,promise_ref,temp}.rs` (nuevos; nombres orientativos).
 - **Tests/oraculo:** AskSpec 1:1.
@@ -749,7 +749,7 @@ Orden **derivado** de las dependencias declaradas en las tablas de cada ola (esa
 - **Resultado verificable:** SmallestMailbox, ConsistentHashing, ScatterGather, TailChopping, BalancingPool/Dispatcher.
 - **Filas (9; impl: pending 9):** asignacion explicita en `docs/unit-rows.tsv`: AC-RT-008, AC-RT-009.1, AC-RT-009.2, AC-RT-009.3, AC-RT-010, AC-RT-011, AC-RT-012, AC-DSP-012, AC-DSP-021.
 - **Exclusiones/costuras:** Q-RT-4 (bloqueante) afecta RT-008.
-- **Decisiones:** 8 distintas en sus filas; respondidas: Q-MBX-6, Q-RT-4, Q-X-3; propuestas sin respuesta: Q-ASK-1, Q-DSP-1, Q-RT-5, Q-RT-6, Q-RT-7. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P36). <!-- generated:unit-decisions -->
+- **Decisiones:** 10 distintas en sus filas; respondidas: Q-MBX-6, Q-RT-4, Q-X-100, Q-X-3, Q-X-98; propuestas sin respuesta: Q-ASK-1, Q-DSP-1, Q-RT-5, Q-RT-6, Q-RT-7. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P36). <!-- generated:unit-decisions -->
 - **Dependencias:** P13, P15, P16, P28, P35.
 - **Archivos previstos:** `crates/rakka-actor/src/routing/*.rs` (nuevos; nombres orientativos).
 - **Tests/oraculo:** RoutingSpec, ConsistentHashingRouterSpec.
@@ -760,7 +760,7 @@ Orden **derivado** de las dependencias declaradas en las tablas de cada ola (esa
 - **Resultado verificable:** FromConfig/NoRouter, resizers, router.type-mapping y secciones de resizer en deployment.
 - **Filas (9; impl: pending 9):** asignacion explicita en `docs/unit-rows.tsv`: AC-RT-004, AC-RT-013.1, AC-RT-013.2, AC-RT-013.3, AC-RT-014, AC-RT-016, AC-CFG-012.3, AC-CFG-012.4, AC-CFG-014.
 - **Exclusiones/costuras:** Q-RT-4 afecta RT-013.*/014.
-- **Decisiones:** 6 distintas en sus filas; respondidas: Q-RT-4, Q-X-1, Q-X-2, Q-X-5; propuestas sin respuesta: Q-RT-3, Q-RT-9. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P37). <!-- generated:unit-decisions -->
+- **Decisiones:** 8 distintas en sus filas; respondidas: Q-RT-4, Q-X-1, Q-X-2, Q-X-25, Q-X-27, Q-X-5; propuestas sin respuesta: Q-RT-3, Q-RT-9. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P37). <!-- generated:unit-decisions -->
 - **Dependencias:** P10, P28, P35, P36.
 - **Archivos previstos:** `crates/rakka-actor/src/routing/{config,resizer}.rs` (nuevos; nombres orientativos).
 - **Tests/oraculo:** ResizerSpec, RouterConfigSpec.
@@ -770,7 +770,7 @@ Orden **derivado** de las dependencias declaradas en las tablas de cada ola (esa
 
 | ID | Unidad | Filas | Depende de |
 |---|---|---|---|
-| P38 | CS-NUCLEO | 13 | P08, P26, P27, P30 |
+| P38 | CS-NUCLEO | 13 | P08, P26, P27, P30, P34 |
 | P39 | TERMINACION | 10 | P08, P25, P38 |
 | P40 | SER-NUCLEO | 18 | P04, P08, P09, P34, P42, P74 |
 | P41 | SER-SISTEMA | 8 | P26, P28, P29, P30, P40 |
@@ -783,7 +783,7 @@ Orden **derivado** de las dependencias declaradas en las tablas de cada ola (esa
 - **Filas (13; impl: pending 13):** asignacion explicita en `docs/unit-rows.tsv`: AC-CS-001.1, AC-CS-001.2, AC-CS-002, AC-CS-003.1, AC-CS-003.2, AC-CS-004.1, AC-CS-004.2, AC-CS-004.3, AC-CS-005, AC-CS-007.1, AC-CS-007.2, AC-CS-008, AC-CS-009.
 - **Exclusiones/costuras:** CS-006.* en P39.
 - **Decisiones:** 10 distintas en sus filas; respondidas: Q-X-1, Q-X-4, Q-X-5; propuestas sin respuesta: 7 (ver detalle). Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P38). <!-- generated:unit-decisions -->
-- **Dependencias:** P08, P26, P27, P30.
+- **Dependencias:** P08, P26, P27, P30, P34.
 - **Archivos previstos:** `crates/rakka-actor/src/system/coordinated_shutdown.rs` (nuevos; nombres orientativos).
 - **Tests/oraculo:** CoordinatedShutdownSpec 1:1.
 - **Cierre:** aserciones A# de las filas verdes con evidencia RED->GREEN, cobertura >= 90 %, `impl`/`validation` actualizados solo donde no queda decision abierta ni costura sin reemplazar.
@@ -879,7 +879,7 @@ Orden **derivado** de las dependencias declaradas en las tablas de cada ola (esa
 - **Resultado verificable:** Superficie Java-facing de actores: AbstractActor, AbstractFSM, japi.pf/function, Props Java.
 - **Filas (16; impl: pending 16):** asignacion explicita en `docs/unit-rows.tsv`: AC-JAPI-001, AC-JAPI-002, AC-JAPI-003, AC-JAPI-004.1, AC-JAPI-004.2, AC-JAPI-004.3, AC-JAPI-004.4, AC-JAPI-005.1, AC-JAPI-005.2, AC-JAPI-005.3, AC-JAPI-005.4, AC-JAPI-013, AC-JAPI-006, AC-JAPI-008, AC-JAPI-011, AC-JAPI-012.
 - **Exclusiones/costuras:** Q-JAPI-1..4 deciden si se porta. (2026-11-01) Declara P77 (AC-JAPI-001/008 consumen 018.1/018.2): antes la cubria P05 por cierre transitivo.
-- **Decisiones:** 7 distintas en sus filas; respondidas: Q-SUP-1, Q-SUP-21, Q-X-5; propuestas sin respuesta: Q-JAPI-1, Q-JAPI-2, Q-JAPI-4, Q-SUP-19. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P46). <!-- generated:unit-decisions -->
+- **Decisiones:** 8 distintas en sus filas; respondidas: Q-SUP-1, Q-SUP-21, Q-X-29, Q-X-5; propuestas sin respuesta: Q-JAPI-1, Q-JAPI-2, Q-JAPI-4, Q-SUP-19. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P46). <!-- generated:unit-decisions -->
 - **Dependencias:** P20, P22, P28, P29, P33, P34, P39, P40, P77.
 - **Archivos previstos:** `crates/rakka-actor/src/japi/*.rs` (nuevos; nombres orientativos).
 - **Tests/oraculo:** specs Java de Pekko.
@@ -890,7 +890,7 @@ Orden **derivado** de las dependencias declaradas en las tablas de cada ola (esa
 - **Resultado verificable:** EventBus Java, TypedActor clasico, fabricas IO Java, API Java de patrones.
 - **Filas (7; impl: pending 7):** asignacion explicita en `docs/unit-rows.tsv`: AC-JAPI-007, AC-JAPI-009.1, AC-JAPI-009.2, AC-JAPI-009.3, AC-JAPI-010, AC-EVT-022, AC-ASK-017.
 - **Exclusiones/costuras:** ninguna.
-- **Decisiones:** 8 distintas en sus filas; respondidas: Q-X-5; propuestas sin respuesta: 7 (ver detalle). Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P47). <!-- generated:unit-decisions -->
+- **Decisiones:** 9 distintas en sus filas; respondidas: Q-X-29, Q-X-5; propuestas sin respuesta: 7 (ver detalle). Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P47). <!-- generated:unit-decisions -->
 - **Dependencias:** P32, P34, P40, P42, P43, P46.
 - **Archivos previstos:** `crates/rakka-actor/src/japi/*.rs` (nuevos; nombres orientativos).
 - **Tests/oraculo:** specs Java.
@@ -1076,7 +1076,7 @@ Orden **derivado** de las dependencias declaradas en las tablas de cada ola (esa
 - **Resultado verificable:** javadsl tipado.
 - **Filas (17; impl: pending 17):** asignacion explicita en `docs/unit-rows.tsv`: AT-JAPI-001.1, AT-JAPI-001.2, AT-JAPI-001.3, AT-JAPI-002.1, AT-JAPI-002.2, AT-JAPI-003, AT-JAPI-004, AT-JAPI-005.1, AT-JAPI-005.2, AT-JAPI-005.3, AT-JAPI-005.4, AT-JAPI-006.1, AT-JAPI-006.2, AT-JAPI-006.3, AT-JAPI-006.4, AT-JAPI-006.5, AT-CTX-017.
 - **Exclusiones/costuras:** ninguna.
-- **Decisiones:** 7 distintas en sus filas; respondidas: Q-X-8; propuestas sin respuesta: Q-T-BEH-6, Q-T-CTX-2, Q-T-CTX-4, Q-T-JAPI-1, Q-T-JAPI-2, Q-T-TMR-3. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P61). <!-- generated:unit-decisions -->
+- **Decisiones:** 8 distintas en sus filas; respondidas: Q-X-29, Q-X-8; propuestas sin respuesta: Q-T-BEH-6, Q-T-CTX-2, Q-T-CTX-4, Q-T-JAPI-1, Q-T-JAPI-2, Q-T-TMR-3. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P61). <!-- generated:unit-decisions -->
 - **Dependencias:** P48, P49, P51, P53, P54, P55, P57.
 - **Archivos previstos:** `crates/rakka-actor-typed/src/javadsl/*.rs` (nuevos; nombres orientativos).
 - **Tests/oraculo:** specs Java.
@@ -1087,7 +1087,7 @@ Orden **derivado** de las dependencias declaradas en las tablas de cada ola (esa
 - **Resultado verificable:** ActorTestKit, TestProbe, ManualTime, adaptadores de test.
 - **Filas (17; impl: pending 17):** asignacion explicita en `docs/unit-rows.tsv`: AT-TK-001.1, AT-TK-001.2, AT-TK-001.3, AT-TK-002.1, AT-TK-002.2, AT-TK-002.3, AT-TK-002.4, AT-TK-002.5, AT-TK-002.6, AT-TK-007, AT-TK-008, AT-TK-009.1, AT-TK-009.2, AT-TK-009.3, AT-TK-009.4, AT-TK-010, AT-TK-014.
 - **Exclusiones/costuras:** ninguna.
-- **Decisiones:** 7 distintas en sus filas; respondidas: Q-X-1, Q-X-4; propuestas sin respuesta: Q-T-EVT-1, Q-T-SER-1, Q-T-TK-1, Q-T-TK-3, Q-T-TMR-4. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P62). <!-- generated:unit-decisions -->
+- **Decisiones:** 9 distintas en sus filas; respondidas: Q-X-1, Q-X-100, Q-X-4, Q-X-98; propuestas sin respuesta: Q-T-EVT-1, Q-T-SER-1, Q-T-TK-1, Q-T-TK-3, Q-T-TMR-4. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P62). <!-- generated:unit-decisions -->
 - **Dependencias:** P40, P44, P50, P52, P54, P56.
 - **Archivos previstos:** `testkit-typed/src/*.rs` relativo a un crate de testkit **que no existe y cuya ubicacion no esta decidida** (hoy solo existen `rakka-actor` y `rakka-actor-typed`; ver propuesta pendiente de ubicacion de los testkits).
 - **Tests/oraculo:** ActorTestKitSpec.
@@ -1098,7 +1098,7 @@ Orden **derivado** de las dependencias declaradas en las tablas de cada ola (esa
 - **Resultado verificable:** BehaviorTestKit, Effects, inboxes, ActorSystemStub.
 - **Filas (19; impl: pending 19):** asignacion explicita en `docs/unit-rows.tsv`: AT-TK-003.1, AT-TK-003.2, AT-TK-003.3, AT-TK-003.4, AT-TK-003.5, AT-TK-003.6, AT-TK-003.7, AT-TK-004.1, AT-TK-004.2, AT-TK-004.3, AT-TK-004.4, AT-TK-004.5, AT-TK-004.6, AT-TK-004.7, AT-TK-005.1, AT-TK-005.2, AT-TK-005.3, AT-TK-011, AT-TK-012.
 - **Exclusiones/costuras:** Resuelve R5/R7/R24 como una sola unidad.
-- **Decisiones:** 9 distintas en sus filas; respondidas: Q-X-7, Q-X-8; propuestas sin respuesta: 7 (ver detalle). Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P63). <!-- generated:unit-decisions -->
+- **Decisiones:** 10 distintas en sus filas; respondidas: Q-X-29, Q-X-7, Q-X-8; propuestas sin respuesta: 7 (ver detalle). Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P63). <!-- generated:unit-decisions -->
 - **Dependencias:** P53, P54, P55, P56, P62.
 - **Archivos previstos:** `testkit-typed/src/behavior_testkit/*.rs` relativo a un crate de testkit **que no existe y cuya ubicacion no esta decidida** (hoy solo existen `rakka-actor` y `rakka-actor-typed`; ver propuesta pendiente de ubicacion de los testkits).
 - **Tests/oraculo:** BehaviorTestKitSpec.
@@ -1133,19 +1133,14 @@ Resultado de la ejecucion al redactar: 783 filas del mapa, 783 cubiertas, 0 sin 
 
 <!-- BEGIN GENERATED SEAMS -->
 
-Despues de ordenar las unidades (bloque de orden de ejecucion), 156 aristas `depends_on` fila->fila apuntan a una unidad posterior. Ninguna crea un ciclo entre unidades (el grafo de unidades es aciclico, verificado). Cada par se resuelve segun `docs/cycles.md` (causa: referencia documental/consumidor, dependencia de validacion o interfaz temporal). Bloque **generado** por `tools/package/unit_plan.py` desde `depends_on` de los TSV del inventario y `docs/unit-rows.tsv`; pares unidad->unidad con hasta 3 ejemplos:
+Despues de ordenar las unidades (bloque de orden de ejecucion), 145 aristas `depends_on` fila->fila apuntan a una unidad posterior. Ninguna crea un ciclo entre unidades (el grafo de unidades es aciclico, verificado). Cada par se resuelve segun `docs/cycles.md` (causa: referencia documental/consumidor, dependencia de validacion o interfaz temporal). Bloque **generado** por `tools/package/unit_plan.py` desde `depends_on` de los TSV del inventario y `docs/unit-rows.tsv`; pares unidad->unidad con hasta 3 ejemplos:
 
 | Unidad | Necesita (posterior) | n | Ejemplos |
 |---|---|---|---|
 | P06 | P04 | 1 | AC-UTIL-028>AC-UTIL-022 |
-| P06 | P12 | 4 | AC-UTIL-026>AC-SCH-008.1, AC-UTIL-026>AC-SCH-008.2, AC-UTIL-026>AC-SCH-008.3 |
-| P06 | P42 | 1 | AC-UTIL-026>AC-IO-003 |
-| P03 | P10 | 2 | AC-UTIL-009>AC-CFG-012.1, AC-UTIL-009>AC-CFG-012.2 |
-| P03 | P11 | 1 | AC-UTIL-008>AC-EVT-003 |
-| P03 | P13 | 2 | AC-UTIL-012>AC-MBX-009, AC-UTIL-013>AC-MBX-010 |
-| P03 | P37 | 2 | AC-UTIL-009>AC-CFG-012.3, AC-UTIL-009>AC-CFG-012.4 |
+| P06 | P12 | 1 | AC-UTIL-027>AC-SCH-008.3 |
 | P04 | P40 | 2 | AC-UTIL-006.8>AC-SER-004.1, AC-UTIL-006.8>AC-SER-004.2 |
-| P07 | P08 | 2 | AC-CFG-003>AC-CFG-002, AC-CFG-019>AC-CFG-002 |
+| P07 | P08 | 1 | AC-CFG-003>AC-CFG-002 |
 | P08 | P09 | 1 | AC-CFG-018>AC-CFG-016 |
 | P08 | P25 | 1 | AC-CFG-009>AC-SUP-014 |
 | P08 | P28 | 1 | AC-CFG-009>AC-REF-020 |
@@ -1155,7 +1150,7 @@ Despues de ordenar las unidades (bloque de orden de ejecucion), 156 aristas `dep
 | P08 | P39 | 3 | AC-CFG-007>AC-SYS-015, AC-CFG-020>AC-CS-006.1, AC-CFG-020>AC-CS-006.2 |
 | P08 | P40 | 3 | AC-CFG-010>AC-SER-001.1, AC-CFG-010>AC-SER-001.2, AC-CFG-010>AC-SER-001.3 |
 | P09 | P26 | 1 | AC-CFG-008>AC-SYS-018 |
-| P10 | P37 | 2 | AC-CFG-013>AC-CFG-012.3, AC-CFG-013>AC-CFG-012.4 |
+| P10 | P37 | 1 | AC-CFG-013>AC-RT-004 |
 | P11 | P17 | 1 | AC-EVT-008>AC-REF-016 |
 | P11 | P34 | 2 | AC-EVT-006>AC-EVT-007, AC-EVT-012>AC-EVT-011 |
 | P12 | P15 | 1 | AC-SCH-009>AC-DSP-001 |
@@ -1171,10 +1166,11 @@ Despues de ordenar las unidades (bloque de orden de ejecucion), 156 aristas `dep
 | P17 | P22 | 1 | AC-MBX-003>AC-CELL-008.2 |
 | P17 | P23 | 1 | AC-MBX-003>AC-CELL-013.3 |
 | P18 | P22 | 1 | AC-REF-019>AC-CELL-008.2 |
+| P20 | P21 | 1 | AC-SUP-013>AC-SUP-018 |
 | P19 | P21 | 1 | AC-CELL-022>AC-CELL-006 |
 | P19 | P22 | 3 | AC-CELL-013.2>AC-CELL-007.2, AC-CELL-013.2>AC-CELL-008.1, AC-CELL-031>AC-CELL-030 |
 | P19 | P23 | 1 | AC-CELL-031>AC-CELL-013.3 |
-| P19 | P28 | 1 | AC-CELL-031>AC-REF-020 |
+| P19 | P28 | 2 | AC-CELL-002.1>AC-CELL-026, AC-CELL-031>AC-REF-020 |
 | P21 | P22 | 3 | AC-CELL-006>AC-CELL-007.1, AC-CELL-020>AC-CELL-007.1, AC-SUP-020>AC-DW-008 |
 | P22 | P23 | 1 | AC-DW-010>AC-DW-001 |
 | P23 | P30 | 2 | AC-DW-012>AC-EXT-001.1, AC-DW-012>AC-EXT-001.2 |

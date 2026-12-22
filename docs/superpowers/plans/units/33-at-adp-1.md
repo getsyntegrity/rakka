@@ -8,16 +8,18 @@ Entra: las filas listadas en la tabla de trazabilidad (inventario `docs/inventor
 
 ## Prerrequisitos
 
-- Spec 04 `AC-REF-1` (`04-ac-ref-1.md`), por las filas AC-REF-002, AC-REF-007.1, AC-REF-008, AC-REF-018, AC-REF-025.
+- Spec 04 `AC-REF-1` (`04-ac-ref-1.md`), por las filas AC-REF-002, AC-REF-005, AC-REF-007.1, AC-REF-008, AC-REF-018, AC-REF-025.
 - Spec 29 `AT-SYS-1` (`29-at-sys-1.md`), por las filas AT-SYS-003, AT-SYS-004, AT-SYS-009, AT-SYS-011.
-- Spec 10 `AC-CELL-1` (`10-ac-cell-1.md`), por las filas AC-CELL-010, AC-CELL-014, AC-CELL-016, AC-CELL-018.
+- Spec 10 `AC-CELL-1` (`10-ac-cell-1.md`), por las filas AC-CELL-002.1, AC-CELL-002.2, AC-CELL-003, AC-CELL-007.1, AC-CELL-007.3, AC-CELL-007.4, AC-CELL-008.2, AC-CELL-009, AC-CELL-010, AC-CELL-014, AC-CELL-016, AC-CELL-017, AC-CELL-018.
 - Spec 32 `AT-SUP-1` (`32-at-sup-1.md`), por las filas AT-SUP-001, AT-SUP-005, AT-SUP-020, AT-SUP-021.
 - Spec 03 `AC-CFG-1` (`03-ac-cfg-1.md`), por las filas AC-CFG-013.
 - Spec 36 `AT-DSP-1` (`36-at-dsp-1.md`), por las filas AT-DSP-002, AT-DSP-003, AT-DSP-004. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 06 `AC-DSP-1` (`06-ac-dsp-1.md`), por las filas AC-DSP-020.
+- Spec 13 `AC-DW-1` (`13-ac-dw-1.md`), por las filas AC-DW-006.
 - Spec 28 `AT-CTX-1` (`28-at-ctx-1.md`), por las filas AT-CTX-005, AT-CTX-008, AT-CTX-011, AT-CTX-014.
 - Spec 23 `AT-BEH-1` (`23-at-beh-1.md`), por las filas AT-BEH-003, AT-BEH-004, AT-BEH-007, AT-BEH-011, AT-BEH-012, AT-BEH-024.
 - Spec 34 `AT-EVT-1` (`34-at-evt-1.md`), por las filas AT-EVT-003. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
+- Spec 12 `AC-SUP-1` (`12-ac-sup-1.md`), por las filas AC-SUP-002, AC-SUP-013, AC-SUP-017, AC-SUP-021.
 - Spec 02 `AC-UTIL-1` (`02-ac-util-1.md`), por las filas AC-UTIL-004.2.
 - Spec 37 `AT-EXT-1` (`37-at-ext-1.md`), por las filas AT-EXT-002.3. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 43 `AT-CS-1` (`43-at-cs-1.md`), por las filas AT-CS-001. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**

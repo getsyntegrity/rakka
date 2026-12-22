@@ -7,23 +7,23 @@ Orden de ejecución, dependencias resueltas y estado. Regenerar con `python3 -I 
 | # | Spec | Filas | Tareas | Estado | Depende de |
 |---|---|---|---|---|---|
 | 01 | [AC-PATH-1](01-ac-path-1.md) | 3 | 1 | sin decisiones abiertas (preliminar) | 02 |
-| 02 | [AC-UTIL-1](02-ac-util-1.md) | 24 | 4 | pendiente de decisiones | 03, 19, 08, 05, 14, 07 |
+| 02 | [AC-UTIL-1](02-ac-util-1.md) | 24 | 4 | pendiente de decisiones | 03, 19, 14, 07 |
 | 03 | [AC-CFG-1](03-ac-cfg-1.md) | 26 | 5 | pendiente de decisiones | 08, 14, 11, 18, 04, 12, 19, 17 |
 | 04 | [AC-REF-1](04-ac-ref-1.md) | 28 | 5 | pendiente de decisiones | 05, 10, 03, 15, 08, 11, 01, 19 |
 | 05 | [AC-MBX-1](05-ac-mbx-1.md) | 21 | 4 | pendiente de decisiones | 10, 06, 08, 03, 02, 04 |
 | 06 | [AC-DSP-1](06-ac-dsp-1.md) | 25 | 5 | pendiente de decisiones | 05, 03, 04, 17, 08, 10 |
 | 07 | [AC-SCH-1](07-ac-sch-1.md) | 14 | 3 | pendiente de decisiones | 06, 02, 03, 10, 05 |
-| 08 | [AC-EVT-1](08-ac-evt-1.md) | 20 | 4 | pendiente de decisiones | 02, 11, 13, 04, 03, 09, 01, 16, 05, 22 |
+| 08 | [AC-EVT-1](08-ac-evt-1.md) | 20 | 4 | pendiente de decisiones | 02, 11, 03, 13, 04, 09, 10, 01, 16, 05, 22 |
 | 09 | [AC-TK-1](09-ac-tk-1.md) | 27 | 5 | pendiente de decisiones | 06, 11, 12, 03, 14, 08, 04, 10, 05, 16, 07, 22, 19, 20 |
-| 10 | [AC-CELL-1](10-ac-cell-1.md) | 24 | 4 | pendiente de decisiones | 12, 05, 04, 07, 06, 03, 08, 19 |
-| 11 | [AC-SYS-1](11-ac-sys-1.md) | 24 | 4 | pendiente de decisiones | 03, 14, 08, 12, 18, 06, 09, 13, 07, 05, 17, 01, 04, 15, 19, 02 |
+| 10 | [AC-CELL-1](10-ac-cell-1.md) | 24 | 4 | pendiente de decisiones | 12, 05, 01, 04, 11, 07, 06, 03, 08, 19 |
+| 11 | [AC-SYS-1](11-ac-sys-1.md) | 24 | 4 | pendiente de decisiones | 03, 14, 08, 07, 12, 18, 06, 09, 13, 04, 05, 17, 01, 15, 19, 02 |
 | 12 | [AC-SUP-1](12-ac-sup-1.md) | 13 | 3 | pendiente de decisiones | 08, 05, 03, 11, 10 |
 | 13 | [AC-DW-1](13-ac-dw-1.md) | 5 | 1 | pendiente de decisiones | 04, 10, 14, 05 |
 | 14 | [AC-EXT-1](14-ac-ext-1.md) | 5 | 1 | pendiente de decisiones | 11, 03 |
 | 15 | [AC-ASK-1](15-ac-ask-1.md) | 30 | 5 | pendiente de decisiones | 02, 11, 04, 07, 03, 14 |
 | 16 | [AC-FSM-1](16-ac-fsm-1.md) | 11 | 2 | pendiente de decisiones | 17, 07, 10, 03 |
 | 17 | [AC-RT-1](17-ac-rt-1.md) | 22 | 4 | pendiente de decisiones | 04, 15, 03, 19, 07, 06 |
-| 18 | [AC-CS-1](18-ac-cs-1.md) | 15 | 3 | pendiente de decisiones | 03, 07, 11 |
+| 18 | [AC-CS-1](18-ac-cs-1.md) | 15 | 3 | pendiente de decisiones | 03, 08, 07, 15, 11 |
 | 19 | [AC-SER-1](19-ac-ser-1.md) | 21 | 4 | pendiente de decisiones | 03, 08, 04, 11, 10, 21, 14 |
 | 20 | [AC-IO-1](20-ac-io-1.md) | 30 | 5 | pendiente de decisiones | 11, 14, 02, 08, 21, 10, 03, 06, 17, 12, 07 |
 | 21 | [AC-IO-2](21-ac-io-2.md) | 5 | 1 | pendiente de decisiones | 20, 03, 06, 17 |
@@ -38,7 +38,7 @@ Orden de ejecución, dependencias resueltas y estado. Regenerar con `python3 -I 
 | 30 | [AT-TMR-1](30-at-tmr-1.md) | 9 | 2 | pendiente de decisiones | 23, 29, 10, 28 |
 | 31 | [AT-STASH-1](31-at-stash-1.md) | 6 | 1 | pendiente de decisiones | 23, 34, 32 |
 | 32 | [AT-SUP-1](32-at-sup-1.md) | 24 | 4 | pendiente de decisiones | 10, 12, 24, 23, 28, 30, 29, 31, 34, 35, 33 |
-| 33 | [AT-ADP-1](33-at-adp-1.md) | 13 | 3 | pendiente de decisiones | 04, 29, 10, 32, 03, 36, 06, 28, 23, 34, 02, 37, 43 |
+| 33 | [AT-ADP-1](33-at-adp-1.md) | 13 | 3 | pendiente de decisiones | 04, 29, 10, 32, 03, 36, 06, 13, 28, 23, 34, 12, 02, 37, 43 |
 | 34 | [AT-EVT-1](34-at-evt-1.md) | 4 | 1 | pendiente de decisiones | 08, 29, 04, 05, 23 |
 | 35 | [AT-LOG-1](35-at-log-1.md) | 5 | 1 | pendiente de decisiones | 28, 23, 33, 36, 02, 03, 05, 08, 26, 27, 04, 11 |
 | 36 | [AT-DSP-1](36-at-dsp-1.md) | 5 | 1 | pendiente de decisiones | 03, 06, 05, 28, 35, 29, 27 |
@@ -60,8 +60,6 @@ El grafo `depends_on` del inventario es cíclico a nivel de fila (Classic: CELL,
 - `AC-PATH-1` necesita `AC-UTIL-1`.
 - `AC-UTIL-1` necesita `AC-CFG-1`.
 - `AC-UTIL-1` necesita `AC-SER-1`.
-- `AC-UTIL-1` necesita `AC-EVT-1`.
-- `AC-UTIL-1` necesita `AC-MBX-1`.
 - `AC-UTIL-1` necesita `AC-EXT-1`.
 - `AC-UTIL-1` necesita `AC-SCH-1`.
 - `AC-CFG-1` necesita `AC-EVT-1`.
@@ -88,6 +86,7 @@ El grafo `depends_on` del inventario es cíclico a nivel de fila (Classic: CELL,
 - `AC-EVT-1` necesita `AC-SYS-1`.
 - `AC-EVT-1` necesita `AC-DW-1`.
 - `AC-EVT-1` necesita `AC-TK-1`.
+- `AC-EVT-1` necesita `AC-CELL-1`.
 - `AC-EVT-1` necesita `AC-FSM-1`.
 - `AC-EVT-1` necesita `AC-JAPI-1`.
 - `AC-TK-1` necesita `AC-SYS-1`.
@@ -99,6 +98,7 @@ El grafo `depends_on` del inventario es cíclico a nivel de fila (Classic: CELL,
 - `AC-TK-1` necesita `AC-SER-1`.
 - `AC-TK-1` necesita `AC-IO-1`.
 - `AC-CELL-1` necesita `AC-SUP-1`.
+- `AC-CELL-1` necesita `AC-SYS-1`.
 - `AC-CELL-1` necesita `AC-SER-1`.
 - `AC-SYS-1` necesita `AC-EXT-1`.
 - `AC-SYS-1` necesita `AC-SUP-1`.

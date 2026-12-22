@@ -52,7 +52,7 @@ Resumen (cierre documental 2026-10-31): 79 filas, todas `extracted` (las 15 `lis
 
 **Orden / concurrencia / ciclo de vida.** Todo ocurre en el constructor de Serialization, durante registerExtension de SerializationExtension (ver AC-SER-014); un serializador no puede pedir SerializationExtension en su constructor.
 
-**Dependencias.** AC-SER-014 (extensión), AC-SER-005 (setup programático), AC-CFG-006/016 (DynamicAccess y config), AC-SER-004.2
+**Dependencias.** AC-SER-014 (extensión), AC-SER-005 (setup programático), AC-CFG-006/016 (DynamicAccess y config), AC-SER-004.2; AC-SER-003.5
 
 **Equivalente Rust propuesto.** `SerializerFactory = Arc<dyn Fn(&SerializerContext) -> Result<Arc<dyn Serializer>>>` registrado por nombre; el alias de config referencia el nombre registrado; `SerializationConfigError::{UnknownSerializer(name), DuplicateIdentifier{id, first, second}, ..}`.
 
@@ -930,7 +930,7 @@ Resumen (cierre documental 2026-10-31): 79 filas, todas `extracted` (las 15 `lis
 
 **Orden / concurrencia / ciclo de vida.** Settings se evalúan al construir TcpExt (acceso a IO(Tcp)).
 
-**Dependencias.** AC-CFG-006 (getBytes, duraciones), Q-X-1; AC-DSP-011; AC-IO-011
+**Dependencias.** AC-CFG-006 (getBytes, duraciones), Q-X-1; AC-DSP-011; AC-IO-011; AC-UTIL-026
 
 **Equivalente Rust propuesto.** `TcpSettings { nr_of_selectors, max_channels: Option<usize>, selector_association_retries, batch_accept_limit, direct_buffer_size, direct_buffer_pool_limit, register_timeout: Option<Duration>, max_received_message_size: usize, trace_logging, .. }`
 
@@ -1774,6 +1774,8 @@ Resumen (cierre documental 2026-10-31): 79 filas, todas `extracted` (las 15 `lis
 **Orden / concurrencia.** El orden de `when(...)` repetidos para un mismo estado es el de AC-FSM (se encadenan con `orElse`: el primero que cubre gana); `whenUnhandled`/`onTermination` sobrescriben (la última llamada gana: "Calling this method again will overwrite", AbstractFSM.scala:191-203). Los handlers de transición se acumulan.
 
 **Dependencias.** AC-FSM-001 (y las filas FSM de estado/timers/stash), AC-JAPI-004.1/.2/.3, AC-JAPI-002 (Stash), AC-TIM, AC-UTIL-018.2.
+
+**Cláusula retirada en 2.0.0 (W-01, Q-X-29)**: AbstractFSM.setTimer; evidencia actor/src/main/mima-filters/2.0.x.backwards.excludes/remove-deprecated-methods.excludes:20. No es una obligación de esta fila. La garantía la conserva: startSingleTimer y los dos repetidos (AC-FSM-004).
 
 **Equivalente Rust propuesto.** Una sola API de FSM en Rust (AC-FSM): función de estado como `match` sobre `(evento, dato)`; `matchEvent*`/`matchState`/`matchStop` se expresan con patrones nativos y no necesitan builder. Se conservan todos los efectos observables del FSM; se pierden `isInstance` por clase (TypeId exacto), `null` como comodín (-> `_`) y los nombres. Los builders sólo son viables como utilidad opcional (Q-JAPI-1/Q-JAPI-2).
 

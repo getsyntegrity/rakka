@@ -65,7 +65,7 @@ Filas: AC-JAPI-007, AC-JAPI-008, AC-JAPI-010, AC-JAPI-011, AC-JAPI-012. Contrato
 |---|---|---|---|---|
 | AC-JAPI-001 | AbstractActor + createReceive y AbstractActor.ActorContext (getters Java,… | Equivalente: el trait `Actor` de Rust con `receive`; ver Q-JAPI-1/Q-JAPI-2 | actor-tests/src/test/java/org/apache/pekko/actor/ActorCreationTest.java:80-98 ;… | Q-JAPI-1, Q-JAPI-4 |
 | AC-JAPI-002 | UntypedAbstractActor, AbstractLoggingActor,… | Traits `Stash`, `Timers`, logging por contexto en Rust | actor-tests/src/test/java/org/apache/pekko/actor/StashJavaAPI.java:30-54 ;… | Q-JAPI-1 |
-| AC-JAPI-003 | AbstractFSM / AbstractLoggingFSM / AbstractFSMWithStash y builders FSM… | Equivalente: FSM de AC-FSM (una sola API) | actor-tests/src/test/java/org/apache/pekko/actor/AbstractFSMActorTest.java:27-62 ;… | Q-JAPI-1, Q-JAPI-2 |
+| AC-JAPI-003 | AbstractFSM / AbstractLoggingFSM / AbstractFSMWithStash y builders FSM… | Equivalente: FSM de AC-FSM (una sola API) | actor-tests/src/test/java/org/apache/pekko/actor/AbstractFSMActorTest.java:27-62 ;… | Q-JAPI-1, Q-JAPI-2, Q-X-29 |
 | AC-JAPI-004.1 | japi.pf Match/PFBuilder/AbstractMatch/AbstractPFBuilder/CaseStatement:… | `ReceiveBuilder`/`TypeMatcher` (Q-JAPI-2) | actor-tests/src/test/java/org/apache/pekko/japi/MatchBuilderTest.java:26-104 ;… | Q-JAPI-2 |
 | AC-JAPI-004.2 | japi.pf UnitMatch/UnitPFBuilder (variante con efecto, sin valor de retorno) | `ReceiveBuilder<()>` (Q-JAPI-2) | derivada del código (ver bloque de contrato) | Q-JAPI-1, Q-JAPI-2 |
 | AC-JAPI-004.3 | japi.pf FI: interfaces funcionales (Apply, UnitApply, Predicate,… | Closures `Fn`/`FnMut` de Rust | derivada del código (ver bloque de contrato) | Q-JAPI-1 |
