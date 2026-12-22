@@ -3058,6 +3058,8 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 ## AT-TMR-005 — startPeriodicTimer
 
+**Estado en 2.0.0: retirada en upstream** (`impl=removed_upstream`; verificada, instrucción del Owner 2026-11-29 y acto del 2026-12-21 para esta fila; evidencia en la nota de la fila del inventario). El contrato de este bloque describe 1.7.1 y se conserva como historia; las menciones de `impl=pending` que contenga son anteriores.
+
 *Visibilidad:* deprecated · *analysis:* extracted · *impl/validation:* pending/pending
 
 **Contrato observable.** startPeriodicTimer: deprecado desde Akka 2.6.0; segun el Scaladoc se comporta como fixed rate. Implementaciones inconsistentes: la API Scala (TimerSchedulerImpl) usa fixed rate; la sobrecarga Java (TimerSchedulerCrossDslSupport) delega en startTimerWithFixedDelay.
