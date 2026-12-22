@@ -965,7 +965,7 @@ Orden **derivado** de las dependencias declaradas en las tablas de cada ola (esa
 ### P53 T-INTERCEPTORES-TIMERS-STASH
 
 - **Resultado verificable:** Interceptores, timers y stash tipados.
-- **Filas (21; impl: pending 21):** asignacion explicita en `docs/unit-rows.tsv`: AT-BEH-013, AT-BEH-014, AT-BEH-015, AT-BEH-016, AT-BEH-020, AT-BEH-021, AT-SIG-008, AT-TMR-001, AT-TMR-002, AT-TMR-003, AT-TMR-004, AT-TMR-005, AT-TMR-006, AT-TMR-007.1, AT-TMR-007.2, AT-TMR-008, AT-STASH-001, AT-STASH-002, AT-STASH-003, AT-STASH-004, AT-STASH-005.
+- **Filas (21; impl: pending 20, removed_upstream 1):** asignacion explicita en `docs/unit-rows.tsv`: AT-BEH-013, AT-BEH-014, AT-BEH-015, AT-BEH-016, AT-BEH-020, AT-BEH-021, AT-SIG-008, AT-TMR-001, AT-TMR-002, AT-TMR-003, AT-TMR-004, AT-TMR-005, AT-TMR-006, AT-TMR-007.1, AT-TMR-007.2, AT-TMR-008, AT-STASH-001, AT-STASH-002, AT-STASH-003, AT-STASH-004, AT-STASH-005.
 - **Exclusiones/costuras:** ninguna.
 - **Decisiones:** 11 distintas en sus filas; respondidas: Q-X-29, Q-X-3, Q-X-5, Q-X-6; propuestas sin respuesta: 7 (ver detalle). Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P53). <!-- generated:unit-decisions -->
 - **Dependencias:** P24, P27, P49.
