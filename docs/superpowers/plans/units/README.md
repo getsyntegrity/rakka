@@ -35,7 +35,7 @@ Orden de ejecución, dependencias resueltas y estado. Regenerar con `python3 -I 
 | 27 | [AT-TK-2](27-at-tk-2.md) | 12 | 2 | pendiente de decisiones | 26, 07, 09, 29, 30, 34, 19, 44, 02, 03 |
 | 28 | [AT-CTX-1](28-at-ctx-1.md) | 18 | 3 | pendiente de decisiones | 10, 25, 29, 04, 36, 13, 24, 07, 06, 38, 15, 23, 34, 32, 33, 46, 31 |
 | 29 | [AT-SYS-1](29-at-sys-1.md) | 15 | 3 | pendiente de decisiones | 03, 11, 14, 33, 25, 31, 43, 06, 18, 35, 01, 07, 04, 08, 34, 02 |
-| 30 | [AT-TMR-1](30-at-tmr-1.md) | 9 | 2 | pendiente de decisiones | 23, 29, 10, 28 |
+| 30 | [AT-TMR-1](30-at-tmr-1.md) | 8 | 2 | pendiente de decisiones | 23, 29, 10, 28 |
 | 31 | [AT-STASH-1](31-at-stash-1.md) | 6 | 1 | pendiente de decisiones | 23, 34, 32 |
 | 32 | [AT-SUP-1](32-at-sup-1.md) | 24 | 4 | pendiente de decisiones | 10, 12, 24, 23, 28, 30, 29, 31, 34, 35, 33 |
 | 33 | [AT-ADP-1](33-at-adp-1.md) | 13 | 3 | pendiente de decisiones | 04, 29, 10, 32, 03, 36, 06, 13, 28, 23, 34, 12, 02, 37, 43 |

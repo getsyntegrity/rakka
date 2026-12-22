@@ -8,8 +8,8 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 | Módulo | En alcance | done | partial | pending | removed_upstream | excluded | % done | % done + partial |
 |---|---|---|---|---|---|---|---|---|
 | Classic (`rakka-actor`) | 520 | 104 | 141 | 269 | 6 | 5 | 20.0 % | 47.1 % |
-| Typed (`rakka-actor-typed`) | 260 | 0 | 0 | 260 | 0 | 0 | 0.0 % | 0.0 % |
-| **Total** | 780 | 104 | 141 | 529 | 6 | 5 | 13.3 % | 31.4 % |
+| Typed (`rakka-actor-typed`) | 260 | 0 | 0 | 259 | 1 | 0 | 0.0 % | 0.0 % |
+| **Total** | 780 | 104 | 141 | 528 | 7 | 5 | 13.3 % | 31.4 % |
 
 ## Por ola
 
@@ -22,7 +22,7 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 | 4 - patrones, routers y logging | 81 | 0 | 0 | 80 | 1 | 0 | 0.0 % | 0.0 % |
 | 5 - apagado, serializacion e IO | 84 | 2 | 14 | 67 | 1 | 0 | 2.4 % | 19.0 % |
 | 6 - testkit Classic y superficie Java | 50 | 0 | 1 | 45 | 4 | 0 | 0.0 % | 2.0 % |
-| 7 - Typed: nucleo, adaptador y sistema | 105 | 0 | 0 | 105 | 0 | 0 | 0.0 % | 0.0 % |
+| 7 - Typed: nucleo, adaptador y sistema | 105 | 0 | 0 | 104 | 1 | 0 | 0.0 % | 0.0 % |
 | 8 - Typed: contexto, supervision, receptionist y entrega fiable | 96 | 0 | 0 | 96 | 0 | 0 | 0.0 % | 0.0 % |
 | 9 - Typed: javadsl y testkits | 59 | 0 | 0 | 59 | 0 | 0 | 0.0 % | 0.0 % |
 
@@ -82,7 +82,7 @@ Generado por `tools/package/generate.py` desde `docs/inventory/actor-*.tsv` (col
 | P50 T-SISTEMA-TIPADO | 7 | 25 | 0 | 0 | 25 | 0 | 0 | 0.0 % | 0.0 % | parcial |
 | P51 T-ASK-TIPADO | 7 | 5 | 0 | 0 | 5 | 0 | 0 | 0.0 % | 0.0 % | parcial |
 | P52 T-OBSERVABILIDAD | 7 | 14 | 0 | 0 | 14 | 0 | 0 | 0.0 % | 0.0 % | parcial |
-| P53 T-INTERCEPTORES-TIMERS-STASH | 7 | 21 | 0 | 0 | 21 | 0 | 0 | 0.0 % | 0.0 % | no |
+| P53 T-INTERCEPTORES-TIMERS-STASH | 7 | 21 | 0 | 0 | 20 | 1 | 0 | 0.0 % | 0.0 % | no |
 | P54 T-CONTEXTO-SENALES | 8 | 14 | 0 | 0 | 14 | 0 | 0 | 0.0 % | 0.0 % | parcial |
 | P55 T-SUPERVISION | 8 | 31 | 0 | 0 | 31 | 0 | 0 | 0.0 % | 0.0 % | parcial |
 | P56 T-RECEPCIONISTA-SERIALIZACION | 8 | 14 | 0 | 0 | 14 | 0 | 0 | 0.0 % | 0.0 % | parcial |
@@ -165,7 +165,7 @@ Un área figura como comparada cuando se contrastaron las aserciones de cada una
 | AT-SUP | 24 | 0 | 0 | 24 | 0 | 0 | 0.0 % | 0.0 % | no |
 | AT-SYS | 15 | 0 | 0 | 15 | 0 | 0 | 0.0 % | 0.0 % | no |
 | AT-TK | 42 | 0 | 0 | 42 | 0 | 0 | 0.0 % | 0.0 % | no |
-| AT-TMR | 9 | 0 | 0 | 9 | 0 | 0 | 0.0 % | 0.0 % | no |
+| AT-TMR | 9 | 0 | 0 | 8 | 1 | 0 | 0.0 % | 0.0 % | no |
 
 ## Filas excluidas por el Owner
 
@@ -173,7 +173,7 @@ Un área figura como comparada cuando se contrastaron las aserciones de cada una
 
 ## Filas retiradas en upstream (no cuentan como done)
 
-6 fila(s) `removed_upstream`: el código que describen no está en Pekko 2.0.0 (la nota de la fila cita `path:line`). Siguen en el denominador, no son `done`, no hay funcionalidad Rust y no se asignan a specs: AC-SYS-021, AC-EVT-021, AC-JAPI-005.4, AC-JAPI-009.1, AC-JAPI-009.2, AC-JAPI-009.3
+7 fila(s) `removed_upstream`: el código que describen no está en Pekko 2.0.0 (la nota de la fila cita `path:line`). Siguen en el denominador, no son `done`, no hay funcionalidad Rust y no se asignan a specs: AC-SYS-021, AC-EVT-021, AC-JAPI-005.4, AC-JAPI-009.1, AC-JAPI-009.2, AC-JAPI-009.3, AT-TMR-005
 
 ## Migradas, retiradas y no aplicables
 
@@ -184,9 +184,9 @@ Cada fila del inventario figura en exactamente una categoría; las excluidas est
 | Done con implementación propia (migradas) | 97 | 0 | 97 |
 | Done sin implementación propia: eliminado en 2.0.0 | 4 | 0 | 4 |
 | Done sin implementación propia: equivalencia documentada | 3 | 0 | 3 |
-| Retiradas en upstream (no cuentan como done) | 6 | 0 | 6 |
+| Retiradas en upstream (no cuentan como done) | 6 | 1 | 7 |
 | Parciales | 141 | 0 | 141 |
-| Pendientes | 269 | 260 | 529 |
+| Pendientes | 269 | 259 | 528 |
 | Excluidas por el Owner (no aplicables) | 5 | 0 | 5 |
 
 ## Filas done sin implementación propia
@@ -200,7 +200,7 @@ Cerradas por decisión del Owner (la nota de la fila la cita). **Están incluida
 
 ## Filas con nota «revisar contra 2.0.0»
 
-539 filas (52 done, 96 partial, 385 pending, 6 removed_upstream): su texto citado cambió entre 1.7.1 y 2.0.0 (ver `docs/inventory/pekko-2.0.0-reanchor.md`). Se revisan cuando un slice toma su unidad; su estado no se tocó al reanclar.
+539 filas (52 done, 96 partial, 384 pending, 7 removed_upstream): su texto citado cambió entre 1.7.1 y 2.0.0 (ver `docs/inventory/pekko-2.0.0-reanchor.md`). Se revisan cuando un slice toma su unidad; su estado no se tocó al reanclar.
 
 ## Casos grabados y filas que cubren
 
