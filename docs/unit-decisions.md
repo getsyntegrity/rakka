@@ -965,10 +965,11 @@
 
 ## P53 T-INTERCEPTORES-TIMERS-STASH
 
-21 filas; 10 decisiones distintas en sus filas: 3 respondidas, 0 bloqueantes, 7 propuestas.
+21 filas; 11 decisiones distintas en sus filas: 4 respondidas, 0 bloqueantes, 7 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
+| Q-X-29 | accepted_with_changes (2026-11-30): Código eliminado en Pekko 2.0.0: se registra como removed_upstream. «Autorizo registrar el código eliminado de Pekko 2.0.0 como removed_upstream, previa… | 1: AT-TMR-005 | — | — | `classic-foundation` |
 | Q-X-3 | accepted (2026-11-18): aceptar (A). | 1: AT-BEH-016 | — | — | `transversal` |
 | Q-X-5 | accepted_with_changes (2026-11-18): aceptar (A). Documentar que con panic=abort no hay supervisión de panics. | 1: AT-STASH-001 | — | — | `transversal` |
 | Q-X-6 | accepted (2026-11-18): aceptar (A). | 1: AT-STASH-005 | — | — | `transversal` |
@@ -1269,4 +1270,4 @@ Una agrupación (estado `group`) no admite respuesta ni impide cerrar. Estas fil
 
 ## Totales
 
-Total de pares unidad–decisión: 712 (408 respondidas, 0 bloqueantes, 304 propuestas).
+Total de pares unidad–decisión: 713 (409 respondidas, 0 bloqueantes, 304 propuestas).

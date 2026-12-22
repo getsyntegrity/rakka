@@ -14,6 +14,7 @@ Entra: las filas listadas en la tabla de trazabilidad (inventario `docs/inventor
 - Spec 28 `AT-CTX-1` (`28-at-ctx-1.md`), por las filas AT-CTX-002, AT-CTX-003, AT-CTX-004, AT-CTX-005, AT-CTX-006, AT-CTX-007, AT-CTX-008, AT-CTX-009, AT-CTX-011, AT-CTX-012, AT-CTX-013, AT-CTX-016, AT-CTX-018. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 38 `AT-ASK-1` (`38-at-ask-1.md`), por las filas AT-ASK-001. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 43 `AT-CS-1` (`43-at-cs-1.md`), por las filas AT-CS-001. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
+- Spec 24 `AT-SIG-1` (`24-at-sig-1.md`), por las filas AT-SIG-004.
 - Spec 35 `AT-LOG-1` (`35-at-log-1.md`), por las filas AT-LOG-001, AT-LOG-002. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 39 `AT-RCP-1` (`39-at-rcp-1.md`), por las filas AT-RCP-002. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 30 `AT-TMR-1` (`30-at-tmr-1.md`), por las filas AT-TMR-001, AT-TMR-002, AT-TMR-003, AT-TMR-004, AT-TMR-005, AT-TMR-007.1. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**

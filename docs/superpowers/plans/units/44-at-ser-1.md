@@ -8,7 +8,8 @@ Entra: las filas listadas en la tabla de trazabilidad (inventario `docs/inventor
 
 ## Prerrequisitos
 
-- Spec 25 `AT-REF-1` (`25-at-ref-1.md`), por las filas AT-REF-005.
+- Spec 19 `AC-SER-1` (`19-ac-ser-1.md`), por las filas AC-SER-001.2, AC-SER-002, AC-SER-013.
+- Spec 25 `AT-REF-1` (`25-at-ref-1.md`), por las filas AT-REF-005, AT-REF-007.
 - Spec 39 `AT-RCP-1` (`39-at-rcp-1.md`), por las filas AT-RCP-002.
 
 Decisiones:

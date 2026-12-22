@@ -8,6 +8,9 @@ Entra: las filas listadas en la tabla de trazabilidad (inventario `docs/inventor
 
 ## Prerrequisitos
 
+- Spec 03 `AC-CFG-1` (`03-ac-cfg-1.md`), por las filas AC-CFG-013.
+- Spec 06 `AC-DSP-1` (`06-ac-dsp-1.md`), por las filas AC-DSP-005, AC-DSP-006, AC-DSP-007.
+- Spec 05 `AC-MBX-1` (`05-ac-mbx-1.md`), por las filas AC-MBX-006, AC-MBX-007, AC-MBX-013, AC-MBX-014, AC-MBX-022.
 - Spec 28 `AT-CTX-1` (`28-at-ctx-1.md`), por las filas AT-CTX-002.
 - Spec 35 `AT-LOG-1` (`35-at-log-1.md`), por las filas AT-LOG-002.
 - Spec 29 `AT-SYS-1` (`29-at-sys-1.md`), por las filas AT-SYS-007.4.

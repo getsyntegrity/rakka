@@ -28,28 +28,28 @@ Orden de ejecución, dependencias resueltas y estado. Regenerar con `python3 -I 
 | 20 | [AC-IO-1](20-ac-io-1.md) | 30 | 5 | pendiente de decisiones | 11, 14, 02, 08, 21, 10, 03, 06, 17, 12, 07 |
 | 21 | [AC-IO-2](21-ac-io-2.md) | 5 | 1 | pendiente de decisiones | 20, 03, 06, 17 |
 | 22 | [AC-JAPI-1](22-ac-japi-1.md) | 17 | 3 | pendiente de decisiones | 05, 08, 07, 16, 04, 11, 20, 02, 19 |
-| 23 | [AT-BEH-1](23-at-beh-1.md) | 26 | 5 | pendiente de decisiones | 24, 34, 32, 35, 30, 31, 25 |
-| 24 | [AT-SIG-1](24-at-sig-1.md) | 8 | 2 | pendiente de decisiones | 32, 28, 23 |
-| 25 | [AT-REF-1](25-at-ref-1.md) | 7 | 2 | pendiente de decisiones | 44, 23, 38, 37 |
-| 26 | [AT-TK-1](26-at-tk-1.md) | 30 | 5 | pendiente de decisiones | 03, 29, 27, 28, 38, 43, 35, 39, 30, 25, 34, 09 |
+| 23 | [AT-BEH-1](23-at-beh-1.md) | 26 | 5 | pendiente de decisiones | 10, 08, 24, 34, 32, 35, 30, 31, 25 |
+| 24 | [AT-SIG-1](24-at-sig-1.md) | 8 | 2 | pendiente de decisiones | 13, 10, 32, 28, 04, 12, 23 |
+| 25 | [AT-REF-1](25-at-ref-1.md) | 7 | 2 | pendiente de decisiones | 04, 05, 44, 06, 23, 38, 10, 11, 37 |
+| 26 | [AT-TK-1](26-at-tk-1.md) | 30 | 5 | pendiente de decisiones | 03, 29, 27, 28, 38, 43, 24, 35, 39, 30, 25, 34, 09 |
 | 27 | [AT-TK-2](27-at-tk-2.md) | 12 | 2 | pendiente de decisiones | 26, 07, 09, 29, 30, 34, 19, 44, 02, 03 |
-| 28 | [AT-CTX-1](28-at-ctx-1.md) | 18 | 3 | pendiente de decisiones | 25, 29, 36, 24, 38, 23, 34, 32, 33, 46, 31 |
-| 29 | [AT-SYS-1](29-at-sys-1.md) | 15 | 3 | pendiente de decisiones | 33, 25, 31, 43, 35, 34 |
-| 30 | [AT-TMR-1](30-at-tmr-1.md) | 9 | 2 | pendiente de decisiones | 23, 28 |
+| 28 | [AT-CTX-1](28-at-ctx-1.md) | 18 | 3 | pendiente de decisiones | 10, 25, 29, 04, 36, 13, 24, 07, 06, 38, 15, 23, 34, 32, 33, 46, 31 |
+| 29 | [AT-SYS-1](29-at-sys-1.md) | 15 | 3 | pendiente de decisiones | 03, 11, 14, 33, 25, 31, 43, 06, 18, 35, 01, 07, 04, 08, 34, 02 |
+| 30 | [AT-TMR-1](30-at-tmr-1.md) | 9 | 2 | pendiente de decisiones | 23, 29, 10, 28 |
 | 31 | [AT-STASH-1](31-at-stash-1.md) | 6 | 1 | pendiente de decisiones | 23, 34, 32 |
-| 32 | [AT-SUP-1](32-at-sup-1.md) | 24 | 4 | pendiente de decisiones | 24, 23, 30, 28, 29, 31, 34, 35, 33 |
-| 33 | [AT-ADP-1](33-at-adp-1.md) | 13 | 3 | pendiente de decisiones | 29, 32, 36, 28, 23, 34, 37, 43 |
-| 34 | [AT-EVT-1](34-at-evt-1.md) | 4 | 1 | pendiente de decisiones | 23 |
-| 35 | [AT-LOG-1](35-at-log-1.md) | 5 | 1 | pendiente de decisiones | 23, 28, 33, 36, 26, 27 |
-| 36 | [AT-DSP-1](36-at-dsp-1.md) | 5 | 1 | pendiente de decisiones | 28, 35, 29, 27 |
-| 37 | [AT-EXT-1](37-at-ext-1.md) | 7 | 2 | pendiente de decisiones | 33 |
-| 38 | [AT-ASK-1](38-at-ask-1.md) | 4 | 1 | pendiente de decisiones | 25, 34 |
-| 39 | [AT-RCP-1](39-at-rcp-1.md) | 10 | 2 | pendiente de decisiones | 37, 44, 28, 40 |
-| 40 | [AT-RT-1](40-at-rt-1.md) | 8 | 2 | pendiente de decisiones | 23, 28, 36, 39, 34 |
+| 32 | [AT-SUP-1](32-at-sup-1.md) | 24 | 4 | pendiente de decisiones | 10, 12, 24, 23, 28, 30, 29, 31, 34, 35, 33 |
+| 33 | [AT-ADP-1](33-at-adp-1.md) | 13 | 3 | pendiente de decisiones | 04, 29, 10, 32, 03, 36, 06, 28, 23, 34, 02, 37, 43 |
+| 34 | [AT-EVT-1](34-at-evt-1.md) | 4 | 1 | pendiente de decisiones | 08, 29, 04, 05, 23 |
+| 35 | [AT-LOG-1](35-at-log-1.md) | 5 | 1 | pendiente de decisiones | 28, 23, 33, 36, 02, 03, 05, 08, 26, 27, 04, 11 |
+| 36 | [AT-DSP-1](36-at-dsp-1.md) | 5 | 1 | pendiente de decisiones | 03, 06, 05, 28, 35, 29, 27 |
+| 37 | [AT-EXT-1](37-at-ext-1.md) | 7 | 2 | pendiente de decisiones | 03, 14, 33 |
+| 38 | [AT-ASK-1](38-at-ask-1.md) | 4 | 1 | pendiente de decisiones | 02, 04, 15, 25, 34 |
+| 39 | [AT-RCP-1](39-at-rcp-1.md) | 10 | 2 | pendiente de decisiones | 03, 06, 29, 37, 44, 28, 40 |
+| 40 | [AT-RT-1](40-at-rt-1.md) | 8 | 2 | pendiente de decisiones | 23, 28, 17, 36, 31, 39, 34 |
 | 41 | [AT-PS-1](41-at-ps-1.md) | 3 | 1 | pendiente de decisiones | 28, 39, 34 |
 | 42 | [AT-SPV-1](42-at-spv-1.md) | 1 | 1 | pendiente de decisiones | 28, 38 |
-| 43 | [AT-CS-1](43-at-cs-1.md) | 1 | 1 | sin decisiones abiertas (preliminar) | - |
-| 44 | [AT-SER-1](44-at-ser-1.md) | 3 | 1 | pendiente de decisiones | 25, 39 |
+| 43 | [AT-CS-1](43-at-cs-1.md) | 1 | 1 | sin decisiones abiertas (preliminar) | 18, 29 |
+| 44 | [AT-SER-1](44-at-ser-1.md) | 3 | 1 | pendiente de decisiones | 19, 25, 39 |
 | 45 | [AT-DLV-1](45-at-dlv-1.md) | 25 | 5 | pendiente de decisiones | 28, 23, 39, 37 |
 | 46 | [AT-JAPI-1](46-at-japi-1.md) | 16 | 3 | pendiente de decisiones | 23, 32, 24, 35, 28, 38, 30, 31, 40, 33 |
 

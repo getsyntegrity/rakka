@@ -12,7 +12,7 @@ Cierre documental 2026-10-31: las filas `listed` de este grupo se leyeron contra
 - **Fuente**: actor-typed/src/main/scala/org/apache/pekko/actor/typed/scaladsl/AskPattern.scala:85-138,146-183; actor/src/main/scala/org/apache/pekko/pattern/AskSupport.scala:725-739; docs/src/main/paradox/typed/interaction-patterns.md:203-242
 - **Condiciones**: Normal: respuesta recibida antes del timeout completa el Future con ella. Limites: orden de chequeo en PromiseRef (actor-typed/src/main/scala/org/apache/pekko/actor/typed/scaladsl/AskPattern.scala:149-163): (1) destino terminado, (2) timeout<=0, (3) caso normal; en (1) y (2) el ref entregado a la funcion es deadLetters y el Future ya viene fallido, pero la funcion se evalua y el mensaje se envia igual (actor-typed/src/main/scala/org/apache/pekko/actor/typed/scaladsl/AskPattern.scala:178-183 llama p.ask que hace target ! message). Errores: TimeoutException (no AskTimeoutException) con los textos del contrato; IllegalArgumentException para timeout no positivo; el timeout sucede en scheduler (actor/src/main/scala/org/apache/pekko/pattern/AskSupport.scala:727-739) y el texto incluye " was sent by [<sender>]" solo si el sender no es noSender. Efectos: al expirar el ref temporal se detiene (actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/AskSpec.scala:187 expectTerminated(request.replyTo)) y una respuesta posterior se publica como DeadLetter cuyo recipient no es deadLetters ni el destino (actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/AskSpec.scala:197-201). messageClassName se fija despues de aplicar la funcion (actor-typed/src/main/scala/org/apache/pekko/actor/typed/scaladsl/AskPattern.scala:180).
 - **Orden / concurrencia / ciclo de vida**: El Future se completa desde el hilo del scheduler (timeout) o del actor que responde. El destino puede responder antes de que `ask` retorne. Un solo completado (tryComplete): gana la primera de respuesta/timeout.
-- **Dependencias**: filas: AC-ASK (PromiseActorRef); AC-REF; AT-REF-004; AT-EVT-002. Externas: Scala Future/Promise y TimeoutException de la stdlib; PromiseActorRef del clasico.
+- **Dependencias**: filas: AC-ASK-002; AC-ASK-001.3; AC-REF-016; AT-REF-004; AT-EVT-002; AC-UTIL-001. Externas: Scala Future/Promise y TimeoutException de la stdlib; PromiseActorRef del clasico.
 - **Equivalente Rust propuesto**: async fn ask<Req,Res>(target:&dyn RecipientRef<Req>, make:impl FnOnce(ActorRef<Res>)->Req, timeout:Duration)->Result<Res,AskError>; AskError::{Timeout(String), RecipientTerminated(String), InvalidTimeout(String)}. **Diferencias observables**: Rust async: el Future es un future tokio, no un Scala Future; `?` no existe (se descarta el alias simbolico, no el comportamiento). Excepciones -> Result. El texto de timeout debe conservar el prefijo "Ask timed out on".
 - **Aserciones**:
   - A1. ask a actor vivo completa con "foo" (Foo("bar", _) responde "foo") — actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/AskSpec.scala:97-101
@@ -55,7 +55,7 @@ Cierre documental 2026-10-31: las filas `listed` de este grupo se leyeron contra
 - **Fuente**: actor-typed/src/main/scala/org/apache/pekko/actor/typed/scaladsl/AskPattern.scala:161-163; actor/src/main/scala/org/apache/pekko/pattern/AskSupport.scala:616-626
 - **Condiciones**: Normal: Failure(f) -> Future fallido con f identico (=== ex). Se requiere ActorRef[AnyRef] para poder enviar el mensaje clasico; en Rust solo existe si el mensaje es dinamico (Q-X-3).
 - **Orden / concurrencia / ciclo de vida**: Igual que AT-ASK-001.
-- **Dependencias**: filas: AC-ASK; AT-ASK-001. Externas: Scala Future/Promise y TimeoutException de la stdlib; PromiseActorRef del clasico.
+- **Dependencias**: filas: AC-ASK-002; AT-ASK-001. Externas: Scala Future/Promise y TimeoutException de la stdlib; PromiseActorRef del clasico.
 - **Equivalente Rust propuesto**: Si se adopta Q-X-8(a): el ref temporal acepta el mensaje de fallo clasico; en (b) no aplica salvo capa de compatibilidad. **Diferencias observables**: Solo observable con mensajes dinamicos (Q-X-3); con mensajes estaticamente tipados la rama es inalcanzable.
 - **Aserciones**:
   - A1. respuesta Status.Failure(ex) -> typedLegacy.ask(...).failed.futureValue === ex — actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/AskSpec.scala:204-229
@@ -82,7 +82,7 @@ Cierre documental 2026-10-31: las filas `listed` de este grupo se leyeron contra
 - **Fuente**: actor-typed/src/main/scala/org/apache/pekko/actor/typed/receptionist/Receptionist.scala:28-34,106-113; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/receptionist/ReceptionistImpl.scala:27-50; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/receptionist/LocalReceptionist.scala:28-47; actor-typed/src/main/resources/reference.conf:20-21; docs/src/main/paradox/typed/actor-discovery.md:29-107
 - **Condiciones**: Normal: ref = internalSystemActorOf(provider.behavior, provider.name, Props.empty.withDispatcherFromConfig(InternalDispatcherId)) (actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/receptionist/ReceptionistImpl.scala:46-49). hasCluster viene de ProviderSelectionType (classic). Errores: ver contrato. Efecto: el actor existe antes de cualquier uso porque es library-extension (eager).
 - **Orden / concurrencia / ciclo de vida**: La extension se crea al arrancar el sistema (eager). El comportamiento corre en el dispatcher interno, serializado como cualquier actor.
-- **Dependencias**: filas: AT-EXT-002; AC-SYS; AC-DSP. Externas: Ninguna externa; usa DeathWatch y la cola del actor del runtime.
+- **Dependencias**: filas: AT-EXT-002; AT-SYS-008; AC-DSP-006; AC-CFG-008; AC-CFG-016. Externas: Ninguna externa; usa DeathWatch y la cola del actor del runtime.
 - **Equivalente Rust propuesto**: trait ReceptionistBehaviorProvider{name(),behavior()}; struct LocalReceptionist implementa el trait; Receptionist::get(system)->ReceptionistRef; ClusterReceptionist queda fuera (extension point). **Diferencias observables**: Sin cluster-typed el proveedor es siempre local; el hook de seleccion se conserva como trait para extension futura.
 - **Aserciones**:
   - A1. system.receptionist ! Find(ServiceKeyA, probe) responde un Listing para ServiceKeyA con serviceInstances == Set() — actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/internal/receptionist/LocalReceptionistSpec.scala:194-200
@@ -193,7 +193,7 @@ Cierre documental 2026-10-31: las filas `listed` de este grupo se leyeron contra
 - **Fuente**: actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/receptionist/LocalReceptionist.scala:238-254
 - **Condiciones**: keys vacias -> Behaviors.same (actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/receptionist/LocalReceptionist.scala:241-243). Si no, updateServices(keys, serviceInstanceRemoved(ref)) notifica una vez por clave (245-246).
 - **Orden / concurrencia / ciclo de vida**: La notificacion llega de forma asincrona respecto del Stop del actor (el test usa eventually). Dependencia: orden de entrega de Terminated (AC-DW).
-- **Dependencias**: filas: AC-DW; AT-RCP-003. Externas: Ninguna externa; usa DeathWatch y la cola del actor del runtime.
+- **Dependencias**: filas: AT-CTX-006; AT-RCP-003. Externas: Ninguna externa; usa DeathWatch y la cola del actor del runtime.
 - **Equivalente Rust propuesto**: Observacion de terminacion via watch_with(RegisteredActorTerminated) sobre el estado del receptionist. **Diferencias observables**: Ninguna si el DeathWatch Rust notifica exactamente una vez.
 - **Aserciones**:
   - A1. tras detener serviceC (registrado en A y B) Find(A)=={serviceA} y Find(B)=={serviceB} (eventually) — actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/internal/receptionist/LocalReceptionistSpec.scala:81-88
@@ -281,7 +281,7 @@ Cierre documental 2026-10-31: las filas `listed` de este grupo se leyeron contra
 - **Fuente**: actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/routing/RoutingLogic.scala:101-122; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/routing/GroupRouterImpl.scala:54-63; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/routing/PoolRouterImpl.scala:54-60; actor-typed/src/main/scala/org/apache/pekko/actor/typed/scaladsl/Routers.scala:58-190; docs/src/main/paradox/typed/routers.md:99-150
 - **Condiciones**: Sin routees: round robin falla por NPE/ArrayIndexOutOfBounds si nunca recibio routeesUpdated (currentRoutees=null, actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/routing/RoutingLogic.scala:54-62) y random por IllegalArgumentException; el unico caso afirmado por spec es consistent hashing.
 - **Orden / concurrencia / ciclo de vida**: Estado mutable no thread-safe: lo accede solo el actor router (un hilo a la vez).
-- **Dependencias**: filas: AT-RT-001; AT-RT-004. Externas: Scala ThreadLocalRandom (JDK); ConsistentHash de pekko.routing (clasico).
+- **Dependencias**: filas: AT-RT-001; AT-RT-004; AC-RT-009.2; AC-RT-009.3. Externas: Scala ThreadLocalRandom (JDK); ConsistentHash de pekko.routing (clasico).
 - **Equivalente Rust propuesto**: trait RoutingLogic<M>{select_routee(&M)->Option<ActorRef<M>>; routees_updated(set)}; RoundRobin/Random/ConsistentHash. **Diferencias observables**: Rust: select_routee devuelve Option; la funcion de hash consistente puede no ser byte-compatible (Q-T-RT-1). La distribucion random no es reproducible.
 - **Aserciones**:
   - A1. virtualNodesFactor < 1 -> IllegalArgumentException con mensaje exacto — actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/internal/routing/RoutingLogicSpec.scala:163-168
@@ -312,7 +312,7 @@ Cierre documental 2026-10-31: las filas `listed` de este grupo se leyeron contra
 - **Fuente**: actor-typed/src/main/scala/org/apache/pekko/actor/typed/scaladsl/Routers.scala:22-43; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/routing/GroupRouterImpl.scala:32-156; docs/src/main/paradox/typed/routers.md:77-98
 - **Condiciones**: Normal: ver contrato. Limites: un Listing vacio con allServiceInstances no vacio usa allServiceInstances (inalcanzables) en lugar de descartar (actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/routing/GroupRouterImpl.scala:137-144). Errores: ninguno (no falla con stash lleno). Efectos: log debug "Update from receptionist: [{}]" (136).
 - **Orden / concurrencia / ciclo de vida**: Los mensajes previos al primer Listing se entregan en orden FIFO tras el cambio de comportamiento (unstashAll). El orden relativo con mensajes nuevos mantiene el del stash.
-- **Dependencias**: filas: AT-RCP-005.2; AT-EVT-004; AT-BEH-023 (StashBuffer: AT-STASH). Externas: Scala ThreadLocalRandom (JDK); ConsistentHash de pekko.routing (clasico).
+- **Dependencias**: filas: AT-RCP-005.2; AT-EVT-004; AT-BEH-023; AT-STASH-001; AT-STASH-002. Externas: Scala ThreadLocalRandom (JDK); ConsistentHash de pekko.routing (clasico).
 - **Equivalente Rust propuesto**: fn group<M>(key:ServiceKey<M>) -> GroupRouter<M>; internamente suscripcion a Listing y buffer acotado. **Diferencias observables**: Ninguna esperada; la fuente de Listing es el receptionist local.
 - **Aserciones**:
   - A1. 4 routees registrados antes: 4 mensajes llegan a probe — actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/scaladsl/RoutersSpec.scala:163-186
@@ -356,7 +356,7 @@ Cierre documental 2026-10-31: las filas `listed` de este grupo se leyeron contra
 - **Fuente**: actor-typed/src/main/scala/org/apache/pekko/actor/typed/scaladsl/adapter/package.scala:49-98; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/ActorSystemAdapter.scala:144-191; actor-typed/src/main/scala/org/apache/pekko/actor/typed/ActorSystem.scala
 - **Condiciones**: toTyped = AdapterExtension(sys).adapter (actor-typed/src/main/scala/org/apache/pekko/actor/typed/scaladsl/adapter/package.scala:80) con ActorSystemAdapter creado una vez por ExtensionId clasico. SerializationExtension(typedSystem) no es null (actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/scaladsl/adapter/AdapterSpec.scala:243-246).
 - **Orden / concurrencia / ciclo de vida**: La adaptacion es perezosa al primer toTyped pero idempotente; library-extensions tipadas se cargan en el arranque clasico via LoadTypedExtensions (actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/ActorSystemAdapter.scala:180-184).
-- **Dependencias**: filas: AT-SYS-011; AC-SYS; AT-ADP-008. Externas: Runtime clasico completo (pekko-actor): ActorCell, supervision, ActorSystemImpl.
+- **Dependencias**: filas: AT-SYS-011; AC-REF-025; AT-ADP-008. Externas: Runtime clasico completo (pekko-actor): ActorCell, supervision, ActorSystemImpl.
 - **Equivalente Rust propuesto**: trait ClassicInterop{to_typed(&ClassicSystem)->TypedSystem; to_classic(&TypedSystem)->ClassicSystem} solo bajo Q-X-8(a). **Diferencias observables**: Con Q-X-8(b) solo existe como capa opcional de compatibilidad; con (a) es el mecanismo base.
 - **Aserciones**:
   - A1. dos toTyped devuelven la misma instancia — actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/scaladsl/adapter/AdapterSpec.scala:203-208
@@ -371,7 +371,7 @@ Cierre documental 2026-10-31: las filas `listed` de este grupo se leyeron contra
 - **Fuente**: actor-typed/src/main/scala/org/apache/pekko/actor/typed/scaladsl/adapter/package.scala:49-137; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/ActorRefFactoryAdapter.scala:27-71; actor-typed/src/main/scala/org/apache/pekko/actor/typed/javadsl/Adapter.scala
 - **Condiciones**: spawn valida Behavior.validateAsInitial(behavior) (actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/ActorRefFactoryAdapter.scala:65) y spawnAnonymous no. Un ConfigurationException de despliegue remoto se re-lanza como "Remote deployment not allowed for typed actors" (ver AT-ADP-007).
 - **Orden / concurrencia / ciclo de vida**: La excepcion del Behavior llega al supervisor typed envuelto (Stop) y el actor recibe PostStop antes de Terminated para observadores.
-- **Dependencias**: filas: AT-SUP-020; AC-CELL. Externas: Runtime clasico completo (pekko-actor): ActorCell, supervision, ActorSystemImpl.
+- **Dependencias**: filas: AT-SUP-020; AC-CELL-016; AC-REF-009.1; AC-REF-009.3. Externas: Runtime clasico completo (pekko-actor): ActorCell, supervision, ActorSystemImpl.
 - **Equivalente Rust propuesto**: ClassicCompat::spawn(behavior, props) con supervision Stop por defecto. **Diferencias observables**: Ninguna si el modelo de supervision conserva el default Stop.
 - **Aserciones**:
   - A1. spawn desde sistema clasico: tras "throw" recibe PostStop, ningun mensaje mas y Terminated — actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/coexistence/ClassicSupervisingTypedSpec.scala:75-83
@@ -388,7 +388,7 @@ Cierre documental 2026-10-31: las filas `listed` de este grupo se leyeron contra
 - **Fuente**: actor-typed/src/main/scala/org/apache/pekko/actor/typed/scaladsl/adapter/PropsAdapter.scala:22-37; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/PropsAdapter.scala:27-72
 - **Condiciones**: tags vacios -> no se llama withActorTags (actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/PropsAdapter.scala:58-60). Dispatcher: sameAsParent -> Deploy.DispatcherSameAsParent.
 - **Orden / concurrencia / ciclo de vida**: n/a.
-- **Dependencias**: filas: AT-DSP-003; AC-CELL. Externas: Runtime clasico completo (pekko-actor): ActorCell, supervision, ActorSystemImpl.
+- **Dependencias**: filas: AT-DSP-003; AC-REF-007.1; AC-REF-008; AC-CFG-013; AT-DSP-002; AT-DSP-004. Externas: Runtime clasico completo (pekko-actor): ActorCell, supervision, ActorSystemImpl.
 - **Equivalente Rust propuesto**: fn to_classic_props(behavior, props) -> ClassicProps (solo en capa de compat). **Diferencias observables**: Idem Q-X-8.
 - **Aserciones**:
   - A1. mailbox por defecto es "pekko.actor.typed.default-mailbox" — actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/internal/adpater/PropsAdapterSpec.scala:28-32 (1.7.1)
@@ -403,7 +403,7 @@ Cierre documental 2026-10-31: las filas `listed` de este grupo se leyeron contra
 - **Fuente**: actor-typed/src/main/scala/org/apache/pekko/actor/typed/scaladsl/adapter/package.scala:139-196; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/ActorRefAdapter.scala:28-82; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/SchedulerAdapter.scala:44-75
 - **Condiciones**: sendSystemMessage mapea Create->IllegalStateException("WAT? No, seriously."), Terminate->classicRef.stop(), Watch/Unwatch/DeathWatchNotification a mensajes de sistema clasicos (actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/ActorRefAdapter.scala:70-81).
 - **Orden / concurrencia / ciclo de vida**: Los mensajes de sistema se entregan por el canal de sistema del ref clasico.
-- **Dependencias**: filas: AC-REF; AC-SCH. Externas: Runtime clasico completo (pekko-actor): ActorCell, supervision, ActorSystemImpl.
+- **Dependencias**: filas: AC-REF-002; AC-REF-018; AT-SYS-009; AC-CELL-018; AC-DSP-020. Externas: Runtime clasico completo (pekko-actor): ActorCell, supervision, ActorSystemImpl.
 - **Equivalente Rust propuesto**: ActorRef<T>::from_classic / to_classic; Scheduler::to_classic. **Diferencias observables**: Conversion implicita no replicable; refPrefix = path.name (actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/ActorRefAdapter.scala:51).
 - **Aserciones**:
   - A1. tell de typed a clasico entrega "ok" — actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/scaladsl/adapter/AdapterSpec.scala:250-256
@@ -420,7 +420,7 @@ Cierre documental 2026-10-31: las filas `listed` de este grupo se leyeron contra
 - **Fuente**: actor-typed/src/main/scala/org/apache/pekko/actor/typed/scaladsl/adapter/package.scala:100-152; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/ActorAdapter.scala:236-270; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/ActorContextAdapter.scala
 - **Condiciones**: Un hijo clasico que no es adaptador usa classicSupervisorDecider = defaultDecider.applyOrElse(exc, Restart) (actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/ActorAdapter.scala:57); un hijo typed (ActorAdapter) recibe Stop (258-259).
 - **Orden / concurrencia / ciclo de vida**: Terminated llega al padre como signal; si el hijo fallo y era observado se convierte en ChildFailed (ver AT-ADP-006.4).
-- **Dependencias**: filas: AT-SUP-021; AC-DW. Externas: Runtime clasico completo (pekko-actor): ActorCell, supervision, ActorSystemImpl.
+- **Dependencias**: filas: AT-SUP-021; AC-DW-001; AC-DW-004; AC-CELL-010; AC-CELL-016. Externas: Runtime clasico completo (pekko-actor): ActorCell, supervision, ActorSystemImpl.
 - **Equivalente Rust propuesto**: ClassicCompat::actor_of desde typed; watch cruzado. **Diferencias observables**: Idem Q-X-8.
 - **Aserciones**:
   - A1. actorOf de hijo clasico desde typed — actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/scaladsl/adapter/AdapterSpec.scala:291-297
@@ -518,10 +518,10 @@ Cierre documental 2026-10-31: las filas `listed` de este grupo se leyeron contra
 ## AT-ADP-007: Despliegue remoto prohibido para actores typed (public)
 
 - **Contrato observable**: Contractual: los Props typed fuerzan Deploy.local; si la configuracion de despliegue dispararia remoto, ConfigurationException del clasico (mensaje con prefijo ErrorMessages.RemoteDeploymentConfigErrorPrefix) se re-lanza como ConfigurationException("Remote deployment not allowed for typed actors", causa).
-- **Fuente**: actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/PropsAdapter.scala:44,56; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/ActorRefFactoryAdapter.scala:27-71
+- **Fuente**: actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/PropsAdapter.scala:34,60-62; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/ActorRefFactoryAdapter.scala:27-71
 - **Condiciones**: Solo se convierte la ConfigurationException cuyo mensaje empieza por el prefijo; otras se propagan.
 - **Orden / concurrencia / ciclo de vida**: n/a.
-- **Dependencias**: filas: AC-CFG. Externas: Runtime clasico completo (pekko-actor): ActorCell, supervision, ActorSystemImpl.
+- **Dependencias**: filas: AC-CFG-013; AC-UTIL-016.17; AC-UTIL-004.2. Externas: Runtime clasico completo (pekko-actor): ActorCell, supervision, ActorSystemImpl.
 - **Equivalente Rust propuesto**: n/a bajo alcance sin remoting: Deploy::Local fijo. **Diferencias observables**: Sin remoting no hay despliegue remoto: la fila queda como "siempre local".
 - **Aserciones**:
   - A1. no afirmada por spec; derivada de actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/ActorRefFactoryAdapter.scala:52-55
@@ -549,7 +549,7 @@ Cierre documental 2026-10-31: las filas `listed` de este grupo se leyeron contra
 - **Fuente**: actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/ActorRefAdapter.scala:35-38,43-45,70-81
 - **Condiciones**: DeathWatchNotification -> sysmsg.DeathWatchNotification(ref, existenceConfirmed=true, addressTerminated=false) (79).
 - **Orden / concurrencia / ciclo de vida**: Via canal de mensajes de sistema.
-- **Dependencias**: filas: AT-ADP-004; AC-DW. Externas: Runtime clasico completo (pekko-actor): ActorCell, supervision, ActorSystemImpl.
+- **Dependencias**: filas: AT-ADP-004; AC-DW-011; AC-CELL-014; AC-DSP-020. Externas: Runtime clasico completo (pekko-actor): ActorCell, supervision, ActorSystemImpl.
 - **Equivalente Rust propuesto**: Mapeo de mensajes de sistema de la capa de compat. **Diferencias observables**: Idem.
 - **Aserciones**:
   - A1. tell(null) -> InvalidMessageException — actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/scaladsl/adapter/AdapterSpec.scala:258-265
@@ -582,7 +582,7 @@ Cierre documental 2026-10-31: las filas `listed` de este grupo se leyeron contra
 - **Fuente**: actor-typed/src/main/scala/org/apache/pekko/actor/typed/eventstream/EventStream.scala:23-78; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/EventStreamAdapter.scala:27-48; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/EventStreamExtension.scala:30-37; actor-typed/src/main/scala/org/apache/pekko/actor/typed/ActorSystem.scala:203-208; docs/src/main/paradox/typed/event-stream.md:18
 - **Condiciones**: Subscribe usa el runtimeClass del ClassTag como canal; Unsubscribe llama eventStream.unsubscribe(subscriber) global. Publicar es asincrono via el actor "eventstream".
 - **Orden / concurrencia / ciclo de vida**: Los comandos se procesan en orden del mailbox del actor eventstream; la suscripcion no es inmediata (el test deja 100ms: "might still be a risk that the eventStream ! Subscribe hasn't arrived").
-- **Dependencias**: filas: AC-EVT. Externas: EventStream y DeadLetterActorRef del clasico.
+- **Dependencias**: filas: AC-EVT-006; AT-SYS-008. Externas: EventStream y DeadLetterActorRef del clasico.
 - **Equivalente Rust propuesto**: trait EventBus{publish<E:Any>(E); subscribe<E>(ActorRef<E>); unsubscribe}; Q-X-6 define subtipos. **Diferencias observables**: La suscripcion por superclase depende de la jerarquia JVM (Q-X-6). Rust: enum raiz o registro de traits.
 - **Aserciones**:
   - A1. Subscribe(EventObj) + Publish(EventObj): solo el suscriptor de EventObj recibe, el de EventClass no — actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/eventstream/EventStreamSpec.scala:59-77
@@ -598,7 +598,7 @@ Cierre documental 2026-10-31: las filas `listed` de este grupo se leyeron contra
 - **Fuente**: actor-typed/src/main/scala/org/apache/pekko/actor/typed/ActorSystem.scala:170-174; actor/src/main/scala/org/apache/pekko/actor/ActorRef.scala:544-603,705-715; docs/src/main/paradox/typed/logging.md:308-327
 - **Condiciones**: DeadLetterActorRef: DeadLetter se publica salvo specialHandle; cualquier otro mensaje se envuelve en DeadLetter(msg, sender or deadLetters, this) (actor/src/main/scala/org/apache/pekko/actor/ActorRef.scala:708-715).
 - **Orden / concurrencia / ciclo de vida**: El mensaje llega al suscriptor asincronamente; el test deja 100ms para la suscripcion.
-- **Dependencias**: filas: AC-EVT; AC-REF. Externas: EventStream y DeadLetterActorRef del clasico.
+- **Dependencias**: filas: AC-EVT-008; AC-EVT-006; AC-REF-016; AC-MBX-003. Externas: EventStream y DeadLetterActorRef del clasico.
 - **Equivalente Rust propuesto**: Suscripcion de un actor a DeadLetter mediante adaptador. **Diferencias observables**: Ninguna si se conserva la regla de envoltura.
 - **Aserciones**:
   - A1. deadLetters ! "msg1".."msg3" llegan adaptados al suscriptor — actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/eventstream/EventStreamSpec.scala:85-108
@@ -613,7 +613,7 @@ Cierre documental 2026-10-31: las filas `listed` de este grupo se leyeron contra
 - **Fuente**: actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/ActorAdapter.scala:224-234; actor/src/main/scala/org/apache/pekko/actor/Actor.scala:658-663
 - **Condiciones**: unhandled(msg): case Terminated(ref) => throw DeathPactException; case _: Signal => nada; case other => super.unhandled(other) (actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/ActorAdapter.scala:224-233).
 - **Orden / concurrencia / ciclo de vida**: Se publica en el hilo del actor al terminar el procesamiento del mensaje.
-- **Dependencias**: filas: AT-BEH-003; AC-EVT. Externas: EventStream y DeadLetterActorRef del clasico.
+- **Dependencias**: filas: AT-BEH-003; AC-EVT-010; AC-CELL-004. Externas: EventStream y DeadLetterActorRef del clasico.
 - **Equivalente Rust propuesto**: Evento UnhandledMessage{message,sender,recipient}. **Diferencias observables**: sender se reporta como el del contexto clasico; en typed puro el sender es noSender salvo adaptadores.
 - **Aserciones**:
   - A1. UnPingable no manejado produce UnhandledMessage(UnPingable,_,_) y el actor sigue (ForwardTo/ResponseFrom) — actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/scaladsl/ActorContextDelegateSpec.scala:83-100
@@ -627,7 +627,7 @@ Cierre documental 2026-10-31: las filas `listed` de este grupo se leyeron contra
 - **Fuente**: actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/Supervision.scala:123-127; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/routing/GroupRouterImpl.scala:95-102,148-154; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/pubsub/TopicImpl.scala:92-97; actor/src/main/scala/org/apache/pekko/actor/ActorRef.scala:594-603,708-715
 - **Condiciones**: Ver contrato. Reasons textuales afirmados: solo "no reason" en testkit; los demas por codigo.
 - **Orden / concurrencia / ciclo de vida**: Publicacion sincrona en el hilo del actor que descarta.
-- **Dependencias**: filas: AC-EVT. Externas: EventStream y DeadLetterActorRef del clasico.
+- **Dependencias**: filas: AC-EVT-008; AC-EVT-006; AC-REF-016. Externas: EventStream y DeadLetterActorRef del clasico.
 - **Equivalente Rust propuesto**: fn publish_dropped(system, msg, reason, sender) con un unico camino; la variante Topic se decide en Q-T-EVT-1. **Diferencias observables**: Rust puede unificar los caminos; si se unifica, Topic cambia su evento observable (de DeadLetter(Dropped) a Dropped).
 - **Aserciones**:
   - A1. con stash=2 y backoff 1s, Ping(3) y Ping(4) se publican como Dropped(Ping(n), "Stash is full in [RestartSupervisor]", ref.toClassic) — actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/SupervisionSpec.scala:888-915
@@ -643,7 +643,7 @@ Cierre documental 2026-10-31: las filas `listed` de este grupo se leyeron contra
 - **Fuente**: actor-typed/src/main/scala/org/apache/pekko/actor/typed/scaladsl/ActorContext.scala:80-108; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/ActorContextImpl.scala:162-190; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/LoggerClass.scala:24-63; docs/src/main/paradox/typed/logging.md:31-80,448-478
 - **Condiciones**: Logger perezoso (actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/ActorContextImpl.scala:162-173); tags de Props.deploy alimentan el LoggingContext. setLoggerName reemplaza el logger y marca hasCustomName (183-185).
 - **Orden / concurrencia / ciclo de vida**: Se obtiene dentro del actor; checkCurrentActorThread valida el hilo (AT-CTX-016).
-- **Dependencias**: filas: AC-EVT (logging clasico). Externas: SLF4J (Logger, MDC, Marker) y Logback/Slf4jLogger de pekko-slf4j.
+- **Dependencias**: filas: AT-CTX-016. Externas: SLF4J (Logger, MDC, Marker) y Logback/Slf4jLogger de pekko-slf4j.
 - **Equivalente Rust propuesto**: trait ActorLog en contexto; nombre por defecto = type_name del comportamiento que loguea (#[track_caller]/module_path) o set_logger_name(&str). **Diferencias observables**: Detectar la clase del llamador por stack no es portable: Rust debe fijar el nombre explicitamente o por type_name.
 - **Aserciones**:
   - A1. context.log.info("Started") y "got message Hello" se capturan con LoggingTestKit — actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/scaladsl/ActorLoggingSpec.scala:80-95
@@ -682,7 +682,7 @@ Cierre documental 2026-10-31: las filas `listed` de este grupo se leyeron contra
 - **Fuente**: actor-typed/src/main/resources/reference.conf:56-68; actor/src/main/scala/org/apache/pekko/actor/ActorSystem.scala:334-371
 - **Condiciones**: Normal: ver contrato. Requiere que la clase Slf4jLogger este en el classpath (dynamicAccess.classIsOnClasspath).
 - **Orden / concurrencia / ciclo de vida**: Se evalua al construir Settings del sistema (antes de crear loggers).
-- **Dependencias**: filas: AC-EVT; AC-CFG. Externas: SLF4J (Logger, MDC, Marker) y Logback/Slf4jLogger de pekko-slf4j.
+- **Dependencias**: filas: AC-EVT-011; AC-EVT-012; AC-EVT-016; AC-EVT-020; AC-CFG-018; AC-CFG-004; AC-MBX-020; AC-EVT-014; AC-EVT-015; AC-UTIL-025. Externas: SLF4J (Logger, MDC, Marker) y Logback/Slf4jLogger de pekko-slf4j.
 - **Equivalente Rust propuesto**: Config key aceptada; el backend por defecto se decide en Q-T-LOG-1/Q-X-7. **Diferencias observables**: Rust no tiene SLF4J: el valor por defecto se traduce a "usar tracing".
 - **Aserciones**:
   - A1. por defecto loggers=[Slf4jLogger] y logging-filter=Slf4jLoggingFilter (tipado y clasico) — actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/scaladsl/ActorLoggingSpec.scala:300-322
@@ -712,10 +712,10 @@ Cierre documental 2026-10-31: las filas `listed` de este grupo se leyeron contra
 ## AT-LOG-005: Mensajes de log del LocalActorRefProvider en logger "serialization" (internal-accidental)
 
 - **Contrato observable**: Accidental (clasico observado desde typed): resolver un path invalido, que no corresponde a un actor activo, o foraneo con provider.resolveActorRef emite un evento debug en el logger "org.apache.pekko.actor.LocalActorRefProvider.Deserialization" con los textos "of unknown (invalid) path [dummy/path]", "Resolve (deserialization) of path [user/invalid] doesn't match an active actor." y "Resolve (deserialization) of foreign path [pekko://otherSystem/user/foo]".
-- **Fuente**: actor-typed/src/main/scala/org/apache/pekko/actor/typed/ActorRefResolver.scala:80-92; actor/src/main/scala/org/apache/pekko/actor/ActorRefProvider.scala (LocalActorRefProvider.resolveActorRef)
+- **Fuente**: actor-typed/src/main/scala/org/apache/pekko/actor/typed/ActorRefResolver.scala:80-92; actor/src/main/scala/org/apache/pekko/actor/ActorRefProvider.scala:629-664 (LocalActorRefProvider.resolveActorRef)
 - **Condiciones**: Los mensajes son nivel DEBUG con loggerName especifico.
 - **Orden / concurrencia / ciclo de vida**: Sincrono en la resolucion.
-- **Dependencias**: filas: AC-REF; AC-SER. Externas: SLF4J (Logger, MDC, Marker) y Logback/Slf4jLogger de pekko-slf4j.
+- **Dependencias**: filas: AC-REF-017; AC-SYS-024. Externas: SLF4J (Logger, MDC, Marker) y Logback/Slf4jLogger de pekko-slf4j.
 - **Equivalente Rust propuesto**: Log debug con target fijo al resolver refs por path. **Diferencias observables**: Depende de Q-T-LOG-1 (target de log).
 - **Aserciones**:
   - A1. path invalido: debug "of unknown (invalid) path [dummy/path]" — actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/LocalActorRefProviderLogMessagesSpec.scala:41-50
@@ -796,7 +796,7 @@ Cierre documental 2026-10-31: las filas `listed` de este grupo se leyeron contra
 - **Fuente**: actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/ExtensionsImpl.scala:81-139; actor-typed/src/main/scala/org/apache/pekko/actor/typed/Extensions.scala:118-137 (equals/hashCode 130-131, createExtension 120-123, `id` Java 133-136)
 - **Condiciones**: Un creador que accede a otras extensiones (p.ej. receptionist) desde el constructor funciona (AccessSystemFromConstructor, actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/ExtensionsSpec.scala:71-78). createExtension devolviendo null lanza IllegalStateException "Extension instance created as 'null' for extension [<id>]" (actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/ExtensionsImpl.scala:106; no afirmada por spec).
 - **Orden / concurrencia / ciclo de vida**: Registro: putIfAbsent(latch) -> crear -> replace(latch, instancia) -> countDown (finally) (ExtensionsImpl.scala:91-123). Si otro hilo ya esta registrando, el segundo reintenta `registerExtension` (119-121) y bloquea en el latch (findExtension, 128-136).
-- **Dependencias**: filas: AC-EXT. Externas: Typesafe Config (getStringList), DynamicAccess/reflexion JVM, CountDownLatch/ConcurrentHashMap.
+- **Dependencias**: filas: -. Externas: Typesafe Config (getStringList), DynamicAccess/reflexion JVM, CountDownLatch/ConcurrentHashMap.
 - **Equivalente Rust propuesto**: ExtensionId<T> como valor estatico/Arc con identidad por puntero; registry Mutex<HashMap<id, OnceCell<Result<Arc<T>,Error>>>>. **Diferencias observables**: Rust: OnceCell/Mutex en lugar de latch; null no existe (Result).
 - **Aserciones**:
   - A1. registerExtension dos veces, apply y get devuelven la misma instancia — actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/ExtensionsSpec.scala:91-103
@@ -815,7 +815,7 @@ Cierre documental 2026-10-31: las filas `listed` de este grupo se leyeron contra
 - **Fuente**: actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/ExtensionsImpl.scala:94-139
 - **Condiciones**: replace(ext, latch, t) y throw t en createExtensionInstance (actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/ExtensionsImpl.scala:113-117); findExtension: case t: Throwable => throw t (134).
 - **Orden / concurrencia / ciclo de vida**: countDown en finally garantiza que los hilos en espera continuan y ven el Throwable.
-- **Dependencias**: filas: AC-EXT. Externas: Typesafe Config (getStringList), DynamicAccess/reflexion JVM, CountDownLatch/ConcurrentHashMap.
+- **Dependencias**: filas: AT-EXT-001.1. Externas: Typesafe Config (getStringList), DynamicAccess/reflexion JVM, CountDownLatch/ConcurrentHashMap.
 - **Equivalente Rust propuesto**: Registro con Result<Arc<T>,Arc<Error>> cacheado y clonado en cada acceso. **Diferencias observables**: Rust: error clonable (Arc<dyn Error>) para relanzar "la misma" excepcion.
 - **Aserciones**:
   - A1. Crear un ActorSystem cuya extension de `pekko.actor.typed.extensions` falla en createExtension lanza RuntimeException; un SEGUNDO ActorSystem nuevo (la funcion `create()` construye otro sistema) tambien lanza. El comentario del test dice "a retry to create on each access", pero el test NO accede dos veces al mismo registro: no afirma el cacheo — actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/ExtensionsSpec.scala:137-154
@@ -829,7 +829,7 @@ Cierre documental 2026-10-31: las filas `listed` de este grupo se leyeron contra
 - **Fuente**: actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/ExtensionsImpl.scala:81-92,131-139; actor-typed/src/main/scala/org/apache/pekko/actor/typed/Extensions.scala:145-167
 - **Condiciones**: Error: IllegalArgumentException (actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/ExtensionsImpl.scala:84). hasExtension = findExtension(ext) != null (78).
 - **Orden / concurrencia / ciclo de vida**: n/a.
-- **Dependencias**: filas: AC-EXT. Externas: Typesafe Config (getStringList), DynamicAccess/reflexion JVM, CountDownLatch/ConcurrentHashMap.
+- **Dependencias**: filas: AT-EXT-001.1. Externas: Typesafe Config (getStringList), DynamicAccess/reflexion JVM, CountDownLatch/ConcurrentHashMap.
 - **Equivalente Rust propuesto**: Result<Arc<T>,ExtensionError::NotRegistered> y has_extension(). **Diferencias observables**: Rust: Err en vez de excepcion; texto a conservar.
 - **Aserciones**:
   - A1. hasExtension(DummyExtension1) y hasExtension(SlowExtension) true tras cargarlas por config; extension(...) devuelve la instancia — actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/ExtensionsSpec.scala:122-135
@@ -845,7 +845,7 @@ Cierre documental 2026-10-31: las filas `listed` de este grupo se leyeron contra
 - **Fuente**: actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/ExtensionsImpl.scala:41-79; actor-typed/src/main/resources/reference.conf:5-21
 - **Condiciones**: Orden: loadExtensionsFor("pekko.actor.typed.library-extensions", throwOnLoadFail=true) y luego "...extensions" (actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/ExtensionsImpl.scala:43-46).
 - **Orden / concurrencia / ciclo de vida**: Se carga en el arranque del sistema, antes de aceptar mensajes.
-- **Dependencias**: filas: AC-EXT; AC-CFG. Externas: Typesafe Config (getStringList), DynamicAccess/reflexion JVM, CountDownLatch/ConcurrentHashMap.
+- **Dependencias**: filas: AC-CFG-001; AC-CFG-016; AT-EXT-001.1. Externas: Typesafe Config (getStringList), DynamicAccess/reflexion JVM, CountDownLatch/ConcurrentHashMap.
 - **Equivalente Rust propuesto**: Lista de nombres sustituida por registro explicito (Q-X-2): SystemBuilder::library_extension(id). **Diferencias observables**: Registro explicito: no hay carga por nombre; el error de "clase ausente" se vuelve error de compilacion/registro.
 - **Aserciones**:
   - A1. library-extensions con una extension cuyo createExtension falla -> RuntimeException — actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/ExtensionsSpec.scala:174-184
@@ -862,7 +862,7 @@ Cierre documental 2026-10-31: las filas `listed` de este grupo se leyeron contra
 - **Fuente**: actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/ExtensionsImpl.scala:48-69
 - **Condiciones**: throwOnLoadFail=false solo cambia el tratamiento de Success(_) no-ExtensionId y Failure(problem) de la resolucion (actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/ExtensionsImpl.scala:59-68).
 - **Orden / concurrencia / ciclo de vida**: Segunda pasada tras library-extensions.
-- **Dependencias**: filas: AC-EXT; AC-CFG. Externas: Typesafe Config (getStringList), DynamicAccess/reflexion JVM, CountDownLatch/ConcurrentHashMap.
+- **Dependencias**: filas: AC-CFG-001; AC-CFG-016; AT-EXT-001.2; AT-EXT-002.1. Externas: Typesafe Config (getStringList), DynamicAccess/reflexion JVM, CountDownLatch/ConcurrentHashMap.
 - **Equivalente Rust propuesto**: Registro explicito con politica "skip" solo para errores de resolucion de nombre. **Diferencias observables**: Sin carga por nombre, el caso "skip" desaparece salvo que el registro acepte nombres opcionales.
 - **Aserciones**:
   - A1. extensions por configuracion cargan DummyExtension1$ y SlowExtension$ (hasExtension true) — actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/ExtensionsSpec.scala:122-135
@@ -879,7 +879,7 @@ Cierre documental 2026-10-31: las filas `listed` de este grupo se leyeron contra
 - **Fuente**: actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/ActorSystemAdapter.scala:144-191 (LoadTypedExtensions 158-173); actor-typed/src/main/resources/reference.conf:35-36
 - **Condiciones**: before == beforeCreation + 1 y after == before (actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/ExtensionsSpec.scala:214-217; el valor +1 supone que InstanceCountingExtension esta en library-extensions por la config del test, ExtensionsSpec.scala:79-85).
 - **Orden / concurrencia / ciclo de vida**: Eager en arranque.
-- **Dependencias**: filas: AT-ADP-008; AC-EXT. Externas: Typesafe Config (getStringList), DynamicAccess/reflexion JVM, CountDownLatch/ConcurrentHashMap.
+- **Dependencias**: filas: AT-ADP-008; AC-EXT-003; AC-EXT-001.1; AT-EXT-002.1. Externas: Typesafe Config (getStringList), DynamicAccess/reflexion JVM, CountDownLatch/ConcurrentHashMap.
 - **Equivalente Rust propuesto**: n/a si no hay sistema clasico (Q-X-8 b). **Diferencias observables**: Solo relevante con interop clasico.
 - **Aserciones**:
   - A1. la extension listada se crea durante la construccion del sistema clasico y el acceso posterior no la recrea — actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/ExtensionsSpec.scala:205-221
@@ -893,7 +893,7 @@ Cierre documental 2026-10-31: las filas `listed` de este grupo se leyeron contra
 - **Fuente**: actor-typed/src/main/scala/org/apache/pekko/actor/typed/Extensions.scala:169-187; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/ExtensionsImpl.scala:99-104; actor/src/main/scala/org/apache/pekko/actor/setup/ActorSystemSetup.scala:64,86
 - **Condiciones**: collectFirst sobre settings.setup.setups (actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/ExtensionsImpl.scala:100-103); el setup no se usa si la extension ya estaba registrada.
 - **Orden / concurrencia / ciclo de vida**: En la creacion de la extension.
-- **Dependencias**: filas: AC-EXT. Externas: Typesafe Config (getStringList), DynamicAccess/reflexion JVM, CountDownLatch/ConcurrentHashMap.
+- **Dependencias**: filas: AC-CFG-015; AT-EXT-001.1. Externas: Typesafe Config (getStringList), DynamicAccess/reflexion JVM, CountDownLatch/ConcurrentHashMap.
 - **Equivalente Rust propuesto**: Builder del sistema acepta ExtensionOverride(id, factory). **Diferencias observables**: Ninguna (la limitacion de "una por clase de setup" no se porta si el builder admite varios overrides: documentar).
 - **Aserciones**:
   - A1. extension sustituida por setup: extension(...) es DummyExtension1ViaSetup y DummyExtension1(sys) devuelve la misma instancia — actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/ExtensionsSpec.scala:237-253 (clases de apoyo: 37-40)
@@ -908,7 +908,7 @@ Cierre documental 2026-10-31: las filas `listed` de este grupo se leyeron contra
 - **Fuente**: actor-typed/src/main/scala/org/apache/pekko/actor/typed/Props.scala:26-152; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/PropsImpl.scala:24-78
 - **Condiciones**: ActorTagsImpl con tags null lanza IllegalArgumentException "Tags must not be null" (actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/PropsImpl.scala:68-71). PropsAdapter usa solo firstOrElse para dispatcher y mailbox y para tags (el primer ActorTags gana; los otros se ignoran).
 - **Orden / concurrencia / ciclo de vida**: n/a: valor inmutable.
-- **Dependencias**: filas: AC-CFG. Externas: Dispatchers/Mailboxes clasicos y Typesafe Config.
+- **Dependencias**: filas: -. Externas: Dispatchers/Mailboxes clasicos y Typesafe Config.
 - **Equivalente Rust propuesto**: struct Props{selectors: Vec<Selector>} con builder; first_of::<T>() y all_of::<T>(). **Diferencias observables**: Rust: Vec ordenado o lista inmutable; mantener orden "ultimo agregado primero".
 - **Aserciones**:
   - A1. firstOrElse[DispatcherSelector](null) == dispatcherFirst (el mas reciente) — actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/PropsSpec.scala:28-30
@@ -920,10 +920,10 @@ Cierre documental 2026-10-31: las filas `listed` de este grupo se leyeron contra
 ## AT-DSP-002: DispatcherSelector: default, blocking, fromConfig, sameAsParent (public)
 
 - **Contrato observable**: Contractual: selecciona el dispatcher del actor: default() -> pekko.actor.default-dispatcher; blocking() = fromConfig("pekko.actor.default-blocking-io-dispatcher"); fromConfig(path); sameAsParent() usa el del padre (y en el guardian de usuario el default); un dispatcher desconocido hace fallar el spawn (ConfigurationException de classic); el ActorTestKit registra "Spawn failed, props [<props>]" y devuelve un ref a un actor detenido.
-- **Fuente**: actor-typed/src/main/scala/org/apache/pekko/actor/typed/Props.scala:154-204; actor-typed/src/main/scala/org/apache/pekko/actor/typed/Dispatchers.scala:21-41; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/PropsAdapter.scala:38-43; actor-testkit-typed/src/main/scala/org/apache/pekko/actor/testkit/typed/internal/TestKitUtils.scala:62-70; docs/src/main/paradox/typed/dispatchers.md:42-86
+- **Fuente**: actor-typed/src/main/scala/org/apache/pekko/actor/typed/Props.scala:154-204; actor-typed/src/main/scala/org/apache/pekko/actor/typed/Dispatchers.scala:21-41; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/PropsAdapter.scala:49-54; actor-testkit-typed/src/main/scala/org/apache/pekko/actor/testkit/typed/internal/TestKitUtils.scala:62-70; docs/src/main/paradox/typed/dispatchers.md:42-86
 - **Condiciones**: sameAsParent en cadena (varios niveles) conserva el del ancestro con dispatcher explicito (actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/scaladsl/DispatcherSelectorSpec.scala:109-121). Spawn con dispatcher desconocido: error "Spawn failed" y termina el ref.
 - **Orden / concurrencia / ciclo de vida**: La eleccion se fija al crear el actor (props -> classic Props.withDispatcher).
-- **Dependencias**: filas: AC-DSP; AC-CFG; Q-X-4. Externas: Dispatchers/Mailboxes clasicos y Typesafe Config.
+- **Dependencias**: filas: AC-DSP-005; AC-DSP-006; AC-DSP-007; AC-CFG-013; Q-X-4. Externas: Dispatchers/Mailboxes clasicos y Typesafe Config.
 - **Equivalente Rust propuesto**: DispatcherSelector::{default,blocking,from_config(path),same_as_parent}; mapeo a pools tokio/threads segun Q-X-4. **Diferencias observables**: Rust: "nombre de hilo" no es observable igual; usar nombre de runtime/pool.
 - **Aserciones**:
   - A1. hilo empieza por "DispatcherSelectorSpec-ping-pong-dispatcher" con Props.empty.withDispatcherFromConfig — actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/scaladsl/DispatcherSelectorSpec.scala:70-77
@@ -938,10 +938,10 @@ Cierre documental 2026-10-31: las filas `listed` de este grupo se leyeron contra
 ## AT-DSP-003: MailboxSelector: default (SingleConsumerOnlyUnboundedMailbox), bounded(capacity), fromConfig (public)
 
 - **Contrato observable**: Contractual: default() = fromConfig("pekko.actor.typed.default-mailbox") (single consumer, sin limite; PropsAdapter lo traduce a Props.mailbox == "pekko.actor.typed.default-mailbox"); bounded(n) usa el mailbox clasico de capacidad n (prefijo BoundedCapacityPrefix+n): lleno -> el mensaje va a dead letters; fromConfig(path) usa la config dada (p.ej. NonBlockingBoundedMailbox capacidad 4).
-- **Fuente**: actor-typed/src/main/scala/org/apache/pekko/actor/typed/Props.scala:206-236; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/PropsAdapter.scala:45-55; actor-typed/src/main/resources/reference.conf:23-32; docs/src/main/paradox/typed/mailboxes.md:32-70
+- **Fuente**: actor-typed/src/main/scala/org/apache/pekko/actor/typed/Props.scala:206-236; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/PropsAdapter.scala:40-47; actor-typed/src/main/resources/reference.conf:23-32; docs/src/main/paradox/typed/mailboxes.md:32-70
 - **Condiciones**: default() devuelve MailboxFromConfigSelector, por lo que el caso DefaultMailboxSelector de PropsAdapter solo se alcanza con el constructor interno (actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/PropsImpl.scala:53-58).
 - **Orden / concurrencia / ciclo de vida**: El actor puede estar bloqueado procesando un mensaje mientras se llena el mailbox (test de capacidad 2).
-- **Dependencias**: filas: AC-MBX; AC-CFG. Externas: Dispatchers/Mailboxes clasicos y Typesafe Config.
+- **Dependencias**: filas: AC-MBX-006; AC-MBX-007; AC-MBX-014; AC-MBX-013; AC-MBX-022; AC-CFG-013. Externas: Dispatchers/Mailboxes clasicos y Typesafe Config.
 - **Equivalente Rust propuesto**: MailboxSelector::{Default, Bounded(n), FromConfig(path)}. **Diferencias observables**: Mailbox lleno -> dead letters en Pekko; Rust debe definir el mismo destino.
 - **Aserciones**:
   - A1. actor sin selector tiene mailbox UnboundedMessageQueueSemantics — actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/MailboxSelectorSpec.scala:62-66
@@ -1467,7 +1467,7 @@ Cierre documental 2026-10-31: las filas `listed` de este grupo se leyeron contra
 - **Fuente**: actor-typed/src/main/scala/org/apache/pekko/actor/typed/ActorSystem.scala:113-168 (terminate 111-126, whenTerminated 128-146, close 148-166); actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/GuardianStartupBehavior.scala:32-90 (arranque diferido con stash 40-54, GuardianStopInterceptor 57-90); actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/ActorSystemAdapter.scala:118-126 (terminate 119, whenTerminated 120-123, close 125)
 - **Condiciones**: close(): bloquea (Await) y lanza TimeoutException si pasa close-actor-system-timeout (Scaladoc actor-typed/src/main/scala/org/apache/pekko/actor/typed/ActorSystem.scala:150-168); sin test en este modulo que lo afirme. El guardian solo queda envuelto por GuardianStopInterceptor despues de recibir Start (GuardianStartupBehavior.scala:42-47); antes de Start los mensajes se acumulan (capacidad 1000) y el siguiente lanza StashOverflowException (49-51; AT-SYS-003).
 - **Orden / concurrencia / ciclo de vida**: terminate() es asincrono; whenTerminated se completa al final de la secuencia.
-- **Dependencias**: filas: AT-SYS-*; AC-CS. Externas: CoordinatedShutdown clasico (AC-CS).
+- **Dependencias**: filas: AT-SYS-003; AT-SYS-004; AT-SYS-005; AC-CS-001.1; AC-CS-001.2; AC-CS-002; AC-CS-003.1; AC-CS-003.2; AC-CS-004.1; AC-CS-004.2; AC-CS-004.3; AC-CS-005; AC-CS-006.1; AC-CS-006.2; AC-CS-007.1; AC-CS-007.2; AC-CS-009; AC-CS-008. Externas: CoordinatedShutdown clasico (AC-CS).
 - **Equivalente Rust propuesto**: Delega en el CoordinatedShutdown portado (AC-CS). **Diferencias observables**: Ninguna si AC-CS se porta.
 - **Aserciones**:
   - A1. guardian que devuelve Behaviors.stopped termina el sistema y CoordinatedShutdown(sys).shutdownReason() == Some(ActorSystemTerminateReason) — actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/internal/ActorSystemSpec.scala:74-89
@@ -1485,7 +1485,7 @@ Cierre documental 2026-10-31: las filas `listed` de este grupo se leyeron contra
 - **Fuente**: actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/MiscMessageSerializer.scala:28-55; actor-typed/src/main/resources/reference.conf:38-53
 - **Condiciones**: El resolver es lazy val (actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/MiscMessageSerializer.scala:33).
 - **Orden / concurrencia / ciclo de vida**: n/a.
-- **Dependencias**: filas: AT-REF-005; AC-SER. Externas: Serialization extension del clasico (serializers/bindings), UTF-8.
+- **Dependencias**: filas: AT-REF-005; AC-SER-002; AC-SER-001.2; AT-REF-007. Externas: Serialization extension del clasico (serializers/bindings), UTF-8.
 - **Equivalente Rust propuesto**: trait MessageSerializer con ActorRefCodec; solo si se implementa serializacion (Q-T-SER-1). **Diferencias observables**: Q-T-SER-1.
 - **Aserciones**:
   - A1. findSerializerFor(ref) es MiscMessageSerializer y round trip da el mismo ref — actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/internal/ActorRefSerializationSpec.scala:49-59
@@ -1499,7 +1499,7 @@ Cierre documental 2026-10-31: las filas `listed` de este grupo se leyeron contra
 - **Fuente**: actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/receptionist/ServiceKeySerializer.scala:26-44; actor-typed/src/main/resources/reference.conf:38-53
 - **Condiciones**: El manifest es un nombre de clase JVM: no portable.
 - **Orden / concurrencia / ciclo de vida**: n/a.
-- **Dependencias**: filas: AT-RCP-002; AC-SER. Externas: Serialization extension del clasico (serializers/bindings), UTF-8.
+- **Dependencias**: filas: AT-RCP-002; AC-SER-002; AC-SER-001.2. Externas: Serialization extension del clasico (serializers/bindings), UTF-8.
 - **Equivalente Rust propuesto**: Serializer de ServiceKey con (type_name, id). **Diferencias observables**: Q-T-SER-2.
 - **Aserciones**:
   - A1. round trip de ServiceKey[Int]("testKey") igual al original — actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/internal/receptionist/ServiceKeySerializationSpec.scala:33-43
@@ -1512,7 +1512,7 @@ Cierre documental 2026-10-31: las filas `listed` de este grupo se leyeron contra
 - **Fuente**: actor-typed/src/main/scala/org/apache/pekko/actor/typed/ActorRef.scala:60-112; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/ActorRefAdapter.scala:53-54
 - **Condiciones**: Requiere allow-java-serialization=on en el spec.
 - **Orden / concurrencia / ciclo de vida**: n/a.
-- **Dependencias**: filas: AC-SER. Externas: Serialization extension del clasico (serializers/bindings), UTF-8.
+- **Dependencias**: filas: AC-SER-013; AT-REF-007. Externas: Serialization extension del clasico (serializers/bindings), UTF-8.
 - **Equivalente Rust propuesto**: Sin equivalente (serializacion Java); Q-T-SER-3 propone no portar o equivalente serde. **Diferencias observables**: Q-T-SER-3.
 - **Aserciones**:
   - A1. MessageWrappingActorRef("some message", ref) hace round trip con JavaSerializer — actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/internal/ActorRefSerializationSpec.scala:61-73
@@ -1928,7 +1928,7 @@ Cierre documental 2026-10-31: las filas `listed` de este grupo se leyeron contra
 - **Comportamiento**: la probe usa `receiveSignal { case (_, t: Terminated) => terminations.offerLast(t) }`; `expectTerminated` compara `message.ref == actorRef`. Los `Terminated` de otros actores observados antes quedan en la cola y pueden hacer fallar la comparacion de la llamada siguiente.
 - **Errores**: `AssertionError("assertion failed: timeout (<max>) during expectTerminated waiting for actor [<path>] to stop")` y `AssertionError("assertion failed: expected [<path>] to stop, but saw [<path2>] stop")` (ambos con `Predef.assert`, por tanto con prefijo `assertion failed: `).
 - **Orden / concurrencia / ciclo de vida**: `Terminated` llega por senal al actor de la probe; la espera es del hilo del test.
-- **Dependencias**: AC-DW-001; AC-DW-002; AT-CTX-005; AT-TK-002.1.
+- **Dependencias**: AT-CTX-005; AT-CTX-006; AT-SIG-004; AC-DW-001; AC-DW-002; AT-TK-002.1
 - **Equivalente Rust propuesto**: `expect_terminated(&ActorRef, max)` y `probe.stop()`; requiere DeathWatch correcto. Sin diferencias observables esperadas.
 - **Aserciones**:
   - A1. `expectTerminated` sobre actor ya detenido (`spawn(Behaviors.stopped)`) — actor-testkit-typed/src/test/scala/org/apache/pekko/actor/testkit/typed/scaladsl/TestProbeSpec.scala:51-55

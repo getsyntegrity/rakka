@@ -8,6 +8,8 @@ Entra: las filas listadas en la tabla de trazabilidad (inventario `docs/inventor
 
 ## Prerrequisitos
 
+- Spec 03 `AC-CFG-1` (`03-ac-cfg-1.md`), por las filas AC-CFG-001, AC-CFG-015, AC-CFG-016.
+- Spec 14 `AC-EXT-1` (`14-ac-ext-1.md`), por las filas AC-EXT-001.1, AC-EXT-003.
 - Spec 33 `AT-ADP-1` (`33-at-adp-1.md`), por las filas AT-ADP-008.
 
 Decisiones:

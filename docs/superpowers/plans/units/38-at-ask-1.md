@@ -8,6 +8,9 @@ Entra: las filas listadas en la tabla de trazabilidad (inventario `docs/inventor
 
 ## Prerrequisitos
 
+- Spec 02 `AC-UTIL-1` (`02-ac-util-1.md`), por las filas AC-UTIL-001.
+- Spec 04 `AC-REF-1` (`04-ac-ref-1.md`), por las filas AC-REF-016.
+- Spec 15 `AC-ASK-1` (`15-ac-ask-1.md`), por las filas AC-ASK-001.3, AC-ASK-002.
 - Spec 25 `AT-REF-1` (`25-at-ref-1.md`), por las filas AT-REF-004.
 - Spec 34 `AT-EVT-1` (`34-at-evt-1.md`), por las filas AT-EVT-002.
 

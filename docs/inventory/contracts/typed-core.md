@@ -16,7 +16,7 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Orden / concurrencia / ciclo de vida.** El actor procesa un mensaje o senal a la vez; el Behavior devuelto reemplaza al actual antes del siguiente (ActorAdapter.next, ActorAdapter.scala:164-180). Los Behavior no tienen hooks propios de ciclo de vida: reciben PreRestart/PostStop como Signal (AT-SIG-002/003).
 
-**Dependencias.** AT-BEH-011; AC-CELL (lo ejecuta ActorAdapter)
+**Dependencias.** AT-BEH-011; AC-CELL-001; AC-CELL-003
 
 **Equivalente Rust propuesto.** enum Behavior<M> { Same, Unhandled, Stopped(Option<PostStopFn>), Empty, Ignore, Deferred(Arc<dyn Fn(&mut Ctx<M>)->Behavior<M> + Send + Sync>), Extensible(Box<dyn ExtensibleBehavior<M>>), Intercept(..), Failed(Error) } con constructores en un modulo behaviors; el tag numerico de Scala pasa a ser la variante del enum. **Reutilizacion (propuesta, no aceptada: Q-T-BEH-1):** `Behavior<M>: Clone` (las variantes que llevan cierres los comparten por `Arc`), porque el mismo valor se arranca en actores independientes y se vuelve a arrancar en cada restart; un `FnOnce` no puede cumplirlo (ver AT-BEH-007). **Diferencias observables:** Enum cerrado en vez de clase sellada; ExtensibleBehavior pasa a trait publico con receive/receive_signal. Sin subtipado, Behavior<T> no es covariante/contravariante (ver AT-BEH-022).
 
@@ -78,7 +78,7 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Orden / concurrencia / ciclo de vida.** La publicacion ocurre en el hilo del actor tras interpretar; en unstash se invoca ctx.onUnhandled (StashBufferImpl.scala:211-213), que llama ActorAdapter.unhandled.
 
-**Dependencias.** AT-EVT-003; AT-SIG-006; AC-CELL; AC-EVT
+**Dependencias.** AT-EVT-003; AT-SIG-006; AC-CELL-004; AC-EVT-010
 
 **Equivalente Rust propuesto.** Behavior::Unhandled; el runtime publica UnhandledMessage{msg, sender, recipient} en el EventStream. **Diferencias observables:** Necesita un EventStream (Q-X-6).
 
@@ -108,7 +108,7 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Orden / concurrencia / ciclo de vida.** Orden observable: PostStop del Behavior (y del interceptor) -> callback stopped(cb) -> Terminated a watchers (tras terminar los hijos). Con stopped como resultado de setup inicial, el callback corre al arrancar (StopSpec 33-41, 95-102).
 
-**Dependencias.** AT-SIG-003; AC-CELL (context.stop)
+**Dependencias.** AT-SIG-003; AC-CELL-010
 
 **Equivalente Rust propuesto.** Behavior::Stopped(Option<Arc<dyn Fn(&mut Ctx<M>) + Send + Sync>>) (propuesta, no aceptada: Q-T-BEH-1). **Diferencias observables:** Ninguna observable. **Nota de coherencia (derivada del codigo, no afirmada por un spec):** `StoppedBehavior` es un valor inmutable con un callback (BehaviorImpl.scala:64-65); si el valor se reutiliza, el callback se invoca una vez por actor que se detiene, igual que el cierre de `Deferred`.
 
@@ -400,7 +400,7 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Orden / concurrencia / ciclo de vida.** interpretSignal lanza DeathPact despues de interpretar (para permitir supervision). start no es tail-recursivo (StackOverflowError si la pila es muy profunda).
 
-**Dependencias.** AT-BEH-001; AC-CELL
+**Dependencias.** AT-BEH-001
 
 **Equivalente Rust propuesto.** Funcion interna interpret(behavior, ctx, input) -> Result<Behavior<M>, ActorError> en el modulo runtime; null no existe en Rust. **Diferencias observables:** Rust no tiene null; el interprete devuelve Result<Behavior, ActorError>.
 
@@ -830,7 +830,7 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Orden / concurrencia / ciclo de vida.** Una senal se procesa en el mismo hilo y cola logica que los mensajes del actor; durante un restart con backoff las senales se acumulan en el stash del supervisor (AT-SUP-009).
 
-**Dependencias.** AC-CELL; AC-DW
+**Dependencias.** AC-CELL-006; AC-DW-006
 
 **Equivalente Rust propuesto.** enum Signal { PreRestart, PostStop, Terminated(ActorRefAny), ChildFailed{..}, MessageAdaptionFailure(Error), Custom(Box<dyn Any>) } #[non_exhaustive]. **Diferencias observables:** Trait abierto en Scala; enum con variante opaca (Custom/Internal) en Rust.
 
@@ -856,7 +856,7 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Orden / concurrencia / ciclo de vida.** PreRestart -> (hijos parados si stopChildren) -> restart con nuevo Behavior inicial; PostStop NO se emite (docs fault-tolerance.md:145-146).
 
-**Dependencias.** AT-SUP-005; AC-SUP
+**Dependencias.** AT-SUP-005; AC-CELL-007.1
 
 **Equivalente Rust propuesto.** Signal::PreRestart. **Diferencias observables:** Ninguna.
 
@@ -888,7 +888,7 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Orden / concurrencia / ciclo de vida.** Hijos paran primero (classic), luego ActorAdapter.postStop, luego Terminated a watchers.
 
-**Dependencias.** AC-CELL; AC-DW
+**Dependencias.** AC-CELL-008.1; AC-CELL-008.2; AC-DW-010
 
 **Equivalente Rust propuesto.** Signal::PostStop. **Diferencias observables:** Ninguna.
 
@@ -920,7 +920,7 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Orden / concurrencia / ciclo de vida.** Se entrega tras PostStop del observado y sus hijos; el adaptador entrega primero el Terminated a ctx en el hilo del actor observador.
 
-**Dependencias.** AT-CTX-005; AC-DW
+**Dependencias.** AT-CTX-005; AC-DW-001; AC-DW-002; AC-DW-006
 
 **Equivalente Rust propuesto.** Signal::Terminated(ActorRef<Untyped>) con PartialEq por path+uid. **Diferencias observables:** Rust: Signal::Terminated con PartialEq por path+uid; decidir si se conserva la asimetria (Q-T-SIG-1).
 
@@ -954,7 +954,7 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Orden / concurrencia / ciclo de vida.** La causa se registra en el hilo del padre cuando el hijo falla, antes del Terminated.
 
-**Dependencias.** AT-SIG-004; AT-SUP-001; AC-SUP; AC-DW
+**Dependencias.** AT-SIG-004; AT-SUP-001; AC-SUP-002; AC-SUP-006.1; AC-SUP-013; AC-DW-006; AC-DW-001; AC-REF-001.1
 
 **Equivalente Rust propuesto.** Signal::ChildFailed{ child, cause: Arc<dyn Error + Send + Sync> }; un helper as_terminated() para tratar ambos igual. **Diferencias observables:** Rust: variante con campos o helper as_terminated().
 
@@ -1066,13 +1066,13 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Contrato observable.** context.self es la identidad ligada a esta encarnacion del actor; context.system es el ActorSystem. Ambos son thread-safe (accesibles desde Futures y otros hilos).
 
-**Fuente.** actor-typed/src/main/scala/org/apache/pekko/actor/typed/scaladsl/ActorContext.scala:62-78; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/ActorContextAdapter.scala:55-56 | reference.conf: n/a (sin clave asociada a esta fila)
+**Fuente.** actor-typed/src/main/scala/org/apache/pekko/actor/typed/scaladsl/ActorContext.scala:62-78; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/ActorContextAdapter.scala:58-65 | reference.conf: n/a (sin clave asociada a esta fila)
 
 **Condiciones.** Normales: self y system son val finales del ActorContextAdapter. Limites: un actor recreado con el mismo nombre tiene otro uid y por lo tanto otro ref. Errores: ninguno. Efectos: ninguno.
 
 **Orden / concurrencia / ciclo de vida.** Disponibles desde setup; seguros desde otros hilos.
 
-**Dependencias.** AT-REF-001; AT-SYS-001; AC-CELL
+**Dependencias.** AT-REF-001; AT-SYS-001; AC-CELL-018; AC-CELL-019
 
 **Equivalente Rust propuesto.** ctx.self_ref() -> ActorRef<M> (Clone + Send); ctx.system() -> ActorSystemHandle. **Diferencias observables:** Ninguna observable.
 
@@ -1098,7 +1098,7 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Orden / concurrencia / ciclo de vida.** El Behavior del hijo arranca en su preStart (asincrono respecto del padre).
 
-**Dependencias.** AT-DSP-001; AC-CELL; AC-PATH; AC-SUP
+**Dependencias.** AT-DSP-001; AC-CELL-016; AC-CELL-002.1; AC-PATH-008; AC-REF-007.1; AC-REF-009.1; AC-REF-009.2; AC-REF-009.3
 
 **Equivalente Rust propuesto.** ctx.spawn(behavior, name, props) -> Result<ActorRef<U>, SpawnError>; spawn_anonymous genera nombre $a, $b... **Diferencias observables:** Los errores de nombre y de despliegue se devuelven como SpawnError (Q-T-CTX-3).
 
@@ -1128,7 +1128,7 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Orden / concurrencia / ciclo de vida.** Refleja los hijos vivos en el momento de la llamada.
 
-**Dependencias.** AT-CTX-002; AC-CELL
+**Dependencias.** AT-CTX-002; AC-REF-010
 
 **Equivalente Rust propuesto.** ctx.children() -> impl Iterator<Item=ActorRef<Untyped>>; ctx.child(name) -> Option<..>. **Diferencias observables:** Tipo de ref de hijo opaco.
 
@@ -1154,7 +1154,7 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Orden / concurrencia / ciclo de vida.** El hijo procesa su mensaje en curso y luego para (classic stop); PostStop del hijo, luego Terminated al padre si lo observa.
 
-**Dependencias.** AT-CTX-002; AC-CELL
+**Dependencias.** AT-CTX-002; AC-CELL-010; AC-REF-010; AC-REF-021
 
 **Equivalente Rust propuesto.** ctx.stop(&child) -> Result<(), StopError::NotAChild>. **Diferencias observables:** NotAChild reemplaza a IllegalArgumentException conservando los textos (Q-T-CTX-3).
 
@@ -1184,7 +1184,7 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Orden / concurrencia / ciclo de vida.** Si el sujeto ya termino, el Terminated llega igualmente (garantia de DeathWatch).
 
-**Dependencias.** AT-SIG-004; AC-DW
+**Dependencias.** AT-SIG-004; AC-DW-001; AC-DW-005
 
 **Equivalente Rust propuesto.** ctx.watch(&ref) -> Result<(), WatchError>. **Diferencias observables:** El conflicto watch/watchWith se devuelve como WatchError con el mismo texto (Q-T-CTX-3).
 
@@ -1216,7 +1216,7 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Orden / concurrencia / ciclo de vida.** msg llega por la cola de mensajes del actor, no por receiveSignal.
 
-**Dependencias.** AT-CTX-005; AC-DW
+**Dependencias.** AT-CTX-005; AC-DW-005; AC-DW-004
 
 **Equivalente Rust propuesto.** ctx.watch_with(&ref, msg: M) con M: Clone? (se guarda hasta la terminacion). **Diferencias observables:** Requiere msg: Clone o almacenarlo hasta la terminacion.
 
@@ -1250,7 +1250,7 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Orden / concurrencia / ciclo de vida.** Si el Terminated ya estaba encolado antes del unwatch, el clasico lo descarta (AC-DW).
 
-**Dependencias.** AC-DW
+**Dependencias.** AC-DW-004
 
 **Equivalente Rust propuesto.** ctx.unwatch(&ref). **Diferencias observables:** Ninguna.
 
@@ -1270,13 +1270,13 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Contrato observable.** setReceiveTimeout(duration, msg) / cancelReceiveTimeout(): si no llega ningun mensaje durante el periodo se entrega msg como mensaje (no senal); el plazo se reinicia con cada mensaje que influye (los NotInfluenceReceiveTimeout no); cancelReceiveTimeout lo apaga.
 
-**Fuente.** actor-typed/src/main/scala/org/apache/pekko/actor/typed/scaladsl/ActorContext.scala:204-221; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/ActorContextAdapter.scala:126-137; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/ActorAdapter.scala:102-103 | reference.conf: n/a (sin clave asociada a esta fila)
+**Fuente.** actor-typed/src/main/scala/org/apache/pekko/actor/typed/scaladsl/ActorContext.scala:204-221; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/ActorContextAdapter.scala:126-137; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/ActorAdapter.scala:102-107 | reference.conf: n/a (sin clave asociada a esta fila)
 
 **Condiciones.** Normales: guarda receiveTimeoutMsg y llama classicContext.setReceiveTimeout(d). Limites: cancelReceiveTimeout => setReceiveTimeout(Duration.Undefined) y msg = null. Errores: ninguno propio (checkCurrentActorThread). Efectos: classic.ReceiveTimeout se convierte en handleMessage(receiveTimeoutMsg).
 
 **Orden / concurrencia / ciclo de vida.** Se entrega como mensaje normal; un timeout de 1 nanosegundo dispara de inmediato.
 
-**Dependencias.** AC-CELL (ReceiveTimeout clasico); AC-SCH
+**Dependencias.** AC-CELL-017
 
 **Equivalente Rust propuesto.** ctx.set_receive_timeout(Duration, msg: M) con M: Clone. **Diferencias observables:** msg: Clone; ver Q-T-TMR-2.
 
@@ -1304,7 +1304,7 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Orden / concurrencia / ciclo de vida.** No pasa por el TimerScheduler (sin claves/generaciones).
 
-**Dependencias.** AC-SCH
+**Dependencias.** AC-SCH-001; AC-SCH-005
 
 **Equivalente Rust propuesto.** ctx.schedule_once(Duration, &target, msg) -> Cancellable. **Diferencias observables:** Cancellable propio; la semantica de cancelar es la misma.
 
@@ -1330,7 +1330,7 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Orden / concurrencia / ciclo de vida.** Tareas en hilos del dispatcher, no del actor.
 
-**Dependencias.** AT-DSP-002; AC-DSP
+**Dependencias.** AT-DSP-002; AC-DSP-016.1; AC-CELL-018
 
 **Equivalente Rust propuesto.** ctx.executor() -> handle de runtime (p.ej. tokio::runtime::Handle) o spawner abstracto. **Diferencias observables:** Handle del runtime (Q-X-4).
 
@@ -1350,13 +1350,13 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Contrato observable.** messageAdapter[U](f): crea (o reutiliza) un ref adaptador que convierte U al protocolo T del actor. Un adaptador por clase de mensaje (el nuevo reemplaza al anterior para la misma clase); se prueban en orden inverso de registro y matchean subclases; la funcion corre dentro del actor; tiene el mismo ciclo de vida que el actor; un tipo sin adaptador queda unhandled; tras la terminacion los mensajes van a dead letters.
 
-**Fuente.** actor-typed/src/main/scala/org/apache/pekko/actor/typed/scaladsl/ActorContext.scala:268-294; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/ActorContextImpl.scala:308-333; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/ActorAdapter.scala:108-115, 182-196; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/ActorContextAdapter.scala:142-148; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/InternalMessage.scala:17-40 | reference.conf: n/a (sin clave asociada a esta fila)
+**Fuente.** actor-typed/src/main/scala/org/apache/pekko/actor/typed/scaladsl/ActorContext.scala:268-294; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/ActorContextImpl.scala:308-333; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/ActorAdapter.scala:108-116, 186-200; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/ActorContextAdapter.scala:142-148; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/InternalMessage.scala:17-40 | reference.conf: n/a (sin clave asociada a esta fila)
 
 **Condiciones.** Normales: internalMessageAdapter reemplaza la entrada de la misma clase (con boxing de primitivos) y devuelve siempre el mismo ref (un FunctionRef por actor, nombre "adapter"). Limites: tipo no registrado => unhandled (UnhandledMessage), no rompe. Errores: NonFatal del adaptador => MessageAdaptionFailure (AT-SIG-007). Efectos: AdaptMessage/AdaptWithRegisteredMessageAdapter son mensajes internos (InternalMessage.scala); AdaptMessage es WrappedMessage (aparece desenvuelto en logs y dead letters, ActorRef.scala:633-641).
 
 **Orden / concurrencia / ciclo de vida.** La funcion adaptadora corre en el hilo del actor receptor (thread name del dispatcher del actor en MessageAdapterSpec 105-114); la respuesta se serializa con los demas mensajes.
 
-**Dependencias.** AT-SIG-007; AC-CELL (FunctionRef); AC-REF
+**Dependencias.** AT-SIG-007; AC-REF-021
 
 **Equivalente Rust propuesto.** ctx.message_adapter::<U>(|u: U| -> M) -> ActorRef<U>; clave por TypeId de U; el 'matchea subclases' no aplica (no hay herencia). **Diferencias observables:** Solo coincide el tipo exacto (TypeId); sin herencia.
 
@@ -1426,7 +1426,7 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Orden / concurrencia / ciclo de vida.** Igual que ask.
 
-**Dependencias.** AT-ASK-002; AC-ASK
+**Dependencias.** AT-ASK-002; AC-ASK-005
 
 **Equivalente Rust propuesto.** StatusReply<T> como Result<T, StatusError>; ctx.ask_with_status. **Diferencias observables:** StatusError con el mensaje reemplaza a StatusReply.ErrorMessage.
 
@@ -1510,7 +1510,7 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Orden / concurrencia / ciclo de vida.** setCurrentActorThread en aroundReceive y en aroundPreStart/PreRestart/PostRestart/PostStop; clearCurrentActorThread en finally. _currentActorThread no es volatil (puede no detectar siempre).
 
-**Dependencias.** AC-CELL
+**Dependencias.** AC-CELL-022
 
 **Equivalente Rust propuesto.** En Rust el borrow checker lo resuelve en compilacion: ActorContext<'a> solo existe como &mut durante el handler y no es Send/'static, por lo que no puede escapar a otra tarea. **Diferencias observables:** El borrow checker lo resuelve en compilacion; ActorThreadSpec pasa a tests trybuild.
 
@@ -1606,7 +1606,7 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Orden / concurrencia / ciclo de vida.** At-most-once; orden por par emisor-receptor heredado del clasico (AC-CELL/MBX).
 
-**Dependencias.** AC-REF; AC-PATH; AT-SER-001; AT-SER-003
+**Dependencias.** AC-REF-002; AC-REF-003; AC-REF-018; AC-PATH-011; AC-PATH-014; AT-SER-001; AT-SER-003; AC-MBX-003; AC-REF-024
 
 **Equivalente Rust propuesto.** struct ActorRef<M: Send + 'static> { inner: Arc<dyn RefInner> } con tell(&self, msg: M); Ord por path; la contravarianza se pierde (ver AT-REF-003). **Diferencias observables:** La contravarianza se pierde (Q-T-BEH-4).
 
@@ -1634,7 +1634,7 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Orden / concurrencia / ciclo de vida.** Se lanza en el hilo del emisor.
 
-**Dependencias.** AC-REF
+**Dependencias.** AC-DSP-020
 
 **Equivalente Rust propuesto.** No aplica: Rust no tiene null; el tipo M lo garantiza. **Diferencias observables:** No aplica en Rust: el tipo M lo garantiza.
 
@@ -1716,7 +1716,7 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Orden / concurrencia / ciclo de vida.** n/a
 
-**Dependencias.** AC-PATH; AC-REF
+**Dependencias.** AC-PATH-011; AC-PATH-013; AC-PATH-014; AC-REF-018
 
 **Equivalente Rust propuesto.** impl PartialEq/Eq/Hash/Ord para ActorRef<M> delegando en path y uid. **Diferencias observables:** Igualdad entre ActorRef<A> y ActorRef<B> debe ser posible (por path+uid) aunque cambie el tipo (Q-T-BEH-4).
 
@@ -1742,7 +1742,7 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Orden / concurrencia / ciclo de vida.** n/a
 
-**Dependencias.** AC-REF
+**Dependencias.** AC-REF-022
 
 **Equivalente Rust propuesto.** system.ignore_ref::<M>() -> ActorRef<M>. **Diferencias observables:** Ninguna observable.
 
@@ -1776,7 +1776,7 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Orden / concurrencia / ciclo de vida.** n/a
 
-**Dependencias.** AT-EXT-001; AC-SER; AC-PATH
+**Dependencias.** AT-EXT-001; AC-PATH-013; AC-REF-017; AC-SYS-018; AC-CELL-031
 
 **Equivalente Rust propuesto.** Servicio ActorRefResolver con to_serialization_format/resolve_actor_ref. **Diferencias observables:** Ninguna observable mientras el formato siga siendo pekko://sistema/ruta#uid (ver AT-SER-*).
 
@@ -1806,7 +1806,7 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Orden / concurrencia / ciclo de vida.** El guardian recibe Start solo despues de system.start() (el contexto del actor ya es accesible). Mensajes enviados al sistema tras apply se encolan despues de Start.
 
-**Dependencias.** AC-SYS; AC-CFG; AC-EXT; AT-ADP-006
+**Dependencias.** AC-SYS-001.1; AC-SYS-002; AC-SYS-009; AC-CFG-001; AC-CFG-015; AC-EXT-001.1; AT-ADP-006
 
 **Equivalente Rust propuesto.** ActorSystem::<M>::new(guardian: Behavior<M>, name, config: Config) -> Result<ActorSystem<M>, ..>. **Diferencias observables:** ActorSystem::new devuelve Result; el guardian se arranca tras construir el runtime.
 
@@ -1868,7 +1868,7 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Orden / concurrencia / ciclo de vida.** Orden de llegada preservado: Start, luego los mensajes guardados en orden.
 
-**Dependencias.** AT-STASH-001; AC-SYS
+**Dependencias.** AT-STASH-001; AC-SYS-002; AC-SYS-009
 
 **Equivalente Rust propuesto.** En Rust el sistema puede construirse completo antes de arrancar el guardian, haciendo innecesario el buffer; mantener el contrato observable (no perder mensajes tempranos). **Diferencias observables:** En Rust el sistema puede construirse completo antes de arrancar el guardian, haciendo innecesario el buffer; mantener el contrato observable (no perder mensajes tempranos).
 
@@ -1928,7 +1928,7 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Orden / concurrencia / ciclo de vida.** Hijos paran antes que el guardian completa; PostStop del guardian ocurre antes de whenTerminated.
 
-**Dependencias.** AT-CS-001; AC-CS; AC-SYS
+**Dependencias.** AT-CS-001; AC-CS-006.2; AC-CS-009; AC-SYS-004; AC-SYS-005; AC-SYS-014; AC-DSP-017.1
 
 **Equivalente Rust propuesto.** system.terminate(); system.when_terminated() -> impl Future<Output=()>; Drop o close() bloqueante. **Diferencias observables:** Drop no puede bloquear en async; ver Q-T-SYS-4.
 
@@ -1960,7 +1960,7 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Orden / concurrencia / ciclo de vida.** Se lee al construir Settings (cada vez que se pide system.settings: ActorSystemAdapter crea un Settings nuevo, SA 111).
 
-**Dependencias.** AC-CFG
+**Dependencias.** AC-CFG-001; AC-CFG-002; AC-UTIL-002.3; AC-CFG-015
 
 **Equivalente Rust propuesto.** struct TypedSettings { restart_stash_capacity: usize, .. } desde la config. **Diferencias observables:** Ninguna observable.
 
@@ -1982,13 +1982,13 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Contrato observable.** name devuelve el nombre del sistema; address devuelve la direccion externa del transporte por defecto: en no-cluster, Address("pekko", name) sin host ni puerto.
 
-**Fuente.** actor-typed/src/main/scala/org/apache/pekko/actor/typed/ActorSystem.scala:48-52, 209-217; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/ActorSystemAdapter.scala:110, 139 | reference.conf: n/a (sin clave asociada a esta fila)
+**Fuente.** actor-typed/src/main/scala/org/apache/pekko/actor/typed/ActorSystem.scala:48-52, 211-219; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/ActorSystemAdapter.scala:110, 140 | reference.conf: n/a (sin clave asociada a esta fila)
 
 **Condiciones.** Normales: delegan en classic (name; provider.getDefaultAddress). Efectos: ninguno.
 
 **Orden / concurrencia / ciclo de vida.** n/a
 
-**Dependencias.** AC-SYS
+**Dependencias.** AC-SYS-012; AC-SYS-018; AC-PATH-001
 
 **Equivalente Rust propuesto.** system.name() -> &str; system.address() -> Address. **Diferencias observables:** Ninguna.
 
@@ -2008,13 +2008,13 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Contrato observable.** startTime: instante de arranque en milisegundos desde epoch; uptime: tiempo de vida en segundos.
 
-**Fuente.** actor-typed/src/main/scala/org/apache/pekko/actor/typed/ActorSystem.scala:72-80; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/ActorSystemAdapter.scala:113, 114 | reference.conf: n/a (sin clave asociada a esta fila)
+**Fuente.** actor-typed/src/main/scala/org/apache/pekko/actor/typed/ActorSystem.scala:72-80; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/ActorSystemAdapter.scala:113, 115 | reference.conf: n/a (sin clave asociada a esta fila)
 
 **Condiciones.** Normales: uptime = segundos enteros desde startTime. Limites: justo tras crear, uptime < 1.
 
 **Orden / concurrencia / ciclo de vida.** n/a
 
-**Dependencias.** AC-SYS
+**Dependencias.** AC-SYS-012
 
 **Equivalente Rust propuesto.** system.start_time() (ms desde epoch) y system.uptime() (segundos enteros) con reloj inyectable. **Diferencias observables:** Reloj inyectable para tests.
 
@@ -2032,7 +2032,7 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Contrato observable.** (1) `system.log: org.slf4j.Logger` es un logger SLF4J con nombre de clase `org.apache.pekko.actor.typed.ActorSystem`, sin origen de actor ni MDC de actor; es un `val` (misma instancia siempre). (2) `system.logConfiguration()` emite UNA entrada de log a nivel INFO con el texto de la configuracion del sistema, redactado (variables de entorno ocultas y `user.name` sustituido por `<username>`, ver AT-SYS-012); la entrada la escribe el `LoggingAdapter` CLASICO del sistema (fuente de log = el sistema clasico), no el `Logger` de (1). Se invoca automaticamente al arrancar el sistema si `pekko.log-config-on-start = on` (por defecto `off`). (3) `system.printTree: String` devuelve una cadena multilinea con la jerarquia de actores desde la raiz (`rootGuardian`, no desde `/user`), pensada solo para depuracion; el formato no es API estable (Scaladoc). Lo usan el testkit para diagnosticar un shutdown que excede el plazo.
 
-**Fuente.** actor-typed/src/main/scala/org/apache/pekko/actor/typed/ActorSystem.scala:58-70, 179-185; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/ActorSystemAdapter.scala:108-109, 115; actor/src/main/scala/org/apache/pekko/actor/ActorSystem.scala:544-546 (logConfiguration), 920 (`log.info(settings.toString)`), 492 (Settings.toString = `config.renderWithRedactions()`), 440 (`LogConfigOnStart`), 1074 (`if (LogConfigOnStart) logConfiguration()`), 800-806 (printTree: `private[pekko]`, "may OOM on large actor systems"), 1264-1301 (printNode); actor/src/main/scala/org/apache/pekko/util/Helpers.scala:185-194 (redaccion); actor/src/main/resources/reference.conf:48-50 | reference.conf: `pekko.log-config-on-start = off` (actor/src/main/resources/reference.conf:50)
+**Fuente.** actor-typed/src/main/scala/org/apache/pekko/actor/typed/ActorSystem.scala:58-70, 181-187; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/ActorSystemAdapter.scala:108-109, 116; actor/src/main/scala/org/apache/pekko/actor/ActorSystem.scala:544-546 (logConfiguration), 937 (`log.info(settings.toString)`), 491 (Settings.toString = `config.renderWithRedactions()`), 439 (`LogConfigOnStart`), 1105 (`if (LogConfigOnStart) logConfiguration()`), 800-805 (printTree: `private[pekko]`, "may OOM on large actor systems"), 1295-1333 (printTree y printNode); actor/src/main/scala/org/apache/pekko/util/Helpers.scala:185-194 (redaccion); actor/src/main/resources/reference.conf:48-50 | reference.conf: `pekko.log-config-on-start = off` (actor/src/main/resources/reference.conf:50)
 
 **Precondiciones.** Sistema en marcha. `printTree` recorre el arbol sin sincronizacion: es una foto aproximada si hay actores creandose o muriendo.
 
@@ -2042,7 +2042,7 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Orden / concurrencia.** Ambos metodos son invocables desde cualquier hilo. `logConfiguration()` es sincrona respecto a la llamada; la escritura del log pasa por el event stream de logging (asincrona respecto al appender).
 
-**Dependencias.** AC-SYS; AT-LOG-001; AT-SYS-012; AT-SYS-006 (Settings); Q-T-SYS-1; Q-T-SYS-2
+**Dependencias.** AC-SYS-012; AC-SYS-013; AT-LOG-001; AT-SYS-012; AT-SYS-006; Q-T-SYS-1; Q-T-SYS-2
 
 **Equivalente Rust propuesto.** `system.log()` => `tracing` con `target = "rakka::ActorSystem"` (sin span de actor); `system.log_configuration()` emite un evento INFO con la configuracion redactada; `system.print_tree() -> String` produce un arbol textual propio. **Diferencias observables:** el formato de `printTree` no es contractual (Scaladoc: "no stable API"), por lo que cualquier formato estable en Rust es una mejora, no una desviacion; la clase del actor de la columna 3 (`getClass` de la JVM) y el `status=` del mailbox (entero interno del `Mailbox`) no tienen equivalente directo: se reemplazan por el tipo de Behavior/estado de ejecucion. Q-T-SYS-1 (propuesta (a), no aceptada) mantiene la fila en alcance.
 
@@ -2068,13 +2068,13 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Contrato observable.** threadFactory: ThreadFactory que el transporte puede usar para crear hilos; dynamicAccess: acceso reflexivo (ClassLoader wrapper); executionContext: dispatcher por defecto del sistema (pekko.actor.default-dispatcher).
 
-**Fuente.** actor-typed/src/main/scala/org/apache/pekko/actor/typed/ActorSystem.scala:82-111; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/ActorSystemAdapter.scala:106-107, 113 | reference.conf: n/a (sin clave asociada a esta fila)
+**Fuente.** actor-typed/src/main/scala/org/apache/pekko/actor/typed/ActorSystem.scala:82-111; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/ActorSystemAdapter.scala:106-107, 114 | reference.conf: n/a (sin clave asociada a esta fila)
 
 **Condiciones.** Normales: delegan en el sistema clasico. Efectos: threadFactory.newThread(r).start() ejecuta r; executionContext ejecuta Futures.
 
 **Orden / concurrencia / ciclo de vida.** n/a
 
-**Dependencias.** AC-SYS; AC-DSP
+**Dependencias.** AC-SYS-013; AC-DSP-005; AC-CFG-016
 
 **Equivalente Rust propuesto.** thread_factory/dynamic_access segun Q-T-SYS-1; system.executor() -> handle del runtime. **Diferencias observables:** Rust no tiene ClassLoader; ver Q-T-SYS-1.
 
@@ -2100,7 +2100,7 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Orden / concurrencia / ciclo de vida.** Termina despues de los actores de usuario durante terminate.
 
-**Dependencias.** AC-SYS; AC-PATH
+**Dependencias.** AC-SYS-010; AC-PATH-015
 
 **Equivalente Rust propuesto.** system.system_actor_of(behavior, name, props). **Diferencias observables:** Ninguna observable.
 
@@ -2126,7 +2126,7 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Orden / concurrencia / ciclo de vida.** FixedDelay no compensa demoras; FixedRate si (AT-TMR-003/004).
 
-**Dependencias.** AC-SCH
+**Dependencias.** AC-SCH-001; AC-SCH-002; AC-SCH-003; AC-SCH-005; AC-SCH-008.2; AC-SCH-007
 
 **Equivalente Rust propuesto.** Trait Scheduler sobre el timer del runtime. **Diferencias observables:** Trait Scheduler sobre el timer del runtime con reloj inyectable (Q-T-TMR-4).
 
@@ -2154,7 +2154,7 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Orden / concurrencia / ciclo de vida.** n/a
 
-**Dependencias.** AT-EVT-002; AC-EVT
+**Dependencias.** AT-EVT-002; AC-EVT-008; AC-REF-016
 
 **Equivalente Rust propuesto.** system.dead_letters::<M>(). **Diferencias observables:** Ninguna observable.
 
@@ -2180,7 +2180,7 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Orden / concurrencia / ciclo de vida.** El adaptador se crea durante el arranque (puede crearse antes de que el sistema clasico este inicializado).
 
-**Dependencias.** AC-SYS; AC-EXT
+**Dependencias.** AC-SYS-013; AC-REF-025; AC-EXT-001.1; AC-EXT-001.2; AC-EXT-003
 
 **Equivalente Rust propuesto.** En Rust: decidir si existe un runtime clasico debajo (porte en capas) o un runtime tipado nativo. **Diferencias observables:** Depende de Q-X-8.
 
@@ -2206,7 +2206,7 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Orden / concurrencia / ciclo de vida.** n/a
 
-**Dependencias.** AC-CFG; AC-SYS
+**Dependencias.** AC-UTIL-002.5; AC-SYS-022
 
 **Equivalente Rust propuesto.** impl Display para Settings que aplica una funcion redact(config). **Diferencias observables:** Definir que se redacta en Rust (usuario, env, secretos) (Q-T-SYS-2).
 
@@ -2226,13 +2226,13 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Contrato observable.** Supervision por defecto: Stop. Sin Behaviors.supervise, una excepcion detiene el actor (en clasico seria restart). Bajo un padre typed, el ActorAdapter del padre decide Stop para hijos typed, registra la causa si el padre observa al hijo (para ChildFailed) y no vuelve a loguearla cuando ya la logueo la supervision typed (TypedActorFailedException).
 
-**Fuente.** actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/ActorAdapter.scala:41-49, 164-172, 232-273; docs/src/main/paradox/typed/fault-tolerance.md:29-35; docs/src/main/paradox/typed/coexisting.md:143-150 (leido: con guardian typed el sistema clasico ya no permite crear actores de usuario; un hijo typed de padre clasico para por defecto y un hijo clasico de padre typed reinicia) | reference.conf: n/a (sin clave asociada a esta fila)
+**Fuente.** actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/ActorAdapter.scala:41-49, 168-176, 236-277; docs/src/main/paradox/typed/fault-tolerance.md:29-35; docs/src/main/paradox/typed/coexisting.md:143-150 (leido: con guardian typed el sistema clasico ya no permite crear actores de usuario; un hijo typed de padre clasico para por defecto y un hijo clasico de padre typed reinicia) | reference.conf: n/a (sin clave asociada a esta fila)
 
 **Condiciones.** Normales: excepcion no supervisada => el actor para; se loguea ERROR una vez; PostStop se entrega al Behavior; el padre observador recibe ChildFailed. Limites: errores fatales (p.ej. StackOverflowError) no se capturan nunca (NonFatal). Errores: BehaviorTestKit propaga la excepcion tal cual. Efectos: hijos paran con el padre.
 
 **Orden / concurrencia / ciclo de vida.** La excepcion sale del handler; la supervision la convierte en Failed (si existe) o sube al ActorCell; luego PostStop; luego Terminated/ChildFailed al padre.
 
-**Dependencias.** AT-SIG-005; AC-SUP; AC-CELL
+**Dependencias.** AT-SIG-005; AC-SUP-001; AC-SUP-002; AC-SUP-006.1; AC-SUP-013; AC-CELL-010; AC-CELL-031; AC-SUP-017
 
 **Equivalente Rust propuesto.** El runtime trata el error no supervisado como fin del actor (Stop) y notifica ChildFailed al padre observador. **Diferencias observables:** El runtime trata el Err no supervisado como fin del actor (Q-X-5).
 
@@ -2376,13 +2376,13 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Contrato observable.** RestartSupervisorStrategy.withLimit(maxNrOfRetries, withinTimeRange): si dentro de la ventana se supera el maximo, la excepcion se relanza al padre (bajo padre typed: Stop); la ventana se inicia en la primera falla y se reinicia (contador a 1) cuando expira; maxNrOfRetries=0 detiene en la primera falla; tambien aplica a fallas al arrancar.
 
-**Fuente.** actor-typed/src/main/scala/org/apache/pekko/actor/typed/SupervisorStrategy.scala:251-285; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/Supervision.scala:298-315, 332-338, 430-441; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/Supervision.scala:219-222 (deadlineHasTimeLeft) | reference.conf: n/a (sin clave asociada a esta fila)
+**Fuente.** actor-typed/src/main/scala/org/apache/pekko/actor/typed/SupervisorStrategy.scala:251-285; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/Supervision.scala:298-315, 336-345, 434-445; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/Supervision.scala:219-222 (deadlineHasTimeLeft) | reference.conf: n/a (sin clave asociada a esta fila)
 
 **Condiciones.** Normales: updateRestartCount: timeLeft = deadline sin definir o con tiempo; nuevo deadline = ahora + withinTimeRange si no habia o expiro; restartCount = timeLeft ? count+1 : 1. Limites: limite alcanzado si maxRestarts != -1 && restartCount >= maxRestarts && deadlineHasTimeLeft => throw t (Restart). Errores: limite 0 => primera falla propaga. En start: (restartCount + 1) >= maxRestarts && deadlineHasTimeLeft => throw t. Efectos: el actor para tras PostStop.
 
 **Orden / concurrencia / ciclo de vida.** El limite se evalua antes de PreRestart.
 
-**Dependencias.** AT-SUP-005; AC-SUP
+**Dependencias.** AT-SUP-005; AT-SUP-001
 
 **Equivalente Rust propuesto.** Restart{limit: Some((n, window))} con contador y deadline por Instant. **Diferencias observables:** Ninguna observable salvo el reloj inyectable (Q-T-SUP-8).
 
@@ -2412,13 +2412,13 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Contrato observable.** Reinicia con espera exponencial: delay(n) = min(maxBackoff, minBackoff * 2^n) * (1 + random * randomFactor), con n = numero de reinicios previos (el primero espera minBackoff); si el calculo desborda o no es finito se usa maxBackoff; el factor aleatorio se aplica despues del tope, por lo que el delay real puede exceder maxBackoff hasta randomFactor veces. Durante la espera el supervisor acumula en su stash los mensajes y senales (AT-SUP-009).
 
-**Fuente.** actor-typed/src/main/scala/org/apache/pekko/actor/typed/SupervisorStrategy.scala:52-86, 116-120, 186-202; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/Supervision.scala:189-200, 353-390 | reference.conf: n/a (sin clave asociada a esta fila)
+**Fuente.** actor-typed/src/main/scala/org/apache/pekko/actor/typed/SupervisorStrategy.scala:52-86, 116-120, 186-202; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/Supervision.scala:189-200, 357-394 | reference.conf: n/a (sin clave asociada a esta fila)
 
 **Condiciones.** Normales: prepareRestart => log con numero de error, updateRestartCount, ctx.scheduleOnce(restartDelay, self, ScheduledRestart(this)), Behaviors.empty (durante la espera el Behavior interno no recibe nada). Errores: ninguno propio. Efectos: Backoff por defecto resetBackoffAfter = (min+max)/2.
 
 **Orden / concurrencia / ciclo de vida.** Falla -> PreRestart -> espera -> ScheduledRestart (senal propia) -> start del Behavior inicial -> unstash.
 
-**Dependencias.** AT-TMR-001; AC-SCH; AT-SUP-009
+**Dependencias.** AT-TMR-001; AT-CTX-009; AT-SUP-009
 
 **Equivalente Rust propuesto.** Backoff{min, max, random_factor} con jitter y reloj inyectables. **Diferencias observables:** El jitter aleatorio obliga a tests con randomFactor=0 o jitter inyectado (Q-T-SUP-8).
 
@@ -2502,13 +2502,13 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Contrato observable.** Hijos detenidos en restart (withStopChildren): por defecto los hijos se detienen antes del restart y este espera sus Terminated; withStopChildren(false) los conserva (el setup solo corre en el primer arranque); un watchWith previo del padre sobre el hijo se revoca (unwatch + watch) para poder esperar su terminacion.
 
-**Fuente.** actor-typed/src/main/scala/org/apache/pekko/actor/typed/SupervisorStrategy.scala:286-288; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/Supervision.scala:224-279, 353-376, 421-428; docs/src/main/paradox/typed/fault-tolerance.md:105-131 | reference.conf: n/a (sin clave asociada a esta fila)
+**Fuente.** actor-typed/src/main/scala/org/apache/pekko/actor/typed/SupervisorStrategy.scala:286-288; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/Supervision.scala:224-280, 357-380, 425-432; docs/src/main/paradox/typed/fault-tolerance.md:105-131 | reference.conf: n/a (sin clave asociada a esta fila)
 
 **Condiciones.** Normales: prepareRestart: childrenToStop = ctx.children (si stopChildren); stopChildren(unwatch, watch, stop); el restart espera Terminated de todos (estado 'children'); si ScheduledRestart llega antes, gotScheduledRestart=true y se espera. Limites: Terminated de otros actores no esperados se acumulan en el stash y se entregan despues. Errores: ninguno propio. Efectos: los hijos reciben PostStop antes de que corra el nuevo setup.
 
 **Orden / concurrencia / ciclo de vida.** Solo cuando los hijos paran y (en backoff) ya vencio el delay se arranca el nuevo Behavior.
 
-**Dependencias.** AT-CTX-005; AT-CTX-006; AC-DW
+**Dependencias.** AT-CTX-005; AT-CTX-006; AT-CTX-007; AT-CTX-004
 
 **Equivalente Rust propuesto.** Opcion stop_children: bool; la espera de Terminated se modela como estado 'restarting' del supervisor. **Diferencias observables:** Ninguna observable.
 
@@ -2866,7 +2866,7 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Orden / concurrencia.** `PostStop` ocurre antes de `Terminated` al watcher (AT-SIG-003). Los tests usan `probe.expectNoMessage()` tras el `PostStop` para afirmar que no hay `PreRestart` posterior.
 
-**Dependencias.** AT-ADP-002; AT-SUP-001; AT-SUP-003; AT-SUP-005; AT-SUP-022; AT-BEH-024; AT-SIG-003; AC-SUP (supervision clasica); Q-X-8
+**Dependencias.** AT-ADP-002; AT-SUP-001; AT-SUP-003; AT-SUP-005; AT-SUP-022; AT-BEH-024; AT-SIG-003; Q-X-8
 
 **Equivalente Rust propuesto.** Solo con capa clasica (Q-X-8 opcion a). En ese caso: `ClassicSystem::spawn(behavior, name, props)` y `ClassicContext::spawn(...)` que envuelven con `supervise(behavior).on_failure(stop)` y `rethrow_typed_failure=false`; `PropsAdapter::new(factory)` para integraciones que exigen Props clasico. Con Q-X-8 nativo (b) la fila se reduce a "el guardian y `system_actor_of` usan Stop" (ya cubierto por AT-SUP-022). **Diferencias observables:** los textos de error de despliegue remoto dependen de la decision de remoting (fuera de estos modulos); `PropsAdapter` solo existe si hay `Props` clasico.
 
@@ -2900,13 +2900,13 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Contrato observable.** Padre typed supervisando hijo clasico: decider clasico. Los hijos clasicos de un padre typed se deciden con el defaultDecider clasico (ActorInitializationException, ActorKilled y DeathPactException paran; el resto reinicia) y se loguea en ERROR.
 
-**Fuente.** actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/ActorAdapter.scala:55-58, 232-266 | reference.conf: n/a (sin clave asociada a esta fila)
+**Fuente.** actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/ActorAdapter.scala:55-58, 236-270 | reference.conf: n/a (sin clave asociada a esta fila)
 
 **Condiciones.** Normales: isTypedActor = el hijo es ActorAdapter => Stop; si no => classicSupervisorDecider (defaultDecider.applyOrElse(exc, Restart)). El log: ctx.log.error(mensaje de la causa, ex); para ActorInitializationException con causa usa el mensaje de la causa (o del InvocationTargetException interno). Efectos: recordChildFailure solo si se observa al hijo.
 
 **Orden / concurrencia / ciclo de vida.** n/a
 
-**Dependencias.** AT-ADP-005; AC-SUP
+**Dependencias.** AT-ADP-005; AC-SUP-004; AC-SUP-006.1; AC-SUP-013
 
 **Equivalente Rust propuesto.** Solo con capa clasica. **Diferencias observables:** Solo con capa clasica.
 
@@ -2962,7 +2962,7 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Orden / concurrencia / ciclo de vida.** cancelAll ocurre antes de interpretar PostStop, pero isTimerActive en PostStop ya es false (el estado se limpia en cancelAll; TimerSpec lo comprueba con GotPostStop(false)).
 
-**Dependencias.** AT-BEH-020; AC-SCH
+**Dependencias.** AT-BEH-020; AT-SYS-009
 
 **Equivalente Rust propuesto.** struct TimerScheduler<M> con HashMap<TimerKey, Timer>; clave: Box<dyn Hash+Eq> o tipo generico K. **Diferencias observables:** Clave como K: Hash+Eq+Clone o enum de claves.
 
@@ -3062,13 +3062,15 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Contrato observable.** startPeriodicTimer: deprecado desde Akka 2.6.0; segun el Scaladoc se comporta como fixed rate. Implementaciones inconsistentes: la API Scala (TimerSchedulerImpl) usa fixed rate; la sobrecarga Java (TimerSchedulerCrossDslSupport) delega en startTimerWithFixedDelay.
 
-**Fuente.** actor-typed/src/main/scala/org/apache/pekko/actor/typed/scaladsl/TimerScheduler.scala:222; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/TimerSchedulerImpl.scala:80, 113-114 | reference.conf: n/a (sin clave asociada a esta fila)
+**Fuente.** actor-typed/src/main/mima-filters/2.0.x.backwards.excludes/remove-deprecated-methods.excludes:19-20 (retirado en 2.0.0); actor-typed/src/main/scala/org/apache/pekko/actor/typed/scaladsl/TimerScheduler.scala:224-229 (1.7.1) | reference.conf: n/a (sin clave asociada a esta fila)
 
 **Condiciones.** Normales: Scala startPeriodicTimer(key,msg,interval) = startTimer(..., FixedRateMode(interval)); Java startPeriodicTimer(key,msg,java.time.Duration) = startTimerWithFixedDelay(key,msg,interval). Efectos: ninguno.
 
 **Orden / concurrencia / ciclo de vida.** Ver AT-TMR-003/004.
 
 **Dependencias.** AT-TMR-004
+
+**Cláusula retirada en 2.0.0 (W-01, Q-X-29)**: startPeriodicTimer, la fila completa; evidencia actor-typed/src/main/mima-filters/2.0.x.backwards.excludes/remove-deprecated-methods.excludes:19-20. No es una obligación de esta fila. La garantía la conserva: AT-TMR-003 y AT-TMR-004.
 
 **Equivalente Rust propuesto.** No portar (o alias deprecado). **Diferencias observables:** Alias deprecado de fixed_rate (o fixed_delay): decidir.
 
@@ -3162,7 +3164,7 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Orden / concurrencia.** La regla se aplica en el hilo del actor al procesar el sobre, antes de que `interceptTimerMsg` decida descartarlo; el reloj del receive timeout es el scheduler clasico (AC-SCH).
 
-**Dependencias.** AT-CTX-008; AT-TMR-002; AT-TMR-003; AT-TMR-006; AC-CELL (ReceiveTimeout clasico); AC-SCH
+**Dependencias.** AT-CTX-008; AT-TMR-002; AT-TMR-003; AT-TMR-006; AC-CELL-017
 
 **Equivalente Rust propuesto.** Parametro explicito al iniciar el timer (opcion `no_influence_receive_timeout: bool`) o un metodo del mensaje `fn influences_receive_timeout(&self) -> bool` (Q-T-TMR-2, propuesta (a), no aceptada); el sobre interno hereda la marca. **Diferencias observables:** el marker de clase JVM (`isInstanceOf`) se reemplaza por una marca explicita; los mensajes que Pekko marca por clase (p. ej. `Identify`) deben marcarse a mano; la regla (1) del ActorCell debe reimplementarse en el runtime para TODOS los mensajes, no solo timers.
 

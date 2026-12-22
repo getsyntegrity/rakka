@@ -9,6 +9,8 @@ Entra: las filas listadas en la tabla de trazabilidad (inventario `docs/inventor
 ## Prerrequisitos
 
 - Spec 23 `AT-BEH-1` (`23-at-beh-1.md`), por las filas AT-BEH-016, AT-BEH-020.
+- Spec 29 `AT-SYS-1` (`29-at-sys-1.md`), por las filas AT-SYS-009.
+- Spec 10 `AC-CELL-1` (`10-ac-cell-1.md`), por las filas AC-CELL-017.
 - Spec 28 `AT-CTX-1` (`28-at-ctx-1.md`), por las filas AT-CTX-008.
 
 Decisiones:
@@ -49,7 +51,7 @@ Filas: AT-TMR-007.1, AT-TMR-007.2, AT-TMR-008. Contratos y aserciones: `docs/inv
 | AT-TMR-002 | startSingleTimer (con y sin clave) | timers.start_single_timer(key, msg, delay). | actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/TimerSpec.scala:98-111 | Q-T-TMR-1 |
 | AT-TMR-003 | startTimerWithFixedDelay | tokio::time::interval con MissedTickBehavior::Delay (o loop con sleep). | actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/TimerSpec.scala:113-129 | Q-T-TMR-4 |
 | AT-TMR-004 | startTimerAtFixedRate | interval con MissedTickBehavior::Burst. | sin test en actor-typed-tests (el inventario viejo citaba TimerSpec.scala:113 que usa… | Q-T-TMR-4 |
-| AT-TMR-005 | startPeriodicTimer | No portar (o alias deprecado). | sin test dedicado | Q-T-TMR-3 |
+| AT-TMR-005 | startPeriodicTimer | No portar (o alias deprecado). | sin test dedicado | Q-T-TMR-3, Q-X-29 |
 | AT-TMR-006 | Reemplazo por clave con garantia de no entrega del timer previo (generaciones) | TimerMsg interno {key, generation, owner} filtrado antes del Behavior. | actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/TimerSpec.scala:131-149,… | - |
 | AT-TMR-007.1 | cancel / cancelAll / isTimerActive | timers.cancel(key), timers.cancel_all(), timers.is_timer_active(key). | actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/TimerSpec.scala:151-172,… | - |
 | AT-TMR-007.2 | NotInfluenceReceiveTimeout en mensajes de timer | Marca explicita al iniciar el timer (no_influence_receive_timeout) o metodo del mensaje;… | actor-tests/src/test/scala/org/apache/pekko/actor/ReceiveTimeoutSpec.scala:180-327… | Q-T-TMR-2, Q-T-TMR-4 |

@@ -10,7 +10,9 @@ Entra: las filas listadas en la tabla de trazabilidad (inventario `docs/inventor
 
 - Spec 23 `AT-BEH-1` (`23-at-beh-1.md`), por las filas AT-BEH-023.
 - Spec 28 `AT-CTX-1` (`28-at-ctx-1.md`), por las filas AT-CTX-002, AT-CTX-005.
+- Spec 17 `AC-RT-1` (`17-ac-rt-1.md`), por las filas AC-RT-009.2, AC-RT-009.3.
 - Spec 36 `AT-DSP-1` (`36-at-dsp-1.md`), por las filas AT-DSP-001, AT-DSP-002.
+- Spec 31 `AT-STASH-1` (`31-at-stash-1.md`), por las filas AT-STASH-001, AT-STASH-002.
 - Spec 39 `AT-RCP-1` (`39-at-rcp-1.md`), por las filas AT-RCP-005.2, AT-RCP-005.3.
 - Spec 34 `AT-EVT-1` (`34-at-evt-1.md`), por las filas AT-EVT-004.
 
