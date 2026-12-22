@@ -29,6 +29,8 @@ mod path;
 #[cfg(test)]
 pub(crate) mod pekko_names_tests;
 pub mod props;
+#[cfg(test)]
+mod publish_during_handover_tests;
 mod receive_timeout;
 #[cfg(test)]
 mod refailure_tests;
