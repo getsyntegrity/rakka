@@ -770,7 +770,7 @@ Orden **derivado** de las dependencias declaradas en las tablas de cada ola (esa
 
 | ID | Unidad | Filas | Depende de |
 |---|---|---|---|
-| P38 | CS-NUCLEO | 13 | P08, P26, P27, P30 |
+| P38 | CS-NUCLEO | 13 | P08, P26, P27, P30, P34 |
 | P39 | TERMINACION | 10 | P08, P25, P38 |
 | P40 | SER-NUCLEO | 18 | P04, P08, P09, P34, P42, P74 |
 | P41 | SER-SISTEMA | 8 | P26, P28, P29, P30, P40 |
@@ -783,7 +783,7 @@ Orden **derivado** de las dependencias declaradas en las tablas de cada ola (esa
 - **Filas (13; impl: pending 13):** asignacion explicita en `docs/unit-rows.tsv`: AC-CS-001.1, AC-CS-001.2, AC-CS-002, AC-CS-003.1, AC-CS-003.2, AC-CS-004.1, AC-CS-004.2, AC-CS-004.3, AC-CS-005, AC-CS-007.1, AC-CS-007.2, AC-CS-008, AC-CS-009.
 - **Exclusiones/costuras:** CS-006.* en P39.
 - **Decisiones:** 10 distintas en sus filas; respondidas: Q-X-1, Q-X-4, Q-X-5; propuestas sin respuesta: 7 (ver detalle). Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P38). <!-- generated:unit-decisions -->
-- **Dependencias:** P08, P26, P27, P30.
+- **Dependencias:** P08, P26, P27, P30, P34.
 - **Archivos previstos:** `crates/rakka-actor/src/system/coordinated_shutdown.rs` (nuevos; nombres orientativos).
 - **Tests/oraculo:** CoordinatedShutdownSpec 1:1.
 - **Cierre:** aserciones A# de las filas verdes con evidencia RED->GREEN, cobertura >= 90 %, `impl`/`validation` actualizados solo donde no queda decision abierta ni costura sin reemplazar.

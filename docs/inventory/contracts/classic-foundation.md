@@ -868,7 +868,7 @@ Grupo `classic-foundation` del inventario de `pekko-actor` (Apache Pekko 1.7.1, 
 
 **Orden / concurrencia / ciclo de vida.** No es thread-safe: el llamador (EventStream) sincroniza; la raíz y los nodos usan `var` sin sincronización.
 
-**Dependencias.** AC-EVT-003 (EventStream/SubchannelClassification), AC-EVT-001..; Q-X-6.
+**Dependencias.** AC-EVT-003 (consumidor) (EventStream/SubchannelClassification), AC-EVT-001..; Q-X-6.
 
 **Equivalente Rust propuesto y diferencias observables.** `SubclassifiedIndex<K, V>` genérico sobre un trait `Subclassification<K>`; en Rust la relación de subclase no existe: el trait lo implementa quien declare la jerarquía de canales (Q-X-6).
 
@@ -2542,7 +2542,7 @@ Desviación deliberada de la correspondencia: ningún elemento interno cambia de
 
 **Orden / concurrencia / ciclo de vida.** Se evalúa una vez al cargar Helpers.
 
-**Dependencias.** AC-SCH-008, AC-IO-003, AC-IO-008, AC-UTIL-002.2.
+**Dependencias.** AC-SCH-008 (consumidor), AC-IO-003 (consumidor), AC-IO-008, AC-UTIL-002.2.
 
 **Equivalente Rust propuesto y diferencias observables.** `const IS_WINDOWS: bool = cfg!(windows)`; diferencia sólo en JVM que informen un os.name con 'win' no Windows (Q-UTIL-13).
 
@@ -2703,7 +2703,7 @@ Desviación deliberada de la correspondencia: ningún elemento interno cambia de
 
 **Orden / concurrencia / ciclo de vida.** Los `final val` se evalúan en orden textual dentro del constructor: primero `config` (checkValid), luego `ConfigVersion`, provider, timeouts, serialización, logging, debug, scheduler, JVM, coordinated shutdown, `DefaultVirtualNodesFactor`, y al final el chequeo de versión (líneas 395-487).
 
-**Dependencias.** AC-CFG-001, AC-UTIL-002.4, AC-UTIL-002.2 (toRootLowerCase), AC-UTIL-001 (Timeout).
+**Dependencias.** AC-CFG-001, AC-UTIL-002.4, AC-UTIL-002.2 (toRootLowerCase), AC-UTIL-001 (Timeout); AC-CFG-019
 
 **Equivalente Rust propuesto y diferencias observables.** `struct Settings` con `Settings::from_config(&Config) -> Result<Settings, ConfigError>`; campos con tipos de dominio (`LogDeadLetters`, `Timeout`, `Duration` o `Infinite`).
 
@@ -3236,7 +3236,7 @@ Desviación deliberada de la correspondencia: ningún elemento interno cambia de
 
 **Orden / concurrencia / ciclo de vida.** Inmutable.
 
-**Dependencias.** AC-CFG-012, AC-REF-0xx (Props.deploy), AC-SYS-016 (merge de Deploy).
+**Dependencias.** AC-REF-0xx (Props.deploy), AC-SYS-016 (merge de Deploy); AC-RT-004
 
 **Equivalente Rust propuesto y diferencias observables.** `struct Deploy` + `trait Scope { fn with_fallback(&self, other: &dyn Scope) -> Box<dyn Scope> }` o `enum Scope { Local, NoScopeGiven, Other(Arc<dyn ScopeImpl>) }`.
 

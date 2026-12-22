@@ -120,7 +120,7 @@ Convención de `impl`/`validation`: todas las filas del grupo están `pending` (
 
 **Orden / concurrencia / ciclo de vida.** `_start` es `lazy val` ⇒ ejecución única y thread-safe. `_initialized=true` ocurre antes del `deadLetterListener` (habilita `assertInitialized` para extensiones). Todo el arranque es síncrono en el hilo que llama a `apply`.
 
-**Dependencias.** Filas: AC-SYS-003.1 ; AC-SYS-010 ; AC-SYS-020 ; AC-SYS-023 ; AC-EXT-003 ; AC-EVT-007 ; AC-EVT-009 ; AC-EVT-011. Externas: ninguna.
+**Dependencias.** Filas: AC-SYS-003.1 ; AC-SYS-010 ; AC-SYS-020 ; AC-SYS-023 ; AC-EXT-003 ; AC-EVT-007 ; AC-EVT-009 ; AC-EVT-011; AC-SCH-009. Externas: ninguna.
 
 **Equivalente Rust propuesto.** `ActorSystemBuilder::build()` ejecuta la secuencia en el mismo orden y, ante error, termina el sistema y devuelve `Err`. Las extensiones se cargan desde un registro de fábricas por nombre (Q-X-2): `library-extensions` → `Err(SystemError::ExtensionLoad)` ante fallo; `extensions` → log de error y continuar. Viabilidad alta; el orden es puramente secuencial.
 
@@ -519,7 +519,7 @@ Convención de `impl`/`validation`: todas las filas del grupo están `pending` (
 
 **Orden / concurrencia / ciclo de vida.** Los accesores son lecturas de campos inmutables (`val`) o de `@volatile`; seguros desde cualquier hilo. `uptime` depende del reloj de pared (no monótono).
 
-**Dependencias.** Filas: AC-SYS-022 ; AC-SYS-018 ; AC-EVT-006 ; AC-DSP-001 ; AC-SCH-001. Externas: reloj de sistema.
+**Dependencias.** Filas: AC-SYS-022 ; AC-SYS-018 ; AC-EVT-006 ; AC-DSP-001 ; AC-SCH-001; AC-EVT-015. Externas: reloj de sistema.
 
 **Equivalente Rust propuesto.** Métodos del handle `ActorSystem` (`Clone` sobre `Arc`): `name() -> &str`, `settings() -> &Settings`, `start_time() -> SystemTime`, `uptime() -> Duration` (con `as_secs()` para paridad), `event_stream()`, `log()`, `dead_letters()`, `scheduler()`, `dispatchers()`, `mailboxes()`, `dispatcher()`, `child(&str) -> ActorPath`, `descendant(..)`, `log_configuration()`, `Display` = dirección raíz. Viabilidad alta.
 
@@ -564,7 +564,7 @@ Convención de `impl`/`validation`: todas las filas del grupo están `pending` (
 
 **Orden / concurrencia / ciclo de vida.** `printTree` no es atómico (instantánea no consistente). `threadFactory` se usa durante la construcción de dispatchers y scheduler (antes de `start`).
 
-**Dependencias.** Filas: AC-SYS-010 ; AC-SYS-018 ; AC-SYS-023 ; AC-DSP-001 ; AC-DSP-015 ; AC-EXT-001.2. Externas: ninguna.
+**Dependencias.** Filas: AC-SYS-010 ; AC-SYS-018 ; AC-SYS-023 ; AC-DSP-001 ; AC-DSP-015 ; AC-EXT-001.2; AC-REF-001.2. Externas: ninguna.
 
 **Equivalente Rust propuesto.** Trait de extensión `ExtendedActorSystem` (feature `unstable`) con `provider()`, `guardian()`, `system_guardian()`, `system_actor_of(..)`, `log_filter()`, `uid()`, `print_tree() -> String`. `thread_factory`/`dynamic_access` no tienen equivalente directo (Q-SYS-6): la creación de hilos pasa por el runtime elegido (Q-X-4) y la reflexión por el registro de fábricas (Q-X-2). Viabilidad: alta para todo salvo los dos últimos.
 
@@ -712,7 +712,7 @@ Convención de `impl`/`validation`: todas las filas del grupo están `pending` (
 
 **Orden / concurrencia / ciclo de vida.** El contador es atómico: nombres únicos entre hilos. `addChild`/`removeChild` son atómicos por clave. Un ref desregistrado sigue siendo válido pero deja de resolverse por path (cae a `EmptyLocalActorRef`/dead letters).
 
-**Dependencias.** Filas: AC-ASK-002 ; AC-UTIL-002.1 ; AC-PATH-015 ; AC-REF-011. Externas: ninguna.
+**Dependencias.** Filas: AC-ASK-002 ; AC-UTIL-002.1 ; AC-PATH-015 ; AC-REF-011; AC-REF-027. Externas: ninguna.
 
 **Equivalente Rust propuesto.** `TempContainer { children: DashMap<Arc<str>, ActorRef>, counter: AtomicU64 }` con `temp_path(prefix) -> ActorPath`, `register_temp(ref, path)`, `unregister_temp(path)`; `debug_assert!` en lugar de `assert`. Viabilidad alta.
 
@@ -1183,7 +1183,7 @@ Convención de `impl`/`validation`: todas las filas del grupo están `pending` (
 
 **Orden / concurrencia / ciclo de vida.** subscribe: (debug Debug) -> registerWithUnsubscriber -> super.subscribe. unsubscribe: super -> unregisterIfNoMoreSubscribedChannels -> (debug Debug).
 
-**Dependencias.** Filas: AC-EVT-003 ; AC-EVT-007. Externas: Typesafe Config / Scala stdlib / JVM según la fila (ver Fuente).
+**Dependencias.** Filas: AC-EVT-003 ; AC-EVT-007; AC-CFG-011. Externas: Typesafe Config / Scala stdlib / JVM según la fila (ver Fuente).
 
 **Equivalente Rust propuesto.** `EventStream` con suscripciones por `EventClass`/`TypeId` (Q-X-6)
 
@@ -1330,7 +1330,7 @@ Convención de `impl`/`validation`: todas las filas del grupo están `pending` (
 
 **Orden / concurrencia / ciclo de vida.** n/a
 
-**Dependencias.** Filas: AC-CELL-004 ; AC-EVT-006. Externas: Typesafe Config / Scala stdlib / JVM según la fila (ver Fuente).
+**Dependencias.** Filas: AC-CELL-004 ; AC-EVT-006; AC-CELL-025. Externas: Typesafe Config / Scala stdlib / JVM según la fila (ver Fuente).
 
 **Equivalente Rust propuesto.** `struct UnhandledMessage` + forwarder interno
 
@@ -1582,7 +1582,7 @@ Convención de `impl`/`validation`: todas las filas del grupo están `pending` (
 
 **Orden / concurrencia / ciclo de vida.** n/a
 
-**Dependencias.** Filas: AC-EVT-013.1. Externas: Typesafe Config / Scala stdlib / JVM según la fila (ver Fuente).
+**Dependencias.** Filas: AC-EVT-013.1; AC-EVT-013.2. Externas: Typesafe Config / Scala stdlib / JVM según la fila (ver Fuente).
 
 **Equivalente Rust propuesto.** `struct LogMarker { name, properties }` y métodos con marker
 
@@ -2468,6 +2468,8 @@ Viabilidad: alta para el modelo de un hilo (todos los specs de testkit) y media-
 **Orden / concurrencia / ciclo de vida.** `setState` y los accesos no están sincronizados con los timers en Pekko; en el spec de `timeout`, el test sondea con `awaitCond` dentro de `within(80 ms, 500 ms)` (TestFSMRefSpec.scala:46-49).
 
 **Dependencias.** Filas: AC-TK-006.1 ; AC-TK-006.2 ; AC-FSM-001.1 ; AC-FSM-002 ; AC-FSM-004. Externas: ninguna.
+
+**Cláusula retirada en 2.0.0 (W-01, Q-X-29)**: TestFSMRef.setTimer; evidencia testkit/src/main/mima-filters/2.0.x.backwards.excludes/remove-deprecated-methods.excludes:21. No es una obligación de esta fila. La garantía la conserva: startSingleTimer y los dos repetidos (AC-FSM-004).
 
 **Equivalente Rust propuesto.** `TestFsmRef<S, D, A>` (con `A: Fsm<S, D>`) construido sobre `TestActorRef<A>`:
 - `state_name() -> S` y `state_data() -> D` (requieren `Clone`, devuelven copias para no retener la guarda); `with_fsm(|fsm: &mut A| …)` para acceso completo.
