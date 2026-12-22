@@ -11,10 +11,12 @@ Filas ya `done` en esta unidad (no se reabren): AC-SER-003.3, AC-SER-009.
 ## Prerrequisitos
 
 - Spec 03 `AC-CFG-1` (`03-ac-cfg-1.md`), por las filas AC-CFG-006, AC-CFG-010, AC-CFG-015, AC-CFG-016, AC-CFG-017.1, AC-CFG-017.2, AC-CFG-017.3, AC-CFG-017.4, AC-CFG-017.5, AC-CFG-017.6, AC-CFG-017.7.
-- Spec 04 `AC-REF-1` (`04-ac-ref-1.md`), por las filas AC-REF-007.1, AC-REF-007.2, AC-REF-023.
-- Spec 11 `AC-SYS-1` (`11-ac-sys-1.md`), por las filas AC-SYS-018.
+- Spec 08 `AC-EVT-1` (`08-ac-evt-1.md`), por las filas AC-EVT-013.3.
+- Spec 04 `AC-REF-1` (`04-ac-ref-1.md`), por las filas AC-REF-002, AC-REF-007.1, AC-REF-007.2, AC-REF-023.
+- Spec 11 `AC-SYS-1` (`11-ac-sys-1.md`), por las filas AC-SYS-002, AC-SYS-018.
+- Spec 10 `AC-CELL-1` (`10-ac-cell-1.md`), por las filas AC-CELL-016, AC-CELL-030.
 - Spec 21 `AC-IO-2` (`21-ac-io-2.md`), por las filas AC-IO-012. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
-- Spec 14 `AC-EXT-1` (`14-ac-ext-1.md`), por las filas AC-EXT-001.1, AC-EXT-001.2.
+- Spec 14 `AC-EXT-1` (`14-ac-ext-1.md`), por las filas AC-EXT-001.1, AC-EXT-001.2, AC-EXT-003.
 
 Decisiones:
 

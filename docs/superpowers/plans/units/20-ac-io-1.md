@@ -10,10 +10,15 @@ Entra: las filas listadas en la tabla de trazabilidad (inventario `docs/inventor
 
 - Spec 11 `AC-SYS-1` (`11-ac-sys-1.md`), por las filas AC-SYS-001.2.
 - Spec 14 `AC-EXT-1` (`14-ac-ext-1.md`), por las filas AC-EXT-001.1, AC-EXT-001.2.
+- Spec 02 `AC-UTIL-1` (`02-ac-util-1.md`), por las filas AC-UTIL-006.1, AC-UTIL-006.4.
+- Spec 08 `AC-EVT-1` (`08-ac-evt-1.md`), por las filas AC-EVT-008.
 - Spec 21 `AC-IO-2` (`21-ac-io-2.md`), por las filas AC-IO-010, AC-IO-011. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
-- Spec 03 `AC-CFG-1` (`03-ac-cfg-1.md`), por las filas AC-CFG-006, AC-CFG-016.
-- Spec 06 `AC-DSP-1` (`06-ac-dsp-1.md`), por las filas AC-DSP-011.
+- Spec 10 `AC-CELL-1` (`10-ac-cell-1.md`), por las filas AC-CELL-017.
+- Spec 03 `AC-CFG-1` (`03-ac-cfg-1.md`), por las filas AC-CFG-006, AC-CFG-012.3, AC-CFG-014, AC-CFG-016.
+- Spec 06 `AC-DSP-1` (`06-ac-dsp-1.md`), por las filas AC-DSP-011, AC-DSP-018.
+- Spec 17 `AC-RT-1` (`17-ac-rt-1.md`), por las filas AC-RT-001, AC-RT-002, AC-RT-003.1, AC-RT-004, AC-RT-006, AC-RT-009.1, AC-RT-016.
 - Spec 12 `AC-SUP-1` (`12-ac-sup-1.md`), por las filas AC-SUP-004.
+- Spec 07 `AC-SCH-1` (`07-ac-sch-1.md`), por las filas AC-SCH-002.
 
 Decisiones:
 
@@ -94,10 +99,10 @@ Filas: AC-IO-009.2, AC-IO-009.3, AC-IO-009.4, AC-IO-009.5, AC-IO-009.6, AC-IO-00
 | AC-IO-006.2 | Udp.Send y SimpleSender (WithUdpSend/UdpSender): ack, cola de una posición,… | `UdpSender` actor y `UdpSend` command | actor-tests/src/test/scala/org/apache/pekko/io/UdpIntegrationSpec.scala:32-131 | Q-IO-1, Q-IO-5 |
 | AC-IO-006.3 | Configuración pekko.io.udp y UdpSettings (nr-of-selectors, max-channels=4096,… | `UdpSettings::from_config` | derivada del código (ver bloque de contrato) | Q-IO-3 |
 | AC-IO-007 | UDP conectado: UdpConnected… | `UdpConnectedActor` | actor-tests/src/test/scala/org/apache/pekko/io/UdpConnectedIntegrationSpec.scala:59-174 | Q-IO-1, Q-IO-5 |
-| AC-IO-008.1 | Extensión Dns: DnsExt, Dns.resolve/cached (nueva y deprecada), selección de… | `Dns` trait con `cached()`/`resolve()`; `DnsExt` | actor-tests/src/test/scala/org/apache/pekko/io/TcpConnectionSpec.scala:657-665 ;… | Q-IO-4, Q-X-2 |
+| AC-IO-008.1 | Extensión Dns: DnsExt, Dns.resolve/cached (nueva y deprecada), selección de… | `Dns` trait con `cached()`/`resolve()`; `DnsExt` | actor-tests/src/test/scala/org/apache/pekko/io/TcpConnectionSpec.scala:657-665 ;… | Q-IO-4, Q-X-2, Q-X-29 |
 | AC-IO-008.2 | DnsProtocol (Resolve/Resolved, Ip/Srv), ResourceRecord (A, AAAA, CNAME, SRV,… | `DnsRequest`, `DnsResolved`, `ResourceRecord`, `CachePolicy` | actor-tests/src/test/scala/org/apache/pekko/io/dns/internal/AsyncDnsResolverSpec.scala:57… | - |
 | AC-IO-008.3 | InetAddressDnsResolver (resolver "inet-address"): positive-ttl/negative-ttl,… | `BlockingDnsResolver` | actor-tests/src/test/scala/org/apache/pekko/io/InetAddressDnsResolverSpec.scala:31-149… | Q-IO-4 |
-| AC-IO-008.4 | SimpleDnsCache y PeriodicCacheCleanup: expiración exacta, limpieza periódica,… | `SimpleDnsCache` con reloj inyectable | actor-tests/src/test/scala/org/apache/pekko/io/SimpleDnsCacheSpec.scala:32-75 | - |
+| AC-IO-008.4 | SimpleDnsCache y PeriodicCacheCleanup: expiración exacta, limpieza periódica,… | `SimpleDnsCache` con reloj inyectable | actor-tests/src/test/scala/org/apache/pekko/io/SimpleDnsCacheSpec.scala:32-75 | Q-X-29 |
 | AC-IO-008.5 | SimpleDnsManager, DnsProvider/InetAddressDnsProvider/AsyncDnsProvider: manager… | `DnsManager` actor | derivada del código (ver bloque de contrato) | Q-IO-1, Q-X-2 |
 | AC-IO-009.1 | DnsSettings (async-dns): nameservers, resolve-timeout, positive/negative-ttl,… | `AsyncDnsSettings::from_config` | actor-tests/src/test/scala/org/apache/pekko/io/dns/DnsSettingsSpec.scala:40-146 ;… | Q-IO-6, Q-X-1 |
 | AC-IO-009.2 | AsyncDnsResolver: caché con localhost precargado, TTL mínimo, literales IP… | `AsyncDnsResolver` actor | actor-tests/src/test/scala/org/apache/pekko/io/dns/internal/AsyncDnsResolverSpec.scala:56… | Q-IO-6 |

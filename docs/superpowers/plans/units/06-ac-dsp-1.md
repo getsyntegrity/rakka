@@ -9,7 +9,8 @@ Entra: las filas listadas en la tabla de trazabilidad (inventario `docs/inventor
 ## Prerrequisitos
 
 - Spec 05 `AC-MBX-1` (`05-ac-mbx-1.md`), por las filas AC-MBX-001, AC-MBX-002, AC-MBX-004, AC-MBX-013.
-- Spec 03 `AC-CFG-1` (`03-ac-cfg-1.md`), por las filas AC-CFG-001, AC-CFG-007, AC-CFG-012.1, AC-CFG-012.3, AC-CFG-012.4, AC-CFG-015, AC-CFG-016.
+- Spec 03 `AC-CFG-1` (`03-ac-cfg-1.md`), por las filas AC-CFG-001, AC-CFG-007, AC-CFG-012.1, AC-CFG-012.3, AC-CFG-015, AC-CFG-016.
+- Spec 04 `AC-REF-1` (`04-ac-ref-1.md`), por las filas AC-REF-007.2.
 - Spec 17 `AC-RT-1` (`17-ac-rt-1.md`), por las filas AC-RT-012. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 08 `AC-EVT-1` (`08-ac-evt-1.md`), por las filas AC-EVT-011. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 10 `AC-CELL-1` (`10-ac-cell-1.md`), por las filas AC-CELL-007.1. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
@@ -78,10 +79,10 @@ Filas: AC-DSP-023. Contratos y aserciones: `docs/inventory/contracts/classic-dis
 | AC-DSP-001 | MessageDispatcher: attach/detach, inhabitants y apagado diferido… | `trait Dispatcher` con contador de habitantes; pool de hilos o runtime async | actor-tests/src/test/scala/org/apache/pekko/dispatch/DispatcherShutdownSpec.scala:32 ;… | Q-DSP-10, Q-DSP-11, Q-MBX-6, Q-SCH-10, Q-SCH-11, Q-SCH-13, Q-X-4 |
 | AC-DSP-002 | Dispatcher (event-based): registerForExecution con CAS a Scheduled y reintento… | `spawn` de tarea por mailbox con flag atómico | actor-tests/src/test/scala/org/apache/pekko/actor/dispatch/DispatcherActorSpec.scala:71,7… | Q-MBX-11, Q-MBX-6 |
 | AC-DSP-003 | throughput y throughput-deadline-time | parámetros del loop de mailbox | actor-tests/src/test/scala/org/apache/pekko/actor/dispatch/DispatcherActorSpec.scala:84,1… | Q-DSP-5, Q-MBX-6 |
-| AC-DSP-004 | Registro Dispatchers: lookup por id, hasDispatcher, alias (string) con… | `Dispatchers` con `DashMap<String, Arc<dyn Dispatcher>>` | actor-tests/src/test/scala/org/apache/pekko/actor/dispatch/DispatchersSpec.scala:162-235… | Q-CFG-31, Q-DSP-2, Q-DSP-4, Q-X-1 |
+| AC-DSP-004 | Registro Dispatchers: lookup por id, hasDispatcher, alias (string) con… | `Dispatchers` con `DashMap<String, Arc<dyn Dispatcher>>` | actor-tests/src/test/scala/org/apache/pekko/actor/dispatch/DispatchersSpec.scala:162-235… | Q-CFG-31, Q-DSP-2, Q-DSP-4, Q-X-1, Q-X-29 |
 | AC-DSP-005 | default-dispatcher (fork-join-executor por defecto,… | dispatcher sobre pool work-stealing | actor-tests/src/test/scala/org/apache/pekko/actor/dispatch/DispatchersSpec.scala:178-182 | Q-DSP-1 |
 | AC-DSP-006 | internal-dispatcher, default-blocking-io-dispatcher y ExecutionContext externo… | ids fijos + `Executor` provisto por el usuario (p. ej. handle de tokio) | actor-tests/src/test/scala/org/apache/pekko/actor/ActorSystemDispatcherSpec.scala:53,77,1… | Q-CFG-32, Q-DSP-1, Q-DSP-2, Q-X-4 |
-| AC-DSP-007 | Selección del dispatcher de un actor (Props, deployment, "same-as-parent") y… | resolución en el provider | actor-tests/src/test/scala/org/apache/pekko/actor/dispatch/DispatchersSpec.scala:273-302… | Q-DSP-2 |
+| AC-DSP-007 | Selección del dispatcher de un actor (Props, deployment, "same-as-parent") y… | resolución en el provider | actor-tests/src/test/scala/org/apache/pekko/actor/dispatch/DispatchersSpec.scala:273-302… | Q-DSP-2, Q-X-25, Q-X-27 |
 | AC-DSP-008 | ForkJoinExecutorConfigurator (PekkoForkJoinPool, parallelism,… | runtime multi-hilo work-stealing (tokio o pool propio) con N=parallelism | actor-tests/src/test/scala/org/apache/pekko/dispatch/ForkJoinExecutorConfiguratorSpec.sca… | Q-DSP-1, Q-DSP-6, Q-UTIL-33, Q-X-4 |
 | AC-DSP-009 | ThreadPoolExecutorConfigurator y ThreadPoolConfig | pool de hilos propio (sin work stealing) | actor-tests/src/test/scala/org/apache/pekko/actor/dispatch/DispatchersSpec.scala:241-247 | Q-DSP-1 |
 | AC-DSP-010 | ExecutorServiceConfigurator SPI, default-executor y fallback, executor por FQCN | trait `ExecutorFactory` + registro | actor-tests/src/test/scala/org/apache/pekko/actor/ActorSystemDispatcherSpec.scala:53,77… | Q-CFG-31, Q-DSP-1, Q-DSP-2, Q-DSP-8, Q-X-2 |

@@ -301,7 +301,7 @@
 
 ## P16 DSP-EJECUTORES
 
-19 filas; 17 decisiones distintas en sus filas: 6 respondidas, 0 bloqueantes, 11 propuestas.
+19 filas; 18 decisiones distintas en sus filas: 7 respondidas, 0 bloqueantes, 11 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -309,6 +309,7 @@
 | Q-UTIL-11 | accepted_with_changes (2026-11-18): aceptar (a) con la lista actualizada a 2.0.0. ReentrantGuard y ccompat se marcan como "eliminado en 2.0.0", no como exclusión. Crear filas para Clock y… | 2: AC-UTIL-018.4, AC-UTIL-018.5 | Bloquea: nada; puede avanzar: el resto con (a). | — | `classic-foundation` |
 | Q-X-1 | accepted_with_changes (2026-11-18): aceptar (A) (parser HOCON propio). Condición: antes de implementar P07, ampliar el golden con las claves del reference.conf de 2.0.0. | 1: AC-DSP-004 | — | — | `transversal` |
 | Q-X-2 | accepted_with_changes (2026-11-18): aceptar (A). El error de nombre no registrado es ConfigurationException del crate, como en Pekko. | 1: AC-DSP-010 | — | — | `transversal` |
+| Q-X-29 | accepted_with_changes (2026-11-30): Código eliminado en Pekko 2.0.0: se registra como removed_upstream. «Autorizo registrar el código eliminado de Pekko 2.0.0 como removed_upstream, previa… | 1: AC-DSP-004 | — | — | `classic-foundation` |
 | Q-X-4 | accepted_with_changes (2026-11-18): aceptar (A). virtualize y virtual-thread-start-number se aceptan y se ignoran con un warning. minimum-runnable sigue el default de 2.0.0 (-1). | 5: AC-DSP-006, AC-DSP-008, AC-DSP-013, AC-UTIL-018.4, AC-UTIL-018.5 | — | — | `transversal` |
 | Q-X-5 | accepted_with_changes (2026-11-18): aceptar (A). Documentar que con panic=abort no hay supervisión de panics. | 1: AC-DSP-016.1 | — | — | `transversal` |
 | Q-CFG-31 | propuesta | 2: AC-DSP-004, AC-DSP-010 | Bloquea: AC-CFG-016, AC-CFG-008 y AC-SYS-008 (cierre, quedan partial); puede avanzar: el resto. Reversible. | — | `classic-foundation` |
@@ -518,7 +519,7 @@
 
 ## P26 SYS-PROVEEDOR
 
-8 filas; 9 decisiones distintas en sus filas: 7 respondidas, 0 bloqueantes, 2 propuestas.
+8 filas; 11 decisiones distintas en sus filas: 9 respondidas, 0 bloqueantes, 2 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -527,6 +528,8 @@
 | Q-PATH-7 | accepted_with_changes (2026-11-29): «Autorizo modificar la firma pública cuando sea necesario para distinguir los errores de formato numérico, utilizando tipos de error idiomáticos de Rust.… | 2: AC-REF-017, AC-SYS-024 | — | — | `classic-foundation` |
 | Q-X-10 | accepted (2026-11-18): autoriza el alcance (A): sólo actor y actor-typed locales (sin remoting, cluster, persistence, streams ni HTTP). | 1: AC-SYS-018 | — | — | `transversal` |
 | Q-X-2 | accepted_with_changes (2026-11-18): aceptar (A). El error de nombre no registrado es ConfigurationException del crate, como en Pekko. | 2: AC-SYS-016, AC-SYS-018 | — | — | `transversal` |
+| Q-X-25 | accepted (2026-11-29): Cierre por dependencias semánticas específicas, generalizado a todo el inventario Classic. «Generalizo este criterio a todo el inventario Classic. Un contrato… | 1: AC-SYS-016 | — | — | `classic-foundation` |
+| Q-X-27 | accepted (2026-11-29): Ampliación de Q-X-25 a dependencias pending y partial. «Generalizo el criterio a contratos pending y partial de todo el inventario Classic. Una dependencia no… | 1: AC-SYS-016 | — | — | `classic-foundation` |
 | Q-X-4 | accepted_with_changes (2026-11-18): aceptar (A). virtualize y virtual-thread-start-number se aceptan y se ignoran con un warning. minimum-runnable sigue el default de 2.0.0 (-1). | 1: AC-SYS-012 | — | — | `transversal` |
 | Q-X-5 | accepted_with_changes (2026-11-18): aceptar (A). Documentar que con panic=abort no hay supervisión de panics. | 1: AC-SYS-016 | — | — | `transversal` |
 | Q-SYS-5 | propuesta | 1: AC-SYS-012 | Bloquea: nada; AC-SYS-022 y AC-SYS-012 avanzan con (a). | — | `classic-system` |
@@ -534,15 +537,16 @@
 
 ## P27 SCH-ACTORES
 
-4 filas; 1 decisiones distintas en sus filas: 0 respondidas, 0 bloqueantes, 1 propuestas.
+4 filas; 2 decisiones distintas en sus filas: 1 respondidas, 0 bloqueantes, 1 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
+| Q-X-29 | accepted_with_changes (2026-11-30): Código eliminado en Pekko 2.0.0: se registra como removed_upstream. «Autorizo registrar el código eliminado de Pekko 2.0.0 como removed_upstream, previa… | 1: AC-SCH-011 | — | — | `classic-foundation` |
 | Q-SCH-3 | propuesta | 3: AC-SCH-011, AC-SCH-012, AC-SCH-013 | Bloquea AC-SCH-011/012/013 hasta Q-X-3; no bloquea el resto del grupo. | — | `classic-dispatch` |
 
 ## P28 SELECCION-CREACION
 
-9 filas; 15 decisiones distintas en sus filas: 9 respondidas, 0 bloqueantes, 6 propuestas.
+9 filas; 17 decisiones distintas en sus filas: 11 respondidas, 0 bloqueantes, 6 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -554,6 +558,8 @@
 | Q-MBX-14 | accepted_with_changes (2026-11-26): aceptar con cambios: Acepto la alternativa (a), incluyendo ProducedQueue::class_name como API pública. Acepto la representación abierta de capacidades… | 2: AC-MBX-013, AC-MBX-014 | — | — | `classic-dispatch` |
 | Q-X-1 | accepted_with_changes (2026-11-18): aceptar (A) (parser HOCON propio). Condición: antes de implementar P07, ampliar el golden con las claves del reference.conf de 2.0.0. | 1: AC-MBX-014 | — | — | `transversal` |
 | Q-X-21 | accepted (2026-11-27): ACCEPTED, alternativa (c). La paridad observable estricta se establece como principio transversal de toda la migración de Apache Pekko a Rakka. Replicar la… | 1: AC-CELL-027 | Bloquea: el cierre de AC-CFG-013, AC-CFG-012.1, AC-CFG-012.2 y AC-UTIL-009 hasta que cada diferencia desaparezca o quede bloqueada por una dependencia. Reversible. | — | `classic-foundation` |
+| Q-X-25 | accepted (2026-11-29): Cierre por dependencias semánticas específicas, generalizado a todo el inventario Classic. «Generalizo este criterio a todo el inventario Classic. Un contrato… | 1: AC-DSP-007 | — | — | `classic-foundation` |
+| Q-X-27 | accepted (2026-11-29): Ampliación de Q-X-25 a dependencias pending y partial. «Generalizo el criterio a contratos pending y partial de todo el inventario Classic. Una dependencia no… | 1: AC-DSP-007 | — | — | `classic-foundation` |
 | Q-X-7 | accepted (2026-11-18): aceptar (A). | 1: AC-MBX-020 | — | — | `transversal` |
 | Q-DSP-2 | propuesta | 2: AC-DSP-007, AC-MBX-014 | Bloquea sólo la carga por nombre (AC-DSP-004/010, AC-MBX-004); el registro programático puede avanzar. | — | `classic-dispatch` |
 | Q-MBX-1 | propuesta | 1: AC-MBX-014 | Bloquea la implementación de: AC-MBX-007 y las variantes acotadas de AC-MBX-009/010/011/012 con timeout>0 y AC-MBX-016 (overflow del stash en deque acotado). | Puede avanzar: todas las colas no acotadas, NonBlockingBoundedMailbox (AC-MBX-008) y las acotadas con timeout 0. Requiere decisión del Owner (Q-X-4). | `classic-dispatch` |
@@ -626,11 +632,12 @@
 
 ## P33 FSM
 
-11 filas; 9 decisiones distintas en sus filas: 4 respondidas, 0 bloqueantes, 5 propuestas.
+11 filas; 10 decisiones distintas en sus filas: 5 respondidas, 0 bloqueantes, 5 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
 | Q-FSM-4 | accepted_with_changes (2026-11-18): aceptar (a) replicar. Condición: antes, grabar un escenario del oráculo contra 2.0.0 que lo confirme; si el oráculo contradice la lectura del código, gana el… | 2: AC-FSM-006.1, AC-FSM-006.2 | Bloquea AC-FSM-006.1 A1/A4 y AC-FSM-006.2 (A1 depende del orden de terminate); puede avanzar el resto de FSM. Solo hace falta el Owner para elegir replicar (recomendado) o detener el actor tambien. | — | `classic-patterns` |
+| Q-X-29 | accepted_with_changes (2026-11-30): Código eliminado en Pekko 2.0.0: se registra como removed_upstream. «Autorizo registrar el código eliminado de Pekko 2.0.0 como removed_upstream, previa… | 1: AC-FSM-004 | — | — | `classic-foundation` |
 | Q-X-3 | accepted (2026-11-18): aceptar (A). | 1: AC-FSM-002 | — | — | `transversal` |
 | Q-X-4 | accepted_with_changes (2026-11-18): aceptar (A). virtualize y virtual-thread-start-number se aceptan y se ignoran con un warning. minimum-runnable sigue el default de 2.0.0 (-1). | 2: AC-FSM-003, AC-FSM-004 | — | — | `transversal` |
 | Q-X-5 | accepted_with_changes (2026-11-18): aceptar (A). Documentar que con panic=abort no hay supervisión de panics. | 2: AC-FSM-006.1, AC-FSM-009 | — | — | `transversal` |
@@ -794,13 +801,14 @@
 
 ## P43 IO-UDP-DNS
 
-19 filas; 8 decisiones distintas en sus filas: 3 respondidas, 0 bloqueantes, 5 propuestas.
+19 filas; 9 decisiones distintas en sus filas: 4 respondidas, 0 bloqueantes, 5 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
 | Q-IO-7 | accepted (2026-12-02): Registrada el 2026-12-09, por instrucción del Owner, la autorización original del 2026-12-02 (evidencia literal:… | 1: AC-IO-009.7 | — | — | `classic-io-ser` |
 | Q-X-1 | accepted_with_changes (2026-11-18): aceptar (A) (parser HOCON propio). Condición: antes de implementar P07, ampliar el golden con las claves del reference.conf de 2.0.0. | 1: AC-IO-009.1 | — | — | `transversal` |
 | Q-X-2 | accepted_with_changes (2026-11-18): aceptar (A). El error de nombre no registrado es ConfigurationException del crate, como en Pekko. | 2: AC-IO-008.1, AC-IO-008.5 | — | — | `transversal` |
+| Q-X-29 | accepted_with_changes (2026-11-30): Código eliminado en Pekko 2.0.0: se registra como removed_upstream. «Autorizo registrar el código eliminado de Pekko 2.0.0 como removed_upstream, previa… | 2: AC-IO-008.1, AC-IO-008.4 | — | — | `classic-foundation` |
 | Q-IO-1 | propuesta | 5: AC-IO-006.1, AC-IO-006.2, AC-IO-007, AC-IO-008.5, AC-IO-011 | — | — | `classic-io-ser` |
 | Q-IO-3 | propuesta | 2: AC-IO-005, AC-IO-006.3 | — | — | `classic-io-ser` |
 | Q-IO-4 | propuesta | 3: AC-IO-008.1, AC-IO-008.3, AC-IO-009.8 | — | — | `classic-io-ser` |
@@ -824,12 +832,13 @@
 
 ## P45 TK-API
 
-22 filas; 15 decisiones distintas en sus filas: 6 respondidas, 0 bloqueantes, 9 propuestas.
+22 filas; 16 decisiones distintas en sus filas: 7 respondidas, 0 bloqueantes, 9 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
 | Q-TK-1 | accepted (2026-11-18): aceptar (a): dispatcher inline obligatorio para el testActor. | 2: AC-TK-002.1, AC-TK-007 | Bloquea: AC-TK-001.1, AC-TK-002.1, AC-TK-006.1, AC-TK-006.2 y el port de los specs que usen testActor/TestProbe con 0 ms. | Puede avanzar: el resto de AC-SYS/AC-EVT/AC-TK y los specs con esperas no nulas (con sondeo, opción b). | `classic-system` |
 | Q-X-2 | accepted_with_changes (2026-11-18): aceptar (A). El error de nombre no registrado es ConfigurationException del crate, como en Pekko. | 1: AC-TK-015 | — | — | `transversal` |
+| Q-X-29 | accepted_with_changes (2026-11-30): Código eliminado en Pekko 2.0.0: se registra como removed_upstream. «Autorizo registrar el código eliminado de Pekko 2.0.0 como removed_upstream, previa… | 1: AC-TK-001.3 | — | — | `classic-foundation` |
 | Q-X-3 | accepted (2026-11-18): aceptar (A). | 2: AC-TK-002.3, AC-TK-003 | — | — | `transversal` |
 | Q-X-30 | accepted_with_changes (2026-11-30): Separación entre comportamiento productivo e infraestructura de pruebas (Warning de TestEventListener). «Autorizo la reasignación de la línea Warning generada… | 1: AC-TK-005.3 | — | — | `classic-foundation` |
 | Q-X-5 | accepted_with_changes (2026-11-18): aceptar (A). Documentar que con panic=abort no hay supervisión de panics. | 3: AC-TK-001.2, AC-TK-002.3, AC-TK-017 | — | — | `transversal` |
@@ -1260,4 +1269,4 @@ Una agrupación (estado `group`) no admite respuesta ni impide cerrar. Estas fil
 
 ## Totales
 
-Total de pares unidad–decisión: 703 (399 respondidas, 0 bloqueantes, 304 propuestas).
+Total de pares unidad–decisión: 712 (408 respondidas, 0 bloqueantes, 304 propuestas).

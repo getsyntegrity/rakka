@@ -195,7 +195,7 @@ Resumen (cierre documental 2026-10-31): 79 filas, todas `extracted` (las 15 `lis
 
 **Orden / concurrencia / ciclo de vida.** n/a
 
-**Dependencias.** AC-SER-002, AC-UTIL ByteString
+**Dependencias.** AC-SER-002; AC-UTIL-006.1; AC-UTIL-006.2; AC-UTIL-006.6
 
 **Equivalente Rust propuesto.** `StringSerializer` (id 20), `ByteStringSerializer` (id 21) sobre `bytes::Bytes` o el `ByteString` portado en AC-UTIL.
 
@@ -368,7 +368,7 @@ Resumen (cierre documental 2026-10-31): 79 filas, todas `extracted` (las 15 `lis
 
 **Orden / concurrencia / ciclo de vida.** Los métodos async no bloquean; los síncronos bloquean el hilo llamante indefinidamente.
 
-**Dependencias.** Q-X-4 (runtime), AC-SER-002
+**Dependencias.** AC-SER-002; Q-X-4; AC-EVT-013.3
 
 **Equivalente Rust propuesto.** `trait AsyncSerializer`; adaptador `SyncFallback` que loguea el warning y ejecuta el future con `block_in_place`/hilo dedicado.
 
@@ -453,7 +453,7 @@ Resumen (cierre documental 2026-10-31): 79 filas, todas `extracted` (las 15 `lis
 
 **Orden / concurrencia / ciclo de vida.** Ocurre en el hilo del emisor, antes de encolar en el buzón.
 
-**Dependencias.** AC-CELL (sendMessage), AC-SER-001, AC-SER-004.2, AC-SER-007.2
+**Dependencias.** AC-SER-001; AC-CELL-030; AC-REF-002; AC-CFG-010; AC-SER-004.2; AC-SER-007.2
 
 **Equivalente Rust propuesto.** Hook opcional en `ActorCell::send_message` que usa `Serialization` y falla con `SerializationCheckFailed { message_type, cause }`.
 
@@ -481,7 +481,7 @@ Resumen (cierre documental 2026-10-31): 79 filas, todas `extracted` (las 15 `lis
 
 **Orden / concurrencia / ciclo de vida.** Ocurre síncronamente en actorOf del padre (hilo llamante).
 
-**Dependencias.** AC-CELL, AC-REF-007, AC-SER-001
+**Dependencias.** AC-SER-001; AC-CELL-016; AC-REF-007; AC-CFG-010; AC-SER-007.2
 
 **Equivalente Rust propuesto.** Hook en la creación de hijos; los `Props` de Rust (closure) no son serializables, por lo que el equivalente verifica solo argumentos declarados (`Props::with_serializable_args`).
 
@@ -658,7 +658,7 @@ Resumen (cierre documental 2026-10-31): 79 filas, todas `extracted` (las 15 `lis
 
 **Orden / concurrencia / ciclo de vida.** La espera bloquea el hilo; el sistema no llega a crearse: ActorSystem(...) lanza.
 
-**Dependencias.** AC-EXT-001, AC-SYS-001
+**Dependencias.** AC-EXT-001; AC-SYS-002; AC-EXT-003; AC-SYS-001
 
 **Equivalente Rust propuesto.** `SerializationExtension` registrada vía `ExtensionRegistry` con detección de ciclo (`ExtensionInitializationError::Cycle`).
 
@@ -710,7 +710,7 @@ Resumen (cierre documental 2026-10-31): 79 filas, todas `extracted` (las 15 `lis
 
 **Orden / concurrencia / ciclo de vida.** CompoundWrite se procesa como una sola escritura atómica: los acks de cada sub-escritura se envían a medida que cada una se completa, en orden (ver AC-IO-002.5).
 
-**Dependencias.** AC-UTIL ByteString, AC-DW (DeadLetterSuppression), Q-X-3
+**Dependencias.** AC-UTIL-006.1; AC-EVT-008; Q-X-3
 
 **Equivalente Rust propuesto.** `enum TcpCommand { Connect{..}, Bind{..}, Register{..}, Unbind, Close, ConfirmedClose, Abort, Write(Write), WritePath{..}, Compound(Vec<SimpleWrite>), ResumeWriting, SuspendReading, ResumeReading, ResumeAccepting{batch_size} }` y `enum TcpEvent { Received(ByteString), Connected{..}, CommandFailed{cmd, cause}, WritingResumed, Bound(..), Unbound, Closed, Aborted, ConfirmedClosed, PeerClosed, ErrorClosed(String), NoAck(Option<Token>) }`
 
@@ -900,7 +900,7 @@ Resumen (cierre documental 2026-10-31): 79 filas, todas `extracted` (las 15 `lis
 
 **Orden / concurrencia / ciclo de vida.** Los eventos de cierre se notifican en postStop. El registro con el selector se cancela antes de notificar (cancelAndClose + Unregistered).
 
-**Dependencias.** AC-DW (DeathWatch), AC-SUP, AC-IO-004.3
+**Dependencias.** AC-IO-002.6; AC-DW-001; AC-DW-004; AC-DW-007; AC-IO-004.3; AC-CELL-017
 
 **Equivalente Rust propuesto.** Actor con `watch` y `receive_timeout(register_timeout)`; supervisor de conexiones con directiva Stop y log debug para DeathPact.
 
@@ -930,7 +930,7 @@ Resumen (cierre documental 2026-10-31): 79 filas, todas `extracted` (las 15 `lis
 
 **Orden / concurrencia / ciclo de vida.** Settings se evalúan al construir TcpExt (acceso a IO(Tcp)).
 
-**Dependencias.** AC-CFG-006 (getBytes, duraciones), AC-DSP (dispatchers nombrados), Q-X-1
+**Dependencias.** AC-CFG-006 (getBytes, duraciones), Q-X-1; AC-DSP-011; AC-IO-011
 
 **Equivalente Rust propuesto.** `TcpSettings { nr_of_selectors, max_channels: Option<usize>, selector_association_retries, batch_accept_limit, direct_buffer_size, direct_buffer_pool_limit, register_timeout: Option<Duration>, max_received_message_size: usize, trace_logging, .. }`
 
@@ -957,7 +957,7 @@ Resumen (cierre documental 2026-10-31): 79 filas, todas `extracted` (las 15 `lis
 
 **Orden / concurrencia / ciclo de vida.** El pool elige un selector al azar; cada selector es un actor con su propio bucle (ver AC-IO-004.4).
 
-**Dependencias.** AC-RT (RandomPool), AC-IO-004.2, AC-IO-004.3
+**Dependencias.** AC-IO-004.2; AC-RT-001; AC-RT-002; AC-RT-003.1; AC-RT-006; AC-IO-004.3
 
 **Equivalente Rust propuesto.** `SelectorPoolManager` con `Vec<SelectorHandle>` y elección aleatoria; o runtime tokio con un solo reactor (Q-IO-1).
 
@@ -1037,7 +1037,7 @@ Resumen (cierre documental 2026-10-31): 79 filas, todas `extracted` (las 15 `lis
 
 **Orden / concurrencia.** Un único hilo lógico por selector (dispatcher del selector, pinned-dispatcher por defecto, AC-IO-011); las tareas se ejecutan en orden de encolado. Orden de entrega observable para un canal listo para leer y escribir: `ChannelWritable` ANTES de `ChannelReadable`. El interés pedido por el actor se hace efectivo asíncronamente: `enableInterest` retorna antes de que la key lo tenga; por eso los actores de canal toleran un `ChannelReadable` en vuelo tras `disableInterest` (TcpConnectionSpec.scala:362-381).
 
-**Dependencias.** AC-IO-004.1 (el `SelectionHandler` y el pool `selectors`), AC-DSP-011 (pinned-dispatcher), AC-IO-003 (`TraceLogging`, `SelectorDispatcher`), AC-IO-002.4/.5/.7 y AC-IO-006.x/AC-IO-007 (consumen la costura).
+**Dependencias.** AC-IO-004.1 (el `SelectionHandler` y el pool `selectors`), AC-DSP-011 (pinned-dispatcher), AC-IO-003 (`TraceLogging`, `SelectorDispatcher`), AC-IO-002.4/.5/.7 y AC-IO-006.x/AC-IO-007 (consumen la costura); AC-DSP-018
 
 **Equivalente Rust propuesto.** `trait ChannelRegistry { fn register(&self, channel, initial_ops, channel_actor) }` + `ChannelRegistration { enable_interest, disable_interest, cancel_and_close }` como costura interna. Sobre ella, dos implementaciones: reactor sobre `mio::Poll` (un hilo por selector, con el mismo orden Writable-antes-de-Readable y limpieza de interés) o adaptador sobre tokio donde el "interés" se traduce a tareas de lectura/escritura (Q-IO-1 opción c). Se conserva: protocolo de mensajes interno, orden Writable->Readable, `cancelAndClose(andThen)` ejecutando `andThen` después de que el canal esté cerrado, y robustez ante `Readable` tardío. No se conserva: `OP_*` de NIO como API pública ni la semántica level-triggered de `select`.
 
@@ -1210,6 +1210,8 @@ Resumen (cierre documental 2026-10-31): 79 filas, todas `extracted` (las 15 `lis
 
 **Dependencias.** AC-IO-008.4 (cache), AC-IO-008.5, AC-CFG, Q-X-2
 
+**Cláusula retirada en 2.0.0 (W-01, Q-X-29)**: protocolo antiguo Dns.Resolve, Dns.Resolved y las sobrecargas antiguas de cached y resolve; evidencia actor/src/main/mima-filters/2.0.x.backwards.excludes/remove-deprecated-methods.excludes:44-51. No es una obligación de esta fila. La garantía la conserva: DnsProtocol.Resolve y DnsProtocol.Resolved, con Dns.cached y Dns.resolve (Dns.scala:57, 65).
+
 **Equivalente Rust propuesto.** `trait Dns { fn cached(&self,&Resolve)->Option<Resolved>; fn resolve(&self,&Resolve,&ActorSystem,&ActorRef)->Option<Resolved> }` y `DnsProvider` enum {InetAddress, Async}
 
 **Diferencias observables.** El selector de IPv6 por propiedad JVM no existe (Q-IO-4). La carga por nombre de provider usa el registro (Q-X-2).
@@ -1236,7 +1238,7 @@ Resumen (cierre documental 2026-10-31): 79 filas, todas `extracted` (las 15 `lis
 
 **Orden / concurrencia / ciclo de vida.** n/a
 
-**Dependencias.** AC-IO-008.1, AC-IO-009.5
+**Dependencias.** AC-UTIL-006.1; AC-UTIL-006.4; AC-RT-009.1; AC-IO-009.5; AC-IO-008.1
 
 **Equivalente Rust propuesto.** `enum RequestType { Ip{ipv4,ipv6}, Srv }`, `struct Ttl(Duration)` con constructores validados, `enum CachePolicy { Never, Forever, Ttl(Ttl) }`.
 
@@ -1297,6 +1299,8 @@ Resumen (cierre documental 2026-10-31): 79 filas, todas `extracted` (las 15 `lis
 
 **Dependencias.** AC-IO-008.2, AC-IO-008.5
 
+**Cláusula retirada en 2.0.0 (W-01, Q-X-29)**: cached(name); evidencia actor/src/main/mima-filters/2.0.x.backwards.excludes/remove-deprecated-methods.excludes:52. No es una obligación de esta fila. La garantía la conserva: cached(DnsProtocol.Resolve) (SimpleDnsCache.scala:47).
+
 **Equivalente Rust propuesto.** `SimpleDnsCache` con `ArcSwap<Cache>` o `Mutex<BTreeMap>`; reloj `trait Clock`.
 
 **Diferencias observables.** El reloj monotónico se abstrae para tests (como el override de clock() del spec).
@@ -1322,7 +1326,7 @@ Resumen (cierre documental 2026-10-31): 79 filas, todas `extracted` (las 15 `lis
 
 **Orden / concurrencia / ciclo de vida.** Los Resolve se reenvían sin transformar; el router consistent-hashing por nombre (ConsistentHashable) asegura que el mismo nombre va al mismo resolver (AC-IO-011).
 
-**Dependencias.** AC-IO-011 (deployments), AC-RT, AC-SCH
+**Dependencias.** AC-IO-008.3; AC-IO-008.4; AC-IO-011; AC-RT-004; AC-RT-009.1; AC-RT-016; AC-CFG-012.3; AC-CFG-014; AC-SCH-002
 
 **Equivalente Rust propuesto.** `DnsManager` con pool de resolvers y `Scheduler::schedule_with_fixed_delay`.
 
@@ -1617,7 +1621,7 @@ Resumen (cierre documental 2026-10-31): 79 filas, todas `extracted` (las 15 `lis
 
 **Orden / concurrencia / ciclo de vida.** El router consistent-hashing usa ConsistentHashable.consistentHashKey (= name) de Resolve.
 
-**Dependencias.** AC-DSP-011, AC-RT, AC-IO-008.5
+**Dependencias.** AC-DSP-011; AC-RT-016; AC-CFG-014; AC-IO-008.5
 
 **Equivalente Rust propuesto.** Entradas de config embebidas; `PinnedDispatcher` solo si Q-IO-1 conserva selectores dedicados.
 
@@ -1737,7 +1741,7 @@ Resumen (cierre documental 2026-10-31): 79 filas, todas `extracted` (las 15 `lis
 
 **Orden / concurrencia.** Igual que Scala: stash y timers sólo se usan dentro del actor; los timers se cancelan al reiniciar/parar.
 
-**Dependencias.** AC-JAPI-001, AC-MBX (Stash, deque), AC-TIM (Timers), AC-LOG (ActorLogging).
+**Dependencias.** AC-JAPI-001; AC-MBX-016; AC-MBX-018; AC-SCH-011; AC-EVT-018
 
 **Equivalente Rust propuesto.** Los traits `Stash`, `Timers` y el logging por contexto de Rust (AC-TIM/AC-STASH/AC-LOG). No hay herencia: la composición es opcional por capacidad. Efecto observable que se preserva: lo especificado por las filas Scala. No se necesita `UntypedAbstractActor` (en Rust un único `receive`).
 
@@ -2153,7 +2157,7 @@ Resumen (cierre documental 2026-10-31): 79 filas, todas `extracted` (las 15 `lis
 
 **Orden / concurrencia / ciclo de vida.** Los hooks y métodos corren en el hilo del actor con self/context fijados; los hooks de ciclo de vida siguen el de Actor.
 
-**Dependencias.** AC-CELL, AC-SUP, AC-SER-013 (Java serialization)
+**Dependencias.** AC-JAPI-009.1; AC-SER-013
 
 **Equivalente Rust propuesto.** Q-JAPI-3.
 
@@ -2255,7 +2259,7 @@ Resumen (cierre documental 2026-10-31): 79 filas, todas `extracted` (las 15 `lis
 
 **Orden / concurrencia.** Los offsets sirven a accesos atómicos (CAS/volatile) de ActorCell, RepointableActorRef, PromiseActorRef y CircuitBreaker (AC-CELL, AC-REF, AC-ASK, AC-CB); sin orden propio. El scheduler es llamado desde múltiples hilos (responsabilidad de la implementación).
 
-**Dependencias.** AC-SCH (Scheduler, implementación pluggable AC-SCH-010), AC-SER-002 (Serializer), AC-UTIL-020 (Unsafe y offsets), AC-CELL, AC-ASK, AC-CB, AC-UTIL-018.2.
+**Dependencias.** AC-SCH-010; AC-SER-002; AC-UTIL-020; AC-UTIL-018.2
 
 **Equivalente Rust propuesto.** (1) `trait Scheduler` implementable por el usuario (hace falta para `scheduler.implementation`, AC-SCH-010): un solo trait, sin clase "Abstract" Java ni sobrecarga Duration. (2) `JSerializer`: nada (el trait `Serializer` de Rust ya es el SPI único; `manifest.orNull` -> `Option<&TypeId>`). (3) Offsets Unsafe: no existen (atómicos de Rust: `AtomicPtr`, `ArcSwap`). (4) Anotaciones: `#[doc(hidden)]`, `pub(crate)`, `#[non_exhaustive]` y marcado de estabilidad en docs; `@DoNotInherit` -> traits selladas (`sealed` pattern). Se preserva el efecto observable de cada una: que un `Scheduler` de usuario se pueda conectar, y que las APIs internas no sean extensibles por el usuario.
 

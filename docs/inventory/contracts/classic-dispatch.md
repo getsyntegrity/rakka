@@ -424,7 +424,7 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko`, 9a54d129). Las citas `path:line` d
 - **Fuente**: `actor/src/main/scala/org/apache/pekko/dispatch/Mailbox.scala:118-123,388-393`.
 - **Condiciones**: el test acepta -1.
 - **Orden**: n/a.
-- **Dependencias**: AC-RT-008.
+- **Dependencias**: -
 - **Equivalente Rust**: `fn number_of_messages(&self) -> usize` aproximado.
 - **Aserciones**: A1 `numberOfMessages` es -1 o exacto, y `hasMessages == (expected != 0)` — `MailboxConfigSpec.scala:99-105`. A2 (Q-RT-4) vista interna de sólo lectura (`is_scheduled`, `has_messages`, `number_of_messages`, `is_suspended`, `current_message`) para SmallestMailbox y los resizers — `SmallestMailbox.scala:104-152`, `RepointableActorRef.scala:309-317`; *no afirmada por spec*.
 - **Oráculo**: no aplica.
@@ -448,7 +448,7 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko`, 9a54d129). Las citas `path:line` d
 
 **Orden / concurrencia.** `cleanUp` se llama tras cambiar el mailbox por el deadLetterMailbox (AC-MBX-003), por eso el bucle sin límite termina; los eventos se emiten en orden FIFO.
 
-**Dependencias.** AC-MBX-003, AC-MBX-014, AC-EVT-011 (loggers), Logging.StandardOutLogger (unidad EVT; frontera: este bloque define sólo el drenado).
+**Dependencias.** AC-MBX-014; AC-EVT-020; AC-EVT-011; AC-EVT-012; AC-EVT-017; AC-MBX-003
 
 **Equivalente Rust propuesto.** Un `LoggerMailbox` (cola no acotada con `clean_up` que filtra por nivel y escribe a un `StandardOutLogger`); si los loggers no son actores con mailbox (Q-X-7) el efecto observable (los eventos pendientes se emiten al apagar, filtrados por nivel) se implementa como vaciado final del canal de log.
 
@@ -560,6 +560,7 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko`, 9a54d129). Las citas `path:line` d
 - **Condiciones**: textos exactos en TSV.
 - **Orden**: caché `ConcurrentHashMap` con `putIfAbsent`; un alias se guarda también bajo el id real (`:173-175`).
 - **Dependencias**: AC-CFG-001, AC-DSP-010.
+- **Cláusula retirada en 2.0.0 (W-01, Q-X-29)**: error propio del type "BalancingDispatcher"; evidencia actor/src/main/scala/org/apache/pekko/dispatch/Dispatchers.scala:268-284. No es una obligación de esta fila. La garantía la conserva la rama FQCN: el texto "BalancingDispatcher" cae ahora en ella y falla con ConfigurationException("Cannot instantiate MessageDispatcherConfigurator type [...]").
 - **Equivalente Rust**: `Dispatchers` con `lookup(id) -> Result<Arc<dyn MessageDispatcher>, ConfigurationError>`, `has_dispatcher`, `register_configurator`.
 - **Aserciones**: A1 propiedades definidas `throughput==17` — `DispatchersSpec.scala:155-158`; A2 id — `:160-163`; A3 config faltante => ConfigurationException — `:165-169`; A4 un solo default y `system.dispatcher` es el mismo — `:171-175`; A5 type inexistente => ConfigurationException — `:177-185`; A6 tipos correctos Pinned/Dispatcher — `:187-190`; A7 lookup idempotente — `:192-196`; A8 alias devuelve la misma instancia — `:198-202`; A9 alias faltante => ConfigurationException — `:204-208`; A10 bucle de alias => ConfigurationException — `ActorSystemDispatcherSpec.scala:170-174`.
 - **Oráculo**: no aplica.
@@ -625,7 +626,7 @@ Fuente: Apache Pekko 1.7.1 (`upstream/pekko`, 9a54d129). Las citas `path:line` d
 - **Fuente**: `actor/src/main/scala/org/apache/pekko/actor/ActorRefProvider.scala:691-764`.
 - **Condiciones**: textos en TSV.
 - **Orden**: verificación en la creación, antes de arrancar.
-- **Dependencias**: AC-CFG-012, AC-DSP-004, AC-MBX-013.
+- **Dependencias**: AC-CFG-012.1; AC-CFG-012.2; AC-CFG-012.3, AC-DSP-004, AC-MBX-013; AC-REF-007.2
 - **Equivalente Rust**: resolución en `ActorRefProvider::actor_of`.
 - **Aserciones**: A1 dispatcher de deployment — `DispatchersSpec.scala:266-268`; A2 deployment pisa Props — `:270-273`; A3 pool-dispatcher del router (nombre de hilo `DispatchersSpec-pekko.actor.deployment./pool1.pool-dispatcher-N`) — `:275-284`; A4 `balancing-pool` con `pool-dispatcher.mailbox = myapp.mymailbox` (`OneShotMailboxType`, que sólo puede crearse una vez): una sola petición produce DOS respuestas con hilo `DispatchersSpec-BalancingPool-/balanced-N`, porque el `DoublingMailbox` duplica cada encolado: prueba que la cola compartida del BalancingPool se crea una vez a partir del mailbox configurado — `:286-295`; A5 dispatcher inexistente => ConfigurationException (actor, cabeza del router, routees) — `ActorConfigurationVerificationSpec.scala:95-110`; A6 router (RoundRobin/Broadcast/Random/SmallestMailbox/ScatterGather) con BalancingDispatcher => ConfigurationException y el actor sin router con el mismo dispatcher NO falla — `:58-88`; A7 pool con dispatcher no balanceador y router no falla — `:91-93`.
 - **Oráculo**: no aplica.
@@ -1360,6 +1361,7 @@ Fila descompuesta: la validación de configuración es AC-SCH-008.1, el redondeo
 - **Contrato observable / Fuente / Condiciones**: ver TSV; `actor/src/main/scala/org/apache/pekko/actor/Timers.scala:31-382` (API pública), `actor/src/main/scala/org/apache/pekko/actor/dungeon/TimerSchedulerImpl.scala:28-161`. Detalles verificados: `startTimer` cancela el timer previo con la misma clave y crea uno con generación `++timerGen` (por instancia de `TimerSchedulerImpl`); modos `FixedRate(initialDelay)`, `FixedDelay(initialDelay)` y `Single`; `startTimerAtFixedRate(key, msg, interval)` usa `initialDelay = interval`; `startPeriodicTimer` = `startTimerAtFixedRate`; el mensaje que viaja es un `InfluenceReceiveTimeoutTimerMsg`/`NotInfluenceReceiveTimeoutTimerMsg(key, generation, owner)` (AC-SCH-012); `cancel(key)` y `cancelAll()` cancelan la tarea del scheduler y borran la entrada (los ya encolados se descartan por clave/generación).
 - **Orden**: la intercepción ocurre en `aroundReceive` antes del receive y del stash; `aroundPreRestart` y `aroundPostStop` llaman `cancelAll()` ANTES de `preRestart`/`postStop` (por eso `isTimerActive` es false dentro de ellos).
 - **Dependencias**: AC-SCH-001.
+- **Cláusula retirada en 2.0.0 (W-01, Q-X-29)**: startPeriodicTimer; evidencia actor/src/main/mima-filters/2.0.x.backwards.excludes/remove-deprecated-methods.excludes:34. No es una obligación de esta fila. La garantía la conserva: startTimerWithFixedDelay y startTimerAtFixedRate.
 - **Equivalente Rust**: `TimerScheduler` en el contexto con mapa clave -> (generación, tarea).
 - **Aserciones**: las pruebas viven en `AbstractTimerSpec` (`TimerSpec.scala:189-317`) y se ejecutan DOS veces: con `Timers` (`TimerSpec`, `:169-177`) y con los timers de `FSM` (`FsmTimerSpec`, `:179-187`, ver AC-FSM). A1 `:200-209` timer único: `Tock(1)` y nada más en 100 ms; tras `End`, `GotPostStop(false)`. A2 `:211-222` repetido: tres `Tock(1)` dentro de 4 intervalos - 100 ms. A3 `:224-237` reemplazo: con el actor bloqueado en `SlowThenBump`, el `Tick(1)` ya encolado se descarta al arrancar el timer nuevo y el siguiente mensaje es `Tock(2)`. A4 `:239-248` `cancel`: ninguna entrega en 1 intervalo + 100 ms. A5 `:250-258` reinicio: `GotPreRestart(false)`. A6 `:260-278` (alt 1): `Tick` de la instancia anterior encolado antes del reinicio se descarta; tras el reinicio no llega nada en medio intervalo y luego `Tock(2)` (el contador de arranque de la instancia nueva). A7 `:280-299` (alt 2): tras `Bump` y reinicio el estado vuelve a empezar (`Tock(1)`), descartando el `Tick(2)` viejo. A8 `:301-306` detención: `GotPostStop(false)`. A9 `isTimerActive` tras entregar un timer único, `startPeriodicTimer` como alias y los `Debug` literales de descarte: *no afirmada por spec* (derivadas de `TimerSchedulerImpl.scala:136-162`); caracterización propuesta.
 - **Oráculo**: no aplica.

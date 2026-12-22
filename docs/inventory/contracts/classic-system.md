@@ -957,7 +957,7 @@ Convención de `impl`/`validation`: todas las filas del grupo están `pending` (
 
 **Orden / concurrencia / ciclo de vida.** n/a
 
-**Dependencias.** Filas: AC-PATH-007 ; AC-REF-012. Externas: Typesafe Config / Scala stdlib / JVM según la fila (ver Fuente).
+**Dependencias.** Filas: AC-PATH-007; AC-PATH-006; AC-REF-015; AC-REF-016; AC-REF-019. Externas: Typesafe Config / Scala stdlib / JVM según la fila (ver Fuente).
 
 **Equivalente Rust propuesto.** `provider.resolve_actor_ref(path) -> ActorRef`
 
@@ -1956,6 +1956,8 @@ Convención de `impl`/`validation`: todas las filas del grupo están `pending` (
 **Orden / concurrencia / ciclo de vida.** El mensaje que provoca el fallo se saca de la cola para que expectNoMessage posteriores no lo vean (testkit/src/main/scala/org/apache/pekko/testkit/TestKit.scala:757).
 
 **Dependencias.** Filas: AC-TK-004. Externas: Typesafe Config / Scala stdlib / JVM según la fila (ver Fuente).
+
+**Cláusula retirada en 2.0.0 (W-01, Q-X-29)**: expectNoMsg; evidencia testkit/src/main/mima-filters/2.0.x.backwards.excludes/remove-deprecated-methods.excludes:22-23. No es una obligación de esta fila. La garantía la conserva: expectNoMessage (TestKit.scala:724, 733).
 
 **Equivalente Rust propuesto.** `expect_no_message()` y `expect_no_message_for(dur)`
 
