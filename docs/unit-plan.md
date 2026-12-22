@@ -105,8 +105,8 @@ Orden **derivado** de las dependencias declaradas en las tablas de cada ola (esa
 | 58 | P46 | 6 | P20, P22, P28, P29, P33, P34, P39, P40, P77 |
 | 59 | P45 | 6 | P11, P23, P27, P34, P39, P44, P46 |
 | 60 | P47 | 6 | P32, P34, P40, P42, P43, P46 |
-| 61 | P48 | 7 | P22 |
-| 62 | P49 | 7 | P23, P26, P30, P48 |
+| 61 | P48 | 7 | P22, P28 |
+| 62 | P49 | 7 | P23, P26, P29, P30, P48 |
 | 63 | P53 | 7 | P24, P27, P49 |
 | 64 | P50 | 7 | P30, P39, P49, P53 |
 | 65 | P52 | 7 | P34, P49, P50, P53 |
@@ -114,7 +114,7 @@ Orden **derivado** de las dependencias declaradas en las tablas de cada ola (esa
 | 67 | P54 | 8 | P49, P51, P53 |
 | 68 | P55 | 8 | P21, P49, P52, P53, P54 |
 | 69 | P56 | 8 | P30, P41, P50, P54 |
-| 70 | P57 | 8 | P54, P55, P56 |
+| 70 | P57 | 8 | P36, P54, P55, P56 |
 | 71 | P58 | 8 | P53, P54, P56 |
 | 72 | P59 | 8 | P58 |
 | 73 | P60 | 8 | P56, P59 |
@@ -967,7 +967,7 @@ Orden **derivado** de las dependencias declaradas en las tablas de cada ola (esa
 - **Resultado verificable:** Interceptores, timers y stash tipados.
 - **Filas (21; impl: pending 21):** asignacion explicita en `docs/unit-rows.tsv`: AT-BEH-013, AT-BEH-014, AT-BEH-015, AT-BEH-016, AT-BEH-020, AT-BEH-021, AT-SIG-008, AT-TMR-001, AT-TMR-002, AT-TMR-003, AT-TMR-004, AT-TMR-005, AT-TMR-006, AT-TMR-007.1, AT-TMR-007.2, AT-TMR-008, AT-STASH-001, AT-STASH-002, AT-STASH-003, AT-STASH-004, AT-STASH-005.
 - **Exclusiones/costuras:** ninguna.
-- **Decisiones:** 10 distintas en sus filas; respondidas: Q-X-3, Q-X-5, Q-X-6; propuestas sin respuesta: 7 (ver detalle). Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P53). <!-- generated:unit-decisions -->
+- **Decisiones:** 11 distintas en sus filas; respondidas: Q-X-29, Q-X-3, Q-X-5, Q-X-6; propuestas sin respuesta: 7 (ver detalle). Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P53). <!-- generated:unit-decisions -->
 - **Dependencias:** P24, P27, P49.
 - **Archivos previstos:** `crates/rakka-actor-typed/src/{intercept,timers,stash}.rs` (nuevos; nombres orientativos).
 - **Tests/oraculo:** InterceptSpec, TimerSpec, StashSpec.
@@ -1133,7 +1133,7 @@ Resultado de la ejecucion al redactar: 783 filas del mapa, 783 cubiertas, 0 sin 
 
 <!-- BEGIN GENERATED SEAMS -->
 
-Despues de ordenar las unidades (bloque de orden de ejecucion), 151 aristas `depends_on` fila->fila apuntan a una unidad posterior. Ninguna crea un ciclo entre unidades (el grafo de unidades es aciclico, verificado). Cada par se resuelve segun `docs/cycles.md` (causa: referencia documental/consumidor, dependencia de validacion o interfaz temporal). Bloque **generado** por `tools/package/unit_plan.py` desde `depends_on` de los TSV del inventario y `docs/unit-rows.tsv`; pares unidad->unidad con hasta 3 ejemplos:
+Despues de ordenar las unidades (bloque de orden de ejecucion), 156 aristas `depends_on` fila->fila apuntan a una unidad posterior. Ninguna crea un ciclo entre unidades (el grafo de unidades es aciclico, verificado). Cada par se resuelve segun `docs/cycles.md` (causa: referencia documental/consumidor, dependencia de validacion o interfaz temporal). Bloque **generado** por `tools/package/unit_plan.py` desde `depends_on` de los TSV del inventario y `docs/unit-rows.tsv`; pares unidad->unidad con hasta 3 ejemplos:
 
 | Unidad | Necesita (posterior) | n | Ejemplos |
 |---|---|---|---|
@@ -1203,10 +1203,11 @@ Despues de ordenar las unidades (bloque de orden de ejecucion), 151 aristas `dep
 | P48 | P55 | 1 | AT-BEH-007>AT-SUP-001 |
 | P48 | P56 | 2 | AT-REF-001>AT-SER-001, AT-REF-001>AT-SER-003 |
 | P49 | P53 | 1 | AT-CTX-018>AT-STASH-005 |
-| P49 | P50 | 6 | AT-ADP-003>AT-DSP-003, AT-ADP-010>AT-CS-001, AT-ADP-010>AT-SYS-003 |
-| P49 | P52 | 2 | AT-ADP-006.2>AT-BEH-003, AT-ADP-006.2>AT-EVT-003 |
+| P49 | P50 | 9 | AT-ADP-003>AT-DSP-002, AT-ADP-003>AT-DSP-003, AT-ADP-004>AT-SYS-009 |
+| P49 | P52 | 3 | AT-ADP-003>AT-DSP-004, AT-ADP-006.2>AT-BEH-003, AT-ADP-006.2>AT-EVT-003 |
 | P49 | P54 | 4 | AT-ADP-006.1>AT-CTX-008, AT-ADP-006.1>AT-CTX-011, AT-ADP-006.1>AT-CTX-014 |
 | P49 | P55 | 4 | AT-ADP-006.2>AT-BEH-024, AT-ADP-006.3>AT-SUP-005, AT-ADP-006.4>AT-SUP-001 |
+| P53 | P50 | 1 | AT-TMR-001>AT-SYS-009 |
 | P53 | P52 | 2 | AT-STASH-005>AT-EVT-002, AT-STASH-005>AT-EVT-003 |
 | P53 | P54 | 1 | AT-TMR-007.2>AT-CTX-008 |
 | P50 | P52 | 2 | AT-SYS-007.3>AT-LOG-001, AT-SYS-010>AT-EVT-002 |

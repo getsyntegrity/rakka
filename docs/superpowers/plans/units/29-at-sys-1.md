@@ -8,12 +8,22 @@ Entra: las filas listadas en la tabla de trazabilidad (inventario `docs/inventor
 
 ## Prerrequisitos
 
+- Spec 03 `AC-CFG-1` (`03-ac-cfg-1.md`), por las filas AC-CFG-001, AC-CFG-002, AC-CFG-015, AC-CFG-016.
+- Spec 11 `AC-SYS-1` (`11-ac-sys-1.md`), por las filas AC-SYS-002, AC-SYS-004, AC-SYS-005, AC-SYS-009, AC-SYS-010, AC-SYS-012, AC-SYS-013, AC-SYS-014, AC-SYS-018, AC-SYS-022.
+- Spec 14 `AC-EXT-1` (`14-ac-ext-1.md`), por las filas AC-EXT-001.1, AC-EXT-001.2, AC-EXT-003.
 - Spec 33 `AT-ADP-1` (`33-at-adp-1.md`), por las filas AT-ADP-006.1, AT-ADP-006.2, AT-ADP-006.3, AT-ADP-006.4. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 25 `AT-REF-1` (`25-at-ref-1.md`), por las filas AT-REF-001.
 - Spec 31 `AT-STASH-1` (`31-at-stash-1.md`), por las filas AT-STASH-001. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
 - Spec 43 `AT-CS-1` (`43-at-cs-1.md`), por las filas AT-CS-001. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
+- Spec 06 `AC-DSP-1` (`06-ac-dsp-1.md`), por las filas AC-DSP-005, AC-DSP-017.1.
+- Spec 18 `AC-CS-1` (`18-ac-cs-1.md`), por las filas AC-CS-006.2, AC-CS-009.
 - Spec 35 `AT-LOG-1` (`35-at-log-1.md`), por las filas AT-LOG-001. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
+- Spec 01 `AC-PATH-1` (`01-ac-path-1.md`), por las filas AC-PATH-015.
+- Spec 07 `AC-SCH-1` (`07-ac-sch-1.md`), por las filas AC-SCH-001, AC-SCH-002, AC-SCH-003, AC-SCH-007, AC-SCH-008.2.
+- Spec 04 `AC-REF-1` (`04-ac-ref-1.md`), por las filas AC-REF-016, AC-REF-025.
+- Spec 08 `AC-EVT-1` (`08-ac-evt-1.md`), por las filas AC-EVT-008.
 - Spec 34 `AT-EVT-1` (`34-at-evt-1.md`), por las filas AT-EVT-002. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
+- Spec 02 `AC-UTIL-1` (`02-ac-util-1.md`), por las filas AC-UTIL-002.5.
 
 Decisiones:
 

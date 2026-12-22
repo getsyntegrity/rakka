@@ -8,7 +8,8 @@ Entra: las filas listadas en la tabla de trazabilidad (inventario `docs/inventor
 
 ## Prerrequisitos
 
-- Ninguno entre specs de este plan.
+- Spec 18 `AC-CS-1` (`18-ac-cs-1.md`), por las filas AC-CS-001.1, AC-CS-001.2, AC-CS-002, AC-CS-003.1, AC-CS-003.2, AC-CS-004.1, AC-CS-004.2, AC-CS-004.3, AC-CS-005, AC-CS-006.1, AC-CS-006.2, AC-CS-007.1, AC-CS-007.2, AC-CS-008, AC-CS-009.
+- Spec 29 `AT-SYS-1` (`29-at-sys-1.md`), por las filas AT-SYS-003, AT-SYS-004, AT-SYS-005.
 
 Decisiones:
 

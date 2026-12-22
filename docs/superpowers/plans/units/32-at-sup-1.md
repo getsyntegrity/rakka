@@ -8,10 +8,12 @@ Entra: las filas listadas en la tabla de trazabilidad (inventario `docs/inventor
 
 ## Prerrequisitos
 
+- Spec 10 `AC-CELL-1` (`10-ac-cell-1.md`), por las filas AC-CELL-010, AC-CELL-031.
+- Spec 12 `AC-SUP-1` (`12-ac-sup-1.md`), por las filas AC-SUP-002, AC-SUP-004, AC-SUP-013, AC-SUP-017.
 - Spec 24 `AT-SIG-1` (`24-at-sig-1.md`), por las filas AT-SIG-001, AT-SIG-002, AT-SIG-005, AT-SIG-006, AT-SIG-007.
 - Spec 23 `AT-BEH-1` (`23-at-beh-1.md`), por las filas AT-BEH-004, AT-BEH-007, AT-BEH-010, AT-BEH-011, AT-BEH-013, AT-BEH-015, AT-BEH-024.
+- Spec 28 `AT-CTX-1` (`28-at-ctx-1.md`), por las filas AT-CTX-004, AT-CTX-005, AT-CTX-006, AT-CTX-007, AT-CTX-009.
 - Spec 30 `AT-TMR-1` (`30-at-tmr-1.md`), por las filas AT-TMR-001, AT-TMR-006.
-- Spec 28 `AT-CTX-1` (`28-at-ctx-1.md`), por las filas AT-CTX-005, AT-CTX-006.
 - Spec 29 `AT-SYS-1` (`29-at-sys-1.md`), por las filas AT-SYS-006, AT-SYS-008.
 - Spec 31 `AT-STASH-1` (`31-at-stash-1.md`), por las filas AT-STASH-001, AT-STASH-006.
 - Spec 34 `AT-EVT-1` (`34-at-evt-1.md`), por las filas AT-EVT-004. **(dependencia hacia adelante: aplicar la regla de costura de `units/README.md`)**
