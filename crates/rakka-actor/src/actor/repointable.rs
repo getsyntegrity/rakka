@@ -485,6 +485,11 @@ impl InternalActorRef for RepointableActorRef {
             Underlying::Started(cell) => cell.is_terminated(),
         }
     }
+
+    /// Takes the lock, which is never held across a hand-over, and does not wait for `handed_over`.
+    fn is_terminated_without_waiting(&self) -> bool {
+        matches!(&*self.lock(), Underlying::Started(cell) if cell.is_terminated())
+    }
 }
 
 /// What `replaceWith` hands to the real cell next.

@@ -35,6 +35,10 @@ pub(crate) trait InternalActorRef: Send + Sync {
     fn stop(&self);
     /// `isTerminated` (internal API in Pekko): the mailbox is closed.
     fn is_terminated(&self) -> bool;
+    /// [`is_terminated`](Self::is_terminated) without waiting for a hand-over: while one runs the answer is false.
+    fn is_terminated_without_waiting(&self) -> bool {
+        self.is_terminated()
+    }
     /// For `deadLetters`, the stream it publishes into; `None` for every other reference. It counts as terminated but
     /// never answers a `Watch` for itself, so the event stream cannot learn of its death and keeps it subscribed.
     fn dead_letters_stream(&self) -> Option<&EventStream> {

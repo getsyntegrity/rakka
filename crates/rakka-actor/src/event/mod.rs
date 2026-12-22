@@ -231,7 +231,10 @@ impl EventStream {
         let targets: Vec<ActorRef> = {
             let mut subs = self.subscribers.lock().unwrap();
             // dead subscribers are dropped (Pekko unsubscribes terminated subscribers), but not `deadLetters`
-            subs.retain(|(_, s)| !s.is_terminated() || s.0.dead_letters_stream().is_some());
+            // never waits for a hand-over: it can publish, and would then wait for this lock
+            subs.retain(|(_, s)| {
+                !s.0.is_terminated_without_waiting() || s.0.dead_letters_stream().is_some()
+            });
             let mut targets: Vec<ActorRef> = Vec::new();
             for (_, s) in subs.iter().filter(|(c, _)| channels.contains(c)) {
                 // the `deadLetters` of this stream would publish a dead letter here again, without end (Q-REF-12)
