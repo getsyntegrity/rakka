@@ -2474,7 +2474,7 @@ Desviación deliberada de la correspondencia: ningún elemento interno cambia de
 
 **Orden / concurrencia / ciclo de vida.** n/a.
 
-**Dependencias.** AC-DSP (BalancingDispatcher).
+**Dependencias.** Ninguna. Consumidor: BalancingDispatcher.
 
 **Equivalente Rust propuesto y diferencias observables.** Función que compara por id/dirección; el orden concreto no es observable salvo consistencia (Q-UTIL-10).
 

@@ -772,10 +772,10 @@ Orden **derivado** de las dependencias declaradas en las tablas de cada ola (esa
 |---|---|---|---|
 | P38 | CS-NUCLEO | 13 | P08, P26, P27, P30 |
 | P39 | TERMINACION | 10 | P08, P25, P38 |
-| P40 | SER-NUCLEO | 18 | P04, P08, P09, P42, P74 |
-| P41 | SER-SISTEMA | 8 | P26, P29, P30, P40 |
-| P42 | IO-TCP | 16 | P04, P08, P16, P26, P30 |
-| P43 | IO-UDP-DNS | 19 | P08, P42 |
+| P40 | SER-NUCLEO | 18 | P04, P08, P09, P34, P42, P74 |
+| P41 | SER-SISTEMA | 8 | P26, P28, P29, P30, P40 |
+| P42 | IO-TCP | 16 | P04, P08, P16, P26, P30, P35 |
+| P43 | IO-UDP-DNS | 19 | P08, P37, P42 |
 
 ### P38 CS-NUCLEO
 
@@ -805,7 +805,7 @@ Orden **derivado** de las dependencias declaradas en las tablas de cada ola (esa
 - **Filas (18; impl: pending 18):** asignacion explicita en `docs/unit-rows.tsv`: AC-SER-001.1, AC-SER-001.2, AC-SER-001.3, AC-SER-002, AC-SER-003.1, AC-SER-003.2, AC-SER-003.3, AC-SER-003.4, AC-SER-003.5, AC-SER-004.1, AC-SER-004.2, AC-SER-005, AC-SER-006, AC-SER-009, AC-SER-010, AC-SER-011, AC-SER-012, AC-SER-013.
 - **Exclusiones/costuras:** Q-SER-1 (bloqueante): sin respuesta solo SER-002/003.1/003.4/010 pueden avanzar.
 - **Decisiones:** 14 distintas en sus filas; respondidas: 8 (ver detalle); propuestas sin respuesta: Q-SER-2, Q-SER-3, Q-SER-5, Q-SER-6, Q-SER-7, Q-SER-8. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P40). <!-- generated:unit-decisions -->
-- **Dependencias:** P04, P08, P09, P42, P74.
+- **Dependencias:** P04, P08, P09, P34, P42, P74.
 - **Archivos previstos:** `crates/rakka-actor/src/serialization/*.rs` (nuevos; nombres orientativos).
 - **Tests/oraculo:** SerializeSpec 1:1.
 - **Cierre:** aserciones A# de las filas verdes con evidencia RED->GREEN, cobertura >= 90 %, `impl`/`validation` actualizados solo donde no queda decision abierta ni costura sin reemplazar.
@@ -816,7 +816,7 @@ Orden **derivado** de las dependencias declaradas en las tablas de cada ola (esa
 - **Filas (8; impl: pending 8):** asignacion explicita en `docs/unit-rows.tsv`: AC-SER-007.1, AC-SER-007.2, AC-SER-008.1, AC-SER-008.2, AC-SER-014, AC-REF-023, AC-CELL-028, AC-CELL-029.
 - **Exclusiones/costuras:** Resuelve R3 (SER-001.3 + SER-007.2 + SYS-018).
 - **Decisiones:** 7 distintas en sus filas; respondidas: Q-PATH-7, Q-X-4; propuestas sin respuesta: Q-CELL-5, Q-REF-3, Q-SER-3, Q-SER-4, Q-SER-6. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P41). <!-- generated:unit-decisions -->
-- **Dependencias:** P26, P29, P30, P40.
+- **Dependencias:** P26, P28, P29, P30, P40.
 - **Archivos previstos:** `crates/rakka-actor/src/serialization/ext.rs` (nuevos; nombres orientativos).
 - **Tests/oraculo:** SerializationSetupSpec.
 - **Cierre:** aserciones A# de las filas verdes con evidencia RED->GREEN, cobertura >= 90 %, `impl`/`validation` actualizados solo donde no queda decision abierta ni costura sin reemplazar.
@@ -827,7 +827,7 @@ Orden **derivado** de las dependencias declaradas en las tablas de cada ola (esa
 - **Filas (16; impl: pending 16):** asignacion explicita en `docs/unit-rows.tsv`: AC-IO-001, AC-IO-002.1, AC-IO-002.2, AC-IO-002.3, AC-IO-002.4, AC-IO-002.5, AC-IO-002.6, AC-IO-002.7, AC-IO-003, AC-IO-004.1, AC-IO-004.2, AC-IO-004.3, AC-IO-004.4, AC-IO-010, AC-IO-012, AC-IO-013.
 - **Exclusiones/costuras:** ninguna.
 - **Decisiones:** 8 distintas en sus filas; respondidas: Q-X-1, Q-X-3, Q-X-5; propuestas sin respuesta: Q-IO-1, Q-IO-2, Q-IO-3, Q-IO-4, Q-UTIL-31. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P42). <!-- generated:unit-decisions -->
-- **Dependencias:** P04, P08, P16, P26, P30.
+- **Dependencias:** P04, P08, P16, P26, P30, P35.
 - **Archivos previstos:** `crates/rakka-actor/src/io/tcp/*.rs` (nuevos; nombres orientativos).
 - **Tests/oraculo:** TcpIntegrationSpec.
 - **Cierre:** aserciones A# de las filas verdes con evidencia RED->GREEN, cobertura >= 90 %, `impl`/`validation` actualizados solo donde no queda decision abierta ni costura sin reemplazar.
@@ -838,7 +838,7 @@ Orden **derivado** de las dependencias declaradas en las tablas de cada ola (esa
 - **Filas (19; impl: pending 19):** asignacion explicita en `docs/unit-rows.tsv`: AC-IO-005, AC-IO-006.1, AC-IO-006.2, AC-IO-006.3, AC-IO-007, AC-IO-008.1, AC-IO-008.2, AC-IO-008.3, AC-IO-008.4, AC-IO-008.5, AC-IO-009.1, AC-IO-009.2, AC-IO-009.3, AC-IO-009.4, AC-IO-009.5, AC-IO-009.6, AC-IO-009.7, AC-IO-009.8, AC-IO-011.
 - **Exclusiones/costuras:** ninguna.
 - **Decisiones:** 8 distintas en sus filas; respondidas: Q-IO-7, Q-X-1, Q-X-2; propuestas sin respuesta: Q-IO-1, Q-IO-3, Q-IO-4, Q-IO-5, Q-IO-6. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P43). <!-- generated:unit-decisions -->
-- **Dependencias:** P08, P42.
+- **Dependencias:** P08, P37, P42.
 - **Archivos previstos:** `crates/rakka-actor/src/io/{udp,dns}/*.rs` (nuevos; nombres orientativos).
 - **Tests/oraculo:** UdpIntegrationSpec, AsyncDnsResolverSpec.
 - **Cierre:** aserciones A# de las filas verdes con evidencia RED->GREEN, cobertura >= 90 %, `impl`/`validation` actualizados solo donde no queda decision abierta ni costura sin reemplazar.
@@ -849,7 +849,7 @@ Orden **derivado** de las dependencias declaradas en las tablas de cada ola (esa
 |---|---|---|---|
 | P44 | TK-DISPATCHER-REF | 5 | P15, P22, P26, P28 |
 | P45 | TK-API | 22 | P11, P23, P27, P34, P39, P44, P46 |
-| P46 | JAPI-ACTORES | 16 | P20, P22, P28, P29, P33, P39, P40, P77 |
+| P46 | JAPI-ACTORES | 16 | P20, P22, P28, P29, P33, P34, P39, P40, P77 |
 | P47 | JAPI-EXTRA | 7 | P32, P34, P40, P42, P43, P46 |
 
 ### P44 TK-DISPATCHER-REF
@@ -880,7 +880,7 @@ Orden **derivado** de las dependencias declaradas en las tablas de cada ola (esa
 - **Filas (16; impl: pending 16):** asignacion explicita en `docs/unit-rows.tsv`: AC-JAPI-001, AC-JAPI-002, AC-JAPI-003, AC-JAPI-004.1, AC-JAPI-004.2, AC-JAPI-004.3, AC-JAPI-004.4, AC-JAPI-005.1, AC-JAPI-005.2, AC-JAPI-005.3, AC-JAPI-005.4, AC-JAPI-013, AC-JAPI-006, AC-JAPI-008, AC-JAPI-011, AC-JAPI-012.
 - **Exclusiones/costuras:** Q-JAPI-1..4 deciden si se porta. (2026-11-01) Declara P77 (AC-JAPI-001/008 consumen 018.1/018.2): antes la cubria P05 por cierre transitivo.
 - **Decisiones:** 7 distintas en sus filas; respondidas: Q-SUP-1, Q-SUP-21, Q-X-5; propuestas sin respuesta: Q-JAPI-1, Q-JAPI-2, Q-JAPI-4, Q-SUP-19. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P46). <!-- generated:unit-decisions -->
-- **Dependencias:** P20, P22, P28, P29, P33, P39, P40, P77.
+- **Dependencias:** P20, P22, P28, P29, P33, P34, P39, P40, P77.
 - **Archivos previstos:** `crates/rakka-actor/src/japi/*.rs` (nuevos; nombres orientativos).
 - **Tests/oraculo:** specs Java de Pekko.
 - **Cierre:** aserciones A# de las filas verdes con evidencia RED->GREEN, cobertura >= 90 %, `impl`/`validation` actualizados solo donde no queda decision abierta ni costura sin reemplazar.

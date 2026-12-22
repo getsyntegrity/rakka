@@ -654,6 +654,7 @@ Fuente de verdad: Apache Pekko 1.7.1 (`upstream/pekko`, 9a54d129). Rutas de test
 - **Condiciones**: Debug de timers: "setting [repeating ]timer '<name>'/<d>: <msg>" y "canceling timer '<name>'" si debugEvent (F:616-617,631-632).
 - **Orden / concurrencia / ciclo de vida**: La cancelacion y la generacion garantizan "at most once tras cancelar"; los timers son de la FSM (owner).
 - **Dependencias**: AC-SCH-011 ; AC-FSM-003
+- **Cláusula retirada en 2.0.0 (W-01, Q-X-29)**: setTimer; evidencia actor/src/main/mima-filters/2.0.x.backwards.excludes/remove-deprecated-methods.excludes:26. No es una obligación de esta fila. La garantía la conserva: startSingleTimer, startTimerWithFixedDelay y startTimerAtFixedRate.
 - **Equivalente Rust propuesto**: `start_single_timer(name, msg, delay)` etc. sobre scheduler; `HashMap<String, TimerHandle>` con generacion **Diferencias observables**: ninguna prevista.
 - **Aserciones**:
   - A0: Modos: `startSingleTimer` = SingleMode; `startTimerWithFixedDelay` = FixedDelayMode (`scheduleWithFixedDelay(t, t)`); `startTimerAtFixedRate` = FixedRateMode (`scheduleAtFixedRate(t, t)`); `setTimer(.., repeat)` = FixedRateMode si repeat, si no SingleMode; el primer disparo ocurre tras `timeout` y los repetitivos cada `timeout` - derivada de FSM.scala:104-149,553-613; *no afirmada por spec* en la distincion delay/rate (el spec usa `startTimerWithFixedDelay` en FSMTimingSpec:208 y `startSingleTimer`).
