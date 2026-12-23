@@ -15,8 +15,9 @@ use rakka_actor::actor::ActorRef;
 use rakka_actor::actor::failure::Failure;
 use rakka_actor::actor::props::{Actor, ActorContext, AnyMessage, Handled, Props};
 use rakka_actor::actor::system::ActorSystem;
+use rakka_actor::config::Config;
 use rakka_actor::dispatch::message_queue::{Envelope, MailboxType, MessageQueue};
-use rakka_actor::event::{Channel, Dropped};
+use rakka_actor::event::{Channel, DeadLetter, Dropped};
 
 /// Holds the creation of the queue until `created` is released, so the messages are queued on the unstarted reference, and
 /// holds the hand-over of "m1" until `handed_over` is released. The hand-over of "m2" publishes a `Dropped`.
@@ -73,7 +74,7 @@ fn publish(system: &ActorSystem, reason: &str) {
     });
 }
 
-/// Reports the "m2" it receives and the reason of every `Dropped`.
+/// Reports the text messages it receives, the reason of every `Dropped` and the text of every `DeadLetter`.
 struct Reporter(Sender<String>);
 
 impl Actor for Reporter {
@@ -82,6 +83,9 @@ impl Actor for Reporter {
             let _ = self.0.send(text.to_owned());
         } else if let Some(dropped) = msg.downcast_ref::<Dropped>() {
             let _ = self.0.send(dropped.reason.clone());
+        } else if let Some(dead) = msg.downcast_ref::<DeadLetter>() {
+            let text = dead.message.downcast_ref::<&str>().copied();
+            let _ = self.0.send(format!("dead letter {}", text.unwrap_or("?")));
         }
         Ok(Handled::Yes)
     }
@@ -124,7 +128,7 @@ fn a_hand_over_that_publishes_ends_while_another_thread_publishes_to_that_actor(
     let _ = witness_seen.recv_timeout(Duration::from_millis(500));
     mailbox.handed_over.release();
 
-    for expected in ["m1", "m2"] {
+    for expected in ["m1", "m2", "from the hand-over", "from outside"] {
         assert_eq!(
             actor_seen.recv_timeout(Duration::from_secs(5)).as_deref(),
             Ok(expected),
@@ -132,4 +136,73 @@ fn a_hand_over_that_publishes_ends_while_another_thread_publishes_to_that_actor(
         );
     }
     wait_until("the publication to end", || publisher.is_finished());
+}
+
+/// OQ-R-04 through the public API: the actor being handed over is subscribed to `DeadLetter`. One message sent to it is
+/// reported once, and it still receives what was queued and what is sent afterwards.
+fn assert_one_report_for_an_actor_in_hand_over(configured_timeout: &str) {
+    let config = format!("pekko.actor.unstarted-push-timeout = {configured_timeout}");
+    let system =
+        ActorSystem::create_from_config("kcr", Config::parse_string(&config).unwrap()).unwrap();
+    let mailbox = GatedMailbox {
+        system: system.clone(),
+        created: Arc::default(),
+        handed_over: Arc::default(),
+    };
+
+    let (witness_tx, witness_seen) = channel();
+    let witness = system.actor_of(reporter(witness_tx)).unwrap();
+    let next = || witness_seen.recv_timeout(Duration::from_secs(5)).unwrap();
+    witness.tell("started", None);
+    assert_eq!(next(), "started");
+    system
+        .event_stream()
+        .subscribe(&witness, Channel::DeadLetter);
+
+    let (actor_tx, actor_seen) = channel();
+    let actor = system
+        .actor_of_named(reporter(actor_tx).with_mailbox(mailbox.clone()), "gated")
+        .unwrap();
+    wait_until("the queue to be asked for", || mailbox.created.entered());
+    system.event_stream().subscribe(&actor, Channel::DeadLetter);
+    actor.tell("m1", None);
+    mailbox.created.release();
+    wait_until("the hand-over of m1", || mailbox.handed_over.entered());
+
+    let target = actor.clone();
+    let sender = std::thread::spawn(move || target.tell("lost", None));
+    wait_until("the send to return", || sender.is_finished());
+    witness.tell("end", None); // behind every report, which was published before the send returned
+    assert_eq!([next(), next()], ["dead letter lost", "end"]);
+
+    mailbox.handed_over.release();
+    assert_eq!(
+        actor_seen.recv_timeout(Duration::from_secs(5)).as_deref(),
+        Ok("m1")
+    );
+    // the hand-over may still be ending, and a send that finds it running is dropped at once: send until one arrives
+    wait_until("a later message to arrive", || {
+        actor.tell("later", None);
+        actor_seen.recv_timeout(Duration::from_millis(10)).as_deref() == Ok("later")
+    });
+    system
+        .terminate()
+        .wait(Duration::from_secs(10))
+        .expect("system terminated")
+        .expect("terminated normally");
+}
+
+#[test]
+fn a_dead_letter_subscriber_in_hand_over_is_reported_once_after_a_positive_timeout() {
+    assert_one_report_for_an_actor_in_hand_over("50ms");
+}
+
+#[test]
+fn a_dead_letter_subscriber_in_hand_over_is_reported_once_with_a_zero_timeout() {
+    assert_one_report_for_an_actor_in_hand_over("0ms");
+}
+
+#[test]
+fn a_dead_letter_subscriber_in_hand_over_is_reported_once_with_a_negative_timeout() {
+    assert_one_report_for_an_actor_in_hand_over("-1ms");
 }

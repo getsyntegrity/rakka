@@ -9,9 +9,9 @@ use crate::actor::props::AnyMessage;
 use crate::actor::repointable::{PushPolicy, RepointableActorRef};
 use crate::actor::system::{ActorSystem, Settings};
 use crate::dispatch::sysmsg::SystemMessage;
-use crate::event::{Activity, Channel, DeadLetter, ErrorEvent};
+use crate::event::{Activity, Channel, DeadLetter, ErrorEvent, WarningEvent};
 use std::sync::mpsc::{Receiver, Sender, channel};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Barrier, Mutex};
 use std::time::{Duration, Instant};
 
 const DEADLINE: Duration = Duration::from_secs(5);
@@ -171,21 +171,35 @@ fn a_publication_from_the_hand_over_ends_while_another_thread_publishes_to_that_
     }
 }
 
-#[test]
-fn two_subscribers_that_publish_while_they_are_handed_over_both_finish() {
-    // short: delivering to the other subscriber waits for its hand-over at most this long, as in Pekko
-    let timeout = Duration::from_millis(200);
+fn publish_on(system: &ActorSystem, channel: Channel) {
+    let events = &system.0.events;
+    match channel {
+        Channel::Error => events.publish_error(error_event()),
+        Channel::Warning => events.publish_warning(WarningEvent {
+            log_source: "kcr".to_owned(),
+            log_class: "kcr".to_owned(),
+            message: Some("crossed".to_owned()),
+            cause: None,
+        }),
+        _ => events.publish_dead_letter(dead_letter(system)),
+    }
+}
+
+/// Two subscribers of `channel`, each publishing to it while both are being handed over.
+fn assert_crossed_hand_overs_end(channel: Channel, timeout: Duration) {
     let system = system(timeout);
+    let both_handing_over = Arc::new(Barrier::new(2));
     let hand_overs: Vec<HandOver> = ["r1", "r2"]
         .into_iter()
         .map(|name| {
             let reference = unstarted(&system, name, timeout);
             system
                 .event_stream()
-                .subscribe(&ActorRef(reference.clone()), Channel::Error);
-            let publishing_system = system.clone();
+                .subscribe(&ActorRef(reference.clone()), channel);
+            let (publishing_system, both) = (system.clone(), both_handing_over.clone());
             hand_over(reference, &["m1"], move |_| {
-                publishing_system.0.events.publish_error(error_event());
+                both.wait();
+                publish_on(&publishing_system, channel);
             })
         })
         .collect();
@@ -200,4 +214,27 @@ fn two_subscribers_that_publish_while_they_are_handed_over_both_finish() {
             .recv_timeout(DEADLINE)
             .expect("both hand-overs end");
     }
+}
+
+// short: delivering to the other subscriber waits for its hand-over at most this long, as in Pekko
+const SHORT: Duration = Duration::from_millis(200);
+
+macro_rules! crossed_cases {
+    ($($name:ident: $channel:ident, $timeout:expr;)*) => {$(
+        #[test]
+        fn $name() {
+            assert_crossed_hand_overs_end(Channel::$channel, $timeout);
+        }
+    )*};
+}
+
+crossed_cases! {
+    two_subscribers_that_publish_while_they_are_handed_over_both_finish: Error, SHORT;
+    crossed_error_hand_overs_end_with_a_zero_timeout: Error, Duration::ZERO;
+    crossed_dead_letter_hand_overs_end_after_a_positive_timeout: DeadLetter, SHORT;
+    crossed_dead_letter_hand_overs_end_with_a_zero_timeout: DeadLetter, Duration::ZERO;
+    crossed_all_dead_letters_hand_overs_end_after_a_positive_timeout: AllDeadLetters, SHORT;
+    crossed_all_dead_letters_hand_overs_end_with_a_zero_timeout: AllDeadLetters, Duration::ZERO;
+    crossed_warning_hand_overs_end_after_a_positive_timeout: Warning, SHORT;
+    crossed_warning_hand_overs_end_with_a_zero_timeout: Warning, Duration::ZERO;
 }
