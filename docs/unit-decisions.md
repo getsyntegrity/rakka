@@ -897,11 +897,12 @@
 
 ## P48 T-COMPORTAMIENTO-NUCLEO
 
-21 filas; 6 decisiones distintas en sus filas: 3 respondidas, 0 bloqueantes, 3 propuestas.
+21 filas; 7 decisiones distintas en sus filas: 4 respondidas, 0 bloqueantes, 3 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
 | Q-T-BEH-1 | accepted (2026-11-18): aceptar (a). La caché de Props de 2.0.0 no se replica: es una optimización interna sin efecto observable. | 6: AT-BEH-001, AT-BEH-002, AT-BEH-004, AT-BEH-007, AT-BEH-011, AT-BEH-023 | Bloquea AT-BEH-001, 004, 007, 011, 023 y AT-SUP-005/013; puede avanzar todo lo que no construye Behaviors (SIG, REF, STASH solo-estructura). | — | `typed-core` |
+| Q-T-BEH-7 | accepted (2026-12-23): Texto literal del Owner (ratificación de #864): «Como Owner ratifico la decisión técnica de CP-10 (#864): - Shared<M> por valor para la recepción de mensajes.… | 2: AT-BEH-008.1, AT-REF-001 | — | — | `typed-core` |
 | Q-X-3 | accepted (2026-11-18): aceptar (A). | 1: AT-REF-003 | — | — | `transversal` |
 | Q-X-5 | accepted_with_changes (2026-11-18): aceptar (A). Documentar que con panic=abort no hay supervisión de panics. | 1: AT-BEH-007 | — | — | `transversal` |
 | Q-T-BEH-2 | propuesta | 3: AT-BEH-008.1, AT-BEH-008.2, AT-BEH-008.3 | — | — | `typed-core` |
@@ -910,7 +911,7 @@
 
 ## P49 T-ADAPTADOR-CLASICO
 
-19 filas; 9 decisiones distintas en sus filas: 2 respondidas, 0 bloqueantes, 7 propuestas.
+19 filas; 10 decisiones distintas en sus filas: 2 respondidas, 0 bloqueantes, 8 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -918,6 +919,7 @@
 | Q-X-8 | accepted (2026-11-18): aceptar (a): Typed sobre Classic. | 12: AT-ADP-001, AT-ADP-003, AT-ADP-004, AT-ADP-006.1, AT-ADP-006.2, AT-ADP-006.3 … (+6) | — | — | `transversal` |
 | Q-T-ADP-2 | propuesta | 5: AT-ADP-006.1, AT-ADP-006.2, AT-ADP-006.3, AT-ADP-006.4, AT-ADP-010 | Bloquea: nada si Q-X-8 elige (b) (las reglas pasan al interprete nativo); con Q-X-8 (a) se implementan en la capa de compatibilidad. | Puede avanzar: AT-ADP-006.* como especificacion. | `typed-extended` |
 | Q-T-ADP-3 | propuesta | 4: AT-ADP-006.1, AT-ADP-006.2, AT-ADP-006.3, AT-ADP-006.4 | Bloquea: AT-ADP-002/006.2/006.4 solo si Q-X-8 elige (a). | Puede avanzar: el resto. | `typed-extended` |
+| Q-T-ADP-4 | propuesta | 1: AT-ADP-006.1 | — | — | `typed-extended` |
 | Q-T-BEH-5 | propuesta | 1: AT-CTX-016 | Bloquea AT-BEH-010 y AT-SUP-013; el resto avanza. | — | `typed-core` |
 | Q-T-CTX-1 | propuesta | 1: AT-CTX-018 | Bloquea AT-CTX-011; no bloquea ask/pipeToSelf. | — | `typed-core` |
 | Q-T-CTX-2 | propuesta | 1: AT-CTX-016 | — | — | `typed-core` |
@@ -960,10 +962,11 @@
 
 ## P52 T-OBSERVABILIDAD
 
-14 filas; 11 decisiones distintas en sus filas: 2 respondidas, 0 bloqueantes, 9 propuestas.
+14 filas; 12 decisiones distintas en sus filas: 3 respondidas, 0 bloqueantes, 9 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
+| Q-T-BEH-7 | accepted (2026-12-23): Texto literal del Owner (ratificación de #864): «Como Owner ratifico la decisión técnica de CP-10 (#864): - Shared<M> por valor para la recepción de mensajes.… | 1: AT-BEH-017 | — | — | `typed-core` |
 | Q-X-6 | accepted (2026-11-18): aceptar (A). | 3: AT-BEH-003, AT-EVT-001, AT-EVT-002 | — | — | `transversal` |
 | Q-X-7 | accepted (2026-11-18): aceptar (A). | 4: AT-BEH-018, AT-BEH-019, AT-LOG-001, AT-LOG-003 | — | — | `transversal` |
 | Q-T-BEH-3 | propuesta | 3: AT-BEH-017, AT-BEH-018, AT-BEH-019 | Bloquea el cierre de AT-BEH-013..019 en cuanto a firma; la semantica de aroundReceive/aroundSignal y la deduplicacion isSame pueden avanzar. | — | `typed-core` |
@@ -978,10 +981,11 @@
 
 ## P53 T-INTERCEPTORES-TIMERS-STASH
 
-21 filas; 11 decisiones distintas en sus filas: 4 respondidas, 0 bloqueantes, 7 propuestas.
+21 filas; 12 decisiones distintas en sus filas: 5 respondidas, 0 bloqueantes, 7 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
+| Q-T-BEH-7 | accepted (2026-12-23): Texto literal del Owner (ratificación de #864): «Como Owner ratifico la decisión técnica de CP-10 (#864): - Shared<M> por valor para la recepción de mensajes.… | 2: AT-BEH-016, AT-STASH-001 | — | — | `typed-core` |
 | Q-X-29 | accepted_with_changes (2026-11-30): Código eliminado en Pekko 2.0.0: se registra como removed_upstream. «Autorizo registrar el código eliminado de Pekko 2.0.0 como removed_upstream, previa… | 1: AT-TMR-005 | — | — | `classic-foundation` |
 | Q-X-3 | accepted (2026-11-18): aceptar (A). | 1: AT-BEH-016 | — | — | `transversal` |
 | Q-X-5 | accepted_with_changes (2026-11-18): aceptar (A). Documentar que con panic=abort no hay supervisión de panics. | 1: AT-STASH-001 | — | — | `transversal` |
@@ -996,10 +1000,11 @@
 
 ## P54 T-CONTEXTO-SENALES
 
-14 filas; 8 decisiones distintas en sus filas: 4 respondidas, 0 bloqueantes, 4 propuestas.
+14 filas; 9 decisiones distintas en sus filas: 5 respondidas, 0 bloqueantes, 4 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
+| Q-T-BEH-7 | accepted (2026-12-23): Texto literal del Owner (ratificación de #864): «Como Owner ratifico la decisión técnica de CP-10 (#864): - Shared<M> por valor para la recepción de mensajes.… | 3: AT-CTX-006, AT-CTX-008, AT-CTX-011 | — | — | `typed-core` |
 | Q-X-3 | accepted (2026-11-18): aceptar (A). | 1: AT-CTX-011 | — | — | `transversal` |
 | Q-X-4 | accepted_with_changes (2026-11-18): aceptar (A). virtualize y virtual-thread-start-number se aceptan y se ignoran con un warning. minimum-runnable sigue el default de 2.0.0 (-1). | 3: AT-CTX-010, AT-CTX-012, AT-CTX-014 | — | — | `transversal` |
 | Q-X-5 | accepted_with_changes (2026-11-18): aceptar (A). Documentar que con panic=abort no hay supervisión de panics. | 2: AT-SIG-007, AT-SUP-015 | — | — | `transversal` |
@@ -1287,4 +1292,4 @@ Una agrupación (estado `group`) no admite respuesta ni impide cerrar. Estas fil
 
 ## Totales
 
-Total de pares unidad–decisión: 730 (426 respondidas, 0 bloqueantes, 304 propuestas).
+Total de pares unidad–decisión: 735 (430 respondidas, 0 bloqueantes, 305 propuestas).
