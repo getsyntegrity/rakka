@@ -52,7 +52,7 @@ Filas: AT-REF-007. Contratos y aserciones: `docs/inventory/contracts/typed-core.
 
 | Fila | Comportamiento | Equivalente Rust propuesto | Validación (fuente) | Decisiones |
 |---|---|---|---|---|
-| AT-REF-001 | ActorRef[-T]: tell / ! , contravariante, Comparable, Serializable | struct ActorRef<M: Send + 'static> { inner: Arc<dyn RefInner> } con tell(&self, msg: M);… | actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/scaladsl/adapter/AdapterSpe… | Q-T-BEH-4 |
+| AT-REF-001 | ActorRef[-T]: tell / ! , contravariante, Comparable, Serializable | struct ActorRef<M> { inner: Arc<dyn RefInner> } con tell(&self, msg: M) y… | actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/scaladsl/adapter/AdapterSpe… | Q-T-BEH-4, Q-T-BEH-7 |
 | AT-REF-002 | Rechazo de mensajes null | No aplica: Rust no tiene null; el tipo M lo garantiza. | actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/ActorContextSpec.scala:662-… | - |
 | AT-REF-003 | narrow / unsafeUpcast | narrow: ActorRef<Super>::narrow::<Sub>() que envuelve con From<Sub> for Super (costo de… | actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/InterceptSpec.scala:324… | Q-T-BEH-4, Q-X-3 |
 | AT-REF-004 | RecipientRef[-T] | trait RecipientRef<M> { fn tell(&self, msg: M); } | sin spec propio en este modulo; se usa en… | - |

@@ -37,7 +37,7 @@ Filas: AT-STASH-001, AT-STASH-002, AT-STASH-003, AT-STASH-004, AT-STASH-005, AT-
 
 | Fila | Comportamiento | Equivalente Rust propuesto | Validación (fuente) | Decisiones |
 |---|---|---|---|---|
-| AT-STASH-001 | StashBuffer: creacion con capacidad (withStash) y StashOverflowException | struct StashBuffer<M> { buf: VecDeque<M>, capacity } con stash() -> Result<(),… | actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/scaladsl/StashBufferSpec.sc… | Q-X-5 |
+| AT-STASH-001 | StashBuffer: creacion con capacidad (withStash) y StashOverflowException | struct StashBuffer<M> { buf: VecDeque<Shared<M>>, capacity } (Q-T-BEH-7) con stash() ->… | actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/scaladsl/StashBufferSpec.sc… | Q-T-BEH-7, Q-X-5 |
 | AT-STASH-002 | unstashAll (orden, stash durante unstash) | stash.unstash_all(behavior) -> Behavior<M>. | actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/scaladsl/StashBufferSpec.sc… | - |
 | AT-STASH-003 | unstash(behavior, n, wrap) | stash.unstash(behavior, n, \|m\| wrap(m)). | actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/scaladsl/StashBufferSpec.sc… | - |
 | AT-STASH-004 | Inspeccion: isEmpty, nonEmpty, size, capacity, isFull, head, foreach,… | Metodos sobre StashBuffer; head -> Option<&M>. | actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/scaladsl/StashBufferSpec.sc… | - |

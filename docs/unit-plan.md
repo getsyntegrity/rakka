@@ -912,7 +912,7 @@ Orden **derivado** de las dependencias declaradas en las tablas de cada ola (esa
 - **Resultado verificable:** Typed: Behavior, interprete, receive/setup, ActorRef tipado, senales basicas.
 - **Filas (21; impl: partial 3, pending 18):** asignacion explicita en `docs/unit-rows.tsv`: AT-BEH-001, AT-BEH-002, AT-BEH-004, AT-BEH-005, AT-BEH-006, AT-BEH-007, AT-BEH-008.1, AT-BEH-008.2, AT-BEH-008.3, AT-BEH-009, AT-BEH-011, AT-BEH-012, AT-BEH-022, AT-BEH-023, AT-SIG-001, AT-SIG-003, AT-REF-001, AT-REF-002, AT-REF-003, AT-REF-005, AT-REF-006.
 - **Exclusiones/costuras:** Q-T-BEH-1 (bloqueante) fija la forma; Costura BEH-S1: Behavior sin supervision/timers/stash, que llegan en P53/P55.
-- **Decisiones:** 6 distintas en sus filas; respondidas: Q-T-BEH-1, Q-X-3, Q-X-5; propuestas sin respuesta: Q-T-BEH-2, Q-T-BEH-4, Q-T-SIG-1. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P48). <!-- generated:unit-decisions -->
+- **Decisiones:** 7 distintas en sus filas; respondidas: Q-T-BEH-1, Q-T-BEH-7, Q-X-3, Q-X-5; propuestas sin respuesta: Q-T-BEH-2, Q-T-BEH-4, Q-T-SIG-1. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P48). <!-- generated:unit-decisions -->
 - **Dependencias:** P22, P28.
 - **Archivos previstos:** `crates/rakka-actor-typed/src/{behavior,interpreter,actor_ref}.rs` (nuevos; nombres orientativos).
 - **Tests/oraculo:** BehaviorSpec 1:1.
@@ -923,7 +923,7 @@ Orden **derivado** de las dependencias declaradas en las tablas de cada ola (esa
 - **Resultado verificable:** Adaptador typed sobre celda clasica (ActorAdapter, ActorSystemAdapter) y contexto basico.
 - **Filas (19; impl: pending 19):** asignacion explicita en `docs/unit-rows.tsv`: AT-ADP-001, AT-ADP-003, AT-ADP-004, AT-ADP-006.1, AT-ADP-006.2, AT-ADP-006.3, AT-ADP-006.4, AT-ADP-007, AT-ADP-008, AT-ADP-009, AT-ADP-010, AT-EXT-002.3, AT-SYS-011, AT-CTX-001, AT-CTX-002, AT-CTX-003, AT-CTX-004, AT-CTX-016, AT-CTX-018.
 - **Exclusiones/costuras:** Q-X-8 (proposed): asume runtime sobre Classic; si el Owner elige nativo, esta unidad y P50 se rehacen.
-- **Decisiones:** 9 distintas en sus filas; respondidas: Q-X-3, Q-X-8; propuestas sin respuesta: 7 (ver detalle). Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P49). <!-- generated:unit-decisions -->
+- **Decisiones:** 10 distintas en sus filas; respondidas: Q-X-3, Q-X-8; propuestas sin respuesta: 8 (ver detalle). Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P49). <!-- generated:unit-decisions -->
 - **Dependencias:** P23, P26, P29, P30, P48.
 - **Archivos previstos:** `crates/rakka-actor-typed/src/adapter/*.rs` (nuevos; nombres orientativos).
 - **Tests/oraculo:** ActorContextSpec.
@@ -956,7 +956,7 @@ Orden **derivado** de las dependencias declaradas en las tablas de cada ola (esa
 - **Resultado verificable:** EventStream tipado, logging (MDC), withMdc/monitor/logMessages, unhandled.
 - **Filas (14; impl: pending 14):** asignacion explicita en `docs/unit-rows.tsv`: AT-EVT-001, AT-EVT-002, AT-EVT-003, AT-EVT-004, AT-LOG-001, AT-LOG-002, AT-LOG-003, AT-LOG-004, AT-LOG-005, AT-BEH-003, AT-BEH-017, AT-BEH-018, AT-BEH-019, AT-DSP-004.
 - **Exclusiones/costuras:** ninguna.
-- **Decisiones:** 11 distintas en sus filas; respondidas: Q-X-6, Q-X-7; propuestas sin respuesta: 9 (ver detalle). Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P52). <!-- generated:unit-decisions -->
+- **Decisiones:** 12 distintas en sus filas; respondidas: Q-T-BEH-7, Q-X-6, Q-X-7; propuestas sin respuesta: 9 (ver detalle). Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P52). <!-- generated:unit-decisions -->
 - **Dependencias:** P34, P49, P50, P53.
 - **Archivos previstos:** `crates/rakka-actor-typed/src/{eventstream,logging}.rs` (nuevos; nombres orientativos).
 - **Tests/oraculo:** LoggingSpec, MDCSpec.
@@ -967,7 +967,7 @@ Orden **derivado** de las dependencias declaradas en las tablas de cada ola (esa
 - **Resultado verificable:** Interceptores, timers y stash tipados.
 - **Filas (21; impl: pending 20, removed_upstream 1):** asignacion explicita en `docs/unit-rows.tsv`: AT-BEH-013, AT-BEH-014, AT-BEH-015, AT-BEH-016, AT-BEH-020, AT-BEH-021, AT-SIG-008, AT-TMR-001, AT-TMR-002, AT-TMR-003, AT-TMR-004, AT-TMR-005, AT-TMR-006, AT-TMR-007.1, AT-TMR-007.2, AT-TMR-008, AT-STASH-001, AT-STASH-002, AT-STASH-003, AT-STASH-004, AT-STASH-005.
 - **Exclusiones/costuras:** ninguna.
-- **Decisiones:** 11 distintas en sus filas; respondidas: Q-X-29, Q-X-3, Q-X-5, Q-X-6; propuestas sin respuesta: 7 (ver detalle). Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P53). <!-- generated:unit-decisions -->
+- **Decisiones:** 12 distintas en sus filas; respondidas: Q-T-BEH-7, Q-X-29, Q-X-3, Q-X-5, Q-X-6; propuestas sin respuesta: 7 (ver detalle). Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P53). <!-- generated:unit-decisions -->
 - **Dependencias:** P24, P27, P49.
 - **Archivos previstos:** `crates/rakka-actor-typed/src/{intercept,timers,stash}.rs` (nuevos; nombres orientativos).
 - **Tests/oraculo:** InterceptSpec, TimerSpec, StashSpec.
@@ -990,7 +990,7 @@ Orden **derivado** de las dependencias declaradas en las tablas de cada ola (esa
 - **Resultado verificable:** Contexto tipado completo (watch, receive timeout, adapters, pipeToSelf) y senales ligadas.
 - **Filas (14; impl: pending 14):** asignacion explicita en `docs/unit-rows.tsv`: AT-CTX-005, AT-CTX-006, AT-CTX-007, AT-CTX-008, AT-CTX-009, AT-CTX-010, AT-CTX-011, AT-CTX-012, AT-CTX-013, AT-CTX-014, AT-CTX-015, AT-SIG-004, AT-SIG-007, AT-SUP-015.
 - **Exclusiones/costuras:** Resuelve R19/R64.
-- **Decisiones:** 8 distintas en sus filas; respondidas: Q-X-3, Q-X-4, Q-X-5, Q-X-6; propuestas sin respuesta: Q-T-CTX-1, Q-T-CTX-3, Q-T-SIG-1, Q-T-TMR-2. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P54). <!-- generated:unit-decisions -->
+- **Decisiones:** 9 distintas en sus filas; respondidas: Q-T-BEH-7, Q-X-3, Q-X-4, Q-X-5, Q-X-6; propuestas sin respuesta: Q-T-CTX-1, Q-T-CTX-3, Q-T-SIG-1, Q-T-TMR-2. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P54). <!-- generated:unit-decisions -->
 - **Dependencias:** P49, P51, P53.
 - **Archivos previstos:** `crates/rakka-actor-typed/src/context.rs` (nuevos; nombres orientativos).
 - **Tests/oraculo:** ActorContextSpec.

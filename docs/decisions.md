@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 436 decisiones: 0 bloqueantes, 206 propuestas, 161 aceptadas, 65 aceptadas con cambios, 4 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 438 decisiones: 0 bloqueantes, 207 propuestas, 162 aceptadas, 65 aceptadas con cambios, 4 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -1499,6 +1499,16 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Unidades afectadas:** ADP
 - **Origen:** typed-extended
 
+### Q-T-ADP-4 — Mensaje de un tipo ajeno que llega a un actor tipado desde una referencia clasica
+
+- **Estado:** propuesta (sin decisión del Owner)
+- **Evidencia:** actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/adapter/ActorAdapter.scala:119-121 (msg.asInstanceOf[T], sin comprobacion por el borrado de tipos); crates/rakka-actor/src/actor/cell.rs:827-832 (un panic del handler se captura y pasa a ser un fallo del actor). Leido en el codigo; no hay un caso del oraculo que muestre que observa el usuario de Pekko.
+- **Alternativas:** (a) fallo del actor: Err(Failure), y decide la supervision; cualquiera que tenga la referencia clasica puede hacer fallar al actor / (b) mensaje no manejado: se publica UnhandledMessage con el mensaje original y el actor sigue con el mismo Behavior / (c) descarte con otro informe (Dropped o un log)
+- **Recomendación:** Sin recomendacion: la decide el Owner. En Rust no existe el cast sin comprobacion, asi que hay que elegir. Antes conviene grabar un caso del oraculo con un handler total y otro parcial. Impide cerrar la entrega de mensajes del adaptador; no afecta al interprete.
+- **Filas afectadas:** AT-ADP-006.1
+- **Unidades afectadas:** ADP
+- **Origen:** typed-extended
+
 ### Q-T-ASK-1 — Taxonomia de errores de ask (TimeoutException vs error del destino) y conservacion del texto
 
 - **Estado:** propuesta (sin decisión del Owner)
@@ -1534,7 +1544,7 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Estado:** propuesta (sin decisión del Owner)
 - **Evidencia:** InterceptorImpl.receive usa interceptMessageClass.isAssignableFrom(msg.getClass) (actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/InterceptorImpl.scala:90-99); monitor, logMessages, withMdc y transformMessages usan ClassTag (actor-typed/src/main/scala/org/apache/pekko/actor/typed/scaladsl/Behaviors.scala:206, 214, 284); TransformMessagesInterceptor pasa mensajes de otra clase al interno con cast sin chequeo (InterceptorImpl.scala:97).
 - **Alternativas:** (a) funcion de proyeccion fn(&Outer)->Option<Inner> mas TypeId para isSame; (b) enums de protocolo exterior con variante para mensajes ajenos; (c) mantener Box<dyn Any> y downcast (alinea con Q-X-3).
-- **Recomendación:** Clasificacion: representacion que conserva el contrato (con limite). Consecuencia observable: el filtro por clase solo es observable si el protocolo exterior es una jerarquia; en Rust equivale a la proyeccion. Bloquea el cierre de AT-BEH-013..019 en cuanto a firma; la semantica de aroundReceive/aroundSignal y la deduplicacion isSame pueden avanzar. | Recomendacion previa: (a) con isSame por TypeId y valor; los mensajes ajenos solo existen si el protocolo exterior es un enum (b); monitor exige M: Clone.
+- **Recomendación:** Clasificacion: representacion que conserva el contrato (con limite). Consecuencia observable: el filtro por clase solo es observable si el protocolo exterior es una jerarquia; en Rust equivale a la proyeccion. Bloquea el cierre de AT-BEH-013..019 en cuanto a firma; la semantica de aroundReceive/aroundSignal y la deduplicacion isSame pueden avanzar. | Recomendacion previa: (a) con isSame por TypeId y valor; los mensajes ajenos solo existen si el protocolo exterior es un enum (b); monitor no exige M: Clone (Q-T-BEH-7).
 - **Filas afectadas:** AT-BEH-013; AT-BEH-014; AT-BEH-015; AT-BEH-016; AT-BEH-017; AT-BEH-018; AT-BEH-019
 - **Unidades afectadas:** BEH
 - **Origen:** typed-core
@@ -3469,6 +3479,17 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Unidades afectadas:** BEH; SUP
 - **Origen:** typed-core
 - **Respuesta del Owner:** aceptar (a). La caché de Props de 2.0.0 no se replica: es una optimización interna sin efecto observable. (Owner (respuesta al lote 01), 2026-11-18)
+
+### Q-T-BEH-7 — Recepcion de mensajes tipados: que recibe el handler y como se envia
+
+- **Estado:** aceptada
+- **Evidencia:** crates/rakka-actor/src/actor/props.rs:28 (AnyMessage es Arc<dyn Any + Send + Sync>); crates/rakka-actor/src/actor/cell.rs:944 (el nucleo guarda un duplicado del mensaje durante el turno, asi que no se puede entregar M por valor sin copiarlo); Pekko entrega la misma referencia al handler, al monitor y a los routees (actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/InterceptorImpl.scala:138-141; actor-typed/src/main/scala/org/apache/pekko/actor/typed/internal/routing/PoolRouterImpl.scala:98-103); sonda de #864 contra el nucleo real en f09fa961, con sustitutos de Typed: rakka-pending-2026-12-19/CP-10, fuera del repositorio
+- **Alternativas:** (a) Shared<M> por valor, con tell(M) y tell_shared(Shared<M>) como metodos separados / (b) vista prestada Msg<'_, M> con share() para guardarla / (c) &Shared<M> / (d) como (a), con un solo tell(impl Into<Shared<M>>), que pierde la inferencia de .into() (E0283) y la coercion de un cierre a Box<dyn ..> (E0277)
+- **Recomendación:** (a). Clonar el handle nunca clona M; se conservan las restricciones Any + Send + Sync del nucleo. Consecuencias: guardar el handle retiene el mensaje completo y un recurso de un solo uso exige mutabilidad interior en el protocolo. No decide Fn o FnMut, la forma de ActorContext, ni el tipo ajeno (Q-T-ADP-4), y no afirma nada sobre el rendimiento.
+- **Filas afectadas:** AT-BEH-008.1; AT-BEH-016; AT-BEH-017; AT-CTX-006; AT-CTX-008; AT-CTX-011; AT-REF-001; AT-STASH-001
+- **Unidades afectadas:** BEH; CTX; REF; STASH
+- **Origen:** typed-core
+- **Respuesta del Owner:** Texto literal del Owner (ratificación de #864): «Como Owner ratifico la decisión técnica de CP-10 (#864): - Shared<M> por valor para la recepción de mensajes. - tell y tell_shared como métodos separados. - Sin exigir M: Clone. - Preservar las restricciones de Send y Sync. - Sin comprometer todavía Fn, FnMut ni ActorContext. Acepto el veredicto APPROVED_WITH_NON_BLOCKING_FINDINGS.» Y, como límites: «No decidir unilateralmente el tratamiento de tipos ajenos. No presentar los microbenchmarks como garantías del runtime.» Se adopta (a). (Owner (instrucción en la sesión), 2026-12-23)
 
 ### Q-T-SUP-3 — Backoff: maxRestarts 0/negativo y default de resetBackoffAfter segun doc Java
 

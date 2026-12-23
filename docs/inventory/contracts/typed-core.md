@@ -252,7 +252,7 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Dependencias.** AT-BEH-001; AT-SIG-007
 
-**Equivalente Rust propuesto.** behaviors::receive(|ctx, msg| ...) y behaviors::receive_message(|msg| ...) devuelven un constructor de Receive<M> con .on_signal(..). **Diferencias observables:** Ninguna observable.
+**Equivalente Rust propuesto.** behaviors::receive(|ctx, msg| ...) y behaviors::receive_message(|msg| ...) devuelven un constructor de Receive<M> con .on_signal(..); msg es Shared<M> por valor, sin M: Clone (Q-T-BEH-7). La forma del cierre (Fn o FnMut) y el contexto no estan decididos. **Diferencias observables:** Ninguna observable.
 
 **Aserciones.**
 
@@ -564,7 +564,7 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Dependencias.** AT-BEH-013; AT-BEH-015
 
-**Equivalente Rust propuesto.** Combinador behavior.transform_messages(|outer: O| -> Option<I>) que produce Behavior<O>; el chequeo 'mixing' se puede hacer en compilacion si cada transformacion cambia el tipo. **Diferencias observables:** Rust no admite el cast sin chequeo: los mensajes externos de otro tipo requieren enum de protocolo exterior.
+**Equivalente Rust propuesto.** Combinador behavior.transform_messages(..) que produce Behavior<O> y lee el mensaje exterior sin sacarlo del handle compartido, sin O: Clone (Q-T-BEH-7); el chequeo 'mixing' se puede hacer en compilacion si cada transformacion cambia el tipo. **Diferencias observables:** Rust no admite el cast sin chequeo: los mensajes externos de otro tipo requieren enum de protocolo exterior.
 
 **Aserciones.**
 
@@ -600,7 +600,7 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Dependencias.** AT-BEH-013
 
-**Equivalente Rust propuesto.** behaviors::monitor(monitor_ref: ActorRef<M>, behavior) con M: Clone. **Diferencias observables:** Requiere M: Clone; el filtro por clase es un TypeId.
+**Equivalente Rust propuesto.** behaviors::monitor(monitor_ref: ActorRef<M>, behavior), sin M: Clone: el monitor recibe el mismo mensaje con tell_shared (Q-T-BEH-7). **Diferencias observables:** El filtro por clase es un TypeId.
 
 **Aserciones.**
 
@@ -1218,7 +1218,7 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Dependencias.** AT-CTX-005; AC-DW-005; AC-DW-004
 
-**Equivalente Rust propuesto.** ctx.watch_with(&ref, msg: M) con M: Clone? (se guarda hasta la terminacion). **Diferencias observables:** Requiere msg: Clone o almacenarlo hasta la terminacion.
+**Equivalente Rust propuesto.** ctx.watch_with(&ref, msg: M), sin M: Clone (Q-T-BEH-7): se guarda hasta la terminacion. **Diferencias observables:** Ninguna observable.
 
 **Aserciones.**
 
@@ -1278,7 +1278,7 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Dependencias.** AC-CELL-017
 
-**Equivalente Rust propuesto.** ctx.set_receive_timeout(Duration, msg: M) con M: Clone. **Diferencias observables:** msg: Clone; ver Q-T-TMR-2.
+**Equivalente Rust propuesto.** ctx.set_receive_timeout(Duration, msg: M), sin M: Clone (Q-T-BEH-7): el contexto guarda un Shared<M> y lo entrega en cada vencimiento. **Diferencias observables:** Ver Q-T-TMR-2.
 
 **Aserciones.**
 
@@ -1358,7 +1358,7 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Dependencias.** AT-SIG-007; AC-REF-021
 
-**Equivalente Rust propuesto.** ctx.message_adapter::<U>(|u: U| -> M) -> ActorRef<U>; clave por TypeId de U; el 'matchea subclases' no aplica (no hay herencia). **Diferencias observables:** Solo coincide el tipo exacto (TypeId); sin herencia.
+**Equivalente Rust propuesto.** ctx.message_adapter::<U>(|u: Shared<U>| -> M) -> ActorRef<U>, sin U: Clone (Q-T-BEH-7); clave por TypeId de U; el 'matchea subclases' no aplica (no hay herencia). **Diferencias observables:** Solo coincide el tipo exacto (TypeId); sin herencia.
 
 **Aserciones.**
 
@@ -1608,7 +1608,7 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Dependencias.** AC-REF-002; AC-REF-003; AC-REF-018; AC-PATH-011; AC-PATH-014; AT-SER-001; AT-SER-003; AC-MBX-003; AC-REF-024
 
-**Equivalente Rust propuesto.** struct ActorRef<M: Send + 'static> { inner: Arc<dyn RefInner> } con tell(&self, msg: M); Ord por path; la contravarianza se pierde (ver AT-REF-003). **Diferencias observables:** La contravarianza se pierde (Q-T-BEH-4).
+**Equivalente Rust propuesto.** struct ActorRef<M> { inner: Arc<dyn RefInner> } con tell(&self, msg: M) y tell_shared(&self, msg: Shared<M>), para M: Any + Send + Sync (Q-T-BEH-7); Ord por path; la contravarianza se pierde (ver AT-REF-003). **Diferencias observables:** La contravarianza se pierde (Q-T-BEH-4).
 
 **Aserciones.**
 
@@ -3234,7 +3234,7 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Dependencias.** AT-BEH-021
 
-**Equivalente Rust propuesto.** struct StashBuffer<M> { buf: VecDeque<M>, capacity } con stash() -> Result<(), StashOverflow>. **Diferencias observables:** El overflow se devuelve como Result (Q-X-5) con el mismo texto; no existe el caso null.
+**Equivalente Rust propuesto.** struct StashBuffer<M> { buf: VecDeque<Shared<M>>, capacity } (Q-T-BEH-7) con stash() -> Result<(), StashOverflow>. **Diferencias observables:** El overflow se devuelve como Result (Q-X-5) con el mismo texto; no existe el caso null.
 
 **Aserciones.**
 

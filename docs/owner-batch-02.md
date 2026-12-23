@@ -1179,3 +1179,13 @@ Respondida por el Owner el 2026-12-22; no queda pendiente. El 2026-12-23 autoriz
 Ratificada por el Owner el 2026-12-23; no queda pendiente. Registro en `docs/decisions/owner-decisions.tsv`; alternativas en `classic-system.decisions.tsv`. Texto literal:
 
 > When publish or unsubscribe releases removed subscriber entries: No user destructor may execute while the subscribers mutex is held. Each removed entry must be released synchronously outside the mutex. Each release must be individually protected using the existing drop_guarded helper. An unwind panic from a destructor must not interrupt event delivery, propagate to the caller or render the EventStream unusable. Existing panic reporting must be preserved without changing the global panic hook. Remaining removed entries must still be released. I acknowledge the limitations regarding panic=abort and panics during destruction of panic payloads. This authorization is strictly scoped to KCR-01-S2. It does not establish a global panic suppression policy for Rakka.
+
+## Recepción de Typed (2026-12-23): Q-T-BEH-7, ratificada, y Q-T-ADP-4, pendiente
+
+**Q-T-BEH-7.** Ratificada por el Owner el 2026-12-23 (#864); no queda pendiente. Registro en `docs/decisions/owner-decisions.tsv`; alternativas en `typed-core.decisions.tsv`. Texto literal:
+
+> Como Owner ratifico la decisión técnica de CP-10 (#864): - Shared<M> por valor para la recepción de mensajes. - tell y tell_shared como métodos separados. - Sin exigir M: Clone. - Preservar las restricciones de Send y Sync. - Sin comprometer todavía Fn, FnMut ni ActorContext. Acepto el veredicto APPROVED_WITH_NON_BLOCKING_FINDINGS.
+>
+> No decidir unilateralmente el tratamiento de tipos ajenos. No presentar los microbenchmarks como garantías del runtime.
+
+**Q-T-ADP-4.** Pendiente del Owner: qué ocurre cuando una referencia clásica envía a un actor tipado un mensaje de otro tipo. Alternativas en `typed-extended.decisions.tsv`, sin recomendación.

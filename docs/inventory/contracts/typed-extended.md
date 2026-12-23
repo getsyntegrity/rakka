@@ -457,7 +457,7 @@ Cierre documental 2026-10-31: las filas `listed` de este grupo se leyeron contra
   - A9. los `TimerMsg` de una encarnación anterior se descartan tras un restart: el mensaje ya encolado del timer viejo no llega y el comportamiento reiniciado empieza de cero (`GotPreRestart(false)`, luego `Tock(2)`/`Tock(1)`) — actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/TimerSpec.scala:174-200 y 202-232; sin ClassCastException del TimerMsg — 327-370
   - A10. ningún adaptador registrado acepta el mensaje (rama `Nil` -> `unhandled`) — no afirmada por spec (ActorAdapter.scala:185-187); caracterización propuesta: enviar a `messageAdapter` un valor de tipo que ningún adaptador acepta publica `UnhandledMessage`
 - **Validación prevista**: tests portados 1:1 de A1-A9 sobre el intérprete Rust; A10 como caracterización nueva (marcada como tal). Diferencial con el jar oficial (tools/oracle) para el orden Terminated/ChildFailed/DeathPact y MessageAdaptionFailure. Las aserciones comunes con WatchSpec/TimerSpec se ejecutan una sola vez en sus unidades dueñas (WATCH/TMR) y aquí se referencian.
-- **Decisiones**: Q-X-8; Q-T-ADP-2; Q-T-ADP-3. Si Q-X-8 elige runtime nativo, esta fila queda como reglas de intérprete (no de adaptador) pero las aserciones A1-A9 no cambian.
+- **Decisiones**: Q-X-8; Q-T-ADP-2; Q-T-ADP-3; Q-T-ADP-4. Si Q-X-8 elige runtime nativo, esta fila queda como reglas de intérprete (no de adaptador) pero las aserciones A1-A9 no cambian.
 
 ## AT-ADP-006.2: ActorAdapter: Resultado del Behavior (next): unhandled, failed, stopped (internal-required)
 

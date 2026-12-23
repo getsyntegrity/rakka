@@ -27,7 +27,7 @@ Entra: las filas listadas en la tabla de trazabilidad (inventario `docs/inventor
 Decisiones:
 
 - Bloqueantes: ninguna.
-- Propuestas aún sin decisión del Owner: `Q-T-ADP-2`, `Q-T-ADP-3`, `Q-T-SYS-3`.
+- Propuestas aún sin decisión del Owner: `Q-T-ADP-2`, `Q-T-ADP-3`, `Q-T-ADP-4`, `Q-T-SYS-3`.
 - Regla: una fila con decisión abierta se implementa hasta donde el contrato no depende de ella y queda `partial`; nunca se cierra sobre una recomendación no aceptada.
 
 ## Estrategia de oráculo y procedencia
@@ -72,7 +72,7 @@ Filas: AT-ADP-010. Contratos y aserciones: `docs/inventory/contracts/typed-exten
 | AT-ADP-003 | PropsAdapter (typed como Props clasico) | fn to_classic_props(behavior, props) -> ClassicProps (solo en capa de compat). | actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/internal/adpater/PropsAdapt… | Q-X-8 |
 | AT-ADP-004 | Conversion de ActorRef, ActorContext y Scheduler (toClassic/toTyped) | ActorRef<T>::from_classic / to_classic; Scheduler::to_classic. | actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/scaladsl/adapter/AdapterSpe… | Q-X-8 |
 | AT-ADP-005 | actorOf de hijos clasicos desde contexto typed; watch y stop cruzados | ClassicCompat::actor_of desde typed; watch cruzado. | actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/scaladsl/adapter/AdapterSpe… | Q-X-8 |
-| AT-ADP-006.1 | ActorAdapter: Despacho de mensajes (aroundReceive) | bucle de actor propio con un enum de sobre interno `Envelope<M> { Msg(M), Signal(S),… | actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/WatchSpec.scala:100-128 ;… | Q-T-ADP-2, Q-T-ADP-3, Q-X-8 |
+| AT-ADP-006.1 | ActorAdapter: Despacho de mensajes (aroundReceive) | bucle de actor propio con un enum de sobre interno `Envelope<M> { Msg(M), Signal(S),… | actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/WatchSpec.scala:100-128 ;… | Q-T-ADP-2, Q-T-ADP-3, Q-T-ADP-4, Q-X-8 |
 | AT-ADP-006.2 | ActorAdapter: Resultado del Behavior (next): unhandled, failed, stopped | `fn handle_next(Behavior) -> ActorAction { Continue, Unhandled, Fail(cause),… | actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/scaladsl/ActorContextDelega… | Q-T-ADP-2, Q-T-ADP-3, Q-X-8 |
 | AT-ADP-006.3 | ActorAdapter: Hooks de ciclo de vida: preStart, preRestart, postRestart,… | hooks `on_start`/`on_pre_restart`/`on_post_restart`/`on_stop` del ciclo de vida del… | actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/coexistence/ClassicSupervis… | Q-T-ADP-2, Q-T-ADP-3, Q-X-8 |
 | AT-ADP-006.4 | ActorAdapter: Supervision de hijos y registro de fallos (ChildFailed) | tabla `ref_hijo -> causa` consumida al procesar la terminación del hijo; decisor Stop… | actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/scaladsl/adapter/AdapterSpe… | Q-T-ADP-2, Q-T-ADP-3, Q-X-8 |
