@@ -1,27 +1,44 @@
 ---
-name: Decisión
-about: Una pregunta que el Owner debe responder antes de seguir
-title: "[Decisión] Qué hay que decidir"
+name: Decision
+about: A question the Owner must answer before work continues
+title: "[Decision] What needs to be decided"
 labels: "type:decision"
 ---
 <!-- rakka-pm:ID -->
 
+## What needs to be decided
+
+<!-- A single question, understandable without knowing the code. -->
+
+## Why it matters
+
+<!-- What changes depending on the answer. -->
+
+## Options
+
+<!-- The known alternatives and, if there is one, the recommendation. Do not invent options. -->
+
+## Notes
+
+<!-- Only what a reader needs to know before starting. Delete this section if it is empty. -->
+
+<details>
+<summary>Versión en español</summary>
+
 ## Qué hay que decidir
 
-<!-- Una sola pregunta, comprensible sin conocer el código. -->
+<!-- El mismo contenido que en inglés, completo y no resumido. -->
 
 ## Por qué importa
 
-<!-- Qué cambia según la respuesta. -->
-
 ## Opciones
 
-<!-- Las alternativas conocidas y, si existe, la recomendada. No inventes opciones. -->
+## Notas
 
-## Qué desbloquea
+<!-- Equivalente a «Notes». Bórrala si está vacía. -->
 
-<!-- Issues que esperan esta respuesta. -->
+</details>
 
-## Referencias
+## References
 
-<!-- Registro de decisiones, contratos y épica. -->
+<!-- Shared by both languages: decision register, contracts, epic and the issues this answer unblocks. -->

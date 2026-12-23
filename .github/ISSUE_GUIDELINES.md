@@ -1,65 +1,79 @@
-# Guía para escribir issues
+# Guide to writing issues
 
-Las issues de Rakka son para personas. Quien abra una debe entender en un minuto qué se quiere conseguir, por qué y cómo se sabrá que está terminado.
+[Versión en español](ISSUE_GUIDELINES.es.md)
 
-## Antes de crear una issue
+Rakka's issues are for people. Whoever opens one should understand in a minute what we want to achieve, why, and how we will know it is done.
 
-1. Busca si ya existe una parecida.
-2. Elige un template. Su uso es obligatorio.
+## Before creating an issue
 
-| Template | Úsalo para |
+1. Check whether a similar one already exists.
+2. Choose a template. Using one is mandatory.
+
+| Template | Use it for |
 |---|---|
-| [Épica](ISSUE_TEMPLATE/1-epic.md) | Una capacidad grande, repartida en varias features |
-| [Feature](ISSUE_TEMPLATE/2-feature.md) | Una capacidad que se entrega en una o varias tareas |
-| [Tarea de implementación](ISSUE_TEMPLATE/3-task.md) | Un único resultado verificable; también la deuda técnica, con la etiqueta `type:technical-debt` |
-| [Decisión](ISSUE_TEMPLATE/4-decision.md) | Una pregunta que debe responder el Owner |
+| [Epic](ISSUE_TEMPLATE/1-epic.md) | A large capability, split into several features |
+| [Feature](ISSUE_TEMPLATE/2-feature.md) | A capability delivered in one or more tasks |
+| [Implementation task](ISSUE_TEMPLATE/3-task.md) | A single verifiable result; also technical debt, with the `type:technical-debt` label |
+| [Decision](ISSUE_TEMPLATE/4-decision.md) | A question the Owner must answer |
 
-## Cómo escribir
+## Two languages, one issue
 
-- Usa un español natural, cercano y profesional. Conserva en inglés los términos habituales de Rust y de Pekko.
-- Explica la intención antes que los detalles técnicos.
-- Escribe párrafos cortos y elimina lo que no ayude a entender o a verificar el trabajo.
-- Como orientación, una épica ocupa entre 100 y 150 palabras, y una tarea, entre 150 y 250. La claridad importa más que la cifra.
+- One issue represents one work item. A translation never creates another issue.
+- The title, labels, milestones and project fields are in English.
+- The description comes first in English, with the complete Spanish version below it in a collapsible block. The templates already include it.
+- Both versions say the same thing. A change of scope is made in both.
+- Only the English acceptance criteria have checkboxes. In Spanish they are plain bullets.
+- Identifiers, links, dependencies and diagrams are shared and not repeated. Diagram labels are in English.
+- Rust names, contract identifiers and public API names are never translated.
 
-## Títulos
+Discuss in whichever language you prefer; comments need no translation. If you only write one of the two languages, open the issue anyway: the other can be added later. When a discussion ends in an important decision, that decision is reflected in both versions of the issue and of the [specification](../docs/en/architecture/documentation.md).
 
-Usa `[ID] Resultado o capacidad`, por ejemplo `[A4-S-10] Referencia que ignora todos los mensajes`. Las decisiones empiezan por `[Decisión]` y la deuda técnica por `[Deuda]`. El título debe entenderse sin conocer el identificador. Los identificadores existentes no se cambian.
+## How to write
 
-## Épicas
+- Use natural, friendly and professional language. Translate the meaning, not word by word.
+- Explain the intention before the technical details.
+- Write short paragraphs and remove whatever does not help to understand or verify the work.
+- As a guide for each language, an epic takes 100 to 150 words, a feature 100 to 200 and a task 150 to 250. These are upper targets: shorter is better.
 
-Describen capacidades, no listas de trabajo interno. Cuentan qué se construye, por qué importa y qué features incluye. El detalle va enlazado.
+## Titles
 
-## Tareas
+Use `[ID] Result or capability`, for example `[A4-S-10] Reference that ignores every message`. Decisions start with `[Decision]` and technical debt with `[Debt]`. The title must be understandable without knowing the identifier. Existing identifiers do not change.
 
-Una tarea representa **un resultado atómico y verificable**: se puede entregar, comprobar y cerrar sin terminar otro trabajo. Varios casos de prueba sobre el mismo comportamiento siguen siendo una sola tarea.
+## Epics
 
-Si mezcla resultados independientes, propón dividirla. Cuando la división cambie el alcance de un slice aprobado, la decide el Owner.
+They describe capabilities, not lists of internal work. They say what is being built, why it matters and which features it includes. The detail is linked.
 
-## Criterios de aceptación
+## Tasks
 
-Describen algo que se puede observar o comprobar.
+A task represents **one atomic, verifiable result**: it can be delivered, checked and closed without finishing other work. Several test cases for the same behavior are still a single task.
 
-- Sí: «Enviarle un mensaje no produce un dead letter».
-- No: «Implementar correctamente la referencia».
+If it mixes independent results, propose splitting it. When the split changes the scope of an approved slice, the Owner decides.
 
-## Diagramas
+## Acceptance criteria
 
-Añade un diagrama Mermaid cuando aclare un ciclo de vida, una transición, una comunicación entre nodos o una dependencia poco evidente. Usa pocos nodos y no repitas el texto. Una tarea sencilla no lo necesita.
+They describe something that can be observed or checked.
 
-## Referencias y trazabilidad
+- Yes: "Sending it a message does not produce a dead letter".
+- No: "Implement the reference correctly".
 
-- Enlaza los contratos, las decisiones y las especificaciones; no copies su contenido.
-- Los datos extensos de planificación van en un comentario separado titulado «Trazabilidad», nunca en la descripción.
-- No borres el marcador oculto `<!-- rakka-pm:ID -->` ni el comentario de trazabilidad.
-- Antes de recortar una issue, comprueba que lo que quitas está en un documento enlazado o en ese comentario.
+## Diagrams
 
-## Qué no debe aparecer
+Add a Mermaid diagram when it clarifies a lifecycle, a transition, communication between nodes or a dependency that is not obvious. Use few nodes and do not repeat the text. A simple task does not need one.
 
-- Prompts ni instrucciones para agentes o herramientas de IA.
-- Perfiles, comandos de asistentes o registros de ejecución.
-- Listas completas de contratos o de reglas de los gates.
-- Rutas de archivos que sólo existen en el equipo de una persona.
+## References and traceability
 
-## Lo que una issue no hace
+- Link contracts, decisions and specifications; do not copy their content.
+- Extensive planning data goes in a separate comment titled "Trazabilidad", never in the description.
+- Do not delete the hidden marker `<!-- rakka-pm:ID -->` or the traceability comment.
+- Before trimming an issue, check that what you remove is in a linked document or in that comment.
 
-Crear una issue no autoriza a implementarla, y cerrarla no completa un contrato. El estado técnico está en los [inventarios](../docs/inventory/README.md) y en el [registro de decisiones](../docs/decisions.md). Para saber cómo se valida un cambio, consulta [AGENTS.md](../AGENTS.md).
+## What must not appear
+
+- Prompts or instructions for agents or AI tools.
+- Profiles, assistant commands or execution logs.
+- Complete lists of contracts or gate rules.
+- Paths to files that only exist on one person's machine.
+
+## What an issue does not do
+
+Creating an issue does not authorize implementing it, and closing it does not complete a contract. The technical status is in the [inventories](../docs/inventory/README.md) and the [decision register](../docs/decisions.md). To learn how a change is validated, see [AGENTS.md](../AGENTS.md).

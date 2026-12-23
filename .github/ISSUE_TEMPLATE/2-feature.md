@@ -1,25 +1,50 @@
 ---
 name: Feature
-about: Una capacidad que se entrega en una o varias tareas
-title: "[ID] Nombre de la capacidad"
+about: A capability delivered in one or more tasks
+title: "[ID] Name of the capability"
 labels: "type:feature"
 ---
 <!-- rakka-pm:ID -->
 
+## The capability
+
+<!-- What will exist that does not exist today. -->
+
+## Why it is useful
+
+## Expected behavior
+
+<!-- What its user observes. Add a Mermaid diagram only if it clarifies something. -->
+
+## It is complete when
+
+- [ ] <!-- Observable result -->
+
+## Notes
+
+<!-- Only what a reader needs to know before starting. Delete this section if it is empty. -->
+
+<details>
+<summary>Versión en español</summary>
+
 ## La capacidad
 
-<!-- Qué existirá que hoy no existe. -->
+<!-- El mismo contenido que en inglés, completo y no resumido. Los diagramas no se repiten. -->
 
 ## Por qué es útil
 
 ## Comportamiento esperado
 
-<!-- Lo que observa quien la usa. Diagrama Mermaid sólo si aclara algo. -->
-
 ## Está completa cuando
 
-- [ ] <!-- Resultado observable -->
+- <!-- Los mismos criterios, sin casillas -->
 
-## Depende de
+## Notas
 
-<!-- Issues y decisiones pendientes, y enlaces a los contratos. -->
+<!-- Equivalente a «Notes». Bórrala si está vacía. -->
+
+</details>
+
+## References
+
+<!-- Shared by both languages: epic, issues and decisions it depends on, and links to the contracts. -->
