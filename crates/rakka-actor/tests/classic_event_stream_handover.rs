@@ -138,7 +138,7 @@ fn a_hand_over_that_publishes_ends_while_another_thread_publishes_to_that_actor(
     wait_until("the publication to end", || publisher.is_finished());
 }
 
-/// OQ-R-04 through the public API: the actor being handed over is subscribed to `DeadLetter`. One message sent to it is
+/// Q-EVT-14 through the public API: the actor being handed over is subscribed to `DeadLetter`. One message sent to it is
 /// reported once, and it still receives what was queued and what is sent afterwards.
 fn assert_one_report_for_an_actor_in_hand_over(configured_timeout: &str) {
     let config = format!("pekko.actor.unstarted-push-timeout = {configured_timeout}");

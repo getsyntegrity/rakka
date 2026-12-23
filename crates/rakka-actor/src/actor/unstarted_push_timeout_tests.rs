@@ -563,7 +563,7 @@ fn is_started_is_false_while_the_hand_over_is_in_progress_and_true_after() {
     );
 }
 
-// OQ-R-04: the report of a drop never causes another. A case with a zero timeout can abort the process (stack overflow)
+// Q-EVT-14: the report of a drop never causes another. A case with a zero timeout can abort the process (stack overflow)
 // without the rule, so each one is run on its own.
 
 /// The subscriber in hand-over cannot take the report either: the send returns and the others see one report.

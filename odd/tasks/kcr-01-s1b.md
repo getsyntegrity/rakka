@@ -1,7 +1,7 @@
-# KCR-01-S1b — the report of a drop never causes another (OQ-R-04)
+# KCR-01-S1b — the report of a drop never causes another (Q-EVT-14)
 
 Base `263c5df1` (KCR-01-S1), Pekko `9fbd2283`, branch `slice/kcr-01-s1`. Ratified by the Owner on 2026-12-22; text and evidence in
-`rakka-pending-2026-12-19/KCR-01-S1b/` (`ratification.md`). Proposed register id: Q-EVT-14 (the register is not edited here).
+`rakka-pending-2026-12-19/KCR-01-S1b/` (`ratification.md`, as OQ-R-04). Registered as Q-EVT-14.
 Budget: 400 manual lines. Every deterministic run is external; each case that can abort runs in its own process.
 
 Rule: while a thread reports a message dropped after `unstarted-push-timeout`, a diagnostic event (`WarningEvent`, `DeadLetter`,

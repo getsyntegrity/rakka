@@ -157,7 +157,7 @@ impl RepointableActorRef {
     /// A user message that waited for the lock longer than `UnstartedPushTimeout` (`sendMessage`'s `else` branch): a `Warning` and a
     /// dead letter. The message class is the JVM's (`class java.lang.String`) only for a Rust `String`; any other type is reported as unknown.
     ///
-    /// Differs from Pekko (OQ-R-04): a diagnostic event dropped while this thread delivers such a report is not reported again. Pekko
+    /// Differs from Pekko (Q-EVT-14): a diagnostic event dropped while this thread delivers such a report is not reported again. Pekko
     /// reports every one until the hand-over ends or the stack overflows, which in Rust aborts the process.
     fn drop_after_lock_timeout(
         &self,
