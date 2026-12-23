@@ -5,3 +5,7 @@
 
 /// The Classic runtime Typed is built on (decision Q-X-8 decides how much of it is reused).
 pub use rakka_actor as classic;
+
+mod behavior;
+
+pub use behavior::{Behavior, InvalidInitialBehavior, behaviors};

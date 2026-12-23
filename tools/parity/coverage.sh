@@ -3,5 +3,4 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 cargo llvm-cov -p rakka-actor --lib --tests --fail-under-lines 95
-# rakka-actor-typed has no implementation yet (0 instrumented lines); once it has, the same gate applies:
-#   cargo llvm-cov -p rakka-actor-typed --lib --tests --fail-under-lines 95
+cargo llvm-cov -p rakka-actor-typed --lib --tests --fail-under-lines 95
