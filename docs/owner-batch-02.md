@@ -1169,3 +1169,7 @@ Texto literal del Owner (AUD-03DE-CLOSE, §10 Disposición de proceso):
 | Q-X-101 | REG-DE-21 | accepted | ninguna |
 
 Las decisiones no seleccionadas quedan pendientes: no se infiere ninguna otra autorización.
+
+## KCR-01-S1b (2026-12-22): Q-EVT-14, ratificada como OQ-R-04
+
+Respondida por el Owner el 2026-12-22; no queda pendiente. El 2026-12-23 autorizó registrarla con este id. Texto literal en `docs/decisions/owner-decisions.tsv`; alternativas en `classic-system.decisions.tsv`.

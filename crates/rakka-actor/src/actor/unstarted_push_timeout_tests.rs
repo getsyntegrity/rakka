@@ -51,7 +51,10 @@ impl InternalActorRef for BlockingCell {
         &self.path
     }
     fn tell(&self, msg: AnyMessage, _sender: Option<ActorRef>) {
-        let text = msg.downcast_ref::<String>().cloned().unwrap_or_default();
+        let text = match dead_letter_text(&msg) {
+            Some(text) => format!("dead letter of {text}"),
+            None => msg.downcast_ref::<String>().cloned().unwrap_or_default(),
+        };
         if text == "m1" {
             self.entered.lock().unwrap().send(()).unwrap();
             self.release.lock().unwrap().recv().unwrap();
@@ -103,9 +106,34 @@ impl InternalActorRef for EventRecorder {
     }
 }
 
+/// The text of the message a `DeadLetter` event carries.
+fn dead_letter_text(event: &AnyMessage) -> Option<&String> {
+    event.downcast_ref::<DeadLetter>()?.message.downcast_ref()
+}
+
+/// A `DeadLetter` subscriber that runs `on_event` on the publishing thread.
+struct Relay {
+    path: ActorPath,
+    on_event: Box<dyn Fn(&AnyMessage) + Send + Sync>,
+}
+
+impl InternalActorRef for Relay {
+    fn path(&self) -> &ActorPath {
+        &self.path
+    }
+    fn tell(&self, msg: AnyMessage, _sender: Option<ActorRef>) {
+        (self.on_event)(&msg);
+    }
+    fn send_system(&self, _msg: SystemMessage) {}
+    fn stop(&self) {}
+    fn is_terminated(&self) -> bool {
+        false
+    }
+}
+
 /// An unstarted reference with "m1" queued, whose hand-over has started and is waiting inside the real cell.
 struct BlockedHandOver {
-    _system: ActorSystem,
+    system: ActorSystem,
     reference: Arc<RepointableActorRef>,
     cell: Arc<BlockingCell>,
     recorder: Arc<EventRecorder>,
@@ -192,13 +220,45 @@ impl BlockedHandOver {
             .recv_timeout(Duration::from_secs(5))
             .expect("the hand-over reaches the real cell");
         BlockedHandOver {
-            _system: system,
+            system,
             reference,
             cell,
             recorder,
             release,
             hand_over: Some(hand_over),
         }
+    }
+
+    /// Subscribes the reference that is being handed over, after the recorder.
+    fn subscribe_reference(&self, channel: Channel) {
+        let subscriber = ActorRef(self.reference.clone());
+        self.system.event_stream().subscribe(&subscriber, channel);
+    }
+
+    fn subscribe_relay(&self, on_event: impl Fn(&AnyMessage) + Send + Sync + 'static) {
+        let relay = Arc::new(Relay {
+            path: ActorPath::from_string("pekko://mbx/system/relay").unwrap(),
+            on_event: Box::new(on_event),
+        });
+        self.system
+            .event_stream()
+            .subscribe(&ActorRef(relay), Channel::DeadLetter);
+    }
+
+    fn dead_letter(&self, text: &str) -> DeadLetter {
+        DeadLetter {
+            message: Arc::new(text.to_owned()),
+            sender: self.system.0.dead_letters.clone(),
+            recipient: self.system.0.dead_letters.clone(),
+        }
+    }
+
+    fn reported_dead_letters(&self) -> Vec<String> {
+        self.recorder.dead_letters.lock().unwrap().clone()
+    }
+
+    fn reported_warnings(&self) -> usize {
+        self.recorder.warnings.lock().unwrap().len()
     }
 
     /// Lets "m1" through and waits for the hand-over to end.
@@ -501,4 +561,145 @@ fn is_started_is_false_while_the_hand_over_is_in_progress_and_true_after() {
             && recorded("MBX-UT-09").contains("afterHandOver: isStarted=true"),
         "the golden pins the same two values"
     );
+}
+
+// Q-EVT-14: the report of a drop never causes another. A case with a zero timeout can abort the process (stack overflow)
+// without the rule, so each one is run on its own.
+
+/// The subscriber in hand-over cannot take the report either: the send returns and the others see one report.
+fn assert_one_report_with_a_subscriber_in_hand_over(channel: Channel, timeout: Duration) {
+    let mut blocked = BlockedHandOver::start(timeout);
+    blocked.subscribe_reference(channel);
+    blocked.time_a_send("m2");
+    assert_eq!(blocked.reported_dead_letters(), ["m2"]);
+    assert_eq!(blocked.reported_warnings(), 1);
+    blocked.release_and_finish();
+}
+
+macro_rules! one_report_cases {
+    ($($name:ident: $channel:ident, $timeout:expr;)*) => {$(
+        #[test]
+        fn $name() {
+            assert_one_report_with_a_subscriber_in_hand_over(Channel::$channel, $timeout);
+        }
+    )*};
+}
+
+one_report_cases! {
+    a_dead_letter_subscriber_in_hand_over_gets_one_report_after_a_positive_timeout: DeadLetter, Duration::from_millis(50);
+    an_all_dead_letters_subscriber_in_hand_over_gets_one_report_after_a_positive_timeout: AllDeadLetters, Duration::from_millis(50);
+    a_warning_subscriber_in_hand_over_gets_one_report_after_a_positive_timeout: Warning, Duration::from_millis(50);
+    a_dead_letter_subscriber_in_hand_over_gets_one_report_with_a_zero_timeout: DeadLetter, Duration::ZERO;
+    an_all_dead_letters_subscriber_in_hand_over_gets_one_report_with_a_zero_timeout: AllDeadLetters, Duration::ZERO;
+    a_warning_subscriber_in_hand_over_gets_one_report_with_a_zero_timeout: Warning, Duration::ZERO;
+}
+
+#[test]
+fn a_hand_over_that_ends_while_the_report_waits_delivers_the_report() {
+    let mut blocked = BlockedHandOver::start(Duration::from_secs(2));
+    blocked.subscribe_reference(Channel::DeadLetter);
+    let sender = blocked.send_from_another_thread("m2");
+    blocked.wait_for_the_drop(); // the recorder is first: what waits from now on is the report
+    blocked.wait_until_a_sender_waits();
+    blocked.release_and_finish();
+    BlockedHandOver::finish_within_five_seconds(sender);
+    assert_eq!(listed(&blocked.cell.log), "[r:m1, r:dead letter of m2]");
+}
+
+#[test]
+fn an_ordinary_message_dropped_during_a_report_has_its_own_report() {
+    let mut blocked = BlockedHandOver::start(Duration::ZERO);
+    let reference = blocked.reference.clone();
+    blocked.subscribe_relay(move |event| {
+        if dead_letter_text(event).is_some_and(|text| text == "m2") {
+            reference.tell(Arc::new("m3".to_owned()), None);
+        }
+    });
+    blocked.time_a_send("m2");
+    assert_eq!(blocked.reported_dead_letters(), ["m2", "m3"]);
+    assert_eq!(blocked.reported_warnings(), 2);
+    blocked.release_and_finish();
+}
+
+#[test]
+fn a_report_that_ends_inside_another_leaves_the_outer_one_in_progress() {
+    let mut blocked = BlockedHandOver::start(Duration::ZERO);
+    let reference = blocked.reference.clone();
+    blocked.subscribe_relay(move |event| {
+        if dead_letter_text(event).is_some_and(|text| text == "m2") {
+            reference.tell(Arc::new("m3".to_owned()), None);
+        }
+    });
+    // after the relay: the report of "m2" reaches it once the report of "m3" has ended
+    blocked.subscribe_reference(Channel::DeadLetter);
+    blocked.time_a_send("m2");
+    assert_eq!(blocked.reported_dead_letters(), ["m2", "m3"]);
+    assert_eq!(blocked.reported_warnings(), 2);
+    blocked.release_and_finish();
+}
+
+#[test]
+fn an_independently_published_dead_letter_has_its_first_report() {
+    let mut blocked = BlockedHandOver::start(Duration::from_millis(50));
+    blocked.subscribe_reference(Channel::DeadLetter);
+    let events = blocked.system.0.events.clone();
+    let letter = blocked.dead_letter("independent");
+    let (published_tx, published) = channel();
+    std::thread::spawn(move || {
+        events.publish_dead_letter(letter);
+        let _ = published_tx.send(());
+    });
+    published
+        .recv_timeout(Duration::from_secs(5))
+        .expect("the publication returned within five seconds");
+    // the second one is the report, whose message is the event itself
+    assert_eq!(blocked.reported_dead_letters(), ["independent", ""]);
+    assert_eq!(blocked.reported_warnings(), 1);
+    blocked.release_and_finish();
+}
+
+#[test]
+fn a_panic_during_a_report_leaves_the_thread_reporting_later_drops() {
+    let mut blocked = BlockedHandOver::start(Duration::ZERO);
+    blocked.subscribe_relay(|event| {
+        if dead_letter_text(event).is_some_and(|text| text == "m2") {
+            panic!("the subscriber fails during the report");
+        }
+    });
+    let reference = blocked.reference.clone();
+    let letter = blocked.dead_letter("after the panic");
+    let (done_tx, done) = channel();
+    std::thread::spawn(move || {
+        let first = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            reference.tell(Arc::new("m2".to_owned()), None);
+        }));
+        reference.tell(Arc::new(letter), None);
+        let _ = done_tx.send(first.is_err());
+    });
+    assert_eq!(done.recv_timeout(Duration::from_secs(5)), Ok(true));
+    assert_eq!(blocked.reported_warnings(), 2);
+    blocked.release_and_finish();
+}
+
+#[test]
+fn a_report_in_progress_on_one_thread_does_not_silence_another() {
+    let mut blocked = BlockedHandOver::start(Duration::ZERO);
+    let (reporting_tx, reporting) = channel();
+    let (go_on, go_on_rx) = channel::<()>();
+    let (reporting_tx, go_on_rx) = (Mutex::new(reporting_tx), Mutex::new(go_on_rx));
+    blocked.subscribe_relay(move |event| {
+        if dead_letter_text(event).is_some_and(|text| text == "m2") {
+            reporting_tx.lock().unwrap().send(()).unwrap();
+            go_on_rx.lock().unwrap().recv().unwrap();
+        }
+    });
+    let first = blocked.send_from_another_thread("m2");
+    reporting
+        .recv_timeout(Duration::from_secs(5))
+        .expect("the first report reaches the subscriber");
+    blocked.time_a_send_of(blocked.dead_letter("other thread"));
+    assert_eq!(blocked.reported_warnings(), 2);
+    go_on.send(()).unwrap();
+    BlockedHandOver::finish_within_five_seconds(first);
+    blocked.release_and_finish();
 }

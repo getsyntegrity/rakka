@@ -549,13 +549,14 @@
 
 ## P28 SELECCION-CREACION
 
-9 filas; 17 decisiones distintas en sus filas: 11 respondidas, 0 bloqueantes, 6 propuestas.
+9 filas; 18 decisiones distintas en sus filas: 12 respondidas, 0 bloqueantes, 6 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
 | Q-CELL-10 | accepted_with_changes (2026-11-28): ACCEPTED (a). Preservar las instancias fallidas exclusivamente para limpieza cuando corresponda. No reutilizar instancias cuya construcción falló para… | 1: AC-CELL-027 | — | — | `classic-cell` |
 | Q-CELL-15 | accepted_with_changes (2026-11-29): Cola null (AC-CELL-026): no aplicable sólo si se demuestran las tres condiciones. «Autorizo clasificar como no aplicables los casos de null en nombres,… | 1: AC-CELL-026 | — | — | `classic-foundation` |
 | Q-CELL-9 | accepted_with_changes (2026-11-27): ACCEPTED con condiciones: la captura de panics recuperables mediante catch_unwind en la frontera de creación de actores, como adaptación explícita al modelo… | 1: AC-CELL-027 | — | — | `classic-cell` |
+| Q-EVT-14 | accepted (2026-12-22): Texto literal del Owner (ratificación de OQ-R-04, KCR-01-S1b): «Ratifico OQ-R-04 con el texto íntegro de oq-r-04-decision.md y autorizo su implementación… | 1: AC-REF-020 | — | — | `classic-system` |
 | Q-MBX-12 | accepted (2026-11-24): aceptar (a) exclusivamente como LIMITACIÓN TEMPORAL de la migración, no como paridad completa: registro programático en `Settings.mailboxes` (sin FQCN ni… | 1: AC-MBX-014 | — | — | `classic-dispatch` |
 | Q-MBX-13 | accepted (2026-11-24): aceptar (a) con las limitaciones documentadas en `docs/evidence/mailbox-requirements/q-mbx-13.md`: `MessageQueueSemantics` como conjunto abierto identificado… | 2: AC-MBX-013, AC-MBX-014 | — | — | `classic-dispatch` |
 | Q-MBX-14 | accepted_with_changes (2026-11-26): aceptar con cambios: Acepto la alternativa (a), incluyendo ProducedQueue::class_name como API pública. Acepto la representación abierta de capacidades… | 2: AC-MBX-013, AC-MBX-014 | — | — | `classic-dispatch` |
@@ -1285,4 +1286,4 @@ Una agrupación (estado `group`) no admite respuesta ni impide cerrar. Estas fil
 
 ## Totales
 
-Total de pares unidad–decisión: 728 (424 respondidas, 0 bloqueantes, 304 propuestas).
+Total de pares unidad–decisión: 729 (425 respondidas, 0 bloqueantes, 304 propuestas).
