@@ -18,6 +18,7 @@
 
 #![allow(dead_code)] // some accessors are only used by tests
 
+use std::cell::Cell;
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
@@ -33,7 +34,7 @@ use crate::dispatch::dispatcher::Rejected;
 use crate::dispatch::mailbox_view::MailboxView;
 use crate::dispatch::message_queue::Envelope;
 use crate::dispatch::sysmsg::SystemMessage;
-use crate::event::{DeadLetter, EventStream, WarningEvent};
+use crate::event::{DeadLetter, EventStream, SuppressedDeadLetter, WarningEvent};
 use std::time::{Duration, Instant};
 
 /// `UnstartedCell`: what has been sent to an actor whose real cell does not exist yet.
@@ -64,6 +65,25 @@ pub(crate) struct PushPolicy {
     pub(crate) timeout: Duration,
     pub(crate) events: Arc<EventStream>,
     pub(crate) dead_letters: ActorRef,
+}
+
+thread_local! {
+    /// This thread is reporting a user message that was dropped after `UnstartedPushTimeout`.
+    static REPORTING_A_DROP: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Puts back what `REPORTING_A_DROP` was when the report ends, also by a panic of a subscriber.
+struct RestoreReporting(bool);
+
+impl Drop for RestoreReporting {
+    fn drop(&mut self) {
+        REPORTING_A_DROP.set(self.0);
+    }
+}
+
+/// The events that report a drop, or that a dead letter turns into.
+fn is_diagnostic(msg: &AnyMessage) -> bool {
+    msg.is::<WarningEvent>() || msg.is::<DeadLetter>() || msg.is::<SuppressedDeadLetter>()
 }
 
 /// `RepointableActorRef`.
@@ -136,12 +156,20 @@ impl RepointableActorRef {
 
     /// A user message that waited for the lock longer than `UnstartedPushTimeout` (`sendMessage`'s `else` branch): a `Warning` and a
     /// dead letter. The message class is the JVM's (`class java.lang.String`) only for a Rust `String`; any other type is reported as unknown.
+    ///
+    /// Differs from Pekko (OQ-R-04): a diagnostic event dropped while this thread delivers such a report is not reported again. Pekko
+    /// reports every one until the hand-over ends or the stack overflows, which in Rust aborts the process.
     fn drop_after_lock_timeout(
         &self,
         policy: &PushPolicy,
         msg: AnyMessage,
         sender: Option<ActorRef>,
     ) {
+        let already_reporting = REPORTING_A_DROP.replace(true);
+        let _restore = RestoreReporting(already_reporting);
+        if already_reporting && is_diagnostic(&msg) {
+            return;
+        }
         policy.events.publish_warning(WarningEvent {
             log_source: self.path.to_string(),
             log_class: "org.apache.pekko.actor.UnstartedCell".to_owned(),

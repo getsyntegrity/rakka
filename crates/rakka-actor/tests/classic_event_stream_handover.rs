@@ -183,7 +183,10 @@ fn assert_one_report_for_an_actor_in_hand_over(configured_timeout: &str) {
     // the hand-over may still be ending, and a send that finds it running is dropped at once: send until one arrives
     wait_until("a later message to arrive", || {
         actor.tell("later", None);
-        actor_seen.recv_timeout(Duration::from_millis(10)).as_deref() == Ok("later")
+        actor_seen
+            .recv_timeout(Duration::from_millis(10))
+            .as_deref()
+            == Ok("later")
     });
     system
         .terminate()
