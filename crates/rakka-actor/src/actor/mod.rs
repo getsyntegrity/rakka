@@ -34,6 +34,8 @@ mod publish_during_handover_tests;
 mod receive_timeout;
 #[cfg(test)]
 mod refailure_tests;
+#[cfg(test)]
+mod release_during_publication_tests;
 pub(crate) mod repointable;
 #[cfg(test)]
 mod restart_send_tests;

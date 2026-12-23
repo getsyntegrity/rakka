@@ -23,6 +23,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, Mutex, RwLock};
 
 use crate::actor::actor_ref::ActorRef;
+use crate::actor::cell::drop_guarded;
 use crate::actor::failure::Failure;
 use crate::actor::props::{AnyMessage, PoisonPill};
 use crate::actor::supervision::Directive;
@@ -220,21 +221,27 @@ impl EventStream {
 
     /// `eventStream.unsubscribe(subscriber)`.
     pub fn unsubscribe(&self, subscriber: &ActorRef) {
-        self.subscribers
+        let released: Vec<_> = self
+            .subscribers
             .lock()
             .unwrap()
-            .retain(|(_, s)| s != subscriber);
+            .extract_if(.., |(_, s)| s == subscriber)
+            .collect();
+        // an entry can be the last reference to a cell: its `Drop` runs unlocked and its panic stops here (Q-EVT-15)
+        released.into_iter().for_each(drop_guarded);
     }
 
     /// Hands `event` to the subscribers of any of `channels`, once each.
     fn deliver(&self, channels: &[Channel], event: AnyMessage) {
-        let targets: Vec<ActorRef> = {
+        let (released, targets) = {
             let mut subs = self.subscribers.lock().unwrap();
             // dead subscribers are dropped (Pekko unsubscribes terminated subscribers), but not `deadLetters`
             // never waits for a hand-over: it can publish, and would then wait for this lock
-            subs.retain(|(_, s)| {
-                !s.0.is_terminated_without_waiting() || s.0.dead_letters_stream().is_some()
-            });
+            let released: Vec<_> = subs
+                .extract_if(.., |(_, s)| {
+                    s.0.is_terminated_without_waiting() && s.0.dead_letters_stream().is_none()
+                })
+                .collect();
             let mut targets: Vec<ActorRef> = Vec::new();
             for (_, s) in subs.iter().filter(|(c, _)| channels.contains(c)) {
                 // the `deadLetters` of this stream would publish a dead letter here again, without end (Q-REF-12)
@@ -245,8 +252,9 @@ impl EventStream {
                     targets.push(s.clone());
                 }
             }
-            targets
+            (released, targets)
         };
+        released.into_iter().for_each(drop_guarded); // unlocked, as in `unsubscribe`
         for t in targets {
             t.tell_any(event.clone(), None);
         }

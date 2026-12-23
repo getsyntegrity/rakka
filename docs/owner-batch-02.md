@@ -1173,3 +1173,9 @@ Las decisiones no seleccionadas quedan pendientes: no se infiere ninguna otra au
 ## KCR-01-S1b (2026-12-22): Q-EVT-14, ratificada como OQ-R-04
 
 Respondida por el Owner el 2026-12-22; no queda pendiente. El 2026-12-23 autorizó registrarla con este id. Texto literal en `docs/decisions/owner-decisions.tsv`; alternativas en `classic-system.decisions.tsv`.
+
+## KCR-01-S2 (2026-12-23): Q-EVT-15, panic del Drop de un suscriptor que EventStream libera
+
+Ratificada por el Owner el 2026-12-23; no queda pendiente. Registro en `docs/decisions/owner-decisions.tsv`; alternativas en `classic-system.decisions.tsv`. Texto literal:
+
+> When publish or unsubscribe releases removed subscriber entries: No user destructor may execute while the subscribers mutex is held. Each removed entry must be released synchronously outside the mutex. Each release must be individually protected using the existing drop_guarded helper. An unwind panic from a destructor must not interrupt event delivery, propagate to the caller or render the EventStream unusable. Existing panic reporting must be preserved without changing the global panic hook. Remaining removed entries must still be released. I acknowledge the limitations regarding panic=abort and panics during destruction of panic payloads. This authorization is strictly scoped to KCR-01-S2. It does not establish a global panic suppression policy for Rakka.
