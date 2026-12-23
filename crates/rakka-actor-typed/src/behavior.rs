@@ -5,27 +5,50 @@ use std::fmt;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
+use crate::shared::Shared;
+
 /// How an actor reacts to its next message of type `M`. Built only with [`behaviors`]. A clone is the
 /// same behavior: one value can be the initial behavior of many actors, whatever `M` is.
-pub struct Behavior<M>(Form<Factory<M>>);
+pub struct Behavior<M>(pub(crate) Form<Factory<M>, Arc<Receive<M>>>);
 
 /// Runs at every start of the value, so it can be neither consumed nor replaced by its result.
-type Factory<M> = Arc<dyn Fn(&mut ActorContext<M>) -> Behavior<M> + Send + Sync>;
+pub(crate) type Factory<M> = Arc<dyn Fn(&mut ActorContext<M>) -> Behavior<M> + Send + Sync>;
 
-/// `F` is the factory, so that `Clone` asks nothing of the message type.
+/// `F` is the factory and `R` the handlers, so that `Clone` asks nothing of the message type.
 #[derive(Clone)]
-enum Form<F> {
+pub(crate) enum Form<F, R> {
     Same,
     Unhandled,
     Stopped,
-    #[cfg_attr(not(test), expect(dead_code, reason = "built from A4-S-21 on"))]
+    #[cfg_attr(not(test), expect(dead_code, reason = "no public way to build it yet"))]
     Failed,
-    #[cfg_attr(not(test), expect(dead_code, reason = "built from A4-S-21 on"))]
+    #[cfg_attr(not(test), expect(dead_code, reason = "no public way to build it yet"))]
     Deferred(F),
+    #[cfg_attr(not(test), expect(dead_code, reason = "no public way to build it yet"))]
+    Receive(R),
 }
 
-/// What a factory receives. Empty until the interpreter exists (A4-S-21).
-struct ActorContext<M>(PhantomData<fn(M)>);
+/// What a factory and a handler receive. Its public shape is not decided.
+pub(crate) struct ActorContext<M>(pub(crate) PhantomData<fn(M)>);
+
+pub(crate) type MessageHandler<M> =
+    Box<dyn Fn(&mut ActorContext<M>, Shared<M>) -> Behavior<M> + Send + Sync>;
+
+pub(crate) type SignalHandler<M> =
+    Box<dyn Fn(&mut ActorContext<M>, Signal) -> Behavior<M> + Send + Sync>;
+
+/// The form that receives. The closure types are internal: nothing public depends on them.
+pub(crate) struct Receive<M> {
+    pub(crate) on_message: MessageHandler<M>,
+    pub(crate) on_signal: Option<SignalHandler<M>>,
+}
+
+/// Private until Q-T-SIG-1 is decided.
+#[derive(Clone, Copy)]
+pub(crate) enum Signal {
+    #[cfg_attr(not(test), expect(dead_code, reason = "no production user until #863"))]
+    PostStop,
+}
 
 impl<M> Clone for Behavior<M> {
     fn clone(&self) -> Self {
