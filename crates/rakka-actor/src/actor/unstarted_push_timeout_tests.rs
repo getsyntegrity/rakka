@@ -622,6 +622,23 @@ fn an_ordinary_message_dropped_during_a_report_has_its_own_report() {
 }
 
 #[test]
+fn a_report_that_ends_inside_another_leaves_the_outer_one_in_progress() {
+    let mut blocked = BlockedHandOver::start(Duration::ZERO);
+    let reference = blocked.reference.clone();
+    blocked.subscribe_relay(move |event| {
+        if dead_letter_text(event).is_some_and(|text| text == "m2") {
+            reference.tell(Arc::new("m3".to_owned()), None);
+        }
+    });
+    // after the relay: the report of "m2" reaches it once the report of "m3" has ended
+    blocked.subscribe_reference(Channel::DeadLetter);
+    blocked.time_a_send("m2");
+    assert_eq!(blocked.reported_dead_letters(), ["m2", "m3"]);
+    assert_eq!(blocked.reported_warnings(), 2);
+    blocked.release_and_finish();
+}
+
+#[test]
 fn an_independently_published_dead_letter_has_its_first_report() {
     let mut blocked = BlockedHandOver::start(Duration::from_millis(50));
     blocked.subscribe_reference(Channel::DeadLetter);
