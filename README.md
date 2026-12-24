@@ -12,7 +12,7 @@ What exists today:
 
 - **Implemented:** `AC-PATH`; the core of `AC-UTIL`; HOCON, settings, `Deploy`/`Deployer`, provider selection and `ActorSystemSetup` (`AC-CFG`, partial); and a pilot Classic runtime: a local `ActorSystem` with guardians, cells, children, `tell`/sender/dead letters, supervision (`OneForOne`/`AllForOne`; Resume, Restart, Stop, Escalate), DeathWatch, `Identify`/`ActorIdentity` (no `ActorSelection`) and a single-thread-pool dispatcher. That runtime is not yet integrated with `Config` (it uses its own `Settings`) and lacks special mailboxes, `become`, `ActorSelection`, a complete scheduler and a complete `Props`. Which rows are validated against Pekko and which are not: [`docs/evidence/slices/p01-reconciliacion-piloto-classic.md`](docs/evidence/slices/p01-reconciliacion-piloto-classic.md).
 - **Documented, not implemented:** the migration inventory of 785 rows (525 Classic, 260 Typed), of which 785 `extracted` and 0 `listed`, its contracts and the decision register. `extracted` means the contract was read and its assertions cited, nothing more. Rows were reviewed against Pekko 1.7.1 and re-anchored to 2.0.0 (547 rows are marked "review against 2.0.0", see [`docs/inventory/pekko-2.0.0-reanchor.md`](docs/inventory/pekko-2.0.0-reanchor.md)).
-- **Decisions:** [`docs/decisions.md`](docs/decisions.md) (439 decisions: 0 blocking, 208 proposed, 162 accepted, 65 accepted with changes, 4 rejected).
+- **Decisions:** [`docs/decisions.md`](docs/decisions.md) (441 decisions: 0 blocking, 210 proposed, 162 accepted, 65 accepted with changes, 4 rejected).
 
 Everything under "Target capabilities" below is **planned** unless the list above says otherwise.
 

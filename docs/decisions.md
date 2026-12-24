@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 439 decisiones: 0 bloqueantes, 208 propuestas, 162 aceptadas, 65 aceptadas con cambios, 4 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 441 decisiones: 0 bloqueantes, 210 propuestas, 162 aceptadas, 65 aceptadas con cambios, 4 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -1589,6 +1589,16 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Unidades afectadas:** BEH
 - **Origen:** typed-core
 
+### Q-T-BEH-9 — Semántica de destrucción de Behavior segura para la pila (stack-safe behavior destruction semantics)
+
+- **Estado:** propuesta (sin decisión del Owner)
+- **Evidencia:** PR #911 (a3e6ea2c, sin integrar): crates/rakka-actor-typed/src/release.rs, impl Drop de Behavior y stack_safety_tests.rs. Base 1dd08011: Behavior no tiene Drop propio y sus capturas se destruyen por recursión, así que una cadena profunda desborda la pila y termina el proceso. Pekko no tiene un contrato equivalente: libera el recolector de basura, y lo que un actor debe cerrar se cierra con PostStop (actor-typed/src/main/scala/org/apache/pekko/actor/typed/MessageAndSignals.scala:54-63). Ninguna API pública construye todavía un Behavior con capturas. Hallazgos MA-1 (D1 a D5) e in-3 (D6) de la revisión independiente de #911.
+- **Alternativas:** (a) lo que hace #911, una cola de liberación por hilo, con seis diferencias que se deciden una por una (detalle en docs/owner-batch-02.md, sección Q-T-BEH-9): D1 un Behavior soltado dentro de un Drop del usuario se destruye cuando ese Drop retorna; D2 los Behaviors capturados se destruyen después de las demás capturas; D3 los panics se difieren, sale el primero y los demás se suprimen; D4 el payload secundario de un payload patológico se fuga a propósito; D5 un Drop del usuario que suelta un Behavior y espera sus recursos puede quedar en deadlock; D6 una destrucción que crea Behaviors sin fin no termina nunca, en vez de desbordar la pila / (b) como (a), pero suprimiendo todos los panics, como hace el precedente de Classic (crates/rakka-actor/src/actor/failure.rs, impl Drop de Inner): sólo cambia D3 / (c) conservar la destrucción recursiva de la base: ninguna de las seis diferencias, pero la profundidad de la cadena sigue terminando el proceso.
+- **Recomendación:** El autor de #911 propone (a) para D1 a D4. D5 no tiene recomendación: es una limitación abierta, ni resuelta ni inofensiva, y #911 no la prueba. D6 tampoco tiene recomendación: ser seguro para la pila no garantiza terminar ni acotar recursos. Registrar no ratifica: los seis puntos necesitan respuesta del Owner antes de exponer setup o receive. Fuera de alcance: Q-T-BEH-8 (evaluación) y el presupuesto de inicialización.
+- **Filas afectadas:** AT-BEH-007; AT-BEH-008.1; AT-BEH-011
+- **Unidades afectadas:** BEH
+- **Origen:** typed-core
+
 ### Q-T-CTX-1 — messageAdapter: coincidencia por tipo exacto y comportamiento de watch/ask sobre el ref adaptador (FunctionRef)
 
 - **Estado:** propuesta (sin decisión del Owner)
@@ -2306,6 +2316,16 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Alternativas:** (a) Seguir en JDK 17 (Q-X-16) con excepciones por familia: hoy NUM-RENDER y NUM-SHORT en JDK 21. (b) Pasar el oráculo y todo el corpus a JDK 21 y regrabarlo. (c) Pasar a JDK 25 LTS y regrabarlo.
 - **Recomendación:** (b), sin regrabar nada hasta que el Owner responda. Clasificación: infraestructura del oráculo; no cambia el contrato de Pekko 2.0.0, pero puede cambiar los esperados de los casos que dependen de la JDK (p. ej. el texto de excepciones del JDK y el render de doubles). Bloquea: nada hoy; deja de mezclar JDK 17 y 21 y elimina la excepción de #266 y el clasificador NA:Q-CFG-30 si se elige (b) o (c). Reversible.
 - **Filas afectadas:** todas las filas con casos grabados
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+
+### Q-X-102 — Subprocesos en tests unitarios para fallos que terminan el proceso
+
+- **Estado:** propuesta (sin decisión del Owner)
+- **Evidencia:** docs/testing-policy.md, secciones 1 (pregunta 1), 2 y 8, y AGENTS.md (Capas de test) excluyen el entorno de los unitarios y no mencionan subprocesos; crates/rakka-actor-typed/src/stack_safety_tests.rs de #911 (a3e6ea2c) usa un proceso hijo y la variable RAKKA_ISOLATED_TEST. Hallazgo mi-4 de la revisión independiente de #911.
+- **Alternativas:** (a) excepción limitada a desbordamiento de pila, doble panic y fallos al destruir thread-locals, con el texto propuesto en docs/owner-batch-02.md, sección Q-X-102 / (b) sin excepción: esos escenarios pasan a la capa de integración y dejan de poder usar tipos privados del crate / (c) sin subproceso: un fallo termina el binario de tests completo y se pierde el diagnóstico de los demás.
+- **Recomendación:** (a). El texto no rige hasta que el Owner lo apruebe y se incorpore a docs/testing-policy.md, su única fuente normativa.
+- **Filas afectadas:** ninguna fila del inventario (política de testing)
 - **Unidades afectadas:** todas
 - **Origen:** classic-foundation
 

@@ -1193,3 +1193,82 @@ Ratificada por el Owner el 2026-12-23; no queda pendiente. Registro en `docs/dec
 ## Evaluación de Behavior en Typed (2026-12-24): Q-T-BEH-8, propuesta
 
 **Q-T-BEH-8.** Pendiente del Owner: cuándo se liberan las fábricas de una cadena diferida mientras se evalúa. Propuesta (lo que hace #910): `start` libera una fábrica antes de ejecutar la siguiente y `canonicalize` conserva solo el `Behavior` anterior. No está ratificada; decidir antes de publicar `setup`. Alternativas en `typed-core.decisions.tsv`.
+
+## Destrucción de Behavior en Typed (2026-12-24): Q-T-BEH-9, propuesta
+
+**Q-T-BEH-9.** Pendiente del Owner: qué semántica de destrucción tiene un `Behavior` cuando su liberación deja de consumir pila (#911, `a3e6ea2c`, sin integrar). El Owner autorizó registrar estos seis puntos, no los ratificó. Cada uno se responde por separado. Alternativas en `typed-core.decisions.tsv`.
+
+Común a los seis:
+
+- **Base (`1dd08011`):** `Behavior` no tiene `Drop` propio; sus capturas se destruyen por recursión, en el acto. Una cadena profunda desborda la pila y termina el proceso.
+- **Pekko:** no hay contrato equivalente. Libera el recolector de basura, sin orden ni momento definidos; lo que un actor debe cerrar se cierra con `PostStop`. Por eso no hay un comportamiento de Pekko contra el que medir paridad.
+- **Contratos afectados:** AT-BEH-011 (intérprete), AT-BEH-007 (`setup`) y AT-BEH-008.1 (`receive`). Ninguno cambia de estado.
+- **Alcance actual:** ninguna API pública construye un `Behavior` con capturas, así que hoy sólo lo observan las pruebas del crate. `setup` y `receive` no se exponen sin respuesta a estos puntos y a Q-T-BEH-8.
+
+### D1 — Destrucción anidada diferida
+
+- **Base:** un `Behavior` que un `Drop` del usuario suelta queda destruido antes de la instrucción siguiente.
+- **#911:** si ese `Drop` corre dentro de una liberación, el `Behavior` espera en la cola del hilo hasta que el `Drop` retorna. Fuera de una liberación no cambia nada.
+- **Diferencia observable:** los recursos capturados viven más que la llamada a `drop`. Un `catch_unwind` interno, alrededor de ese `drop`, puede dejar de ver el panic del destructor anidado: sale después, por la liberación externa.
+- **Riesgos y límites:** el mismo `Drop` se comporta distinto según quién lo ejecute. De aquí sale D5.
+- **Decisión requerida:** aceptar o no que `drop` de un `Behavior` no garantice la destrucción al retornar.
+
+### D2 — Orden de destrucción
+
+- **Base:** un `Behavior` capturado se destruye en su posición entre las demás capturas, con todo lo que posee.
+- **#911:** se destruye después de las demás capturas de quien lo posee. Los hermanos conservan el orden en que se soltaron, y lo que posee cada uno va antes que el hermano siguiente.
+- **Diferencia observable:** un recurso que está dentro de un `Behavior` capturado se libera después de capturas que antes lo seguían.
+- **Riesgos y límites:** Rust no especifica el orden de las capturas de una closure, así que no se promete ninguno. La cola crece con el ancho del grafo (16 MiB medidos con 1.000.000 de hermanos) y reserva memoria dentro de `Drop`; si la reserva falla, el proceso termina.
+- **Decisión requerida:** aceptar o no el cambio de orden, y que la documentación pública no prometa ninguno.
+
+### D3 — Tratamiento de panics
+
+- **Base:** el panic de un `Drop` se propaga en el acto. Un segundo panic durante ese unwinding termina el proceso.
+- **#911:** la cola se vacía entera y al final se propaga el primer panic; los demás se suprimen. Si el hilo ya estaba en unwinding, también se suprime el primero.
+- **Diferencia observable:** el panic sale más tarde y desde la liberación externa, y quien llama no recibe los suprimidos. El panic hook corre igual para cada uno.
+- **Riesgos y límites:** **dos panics dentro de la destrucción de la misma closure siguen terminando el proceso**; lo mismo entre las capturas de los dos handlers de un mismo `receive`. La cola sólo separa un `Behavior` de otro. Con `panic=abort` no se captura ninguno.
+- **Decisión requerida:** propagar el primero y suprimir el resto (a), o suprimirlos todos como el precedente de Classic (b).
+
+### D4 — Fuga excepcional del payload de un panic
+
+- **Base:** no hay supresión. El payload llega a quien capture el panic, y su `Drop` es asunto de quien lo recibe.
+- **#911:** al descartar un payload suprimido, si su propio `Drop` entra en panic, el payload secundario se olvida con `mem::forget`.
+- **Diferencia observable:** se pierde la memoria de ese payload secundario y de todo lo que posea; sus destructores no corren nunca.
+- **Riesgos y límites:** no es una fuga ordinaria. Exige un payload cuyo `Drop` entra en panic, y se pierde como máximo un payload secundario por cada payload suprimido. Todo lo demás se libera. Destruirlo podría encadenar otro panic, dejar la cola abierta o terminar el proceso.
+- **Precedente:** `impl Drop for Inner` en `crates/rakka-actor/src/actor/failure.rs` ya hace lo mismo en Classic. Es un precedente de implementación, no una ratificación de este punto.
+- **Decisión requerida:** aceptar o no esa fuga deliberada.
+
+### D5 — Espera síncrona dentro de un destructor del usuario
+
+- **Base:** un `Drop` puede soltar un `Behavior` y esperar a que se liberen sus recursos: ya están liberados cuando empieza a esperar.
+- **#911:** si ese `Drop` corre dentro de una liberación, los recursos siguen en la cola y la espera no termina nunca.
+- **Escenario (soltar y esperar con `join`):** un valor del usuario posee un `Behavior`, que captura el `Sender` de un canal, y el `JoinHandle` de un hilo que termina al cerrarse ese canal. Su `Drop` suelta el `Behavior` y llama a `join`. Si otro `Behavior` captura ese valor y se libera, el `Sender` no se destruye hasta que el `Drop` retorne, y el `Drop` no retorna hasta que el hilo termine.
+- **Diferencia observable:** código correcto en la base se bloquea para siempre, junto con el hilo que ejecuta la liberación.
+- **Riesgos y límites:** depende de quién ejecute el `Drop`, así que una prueba aislada del tipo no lo detecta. No hay detección, límite de tiempo ni diagnóstico, y #911 no lo prueba: sólo lo documenta en `release.rs`. **Es una limitación abierta: no está aceptada ni es inofensiva.**
+- **Decisión requerida:** resolverla, prohibir el patrón en el contrato público de `setup` y `receive`, o no exponerlos.
+
+### D6 — Destrucción que no termina
+
+- **Base:** si destruir un `Behavior` ejecuta un `Drop` del usuario que crea y suelta otro igual, y así sin fin, cada paso consume pila: termina por desbordarla y el proceso muere.
+- **#911:** la liberación es un bucle, así que puede seguir indefinidamente sin agotar la pila.
+- **Diferencia observable:** donde antes había un fallo visible, ahora la destrucción no termina. El hilo que la ejecuta queda ocupado y puede dejar sin turno a los demás actores de su dispatcher.
+- **Riesgos y límites:** **ser seguro para la pila no garantiza terminar ni acotar los recursos.** Hay consumo de CPU sin fin, y también de memoria si cada paso suelta más de un `Behavior`, porque la cola crece. #911 no lo prueba. No se propone límite, timeout ni cancelación.
+- **Distinto de F1:** F1 trata una inicialización que no termina (un `setup` que siempre devuelve otro). D6 trata la destrucción; responder uno no responde el otro.
+- **Origen:** hallazgo in-3 de la revisión independiente de #911.
+- **Decisión requerida:** aceptar o no que la destrucción pueda no terminar, y qué dice de eso el contrato público de `setup` y `receive`.
+
+## Política de testing (2026-12-24): Q-X-102, propuesta
+
+**Q-X-102.** Pendiente del Owner: permitir subprocesos en tests unitarios que vigilan fallos que terminan el proceso (hallazgo mi-4 de la revisión de #911). Mientras no se apruebe, `docs/testing-policy.md` rige sin cambios. Alternativas en `classic-foundation.decisions.tsv`.
+
+Ubicación exacta: `docs/testing-policy.md`, al final de la sección 2 ("Tests unitarios"). Al aprobarla, la pregunta 1 de la sección 1, el segundo punto de la sección 8 y "Capas de test" de `AGENTS.md` sólo remiten a ella. Texto propuesto:
+
+> **Excepción: fallos que terminan el proceso.** Un unitario puede ejecutar su escenario en un proceso hijo del mismo binario de tests, y seleccionarlo con una variable de entorno, sólo si vigila un desbordamiento de pila, un doble panic o un fallo al destruir thread-locals, y ese fallo no se puede observar con `catch_unwind`. Se cumplen todas estas condiciones:
+>
+> - **Motivo.** El test o su función auxiliar declara qué fallo fatal aísla.
+> - **Selección determinista.** El padre pasa el nombre exacto del test y define la variable sólo en el entorno del hijo. La variable no transporta datos ni resultados esperados. Un hijo que no encuentra el test hace fallar al padre.
+> - **Ejecución acotada.** Un límite explícito cubre toda la vida del hijo. Agotarlo es un fallo del test, nunca un resultado esperado ni un motivo para reintentar.
+> - **Código de salida explícito.** El hijo termina con un código propio, distinto de 0 y de los de libtest, sólo si el escenario llegó al final; el límite agotado usa otro. El padre exige el código exacto.
+> - **Limpieza.** El padre siempre espera al hijo; si deja de esperar, antes lo termina y lo recoge. El hijo no crea otros procesos.
+>
+> No autoriza otros ejecutables, otros usos del entorno, `sleep` como sincronización, límites sin controlar ni tests no deterministas. Lo demás de esta sección sigue vigente.

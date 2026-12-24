@@ -912,7 +912,7 @@ Orden **derivado** de las dependencias declaradas en las tablas de cada ola (esa
 - **Resultado verificable:** Typed: Behavior, interprete, receive/setup, ActorRef tipado, senales basicas.
 - **Filas (21; impl: partial 3, pending 18):** asignacion explicita en `docs/unit-rows.tsv`: AT-BEH-001, AT-BEH-002, AT-BEH-004, AT-BEH-005, AT-BEH-006, AT-BEH-007, AT-BEH-008.1, AT-BEH-008.2, AT-BEH-008.3, AT-BEH-009, AT-BEH-011, AT-BEH-012, AT-BEH-022, AT-BEH-023, AT-SIG-001, AT-SIG-003, AT-REF-001, AT-REF-002, AT-REF-003, AT-REF-005, AT-REF-006.
 - **Exclusiones/costuras:** Q-T-BEH-1 (bloqueante) fija la forma; Costura BEH-S1: Behavior sin supervision/timers/stash, que llegan en P53/P55.
-- **Decisiones:** 8 distintas en sus filas; respondidas: Q-T-BEH-1, Q-T-BEH-7, Q-X-3, Q-X-5; propuestas sin respuesta: Q-T-BEH-2, Q-T-BEH-4, Q-T-BEH-8, Q-T-SIG-1. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P48). <!-- generated:unit-decisions -->
+- **Decisiones:** 9 distintas en sus filas; respondidas: Q-T-BEH-1, Q-T-BEH-7, Q-X-3, Q-X-5; propuestas sin respuesta: Q-T-BEH-2, Q-T-BEH-4, Q-T-BEH-8, Q-T-BEH-9, Q-T-SIG-1. Impiden cerrar la unidad (filas `partial`) todas las no respondidas; si impiden comenzar no se deduce mecánicamente: detalle, estado y lo que dice cada ficha en `docs/unit-decisions.md` (sección P48). <!-- generated:unit-decisions -->
 - **Dependencias:** P22, P28.
 - **Archivos previstos:** `crates/rakka-actor-typed/src/{behavior,interpreter,actor_ref}.rs` (nuevos; nombres orientativos).
 - **Tests/oraculo:** BehaviorSpec 1:1.
