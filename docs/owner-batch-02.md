@@ -1189,3 +1189,7 @@ Ratificada por el Owner el 2026-12-23; no queda pendiente. Registro en `docs/dec
 > No decidir unilateralmente el tratamiento de tipos ajenos. No presentar los microbenchmarks como garantías del runtime.
 
 **Q-T-ADP-4.** Pendiente del Owner: qué ocurre cuando una referencia clásica envía a un actor tipado un mensaje de otro tipo. Alternativas en `typed-extended.decisions.tsv`, sin recomendación.
+
+## Evaluación de Behavior en Typed (2026-12-24): Q-T-BEH-8, propuesta
+
+**Q-T-BEH-8.** Pendiente del Owner: cuándo se liberan las fábricas de una cadena diferida mientras se evalúa. Propuesta (lo que hace #910): `start` libera una fábrica antes de ejecutar la siguiente y `canonicalize` conserva solo el `Behavior` anterior. No está ratificada; decidir antes de publicar `setup`. Alternativas en `typed-core.decisions.tsv`.

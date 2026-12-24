@@ -398,7 +398,7 @@ Convencion de aserciones: `A<n>` es un comportamiento esperado + cita del cuerpo
 
 **Condiciones.** Errores (texto exacto): behavior null => InvalidMessageException("[null] is not an allowed behavior"); same/unhandled => IllegalArgumentException("cannot execute with [<toString>] as behavior"); Deferred => IllegalArgumentException("deferred [<d>] should not be passed to interpreter"); Supervise => IllegalArgumentException("supervise [<s>] should not be passed to interpreter"); existsInStack con Deferred en la pila => IllegalArgumentException("Cannot verify behavior existence when there are deferred in the behavior stack, Behavior.start the stack first. This is probably a bug, please create an issue. <d>"). interpretSignal(Terminated) con resultado Unhandled => DeathPactException(ref). Efectos: PostStop sobre StoppedBehavior invoca su callback (Behavior.scala:299-302); Ignore devuelve same; Empty devuelve unhandled; Failed devuelve si mismo.
 
-**Orden / concurrencia / ciclo de vida.** interpretSignal lanza DeathPact despues de interpretar (para permitir supervision). start no es tail-recursivo (StackOverflowError si la pila es muy profunda).
+**Orden / concurrencia / ciclo de vida.** interpretSignal lanza DeathPact despues de interpretar (para permitir supervision). Una cadena de setup no agota la pila: en el jar 2.0.0 esa rama de start es un salto; sólo recursa por los interceptores.
 
 **Dependencias.** AT-BEH-001
 

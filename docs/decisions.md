@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 438 decisiones: 0 bloqueantes, 207 propuestas, 162 aceptadas, 65 aceptadas con cambios, 4 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 439 decisiones: 0 bloqueantes, 208 propuestas, 162 aceptadas, 65 aceptadas con cambios, 4 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -1576,6 +1576,16 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Alternativas:** (a) span de tracing por mensaje con los campos del MDC y clave pekkoSource/pekkoAddress/sourceActorSystem/pekkoTags; (b) task-local propio; (c) no portar MDC.
 - **Recomendación:** Clasificacion: arquitectura. Consecuencia observable: MDC visible solo via tracing; claves pekkoSource/pekkoAddress/sourceActorSystem/pekkoTags a conservar. Bloquea AT-BEH-018/019 (dependen tambien de Q-X-7); no bloquea el resto de BEH. | Recomendacion previa: (a). Coordinar con el grupo LOG (AT-LOG-002) y Q-X-7.
 - **Filas afectadas:** AT-BEH-018; AT-BEH-019
+- **Unidades afectadas:** BEH
+- **Origen:** typed-core
+
+### Q-T-BEH-8 — Cuando se liberan las fabricas de una cadena diferida mientras se evalua
+
+- **Estado:** propuesta (sin decisión del Owner)
+- **Evidencia:** crates/rakka-actor-typed/src/interpreter.rs (start y canonicalize son bucles, #910); la base 1d509593 conservaba todas las fabricas hasta el final de la recursion y las liberaba al volver; Pekko no tiene un contrato equivalente: la liberacion corresponde al recolector de basura de la JVM. Ninguna API publica construye todavia un Behavior con capturas.
+- **Alternativas:** (a) lo que hace #910: start libera una fabrica antes de ejecutar la siguiente; canonicalize conserva solo el Behavior anterior, no toda la cadena; un panic del Drop de una fabrica abandona la evaluacion antes de ejecutar la siguiente; un panic de una fabrica solo desenrolla el Behavior actual y su predecesor; (b) conservar todas las fabricas hasta terminar la evaluacion (un Vec de Behaviors): la evaluacion no consume pila, pero la memoria crece con la cadena y liberar una cadena de Behaviors con capturas sigue sujeto al slice de liberacion.
+- **Recomendación:** Recomendacion: (a). Decidir antes de publicar setup. Fuera de alcance: el trampolin de liberacion (A4-S-22a-2) y un presupuesto de inicializacion.
+- **Filas afectadas:** AT-BEH-011
 - **Unidades afectadas:** BEH
 - **Origen:** typed-core
 
