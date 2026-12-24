@@ -5,14 +5,48 @@ use std::fmt;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
+use crate::release::{Captures, release};
 use crate::shared::Shared;
 
 /// How an actor reacts to its next message of type `M`. Built only with [`behaviors`]. A clone is the
 /// same behavior: one value can be the initial behavior of many actors, whatever `M` is.
-pub struct Behavior<M>(pub(crate) Form<Factory<M>, Arc<Receive<M>>>);
+pub struct Behavior<M>(pub(crate) Form<DynFactory<M>, DynHandlers<M>>);
+
+type DynFactory<M> = Arc<dyn Factory<M>>;
+type DynHandlers<M> = Arc<dyn Handlers<M>>;
 
 /// Runs at every start of the value, so it can be neither consumed nor replaced by its result.
-pub(crate) type Factory<M> = Arc<dyn Fn(&mut ActorContext<M>) -> Behavior<M> + Send + Sync>;
+pub(crate) trait Factory<M>: Captures {
+    fn make(&self, ctx: &mut ActorContext<M>) -> Behavior<M>;
+}
+
+impl<M, F: Fn(&mut ActorContext<M>) -> Behavior<M> + Send + Sync> Factory<M> for F {
+    fn make(&self, ctx: &mut ActorContext<M>) -> Behavior<M> {
+        self(ctx)
+    }
+}
+
+/// The handlers behind a trait object, so that they can be released without knowing `M`.
+pub(crate) trait Handlers<M>: Captures {
+    fn handlers(&self) -> &Receive<M>;
+}
+
+impl<M> Handlers<M> for Receive<M> {
+    fn handlers(&self) -> &Receive<M> {
+        self
+    }
+}
+
+/// A behavior can own others through what its closures capture. See `release` for the order in which they go.
+impl<M> Drop for Behavior<M> {
+    fn drop(&mut self) {
+        match std::mem::replace(&mut self.0, Form::Same) {
+            Form::Deferred(factory) => release(factory),
+            Form::Receive(handlers) => release(handlers),
+            Form::Same | Form::Unhandled | Form::Stopped | Form::Failed => {}
+        }
+    }
+}
 
 /// `F` is the factory and `R` the handlers, so that `Clone` asks nothing of the message type.
 #[derive(Clone)]
@@ -138,7 +172,7 @@ mod tests {
         let Form::Deferred(factory) = &behavior.0 else {
             panic!("the behavior is not deferred");
         };
-        factory(&mut ActorContext(PhantomData))
+        factory.make(&mut ActorContext(PhantomData))
     }
 
     fn every_form() -> [(&'static str, Behavior<Message>); 5] {
