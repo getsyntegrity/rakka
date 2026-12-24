@@ -4,7 +4,7 @@
 use crate::behavior::{ActorContext, Behavior, Form, Receive, Signal, behaviors};
 use crate::shared::Shared;
 
-/// Runs deferred behaviors until a concrete one is left.
+/// Runs deferred behaviors until a concrete one is left; a chain that never ends never returns.
 pub(crate) fn start<M>(mut behavior: Behavior<M>, ctx: &mut ActorContext<M>) -> Behavior<M> {
     while let Form::Deferred(factory) = &behavior.0 {
         let next = factory(ctx);
@@ -260,7 +260,10 @@ mod tests {
     }
 
     fn on_a_small_stack(scenario: fn()) {
-        let small = std::thread::Builder::new().stack_size(64 << 10);
+        let test = std::thread::current();
+        let small = std::thread::Builder::new()
+            .name(test.name().unwrap_or("small stack").into())
+            .stack_size(64 << 10);
         small.spawn(scenario).unwrap().join().unwrap();
     }
 
@@ -285,30 +288,46 @@ mod tests {
         });
     }
 
-    #[test]
-    fn start_releases_a_factory_before_the_next_runs_and_canonicalize_keeps_it() {
-        struct Note(Log, &'static str);
-        impl Drop for Note {
-            fn drop(&mut self) {
-                self.0.lock().unwrap().push(self.1);
-            }
+    struct Note(Log, &'static str);
+
+    impl Drop for Note {
+        fn drop(&mut self) {
+            self.0.lock().unwrap().push(self.1);
         }
-        let log = Log::default();
-        let chain = || {
-            let (outer, ran) = (Note(Arc::clone(&log), "outer released"), Arc::clone(&log));
+    }
+
+    /// Three setups; only the first owns a `Note`, so the log tells when that one is released. Two cannot tell
+    /// keeping the previous behavior from keeping the whole chain.
+    fn three_setups(log: &Log) -> B {
+        let first = Note(Arc::clone(log), "first released");
+        let log = Arc::clone(log);
+        setup(move |_| {
+            let _ = &first;
+            let log = Arc::clone(&log);
             setup(move |_| {
-                let _ = &outer;
-                let ran = Arc::clone(&ran);
+                log.lock().unwrap().push("second runs");
+                let log = Arc::clone(&log);
                 setup(move |_| {
-                    ran.lock().unwrap().push("inner runs");
+                    log.lock().unwrap().push("third runs");
                     behaviors::stopped()
                 })
             })
-        };
-        let _ = start(chain(), &mut ctx());
-        let _ = canonicalize(chain(), behaviors::same(), &mut ctx());
-        let started = ["outer released", "inner runs"];
-        let canonicalized = ["inner runs", "outer released"]; // it is the `current` of `inner`
-        assert_eq!(*log.lock().unwrap(), [started, canonicalized].concat());
+        })
+    }
+
+    #[test]
+    fn start_releases_each_factory_before_the_next_runs() {
+        let log = Log::default();
+        let _ = start(three_setups(&log), &mut ctx());
+        let expected = ["first released", "second runs", "third runs"];
+        assert_eq!(*log.lock().unwrap(), expected);
+    }
+
+    #[test]
+    fn canonicalize_keeps_only_the_previous_factory_while_the_next_runs() {
+        let log = Log::default();
+        let _ = canonicalize(three_setups(&log), behaviors::same(), &mut ctx());
+        let expected = ["second runs", "first released", "third runs"];
+        assert_eq!(*log.lock().unwrap(), expected);
     }
 }
