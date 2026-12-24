@@ -5,26 +5,27 @@ use crate::behavior::{ActorContext, Behavior, Form, Receive, Signal, behaviors};
 use crate::shared::Shared;
 
 /// Runs deferred behaviors until a concrete one is left.
-pub(crate) fn start<M>(behavior: Behavior<M>, ctx: &mut ActorContext<M>) -> Behavior<M> {
-    match &behavior.0 {
-        Form::Deferred(factory) => start(factory(ctx), ctx),
-        _ => behavior,
+pub(crate) fn start<M>(mut behavior: Behavior<M>, ctx: &mut ActorContext<M>) -> Behavior<M> {
+    while let Form::Deferred(factory) = &behavior.0 {
+        let next = factory(ctx);
+        behavior = next;
     }
+    behavior
 }
 
 /// The behavior that follows `current`, given what it returned.
 #[cfg_attr(not(test), expect(dead_code, reason = "no production user until #863"))]
 pub(crate) fn canonicalize<M>(
-    behavior: Behavior<M>,
-    current: Behavior<M>,
+    mut behavior: Behavior<M>,
+    mut current: Behavior<M>,
     ctx: &mut ActorContext<M>,
 ) -> Behavior<M> {
+    while let Form::Deferred(factory) = &behavior.0 {
+        let next = factory(ctx);
+        current = std::mem::replace(&mut behavior, next);
+    }
     match &behavior.0 {
         Form::Same | Form::Unhandled => current,
-        Form::Deferred(factory) => {
-            let next = factory(ctx);
-            canonicalize(next, behavior, ctx)
-        }
         _ => behavior,
     }
 }
@@ -256,5 +257,58 @@ mod tests {
         let expected = ["Same", "Unhandled", "Same"]
             .map(|name| Some(format!("cannot use {name} as initial behavior")));
         assert_eq!(refused, expected);
+    }
+
+    fn on_a_small_stack(scenario: fn()) {
+        let small = std::thread::Builder::new().stack_size(64 << 10);
+        small.spawn(scenario).unwrap().join().unwrap();
+    }
+
+    /// A million setups, each returning the next. Every link stays shared with the factory before it, so releasing the
+    /// chain as it is evaluated frees one link at a time: nothing here needs a stack-safe destructor.
+    fn chain_of_setups() -> B {
+        (0..1_000_000).fold(behaviors::stopped(), |inner, _| {
+            setup(move |_| inner.clone())
+        })
+    }
+
+    #[test]
+    fn a_deep_chain_of_setups_starts_on_a_small_stack() {
+        on_a_small_stack(|| assert_eq!(form(&start(chain_of_setups(), &mut ctx())), "stopped"));
+    }
+
+    #[test]
+    fn a_deep_chain_of_setups_canonicalizes_on_a_small_stack() {
+        on_a_small_stack(|| {
+            let next = canonicalize(chain_of_setups(), behaviors::same(), &mut ctx());
+            assert_eq!(form(&next), "stopped");
+        });
+    }
+
+    #[test]
+    fn start_releases_a_factory_before_the_next_runs_and_canonicalize_keeps_it() {
+        struct Note(Log, &'static str);
+        impl Drop for Note {
+            fn drop(&mut self) {
+                self.0.lock().unwrap().push(self.1);
+            }
+        }
+        let log = Log::default();
+        let chain = || {
+            let (outer, ran) = (Note(Arc::clone(&log), "outer released"), Arc::clone(&log));
+            setup(move |_| {
+                let _ = &outer;
+                let ran = Arc::clone(&ran);
+                setup(move |_| {
+                    ran.lock().unwrap().push("inner runs");
+                    behaviors::stopped()
+                })
+            })
+        };
+        let _ = start(chain(), &mut ctx());
+        let _ = canonicalize(chain(), behaviors::same(), &mut ctx());
+        let started = ["outer released", "inner runs"];
+        let canonicalized = ["inner runs", "outer released"]; // it is the `current` of `inner`
+        assert_eq!(*log.lock().unwrap(), [started, canonicalized].concat());
     }
 }
