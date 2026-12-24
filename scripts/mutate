@@ -12,7 +12,8 @@
 # fired, or ERROR when none is recognizable; its tests never run. The baseline must pass both and runs the union of the
 # declared tests, each mutant only its own: KILLED if a declared test fails, SURVIVED if all pass, ERROR if one did not
 # run, another ran, the libtest summary disagrees or the runner exit status does not match the results. Before any of
-# that, a line that is exactly CHILD_TIMEOUT in stdout or stderr is TIMEOUT; the marker anywhere else is ERROR. Verdict: FAIL if
+# that, a line that is exactly CHILD_TIMEOUT in stdout or stderr is TIMEOUT, even if the marker also appears inside other
+# text; the marker only inside other text (embedded or malformed, no exact line) is ERROR. Verdict: FAIL if
 # any SURVIVED; else INCOMPLETE if any result other than INVALID, KILLED or STATICALLY_REJECTED, no detection, a failed
 # baseline or a lost run; else PASS.
 # Budget: LIMIT is shared by the PR gate and the incremental campaigns. An incremental campaign (the default) is charged

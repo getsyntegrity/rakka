@@ -293,6 +293,15 @@ class MutateTest(unittest.TestCase):
         self.assertEqual(status, "INCOMPLETE")
         self.assertIn("mutants=6 invalid=0 detected=2\n", record)
 
+    def test_a_campaign_with_only_a_kill_and_a_child_timeout_is_incomplete(self):
+        status, found, record, _ = self.campaign(("real", patch("t/a", "ok", "bad"), "a"), ("slow", patch("t/a", "ok", "hung"), "a"))
+        self.assertEqual((status, found), ("INCOMPLETE", {"real": "KILLED", "slow": "TIMEOUT"}))
+        self.assertIn("mutants=2 invalid=0 detected=1\n", record)
+
+    def test_a_child_timeout_survives_a_later_invocation_of_the_same_experiment(self):
+        _, found, _, _ = self.campaign(("k", patch("t/a", "ok", "hung"), "a q/lib/other"))
+        self.assertEqual(found, {"k": "TIMEOUT"})
+
     def test_a_child_timeout_in_the_baseline_is_incomplete(self):
         self.cand = self.commit({"t/a": "hung\n"})
         status, found, record, _ = self.campaign(("k", patch("t/other", "ok", "bad"), "a"))
