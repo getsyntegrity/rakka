@@ -10,12 +10,23 @@ STUB = """#!/bin/sh
 while [ "$1" != --exact ]; do shift; done; shift; ok=0 bad=0
 for n; do case $(cat "t/$n") in ok) echo "test $n ... ok"; ok=$((ok + 1)) ;; gone) ;;
   noisy) printf "test $n ... "; echo "thread panicked" >&2; echo FAILED; bad=$((bad + 1)) ;;
-  *) echo "test $n ... FAILED"; bad=$((bad + 1)) ;; esac; done
+  *) case $(cat "t/$n") in hung) echo RAKKA_TEST_INFRA_CHILD_TIMEOUT ;; hung_err) echo RAKKA_TEST_INFRA_CHILD_TIMEOUT >&2 ;;
+    mangled) echo "note: RAKKA_TEST_INFRA_CHILD_TIMEOUT" ;; prose) echo "the child exceeded its limit of 60s" ;; esac
+  echo "test $n ... FAILED"; bad=$((bad + 1)) ;; esac; done
 echo "test result: x. $ok passed; $bad failed; 0 ignored; 0 measured; 0 filtered out"; [ $bad = 0 ]
 """
 TREE = {"build.sh": 'sh ./probe.sh; grep -qx ok build || { echo "error[E0308]: x"; exit 101; }\n', "probe.sh": ":\n", "build": "ok\n",
         "clippy.sh": 'grep -qx ok lint || { echo "  = note: \\`-D unused-variables\\`"; exit 101; }\n', "lint": "ok\n",
-        "t/a": "ok\n", "t/other": "ok\n"}
+        "t/a": "ok\n", "t/b": "ok\n", "t/other": "ok\n"}
+MARKER = "RAKKA_TEST_INFRA_CHILD_TIMEOUT"
+# What a test helper does on a child timeout (skills/incremental-mutation-testing), under the real libtest harness.
+HARNESS = """
+#[test]
+fn times_out() { eprintln!("%s"); panic!("the child exceeded its limit"); }
+#[test]
+#[should_panic(expected = "the child exceeded its limit")]
+fn expects_the_timeout() { times_out(); }
+""" % MARKER
 
 
 def patch(name, old, new):
@@ -115,7 +126,7 @@ class MutateTest(unittest.TestCase):
         victim, secret = self.tmp / "victim", self.tmp / "secret"
         victim.write_text("untouched\n")
         secret.write_text("TOP-SECRET\n")
-        probe = "for f in out test.out clippy.out; do ln -sf %s ../$f; done; ln -sf %s ../out; echo verdict=FORGED\n"
+        probe = "for f in out test.out test.err clippy.out; do ln -sf %s ../$f; done; ln -sf %s ../out; echo verdict=FORGED\n"
         for target in (victim, secret):
             self.cand = self.commit({"probe.sh": probe % (victim, target)})
             status, _, record, run = self.campaign(("k", patch("t/a", "ok", "bad"), "a"))
@@ -271,6 +282,40 @@ class MutateTest(unittest.TestCase):
     def test_stderr_of_a_failing_test_cannot_hide_its_result(self):
         self.cand = self.commit({"t/a": "ok\n", "noise": "x\n"})
         self.assertEqual(self.campaign(("k", patch("t/a", "ok", "noisy"), "a"))[1], {"k": "KILLED"})
+
+    def test_a_child_timeout_is_a_timeout_and_never_a_detection(self):
+        status, found, record, _ = self.campaign(
+            ("real", patch("t/a", "ok", "bad"), "a"), ("stdout", patch("t/a", "ok", "hung"), "a"),
+            ("stderr", patch("t/a", "ok", "hung_err"), "a"), ("first", patch("t/a", "ok", "hung"), "a p/lib/b"),
+            ("prose", patch("t/a", "ok", "prose"), "a"), ("mangled", patch("t/a", "ok", "mangled"), "a"))
+        self.assertEqual(found, {"real": "KILLED", "stdout": "TIMEOUT", "stderr": "TIMEOUT", "first": "TIMEOUT",
+                                 "prose": "KILLED", "mangled": "ERROR"})
+        self.assertEqual(status, "INCOMPLETE")
+        self.assertIn("mutants=6 invalid=0 detected=2\n", record)
+
+    def test_a_child_timeout_in_the_baseline_is_incomplete(self):
+        self.cand = self.commit({"t/a": "hung\n"})
+        status, found, record, _ = self.campaign(("k", patch("t/other", "ok", "bad"), "a"))
+        self.assertEqual((status, found), ("INCOMPLETE", {}))
+        self.assertIn("baseline result=FAIL cause=TIMEOUT", record)
+
+    def test_evidence_that_cannot_be_searched_for_a_timeout_is_an_error(self):
+        grep = self.tmp / "home/.cargo/bin/grep"  # first on the campaign's PATH; fails only the marker search
+        grep.write_text('#!/bin/sh\ncase "$*" in *%s*) exit 2 ;; esac; exec /usr/bin/grep "$@"\n' % MARKER)
+        grep.chmod(0o755)
+        status, found, _, _ = self.campaign(("k", patch("t/a", "ok", "bad"), "a"))
+        self.assertEqual((status, found), ("INCOMPLETE", {}))
+
+    def test_libtest_shows_the_marker_of_a_failing_test_on_stdout_and_drops_that_of_a_passing_one(self):
+        source, binary = self.tmp / "harness.rs", self.tmp / "harness"
+        source.write_text(HARNESS)
+        subprocess.run(["rustc", "--test", "--edition", "2021", "-o", str(binary), str(source)], check=True, capture_output=True)
+        run = lambda name: subprocess.run([str(binary), name, "--exact"], env={}, capture_output=True, text=True)
+        failed, passed = run("times_out"), run("expects_the_timeout")
+        self.assertIn(MARKER, failed.stdout.splitlines())
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertEqual(passed.returncode, 0)
+        self.assertNotIn(MARKER, passed.stdout + passed.stderr)
 
     def test_refuses_without_an_approved_validation_of_the_candidate_or_with_a_bad_plan(self):
         good = self.plan(("k", patch("t/a", "ok", "bad"), "a"))

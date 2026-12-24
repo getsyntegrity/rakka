@@ -100,7 +100,9 @@ Estado de las decisiones (2026-12-08): Q-X-20 está aceptada (Owner, 2026-11-21)
 | `INVALID` | el parche no aplica o no cambia nada: nunca cuenta |
 | `REDUNDANT` | el mismo mecanismo de fallo ya evaluado: justificar la exclusión |
 | `NOT_APPLICABLE` | fuera del contrato o del alcance: justificar la exclusión |
-| `TIMEOUT`, `ERROR`, no ejecutado | sin resolver: nunca cuenta como detección |
+| `TIMEOUT`, `ERROR`, no ejecutado | sin resolver: nunca cuenta como detección. `TIMEOUT` incluye el límite del experimento y el de un proceso hijo lanzado por un test |
+
+**Timeout de un proceso hijo.** Un test que ejecuta su escenario en un hijo con límite propio, al matarlo por ese límite, emite una línea que es exactamente `RAKKA_TEST_INFRA_CHILD_TIMEOUT` (`eprintln!`, desde el proceso padre) antes de fallar; el texto para humanos va en otra línea. Significa sólo «el helper mató al hijo por tiempo», nunca un fallo de aserción. `scripts/mutate` la busca en stdout y stderr antes de mirar qué tests fallaron: línea exacta, `TIMEOUT`; el marcador dentro de otro texto o evidencia que no se puede leer, `ERROR`. No escribirlo con `std::io::stderr()` directo: saltea la captura de libtest y un test que espera el timeout ensuciaría toda la campaña. Un helper que no lo emite sigue produciendo falsos `KILLED`.
 
 Las categorías son excluyentes y cada mutante se clasifica una vez, en este orden: `INVALID`; `REDUNDANT` o `NOT_APPLICABLE` si se excluye antes de ejecutar; sin resolver; el primer control que lo detiene; `SURVIVED`. Las exclusiones las justifica alguien independiente de quien implementó y no se suman a las detecciones.
 
