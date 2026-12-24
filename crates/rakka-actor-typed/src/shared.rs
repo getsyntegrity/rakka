@@ -1,6 +1,7 @@
 // Derived from Apache Pekko 2.0.0 actor-typed/src/main/scala/org/apache/pekko/actor/typed/Behavior.scala (Apache-2.0).
 //! A message that several holders read. Pekko hands a behavior a reference to the message, which the JVM keeps
 //! alive for whoever holds it; this handle does the same without asking `M: Clone` (decision Q-T-BEH-7).
+//! The type has no counterpart in Pekko: the header names the path that hands out the message.
 
 use std::fmt;
 use std::ops::Deref;
@@ -48,6 +49,12 @@ mod tests {
         let second = first.clone();
         assert!(std::ptr::eq(&*first, &*second));
         assert_eq!(second.value, 7);
+    }
+
+    #[test]
+    fn a_thread_safe_message_can_cross_threads() {
+        fn assert_send_sync<T: Send + Sync>() {}
+        assert_send_sync::<Shared<u8>>();
     }
 
     #[test]

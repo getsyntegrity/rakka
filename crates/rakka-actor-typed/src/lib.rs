@@ -7,6 +7,7 @@
 pub use rakka_actor as classic;
 
 mod behavior;
+mod interpreter;
 mod shared;
 
 pub use behavior::{Behavior, InvalidInitialBehavior, behaviors};
