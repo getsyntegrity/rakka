@@ -33,6 +33,13 @@ def patch(name, old, new):
     return "--- a/%s\n+++ b/%s\n@@ -1 +1 @@\n-%s\n+%s\n" % (name, name, old, new)
 
 
+class HelperProtocolTest(unittest.TestCase):
+    def test_the_typed_test_helper_emits_the_engine_timeout_marker(self):
+        helper = SCRIPT.parents[1] / "crates/rakka-actor-typed/src/child_process_tests.rs"
+        marker = next(l.split("=")[1].split()[0] for l in SCRIPT.read_text().splitlines() if l.startswith("CHILD_TIMEOUT="))
+        self.assertEqual(helper.read_text().count('eprintln!("%s");' % marker), 1)
+
+
 class MutateTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.mkdtemp(dir=pathlib.Path.home() / ".cache")
