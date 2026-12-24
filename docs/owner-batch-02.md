@@ -1196,9 +1196,9 @@ Ratificada por el Owner el 2026-12-23; no queda pendiente. Registro en `docs/dec
 
 ## Destrucción de Behavior en Typed (2026-12-24): Q-T-BEH-9, propuesta
 
-**Q-T-BEH-9.** Pendiente del Owner: qué semántica de destrucción tiene un `Behavior` cuando su liberación deja de consumir pila (#911, `a3e6ea2c`, sin integrar). El Owner autorizó registrar estos cinco puntos, no los ratificó. Cada uno se responde por separado. Alternativas en `typed-core.decisions.tsv`.
+**Q-T-BEH-9.** Pendiente del Owner: qué semántica de destrucción tiene un `Behavior` cuando su liberación deja de consumir pila (#911, `a3e6ea2c`, sin integrar). El Owner autorizó registrar estos seis puntos, no los ratificó. Cada uno se responde por separado. Alternativas en `typed-core.decisions.tsv`.
 
-Común a los cinco:
+Común a los seis:
 
 - **Base (`1dd08011`):** `Behavior` no tiene `Drop` propio; sus capturas se destruyen por recursión, en el acto. Una cadena profunda desborda la pila y termina el proceso.
 - **Pekko:** no hay contrato equivalente. Libera el recolector de basura, sin orden ni momento definidos; lo que un actor debe cerrar se cierra con `PostStop`. Por eso no hay un comportamiento de Pekko contra el que medir paridad.
@@ -1246,6 +1246,16 @@ Común a los cinco:
 - **Diferencia observable:** código correcto en la base se bloquea para siempre, junto con el hilo que ejecuta la liberación.
 - **Riesgos y límites:** depende de quién ejecute el `Drop`, así que una prueba aislada del tipo no lo detecta. No hay detección, límite de tiempo ni diagnóstico, y #911 no lo prueba: sólo lo documenta en `release.rs`. **Es una limitación abierta: no está aceptada ni es inofensiva.**
 - **Decisión requerida:** resolverla, prohibir el patrón en el contrato público de `setup` y `receive`, o no exponerlos.
+
+### D6 — Destrucción que no termina
+
+- **Base:** si destruir un `Behavior` ejecuta un `Drop` del usuario que crea y suelta otro igual, y así sin fin, cada paso consume pila: termina por desbordarla y el proceso muere.
+- **#911:** la liberación es un bucle, así que puede seguir indefinidamente sin agotar la pila.
+- **Diferencia observable:** donde antes había un fallo visible, ahora la destrucción no termina. El hilo que la ejecuta queda ocupado y puede dejar sin turno a los demás actores de su dispatcher.
+- **Riesgos y límites:** **ser seguro para la pila no garantiza terminar ni acotar los recursos.** Hay consumo de CPU sin fin, y también de memoria si cada paso suelta más de un `Behavior`, porque la cola crece. #911 no lo prueba. No se propone límite, timeout ni cancelación.
+- **Distinto de F1:** F1 trata una inicialización que no termina (un `setup` que siempre devuelve otro). D6 trata la destrucción; responder uno no responde el otro.
+- **Origen:** hallazgo in-3 de la revisión independiente de #911.
+- **Decisión requerida:** aceptar o no que la destrucción pueda no terminar, y qué dice de eso el contrato público de `setup` y `receive`.
 
 ## Política de testing (2026-12-24): Q-X-102, propuesta
 
