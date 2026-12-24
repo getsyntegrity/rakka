@@ -11,7 +11,9 @@
 # build, clippy, tests, sharing one per-experiment limit. A clippy failure is STATICALLY_REJECTED with the lints that
 # fired, or ERROR when none is recognizable; its tests never run. The baseline must pass both and runs the union of the
 # declared tests, each mutant only its own: KILLED if a declared test fails, SURVIVED if all pass, ERROR if one did not
-# run, another ran, the libtest summary disagrees or the runner exit status does not match the results. Verdict: FAIL if
+# run, another ran, the libtest summary disagrees or the runner exit status does not match the results. Before any of
+# that, a line that is exactly CHILD_TIMEOUT in stdout or stderr is TIMEOUT, even if the marker also appears inside other
+# text; the marker only inside other text (embedded or malformed, no exact line) is ERROR. Verdict: FAIL if
 # any SURVIVED; else INCOMPLETE if any result other than INVALID, KILLED or STATICALLY_REJECTED, no detection, a failed
 # baseline or a lost run; else PASS.
 # Budget: LIMIT is shared by the PR gate and the incremental campaigns. An incremental campaign (the default) is charged
@@ -26,6 +28,7 @@ set -eu
 LC_ALL=C; export LC_ALL
 LIMIT=900 BASELINE_MIN=60 EXPERIMENT=120 # seconds; LIMIT is the combined PR gate plus incremental campaigns maximum (Owner 2026-12-09)
 BRANCH=origin/feat/pekko-rust-pilot-migration
+CHILD_TIMEOUT=RAKKA_TEST_INFRA_CHILD_TIMEOUT # a test helper killed its child at its time limit: not a behavioral result
 EMPTY_TREE=4b825dc642cb6eb9a060e54bf8d69288fbee4904
 SEL='[A-Za-z0-9_-]+/(lib|(bin|test):[A-Za-z0-9_-]+)/[A-Za-z0-9_]+(::[A-Za-z0-9_]+)*'
 # shortcut: macOS only (Seatbelt); on Linux, port SimLab's Landlock + systemd version.
@@ -85,14 +88,20 @@ load_plan() {
 }
 
 run_tests() { # run_tests SELECTOR...: one exact cargo test per package and target; prints the class
-  bad= failed= out=$O/test.out
+  bad= failed= out=$O/test.out err=$O/test.err
   for pt in $(printf '%s\n' "$@" | cut -d/ -f1,2 | sort -u); do
     names=$(printf '%s\n' "$@" | awk -F/ -v pt="$pt" '$1 "/" $2 == pt { print $3 }')
     case ${pt#*/} in lib) t=--lib ;; *) t="--${pt#*/}"; t="${t%%:*} ${t#*:}" ;; esac
     left=$(( end - $(date +%s) )); [ "$left" -gt 0 ] || { echo TIMEOUT; return; }
     echo "invocation: cargo test -p ${pt%%/*} $t --locked --offline -- --exact" $names >>"$log"
-    rc=0; sandbox "$left" cargo test -p "${pt%%/*}" $t --locked --offline -- --exact $names >"$out" 2>>"$log" || rc=$? # a panic on stderr must not split a result line
-    cat "$out" >>"$log"; ! timed_out $rc || { echo TIMEOUT; return; }
+    rc=0; sandbox "$left" cargo test -p "${pt%%/*}" $t --locked --offline -- --exact $names >"$out" 2>"$err" || rc=$? # a panic on stderr must not split a result line
+    cat "$err" "$out" >>"$log"; ! timed_out $rc || { echo TIMEOUT; return; }
+    found=0; marks=$(grep -ahF "$CHILD_TIMEOUT" "$out" "$err") || found=$? # 1: absent; above 1: evidence not searched
+    case $found in
+      1) ;;
+      0) if printf '%s\n' "$marks" | grep -qxF "$CHILD_TIMEOUT"; then echo TIMEOUT; else echo ERROR; fi; return ;;
+      *) echo ERROR; return ;;
+    esac
     # libtest prints one `test NAME ... RESULT` line per test that ran and one summary: exactly the declared
     # tests ran, none ignored. A child process can print lines of its own, so both must agree.
     k=$(echo "$names" | grep -c .)
