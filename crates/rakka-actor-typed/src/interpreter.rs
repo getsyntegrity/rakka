@@ -5,26 +5,27 @@ use crate::behavior::{ActorContext, Behavior, Form, Receive, Signal, behaviors};
 use crate::shared::Shared;
 
 /// Runs deferred behaviors until a concrete one is left.
-pub(crate) fn start<M>(behavior: Behavior<M>, ctx: &mut ActorContext<M>) -> Behavior<M> {
-    match &behavior.0 {
-        Form::Deferred(factory) => start(factory(ctx), ctx),
-        _ => behavior,
+pub(crate) fn start<M>(mut behavior: Behavior<M>, ctx: &mut ActorContext<M>) -> Behavior<M> {
+    while let Form::Deferred(factory) = &behavior.0 {
+        let next = factory.make(ctx);
+        behavior = next;
     }
+    behavior
 }
 
 /// The behavior that follows `current`, given what it returned.
 #[cfg_attr(not(test), expect(dead_code, reason = "no production user until #863"))]
 pub(crate) fn canonicalize<M>(
-    behavior: Behavior<M>,
-    current: Behavior<M>,
+    mut behavior: Behavior<M>,
+    mut current: Behavior<M>,
     ctx: &mut ActorContext<M>,
 ) -> Behavior<M> {
+    while let Form::Deferred(factory) = &behavior.0 {
+        let next = factory.make(ctx);
+        current = std::mem::replace(&mut behavior, next);
+    }
     match &behavior.0 {
         Form::Same | Form::Unhandled => current,
-        Form::Deferred(factory) => {
-            let next = factory(ctx);
-            canonicalize(next, behavior, ctx)
-        }
         _ => behavior,
     }
 }
@@ -64,7 +65,7 @@ fn interpret<M>(
         Form::Deferred(_) => Err("deferred [Deferred] should not be passed to interpreter"),
         Form::Stopped | Form::Failed => Ok(behavior.clone()),
         Form::Receive(receive) => {
-            let next = handle(receive, ctx);
+            let next = handle(receive.handlers(), ctx);
             Ok(start(next, ctx))
         }
     }
@@ -240,6 +241,15 @@ mod tests {
     fn without_a_signal_handler_a_signal_is_unhandled() {
         let receiving = receive(|_, _| behaviors::same(), None);
         assert_eq!(on_post_stop(&receiving), Ok("unhandled"));
+    }
+
+    #[test]
+    fn a_deferred_result_of_a_signal_is_already_started() {
+        let stopping = receive(
+            |_, _| behaviors::same(),
+            Some(Box::new(|_, _| setup(|_| behaviors::stopped()))),
+        );
+        assert_eq!(on_post_stop(&stopping), Ok("stopped"));
     }
 
     #[test]

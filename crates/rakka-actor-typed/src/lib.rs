@@ -8,7 +8,10 @@ pub use rakka_actor as classic;
 
 mod behavior;
 mod interpreter;
+mod release;
 mod shared;
+#[cfg(test)]
+mod stack_safety_tests;
 
 pub use behavior::{Behavior, InvalidInitialBehavior, behaviors};
 pub use shared::Shared;
