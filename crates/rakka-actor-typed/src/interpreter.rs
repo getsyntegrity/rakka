@@ -7,7 +7,7 @@ use crate::shared::Shared;
 /// Runs deferred behaviors until a concrete one is left; a chain that never ends never returns.
 pub(crate) fn start<M>(mut behavior: Behavior<M>, ctx: &mut ActorContext<M>) -> Behavior<M> {
     while let Form::Deferred(factory) = &behavior.0 {
-        let next = factory(ctx);
+        let next = factory.make(ctx);
         behavior = next;
     }
     behavior
@@ -21,7 +21,7 @@ pub(crate) fn canonicalize<M>(
     ctx: &mut ActorContext<M>,
 ) -> Behavior<M> {
     while let Form::Deferred(factory) = &behavior.0 {
-        let next = factory(ctx);
+        let next = factory.make(ctx);
         current = std::mem::replace(&mut behavior, next);
     }
     match &behavior.0 {
@@ -65,7 +65,7 @@ fn interpret<M>(
         Form::Deferred(_) => Err("deferred [Deferred] should not be passed to interpreter"),
         Form::Stopped | Form::Failed => Ok(behavior.clone()),
         Form::Receive(receive) => {
-            let next = handle(receive, ctx);
+            let next = handle(receive.handlers(), ctx);
             Ok(start(next, ctx))
         }
     }
