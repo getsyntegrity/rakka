@@ -7,6 +7,8 @@
 pub use rakka_actor as classic;
 
 mod behavior;
+#[cfg(test)]
+mod child_process_tests;
 mod interpreter;
 mod shared;
 
