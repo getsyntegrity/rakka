@@ -21,7 +21,7 @@ Entra: las filas listadas en la tabla de trazabilidad (inventario `docs/inventor
 Decisiones:
 
 - Bloqueantes: ninguna.
-- Propuestas aún sin decisión del Owner: `Q-T-BEH-2`, `Q-T-BEH-3`, `Q-T-BEH-4`, `Q-T-BEH-5`, `Q-T-BEH-6`, `Q-T-CTX-2`, `Q-T-TMR-1`.
+- Propuestas aún sin decisión del Owner: `Q-T-BEH-2`, `Q-T-BEH-3`, `Q-T-BEH-4`, `Q-T-BEH-5`, `Q-T-BEH-6`, `Q-T-BEH-8`, `Q-T-CTX-2`, `Q-T-TMR-1`.
 - Regla: una fila con decisión abierta se implementa hasta donde el contrato no depende de ella y queda `partial`; nunca se cierra sobre una recomendación no aceptada.
 
 ## Estrategia de oráculo y procedencia
@@ -91,7 +91,7 @@ Filas: AT-BEH-023, AT-BEH-024. Contratos y aserciones: `docs/inventory/contracts
 | AT-BEH-008.3 | Behaviors.receiveMessageWithSame (desde 1.1.0) | behaviors::receive_message_with_same(\|msg\| ...). | actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/BehaviorSpec.scala:384-398 | Q-T-BEH-2 |
 | AT-BEH-009 | receiveSignal y Receive.receiveSignal (manejo de senales) | Metodo builder .on_signal(\|ctx, sig\| ...) sobre el Behavior devuelto por receive; Signal… | actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/scaladsl/OnSignalSpec.scala… | - |
 | AT-BEH-010 | AbstractBehavior (scaladsl, estilo orientado a objetos) | trait ActorBehavior<M> { fn on_message(&mut self, ctx, msg) -> Next<M>; fn on_signal(..)… | actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/scaladsl/ActorThreadSpec.sc… | Q-T-BEH-5, Q-T-CTX-2 |
-| AT-BEH-011 | Interprete de Behavior: start, canonicalize, interpretMessage,… | Funcion interna interpret(behavior, ctx, input) -> Result<Behavior<M>, ActorError> en el… | actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/ActorContextSpec.scala:91-1… | Q-T-BEH-1 |
+| AT-BEH-011 | Interprete de Behavior: start, canonicalize, interpretMessage,… | Funcion interna interpret(behavior, ctx, input) -> Result<Behavior<M>, ActorError> en el… | actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/ActorContextSpec.scala:91-1… | Q-T-BEH-1, Q-T-BEH-8 |
 | AT-BEH-012 | Validacion de Behavior inicial (validateAsInitial, isAlive, isUnhandled,… | Funciones publicas en el modulo behavior: is_alive, is_unhandled; validate_as_initial… | actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/DeferredSpec.scala:147-158;… | - |
 | AT-BEH-013 | BehaviorInterceptor + Behaviors.intercept… | trait BehaviorInterceptor<O, I> { fn around_start; fn around_receive(&mut self, ctx,… | actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/InterceptSpec.scala:107-166… | Q-T-BEH-3 |
 | AT-BEH-014 | BehaviorSignalInterceptor | Implementacion por defecto de around_receive que delega. | actor-typed-tests/src/test/scala/org/apache/pekko/actor/typed/InterceptSpec.scala:306-327… | Q-T-BEH-3 |

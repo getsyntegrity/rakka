@@ -897,7 +897,7 @@
 
 ## P48 T-COMPORTAMIENTO-NUCLEO
 
-21 filas; 7 decisiones distintas en sus filas: 4 respondidas, 0 bloqueantes, 3 propuestas.
+21 filas; 8 decisiones distintas en sus filas: 4 respondidas, 0 bloqueantes, 4 propuestas.
 
 | Decisión | Estado | Filas de la unidad que la citan | Ficha: bloquea | Ficha: puede avanzar | Fuente |
 |---|---|---|---|---|---|
@@ -907,6 +907,7 @@
 | Q-X-5 | accepted_with_changes (2026-11-18): aceptar (A). Documentar que con panic=abort no hay supervisión de panics. | 1: AT-BEH-007 | — | — | `transversal` |
 | Q-T-BEH-2 | propuesta | 3: AT-BEH-008.1, AT-BEH-008.2, AT-BEH-008.3 | — | — | `typed-core` |
 | Q-T-BEH-4 | propuesta | 5: AT-BEH-001, AT-BEH-022, AT-REF-001, AT-REF-003, AT-REF-005 | Bloquea la firma de narrow; no bloquea tell/igualdad. | — | `typed-core` |
+| Q-T-BEH-8 | propuesta | 1: AT-BEH-011 | — | — | `typed-core` |
 | Q-T-SIG-1 | propuesta | 1: AT-SIG-001 | Bloquea la API publica de Signal (AT-SIG-001/004/005); el resto avanza. | — | `typed-core` |
 
 ## P49 T-ADAPTADOR-CLASICO
@@ -1292,4 +1293,4 @@ Una agrupación (estado `group`) no admite respuesta ni impide cerrar. Estas fil
 
 ## Totales
 
-Total de pares unidad–decisión: 735 (430 respondidas, 0 bloqueantes, 305 propuestas).
+Total de pares unidad–decisión: 736 (430 respondidas, 0 bloqueantes, 306 propuestas).
