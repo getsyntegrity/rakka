@@ -1257,9 +1257,9 @@ Común a los seis:
 - **Origen:** hallazgo in-3 de la revisión independiente de #911.
 - **Decisión requerida:** aceptar o no que la destrucción pueda no terminar, y qué dice de eso el contrato público de `setup` y `receive`.
 
-## Política de testing (2026-12-24): Q-X-102, propuesta
+## Política de testing (2026-12-24): Q-X-102, ratificada
 
-**Q-X-102.** Pendiente del Owner: permitir subprocesos en tests unitarios que vigilan fallos que terminan el proceso (hallazgo mi-4 de la revisión de #911). Mientras no se apruebe, `docs/testing-policy.md` rige sin cambios. Alternativas en `classic-foundation.decisions.tsv`.
+**Q-X-102.** Ratificada por el Owner el 2026-12-25 (fila en owner-decisions.tsv): subprocesos en tests unitarios (hallazgo mi-4 de la revisión de #911). Alternativas en classic-foundation.decisions.tsv.
 
 Texto normativo en español: `docs/testing-policy.md`, al final de la sección 2; la pregunta 1 de la sección 1, la lista de la sección 8 y "Capas de test" de `AGENTS.md` remiten a él. Equivalente en inglés, para la ratificación:
 
