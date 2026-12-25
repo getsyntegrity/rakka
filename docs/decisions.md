@@ -2,7 +2,7 @@
 
 Generado desde `docs/inventory/contracts/*.decisions.tsv` y las decisiones transversales por `tools/` (ver `docs/inventory/README.md`). Fuente de la tabla machine-readable: `docs/decisions/register.tsv`.
 
-**Estado: 441 decisiones: 0 bloqueantes, 210 propuestas, 162 aceptadas, 65 aceptadas con cambios, 4 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
+**Estado: 441 decisiones: 0 bloqueantes, 209 propuestas, 163 aceptadas, 65 aceptadas con cambios, 4 rechazadas.** Las respuestas del Owner (con fecha y autor) figuran en la sección 6 y se leen de `docs/decisions/owner-decisions.tsv`; una respuesta no cierra por sí sola las filas afectadas: eso exige implementación y validación.
 
 ## 1. Ya autorizado (instrucciones explícitas del Owner)
 
@@ -2316,16 +2316,6 @@ Alias: `Q-CFG-1` = `Q-X-1`, `Q-CFG-2` = `Q-X-2`.
 - **Alternativas:** (a) Seguir en JDK 17 (Q-X-16) con excepciones por familia: hoy NUM-RENDER y NUM-SHORT en JDK 21. (b) Pasar el oráculo y todo el corpus a JDK 21 y regrabarlo. (c) Pasar a JDK 25 LTS y regrabarlo.
 - **Recomendación:** (b), sin regrabar nada hasta que el Owner responda. Clasificación: infraestructura del oráculo; no cambia el contrato de Pekko 2.0.0, pero puede cambiar los esperados de los casos que dependen de la JDK (p. ej. el texto de excepciones del JDK y el render de doubles). Bloquea: nada hoy; deja de mezclar JDK 17 y 21 y elimina la excepción de #266 y el clasificador NA:Q-CFG-30 si se elige (b) o (c). Reversible.
 - **Filas afectadas:** todas las filas con casos grabados
-- **Unidades afectadas:** todas
-- **Origen:** classic-foundation
-
-### Q-X-102 — Subprocesos en tests unitarios para fallos que terminan el proceso
-
-- **Estado:** propuesta (sin decisión del Owner)
-- **Evidencia:** docs/testing-policy.md, secciones 1 (pregunta 1), 2 y 8, y AGENTS.md (Capas de test) excluyen el entorno de los unitarios y no mencionan subprocesos; crates/rakka-actor-typed/src/stack_safety_tests.rs de #911 (a3e6ea2c) usa un proceso hijo y la variable RAKKA_ISOLATED_TEST. Hallazgo mi-4 de la revisión independiente de #911.
-- **Alternativas:** (a) excepción limitada a desbordamiento de pila, doble panic y fallos al destruir thread-locals, con el texto propuesto en docs/owner-batch-02.md, sección Q-X-102 / (b) sin excepción: esos escenarios pasan a la capa de integración y dejan de poder usar tipos privados del crate / (c) sin subproceso: un fallo termina el binario de tests completo y se pierde el diagnóstico de los demás.
-- **Recomendación:** (a). El texto no rige hasta que el Owner lo apruebe y se incorpore a docs/testing-policy.md, su única fuente normativa.
-- **Filas afectadas:** ninguna fila del inventario (política de testing)
 - **Unidades afectadas:** todas
 - **Origen:** classic-foundation
 
@@ -4686,4 +4676,15 @@ Decisiones por unidad que el Owner ya resolvió (las transversales figuran en la
 - **Unidades afectadas:** todas
 - **Origen:** classic-foundation
 - **Respuesta del Owner:** Texto literal del Owner (AUD-03DE-JOINT-FINAL, §9 Disposición de proceso): «- DV-J-01 y R-18: registrar el acceso más amplio de lo autorizado como desviación. No se autoriza retroactivamente. - R-19: acepto utilizar la revisión realizada por una sesión distinta y un modelo diferente, reconociendo los límites de independencia por familia de modelos y entorno compartido. - R-16 y R-20: conservar como limitaciones de evidencia. - PO-01: aceptar únicamente la resolución documental acreditada por los paquetes sellados. El conflicto de memoria permanece abierto y no podrá actuar como fuente normativa. No borrar ni alterar el historial de desviaciones.» Texto literal del Owner (AUD-03DE-CLOSE, §10 Disposición de proceso): «Acepto utilizar la evidencia documental disponible para el cierre arquitectónico. Las desviaciones DV-F-01, DV-F-02, DV-F-04 y las heredadas registradas en DOJ-15 quedan calificadas como desviaciones o limitaciones de proceso, según corresponda. Su aceptación para este cierre no constituye autorización retroactiva y no elimina sus registros. Conservar todos los ítems FRP y FRL. No modificar mecanismos de control ni limpiar archivos externos.» Origen: AUD-03DE-JOINT-FINAL/owner-ratification.md §1, sección 9; AUD-03DE-CLOSE/owner-ratification.md §1, sección 10. Texto completo en docs/owner-batch-02.md, sección AUD-03DE (2026-12-21). (Owner (instrucción en la sesión), 2026-12-21)
+
+### Q-X-102 — Subprocesos en tests unitarios para fallos que terminan el proceso
+
+- **Estado:** aceptada
+- **Evidencia:** docs/testing-policy.md, secciones 1 (pregunta 1), 2 y 8, y AGENTS.md (Capas de test) excluyen el entorno de los unitarios y no mencionan subprocesos; crates/rakka-actor-typed/src/stack_safety_tests.rs de #911 (a3e6ea2c) usa un proceso hijo y la variable RAKKA_ISOLATED_TEST. Hallazgo mi-4 de la revisión independiente de #911.
+- **Alternativas:** (a) excepción cerrada de cinco casos, con once unitarios anteriores en excepción transitoria; texto en docs/testing-policy.md, sección 2, y en inglés en docs/owner-batch-02.md, sección Q-X-102 / (b) sin excepción: esos escenarios pasan a la capa de integración y dejan de poder usar tipos privados del crate / (c) sin subproceso: un fallo termina el binario de tests completo y se pierde el diagnóstico de los demás.
+- **Recomendación:** (a). El texto no rige hasta que el Owner lo apruebe y se incorpore a docs/testing-policy.md, su única fuente normativa.
+- **Filas afectadas:** ninguna fila del inventario (política de testing)
+- **Unidades afectadas:** todas
+- **Origen:** classic-foundation
+- **Respuesta del Owner:** aceptar: ratifico la excepción de procesos hijo en tests unitarios con el texto íntegro de docs/testing-policy.md, sección 2, y su equivalente en inglés de docs/owner-batch-02.md, sección Q-X-102: cinco casos permanentes, sin un sexto, y una excepción transitoria cerrada de once tests anteriores, que se conservan sin migrar; la migración queda diferida en el backlog. Un KILLED ambiguo por fallo de limpieza se evalúa como UNRESOLVED. (Owner (instrucción en la sesión), 2026-12-25)
 

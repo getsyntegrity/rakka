@@ -1261,14 +1261,46 @@ Común a los seis:
 
 **Q-X-102.** Pendiente del Owner: permitir subprocesos en tests unitarios que vigilan fallos que terminan el proceso (hallazgo mi-4 de la revisión de #911). Mientras no se apruebe, `docs/testing-policy.md` rige sin cambios. Alternativas en `classic-foundation.decisions.tsv`.
 
-Ubicación exacta: `docs/testing-policy.md`, al final de la sección 2 ("Tests unitarios"). Al aprobarla, la pregunta 1 de la sección 1, el segundo punto de la sección 8 y "Capas de test" de `AGENTS.md` sólo remiten a ella. Texto propuesto:
+Texto normativo en español: `docs/testing-policy.md`, al final de la sección 2; la pregunta 1 de la sección 1, la lista de la sección 8 y "Capas de test" de `AGENTS.md` remiten a él. Equivalente en inglés, para la ratificación:
 
-> **Excepción: fallos que terminan el proceso.** Un unitario puede ejecutar su escenario en un proceso hijo del mismo binario de tests, y seleccionarlo con una variable de entorno, sólo si vigila un desbordamiento de pila, un doble panic o un fallo al destruir thread-locals, y ese fallo no se puede observar con `catch_unwind`. Se cumplen todas estas condiciones:
->
-> - **Motivo.** El test o su función auxiliar declara qué fallo fatal aísla.
-> - **Selección determinista.** El padre pasa el nombre exacto del test y define la variable sólo en el entorno del hijo. La variable no transporta datos ni resultados esperados. Un hijo que no encuentra el test hace fallar al padre.
-> - **Ejecución acotada.** Un límite explícito cubre toda la vida del hijo. Agotarlo es un fallo del test, nunca un resultado esperado ni un motivo para reintentar.
-> - **Código de salida explícito.** El hijo termina con un código propio, distinto de 0 y de los de libtest, sólo si el escenario llegó al final; el límite agotado usa otro. El padre exige el código exacto.
-> - **Limpieza.** El padre siempre espera al hijo; si deja de esperar, antes lo termina y lo recoge. El hijo no crea otros procesos.
->
-> No autoriza otros ejecutables, otros usos del entorno, `sleep` como sincronización, límites sin controlar ni tests no deterministas. Lo demás de esta sección sigue vigente.
+**Exception: child processes in unit tests.** A unit test may run its scenario in a child process of the same test binary only for one of these cases:
+
+1. stack overflow;
+2. double panic;
+3. a failure while destroying thread-locals that `catch_unwind` cannot observe;
+4. a specific, stated failure that may keep the scenario from ever ending and that an ordinary in-process test cannot safely bound and observe;
+5. the regression tests of the helper that runs such children.
+
+Below, a *scenario child* is a process started by a unit test, directly or through a helper, to run its scenario; a *regression process* is one that the helper's own regression tests start to test the helper. A process those tests spawn directly, without the helper's run, is only a regression process; one they start through the helper's own run is both and meets the scenario-child rules. Where this text has the helper act on a scenario child, a test that starts one directly does it itself.
+
+All of these hold:
+
+- **Stated reason.** The test or its helper says what it isolates.
+- **Deterministic selection.** The parent passes the exact test name. Environment variables only select the role of the process, are set only on the child and carry no data or expected result. A scenario child that does not find the test fails the parent.
+- **Explicit completion.** A scenario child exits with a dedicated code, distinct from 0 and from libtest's codes, only if its scenario ran to the end. The parent requires that exact code. The helper's own regression tests may instead require libtest success with exactly one test passed, or end the child.
+- **Execution deadline.** A scenario child has one explicit, absolute deadline, counted from a successful spawn. It covers the closing of the child's standard output, the closing of its standard error when captured, and its exit; waiting on one does not restart the time for another. Process creation and scheduler delays are outside the measured time. A regression process spawned directly, without the helper's run, is governed by its explicit observer and cleanup deadlines.
+- **Cleanup grace.** A separate, explicit and bounded period covers killing, reaping and, on the normal path, draining the remaining output. A child not reaped within it is reported and fails the test. The defensive cleanup on drop never panics and may take a second such period after a failed one, so the declared waiting budget of a helper run is at most the execution limit plus two cleanup periods, subject to the operating system and the scheduler. Termination and reaping are not guaranteed when the operating system cannot complete them.
+- **Timeout is a failure.** Exhausting a deadline fails the test, is never a reason to retry, and is an expected result only in the helper's own regression tests.
+- **Machine-readable timeout.** The helper, when a run exhausts its execution deadline, and its observer, when it exhausts its own, print the exact line `RAKKA_TEST_INFRA_CHILD_TIMEOUT` through the captured test output, once per such run. The scenario child never prints it. The mutation engine classifies that line as TIMEOUT, never as a kill.
+- **Orphans.** The parent kills and reaps only when it returns or unwinds. A parent that ends abruptly (SIGKILL, abort, stack overflow, `process::exit`) does neither. The scenario child then ends itself when its standard input closes, which is cooperative: it needs the child not to be stopped, its watcher thread to run, and no other process to hold the write end of the pipe. A directly spawned regression process has no such lifeline: after its parent ends abruptly it depends on its own bounded execution.
+- **No descendants.** A scenario starts no processes. Only the helper's regression tests may add one process level. Such a descendant may be killed and reaped by its own immediate parent; the test process does neither. Otherwise it ends only by the closing of its parent's pipe or by its own bounded scenario.
+
+This allows no other executable, no other use of the environment, no sleep as synchronization (a short polling sleep only to supervise the life of a process), no wait without a declared bound beyond what the operating system takes to create, schedule or end a process, and no non-deterministic test. In the helper's regression tests, a bounded sleep may also produce the hang under test or place it against a deadline. The rest of the section still applies.
+
+**Ambiguous cleanup failure.** The direct cleanup waits of the helper's own regression tests print no timeout marker, so the mutation engine can report KILLED when one of them fails. A demonstrated functional defect in ending or reaping, an infrastructure timeout and an ambiguous cleanup failure are three different things. A raw KILLED whose log contains `cleanup failed:` is not sufficient evidence of detection, and a mutant that changes ending or reaping code is necessary context, not sufficient proof. The detection is accepted only when the evidence shows the intended functional failure and tells it apart from an exhausted infrastructure deadline; otherwise the certification assessment records it as UNRESOLVED. UNRESOLVED is an outcome of that assessment, not a result of the mutation engine: the raw engine result is kept, and the detection does not count toward successful mutation certification.
+
+**Transitional exception (closed).** These eleven unit tests of the `rakka-actor` package, which predate this exception, keep their existing form until a separate task migrates them. Two are in `examples/classic-parity/structures_cases.rs` and run in the `recorded_pekko` test target; the four `classic_failure_chains` ones are in `tests/`:
+
+- `actor::failure::failure_tests::a_very_long_chain_of_initialization_causes_is_dropped`
+- `actor::failure::failure_tests::a_very_long_chain_of_original_failures_is_dropped`
+- `actor::failure::failure_tests::a_very_long_chain_of_causes_is_shown_and_walked_without_a_frame_per_link`
+- `actor::scheduler_tests::a_timed_out_close_releases_tasks_whose_destructors_panic_and_the_process_survives`
+- `actor::scheduler_tests::only_a_non_fatal_failure_on_close_is_a_tracing_error_with_its_cause`
+- `recorded_pekko`: `structures_cases::tests::the_expected_panic_of_a_switch_action_does_not_run_the_panic_hook`
+- `recorded_pekko`: `structures_cases::tests::cases_evaluated_in_parallel_leave_the_panic_hook_in_place`
+- `classic_failure_chains::a_very_long_chain_through_user_errors_is_dropped`
+- `classic_failure_chains::a_very_long_chain_through_user_errors_is_shown_and_walked`
+- `classic_failure_chains::a_user_drop_that_panics_in_the_middle_of_a_chain_leaves_every_other_link_released`
+- `classic_failure_chains::two_threads_dropping_the_last_two_clones_of_a_chain_release_it_once`
+
+It applies to those eleven tests only. It does not authorize another test to use their mechanisms, does not extend to further tests and does not add a sixth permanent case to the list above. New tests comply with this exception as written above.
